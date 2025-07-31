@@ -25,12 +25,12 @@ const Cone: React.FC<PropsType> = observer(({
     <>
       <label>
         Angle:
-        <NumberInput value={cone.angle.get()} onChange={handleAngleChange} />
       </label>
+      <NumberInput value={cone.angle.get()} onChange={handleAngleChange} />
       <label>
         Radius:
-        <NumberInput value={cone.originRadius.get()} onChange={handleRadiusChange} />
       </label>
+      <NumberInput value={cone.originRadius.get()} onChange={handleRadiusChange} />
     </>
   )
 })

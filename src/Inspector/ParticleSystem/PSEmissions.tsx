@@ -81,7 +81,7 @@ const PSEmissions: React.FC<PropsType> = observer(({
   )
 
   return (
-    <div>
+    <>
       <Property
         label="Rate over time"
         property={emissions.rate}
@@ -112,7 +112,7 @@ const PSEmissions: React.FC<PropsType> = observer(({
         <Button className={styles.iconButton} onClick={handleAddClick}><PlusIcon size={12} /></Button>
         <Button className={styles.iconButton} onClick={handleDeleteClick}><MinusIcon size={12} /></Button>
       </div>
-    </div>
+    </>
   )
 })
 

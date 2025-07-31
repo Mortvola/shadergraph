@@ -10,10 +10,6 @@
 
   > div {
     display: flex;
-
-    @container propsValue (width < 305px) {
-      flex-direction: column;
-    }
   }
 }
 
@@ -21,7 +17,7 @@
   display: flex;
 }
 
-@container propsValue (width < 280px) {
+@container propsValue (width < 340px) {
   .triple .range {
     flex-direction: column;
   }

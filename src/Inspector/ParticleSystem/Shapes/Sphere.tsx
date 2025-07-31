@@ -21,8 +21,8 @@ const Sphere: React.FC<PropsType> = observer(({
     <>
       <label>
         Radius:
-        <NumberInput value={sphere.radius.get()} onChange={handleRadiusChange} />
       </label>
+      <NumberInput value={sphere.radius.get()} onChange={handleRadiusChange} />
     </>
   )
 })

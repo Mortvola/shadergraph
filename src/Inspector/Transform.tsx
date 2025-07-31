@@ -2,6 +2,7 @@ import React from 'react';
 import NumberInput from './NumberInput';
 import type TransformProps from '../Renderer/Properties/TransformProps';
 import styles from './Inspector.module.scss'
+import componentStyles from './Component.module.scss';
 import Property from './Property';
 import { observer } from 'mobx-react-lite';
 import { degToRad, radToDeg } from '../Renderer/Math';
@@ -91,7 +92,7 @@ const Transform: React.FC<PropsType> = observer(({
   }
 
   return (
-    <>
+    <div className={componentStyles.properties}>
       <Property
         className={styles.transform}
         label="Translate"
@@ -136,7 +137,7 @@ const Transform: React.FC<PropsType> = observer(({
           <NumberInput value={transformProps.scale.get()[2]} onChange={handleScaleZChange} />
         </div>
       </Property>
-    </>
+    </div>
   )
 })
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import NumberInput from '../NumberInput';
 import styles from './ParticleSystem.module.scss';
+import componentStyles from '../Component.module.scss'
 import { observer } from 'mobx-react-lite';
 import PSValueInput from './PSValueInput';
 import PSColorInput from './PSColorInput';
@@ -49,108 +50,110 @@ const ParticleSystem: React.FC<PropsType> = observer(({
 
   return (
     <div className={styles.particle}>
-      <Property
-        label="Duration"
-        property={particleSystemProps.duration}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="duration"
-      >
-        <NumberInput value={particleSystemProps.duration.get()} onChange={handleDurationChange} />
-      </Property>
-      <Property
-        label="Start Delay"
-        property={particleSystemProps.startDelay}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="startDelay"
-      >
-        <NumberInput value={particleSystemProps.startDelay.get()} onChange={handleStartDelayChange} />
-      </Property>
-      <Property
-        label="Loop"
-        property={particleSystemProps.loop}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="loop"
-      >
-        <Checkbox
-          value={particleSystemProps.loop.get()}
-          onChange={handleLoopChange}
-        />
-      </Property>
-      <Property
-        label="Maximum Particles"
-        property={particleSystemProps.maxPoints}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="maxPoints"
-      >
-        <NumberInput value={particleSystemProps.maxPoints.get()} onChange={handleMaxPointsChange} />
-      </Property>
-      <Property
-        label="Lifetime"
-        property={particleSystemProps.lifetime}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="lifetime"
-      >
-        <PSValueInput value={particleSystemProps.lifetime} sceneNode={sceneNode} />
-      </Property>
-      <Property
-        label="Start Speed"
-        property={particleSystemProps.startSpeed}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="startSpeed"
-      >
-        <PSValueInput value={particleSystemProps.startSpeed} sceneNode={sceneNode} />
-      </Property>
-      <Property
-        label="Start Size"
-        property={particleSystemProps.startSize}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="startSize"
-      >
-        <PSValue3DInput value={particleSystemProps.startSize} sceneNode={sceneNode} />
-      </Property>
-      <Property
-        label="Start Rotation"
-        property={particleSystemProps.startRotation}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="startRotation"
-      >
-        <PSValue3DInput value={particleSystemProps.startRotation} sceneNode={sceneNode} />
-      </Property>
-      <Property
-        label="Start Color"
-        property={particleSystemProps.startColor}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="startColor"
-      >
-        <PSColorInput value={particleSystemProps.startColor} sceneNode={sceneNode} />
-      </Property>
-      <Property
-        label="Space"
-        property={particleSystemProps.space}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="space"
-      >
-        <PSSpaceTypeSelector value={particleSystemProps.space.get()} onChange={handleSpaceChange} />
-      </Property>
-      <Property
-        label="Gravity Modifier"
-        property={particleSystemProps.gravityModifier}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="gravityModifier"
-      >
-        <PSValueInput value={particleSystemProps.gravityModifier} sceneNode={sceneNode} />
-      </Property>
+      <div className={componentStyles.properties}>
+        <Property
+          label="Duration"
+          property={particleSystemProps.duration}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="duration"
+        >
+          <NumberInput value={particleSystemProps.duration.get()} onChange={handleDurationChange} />
+        </Property>
+        <Property
+          label="Start Delay"
+          property={particleSystemProps.startDelay}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="startDelay"
+        >
+          <NumberInput value={particleSystemProps.startDelay.get()} onChange={handleStartDelayChange} />
+        </Property>
+        <Property
+          label="Loop"
+          property={particleSystemProps.loop}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="loop"
+        >
+          <Checkbox
+            value={particleSystemProps.loop.get()}
+            onChange={handleLoopChange}
+          />
+        </Property>
+        <Property
+          label="Maximum Particles"
+          property={particleSystemProps.maxPoints}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="maxPoints"
+        >
+          <NumberInput value={particleSystemProps.maxPoints.get()} onChange={handleMaxPointsChange} />
+        </Property>
+        <Property
+          label="Lifetime"
+          property={particleSystemProps.lifetime}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="lifetime"
+        >
+          <PSValueInput value={particleSystemProps.lifetime} sceneNode={sceneNode} />
+        </Property>
+        <Property
+          label="Start Speed"
+          property={particleSystemProps.startSpeed}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="startSpeed"
+        >
+          <PSValueInput value={particleSystemProps.startSpeed} sceneNode={sceneNode} />
+        </Property>
+        <Property
+          label="Start Size"
+          property={particleSystemProps.startSize}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="startSize"
+        >
+          <PSValue3DInput value={particleSystemProps.startSize} sceneNode={sceneNode} />
+        </Property>
+        <Property
+          label="Start Rotation"
+          property={particleSystemProps.startRotation}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="startRotation"
+        >
+          <PSValue3DInput value={particleSystemProps.startRotation} sceneNode={sceneNode} />
+        </Property>
+        <Property
+          label="Start Color"
+          property={particleSystemProps.startColor}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="startColor"
+        >
+          <PSColorInput value={particleSystemProps.startColor} sceneNode={sceneNode} />
+        </Property>
+        <Property
+          label="Space"
+          property={particleSystemProps.space}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="space"
+        >
+          <PSSpaceTypeSelector value={particleSystemProps.space.get()} onChange={handleSpaceChange} />
+        </Property>
+        <Property
+          label="Gravity Modifier"
+          property={particleSystemProps.gravityModifier}
+          sceneNode={sceneNode}
+          componentType={ComponentType.ParticleSystem}
+          propertyPath="gravityModifier"
+        >
+          <PSValueInput value={particleSystemProps.gravityModifier} sceneNode={sceneNode} />
+        </Property>
+      </div>
       <PSModule title="Emissions" module={particleSystemProps.emissions} sceneNode={sceneNode}>
         <PSEmissions emissions={particleSystemProps.emissions} sceneNode={sceneNode} />
       </PSModule>

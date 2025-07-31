@@ -4,7 +4,6 @@ import type Shape from '../../../Renderer/ParticleSystem/Shapes/Shape';
 import { ShapeType } from '../../../Renderer/ParticleSystem/Types';
 import { observer } from 'mobx-react-lite';
 import Cone from './Cone';
-import styles from '../PSModule.module.scss';
 import Sphere from './Sphere';
 import Property from '../../Property';
 import type SceneNode from '../../../Scene/Types/SceneNode';
@@ -24,7 +23,7 @@ const ShapeModule: React.FC<PropsType> = observer(({
   }
 
   return (
-    <div className={styles.shape}>
+    <>
       <Property
         label="Shape"
         property={shape.type}
@@ -51,7 +50,7 @@ const ShapeModule: React.FC<PropsType> = observer(({
           }
         })()
       }
-    </div>
+    </>
   )
 })
 

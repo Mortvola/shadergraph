@@ -60,7 +60,7 @@ const Property: React.FC<PropsType> = observer(({
   }
 
   return (
-    <div className={styles.property}>
+    <>
       <label
         ref={ref}
         className={property.override ? styles.overriden : undefined}
@@ -83,7 +83,7 @@ const Property: React.FC<PropsType> = observer(({
           )
           : null
       }
-    </div>
+    </>
   )
 })
 

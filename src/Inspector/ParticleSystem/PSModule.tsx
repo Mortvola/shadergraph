@@ -2,6 +2,7 @@ import { observer } from 'mobx-react-lite';
 import React from 'react';
 import Checkbox from '../../ShaderEditor/Controls/Checkbox';
 import styles from './PSModule.module.scss';
+import componentStyles from '../Component.module.scss';
 import type PSModuleData from '../../Renderer/Properties/PSModule';
 import Property from '../Property';
 import type SceneNode from '../../Scene/Types/SceneNode';
@@ -47,15 +48,15 @@ const PSModule: React.FC<PropsType> = observer(({
           onChange={handleEnableChange}
         />
       </div>
-        {
-          open
-            ? (
-              <div>
-                {children}
-              </div>
-            )
-            : null
-        }
+      {
+        open
+          ? (
+            <div className={componentStyles.properties}>
+              {children}
+            </div>
+          )
+          : null
+      }
     </div>
   )
 })
