@@ -82,7 +82,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           />
         </Property>
         <Property
-          label="Maximum Particles"
+          label="Max Particles"
           property={particleSystemProps.maxPoints}
           sceneNode={sceneNode}
           componentType={ComponentType.ParticleSystem}

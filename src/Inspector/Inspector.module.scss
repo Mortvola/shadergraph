@@ -15,7 +15,7 @@
   }
 }
 
-.gameObject {
+.sceneObject {
   display: grid;
   grid-template-rows: max-content minmax(0,1fr) max-content;
   height: 100%;
@@ -71,7 +71,6 @@
 
   > div:nth-child(2) {
     padding-left: 0.35rem;
-    padding-bottom: 1rem;
   }
 }
 

@@ -219,7 +219,7 @@ const SceneObject: React.FC<PropsType> = observer(({
   )
 
   return (
-    <div className={styles.gameObject} onDragOver={handleDragOver} onDrop={handleDrop}>
+    <div className={styles.sceneObject} onDragOver={handleDragOver} onDrop={handleDrop}>
       <div className={styles.title}>
         <Header header={sceneObject} sceneNode={sceneObject.node!} />
         <div>

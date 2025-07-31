@@ -45,11 +45,11 @@ const Component: React.FC<PropsType> = ({
   }
 
   return (
-    <div className={className} style={style}>
+    <>
       {
         renderComponent()
       }
-    </div>
+    </>
   )
 }
 
