@@ -1,4 +1,3 @@
-import { Interval } from 'luxon';
 import { type BurstDescriptor } from '../ParticleSystem/Types';
 import { Property } from './Property';
 import type PSValue from './PSValue';
