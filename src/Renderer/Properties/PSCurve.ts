@@ -1,6 +1,8 @@
 import { observable, runInAction } from 'mobx';
 import type { PSCurveDescriptor, PSCurvePoint } from '../ParticleSystem/Types';
 
+type ParentType = { override: boolean, disableReaction: () => void, enableReaction: () => void };
+
 class PSCurve {
   @observable
   accessor points: PSCurvePoint[] = [
@@ -8,9 +10,9 @@ class PSCurve {
     { id: 1, x: 1, y: 1, leftCtrl: { x: -0.1, y: 0 }, rightCtrl: { x: 0.1, y: 0 }},
   ];
 
-  parent?: { override: boolean };
+  parent?: ParentType;
 
-  constructor(parent?: { override: boolean }) {
+  constructor(parent?: ParentType) {
     this.parent = parent;
   }
 
@@ -22,7 +24,7 @@ class PSCurve {
     })
   }
 
-  static fromDescriptor(descriptor?: PSCurveDescriptor, parent?: { override: boolean }) {
+  static fromDescriptor(descriptor?: PSCurveDescriptor, parent?: ParentType) {
     const curve = new PSCurve(parent);
 
     if (descriptor) {
@@ -122,14 +124,22 @@ class PSCurve {
     })
   }
 
-  setPoints(points: PSCurvePoint[], override?: boolean) {
+  setPoints(points: PSCurvePoint[], override?: boolean, persist?: boolean) {
     runInAction(() => {
       if (this.parent){
         this.parent.override = override ?? this.parent.override
       }
 
+      if (!persist) {
+        this.parent?.disableReaction()
+      }
+
       this.points = points;
       this.sanitize();
+
+      if (!persist) {
+        this.parent?.enableReaction()
+      }
     })
   }
 

@@ -116,7 +116,7 @@ const CurveGraph: React.FC<PropsType> = observer(({
           ...value.points.slice(index + 1),
         ]
 
-        value.setPoints(points, true)
+        value.setPoints(points, true, false)
       }
     }
   }
@@ -128,6 +128,8 @@ const CurveGraph: React.FC<PropsType> = observer(({
       element.releasePointerCapture(event.pointerId);
       setDragPoint(undefined);
     }
+
+    value.setPoints(value.points.slice(), true, true)
   }
 
   return (
