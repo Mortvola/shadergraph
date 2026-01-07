@@ -57,9 +57,7 @@ const Canvas3d: React.FC<PropsType> = ({
 
   return (
     <div className="canvas-wrapper" onWheel={onWheel}>
-      <canvas
-        ref={canvasRef}
-      />
+      <canvas ref={canvasRef} />
     </div>
   )
 }
