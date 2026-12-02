@@ -11,7 +11,7 @@ type PropsType = {
   range?: [number, number],
   onRangeChange?: (range: [number, number]) => void,
   onClose: () => void,
-  parentRect: DOMRect,
+  anchor: HTMLElement,
 }
 
 const CurveEditorPopup: React.FC<PropsType> = observer(({
@@ -19,27 +19,41 @@ const CurveEditorPopup: React.FC<PropsType> = observer(({
   range = [0, 1],
   onRangeChange,
   onClose,
-  parentRect,
+  anchor,
 }) => {
   const ref = React.useRef<HTMLDivElement>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
-  const [position, setPosition] = React.useState<React.CSSProperties>();
+  const [position, setPosition] = React.useState<React.CSSProperties>({ visibility: 'hidden' });
 
   React.useLayoutEffect(() => {
-    const wrapperElement = ref.current;
-    const popupElement = popupRef.current;
+    const wrapper = ref.current;
+    const popup = popupRef.current;
 
-    if (wrapperElement && popupElement) {
-      const wrapperRect = wrapperElement.getBoundingClientRect();
-      const popupRect = popupElement.getBoundingClientRect()
-
-      if (parentRect.left + popupRect.width <= wrapperRect.right) {
-        setPosition({ left: parentRect.left, bottom: wrapperRect.bottom - parentRect.top });
-      } else {
-        setPosition({ right: wrapperRect.right - parentRect.right, bottom: wrapperRect.bottom - parentRect.top });
-      }
+    if (!wrapper || !popup) {
+      return;
     }
-  }, [])
+
+    const updatePosition = () => {
+      const viewport = wrapper.getBoundingClientRect();
+      const trigger = anchor.getBoundingClientRect();
+      const { width, height } = popup.getBoundingClientRect();
+      const margin = 8;
+      const spaceAbove = trigger.top - viewport.top - margin;
+      const spaceBelow = viewport.bottom - trigger.bottom - margin;
+      const above = height <= spaceAbove || spaceAbove > spaceBelow && height > spaceBelow;
+      const preferredTop = above ? trigger.top - viewport.top - height : trigger.bottom - viewport.top;
+      const preferredLeft = trigger.left - viewport.left;
+
+      setPosition({
+        left: Math.max(margin, Math.min(preferredLeft, viewport.width - width - margin)),
+        top: Math.max(margin, Math.min(preferredTop, viewport.height - height - margin)),
+      });
+    }
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    return () => window.removeEventListener('resize', updatePosition);
+  }, [anchor])
 
   const handleClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
     event.stopPropagation();

@@ -5,6 +5,7 @@ import Canvas2d from '../ShaderEditor/Canvas2d';
 import CurveRenderer, { Subpoint } from './CurveRenderer';
 import type PSCurve from '../Renderer/Properties/PSCurve';
 import { vec2 } from 'wgpu-matrix';
+import { useStores } from '../State/store';
 
 type PropsType = {
   value: PSCurve,
@@ -13,6 +14,7 @@ type PropsType = {
 const CurveGraph: React.FC<PropsType> = observer(({
   value,
 }) => {
+  const { undoQueue } = useStores();
   const graphRef = React.useRef<HTMLDivElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const renderer = React.useRef<CurveRenderer>(new CurveRenderer())
@@ -110,19 +112,21 @@ const CurveGraph: React.FC<PropsType> = observer(({
           }
         }
 
-        const points = [
-          ...value.points.slice(0, index),
-          updatedPoint,
-          ...value.points.slice(index + 1),
-        ]
-
-        value.setPoints(points, true, false)
+        value.updatePoint(index, updatedPoint, false)
       }
     }
   }
 
   const handlePointerUp: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
     const element = canvasRef.current;
+
+    if (dragPoint) {
+      const index = value.points.findIndex((p) => p.id === dragPoint.point.id);
+
+      if (index !== -1) {
+        undoQueue.queue.push(() => { value.updatePoint(index, dragPoint.point, true)})
+      }
+    }
 
     if (element) {
       element.releasePointerCapture(event.pointerId);

@@ -15,7 +15,7 @@ const CurveEditor: React.FC<PropsType> = observer(({
   range,
   onRangeChange,
 }) => {
-  const [open, setOpen] = React.useState<DOMRect | null>();
+  const [anchor, setAnchor] = React.useState<HTMLDivElement | null>(null);
   const ref = React.useRef<HTMLDivElement>(null);
   // const [colorGradient, setColorGradient] = React.useState<string>('')
 
@@ -31,14 +31,12 @@ const CurveEditor: React.FC<PropsType> = observer(({
     const element = ref.current;
 
     if (element) {
-      const rect = element.getBoundingClientRect();
-
-      setOpen(rect);
+      setAnchor(element);
     }
   }
 
   const handleClose = () => {
-    setOpen(null);
+    setAnchor(null);
   }
 
   return (
@@ -51,14 +49,14 @@ const CurveEditor: React.FC<PropsType> = observer(({
         <div />
       </div>
       {
-        open
+        anchor
           ? (
             <CurveEditorPopup
               value={value}
               range={range}
               onRangeChange={onRangeChange}
               onClose={handleClose}
-              parentRect={open}
+              anchor={anchor}
             />
           )
           : null

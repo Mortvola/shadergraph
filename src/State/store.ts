@@ -17,6 +17,7 @@ import type { StoreInterface } from './StoreInterface';
 import { type GraphInterface } from './GraphInterface';
 import { modelManager } from '../Renderer/Models/ModelManager';
 import ModelItem from '../Renderer/Models/ModelItem';
+import UndoQueue from './UndoQueue';
 
 class Store implements StoreInterface {
   @observable
@@ -41,6 +42,8 @@ class Store implements StoreInterface {
   @observable
   accessor scene: SceneInterface | undefined;
 
+  undoQueue: UndoQueue;
+
   // projectItems = new Folder(-1, '', null, this)
 
   draggingItem: ProjectItemLike | null = null;
@@ -52,6 +55,8 @@ class Store implements StoreInterface {
 
     this.mainView = mainRenderer;
     this.shaderPreview = previewRenderer;
+
+    this.undoQueue = new UndoQueue;
 
     this.mainViewModeler = new Modeler(this.mainView);
     this.previewModeler = new Modeler(previewRenderer);

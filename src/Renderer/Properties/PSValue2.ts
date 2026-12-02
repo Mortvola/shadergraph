@@ -3,6 +3,11 @@ import type PropertyBase from './PropertyBase';
 import PSCurve from './PSCurve';
 import { type PropertyType } from './Types';
 
+type PSValue2Parent = Pick<
+  PropertyBase,
+  'override' | 'disableReaction' | 'enableReaction'
+> & { base?: PropertyBase };
+
 class PSValue2 {
   @observable
   private accessor _value: [number, number] = [1, 1]
@@ -37,9 +42,9 @@ class PSValue2 {
     })
   }
 
-  parent?: { override: boolean, base?: PropertyBase };
+  parent?: PSValue2Parent;
 
-  constructor(parent: { override: boolean }) {
+  constructor(parent: PSValue2Parent) {
     this.parent = parent;
 
     this.curve = [new PSCurve(parent), new PSCurve(parent)]
