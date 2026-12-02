@@ -144,26 +144,30 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
     );
  }
 
- applyModifications(descriptor: ParticleSystemPropsDescriptor, override: boolean) {
+ applyModifications(descriptor: ParticleSystemPropsDescriptor, override: boolean, reset = false) {
+  if (reset) {
+    // Materialize defaults that may be absent from an older base descriptor.
+    descriptor = new ParticleSystemProps(descriptor).toDescriptor(false) ?? descriptor
+  }
   this.duration.applyModifications(descriptor.duration, override)
   this.startDelay.applyModifications(descriptor.startDelay, override)
   this.loop.applyModifications(descriptor.loop, override)
-  this.emissions.update(descriptor.emissions)
+  this.emissions.update(descriptor.emissions, override)
   this.maxPoints.applyModifications(descriptor.maxPoints, override)
-  this.lifetime.update(descriptor.lifetime)
-  this.shape.update(descriptor.shape)
-  this.startSpeed.update(descriptor.startVelocity)
-  this.startSize.update(descriptor.startSize)
-  this.startRotation.update(descriptor.startRotation)
-  this.startColor.update(descriptor.startColor)
+  this.lifetime.update(descriptor.lifetime, override)
+  this.shape.update(descriptor.shape, override)
+  this.startSpeed.update(descriptor.startVelocity, override)
+  this.startSize.update(descriptor.startSize, override)
+  this.startRotation.update(descriptor.startRotation, override)
+  this.startColor.update(descriptor.startColor, override)
   this.space.applyModifications(descriptor.space, override)
-  this.lifetimeSize.update(descriptor.lifetimeSize)
-  this.lifetimeRotation.update(descriptor.lifetimeRotation)
-  this.lifetimeVelocity.update(descriptor.lifetimeVelocity)
-  this.lifetimeColor.update(descriptor.lifetimeColor)
-  this.gravityModifier.update(descriptor.gravityModifier)
-  this.collision.update(descriptor.collision)
-  this.renderer.update(descriptor.renderer)
+  this.lifetimeSize.update(descriptor.lifetimeSize, override)
+  this.lifetimeRotation.update(descriptor.lifetimeRotation, override)
+  this.lifetimeVelocity.update(descriptor.lifetimeVelocity, override)
+  this.lifetimeColor.update(descriptor.lifetimeColor, override)
+  this.gravityModifier.update(descriptor.gravityModifier, override)
+  this.collision.update(descriptor.collision, override)
+  this.renderer.update(descriptor.renderer, override, reset)
  }
 
   onChange?: () => void;

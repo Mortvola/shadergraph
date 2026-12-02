@@ -11,6 +11,7 @@ import { ComponentType } from '../../Renderer/Types';
 type PropsType = {
   module: PSModuleData,
   title: string,
+  propertyPath: string,
   children?: React.ReactNode,
   sceneNode: SceneNode,
 }
@@ -18,6 +19,7 @@ type PropsType = {
 const PSModule: React.FC<PropsType> = observer(({
   module,
   title,
+  propertyPath,
   children,
   sceneNode,
 }) => {
@@ -41,7 +43,7 @@ const PSModule: React.FC<PropsType> = observer(({
               property={module.enabled}
               sceneNode={sceneNode}
               componentType={ComponentType.ParticleSystem}
-              propertyPath="enabled"
+              propertyPath={`${propertyPath}.enabled`}
             />
           }
           value={module.enabled.get()}

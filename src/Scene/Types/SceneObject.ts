@@ -130,7 +130,7 @@ class SceneObject implements SceneObjectInterface {
     for (const key in modifications) {
       if (key === 'name') {
         if (modifications.name !== undefined) {
-          this.name.set((modifications.name as unknown) as string, override)
+          this.name.applyModifications(modifications.name as string, override)
         }
       } else {
         const componentDescriptor = modifications[key] as ComponentPropsDescriptor
@@ -144,19 +144,24 @@ class SceneObject implements SceneObjectInterface {
     componentType: ComponentType,
     componentDescriptor: ComponentPropsDescriptor | string,
     override: boolean,
+    reset = false,
   ) {
     if (componentType === ComponentType.Self) {
-      this.name.set(componentDescriptor as string, override)
+      this.name.applyModifications(componentDescriptor as string, override)
     } else {
       const component = this.components[componentType]
 
       if (component) {
         switch (componentType) {
           case ComponentType.Transform: {
+            const descriptor = componentDescriptor as TransformPropsDescriptor;
             (component as TransformProps).applyModifications(
-              componentDescriptor as TransformPropsDescriptor,
+              reset
+                ? { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1], ...descriptor }
+                : descriptor,
               override,
             )
+            this.node?.transformChanged();
             break;
           }
 
@@ -164,6 +169,7 @@ class SceneObject implements SceneObjectInterface {
             (component as ParticleSystemProps).applyModifications(
               componentDescriptor as ParticleSystemPropsDescriptor,
               override,
+              reset,
             )
             break;
           }
@@ -173,105 +179,29 @@ class SceneObject implements SceneObjectInterface {
   }
 
   onChange = async () => {
-    if (this.autosave) {
-      if (this.isTopLevel) {
-        const descriptor = this.toDescriptor(false)
+    if (!this.autosave || !this.node) {
+      return;
+    }
 
-        if (descriptor) {
-          this.node?.scene.updateObjectComponent(this.id, ComponentType.Self, descriptor)
-        }
-      } else {
-        if (this.node === undefined) {
-          throw new Error('node is not defined')
-        }
-
-        const modifierNode = this.node?.getTopLevelModifierNode()?.modifierNode
-
-        if (modifierNode) {
-          const pathId = this.node.getPathId(modifierNode)
-
-          let modifications = modifierNode.modifications.get(pathId)
-
-          if (modifications === undefined) {
-            modifications = { pathId, sceneObject: {}, addedNodes: [] }
-            modifierNode.modifications.set(pathId, modifications)
-          }
-
-          const updatedModifications: SceneObjectModifications = {
-            ...modifications.sceneObject,
-            name: this.name.toDescriptor(true),
-          }
-
-          const payload = {
-            modifierNodeId: modifierNode.id,
-            sceneId: modifierNode.sceneId,
-            pathId,
-            modifications: updatedModifications,
-          }
-
-          const response = await Http.put('/api/node-modifications', payload)
-
-          if (response.ok) {
-            runInAction(() => {
-              modifications.sceneObject = updatedModifications
-            })
-          }
-        }
-      }
+    if (this.isTopLevel) {
+      await this.node.scene.updateObjectComponent(this.id, ComponentType.Self, this.toDescriptor(false));
+    } else {
+      await this.node.scene.saveOverride(this.node, ComponentType.Self, this.name.toDescriptor(true));
     }
   }
 
   async saveComponent(componentType: ComponentType, component: SceneObjectComponent) {
-    // Is this a component being updated or is a modification to a component being updated?
-    if (this.isTopLevel) {
-      // A component is being updated.
-      const descriptor = component.toDescriptor(false);
+    if (!this.autosave || !this.node) {
+      return;
+    }
 
+    if (this.isTopLevel) {
+      const descriptor = component.toDescriptor(false);
       if (descriptor) {
-        await this.node?.scene.updateObjectComponent(this.id, componentType, descriptor)
+        await this.node.scene.updateObjectComponent(this.id, componentType, descriptor);
       }
     } else {
-      // A modification to a component is being updated.
-
-      if (this.node === undefined) {
-        throw new Error('node is not defined')
-      }
-
-      const descriptor = component.toDescriptor(true)
-
-      if (descriptor) {
-        const modifierNode = this.node?.getTopLevelModifierNode()?.modifierNode
-
-        if (modifierNode) {
-          const pathId = this.node.getPathId(modifierNode)
-
-          let modifications = modifierNode.modifications.get(pathId)
-
-          if (modifications === undefined) {
-            modifications = { pathId, sceneObject: {}, addedNodes: [] }
-            modifierNode.modifications.set(pathId, modifications)
-          }
-
-          const updatedModifications = {
-            ...modifications.sceneObject,
-            name: this.name.toDescriptor(true),
-            [componentType]: descriptor,
-          }
-
-          const payload = {
-            modifierNodeId: modifierNode.id,
-            sceneId: modifierNode.sceneId,
-            pathId,
-            modifications: updatedModifications,
-          }
-
-          const response = await Http.put('/api/node-modifications', payload)
-
-          if (response.ok) {
-            modifications.sceneObject = updatedModifications as SceneObjectModifications
-          }
-        }
-      }
+      await this.node.scene.saveOverride(this.node, componentType, component.toDescriptor(true));
     }
   }
 

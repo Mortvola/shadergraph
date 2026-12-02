@@ -90,9 +90,12 @@ class PSValue extends PropertyBase {
     }))
   }
 
-  update(descriptor?: PSValueDescriptor) {
+  update(descriptor?: PSValueDescriptor, override = false) {
     if (descriptor) {
-      this.applyDescriptor(descriptor)
+      runInAction(() => {
+        this.applyDescriptor(descriptor);
+        this.override = override;
+      });
     }
   }
 
@@ -122,7 +125,7 @@ class PSValue extends PropertyBase {
       return ({
         type: this.valueType,
         value: this.value,
-        curve: [this.curve[0].toDescriptor(), this.curve[0].toDescriptor()],
+        curve: [this.curve[0].toDescriptor(), this.curve[1].toDescriptor()],
         curveRange: this.curveRange,
       })
     }

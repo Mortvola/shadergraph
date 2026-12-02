@@ -16,16 +16,21 @@ export class Property<T, D> extends PropertyBase {
   }
 
   applyModifications(value?: T, override = false) {
-    this.disableReaction()
+    if (value !== undefined) {
+      this.replace(value, override);
+    }
+  }
 
-    runInAction(() => {
-      if (value !== undefined) {
+  replace(value: T, override = false) {
+    this.disableReaction();
+    try {
+      runInAction(() => {
         this.value = value;
         this.override = override;
-      }
-    })
-
-    this.enableReaction()
+      });
+    } finally {
+      this.enableReaction();
+    }
   }
 
   get(): T {

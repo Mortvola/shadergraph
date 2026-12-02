@@ -32,8 +32,20 @@ class LifetimeSize extends PSModule {
     }
   }
 
-  update(_descriptor?: LifetimeSizeDescriptor) {
+  update(descriptor?: LifetimeSizeDescriptor, override = false) {
+    if (!descriptor) {
+      return;
+    }
 
+    this.enabled.applyModifications(descriptor.enabled, override);
+    if (descriptor.size && isPSValue3DDescriptor(descriptor.size)) {
+      this.size.update(descriptor.size, override);
+    } else if (descriptor.size) {
+      const value = descriptor.size;
+      this.size.update({
+        separateAxes: false, type: value.type ?? PSValueType.Constant, values: [value, value, value],
+      }, override);
+    }
   }
 
   toDescriptor(overridesOnly: boolean): LifetimeSizeDescriptor | undefined {

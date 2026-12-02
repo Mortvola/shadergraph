@@ -31,12 +31,13 @@ class Emissions extends PSModule {
     this.bursts = new PSBursts(bursts, undefined, this.onChange)
   }
 
-  update(descriptor?: EmissionsDescriptor) {
+  update(descriptor?: EmissionsDescriptor, override = false) {
     if (descriptor) {
-      this.rate.set(descriptor.rate)
+      this.enabled.applyModifications(descriptor.enabled, override)
+      this.rate.applyModifications(descriptor.rate, override)
 
-      this.bursts.set(
-        (descriptor.bursts ?? []).map((burst) => ({
+      this.bursts.applyModifications(
+        descriptor.bursts?.map((burst) => ({
           key: uuidv4(),
           time: burst.time,
           count: new PSValue(burst.count, undefined, this.onChange),
@@ -44,6 +45,7 @@ class Emissions extends PSModule {
           interval: burst.interval ?? 1,
           probability: burst.probability,
         })),
+        override,
       )
     }
   }

@@ -15,8 +15,14 @@ class Collision extends PSModule {
     this.dampen = new PSNumber(descriptor?.dampen, 0, onChange);
   }
 
-  update(_descriptor?: CollisionDescriptor) {
+  update(descriptor?: CollisionDescriptor, override = false) {
+    if (!descriptor) {
+      return;
+    }
 
+    this.enabled.applyModifications(descriptor.enabled, override);
+    this.bounce.applyModifications(descriptor.bounce, override);
+    this.dampen.applyModifications(descriptor.dampen, override);
   }
 
   toDescriptor(overridesOnly: boolean): CollisionDescriptor | undefined {

@@ -29,7 +29,7 @@ const ShapeModule: React.FC<PropsType> = observer(({
         property={shape.type}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="type"
+        propertyPath="shape.type"
       >
         <ShapeTypeSelector value={shape.type.get()} onChange={handleShapeTypeChange} />
       </Property>

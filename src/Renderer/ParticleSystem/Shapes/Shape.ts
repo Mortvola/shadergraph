@@ -34,8 +34,17 @@ class Shape extends PSModule {
     this.hemisphere = new Sphere(true, descriptor?.hemisphere, onChange);
   }
 
-  update(_descriptor?: ShapeDescriptor) {
+  update(descriptor?: ShapeDescriptor, override = false) {
+    if (!descriptor) {
+      return;
+    }
 
+    this.enabled.applyModifications(descriptor.enabled, override);
+    this.type.applyModifications(descriptor.type, override);
+    this.cone.angle.applyModifications(descriptor.cone?.angle, override);
+    this.cone.originRadius.applyModifications(descriptor.cone?.originRadius, override);
+    this.sphere.radius.applyModifications(descriptor.sphere?.radius, override);
+    this.hemisphere.radius.applyModifications(descriptor.hemisphere?.radius, override);
   }
 
   toDescriptor(overridesOnly: boolean): ShapeDescriptor | undefined {

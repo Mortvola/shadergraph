@@ -65,8 +65,13 @@ class PSValue3D extends PropertyBase {
     }))
   }
 
-  update(_descriptor?: PSValue3DDescriptor) {
-
+  update(descriptor?: PSValue3DDescriptor, override = false) {
+    if (descriptor) {
+      runInAction(() => {
+        this.applyDescriptor(descriptor);
+        this.override = override;
+      });
+    }
   }
 
   applyDescriptor(descriptor: PSValue3DDescriptor & { value?: [number, number] }) {

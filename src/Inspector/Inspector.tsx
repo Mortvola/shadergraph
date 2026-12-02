@@ -90,9 +90,8 @@ const Inspector: React.FC<PropsType> = observer(({
   return (
     <div className={styles.inspector}>
       <div>
-        {
-          renderView()
-        }
+        {selectedNode?.scene.overrideError && <div role="alert">{selectedNode.scene.overrideError}</div>}
+        {renderView()}
       </div>
     </div>
   )

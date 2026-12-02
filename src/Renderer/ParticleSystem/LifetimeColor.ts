@@ -19,7 +19,13 @@ class LifetimeColor extends PSModule {
     })
   }
 
-  update(_descriptor?: LifetimeColorDescriptor) {
+  update(descriptor?: LifetimeColorDescriptor, override = false) {
+    if (!descriptor) {
+      return;
+    }
+
+    this.enabled.applyModifications(descriptor.enabled, override);
+    this.color.update(descriptor.color, override);
   }
 
   toDescriptor(overridesOnly: boolean): LifetimeColorDescriptor | undefined {

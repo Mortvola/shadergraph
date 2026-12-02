@@ -51,7 +51,26 @@ class Renderer extends PSModule {
     );
   }
 
-  update(_descriptor?: RendererDescriptor) {
+  update(descriptor?: RendererDescriptor, override = false, reset = false) {
+    if (!descriptor) {
+      return;
+    }
+
+    this.enabled.applyModifications(descriptor.enabled, override);
+    this.mode.applyModifications(descriptor.mode, override);
+    this.renderAlignment.applyModifications(descriptor.renderAlignment, override);
+    if (reset || descriptor.materialId !== undefined) {
+      if (this.materialId.get() !== descriptor.materialId) {
+        runInAction(() => { this.material = undefined });
+      }
+      this.materialId.replace(descriptor.materialId, override);
+    }
+    if (reset || descriptor.meshId !== undefined) {
+      if (this.meshId.get() !== descriptor.meshId) {
+        this.drawable = undefined;
+      }
+      this.meshId.replace(descriptor.meshId, override);
+    }
   }
 
   onMaterialChange = () => {

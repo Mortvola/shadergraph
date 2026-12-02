@@ -23,6 +23,20 @@ import type PropsBase from '../../Renderer/Properties/PropsBase';
 
 type ModifierNodeEntry = { modifier: ModifierNode, node?: SceneNode }
 
+type OverrideKey = { key: ComponentType, propertyPath?: string }
+type OverrideAddress = { modifierNodeId: number, sceneId: number, pathId: number }
+type OverrideOperation =
+  | { change: { key: ComponentType, value: unknown, previous: unknown } }
+  | { apply: OverrideKey & { nodeId: number, sceneId: number } }
+  | { remove: OverrideKey }
+  | { source: OverrideKey & OverrideAddress }
+
+type OverrideResult = {
+  modifications: SceneObjectModifications,
+  base?: ComponentPropsDescriptor | string,
+  sourceModifications?: SceneObjectModifications,
+}
+
 class Scene implements SceneInterface {
   id: number;
 
@@ -49,6 +63,11 @@ class Scene implements SceneInterface {
     nodes: SceneNode[],
   }> = new Map()
 
+  @observable
+  accessor overrideError: string | null = null;
+
+  private pendingOverride = Promise.resolve();
+
   constructor(id: number) {
     this.id = id
   }
@@ -58,13 +77,11 @@ class Scene implements SceneInterface {
       const modNode = this.getNode(mod.nodeId, mod.sceneId)
 
       if (isModifierNode(modNode)) {
-        for (const modification of modifications) {
-          modNode.modifications.set(modification.pathId, {
-            pathId: modification.pathId,
-            sceneObject: modification.sceneObject,
-            addedNodes: modification.addedNodes,
-          })
-        }
+        modNode.modifications.set(mod.pathId, {
+          pathId: mod.pathId,
+          sceneObject: mod.sceneObject,
+          addedNodes: mod.addedNodes,
+        })
       }
     }
   }
@@ -402,243 +419,174 @@ class Scene implements SceneInterface {
     }
 
     for (const node of object.nodes) {
-      node.sceneObject.autosave = false
+      const autosave = node.sceneObject.autosave;
+      node.sceneObject.autosave = false;
+      try {
+        if (componentType === ComponentType.Self) {
+          node.sceneObject.updateComponent(componentType, object.descriptor.name, false)
+        } else {
+          const descriptor = object.components.get(componentType)
 
-      if (componentType === ComponentType.Self) {
-        node.sceneObject.updateComponent(componentType, object.descriptor.name, false)
-      } else {
-        const descriptor = object.components.get(componentType)
-
-        if (descriptor === undefined) {
-          throw new Error('descriptor not found')
-        }
-
-        node.sceneObject.updateComponent(componentType, descriptor, false)
-      }
-
-      let n: SceneNode | undefined = node.sceneRoot;
-
-      while (n) {
-        if (n.modifierNode) {
-          const mods = n.modifierNode.getModificationEntry(node.getPathId(n.modifierNode));
-
-          const componentMod = mods.sceneObject[componentType]
-
-          if (componentMod) {
-            node.sceneObject.updateComponent(componentType, componentMod, true)
+          if (descriptor === undefined) {
+            throw new Error('descriptor not found')
           }
+
+          node.sceneObject.updateComponent(componentType, descriptor, false, true)
         }
 
-        n = (n.parentModifierNode?.parent ?? n.parent)?.sceneRoot
-      }
+        let n: SceneNode | undefined = node.sceneRoot;
+        const editableModifier = node.getTopLevelModifierNode()?.modifierNode;
 
-      node.sceneObject.autosave = true
-    }
-  }
+        while (n) {
+          if (n.modifierNode) {
+            const mods = n.modifierNode.getModificationEntry(node.getPathId(n.modifierNode));
 
-  private static deleteOverride(mod: ModificationEntry, componentType: ComponentType, propertyPath?: string) {
-    if (componentType === ComponentType.Self) {
-      if (propertyPath === undefined) {
-        delete mod.sceneObject['name']
-      } else {
-        delete mod.sceneObject[propertyPath]
-      }
-    } else {
-      if (propertyPath === undefined) {
-        delete mod.sceneObject[componentType]
-      } else {
-        const comp = mod.sceneObject[componentType]
+            const componentMod = mods.sceneObject[componentType]
 
-        if (typeof comp !== 'object') {
-          throw new Error('component not found')
-        }
-
-        delete comp[propertyPath]
-
-        // If there are no properties left then delete the whole component from the modifications.
-        const names = Object.getOwnPropertyNames(comp)
-        if (names.length === 0) {
-          delete mod.sceneObject[componentType]
-        }
-      }
-
-      // TODO: Remove the modification entry if there are no components left
-      // in the sceneObject.
-    }
-  }
-
-  private async revertOverride(
-    node: SceneNode,
-    modifierNode: ModifierNode,
-    componentType: ComponentType,
-    propertyPath?: string,
-  ) {
-    const pathId = node.getPathId(modifierNode)
-    const srcMod = modifierNode.getModificationEntry(pathId)
-
-    // Delete the component from the scene object or
-    // the property from the scene object.
-    Scene.deleteOverride(srcMod, componentType, propertyPath)
-
-    const payload = {
-      modifierNodeId: modifierNode.id,
-      sceneId: modifierNode.sceneId,
-      pathId,
-      modifications: srcMod.sceneObject,
-    }
-
-    const response = await Http.put('/api/node-modifications', payload)
-
-    if (response.ok) {
-      /* nothing */
-    }
-
-    this.rebuildSceneObject(node.sceneObject, componentType)
-  }
-
-  private async applyOverride(
-    node: SceneNode,             // The node to apply the overrides to
-    modifierNode: ModifierNode, // The overrides
-    componentType: ComponentType,
-    propertyPath?: string,
-  ) {
-    node.sceneObject.autosave = false;
-
-    const pathId = node.getPathId(modifierNode)
-
-    const srcMod = modifierNode.getModificationEntry(pathId)
-
-    if (componentType === ComponentType.Self) {
-      const object = this.objects.get(node.sceneObject.id)
-
-      if (object === undefined) {
-        throw new Error('object not found')
-      }
-
-      const mod = (srcMod.sceneObject[componentType] as unknown)
-      node.sceneObject.name.set(mod as string, false)
-
-      object.descriptor = node.sceneObject.toDescriptor(false) as SceneObjectDescriptor
-
-      const updatedModifications: SceneObjectModifications = {
-        ...srcMod.sceneObject,
-      }
-
-      delete updatedModifications['name']
-
-      const payload = {
-        modifierNodeId: modifierNode.id,
-        sceneId: modifierNode.sceneId,
-        pathId,
-        modifications: updatedModifications,
-      }
-
-      const response = await Http.put('/api/node-modifications', payload)
-
-      if (response.ok) {
-        runInAction(() => {
-          srcMod.sceneObject = updatedModifications
-        })
-      }
-
-      // If there are no properties left then delete the whole component from the modifications.
-      // const names = Object.getOwnPropertyNames(comp)
-      // if (names.length === 0) {
-      //   delete srcMod.sceneObject[componentType]
-      // }
-
-      this.rebuildSceneObject(node.sceneObject, componentType)
-    } else {
-      const component = node.sceneObject.components[componentType];
-
-      if (component) {
-        const object = this.objects.get(node.sceneObject.id)
-
-        if (object === undefined) {
-          throw new Error('object not found')
-        }
-
-        const descriptor = object.components.get(componentType)
-
-        if (descriptor === undefined) {
-          throw new Error('descriptor not found')
-        }
-
-        let mod = srcMod.sceneObject[componentType]
-
-        if (typeof mod === 'object') {
-          if (propertyPath) {
-            mod = {
-              [propertyPath]: mod[propertyPath],
+            if (componentMod !== undefined) {
+              node.sceneObject.updateComponent(componentType, componentMod, n.modifierNode === editableModifier)
             }
           }
 
-          node.sceneObject.updateComponent(componentType, descriptor, false)
-          node.sceneObject.updateComponent(componentType, mod, false)
-
-          const component = node.sceneObject.components[componentType]
-          const newDescriptor = component.toDescriptor(false)
-
-          if (newDescriptor === undefined) {
-            throw new Error('new descriptor is undefined')
-          }
-
-          // TODO: Save the new descriptor to the database.
-
-          object.components.set(componentType, newDescriptor)
-
-          // Delete the component from the scene object or
-          // the property from the scene object.
-          Scene.deleteOverride(srcMod, componentType, propertyPath)
-
-          this.rebuildSceneObject(node.sceneObject, componentType)
+          n = (n.parentModifierNode?.parent ?? n.parent)?.sceneRoot
         }
+      } finally {
+        node.sceneObject.autosave = autosave;
       }
     }
-
-    node.sceneObject.autosave = true;
   }
 
-  private async applyAsOverride(
-    root: SceneNode,
+  private queueOverride(operation: () => Promise<void>) {
+    this.pendingOverride = this.pendingOverride.then(async () => {
+      runInAction(() => { this.overrideError = null });
+      try {
+        await operation()
+      } catch (error) {
+        runInAction(() => {
+          this.overrideError = error instanceof Error ? error.message : 'Could not save the scene override.';
+        });
+      }
+    });
+    return this.pendingOverride;
+  }
+
+  private static overrideAddress(node: SceneNode, modifier: ModifierNode): OverrideAddress {
+    return { modifierNodeId: modifier.id, sceneId: modifier.sceneId, pathId: node.getPathId(modifier) };
+  }
+
+  private async updateOverride(address: OverrideAddress, operation: OverrideOperation) {
+    const response = await Http.put<OverrideOperation & OverrideAddress, OverrideResult>(
+      '/api/node-modifications', { ...address, ...operation },
+    );
+    if (!response.ok) {
+      throw new Error(response.status === 409
+        ? 'The scene override changed. Reload the scene and try again.'
+        : 'Could not save the scene override.');
+    }
+
+    return response.body();
+  }
+
+  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown): Promise<void> {
+    const modifier = node.getTopLevelModifierNode()?.modifierNode;
+    if (!modifier) {
+      return Promise.resolve();
+    }
+
+    const address = Scene.overrideAddress(node, modifier);
+    // Capture the edit now. The previous saved value is read once earlier writes have finished.
+    const snapshot: unknown = JSON.parse(JSON.stringify(value ?? null));
+    return this.queueOverride(async () => {
+      const entry = modifier.getModificationEntry(address.pathId);
+      const { modifications } = await this.updateOverride(address, {
+        change: { key: componentType, value: snapshot, previous: entry.sceneObject[componentType] ?? null },
+      });
+
+      runInAction(() => {
+        if (Object.hasOwn(modifications, componentType)) {
+          entry.sceneObject[componentType] = modifications[componentType];
+        } else {
+          delete entry.sceneObject[componentType];
+        }
+      });
+    });
+  }
+
+  private revertOverride(
     node: SceneNode,
-    modifierNode: ModifierNode,
+    modifier: ModifierNode,
     componentType: ComponentType,
     propertyPath?: string,
   ) {
-    if (root.modifierNode === undefined) {
-      throw new Error('modifier node not set')
-    }
+    return this.queueOverride(async () => {
+      const address = Scene.overrideAddress(node, modifier);
+      const { modifications } = await this.updateOverride(address, {
+        remove: { key: componentType, propertyPath },
+      });
 
-    const srcMod = root.modifierNode.getModificationEntry(node.getPathId(root.modifierNode))
-    const destMod = modifierNode.getModificationEntry(node.getPathId(modifierNode))
+      const entry = modifier.getModificationEntry(address.pathId);
+      runInAction(() => { entry.sceneObject = modifications });
+      this.rebuildSceneObject(node.sceneObject, componentType);
+    });
+  }
 
-    const payload = {
-      modifierNodeId: modifierNode.id,
-      sceneId: modifierNode.sceneId,
-      pathId: destMod.pathId,
-      source: {
-        modifierNodeId: root.modifierNode.id,
-        sceneId: root.modifierNode.sceneId,
-        pathId: srcMod.pathId,
-        key: componentType,
-      },
-    }
+  private applyOverride(
+    node: SceneNode,
+    modifier: ModifierNode,
+    componentType: ComponentType,
+    propertyPath?: string,
+  ) {
+    return this.queueOverride(async () => {
+      const object = this.objects.get(node.sceneObject.id);
+      if (!object) {
+        throw new Error('Could not find the base scene object.');
+      }
 
-    const response = await Http.put('/api/node-modifications', payload)
+      const address = Scene.overrideAddress(node, modifier);
+      const { base, modifications } = await this.updateOverride(address, {
+        apply: { key: componentType, propertyPath, nodeId: node.id, sceneId: node.sceneId },
+      });
 
-    if (response.ok) {
+      const entry = modifier.getModificationEntry(address.pathId);
       runInAction(() => {
-        destMod.sceneObject = {
-          ...destMod.sceneObject,
-          [componentType]: srcMod.sceneObject[componentType],
+        if (componentType === ComponentType.Self && typeof base === 'string') {
+          object.descriptor = { ...object.descriptor, name: base };
+        } else if (base && typeof base === 'object') {
+          object.components.set(componentType, base);
         }
+        entry.sceneObject = modifications;
+      });
+      this.rebuildSceneObject(node.sceneObject, componentType);
+    });
+  }
 
-        delete srcMod.sceneObject[componentType]
-      })
-
-      console.log(JSON.stringify(destMod.sceneObject))
+  private applyAsOverride(
+    root: SceneNode,
+    node: SceneNode,
+    modifier: ModifierNode,
+    componentType: ComponentType,
+    propertyPath?: string,
+  ) {
+    const sourceModifier = root.modifierNode;
+    if (!sourceModifier) {
+      return;
     }
+
+    return this.queueOverride(async () => {
+      const source = Scene.overrideAddress(node, sourceModifier);
+      const destination = Scene.overrideAddress(node, modifier);
+      const { modifications, sourceModifications } = await this.updateOverride(destination, {
+        source: { ...source, key: componentType, propertyPath },
+      });
+
+      runInAction(() => {
+        modifier.getModificationEntry(destination.pathId).sceneObject = modifications;
+        if (sourceModifications) {
+          sourceModifier.getModificationEntry(source.pathId).sceneObject = sourceModifications;
+        }
+      });
+      this.rebuildSceneObject(node.sceneObject, componentType);
+    });
   }
 
   getApplyTargets(node: SceneNode, componentType: ComponentType, propertyPath?: string) {

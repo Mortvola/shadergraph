@@ -21,8 +21,13 @@ class LifetimeVelocity extends PSModule {
     })
   }
 
-  update(_descriptor?: LifetimeVelocityDescriptor) {
+  update(descriptor?: LifetimeVelocityDescriptor, override = false) {
+    if (!descriptor) {
+      return;
+    }
 
+    this.enabled.applyModifications(descriptor.enabled, override);
+    this.speedModifier.update(descriptor.speedModifier, override);
   }
 
   toDescriptor(overridesOnly: boolean): LifetimeVelocityDescriptor | undefined {

@@ -110,7 +110,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
         property={value.mode}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="mode"
+        propertyPath="renderer.mode"
       >
         <PSRenderModeTypeSelector value={value.mode.get()} onChange={handleModeChange} />
       </Property>
@@ -124,7 +124,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
               onDrop={handleDrop}
               sceneNode={sceneNode}
               componentType={ComponentType.ParticleSystem}
-              propertyPath="meshId"
+              propertyPath="renderer.meshId"
             >
               <div>
                 {
@@ -142,7 +142,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
         onDrop={handleDrop}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="materialId"
+        propertyPath="renderer.materialId"
       >
         <div>
           {
@@ -152,10 +152,10 @@ const PSRenderer: React.FC<PropsType> = observer(({
       </Property>
       <Property
         label="Render Alignment"
-        property={value.mode}
+        property={value.renderAlignment}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="mode"
+        propertyPath="renderer.renderAlignment"
       >
         <PSRenderAlignmentSelector value={value.renderAlignment.get()} onChange={handleRenderAlignmentChange} />
       </Property>

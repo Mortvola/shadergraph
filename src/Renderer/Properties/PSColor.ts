@@ -73,8 +73,13 @@ class PSColor extends PropertyBase {
     }));
   }
 
-  update(_descriptor?: PSColorDescriptor) {
-
+  update(descriptor?: PSColorDescriptor, override = false) {
+    if (descriptor) {
+      runInAction(() => {
+        this.applyDescriptor(descriptor);
+        this.override = override;
+      });
+    }
   }
 
   applyDescriptor(descriptor: PSColorDescriptor) {

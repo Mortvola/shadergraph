@@ -29,7 +29,7 @@ const Collision: React.FC<PropsType> = ({
         property={value.bounce}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="bounce"
+        propertyPath="collision.bounce"
       >
         <NumberInput value={value.bounce.get()} onChange={handleBounceChange} />
       </Property>
@@ -38,7 +38,7 @@ const Collision: React.FC<PropsType> = ({
         property={value.dampen}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="dampen"
+        propertyPath="collision.dampen"
       >
         <NumberInput value={value.dampen.get()} onChange={handleDampenChange} />
       </Property>

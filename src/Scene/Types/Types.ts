@@ -81,6 +81,10 @@ export interface SceneInterface {
     descriptor: ComponentPropsDescriptor,
   ): Promise<void>;
 
+  overrideError: string | null;
+
+  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown): Promise<void>;
+
   getApplyTargets(
     node: SceneNode,
     componentType: ComponentType,
@@ -120,6 +124,7 @@ export interface SceneObjectInterface {
     componentType: ComponentType,
     componentDescriptor: ComponentPropsDescriptor | string,
     override: boolean,
+    reset?: boolean,
   ): void;
 
   addComponent(componentType: ComponentType, component: SceneObjectComponent): void;

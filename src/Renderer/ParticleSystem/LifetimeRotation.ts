@@ -18,8 +18,13 @@ class LifetimeRotation extends PSModule {
     );
   }
 
-  update(_descriptor?: LifetimeRotationDescriptor) {
+  update(descriptor?: LifetimeRotationDescriptor, override = false) {
+    if (!descriptor) {
+      return;
+    }
 
+    this.enabled.applyModifications(descriptor.enabled, override);
+    this.angularVelocity.update(descriptor.angularVelocity, override);
   }
 
   toDescriptor(overridesOnly: boolean): LifetimeRotationDescriptor | undefined {
