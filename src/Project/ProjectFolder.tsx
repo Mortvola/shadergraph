@@ -31,6 +31,7 @@ const ProjectFolder: React.FC<PropsType> = observer(({
   }, [project, folder])
 
   const [droppable, setDroppable] = React.useState<boolean>(false);
+  const [moveError, setMoveError] = React.useState(false);
 
   const handleDragOver: React.DragEventHandler = (event) => {
     event.stopPropagation();
@@ -39,8 +40,8 @@ const ProjectFolder: React.FC<PropsType> = observer(({
     if ((
       event.dataTransfer.types[0] === 'application/project-item'
       && store.draggingItem
+      && store.draggingItem.parent
       && store.draggingItem.parent !== folder
-      && store.draggingItem.id !== folder.id
       && !folder.isAncestor(store.draggingItem)
     )) {
       event.dataTransfer.dropEffect = 'move';
@@ -69,14 +70,10 @@ const ProjectFolder: React.FC<PropsType> = observer(({
       if (event.dataTransfer.types[0] === 'application/project-item') {
         const item = store.draggingItem;
 
-        (
-          async () => {
-            if (item && item.parent && !folder.isAncestor(item)) {
-              await item.parent.removeItem(item)
-              await folder.addItem(item)
-            }
-          }
-        )()
+        if (item) {
+          setMoveError(false);
+          folder.moveItem(item).catch(() => setMoveError(true));
+        }
       }
       else if (event.dataTransfer.types[0] === 'application/scene-item') {
         if (isTreeNode(store.scene?.draggingNode)) {
@@ -149,6 +146,7 @@ const ProjectFolder: React.FC<PropsType> = observer(({
         style={{ paddingLeft: 12 }}
       >
         <NewProjectItem project={project} folder={folder} />
+        {moveError && <div role="alert">Could not move the project item.</div>}
         {
           folder.open
             ? renderFolderItems()

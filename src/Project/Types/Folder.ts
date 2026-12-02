@@ -5,6 +5,8 @@ import { ProjectItemType, isFolder } from './types';
 import Http from '../../Http/src';
 
 class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
+  private static pendingMoves = new WeakMap<ProjectInterface, Promise<void>>();
+
   items: ProjectItemLike[] = []
 
   project: ProjectInterface
@@ -34,17 +36,13 @@ class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
   isAncestor(item: ProjectItemLike): boolean {
     if (isFolder(item)) {
       // eslint-disable-next-line @typescript-eslint/no-this-alias
-      let child: FolderInterface | null = this;
-      for (;;) {
-        if (child === null || child.parent === item) {
-          break;
+      let folder: FolderInterface | null = this;
+      while (folder) {
+        if (folder.id === item.id) {
+          return true;
         }
 
-        child = child.parent;
-      }
-
-      if (child) {
-        return true;
+        folder = folder.parent;
       }
     }
 
@@ -69,37 +67,42 @@ class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
     })
   }
 
-  async addItem(item: ProjectItemLike): Promise<void> {
-    if (item.parent !== this) {
-      if (this.isAncestor(item)) {
-        throw new Error('item is an ancestor of the destination')
+  addItem(item: ProjectItemLike): void {
+    runInAction(() => {
+      if (!this.items.some((child) => child.id === item.id)) {
+        this.items = this.items.concat([item]);
+        this.sortItems();
+      }
+    })
+  }
+
+  moveItem(item: ProjectItemLike): Promise<void> {
+    // Recheck the tree after earlier moves, which may have changed the destination's ancestry.
+    const move = (Folder.pendingMoves.get(this.project) ?? Promise.resolve()).then(async () => {
+      const oldParent = item.parent;
+      if (oldParent === this) {
+        return;
+      }
+
+      if (!oldParent || this.isAncestor(item)) {
+        throw new Error('Invalid move destination');
       }
 
       const response = await Http.patch(`/api/folders/${item.id}`, {
         parentId: this.id === -1 ? null : this.id,
-      })
-
-      if (response.ok) {
-        runInAction(() => {
-          this.items = this.items.concat([item]);
-
-          this.sortItems()
-
-          item.parent = this;
-        })
+      });
+      if (!response.ok) {
+        throw new Error(`Move failed with status ${response.status}`);
       }
-    }
-    else {
+
       runInAction(() => {
-        const index = this.items.findIndex((i) => (i.id === item.id))
-
-        if (index === -1) {
-          this.items = this.items.concat([item]);
-
-          this.sortItems()
-        }
-      })
-    }
+        oldParent.items = oldParent.items.filter((child) => child.id !== item.id);
+        item.parent = this;
+        this.addItem(item);
+      });
+    });
+    Folder.pendingMoves.set(this.project, move.catch(() => {}));
+    return move;
   }
 
   addItems(items: ProjectItemLike[]): void {
@@ -112,28 +115,6 @@ class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
         item.parent = this;
       }
     })
-  }
-
-  async removeItem(item: ProjectItemLike): Promise<void> {
-    const response = await Http.patch(`/api/folders/${item.id}`, {
-      parentId: null,
-    })
-
-    if (response.ok) {
-      runInAction(() => {
-        const index = this.items.findIndex((i) => i.id === item.id)
-
-        if (index !== -1) {
-          // Remove from the parent.
-          this.items = [
-            ...this.items.slice(0, index),
-            ...this.items.slice(index + 1),
-          ]
-
-          item.parent = null;
-        }
-      })
-    }
   }
 
   async deleteItem(item: ProjectItemLike) {

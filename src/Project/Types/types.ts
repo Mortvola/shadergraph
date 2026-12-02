@@ -98,11 +98,11 @@ export interface FolderInterface extends ProjectItemInterface<FolderInterface> {
 
   toggleOpen(): void;
 
-  addItem(item: ProjectItemLike): Promise<void>
+  addItem(item: ProjectItemLike): void
 
   addItems(items: ProjectItemLike[]): void
 
-  removeItem(item: ProjectItemLike): Promise<void>
+  moveItem(item: ProjectItemLike): Promise<void>
 
   isAncestor(item: ProjectItemLike): boolean
 

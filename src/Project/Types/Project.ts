@@ -79,9 +79,7 @@ class Project implements ProjectInterface {
 
       const folder = new Folder(rec.id, rec.name, parent, this)
 
-      await this.projectItems?.addItem(folder);
-      // this.projectItems = this.projectItems.concat([folder]);
-      // this.projectItems.sort((a, b) => a.name.localeCompare(b.name))
+      parent.addItem(folder);
     }
   }
 
