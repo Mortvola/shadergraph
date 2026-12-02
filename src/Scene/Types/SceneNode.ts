@@ -286,6 +286,13 @@ class SceneNode {
       throw new Error('Cannot reparent root nodes')
     }
 
+    if (newParent === this.parent) {
+      return;
+    }
+    if (newParent === this || newParent.isAncestor(this)) {
+      throw new Error('The move would create a cycle in the scene.');
+    }
+
     const { descriptor: previousParent } = this.parent.getParentDescriptor()
     const { descriptor: parent, modifierNode: newModifierNode } = newParent.getParentDescriptor()
 
@@ -299,17 +306,18 @@ class SceneNode {
       payload,
     )
 
-    if (response.ok) {
-      const body = await response.body()
-
-      runInAction(() => {
-        this.scene.processModifications(body)
-
-        this.parentModifierNode = newModifierNode
-
-        newParent.addNode(this);
-      })
+    if (!response.ok) {
+      throw new Error(response.status === 409
+        ? 'The scene hierarchy changed. Reload the scene and try again.'
+        : 'The server rejected the scene move.');
     }
+
+    const body = await response.body()
+    runInAction(() => {
+      this.scene.processModifications(body)
+      this.parentModifierNode = newModifierNode
+      newParent.addNode(this);
+    })
   }
 
   async applyConnectionOverride(parentWrapperId?: number): Promise<void> {

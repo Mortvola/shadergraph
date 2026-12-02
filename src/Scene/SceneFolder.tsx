@@ -30,6 +30,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
   // }, [folder, store])
 
   const [droppable, setDroppable] = React.useState<boolean>(false);
+  const [moveError, setMoveError] = React.useState<string | null>(null);
 
   const handleDragOver: React.DragEventHandler = (event) => {
     event.stopPropagation();
@@ -38,6 +39,8 @@ const SceneFolder: React.FC<PropsType> = observer(({
     if ((
       event.dataTransfer.types[0] === 'application/scene-item'
       && scene.draggingNode
+      && scene.draggingNode.isTopLevel
+      && scene.draggingNode.parent
       && scene.draggingNode.parent !== folder
       && scene.draggingNode !== folder
       && !folder.isAncestor(scene.draggingNode)
@@ -53,6 +56,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
     }
     else {
       event.dataTransfer.dropEffect = 'none';
+      setDroppable(false);
     }
   }
 
@@ -67,7 +71,10 @@ const SceneFolder: React.FC<PropsType> = observer(({
     if (droppable) {
       if (event.dataTransfer.types[0] === 'application/scene-item') {
         if (scene.draggingNode) {
-          scene.draggingNode.reparent(folder)
+          setMoveError(null);
+          scene.draggingNode.reparent(folder).catch((error: unknown) => {
+            setMoveError(error instanceof Error ? error.message : 'Could not move the scene node.');
+          });
         }
       }
       else if (
@@ -174,6 +181,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
         draggable
         level={level}
       />
+      {moveError && <div role="alert">{moveError}</div>}
       {
         folder.newItemType
           ? (
