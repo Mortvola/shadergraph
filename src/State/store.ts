@@ -18,6 +18,8 @@ import { type GraphInterface } from './GraphInterface';
 import { modelManager } from '../Renderer/Models/ModelManager';
 import ModelItem from '../Renderer/Models/ModelItem';
 import UndoQueue from './UndoQueue';
+import Http from '../Http/src';
+import type { ProjectInterface } from '../Project/Types/types';
 
 class Store implements StoreInterface {
   @observable
@@ -42,6 +44,15 @@ class Store implements StoreInterface {
   @observable
   accessor scene: SceneInterface | undefined;
 
+  @observable
+  accessor projectLoading = false;
+
+  @observable
+  accessor projectError: string | null = null;
+
+  private projectRequest = 0;
+  private itemRequest = 0;
+
   undoQueue: UndoQueue;
 
   // projectItems = new Folder(-1, '', null, this)
@@ -50,9 +61,6 @@ class Store implements StoreInterface {
 
   private constructor(mainRenderer: Renderer, previewRenderer: Renderer) {
     this.project = new Project();
-    const projectId = parseInt(localStorage.getItem('projectId') ?? '1', 10);
-    this.project.open(projectId);
-
     this.mainView = mainRenderer;
     this.shaderPreview = previewRenderer;
 
@@ -92,7 +100,77 @@ class Store implements StoreInterface {
     const mainRenderer = await Renderer.create();
     const previewRenderer = await Renderer.create(false);
 
-    return new Store(mainRenderer, previewRenderer)
+    const store = new Store(mainRenderer, previewRenderer);
+    const rememberedId = Number(localStorage.getItem('projectId') ?? '1');
+    void store.openProject(Number.isSafeInteger(rememberedId) && rememberedId > 0 ? rememberedId : 1);
+    return store;
+  }
+
+  openProject(projectId: number) {
+    return this.switchProject(() => Promise.resolve(projectId));
+  }
+
+  createProject() {
+    return this.switchProject(async () => {
+      const response = await Http.post<void, { id: number }>('/api/projects');
+      if (!response.ok) {
+        throw new Error('Could not create the project.');
+      }
+      return (await response.body()).id;
+    });
+  }
+
+  cancelProjectSwitch() {
+    this.projectRequest++;
+    runInAction(() => { this.projectLoading = false });
+  }
+
+  clearProjectError() {
+    runInAction(() => { this.projectError = null });
+  }
+
+  private async switchProject(getProjectId: () => Promise<number>): Promise<boolean> {
+    const request = ++this.projectRequest;
+    runInAction(() => {
+      this.projectLoading = true;
+      this.projectError = null;
+    });
+
+    try {
+      const id = await getProjectId();
+      if (request !== this.projectRequest) {
+        return false;
+      }
+      const next = new Project();
+      await next.open(id);
+      if (request !== this.projectRequest) {
+        return false;
+      }
+
+      runInAction(() => {
+        localStorage.setItem('projectId', String(id));
+        this.scene?.removeScene();
+        this.scene = undefined;
+        this.graph = null;
+        this.project = next;
+        this.projectError = null;
+        this.draggingItem = null;
+        this.dragObject = null;
+        this.undoQueue.queue = [];
+      });
+      return true;
+    } catch (error) {
+      if (request === this.projectRequest) {
+        runInAction(() => {
+          this.projectError = error instanceof Error ? error.message : 'Could not open the project.';
+        });
+      }
+      return false;
+    } finally {
+      if (request === this.projectRequest) {
+        runInAction(() => { this.projectLoading = false });
+      }
+    }
   }
 
   setDragObject(object: unknown | null) {
@@ -103,7 +181,11 @@ class Store implements StoreInterface {
     return this.dragObject;
   }
 
-  async selectItem(item: ProjectItemLike | null) {
+  async selectItem(item: ProjectItemLike | null, project: ProjectInterface = this.project) {
+    if (project !== this.project) {
+      return;
+    }
+
     if (
       this.project.selectedItem?.type === ProjectItemType.SceneObject
       && isGameObject(this.project.selectedItem.item)
@@ -138,45 +220,47 @@ class Store implements StoreInterface {
         this.scene.selectedNode = null;
       }
 
-      item?.getItem()
       this.project.selectedItem = item;
     })
+
+    try {
+      await item?.getItem();
+    } catch {
+      if (project === this.project && project.selectedItem === item && !this.projectLoading) {
+        runInAction(() => { this.projectError = 'Could not load the selected project item.' });
+      }
+    }
   }
 
-  async openItem(item: ProjectItemLike) {
-    switch (item.type) {
-      case ProjectItemType.Scene: {
-        if (isSceneItem(item)) {
-          const scene = await item.getItem();
+  async openItem(item: ProjectItemLike, project: ProjectInterface = this.project) {
+    if (project !== this.project || (!isSceneItem(item) && !isShaderItem(item))) {
+      return;
+    }
 
-          if (scene) {
-            runInAction(() => {
-              if (this.scene) {
-                this.scene.removeScene()
-              }
-              this.scene = scene;
-              scene.renderScene();
-            })
-          }
+    const request = ++this.itemRequest;
+    try {
+      if (isSceneItem(item)) {
+        const scene = await item.getItem();
+        if (scene && project === this.project && request === this.itemRequest) {
+          runInAction(() => {
+            this.scene?.removeScene();
+            this.scene = scene;
+            scene.renderScene();
+          });
         }
-
-        break;
+      } else if (isShaderItem(item)) {
+        const shader = await item.getItem();
+        if (shader && project === this.project && request === this.itemRequest) {
+          runInAction(() => {
+            shaderGraphRenderer.setTranslation(0, 0);
+            this.graph = shader;
+            shader.applyMaterial();
+          });
+        }
       }
-
-      case 'shader': {
-        if (isShaderItem(item)) {
-          const shader = await item.getItem();
-
-          if (shader) {
-            runInAction(() => {
-              shaderGraphRenderer.setTranslation(0, 0)
-              this.graph = shader
-              this.graph.applyMaterial()
-            })
-          }
-        }
-
-        break;
+    } catch {
+      if (project === this.project && request === this.itemRequest) {
+        runInAction(() => { this.projectError = 'Could not open the project item.' });
       }
     }
   }

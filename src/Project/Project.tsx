@@ -18,11 +18,11 @@ const Project: React.FC<PropsType> = observer(({
   const store = useStores();
 
   const handleSelect = (item: ProjectItemLike) => {
-    store.selectItem(item);
+    store.selectItem(item, project);
   }
 
   const handleOpen = (item: ProjectItemLike) => {
-    store.openItem(item)
+    store.openItem(item, project)
   }
 
   return (

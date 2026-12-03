@@ -9,55 +9,62 @@ type PropsType = {
   show?: boolean
   onHide?: () => void,
   onSelect?: (id: number) => void,
+  switching?: boolean,
+  error?: string | null,
 }
 
 const OpenProjectDialog: React.FC<PropsType> = ({
   show = false,
   onHide,
   onSelect,
+  switching = false,
+  error,
 }) => {
   type ProjectEntry = {
     id: number,
     name: string,
     date: DateTime,
   }
-  const [projects, setProjects] = React.useState<ProjectEntry[] | undefined>()
+  const [projects, setProjects] = React.useState<ProjectEntry[]>([]);
+  const [selectedId, setSelectedId] = React.useState<number | null>(null);
+  const [listError, setListError] = React.useState<string | null>(null);
+  const [listing, setListing] = React.useState(false);
 
   React.useEffect(() => {
-    if (show) {
-      (
-        async () => {
-          const response = await Http.get<{ id: number, name: string, date: string }[]>('/api/projects')
+    if (!show) {
+      return;
+    }
 
-          if (response.ok) {
-            const body = await response.body()
+    let active = true;
+    setProjects([]);
+    setSelectedId(null);
+    setListError(null);
+    setListing(true);
 
-            const entries: ProjectEntry[] = body.map((entry) => ({
-              id: entry.id,
-              name: entry.name,
-              date: DateTime.fromISO(entry.date),
-            }))
-
-            setProjects(entries)
-          }
+    const loadProjects = async () => {
+      try {
+        const response = await Http.get<{ id: number, name: string, date: string }[]>('/api/projects');
+        if (!response.ok) {
+          throw new Error('Could not load the list of projects.');
         }
-      )()
-    }
-  }, [show])
+        const body = await response.body();
+        if (active) {
+          setProjects(body.map(({ id, name, date }) => ({ id, name, date: DateTime.fromISO(date) })));
+        }
+      } catch {
+        if (active) {
+          setListError('Could not load the list of projects.');
+        }
+      } finally {
+        if (active) {
+          setListing(false);
+        }
+      }
+    };
 
-  const handleSelect = (id: number) => {
-    console.log(`selected: ${id}`)
-
-    if (onSelect) {
-      onSelect(id)
-    }
-  }
-
-  const handleCancel = () => {
-    if (onHide) {
-      onHide()
-    }
-  }
+    void loadProjects();
+    return () => { active = false };
+  }, [show]);
 
   return (
     <Modal show={show} onHide={onHide}>
@@ -66,19 +73,35 @@ const OpenProjectDialog: React.FC<PropsType> = ({
       </Modal.Header>
 
       <Modal.Body>
-        {
-          projects?.map((project) => (
-            <div key={project.id} className={styles.project} onDoubleClick={() => { handleSelect(project.id)}}>
-              <div>{project.name}</div>
-              <div>{project.date.toLocaleString({ dateStyle: 'medium', timeStyle: 'short' })}</div>
-            </div>
-          ))
-        }
+        {(listError || error) && <div role="alert">{listError || error}</div>}
+        {listing && <div role="status">Loading projects…</div>}
+        {switching && <div role="status">Opening project…</div>}
+        {projects.map((project) => (
+          <label key={project.id} className={styles.project} onDoubleClick={() => onSelect?.(project.id)}>
+            <span>
+              <input
+                type="radio"
+                name="project"
+                checked={selectedId === project.id}
+                onChange={() => setSelectedId(project.id)}
+              />
+              {' '}
+              {project.name}
+            </span>
+            <span>{project.date.toLocaleString({ dateStyle: 'medium', timeStyle: 'short' })}</span>
+          </label>
+        ))}
       </Modal.Body>
 
       <Modal.Footer>
-        <Button variant="secondary" onClick={handleCancel}>Cancel</Button>
-        <Button variant="primary">Open</Button>
+        <Button variant="secondary" onClick={onHide}>Cancel</Button>
+        <Button
+          variant="primary"
+          disabled={selectedId === null || switching}
+          onClick={() => { if (selectedId !== null) onSelect?.(selectedId) }}
+        >
+          Open
+        </Button>
       </Modal.Footer>
     </Modal>
   )

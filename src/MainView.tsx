@@ -10,7 +10,7 @@ import Scene from './Scene/Scene';
 import Navbar from 'react-bootstrap/Navbar';
 import Nav from 'react-bootstrap/Nav';
 import NavDropdown from 'react-bootstrap/NavDropdown';
-import Http from './Http/src';
+import Modal from 'react-bootstrap/Modal';
 import OpenProjectDialog from './OpenProjectDialog';
 import { runInAction } from 'mobx';
 import { Button, Container } from 'react-bootstrap';
@@ -20,7 +20,8 @@ const MainView: React.FC = observer(() => {
   const store = useStores();
   const { mainView, scene, project } = store;
 
-  const [showDialog, setShowDialog] = React.useState<boolean>(false)
+  const [showDialog, setShowDialog] = React.useState(false);
+  const dialogRequestedSwitch = React.useRef(false);
 
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
     if (event.ctrlKey) {
@@ -34,41 +35,29 @@ const MainView: React.FC = observer(() => {
   }
 
   const handleNewClick = () => {
-    (
-      async () => {
-        const response = await Http.post<void, { id: number }>('/api/projects')
-
-        if (response.ok) {
-          const body = await response.body();
-
-          if (scene) {
-            scene.removeScene()
-          }
-
-          project.open(body.id)
-          localStorage.setItem('projectId', body.id.toString())
-        }
-      }
-    )()
+    void store.createProject();
   }
 
   const handleOpenClick = () => {
-    setShowDialog(true)
+    store.clearProjectError();
+    setShowDialog(true);
   }
 
   const handleHideDialog = () => {
-    setShowDialog(false)
+    if (dialogRequestedSwitch.current) {
+      store.cancelProjectSwitch();
+      dialogRequestedSwitch.current = false;
+    }
+    store.clearProjectError();
+    setShowDialog(false);
   }
 
-  const handleSelect = (id: number) => {
-    if (scene) {
-      scene.removeScene()
+  const handleSelect = async (id: number) => {
+    dialogRequestedSwitch.current = true;
+    if (await store.openProject(id)) {
+      dialogRequestedSwitch.current = false;
+      setShowDialog(false);
     }
-
-    project.open(id)
-    localStorage.setItem('projectId', id.toString())
-
-    setShowDialog(false);
   }
 
   const handleShaderHide = () => {
@@ -140,10 +129,22 @@ const MainView: React.FC = observer(() => {
                 <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
                 <Project className={styles.project} project={project} />
               </div>
-              <OpenProjectDialog show={showDialog} onHide={handleHideDialog} onSelect={handleSelect} />
             </>
           )
         }
+      <OpenProjectDialog
+        show={showDialog}
+        onHide={handleHideDialog}
+        onSelect={handleSelect}
+        switching={store.projectLoading}
+        error={store.projectError}
+      />
+      <Modal show={!showDialog && store.projectError !== null} onHide={() => store.clearProjectError()}>
+        <Modal.Header closeButton>
+          <Modal.Title>Project error</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{store.projectError}</Modal.Body>
+      </Modal>
     </>
   )
 })

@@ -27,8 +27,10 @@ const ProjectFolder: React.FC<PropsType> = observer(({
   const store = useStores();
 
   React.useEffect(() => {
-    project.getFolder(folder);
-  }, [project, folder])
+    if (level > 0) {
+      project.getFolder(folder);
+    }
+  }, [project, folder, level])
 
   const [droppable, setDroppable] = React.useState<boolean>(false);
   const [moveError, setMoveError] = React.useState(false);

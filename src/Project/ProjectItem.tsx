@@ -98,6 +98,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
       items.push({
         name: 'Create Material',
         action: async () => {
+          const project = store.project;
           const shader = await item.getItem();
 
           if (shader) {
@@ -117,7 +118,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
               (item.parent as FolderInterface).addItem(newItem)
 
               runInAction(() => {
-                store.selectItem(newItem);
+                store.selectItem(newItem, project);
               })
             }
           }

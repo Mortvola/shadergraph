@@ -26,9 +26,9 @@ const NewProjectItem: React.FC<PropsType> = observer(({
         async () => {
           const item = await project.createNewItem(name, newItemType, folder)
 
-          if (item) {
+          if (item && project === store.project) {
             store.selectItem(item)
-            store.openItem(item)
+            store.openItem(item, project)
           }
         }
       )()

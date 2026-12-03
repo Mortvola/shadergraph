@@ -25,13 +25,24 @@ class Project implements ProjectInterface {
   async open(projectId: number) {
     const response = await Http.get<{ id: number, name: string, rootFolder: number }>(`/api/projects/${projectId}`);
 
-    if (response.ok) {
-      const body = await response.body();
-
-      runInAction(() => {
-        this.projectItems = new Folder(body.rootFolder, body.name, null, this);
-      })
+    if (!response.ok) {
+      throw new Error('Could not load the project.');
     }
+
+    const body = await response.body();
+    const root = new Folder(body.rootFolder, body.name, null, this);
+    await this.loadFolder(root);
+    runInAction(() => { this.projectItems = root });
+  }
+
+  private async loadFolder(folder: FolderInterface) {
+    const response = await Http.get<ProjectItemRecord[]>(`/api/folders/${folder.id}`);
+    if (!response.ok) {
+      throw new Error('Could not load the project folder.');
+    }
+
+    const list = await response.body();
+    folder.addItems(list.map((item) => this.constructProjectItem(item, folder)));
   }
 
   getFolder(folder: FolderInterface) {
