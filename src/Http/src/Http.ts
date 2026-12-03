@@ -156,7 +156,7 @@ class Http {
 
   static async postForm<Res>(url: string, form: FormData): Promise<HttpResponse<Res>> {
     return (
-      Http.fetch<Res>(url, Http.jsonHeaders(), {
+      Http.fetch<Res>(url, Http.defaultHeaders(), {
         method: 'POST',
         body: form,
       })

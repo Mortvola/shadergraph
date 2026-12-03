@@ -1,4 +1,5 @@
 import React from 'react';
+import Modal from 'react-bootstrap/Modal';
 import type { MenuItemLike } from '../ContextMenu/types';
 import { useStores } from '../State/store';
 import ContextMenu from '../ContextMenu/ContextMenu';
@@ -9,6 +10,7 @@ const ProjectToolbar: React.FC = () => {
   const store = useStores();
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
+  const [importError, setImportError] = React.useState<string | null>(null);
   const ref = React.useRef<HTMLButtonElement>(null);
 
   const handleAddClick = () => {
@@ -53,15 +55,25 @@ const ProjectToolbar: React.FC = () => {
     { name: 'Create folder', action: () => { store.project.addNewItem(ProjectItemType.Folder) } },
   ]), [store.project]);
 
-  const handleTextureFileSelection: React.ChangeEventHandler<HTMLInputElement> = async (event) => {
-    if (event.target.files && event.target.files[0]) {
-      store.project.importTexture(event.target.files[0])
-    }
-  }
+  const handleFileSelection = (type: 'texture' | 'model'): React.ChangeEventHandler<HTMLInputElement> => {
+    return async (event) => {
+      const file = event.currentTarget.files?.[0];
+      if (!file) {
+        return;
+      }
 
-  const handleModelFileSelection: React.ChangeEventHandler<HTMLInputElement> = async (event) => {
-    if (event.target.files && event.target.files[0]) {
-      store.project.importModel(event.target.files[0])
+      try {
+        if (type === 'texture') {
+          await store.project.importTexture(file);
+        }
+        else {
+          await store.project.importModel(file);
+        }
+      }
+      catch (error) {
+        const detail = error instanceof Error ? error.message : 'Unknown error.';
+        setImportError(`Could not import "${file.name}". ${detail}`);
+      }
     }
   }
 
@@ -74,7 +86,7 @@ const ProjectToolbar: React.FC = () => {
         style={{ display: 'none' }}
         accept=".png"
         // multiple={multiple}
-        onChange={handleTextureFileSelection}
+        onChange={handleFileSelection('texture')}
       />
       <input
         ref={modelInputRef}
@@ -82,13 +94,19 @@ const ProjectToolbar: React.FC = () => {
         style={{ display: 'none' }}
         accept=".fbx"
         // multiple={multiple}
-        onChange={handleModelFileSelection}
+        onChange={handleFileSelection('model')}
       />
       {
         showMenu
           ? <ContextMenu menuItems={menuItems} x={showMenu.x} y={showMenu.y} onClose={handleMenuClose} />
           : null
       }
+      <Modal show={importError !== null} onHide={() => setImportError(null)} aria-label="Import failed">
+        <Modal.Header closeButton>
+          <Modal.Title>Import failed</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{importError}</Modal.Body>
+      </Modal>
     </div>
   )
 }

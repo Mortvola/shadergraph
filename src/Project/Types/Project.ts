@@ -70,7 +70,11 @@ class Project implements ProjectInterface {
       }
     }
 
-    throw new Error('invalid parent')
+    if (this.projectItems) {
+      return this.projectItems;
+    }
+
+    throw new Error('Open a project before adding items.');
   }
 
   async createFolder() {
@@ -94,41 +98,30 @@ class Project implements ProjectInterface {
     }
   }
 
-  async importItem(file: File, url: string) {
-    const parent = this.getNewItemParent()
-
-    let parentId: number | null = parent.id;
-    if (parentId === -1) {
-      parentId = null;
-    }
-
+  private async importItem(file: File, url: string) {
+    const parent = this.getNewItemParent();
+    const destination = parent.id === -1 ? url : `${url}?parentId=${parent.id}`;
     const formData = new FormData();
-    formData.append('file', file)
+    formData.append('file', file);
 
-    const response = await fetch(`${url}?parentId=${parentId}`, {
-      method: 'POST',
-      body: formData,
-    })
-
-    if (response.ok) {
-      const rec = await response.json() as ProjectItemRecord
-
-      const item = this.constructProjectItem(rec, parent);
-
-      parent.addItem(item)
-
-      runInAction(() => {
-        this.selectedItem = item;
-      })
+    const response = await Http.postForm<ProjectItemRecord>(destination, formData);
+    if (!response.ok) {
+      throw new Error(await response.errorMessage(`The server rejected the upload (HTTP ${response.status}).`));
     }
+
+    const item = this.constructProjectItem(await response.body(), parent);
+    parent.addItem(item);
+    runInAction(() => {
+      this.selectedItem = item;
+    });
   }
 
   importModel(file: File) {
-    this.importItem(file, '/api/models')
+    return this.importItem(file, '/api/models');
   }
 
   importTexture(file: File) {
-    this.importItem(file, '/api/textures')
+    return this.importItem(file, '/api/textures');
   }
 
   addNewItem(type: ProjectItemType) {
