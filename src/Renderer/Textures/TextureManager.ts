@@ -12,49 +12,64 @@ class TextureManager {
 
   private pendingTextures: Map<number, Promise<Texture | undefined>> = new Map();
 
-  public async get(textureId: number): Promise<Texture | undefined> {
-    let texture = this.textures.get(textureId)
+  private fallbackTexture: GPUTexture | undefined;
 
-    if (!texture) {
-      texture = await this.downloadTexture(textureId)
+  public async get(id: number): Promise<Texture | undefined> {
+    const texture = this.textures.get(id);
+    if (texture) {
+      return texture;
     }
 
-    return texture;
+    const existingRequest = this.pendingTextures.get(id);
+    if (existingRequest) {
+      return existingRequest;
+    }
+
+    const request = this.downloadTexture(id);
+    this.pendingTextures.set(id, request);
+    try {
+      return await request;
+    }
+    finally {
+      this.pendingTextures.delete(id);
+    }
+  }
+
+  public getFallbackTexture(): GPUTexture {
+    if (!this.fallbackTexture) {
+      const texture = gpu.device.createTexture({
+        label: 'Missing material texture',
+        format: 'rgba8unorm',
+        size: [1, 1],
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+      gpu.device.queue.writeTexture(
+        { texture },
+        new Uint8Array([255, 0, 255, 255]),
+        {},
+        [1, 1],
+      );
+      this.fallbackTexture = texture;
+    }
+
+    return this.fallbackTexture;
   }
 
   private async downloadTexture(id: number): Promise<Texture | undefined> {
-    let pendingTexture = this.pendingTextures.get(id)
-
-    if (!pendingTexture) {
-      pendingTexture = (async () => {
-        const response = await Http.get<TextureMeta>(`/api/textures/${id}`)
-
-        if (response.ok) {
-          const body = await response.body()
-
-          const gpuTexture = await this.retrieveTexture(id, body.flipY)
-
-          if (gpuTexture === undefined) {
-            // Failed to download the texture or create the GPU texture
-            return undefined
-          }
-
-          const texture = new Texture(id, body.name, body.flipY, gpuTexture)
-
-          this.textures.set(id, texture)
-
-          return texture
-        }
-      })()
-
-      this.pendingTextures.set(id, pendingTexture)
+    const response = await Http.get<TextureMeta>(`/api/textures/${id}`);
+    if (!response.ok) {
+      return undefined;
     }
 
-    const textureMeta = await pendingTexture
+    const body = await response.body();
+    const gpuTexture = await this.retrieveTexture(id, body.flipY);
+    if (!gpuTexture) {
+      return undefined;
+    }
 
-    this.pendingTextures.delete(id)
-
-    return textureMeta
+    const texture = new Texture(id, body.name, body.flipY, gpuTexture);
+    this.textures.set(id, texture);
+    return texture;
   }
 
   private async retrieveTexture(textureId: number, flipY: boolean): Promise<GPUTexture | undefined> {
@@ -63,9 +78,8 @@ class TextureManager {
     if (res.ok) {
       const blob = await res.blob();
 
+      const image = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
       try {
-        const image = await createImageBitmap(blob, { colorSpaceConversion: 'none' })
-
         const gpuTexture = gpu.device.createTexture({
           format: 'rgba8unorm',
           size: { width: image.width, height: image.height },
@@ -82,9 +96,8 @@ class TextureManager {
 
         return gpuTexture
       }
-      catch (error) {
-        console.log(error);
-        throw(error);
+      finally {
+        image.close();
       }
     }
   }

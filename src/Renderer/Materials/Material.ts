@@ -27,14 +27,17 @@ class Material implements MaterialInterface {
 
   decal: boolean;
 
+  readonly hasMissingTextures: boolean;
+
   private constructor(
     shaderDescriptor: ShaderDescriptor | null,
     pipeline: PipelineInterface,
-    textures: GPUTexture[],
+    textures: (GPUTexture | undefined)[],
     fragProperties?: PropertyInterface[],
     vertProperties?: PropertyInterface[],
   ) {
     this.pipeline = pipeline;
+    this.hasMissingTextures = textures.includes(undefined);
 
     this.color[0] = shaderDescriptor?.color ? shaderDescriptor.color[0] : 1.0;
     this.color[1] = shaderDescriptor?.color ? shaderDescriptor.color[1] : 1.0;
@@ -110,7 +113,7 @@ class Material implements MaterialInterface {
 
     const pipeline = await pipelineManager.getPipeline(drawableType, vertexProperties, graph, materialDescriptor?.root)
 
-    const textures: GPUTexture[] = [];
+    const textures: (GPUTexture | undefined)[] = [];
 
     // Find textures in the properties
     if (pipeline.fragmentStageBindings) {
@@ -126,10 +129,10 @@ class Material implements MaterialInterface {
             }
           }
 
-          const texture = await textureManager.get(textureId)
-
-          if (texture !== undefined) {
-            textures.push(texture.texture);
+          const texture = await textureManager.get(textureId).catch(() => undefined);
+          textures.push(texture?.texture);
+          if (!texture) {
+            console.warn(`Could not load texture ${textureId} for material property "${property.name}".`);
           }
         }
       }
@@ -146,7 +149,7 @@ class Material implements MaterialInterface {
 
   createBindGroup(
     bindings: StageBindings,
-    textures: GPUTexture[],
+    textures: (GPUTexture | undefined)[],
   ): [GPUBuffer | null, GPUBindGroup] {
     let entries: GPUBindGroupEntry[] = [];
     let numBindings = 0;
@@ -163,8 +166,9 @@ class Material implements MaterialInterface {
         numBindings += 1
       }
       else if (property.value.dataType === 'texture2D') {
+        const texture = textures[textureIndex] ?? textureManager.getFallbackTexture();
         entries.push({
-          binding: numBindings, resource: textures[textureIndex].createView(),
+          binding: numBindings, resource: texture.createView(),
         })
 
         textureIndex += 1

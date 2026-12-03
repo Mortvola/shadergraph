@@ -85,9 +85,10 @@ class MaterialManager implements MaterialManagerInterface {
 
       const map: Map<string, Material> = new Map()
 
-      map.set(subKey, material)
-
-      this.materials.set(key, map)
+      if (!material.hasMissingTextures) {
+        map.set(subKey, material)
+        this.materials.set(key, map)
+      }
 
       return material
     }
@@ -106,7 +107,9 @@ class MaterialManager implements MaterialManagerInterface {
 
       material = await Material.create(drawableType, vertexProperties, descriptor)
 
-      map.set(subKey, material)
+      if (!material.hasMissingTextures) {
+        map.set(subKey, material)
+      }
     }
 
     return material
