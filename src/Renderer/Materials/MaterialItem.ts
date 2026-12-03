@@ -1,4 +1,4 @@
-import { runInAction } from 'mobx';
+import { observable, runInAction } from 'mobx';
 import type { MaterialItemInterface } from '../../State/types';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
 import type { MaterialManagerInterface, MaterialRecordDescriptor } from '../Types';
@@ -8,11 +8,15 @@ import Value from '../ShaderBuilder/Value';
 import Entity from '../../State/Entity';
 
 class MaterialItem extends Entity implements MaterialItemInterface {
-  shaderId = -1;
+  @observable
+  accessor shaderId = -1;
+
+  private shaderRequest = 0;
 
   shaderDescriptor?: ShaderDescriptor;
 
-  properties: PropertyInterface[] = [];
+  @observable.ref
+  accessor properties: PropertyInterface[] = [];
 
   onChange: (() => void) | null = null;
 
@@ -47,21 +51,29 @@ class MaterialItem extends Entity implements MaterialItemInterface {
   }
 
   async setShaderId(id: number) {
-    if (id !== this.shaderId) {
-      const shaderRecord = await shaderManager.getShader(id)
-
-      runInAction(() => {
-        this.shaderId = id;
-
-        this.properties = (shaderRecord?.descriptor.properties ?? []).map((p) => ({
-          name: p.name,
-          value: new Value(p.dataType, p.value),
-          builtin: false,
-        }));
-
-        this.materialManager.saveItem(this)
-      })
+    const request = ++this.shaderRequest;
+    if (id === this.shaderId) {
+      return;
     }
+
+    const shaderRecord = id === -1 ? undefined : await shaderManager.getShader(id).catch(() => undefined);
+    if (request !== this.shaderRequest) {
+      return;
+    }
+    if (id !== -1 && !shaderRecord) {
+      throw new Error('Could not load the selected shader.');
+    }
+
+    runInAction(() => {
+      this.shaderId = id;
+      this.properties = (shaderRecord?.descriptor.properties ?? []).map((p) => ({
+        name: p.name,
+        value: new Value(p.dataType, p.value),
+        builtin: false,
+      }));
+    });
+
+    await this.materialManager.saveItem(this);
   }
 }
 

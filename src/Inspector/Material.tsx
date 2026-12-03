@@ -8,7 +8,6 @@ import { materialManager } from '../Renderer/Materials/MaterialManager';
 import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import Value from '../Renderer/ShaderBuilder/Value';
-import { runInAction } from 'mobx';
 
 type PropsType = {
   materialItem: MaterialItemInterface | null,
@@ -21,7 +20,7 @@ const Material: React.FC<PropsType> = observer(({
 
   const handleValueChange = () => {
     if (materialItem) {
-      materialManager.applyPropertyValues(materialItem.id, materialItem.properties)
+      void materialManager.applyPropertyValues(materialItem)
     }
   }
 
@@ -47,16 +46,22 @@ const Material: React.FC<PropsType> = observer(({
     })()
   }, [materialItem?.shaderId])
 
+  const [shaderError, setShaderError] = React.useState<{ id: number, message: string } | null>(null);
   const handleShaderChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
     if (materialItem) {
-      runInAction(() => {
-        materialItem.setShaderId(parseInt(event.target.value, 10))
-      })
+      setShaderError(null);
+      materialItem.setShaderId(parseInt(event.target.value, 10)).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'Could not select the shader.';
+        setShaderError({ id: materialItem.id, message });
+      });
     }
   }
+  const saveError = materialItem ? materialManager.getSaveError(materialItem.id) : undefined;
 
   return (
     <>
+      {saveError && <div role="alert">{saveError}</div>}
+      {shaderError && shaderError.id === materialItem?.id && <div role="alert">{shaderError.message}</div>}
       <label>
         Shader:
         <select value={materialItem?.shaderId} onChange={handleShaderChange}>

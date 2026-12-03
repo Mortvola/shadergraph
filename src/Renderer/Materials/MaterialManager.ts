@@ -1,4 +1,6 @@
 import Http from '../../Http/src';
+import SaveQueue from '../../State/SaveQueue';
+import type { MaterialItemInterface } from '../../State/types';
 import type { DrawableType } from '../Drawables/DrawableInterface';
 import MaterialItem from './MaterialItem';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
@@ -13,6 +15,11 @@ class MaterialManager implements MaterialManagerInterface {
   materialItems: Map<number, MaterialItem> = new Map()
 
   materials: Map<string | number, Map<string, Material>> = new Map()
+  private readonly saves = new SaveQueue<number>();
+
+  getSaveError(id: number) {
+    return this.saves.errors.get(id);
+  }
 
   async getItem(id: number, withShaderDescriptor = true): Promise<MaterialItem | undefined> {
     let materialItem = this.materialItems.get(id)
@@ -105,31 +112,30 @@ class MaterialManager implements MaterialManagerInterface {
     return material
   }
 
-  async applyPropertyValues(
-    id: number,
-    properties: PropertyInterface[],
-  ) {
-    const key = JSON.stringify(id)
+  applyPropertyValues(item: MaterialItemInterface) {
+    const pending = this.saveItem(item);
+    const materials = this.materials.get(JSON.stringify(item.id));
 
-    const map = this.materials.get(key)
-
-    if (map) {
-      // For each drawable type/vertex properties that uses this material.
-      for (const [, material] of map) {
-        material.setPropertyValues(GPUShaderStage.FRAGMENT, properties);
-      }
+    for (const material of materials?.values() ?? []) {
+      material.setPropertyValues(GPUShaderStage.FRAGMENT, item.properties);
     }
 
-    Http.patch(`/api/materials/${id}`, {
-      properties,
-    })
+    return pending;
   }
 
-  async saveItem(materialItem: MaterialItem): Promise<void> {
-    const descriptor = await materialItem.toDescriptor();
-    const response = await Http.patch<MaterialRecordDescriptor, void>(`/api/materials/${materialItem.id}`, descriptor);
+  saveItem(materialItem: MaterialItemInterface): Promise<void> {
+    const snapshot = JSON.parse(JSON.stringify({
+      shaderId: materialItem.shaderId,
+      properties: materialItem.properties,
+    })) as Pick<MaterialRecordDescriptor, 'shaderId' | 'properties'>;
+    const { id } = materialItem;
 
-    if (response.ok) { /* empty */ }
+    return this.saves.enqueue(id, 'Unsaved material changes.', async () => {
+      const response = await Http.patch(`/api/materials/${id}`, snapshot);
+      if (!response.ok) {
+        throw new Error(await response.errorMessage('The material save was rejected.'));
+      }
+    });
   }
 }
 

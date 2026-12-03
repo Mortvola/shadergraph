@@ -29,6 +29,14 @@ class HttpResponse<T = void> {
     return this.response.blob();
   }
 
+  async errorMessage(fallback: string): Promise<string> {
+    const body: unknown = await this.body().catch(() => undefined);
+    if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
+      return body.message;
+    }
+    return fallback;
+  }
+
   async body (): Promise<T> {
     if (this.fetchedBody !== null) {
       return this.fetchedBody;

@@ -62,7 +62,7 @@ export interface MaterialItemInterface extends EntityInterface {
 
   properties: PropertyInterface[];
 
-  setShaderId(id: number): void;
+  setShaderId(id: number): Promise<void>;
 }
 
 export interface ModelItemInterface extends EntityInterface {

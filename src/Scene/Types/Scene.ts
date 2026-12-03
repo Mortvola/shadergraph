@@ -1,6 +1,7 @@
 import { observable, runInAction } from 'mobx';
 import { store } from '../../State/store';
 import Http from '../../Http/src';
+import SaveQueue from '../../State/SaveQueue';
 import { isTreeNodeDescriptor, type SceneDescriptor } from './Types';
 import type {
   ItemResponse,
@@ -63,12 +64,13 @@ class Scene implements SceneInterface {
   }> = new Map()
 
   @observable
-  accessor overrideError: string | null = null;
-
-  @observable
   accessor treeError: string | null = null;
 
-  private pendingOverride = Promise.resolve();
+  private readonly saves = new SaveQueue<string>();
+
+  get saveErrors(): ReadonlyMap<string, string> {
+    return this.saves.errors;
+  }
 
   constructor(id: number) {
     this.id = id
@@ -172,41 +174,29 @@ class Scene implements SceneInterface {
     }
   }
 
-  async updateObjectComponent(sceneObjectId: number, type: ComponentType, descriptor: ComponentPropsDescriptor) {
-    if (type === ComponentType.Self) {
-      const response = await Http.patch<Omit<unknown, 'id'>, void>(
-        `/api/scene-objects/${sceneObjectId}`,
-        descriptor,
-      );
+  updateObjectComponent(sceneObjectId: number, type: ComponentType, descriptor: ComponentPropsDescriptor) {
+    const snapshot = JSON.parse(JSON.stringify(descriptor)) as ComponentPropsDescriptor;
+    const key = `base:${sceneObjectId}:${type}`;
+    const object = this.objects.get(sceneObjectId);
+    const label = object?.descriptor.name ?? 'scene object';
+    const failure = `Unsaved changes to "${label}".`;
 
-      if (response.ok) {
-        const object = this.objects.get(sceneObjectId)
-
-        if (object === undefined) {
-          throw new Error('object not found')
-        }
-
-        object.descriptor = descriptor as SceneObjectDescriptor
+    return this.saves.enqueue(key, failure, async () => {
+      const url = `/api/scene-objects/${sceneObjectId}`;
+      const response = await Http.patch(type === ComponentType.Self ? url : `${url}/components/${type}`, snapshot);
+      if (!response.ok) {
+        throw new Error(await response.errorMessage('The scene save was rejected.'));
       }
-    } else {
-      const response = await Http.patch(`/api/scene-objects/${sceneObjectId}/components/${type}`, descriptor)
 
-      if (response.ok) {
-        const object = this.objects.get(sceneObjectId)
-
-        if (object === undefined) {
-          throw new Error('object not found')
+      const current = this.objects.get(sceneObjectId);
+      if (current) {
+        if (type === ComponentType.Self) {
+          current.descriptor = snapshot as SceneObjectDescriptor;
+        } else {
+          current.components.set(type, snapshot);
         }
-
-        const component = object.components.get(type)
-
-        if (component === undefined) {
-          throw new Error('component not found')
-        }
-
-        object.components.set(type, descriptor)
       }
-    }
+    });
   }
 
   static async fromDescriptor(descriptor: SceneDescriptor) {
@@ -484,18 +474,8 @@ class Scene implements SceneInterface {
     }
   }
 
-  private queueOverride(operation: () => Promise<void>) {
-    this.pendingOverride = this.pendingOverride.then(async () => {
-      runInAction(() => { this.overrideError = null });
-      try {
-        await operation()
-      } catch (error) {
-        runInAction(() => {
-          this.overrideError = error instanceof Error ? error.message : 'Could not save the scene override.';
-        });
-      }
-    });
-    return this.pendingOverride;
+  private static overrideSaveKey(address: OverrideAddress, type: ComponentType) {
+    return `override:${address.sceneId}:${address.modifierNodeId}:${address.pathId}:${type}`;
   }
 
   private static overrideAddress(node: SceneNode, modifier: ModifierNode): OverrideAddress {
@@ -507,9 +487,7 @@ class Scene implements SceneInterface {
       '/api/node-modifications', { ...address, ...operation },
     );
     if (!response.ok) {
-      throw new Error(response.status === 409
-        ? 'The scene override changed. Reload the scene and try again.'
-        : 'Could not save the scene override.');
+      throw new Error(await response.errorMessage('The scene override request was rejected.'));
     }
 
     return response.body();
@@ -524,7 +502,9 @@ class Scene implements SceneInterface {
     const address = Scene.overrideAddress(node, modifier);
     // Capture the edit now. The previous saved value is read once earlier writes have finished.
     const snapshot: unknown = JSON.parse(JSON.stringify(value ?? null));
-    return this.queueOverride(async () => {
+    const key = Scene.overrideSaveKey(address, componentType);
+    const failure = `Unsaved override on "${node.sceneObject.name.get()}".`;
+    return this.saves.enqueue(key, failure, async () => {
       const entry = modifier.getModificationEntry(address.pathId);
       const { modifications } = await this.updateOverride(address, {
         change: { key: componentType, value: snapshot, previous: entry.sceneObject[componentType] ?? null },
@@ -546,8 +526,9 @@ class Scene implements SceneInterface {
     componentType: ComponentType,
     propertyPath?: string,
   ) {
-    return this.queueOverride(async () => {
-      const address = Scene.overrideAddress(node, modifier);
+    const address = Scene.overrideAddress(node, modifier);
+    const key = Scene.overrideSaveKey(address, componentType);
+    return this.saves.enqueue(key, 'Could not revert the override.', async () => {
       const { modifications } = await this.updateOverride(address, {
         remove: { key: componentType, propertyPath },
       });
@@ -564,13 +545,14 @@ class Scene implements SceneInterface {
     componentType: ComponentType,
     propertyPath?: string,
   ) {
-    return this.queueOverride(async () => {
+    const address = Scene.overrideAddress(node, modifier);
+    const key = Scene.overrideSaveKey(address, componentType);
+    return this.saves.enqueue(key, 'Could not apply the override.', async () => {
       const object = this.objects.get(node.sceneObject.id);
       if (!object) {
         throw new Error('Could not find the base scene object.');
       }
 
-      const address = Scene.overrideAddress(node, modifier);
       const { base, modifications } = await this.updateOverride(address, {
         apply: { key: componentType, propertyPath, nodeId: node.id, sceneId: node.sceneId },
       });
@@ -600,8 +582,9 @@ class Scene implements SceneInterface {
       return;
     }
 
-    return this.queueOverride(async () => {
-      const source = Scene.overrideAddress(node, sourceModifier);
+    const source = Scene.overrideAddress(node, sourceModifier);
+    const key = Scene.overrideSaveKey(source, componentType);
+    return this.saves.enqueue(key, 'Could not transfer the override.', async () => {
       const destination = Scene.overrideAddress(node, modifier);
       const { modifications, sourceModifications } = await this.updateOverride(destination, {
         source: { ...source, key: componentType, propertyPath },
@@ -674,7 +657,7 @@ class Scene implements SceneInterface {
 
   private async loadTree(nodeId: number, sceneId: number) {
     // Rebuild from confirmed override values, including edits just made in the inspector.
-    await this.pendingOverride;
+    await this.saves.pending;
     runInAction(() => { this.treeError = null });
     try {
       return await this.createTree(nodeId, sceneId);

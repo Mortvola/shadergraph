@@ -83,7 +83,7 @@ export interface SceneInterface {
     descriptor: ComponentPropsDescriptor,
   ): Promise<void>;
 
-  overrideError: string | null;
+  readonly saveErrors: ReadonlyMap<string, string>;
 
   treeError: string | null;
 

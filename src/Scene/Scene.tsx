@@ -46,6 +46,7 @@ const Scene: React.FC<PropsType> = observer(({
           Scene
           <SceneToolbar scene={scene} />
         </div>
+        {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}
         {
           // Display the "back" indicator if we are not at the top
           // of the root stack
