@@ -60,7 +60,6 @@ class Scene implements SceneInterface {
   private objects: Map<number, {
     descriptor: SceneObjectDescriptor,
     components: ComponentMap,
-    nodes: SceneNode[],
   }> = new Map()
 
   @observable
@@ -147,7 +146,7 @@ class Scene implements SceneInterface {
         }
       }
 
-      this.objects.set(obj.id, { descriptor: obj, components, nodes:[] })
+      this.objects.set(obj.id, { descriptor: obj, components })
     }
 
     if (response.modifications) {
@@ -301,7 +300,6 @@ class Scene implements SceneInterface {
       parentModifierNode: parent ? this.getParentModifierNode(rootNodeId, parent, modifiers) : undefined,
     }]
 
-    const registrations: { objectId: number, node: SceneNode }[] = [];
     while (stack.length > 0) {
       const { nodeId, sceneId, parent, modifiers, parentModifierNode, ancestor } = stack[0]
       stack = stack.slice(1)
@@ -376,8 +374,6 @@ class Scene implements SceneInterface {
             root ? parent : undefined,
           )
 
-          registrations.push({ objectId: descriptor.sceneObjectId, node });
-
           if (modifierNodeEntry) {
             modifierNodeEntry.node = node
           }
@@ -426,14 +422,8 @@ class Scene implements SceneInterface {
       }
     }
 
-    if (root) {
-      for (const entry of this.objects.values()) {
-        entry.nodes = [];
-      }
-      for (const { objectId, node } of registrations) {
-        this.objects.get(objectId)?.nodes.push(node);
-      }
-      parent?.addNode(root);
+    if (root && parent) {
+      parent.addNode(root);
     }
 
     return root;
@@ -447,7 +437,16 @@ class Scene implements SceneInterface {
       throw new Error('object not found')
     }
 
-    for (const node of object.nodes) {
+    // The active hierarchy already tracks which instances are attached after each tree edit.
+    const pending = this.root ? [this.root] : [];
+    for (let node = pending.pop(); node; node = pending.pop()) {
+      for (const child of node.children) {
+        pending.push(child);
+      }
+      if (node.sceneObject.id !== sceneObject.id) {
+        continue;
+      }
+
       const autosave = node.sceneObject.autosave;
       node.sceneObject.autosave = false;
       try {
@@ -674,6 +673,8 @@ class Scene implements SceneInterface {
   }
 
   private async loadTree(nodeId: number, sceneId: number) {
+    // Rebuild from confirmed override values, including edits just made in the inspector.
+    await this.pendingOverride;
     runInAction(() => { this.treeError = null });
     try {
       return await this.createTree(nodeId, sceneId);

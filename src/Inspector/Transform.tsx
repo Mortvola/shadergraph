@@ -19,12 +19,14 @@ const Transform: React.FC<PropsType> = observer(({
   transformProps,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleTranslateXChange = (x: number) => {
     transformProps.translate.set(vec3n.create(
       x,
       transformProps.translate.get()[1],
       transformProps.translate.get()[2],
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleTranslateYChange = (y: number) => {
@@ -32,7 +34,7 @@ const Transform: React.FC<PropsType> = observer(({
       transformProps.translate.get()[0],
       y,
       transformProps.translate.get()[2],
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleTranslateZChange = (z: number) => {
@@ -40,7 +42,7 @@ const Transform: React.FC<PropsType> = observer(({
       transformProps.translate.get()[0],
       transformProps.translate.get()[1],
       z,
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleRotateXChange = (x: number) => {
@@ -48,7 +50,7 @@ const Transform: React.FC<PropsType> = observer(({
       degToRad(x),
       transformProps.rotate.get()[1],
       transformProps.rotate.get()[2],
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleRotateYChange = (y: number) => {
@@ -56,7 +58,7 @@ const Transform: React.FC<PropsType> = observer(({
       transformProps.rotate.get()[0],
       degToRad(y),
       transformProps.rotate.get()[2],
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleRotateZChange = (z: number) => {
@@ -64,7 +66,7 @@ const Transform: React.FC<PropsType> = observer(({
       transformProps.rotate.get()[0],
       transformProps.rotate.get()[1],
       degToRad(z),
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleScaleXChange = (x: number) => {
@@ -72,7 +74,7 @@ const Transform: React.FC<PropsType> = observer(({
       x,
       transformProps.scale.get()[1],
       transformProps.scale.get()[2],
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleScaleYChange = (y: number) => {
@@ -80,7 +82,7 @@ const Transform: React.FC<PropsType> = observer(({
       transformProps.scale.get()[0],
       y,
       transformProps.scale.get()[2],
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   const handleScaleZChange = (z: number) => {
@@ -88,7 +90,7 @@ const Transform: React.FC<PropsType> = observer(({
       transformProps.scale.get()[0],
       transformProps.scale.get()[1],
       z,
-    ), !sceneNode.isTopLevel)
+    ), isOverride)
   }
 
   return (
