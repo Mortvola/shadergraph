@@ -14,48 +14,66 @@ const NewProjectItem: React.FC<PropsType> = observer(({
 }) => {
   const store = useStores();
 
-  const [name, setName] = React.useState<string>('')
+  const [name, setName] = React.useState<string>('');
+  const [error, setError] = React.useState<string | null>(null);
+  const submitting = React.useRef(false);
 
-  const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
+  const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = async (event) => {
     if (event.code === 'Escape') {
-      project.cancelNewItem(folder)
-    }
-    else if (event.code === 'Enter' && folder.newItemType != null && name.length > 0) {
-      const newItemType = folder.newItemType;
-      (
-        async () => {
-          const item = await project.createNewItem(name, newItemType, folder)
-
-          if (item && project === store.project) {
-            store.selectItem(item)
-            store.openItem(item, project)
-          }
-        }
-      )()
+      project.cancelNewItem(folder);
+      setName('');
+      setError(null);
+      return;
     }
 
-    // setName('');
+    const type = folder.newItemType;
+    if (event.code !== 'Enter' || type === null || !name.length || submitting.current) {
+      return;
+    }
+
+    submitting.current = true;
+    setError(null);
+    try {
+      const item = await project.createNewItem(name, type, folder);
+      if (item && project === store.project) {
+        project.cancelNewItem(folder);
+        setName('');
+        await store.selectItem(item, project);
+        await store.openItem(item, project);
+      }
+    }
+    catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the project item.');
+    }
+    finally {
+      submitting.current = false;
+    }
   }
 
   const handleBlur = () => {
     project.cancelNewItem(folder);
     setName('');
+    setError(null);
   }
 
   const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
-    setName(event.target.value)
+    setName(event.target.value);
+    setError(null);
   }
 
   if (folder.newItemType !== null) {
     return (
-      <input
-        type="text"
-        value={name}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        onBlur={handleBlur}
-        autoFocus
-      />
+      <>
+        <input
+          type="text"
+          value={name}
+          onChange={handleChange}
+          onKeyDown={handleKeyDown}
+          onBlur={handleBlur}
+          autoFocus
+        />
+        {error && <div role="alert">{error}</div>}
+      </>
     )
   }
 

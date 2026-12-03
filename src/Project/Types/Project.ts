@@ -253,26 +253,21 @@ class Project implements ProjectInterface {
       }
     }
 
-    runInAction(() => {
-      folder.newItemType = null;
-    })
-
-    if (url) {
-      const response = await Http.post<unknown, ProjectItemRecord>(
-        `${url}?parentId=${parentId}`,
-        payload ?? Project.getDefaultPayload(name, parentId ?? undefined, type),
-      )
-
-      if (response.ok) {
-        const rec = await response.body();
-
-        const item = this.constructProjectItem(rec, folder);
-
-        folder.addItem(item);
-
-        return item;
-      }
+    if (!url) {
+      return;
     }
+
+    const response = await Http.post<unknown, ProjectItemRecord>(
+      `${url}?parentId=${parentId}`,
+      payload ?? Project.getDefaultPayload(name, parentId ?? undefined, type),
+    );
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('Could not create the project item.'));
+    }
+
+    const item = this.constructProjectItem(await response.body(), folder);
+    folder.addItem(item);
+    return item;
   }
 
   private constructProjectItem(rec: ProjectItemRecord, folder: FolderInterface): ProjectItemLike {

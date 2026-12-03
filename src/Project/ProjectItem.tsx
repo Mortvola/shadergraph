@@ -1,17 +1,12 @@
 import React from 'react';
 import Modal from 'react-bootstrap/Modal';
-import type { FolderInterface, ProjectItemLike } from './Types/types';
+import type { ProjectItemLike } from './Types/types';
 import { isShaderItem, ProjectItemType } from './Types/types';
 import styles from './ProjectItem.module.scss';
 import { useStores } from '../State/store';
 import { observer } from 'mobx-react-lite';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
-import Http from '../Http/src';
-import type { MaterialItemInterface } from '../State/types';
-import { runInAction } from 'mobx';
-import ProjectItemObject from '../Project/Types/ProjectItem';
-import type { ProjectItemRecord } from '../State/ProjectItemRecord';
 import { Box, Boxes } from 'lucide-react';
 
 type PropsType = {
@@ -90,6 +85,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [materialError, setMaterialError] = React.useState<string | null>(null);
 
   const menuItems = React.useCallback((): MenuItemLike[] => {
     const items: MenuItemLike[] = [];
@@ -110,28 +106,26 @@ const ProjectItem: React.FC<PropsType> = observer(({
         name: 'Create Material',
         action: async () => {
           const project = store.project;
-          const shader = await item.getItem();
+          try {
+            const shader = await item.getItem();
+            const folder = item.parent;
+            if (!shader || item.itemId === null || !folder) {
+              throw new Error('Could not load the shader or find its project folder.');
+            }
 
-          if (shader) {
-            const response = await Http.post<unknown, ProjectItemRecord>('/api/materials', {
-              name: `${item.name} Material`,
+            const name = `${item.name} Material`;
+            const material = await project.createNewItem(name, ProjectItemType.Material, folder, {
+              name,
               shaderId: item.itemId,
               properties: shader.graph.properties,
-            })
+            });
 
-            if (response) {
-              const rec = await response.body()
-
-              const newItem = new ProjectItemObject<MaterialItemInterface>(
-                rec.id, rec.name, rec.type, item.parent, rec.itemId,
-              );
-
-              (item.parent as FolderInterface).addItem(newItem)
-
-              runInAction(() => {
-                store.selectItem(newItem, project);
-              })
+            if (material && store.project === project) {
+              await store.selectItem(material, project);
             }
+          }
+          catch (error) {
+            setMaterialError(error instanceof Error ? error.message : 'Could not create the material.');
           }
         },
       })
@@ -209,6 +203,12 @@ const ProjectItem: React.FC<PropsType> = observer(({
           <Modal.Title>Project deletion failed</Modal.Title>
         </Modal.Header>
         <Modal.Body>{deleteError}</Modal.Body>
+      </Modal>
+      <Modal show={materialError !== null} onHide={() => setMaterialError(null)} aria-label="Material creation failed">
+        <Modal.Header closeButton>
+          <Modal.Title>Material creation failed</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{materialError}</Modal.Body>
       </Modal>
     </div>
   )
