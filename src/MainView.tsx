@@ -12,13 +12,12 @@ import Nav from 'react-bootstrap/Nav';
 import NavDropdown from 'react-bootstrap/NavDropdown';
 import Modal from 'react-bootstrap/Modal';
 import OpenProjectDialog from './OpenProjectDialog';
-import { runInAction } from 'mobx';
 import { Button, Container } from 'react-bootstrap';
 import { PauseIcon, PlayIcon, SkipBack } from 'lucide-react';
 
 const MainView: React.FC = observer(() => {
   const store = useStores();
-  const { mainView, scene, project } = store;
+  const { mainView, scene, project, graph } = store;
 
   const [showDialog, setShowDialog] = React.useState(false);
   const dialogRequestedSwitch = React.useRef(false);
@@ -60,12 +59,6 @@ const MainView: React.FC = observer(() => {
     }
   }
 
-  const handleShaderHide = () => {
-    runInAction(() => {
-      store.graph = null;
-    })
-  }
-
   const handlePlayClick = () => {
     store.mainView.clock.togglePlay()
   }
@@ -81,8 +74,8 @@ const MainView: React.FC = observer(() => {
   return (
     <>
         {
-          store.graph
-          ? <ShaderEditor graph={store.graph} onHide={handleShaderHide} />
+          graph
+          ? <ShaderEditor graph={graph} onHide={(discard) => store.closeShader(graph, discard)} />
           : (
             <>
               <div className={styles.main}>

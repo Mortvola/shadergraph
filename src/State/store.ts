@@ -52,6 +52,7 @@ class Store implements StoreInterface {
   accessor scene: SceneInterface | undefined;
 
   private activeSceneItem?: ProjectItemInterface<SceneInterface>;
+  private activeShaderItem?: ProjectItemInterface<GraphInterface>;
 
   @observable
   accessor projectLoading = false;
@@ -199,6 +200,7 @@ class Store implements StoreInterface {
         this.leaveScene(departure.discard);
         this.scene = undefined;
         this.graph = null;
+        this.activeShaderItem = undefined;
         this.project = next;
         this.projectError = null;
         this.draggingItem = null;
@@ -311,6 +313,7 @@ class Store implements StoreInterface {
           runInAction(() => {
             shaderGraphRenderer.setTranslation(0, 0);
             this.graph = shader;
+            this.activeShaderItem = item;
             shader.applyMaterial();
           });
         }
@@ -320,6 +323,21 @@ class Store implements StoreInterface {
         runInAction(() => { this.projectError = 'Could not open the project item.' });
       }
     }
+  }
+
+  closeShader(graph: GraphInterface, discard: boolean) {
+    if (graph !== this.graph) {
+      return;
+    }
+
+    this.itemRequest++;
+    runInAction(() => {
+      if (discard && this.activeShaderItem?.item === graph) {
+        this.activeShaderItem.item = null;
+      }
+      this.activeShaderItem = undefined;
+      this.graph = null;
+    });
   }
 
   async getModel(item: ProjectItemInterface<ModelItemInterface>) {

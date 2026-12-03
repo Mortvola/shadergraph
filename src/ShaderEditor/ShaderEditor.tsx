@@ -11,17 +11,31 @@ import Graph from './Graph';
 import Toolbar from './Toolbar';
 import { shaderGraphRenderer } from '../Main';
 import type { GraphInterface } from '../State/GraphInterface';
+import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
+import type { ProjectItemRecord } from '../State/ProjectItemRecord';
+import { shaderManager } from '../Renderer/shaders/ShaderManager';
 
 type PropsType = {
   graph: GraphInterface,
-  onHide?: () => void,
+  onHide?: (discard: boolean) => void,
 }
+
+type ShaderSnapshot = { name: string, descriptor: ShaderDescriptor };
+
+const serializeShader = (graph: GraphInterface) =>
+  JSON.stringify({ name: graph.name, descriptor: graph.graph.createShaderDescriptor() });
 
 const ShaderEditor: React.FC<PropsType> = observer(({
   graph,
   onHide,
 }) => {
-  // Save the grpah every five seconds if there have been changes.
+  const [initialSnapshot] = React.useState(() => serializeShader(graph));
+  const savedSnapshot = React.useRef(graph.id === null ? null : initialSnapshot);
+  const saveInProgress = React.useRef(false);
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+
+  // Keep a local backup without changing the last confirmed server snapshot.
   React.useEffect(() => {
     const timer  = setInterval(() => {
       if (graph.changed) {
@@ -70,33 +84,56 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   }
 
   const handleSave = async () => {
-    const descriptor = graph.graph.createShaderDescriptor();
-
-    if (graph.id !== null) {
-      await Http.patch<unknown, void>(`/api/shader-descriptors/${graph.id}`, {
-        name: graph.name,
-        descriptor,
-      })
+    if (saveInProgress.current) {
+      return;
     }
-    else {
-      const response = await Http.post<unknown, { id: number }>('/api/shader-descriptors', {
-        name:  graph.name,
-        descriptor,
-      })
 
-      if (response.ok) {
-        const { id } = await response.body();
+    saveInProgress.current = true;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const serialized = serializeShader(graph);
+      const snapshot = JSON.parse(serialized) as ShaderSnapshot;
+      let id = graph.id;
 
+      if (id === null) {
+        const response = await Http.post<ShaderSnapshot, ProjectItemRecord>('/api/shader-descriptors', snapshot);
+        if (!response.ok) {
+          throw new Error(await response.errorMessage('The shader save was rejected.'));
+        }
+        id = (await response.body()).itemId;
+        if (id === null || !Number.isSafeInteger(id) || id <= 0) {
+          throw new Error('The server did not return the shader ID.');
+        }
         graph.id = id;
+      } else {
+        const response = await Http.patch<ShaderSnapshot, void>(`/api/shader-descriptors/${id}`, snapshot);
+        if (!response.ok) {
+          throw new Error(await response.errorMessage('The shader save was rejected.'));
+        }
       }
+
+      shaderManager.shaders.set(id, { id, ...snapshot });
+      savedSnapshot.current = serialized;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save the shader.';
+      setSaveError(message);
+    } finally {
+      saveInProgress.current = false;
+      setSaving(false);
     }
-  }
+  };
 
   const handleClose = () => {
-    if (onHide) {
-      onHide()
+    if (saveInProgress.current) {
+      return;
     }
-  }
+
+    const discard = serializeShader(graph) !== savedSnapshot.current;
+    if (!discard || window.confirm('Discard unsaved shader edits? Choose Cancel to keep editing.')) {
+      onHide?.(discard);
+    }
+  };
 
   return (
     <div
@@ -108,8 +145,9 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       onClick={handleClick}
     >
       <Toolbar>
-        <button type="button" onClick={handleSave}>Save</button>
-        <button type="button" onClick={handleClose}>Close</button>
+        <button type="button" disabled={saving} onClick={handleSave}>{saving ? 'Saving…' : 'Save'}</button>
+        <button type="button" disabled={saving} onClick={handleClose}>Close</button>
+        {saveError && <span role="alert">Shader changes not saved. {saveError}</span>}
       </Toolbar>
       <Canvas2d renderer2d={shaderGraphRenderer}/>
       <Graph />
