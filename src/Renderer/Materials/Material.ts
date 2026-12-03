@@ -27,16 +27,22 @@ class Material implements MaterialInterface {
 
   decal: boolean;
 
-  readonly hasMissingTextures: boolean;
+  hasMissingTextures: boolean;
+
+  private textureIds: number[];
+
+  private textureUpdate = 0;
 
   private constructor(
     shaderDescriptor: ShaderDescriptor | null,
     pipeline: PipelineInterface,
+    textureIds: number[],
     textures: (GPUTexture | undefined)[],
     fragProperties?: PropertyInterface[],
     vertProperties?: PropertyInterface[],
   ) {
     this.pipeline = pipeline;
+    this.textureIds = textureIds;
     this.hasMissingTextures = textures.includes(undefined);
 
     this.color[0] = shaderDescriptor?.color ? shaderDescriptor.color[0] : 1.0;
@@ -113,43 +119,66 @@ class Material implements MaterialInterface {
 
     const pipeline = await pipelineManager.getPipeline(drawableType, vertexProperties, graph, materialDescriptor?.root)
 
-    const textures: (GPUTexture | undefined)[] = [];
-
-    // Find textures in the properties
-    if (pipeline.fragmentStageBindings) {
-      for (const property of pipeline.fragmentStageBindings.properties) {
-        if (property.value.dataType === 'texture2D') {
-          let textureId = property.value.value as number;
-
-          if (materialDescriptor?.properties) {
-            const prop = materialDescriptor.properties.find((p) => p.name === property.name)
-
-            if (prop && prop.value.dataType === 'texture2D') {
-              textureId = prop.value.value as number;
-            }
-          }
-
-          const texture = await textureManager.get(textureId).catch(() => undefined);
-          textures.push(texture?.texture);
-          if (!texture) {
-            console.warn(`Could not load texture ${textureId} for material property "${property.name}".`);
-          }
-        }
-      }
-    }
+    const textureIds = Material.getTextureIds(pipeline.fragmentStageBindings, materialDescriptor?.properties);
+    const textures = await Material.loadTextures(textureIds);
 
     return new Material(
       shaderDescriptor ?? null,
       pipeline,
+      textureIds,
       textures,
       materialDescriptor?.properties,
       vertexProperties,
     );
   }
 
+  private static getTextureIds(bindings?: StageBindings | null, properties?: PropertyInterface[]): number[] {
+    return (bindings?.properties ?? [])
+      .filter((property) => property.value.dataType === 'texture2D')
+      .map(({ name, value }) => {
+        const override = properties?.find((property) => property.name === name);
+        return (override?.value.dataType === 'texture2D' ? override.value.value : value.value) as number;
+      });
+  }
+
+  private static loadTextures(ids: number[]): Promise<(GPUTexture | undefined)[]> {
+    return Promise.all(ids.map(async (id) => {
+      const texture = await textureManager.get(id).catch(() => undefined);
+      if (!texture) {
+        console.warn(`Could not load material texture ${id}.`);
+      }
+      return texture?.texture;
+    }));
+  }
+
+  async updateTextures(properties?: PropertyInterface[], retryMissing = true): Promise<void> {
+    const bindings = this.fragBindings;
+    if (!bindings) {
+      return;
+    }
+
+    const update = ++this.textureUpdate;
+    const ids = Material.getTextureIds(bindings.stageBindings, properties);
+    const unchanged = ids.every((id, index) => Object.is(id, this.textureIds[index]));
+    if (unchanged && (!this.hasMissingTextures || !retryMissing)) {
+      return;
+    }
+
+    const textures = await Material.loadTextures(ids);
+    if (update !== this.textureUpdate) {
+      return;
+    }
+
+    const [, bindGroup] = this.createBindGroup(bindings.stageBindings, textures, bindings.uniformsBuffer);
+    bindings.bindGroup = bindGroup;
+    this.textureIds = ids;
+    this.hasMissingTextures = textures.includes(undefined);
+  }
+
   createBindGroup(
     bindings: StageBindings,
     textures: (GPUTexture | undefined)[],
+    uniformsBuffer: GPUBuffer | null = null,
   ): [GPUBuffer | null, GPUBindGroup] {
     let entries: GPUBindGroupEntry[] = [];
     let numBindings = 0;
@@ -176,10 +205,8 @@ class Material implements MaterialInterface {
       }
     }
 
-    let uniformsBuffer: GPUBuffer | null = null
-
     if (bindings.structuredView) {
-      uniformsBuffer = gpu.device.createBuffer({
+      uniformsBuffer ??= gpu.device.createBuffer({
         label: 'uniforms',
         size: bindings.structuredView.arrayBuffer.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,

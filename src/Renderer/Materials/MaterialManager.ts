@@ -15,6 +15,7 @@ class MaterialManager implements MaterialManagerInterface {
   materialItems: Map<number, MaterialItem> = new Map()
 
   materials: Map<string | number, Map<string, Material>> = new Map()
+  private readonly pendingMaterials = new Map<string, Promise<Material>>();
   private readonly saves = new SaveQueue<number>();
 
   getSaveError(id: number) {
@@ -66,64 +67,62 @@ class MaterialManager implements MaterialManagerInterface {
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
   ): Promise<Material> {
-    const key = JSON.stringify(id)
-    const subKey = JSON.stringify({ drawableType, vertexProperties })
-
-    const map = this.materials.get(key)
-
-    if (!map) {
-      let descriptor: MaterialDescriptor | undefined = undefined
-
-      if (typeof id === 'number') {
-        descriptor = await this.getItem(id, false)
-      }
-      else {
-        descriptor = id
-      }
-
-      const material = await Material.create(drawableType, vertexProperties, descriptor)
-
-      const map: Map<string, Material> = new Map()
-
-      if (!material.hasMissingTextures) {
-        map.set(subKey, material)
-        this.materials.set(key, map)
-      }
-
-      return material
+    const key = JSON.stringify(id);
+    const subKey = JSON.stringify({ drawableType, vertexProperties });
+    let variants = this.materials.get(key);
+    if (!variants) {
+      variants = new Map();
+      this.materials.set(key, variants);
     }
 
-    let material = map.get(subKey)
-
-    if (!material) {
-      let descriptor: MaterialDescriptor | undefined = undefined
-
-      if (typeof id === 'number') {
-        descriptor = await this.getItem(id, false)
+    const existing = variants.get(subKey);
+    if (existing) {
+      if (existing.hasMissingTextures) {
+        const descriptor = typeof id === 'number' ? this.materialItems.get(id) : id;
+        await existing.updateTextures(descriptor?.properties);
       }
-      else {
-        descriptor = id
-      }
-
-      material = await Material.create(drawableType, vertexProperties, descriptor)
-
-      if (!material.hasMissingTextures) {
-        map.set(subKey, material)
-      }
+      return existing;
     }
 
-    return material
+    const requestKey = JSON.stringify([key, subKey]);
+    const pending = this.pendingMaterials.get(requestKey);
+    if (pending) {
+      return pending;
+    }
+
+    const create = async () => {
+      const descriptor = typeof id === 'number' ? await this.getItem(id, false) : id;
+      const material = await Material.create(drawableType, vertexProperties, descriptor);
+      variants.set(subKey, material);
+
+      // An inspector edit can arrive while the pipeline or its textures are loading.
+      if (typeof id === 'number' && descriptor?.properties) {
+        material.setPropertyValues(GPUShaderStage.FRAGMENT, descriptor.properties);
+        await material.updateTextures(descriptor.properties, false);
+      }
+      return material;
+    };
+
+    const request = create();
+    this.pendingMaterials.set(requestKey, request);
+    try {
+      return await request;
+    }
+    finally {
+      this.pendingMaterials.delete(requestKey);
+    }
   }
 
-  applyPropertyValues(item: MaterialItemInterface) {
+  async applyPropertyValues(item: MaterialItemInterface) {
     const pending = this.saveItem(item);
     const materials = this.materials.get(JSON.stringify(item.id));
-
-    for (const material of materials?.values() ?? []) {
+    const updates = Array.from(materials?.values() ?? [], async (material) => {
       material.setPropertyValues(GPUShaderStage.FRAGMENT, item.properties);
-    }
-
-    return pending;
+      await material.updateTextures(item.properties);
+    });
+    await Promise.all([pending, ...updates]).catch((error: unknown) => {
+      console.error('Could not refresh material properties.', error);
+    });
   }
 
   saveItem(materialItem: MaterialItemInterface): Promise<void> {
