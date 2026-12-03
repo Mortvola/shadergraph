@@ -30,7 +30,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
   // }, [folder, store])
 
   const [droppable, setDroppable] = React.useState<boolean>(false);
-  const [moveError, setMoveError] = React.useState<string | null>(null);
+  const [dropError, setDropError] = React.useState<string | null>(null);
 
   const handleDragOver: React.DragEventHandler = (event) => {
     event.stopPropagation();
@@ -71,9 +71,9 @@ const SceneFolder: React.FC<PropsType> = observer(({
     if (droppable) {
       if (event.dataTransfer.types[0] === 'application/scene-item') {
         if (scene.draggingNode) {
-          setMoveError(null);
+          setDropError(null);
           scene.draggingNode.reparent(folder).catch((error: unknown) => {
-            setMoveError(error instanceof Error ? error.message : 'Could not move the scene node.');
+            setDropError(error instanceof Error ? error.message : 'Could not move the scene node.');
           });
         }
       }
@@ -87,7 +87,10 @@ const SceneFolder: React.FC<PropsType> = observer(({
           throw new Error('itemId is null')
         }
 
-        scene.instantiatePrefab(item.itemId, folder)
+        setDropError(null);
+        scene.instantiatePrefab(item.itemId, folder).catch((error: unknown) => {
+          setDropError(error instanceof Error ? error.message : 'Could not place the prefab.');
+        });
       }
 
       setDroppable(false);
@@ -181,7 +184,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
         draggable
         level={level}
       />
-      {moveError && <div role="alert">{moveError}</div>}
+      {dropError && <div role="alert">{dropError}</div>}
       {
         folder.newItemType
           ? (

@@ -24,9 +24,10 @@ const Scene: React.FC<PropsType> = observer(({
     if (scene) {
       (
         async () => {
-          await scene.popTree()
-          scene.setSelected(null)
-          scene.renderScene()
+          if (await scene.popTree()) {
+            scene.setSelected(null)
+            scene.renderScene()
+          }
         }
       )()
     }
@@ -54,6 +55,7 @@ const Scene: React.FC<PropsType> = observer(({
         }
       </div>
       <div className={styles.tree}>
+        {scene.treeError && <div role="alert">{scene.treeError}</div>}
         {
           scene.root
             ? (

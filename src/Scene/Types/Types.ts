@@ -51,9 +51,9 @@ export interface SceneInterface {
 
   createTree(rootNodeId: number, rootSceneId: number, parent?: SceneNode): Promise<SceneNode | undefined>;
 
-  pushTree(nodeId: number, sceneId: number): Promise<void>
+  pushTree(nodeId: number, sceneId: number): Promise<boolean>
 
-  popTree(): Promise<void>
+  popTree(): Promise<boolean>
 
   createPrefab(node: SceneNode, folder: FolderInterface): Promise<void>;
 
@@ -82,6 +82,8 @@ export interface SceneInterface {
   ): Promise<void>;
 
   overrideError: string | null;
+
+  treeError: string | null;
 
   saveOverride(node: SceneNode, componentType: ComponentType, value: unknown): Promise<void>;
 

@@ -66,6 +66,9 @@ class Scene implements SceneInterface {
   @observable
   accessor overrideError: string | null = null;
 
+  @observable
+  accessor treeError: string | null = null;
+
   private pendingOverride = Promise.resolve();
 
   constructor(id: number) {
@@ -204,7 +207,7 @@ class Scene implements SceneInterface {
 
       scene.processNodeResponse(body)
 
-      scene.pushTree(body.root.id, body.root.sceneId)
+      await scene.pushTree(body.root.id, body.root.sceneId)
     }
 
     return scene;
@@ -261,7 +264,9 @@ class Scene implements SceneInterface {
   async createTree(rootNodeId: number, rootSceneId: number, parent?: SceneNode) {
     let root: SceneNode | undefined;
 
+    type Ancestor = { key: string, parent?: Ancestor };
     type StackEntry = {
+      ancestor?: Ancestor,
       nodeId: number,
       sceneId: number,
       parent?: SceneNode,
@@ -279,22 +284,30 @@ class Scene implements SceneInterface {
       parentModifierNode: parent ? this.getParentModifierNode(rootNodeId, parent, modifiers) : undefined,
     }]
 
-    // Clear the objects array in each entry
-    // TODO: Do we need to do this or can we identify
-    // each node in the tree using the xor'd node id and modifier node id?
-    for (const [, entry] of this.objects) {
-      entry.nodes = []
-    }
-
+    const registrations: { objectId: number, node: SceneNode }[] = [];
     while (stack.length > 0) {
-      const { nodeId, sceneId, parent, modifiers, parentModifierNode } = stack[0]
+      const { nodeId, sceneId, parent, modifiers, parentModifierNode, ancestor } = stack[0]
       stack = stack.slice(1)
+
+      const key = [`${sceneId}:${nodeId}`, ...modifiers.map(({ modifier }) => `${modifier.sceneId}:${modifier.id}`)]
+        .join('/');
+      // The same stored node can appear in different prefab instances along one visible branch.
+      for (let entry = ancestor; entry; entry = entry.parent) {
+        if (entry.key === key) {
+          throw new Error('The scene hierarchy contains a cycle. Check its prefab references.');
+        }
+      }
+      const ancestry = { key, parent: ancestor };
 
       const descriptor = this.getNode(nodeId, sceneId)
 
       if (descriptor) {
         if (isModifierNode(descriptor)) {
+          if (modifiers.some(({ modifier }) => modifier === descriptor)) {
+            throw new Error('The scene hierarchy contains a cycle. Check its prefab references.');
+          }
           stack.push({
+            ancestor: ancestry,
             nodeId: descriptor.rootNodeId,
             sceneId: descriptor.rootSceneId,
             parent,
@@ -343,10 +356,10 @@ class Scene implements SceneInterface {
             object,
             modifierNodeEntry?.modifier,
             parentModifierNode,
-            parent,
+            root ? parent : undefined,
           )
 
-          o.nodes.push(node)
+          registrations.push({ objectId: descriptor.sceneObjectId, node });
 
           if (modifierNodeEntry) {
             modifierNodeEntry.node = node
@@ -358,6 +371,7 @@ class Scene implements SceneInterface {
 
           if (descriptor.children) {
             stack.push(...descriptor.children.map((child) => ({
+              ancestor: ancestry,
               nodeId: child,
               sceneId: descriptor.sceneId,
               parent: node,
@@ -378,26 +392,14 @@ class Scene implements SceneInterface {
               if (added !== undefined) {
                 // Remove from the stack of modifiers the current modifier
                 // and the ones following
-                if (isModifierNode(added)) {
-                  stack.push({
-                    nodeId: added.rootNodeId,
-                    sceneId: added.rootSceneId,
-                    parent: node,
-                    modifiers: [
-                      ...modifiers.slice(0, i),
-                      { modifier: added },
-                    ],
-                    parentModifierNode: modifiers[i].node,
-                  })
-                } else {
-                  stack.push({
-                    nodeId: added.id,
-                    sceneId: added.sceneId,
-                    parent: node,
-                    modifiers: modifiers.slice(0, i),
-                    parentModifierNode: modifiers[i].node,
-                  })
-                }
+                stack.push({
+                  ancestor: ancestry,
+                  nodeId: added.id,
+                  sceneId: added.sceneId,
+                  parent: node,
+                  modifiers: modifiers.slice(0, i),
+                  parentModifierNode: modifiers[i].node,
+                })
               }
             }
 
@@ -405,6 +407,16 @@ class Scene implements SceneInterface {
           }
         }
       }
+    }
+
+    if (root) {
+      for (const entry of this.objects.values()) {
+        entry.nodes = [];
+      }
+      for (const { objectId, node } of registrations) {
+        this.objects.get(objectId)?.nodes.push(node);
+      }
+      parent?.addNode(root);
     }
 
     return root;
@@ -644,37 +656,46 @@ class Scene implements SceneInterface {
     return t.reverse();
   }
 
-  async pushTree(nodeId: number, sceneId: number) {
-    const tree = await this.createTree(nodeId, sceneId)
-
-    if (tree) {
+  private async loadTree(nodeId: number, sceneId: number) {
+    runInAction(() => { this.treeError = null });
+    try {
+      return await this.createTree(nodeId, sceneId);
+    } catch (error) {
       runInAction(() => {
-        this.rootStack = [...this.rootStack, tree]
-        this.root = this.rootStack.at(-1)
-      })
+        this.treeError = error instanceof Error ? error.message : 'Could not load the scene hierarchy.';
+      });
     }
   }
 
-  async popTree() {
-    if (this.rootStack.length > 1) {
-      runInAction(() => {
-        this.rootStack = this.rootStack.slice(0, this.rootStack.length - 1)
-      })
-
-      // Rebuild the tree to make sure any changes are picked up.
-      const tree = await this.createTree(
-        this.rootStack[this.rootStack.length - 1].id,
-        this.rootStack[this.rootStack.length - 1].sceneId,
-      )
-
-      runInAction(() => {
-        if (tree) {
-          this.rootStack[this.rootStack.length - 1] = tree
-        }
-
-        this.root = this.rootStack.at(-1)
-      })
+  async pushTree(nodeId: number, sceneId: number) {
+    const tree = await this.loadTree(nodeId, sceneId);
+    if (!tree) {
+      return false;
     }
+
+    runInAction(() => {
+      this.rootStack = [...this.rootStack, tree];
+      this.root = tree;
+    });
+    return true;
+  }
+
+  async popTree() {
+    const previous = this.rootStack.at(-2);
+    if (!previous) {
+      return false;
+    }
+
+    const tree = await this.loadTree(previous.id, previous.sceneId);
+    if (!tree) {
+      return false;
+    }
+
+    runInAction(() => {
+      this.rootStack = [...this.rootStack.slice(0, -2), tree];
+      this.root = tree;
+    });
+    return true;
   }
 
   async createPrefab(node: SceneNode, folder: FolderInterface) {
@@ -725,12 +746,14 @@ class Scene implements SceneInterface {
 
     const response = await Http.post<unknown, NodesResponse2>(`/api/tree-nodes/${sceneId}`, payload)
 
-    if (response.ok) {
-      const body = await response.body();
-
-      this.processNodeResponse(body, parent)
-      this.createTree(body.root.id, body.root.sceneId, parent)
+    if (!response.ok) {
+      const error = await response.body().catch(() => null) as { message?: string } | null;
+      throw new Error(error?.message ?? 'Could not place the prefab.');
     }
+
+    const body = await response.body();
+    this.processNodeResponse(body, parent);
+    await this.createTree(body.root.id, body.root.sceneId, parent);
   }
 
   private createNode(
