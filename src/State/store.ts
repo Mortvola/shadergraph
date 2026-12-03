@@ -20,6 +20,13 @@ import ModelItem from '../Renderer/Models/ModelItem';
 import UndoQueue from './UndoQueue';
 import Http from '../Http/src';
 import type { ProjectInterface } from '../Project/Types/types';
+import confirmSceneDiscard from './confirmSceneDiscard';
+
+type SceneDeparture = {
+  scene: SceneInterface | undefined,
+  pending: Promise<void> | undefined,
+  discard: boolean,
+};
 
 class Store implements StoreInterface {
   @observable
@@ -43,6 +50,8 @@ class Store implements StoreInterface {
 
   @observable
   accessor scene: SceneInterface | undefined;
+
+  private activeSceneItem?: ProjectItemInterface<SceneInterface>;
 
   @observable
   accessor projectLoading = false;
@@ -117,7 +126,7 @@ class Store implements StoreInterface {
         throw new Error('Could not create the project.');
       }
       return (await response.body()).id;
-    });
+    }, true);
   }
 
   cancelProjectSwitch() {
@@ -129,27 +138,65 @@ class Store implements StoreInterface {
     runInAction(() => { this.projectError = null });
   }
 
-  private async switchProject(getProjectId: () => Promise<number>): Promise<boolean> {
+  private async approveSceneDeparture(
+    isCurrent: () => boolean,
+    approved?: SceneDeparture,
+  ): Promise<SceneDeparture | null> {
+    while (isCurrent()) {
+      const scene = this.scene;
+      const pending = scene?.pendingSaves;
+      await pending;
+      if (!isCurrent()) {
+        return null;
+      }
+
+      if (scene === this.scene && pending === scene?.pendingSaves) {
+        const discard = scene?.hasUnsavedEdits ?? false;
+        if (discard && (approved?.scene !== scene || approved?.pending !== pending) && !confirmSceneDiscard()) {
+          return null;
+        }
+        return { scene, pending, discard };
+      }
+    }
+    return null;
+  }
+
+  private leaveScene(discard: boolean) {
+    this.scene?.removeScene();
+    if (discard && this.activeSceneItem && this.activeSceneItem.item === this.scene) {
+      this.activeSceneItem.item = null;
+    }
+    this.activeSceneItem = undefined;
+  }
+
+  private async switchProject(getProjectId: () => Promise<number>, confirmBeforeCreate = false): Promise<boolean> {
     const request = ++this.projectRequest;
+    const isCurrent = () => request === this.projectRequest;
     runInAction(() => {
       this.projectLoading = true;
       this.projectError = null;
     });
 
     try {
+      const approved = confirmBeforeCreate ? await this.approveSceneDeparture(isCurrent) : undefined;
+      if (approved === null) {
+        return false;
+      }
+
       const id = await getProjectId();
       if (request !== this.projectRequest) {
         return false;
       }
       const next = new Project();
       await next.open(id);
-      if (request !== this.projectRequest) {
+      const departure = await this.approveSceneDeparture(isCurrent, approved);
+      if (!departure || !isCurrent()) {
         return false;
       }
 
       runInAction(() => {
         localStorage.setItem('projectId', String(id));
-        this.scene?.removeScene();
+        this.leaveScene(departure.discard);
         this.scene = undefined;
         this.graph = null;
         this.project = next;
@@ -241,12 +288,22 @@ class Store implements StoreInterface {
     try {
       if (isSceneItem(item)) {
         const scene = await item.getItem();
-        if (scene && project === this.project && request === this.itemRequest) {
-          runInAction(() => {
-            this.scene?.removeScene();
-            this.scene = scene;
+        const isCurrent = () => project === this.project && request === this.itemRequest;
+        if (scene && isCurrent()) {
+          if (this.scene === scene) {
             scene.renderScene();
-          });
+            return;
+          }
+
+          const departure = await this.approveSceneDeparture(isCurrent);
+          if (departure && isCurrent()) {
+            runInAction(() => {
+              this.leaveScene(departure.discard);
+              this.scene = scene;
+              this.activeSceneItem = item;
+              scene.renderScene();
+            });
+          }
         }
       } else if (isShaderItem(item)) {
         const shader = await item.getItem();

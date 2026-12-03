@@ -2,6 +2,7 @@ import { observable, runInAction } from 'mobx';
 import { store } from '../../State/store';
 import Http from '../../Http/src';
 import SaveQueue from '../../State/SaveQueue';
+import confirmSceneDiscard from '../../State/confirmSceneDiscard';
 import { isTreeNodeDescriptor, type SceneDescriptor } from './Types';
 import type {
   ItemResponse,
@@ -70,6 +71,16 @@ class Scene implements SceneInterface {
 
   get saveErrors(): ReadonlyMap<string, string> {
     return this.saves.errors;
+  }
+
+  private treeNavigation = 0;
+
+  get pendingSaves(): Promise<void> {
+    return this.saves.pending;
+  }
+
+  get hasUnsavedEdits(): boolean {
+    return this.saves.unsaved.size > 0;
   }
 
   constructor(id: number) {
@@ -536,7 +547,7 @@ class Scene implements SceneInterface {
       const entry = modifier.getModificationEntry(address.pathId);
       runInAction(() => { entry.sceneObject = modifications });
       this.rebuildSceneObject(node.sceneObject, componentType);
-    });
+    }, false);
   }
 
   private applyOverride(
@@ -567,7 +578,7 @@ class Scene implements SceneInterface {
         entry.sceneObject = modifications;
       });
       this.rebuildSceneObject(node.sceneObject, componentType);
-    });
+    }, false);
   }
 
   private applyAsOverride(
@@ -597,7 +608,7 @@ class Scene implements SceneInterface {
         }
       });
       this.rebuildSceneObject(node.sceneObject, componentType);
-    });
+    }, false);
   }
 
   getApplyTargets(node: SceneNode, componentType: ComponentType, propertyPath?: string) {
@@ -655,48 +666,54 @@ class Scene implements SceneInterface {
     return t.reverse();
   }
 
-  private async loadTree(nodeId: number, sceneId: number) {
-    // Rebuild from confirmed override values, including edits just made in the inspector.
-    await this.saves.pending;
+  private async navigateTree(nodeId: number, sceneId: number, stack: SceneNode[]) {
+    const request = ++this.treeNavigation;
+    let pending: Promise<void>;
+    do {
+      pending = this.pendingSaves;
+      await pending;
+      if (request !== this.treeNavigation) {
+        return false;
+      }
+    } while (pending !== this.pendingSaves);
+
+    if (this.hasUnsavedEdits && !confirmSceneDiscard()) {
+      return false;
+    }
+
     runInAction(() => { this.treeError = null });
     try {
-      return await this.createTree(nodeId, sceneId);
-    } catch (error) {
+      const tree = await this.createTree(nodeId, sceneId);
+      if (!tree || request !== this.treeNavigation) {
+        return false;
+      }
+
       runInAction(() => {
-        this.treeError = error instanceof Error ? error.message : 'Could not load the scene hierarchy.';
+        this.saves.unsaved.clear();
+        this.saves.errors.clear();
+        this.rootStack = [...stack, tree];
+        this.root = tree;
       });
-    }
-  }
-
-  async pushTree(nodeId: number, sceneId: number) {
-    const tree = await this.loadTree(nodeId, sceneId);
-    if (!tree) {
+      return true;
+    } catch (error) {
+      if (request === this.treeNavigation) {
+        runInAction(() => {
+          this.treeError = error instanceof Error ? error.message : 'Could not load the scene hierarchy.';
+        });
+      }
       return false;
     }
-
-    runInAction(() => {
-      this.rootStack = [...this.rootStack, tree];
-      this.root = tree;
-    });
-    return true;
   }
 
-  async popTree() {
+  pushTree(nodeId: number, sceneId: number) {
+    return this.navigateTree(nodeId, sceneId, this.rootStack);
+  }
+
+  popTree() {
     const previous = this.rootStack.at(-2);
-    if (!previous) {
-      return false;
-    }
-
-    const tree = await this.loadTree(previous.id, previous.sceneId);
-    if (!tree) {
-      return false;
-    }
-
-    runInAction(() => {
-      this.rootStack = [...this.rootStack.slice(0, -2), tree];
-      this.root = tree;
-    });
-    return true;
+    return previous
+      ? this.navigateTree(previous.id, previous.sceneId, this.rootStack.slice(0, -2))
+      : Promise.resolve(false);
   }
 
   async createPrefab(node: SceneNode, folder: FolderInterface) {

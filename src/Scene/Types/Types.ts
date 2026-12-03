@@ -84,6 +84,8 @@ export interface SceneInterface {
   ): Promise<void>;
 
   readonly saveErrors: ReadonlyMap<string, string>;
+  readonly pendingSaves: Promise<void>;
+  readonly hasUnsavedEdits: boolean;
 
   treeError: string | null;
 
