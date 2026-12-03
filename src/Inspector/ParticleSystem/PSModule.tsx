@@ -23,6 +23,8 @@ const PSModule: React.FC<PropsType> = observer(({
   children,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const [open, setOpen] = React.useState<boolean>(false);
 
   const handleOpenClick = () => {
@@ -30,7 +32,7 @@ const PSModule: React.FC<PropsType> = observer(({
   }
 
   const handleEnableChange = (value: boolean) => {
-    module.enabled.set(value, !sceneNode.isTopLevel)
+    module.enabled.set(value, isOverride)
   }
 
   return (

@@ -13,8 +13,10 @@ const Sphere: React.FC<PropsType> = observer(({
   sphere,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleRadiusChange = (value: number) => {
-    sphere.radius.set(value, !sceneNode.isTopLevel)
+    sphere.radius.set(value, isOverride)
   }
 
   return (

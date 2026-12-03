@@ -8,6 +8,7 @@ import NumberInput from '../Inspector/NumberInput';
 
 type PropsType = {
   value: PSCurve,
+  isOverride: boolean,
   range?: [number, number],
   onRangeChange?: (range: [number, number]) => void,
   onClose: () => void,
@@ -16,6 +17,7 @@ type PropsType = {
 
 const CurveEditorPopup: React.FC<PropsType> = observer(({
   value,
+  isOverride,
   range = [0, 1],
   onRangeChange,
   onClose,
@@ -102,7 +104,7 @@ const CurveEditorPopup: React.FC<PropsType> = observer(({
           <NumberInput value={range[0]} onChange={handleMinRangeChange} />
           </div>
           <div className={styles.graph}>
-            <CurveGraph value={value} />
+            <CurveGraph value={value} isOverride={isOverride} />
           </div>
         </div>
       </div>,

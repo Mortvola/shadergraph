@@ -16,13 +16,15 @@ const PSColorInput: React.FC<PropsType> = observer(({
   value,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleMinChange = (color: number[]) => {
     value.color = {
       value: [
         color,
         value.color[1],
       ],
-      override: !sceneNode.isTopLevel,
+      override: isOverride,
     }
   }
 
@@ -32,12 +34,12 @@ const PSColorInput: React.FC<PropsType> = observer(({
         value.color[0],
         color,
       ],
-      override: !sceneNode.isTopLevel,
+      override: isOverride,
     }
   }
 
   const handleTypeChange = (newValue: PSColorType) => {
-    value.style = { value: newValue, override: !sceneNode.isTopLevel }
+    value.style = { value: newValue, override: isOverride }
   }
 
   return (

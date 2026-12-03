@@ -14,12 +14,14 @@ const Collision: React.FC<PropsType> = ({
   value,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleBounceChange = (bounce: number) => {
-    value.bounce.set(bounce, !sceneNode.isTopLevel)
+    value.bounce.set(bounce, isOverride)
   }
 
   const handleDampenChange = (dampen: number) => {
-    value.dampen.set(dampen, !sceneNode.isTopLevel)
+    value.dampen.set(dampen, isOverride)
   }
 
   return (

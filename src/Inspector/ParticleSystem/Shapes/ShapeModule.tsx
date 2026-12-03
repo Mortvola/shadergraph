@@ -18,8 +18,10 @@ const ShapeModule: React.FC<PropsType> = observer(({
   shape,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleShapeTypeChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    shape.type.set(event.target.value as ShapeType, !sceneNode.isTopLevel);
+    shape.type.set(event.target.value as ShapeType, isOverride);
   }
 
   return (

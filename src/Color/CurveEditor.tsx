@@ -6,12 +6,14 @@ import type PSCurve from '../Renderer/Properties/PSCurve';
 
 type PropsType = {
   value: PSCurve,
+  isOverride: boolean,
   range?: [number, number],
   onRangeChange?: (range: [number, number]) => void,
 }
 
 const CurveEditor: React.FC<PropsType> = observer(({
   value,
+  isOverride,
   range,
   onRangeChange,
 }) => {
@@ -53,6 +55,7 @@ const CurveEditor: React.FC<PropsType> = observer(({
           ? (
             <CurveEditorPopup
               value={value}
+              isOverride={isOverride}
               range={range}
               onRangeChange={onRangeChange}
               onClose={handleClose}

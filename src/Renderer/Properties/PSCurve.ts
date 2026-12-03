@@ -143,14 +143,14 @@ class PSCurve {
     })
   }
 
-  updatePoint(index: number, updatedPoint: PSCurvePoint, persist: boolean) {
+  updatePoint(index: number, updatedPoint: PSCurvePoint, override: boolean, persist: boolean) {
     const points = [
       ...this.points.slice(0, index),
       updatedPoint,
       ...this.points.slice(index + 1),
     ]
 
-    this.setPoints(points, true, persist)
+    this.setPoints(points, override, persist)
   }
 
   getValue(t: number) {

@@ -23,7 +23,8 @@ class PSValue3D extends PropertyBase {
     return this._separateAxes
   }
 
-  values: [PSValue2, PSValue2, PSValue2]
+  @observable.ref
+  accessor values: [PSValue2, PSValue2, PSValue2]
 
   @observable
   private accessor _style = PSValueType.Constant

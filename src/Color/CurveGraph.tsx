@@ -9,10 +9,12 @@ import { useStores } from '../State/store';
 
 type PropsType = {
   value: PSCurve,
+  isOverride: boolean,
 }
 
 const CurveGraph: React.FC<PropsType> = observer(({
   value,
+  isOverride,
 }) => {
   const { undoQueue } = useStores();
   const graphRef = React.useRef<HTMLDivElement>(null);
@@ -112,7 +114,7 @@ const CurveGraph: React.FC<PropsType> = observer(({
           }
         }
 
-        value.updatePoint(index, updatedPoint, false)
+        value.updatePoint(index, updatedPoint, isOverride, false)
       }
     }
   }
@@ -124,7 +126,7 @@ const CurveGraph: React.FC<PropsType> = observer(({
       const index = value.points.findIndex((p) => p.id === dragPoint.point.id);
 
       if (index !== -1) {
-        undoQueue.queue.push(() => { value.updatePoint(index, dragPoint.point, true)})
+        undoQueue.queue.push(() => { value.updatePoint(index, dragPoint.point, isOverride, true)})
       }
     }
 
@@ -133,7 +135,7 @@ const CurveGraph: React.FC<PropsType> = observer(({
       setDragPoint(undefined);
     }
 
-    value.setPoints(value.points.slice(), true, true)
+    value.setPoints(value.points.slice(), isOverride, true)
   }
 
   return (

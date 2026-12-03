@@ -20,20 +20,22 @@ const PSValueInput: React.FC<PropsType> = observer(({
   onBlur,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleMinChange = (min: number) => {
-    value.value = { value: [min, value.value[1]], override: !sceneNode.isTopLevel }
+    value.value = { value: [min, value.value[1]], override: isOverride }
   }
 
   const handleMaxChange = (max: number) => {
-    value.value = { value: [value.value[0], max], override: !sceneNode.isTopLevel }
+    value.value = { value: [value.value[0], max], override: isOverride }
   }
 
   const handleTypeChange = (newValue: PSValueType) => {
-    value.valueType = { value: newValue, override: !sceneNode.isTopLevel }
+    value.valueType = { value: newValue, override: isOverride }
   }
 
   const handleRangeChange = (range: [number, number]) => {
-    value.curveRange = { value: range, override: !sceneNode.isTopLevel };
+    value.curveRange = { value: range, override: isOverride };
   }
 
   return (
@@ -55,7 +57,12 @@ const PSValueInput: React.FC<PropsType> = observer(({
 
               case PSValueType.Curve:
                 return (
-                  <CurveEditor value={value.curve[0]} range={value.curveRange} onRangeChange={handleRangeChange} />
+                  <CurveEditor
+                    value={value.curve[0]}
+                    isOverride={isOverride}
+                    range={value.curveRange}
+                    onRangeChange={handleRangeChange}
+                  />
                 )
             }
 

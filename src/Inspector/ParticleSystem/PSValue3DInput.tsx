@@ -19,36 +19,38 @@ const PSValue3DInput: React.FC<PropsType> = observer(({
   value,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleXChange = (min: number) => {
-    value.values[0].value = { value: [min, value.values[0].value[1]], override: !sceneNode.isTopLevel }
+    value.values[0].value = { value: [min, value.values[0].value[1]], override: isOverride }
   }
 
   const handleYChange = (min: number) => {
-    value.values[1].value = { value: [min, value.values[1].value[1]], override: !sceneNode.isTopLevel }
+    value.values[1].value = { value: [min, value.values[1].value[1]], override: isOverride }
   }
 
   const handleZChange = (min: number) => {
-    value.values[2].value = { value: [min, value.values[2].value[1]], override: !sceneNode.isTopLevel }
+    value.values[2].value = { value: [min, value.values[2].value[1]], override: isOverride }
   }
 
   const handleTypeChange = (newValue: PSValueType) => {
-    value.style = { value: newValue, override: !sceneNode.isTopLevel }
+    value.style = { value: newValue, override: isOverride }
   }
 
   const handleRangeXChange = (range: [number, number]) => {
-    value.values[0].curveRange = { value: range, override: !sceneNode.isTopLevel };
+    value.values[0].curveRange = { value: range, override: isOverride };
   }
 
   const handleRangeYChange = (range: [number, number]) => {
-    value.values[1].curveRange = { value: range, override: !sceneNode.isTopLevel };
+    value.values[1].curveRange = { value: range, override: isOverride };
   }
 
   const handleRangeZChange = (range: [number, number]) => {
-    value.values[2].curveRange = { value: range, override: !sceneNode.isTopLevel };
+    value.values[2].curveRange = { value: range, override: isOverride };
   }
 
   const handleAxesChange = (separateAxes: boolean) => {
-    value.separateAxes = { value: separateAxes, override: !sceneNode.isTopLevel }
+    value.separateAxes = { value: separateAxes, override: isOverride }
   }
 
   return (
@@ -87,13 +89,13 @@ const PSValue3DInput: React.FC<PropsType> = observer(({
               case PSValueType.Random:
                 return (
                   <>
-                    <RangeInput value={value.values[0]} />
+                    <RangeInput value={value.values[0]} isOverride={isOverride} />
                     {
                       value.separateAxes
                         ? (
                           <>
-                            <RangeInput value={value.values[1]} />
-                            <RangeInput value={value.values[2]} />
+                            <RangeInput value={value.values[1]} isOverride={isOverride} />
+                            <RangeInput value={value.values[2]} isOverride={isOverride} />
                           </>
                         )
                         : null
@@ -106,6 +108,7 @@ const PSValue3DInput: React.FC<PropsType> = observer(({
                   <>
                     <CurveEditor
                       value={value.values[0].curve[0]}
+                      isOverride={isOverride}
                       range={value.values[0].curveRange}
                       onRangeChange={handleRangeXChange}
                     />
@@ -115,11 +118,13 @@ const PSValue3DInput: React.FC<PropsType> = observer(({
                           <>
                             <CurveEditor
                               value={value.values[1].curve[0]}
+                              isOverride={isOverride}
                               range={value.values[1].curveRange}
                               onRangeChange={handleRangeYChange}
                             />
                             <CurveEditor
                               value={value.values[2].curve[0]}
+                              isOverride={isOverride}
                               range={value.values[2].curveRange}
                               onRangeChange={handleRangeZChange}
                             />

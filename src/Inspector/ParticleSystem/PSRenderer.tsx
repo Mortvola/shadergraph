@@ -19,14 +19,16 @@ const PSRenderer: React.FC<PropsType> = observer(({
   value,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const store = useStores();
 
   const handleModeChange = (mode: RenderMode) => {
-    value.mode.set(mode, !sceneNode.isTopLevel);
+    value.mode.set(mode, isOverride);
   }
 
   const handleRenderAlignmentChange = (mode: RenderAlignment) => {
-    value.renderAlignment.set(mode, !sceneNode.isTopLevel);
+    value.renderAlignment.set(mode, isOverride);
   }
 
   const handleDragOver: React.DragEventHandler = (event) => {
@@ -62,11 +64,11 @@ const PSRenderer: React.FC<PropsType> = observer(({
       ) {
         switch (draggingItem.type) {
           case ProjectItemType.Material:
-            value.setMaterial(draggingItem.itemId)
+            value.setMaterial(draggingItem.itemId, isOverride)
             break;
 
           case ProjectItemType.Model:
-            value.setMesh(draggingItem.itemId)
+            value.setMesh(draggingItem.itemId, isOverride)
             break;
         }
       }

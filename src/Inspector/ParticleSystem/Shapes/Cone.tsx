@@ -13,12 +13,14 @@ const Cone: React.FC<PropsType> = observer(({
   cone,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleAngleChange = (value: number) => {
-    cone.angle.set(value, !sceneNode.isTopLevel);
+    cone.angle.set(value, isOverride);
   }
 
   const handleRadiusChange = (value: number) => {
-    cone.originRadius.set(value, !sceneNode.isTopLevel);
+    cone.originRadius.set(value, isOverride);
   }
 
   return (

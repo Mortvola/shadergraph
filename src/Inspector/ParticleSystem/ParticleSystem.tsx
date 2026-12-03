@@ -28,24 +28,26 @@ const ParticleSystem: React.FC<PropsType> = observer(({
   particleSystemProps,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleDurationChange = (value: number) => {
-    particleSystemProps.duration.set(value, !sceneNode.isTopLevel);
+    particleSystemProps.duration.set(value, isOverride);
   }
 
   const handleStartDelayChange = (value: number) => {
-    particleSystemProps.startDelay.set(value, !sceneNode.isTopLevel);
+    particleSystemProps.startDelay.set(value, isOverride);
   }
 
   const handleLoopChange = (value: boolean) => {
-    particleSystemProps.loop.set(value, !sceneNode.isTopLevel);
+    particleSystemProps.loop.set(value, isOverride);
   }
 
   const handleMaxPointsChange = (value: number) => {
-    particleSystemProps.maxPoints.set(value, !sceneNode.isTopLevel);
+    particleSystemProps.maxPoints.set(value, isOverride);
   }
 
   const handleSpaceChange = (value: SpaceType) => {
-    particleSystemProps.space.set(value, !sceneNode.isTopLevel);
+    particleSystemProps.space.set(value, isOverride);
   }
 
   return (

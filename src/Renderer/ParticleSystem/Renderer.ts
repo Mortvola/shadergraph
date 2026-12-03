@@ -182,9 +182,9 @@ class Renderer extends PSModule {
     })
   }
 
-  setMaterial(materialId: number) {
+  setMaterial(materialId: number, override: boolean) {
     runInAction(() => {
-      this.materialId.set(materialId)
+      this.materialId.set(materialId, override)
 
       // If the current material doesn't match the new material id then remove it.
       if (this.material !== undefined && this.material.id !== materialId) {
@@ -193,9 +193,9 @@ class Renderer extends PSModule {
     })
   }
 
-  setMesh(meshId: number) {
+  setMesh(meshId: number, override: boolean) {
     runInAction(() => {
-      this.meshId.set(meshId)
+      this.meshId.set(meshId, override)
     })
   }
 

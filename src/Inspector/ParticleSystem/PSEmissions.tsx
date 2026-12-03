@@ -19,8 +19,10 @@ const PSEmissions: React.FC<PropsType> = observer(({
   emissions,
   sceneNode,
 }) => {
+  const isOverride = !sceneNode.sceneObject.isTopLevel;
+
   const handleRateChange = (value: number) => {
-    emissions.rate.set(value, !sceneNode.isTopLevel);
+    emissions.rate.set(value, isOverride);
   }
 
   const handleAddClick = () => {
