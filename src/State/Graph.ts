@@ -47,9 +47,11 @@ class Graph implements GraphInterface {
     this.graph = new ShaderGraph(descriptor, true);
 
     if (this.graph.fragment.nodes.length === 0) {
-      this.graph.fragment.nodes = [
-        new Display(),
-      ];
+      const display = new Display();
+      display.setPosition(320, 64);
+      display.inputPorts[0].value!.value = [0.5, 0.5, 0.5, 1];
+      display.inputPorts[1].value!.value = 1;
+      this.graph.fragment.nodes = [display];
     }
 
     // If there is a display node then hook up the change

@@ -287,7 +287,7 @@ class StageGraph {
           // For SamplerTexure nodes, find the property in the property list
           // that matches its sampler descriptor. If one is not found then
           // create a property for that sampler descriptor.
-          if (node.type === 'SampleTexture') {
+          if (node.type === 'SampleTexture' && node.inputPorts[0].edge) {
             const sampleTexture = (node as SampleTexture);
             const sampler = properties.find((p) => (
               p.value.dataType === 'sampler'

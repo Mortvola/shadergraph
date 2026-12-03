@@ -31,49 +31,45 @@ const PSRenderer: React.FC<PropsType> = observer(({
     value.renderAlignment.set(mode, isOverride);
   }
 
-  const handleDragOver: React.DragEventHandler = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    if (
-      event.dataTransfer.types[0] === 'application/project-item'
-      && store.draggingItem
-      && (store.draggingItem.type === ProjectItemType.Material
-        || store.draggingItem.type === ProjectItemType.Model
-      )
-    ) {
-      event.dataTransfer.dropEffect = 'link';
-    }
-    else {
-      event.dataTransfer.dropEffect = 'none';
-    }
-  }
-
-  const handleDrop: React.DragEventHandler = async (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    const draggingItem = store.draggingItem;
-
-    if (
-      event.dataTransfer.types[0] === 'application/project-item'
-    ) {
-      if (
-        draggingItem
-        && draggingItem.itemId !== null
-      ) {
-        switch (draggingItem.type) {
-          case ProjectItemType.Material:
-            value.setMaterial(draggingItem.itemId, isOverride)
-            break;
-
-          case ProjectItemType.Model:
-            value.setMesh(draggingItem.itemId, isOverride)
-            break;
-        }
+  const assetDropHandlers = (type: ProjectItemType.Material | ProjectItemType.Model) => {
+    const getDraggedAssetId = (transfer: DataTransfer) => {
+      const item = store.draggingItem;
+      if (item?.type === type && transfer.types.includes('application/project-item')) {
+        return item.itemId;
       }
-    }
-  }
+      return null;
+    };
+
+    return {
+      onDragOver: (event: React.DragEvent<HTMLElement>) => {
+        event.stopPropagation();
+        if (getDraggedAssetId(event.dataTransfer) !== null) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }
+        else {
+          event.dataTransfer.dropEffect = 'none';
+        }
+      },
+      onDrop: (event: React.DragEvent<HTMLElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const id = getDraggedAssetId(event.dataTransfer);
+        if (id !== null) {
+          if (type === ProjectItemType.Material) {
+            value.setMaterial(id, isOverride);
+          }
+          else {
+            value.setMesh(id, isOverride);
+          }
+        }
+      },
+    };
+  };
+
+  const materialDrop = assetDropHandlers(ProjectItemType.Material);
+  const meshDrop = assetDropHandlers(ProjectItemType.Model);
 
   const getMeshName = () => {
     const meshId = value.meshId.get()
@@ -90,20 +86,20 @@ const PSRenderer: React.FC<PropsType> = observer(({
     return 'not assigned'
   }
 
-  const getMaterialName = () => {
-    const materialId = value.materialId.get()
-    if (materialId !== undefined) {
-      const item = store.project.getItemByItemId(materialId, ProjectItemType.Material)
-
-      if (item) {
-        return item.name
-      }
-
-      return materialId
+  const materialId = value.materialId.get();
+  const materials = new Map<number, string>();
+  for (const item of store.project.getAllItemsOfType(ProjectItemType.Material)) {
+    if (item.itemId !== null && !materials.has(item.itemId)) {
+      materials.set(item.itemId, item.name);
     }
-
-    return 'not assigned'
   }
+
+  const handleMaterialChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
+    const id = Number(event.currentTarget.value);
+    if (materials.has(id)) {
+      value.setMaterial(id, isOverride);
+    }
+  };
 
   return (
     <>
@@ -122,17 +118,12 @@ const PSRenderer: React.FC<PropsType> = observer(({
             <Property
               label="Mesh"
               property={value.meshId}
-              onDragOver={handleDragOver}
-              onDrop={handleDrop}
+              {...meshDrop}
               sceneNode={sceneNode}
               componentType={ComponentType.ParticleSystem}
               propertyPath="renderer.meshId"
             >
-              <div>
-                {
-                  getMeshName()
-                }
-              </div>
+              <div {...meshDrop}>{getMeshName()}</div>
             </Property>
           )
           : null
@@ -140,16 +131,19 @@ const PSRenderer: React.FC<PropsType> = observer(({
       <Property
         label="Material"
         property={value.materialId}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
+        {...materialDrop}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
         propertyPath="renderer.materialId"
       >
-        <div>
-          {
-            getMaterialName()
-          }
+        <div {...materialDrop} style={{ justifySelf: 'stretch' }}>
+          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange}>
+            <option value="" disabled>not assigned</option>
+            {materialId !== undefined && !materials.has(materialId) && (
+              <option value={materialId}>{`Material #${materialId}`}</option>
+            )}
+            {Array.from(materials, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
         </div>
       </Property>
       <Property

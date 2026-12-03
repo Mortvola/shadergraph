@@ -77,6 +77,10 @@ class SampleTexture extends OperationNode {
 
   getExpression(editMode: boolean): [string, DataType] {
     const [texture] = this.inputPorts[0].getValue(editMode);
+    if (!texture) {
+      return ['vec4f(1.0, 0.0, 1.0, 1.0)', 'vec4f'];
+    }
+
     const sampler = this.samplerName;
     const [textCoord] = this.inputPorts[1].getValue(editMode);
     return [`textureSample(${texture}, ${sampler}, ${textCoord})`, 'vec4f'];

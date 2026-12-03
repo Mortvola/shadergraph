@@ -52,7 +52,6 @@ const NodesContainer: React.FC = observer(() => {
               graph={graph}
               key={gn.id}
               node={gn}
-              parentRef={ref}
               translate={{ x: shaderGraphRenderer.translate[0], y: shaderGraphRenderer.translate[1]}}
               scale={shaderGraphRenderer.scale}
               origin={shaderGraphRenderer.origin}

@@ -18,7 +18,6 @@ import DisplaySettings from './DisplaySettings';
 type PropsType = {
   graph: GraphInterface,
   node: GraphNodeInterface,
-  parentRef: React.RefObject<HTMLElement>
   style?: React.CSSProperties,
   translate?: { x: number, y: number },
   scale?: number,
@@ -28,7 +27,6 @@ type PropsType = {
 const Node: React.FC<PropsType> = observer(({
   graph,
   node,
-  parentRef,
   style,
   translate = { x: 0, y: 0},
   scale = 1,
@@ -88,6 +86,7 @@ const Node: React.FC<PropsType> = observer(({
             {
               node.outputPort.map((p) => (
                 <NodeOutputPort
+                  graph={graph}
                   key={p.name}
                   port={p}
                   hideName
@@ -109,6 +108,7 @@ const Node: React.FC<PropsType> = observer(({
             <ValueInput value={node.value} onChange={handleValueChange} />
             <div onClick={handleExpansionClick} onPointerDown={handlePointerDown2}>V</div>
             <NodeOutputPort
+              graph={graph}
               key={node.outputPort[0].name}
               port={node.outputPort[0]}
               hideName
@@ -140,7 +140,6 @@ const Node: React.FC<PropsType> = observer(({
                 <NodeInputPort
                   graph={graph}
                   key={p.name}
-                  parentRef={parentRef}
                   port={p}
                   translate={translate}
                   scale={scale}
@@ -153,6 +152,7 @@ const Node: React.FC<PropsType> = observer(({
             {
               node.outputPort.map((p) => (
                 <NodeOutputPort
+                  graph={graph}
                   key={p.name}
                   port={p}
                   translate={translate}

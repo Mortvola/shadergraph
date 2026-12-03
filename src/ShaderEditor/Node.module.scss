@@ -1,13 +1,11 @@
-$simple-value-offset: 15px;
 $unselected-border-width: 1px;
 $selected-border-width: 3px;
 
 .node {
   display: grid;
-  grid-template-rows: max-content minmax(0, 1fr);
+  grid-template-rows: max-content max-content;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
-  height: 100%;
   border: black $unselected-border-width solid;
   border-radius: 8px;
   background-color: white;
@@ -35,14 +33,11 @@ $selected-border-width: 3px;
   }
 
   .body {
-    // min-height: 5rem;
-    height: 100%;
     width: 100%;
     box-sizing: border-box;
 
     display: grid;
     grid-template-columns: max-content max-content;
-    grid-template-rows: minmax(0, 1fr);
     column-gap: 2rem;
 
     .inputports {
@@ -85,6 +80,8 @@ $selected-border-width: 3px;
 
     &.input {
       justify-content: flex-start;
+      min-height: 1.75rem;
+      padding-right: 0.5rem;
     }  
   }
 
@@ -120,26 +117,12 @@ $selected-border-width: 3px;
 
 .defaults {
   display: flex;
-  column-gap: 0.5rem;
-  background-color: white;
-  position: absolute;
-  transform: translate(calc(-100% - $simple-value-offset), -50%);
-  text-align: right;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
 
-  transform-origin: top left;
-
-  >input {
-    width: 1.75rem;
+  > input {
+    width: 2rem;
     text-align: right;
-    font-size: 1rem;
   }
-}
-
-.defaultLine {
-  position: absolute;
-  border-top: solid white thin;
-  transform: translate(-$simple-value-offset, 0);
-  width: 20px;
-
-  transform-origin: top left;
 }
