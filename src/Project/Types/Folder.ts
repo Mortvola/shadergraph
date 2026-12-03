@@ -120,25 +120,31 @@ class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
   async deleteItem(item: ProjectItemLike) {
     const response = await Http.delete(`/api/folders/${item.id}`)
 
-    if (response.ok) {
-      runInAction(() => {
-        const index = this.items.findIndex((i) => i.id === item.id)
-
-        if (index !== -1) {
-          // Remove from the parent.
-          this.items = [
-            ...this.items.slice(0, index),
-            ...this.items.slice(index + 1),
-          ]
-
-          item.parent = null;
-        }
-
-        if (item === this.project.selectedItem) {
-          this.project.selectedItem = null;
-        }
-      })
+    if (!response.ok) {
+      const error: unknown = await response.body();
+      if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+        throw new Error(error.message);
+      }
+      throw new Error('Could not delete the project item.');
     }
+
+    runInAction(() => {
+      const index = this.items.findIndex((i) => i.id === item.id)
+
+      if (index !== -1) {
+        // Remove from the parent.
+        this.items = [
+          ...this.items.slice(0, index),
+          ...this.items.slice(index + 1),
+        ]
+
+        item.parent = null;
+      }
+
+      if (item === this.project.selectedItem) {
+        this.project.selectedItem = null;
+      }
+    })
   }
 }
 

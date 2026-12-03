@@ -1,4 +1,5 @@
 import React from 'react';
+import Modal from 'react-bootstrap/Modal';
 import type { FolderInterface, ProjectItemLike } from './Types/types';
 import { isShaderItem, ProjectItemType } from './Types/types';
 import styles from './ProjectItem.module.scss';
@@ -88,11 +89,21 @@ const ProjectItem: React.FC<PropsType> = observer(({
   }
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const menuItems = React.useCallback((): MenuItemLike[] => {
-    const items = [
-      { name: 'Delete', action: () => { item.delete() } },
-    ];
+    const items: MenuItemLike[] = [];
+    if (item.parent) {
+      items.push({
+        name: 'Delete',
+        action: () => {
+          setShowMenu(null);
+          item.delete().catch((error: unknown) => {
+            setDeleteError(error instanceof Error ? error.message : 'Could not delete the project item.');
+          });
+        },
+      });
+    }
 
     if (isShaderItem(item)) {
       items.push({
@@ -133,7 +144,9 @@ const ProjectItem: React.FC<PropsType> = observer(({
     event.stopPropagation();
     event.preventDefault();
 
-    setShowMenu({ x: event.clientX, y: event.clientY })
+    if (item.parent) {
+      setShowMenu({ x: event.clientX, y: event.clientY })
+    }
   }
 
   const handleMenuClose = () => {
@@ -191,6 +204,12 @@ const ProjectItem: React.FC<PropsType> = observer(({
           ? <ContextMenu menuItems={menuItems} x={showMenu.x} y={showMenu.y} onClose={handleMenuClose} />
           : null
       }
+      <Modal show={deleteError !== null} onHide={() => setDeleteError(null)} aria-label="Project deletion failed">
+        <Modal.Header closeButton>
+          <Modal.Title>Project deletion failed</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{deleteError}</Modal.Body>
+      </Modal>
     </div>
   )
 })
