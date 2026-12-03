@@ -301,8 +301,10 @@ class SceneNode {
       ...parent,
     }
 
+    const sceneId = this.actualSceneId;
+    const nodeId = this.actualNodeId;
     const response = await Http.patch<unknown, (ModificationEntry & { sceneId: number, nodeId: number })[]>(
-      `/api/tree-nodes/${this.actualSceneId}/${this.actualNodeId}`,
+      `/api/tree-nodes/${sceneId}/${nodeId}`,
       payload,
     )
 
@@ -314,6 +316,7 @@ class SceneNode {
 
     const body = await response.body()
     runInAction(() => {
+      this.scene.updateCachedParent(sceneId, nodeId, previousParent.parentNodeId, parent.parentNodeId);
       this.scene.processModifications(body)
       this.parentModifierNode = newModifierNode
       newParent.addNode(this);

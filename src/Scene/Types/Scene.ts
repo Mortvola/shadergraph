@@ -106,6 +106,23 @@ class Scene implements SceneInterface {
     return nodeMap.get(nodeId)
   }
 
+  updateCachedParent(sceneId: number, nodeId: number, oldParentId: number | null, newParentId: number | null) {
+    // Prefab attachments are stored in modifications. Only ordinary parents have child ID lists.
+    if (oldParentId !== null) {
+      const oldParent = this.getNode(oldParentId, sceneId);
+      if (oldParent && isTreeNodeDescriptor(oldParent)) {
+        oldParent.children = oldParent.children?.filter((id) => id !== nodeId);
+      }
+    }
+
+    if (newParentId !== null) {
+      const newParent = this.getNode(newParentId, sceneId);
+      if (newParent && isTreeNodeDescriptor(newParent) && !newParent.children?.includes(nodeId)) {
+        newParent.children = [...(newParent.children ?? []), nodeId];
+      }
+    }
+  }
+
   private processNodeResponse(response: NodesResponse2, parent?: SceneNode) {
     for (const node of response.nodes) {
       const nodesMap = this.getNodesMap(node.sceneId)

@@ -49,6 +49,8 @@ export interface SceneInterface {
 
   processModifications(modifications: (ModificationEntry & { sceneId: number, nodeId: number })[]): void
 
+  updateCachedParent(sceneId: number, nodeId: number, oldParentId: number | null, newParentId: number | null): void;
+
   createTree(rootNodeId: number, rootSceneId: number, parent?: SceneNode): Promise<SceneNode | undefined>;
 
   pushTree(nodeId: number, sceneId: number): Promise<boolean>
