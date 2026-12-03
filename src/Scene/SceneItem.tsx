@@ -1,4 +1,5 @@
 import React from 'react';
+import Modal from 'react-bootstrap/Modal';
 import styles from './SceneItem.module.scss';
 import { observer } from 'mobx-react-lite';
 import ContextMenu from '../ContextMenu/ContextMenu';
@@ -72,20 +73,27 @@ const SceneItem: React.FC<PropsType> = observer(({
   }
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const menuItems = React.useCallback((): MenuItemLike[] => {
-    const items: MenuItemLike[] = [
-      { name: 'Delete', action: () => { treeNode.delete(); scene.setSelected(null) } },
-    ];
-
-    return items;
+    return treeNode.canDelete ? [{
+      name: treeNode.isModifierRoot ? 'Delete prefab instance' : 'Delete',
+      action: () => {
+        setShowMenu(null);
+        treeNode.delete().catch((error: unknown) => {
+          setDeleteError(error instanceof Error ? error.message : 'Could not delete the scene node.');
+        });
+      },
+    }] : [];
   }, [treeNode]);
 
   const handleContextMenu: React.MouseEventHandler = (event) => {
     event.stopPropagation();
     event.preventDefault();
 
-    setShowMenu({ x: event.clientX, y: event.clientY })
+    if (treeNode.canDelete) {
+      setShowMenu({ x: event.clientX, y: event.clientY })
+    }
   }
 
   const handleMenuClose = () => {
@@ -177,6 +185,12 @@ const SceneItem: React.FC<PropsType> = observer(({
           ? <ChevronRight size={16} onClick={handleOpenClick} />
           : null
       }
+      <Modal show={deleteError !== null} onHide={() => setDeleteError(null)} aria-label="Scene deletion failed">
+        <Modal.Header closeButton>
+          <Modal.Title>Scene deletion failed</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{deleteError}</Modal.Body>
+      </Modal>
     </div>
   )
 })

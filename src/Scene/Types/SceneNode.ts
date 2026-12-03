@@ -427,14 +427,24 @@ class SceneNode {
     }
   }
 
-  async delete() {
-    const response = await Http.delete(`/api/tree-nodes/${this.actualSceneId}/${this.actualNodeId}`);
+  get canDelete(): boolean {
+    return this.isTopLevel && this.parent !== undefined;
+  }
 
-    if (response.ok) {
-      runInAction(() => {
-        this.scene.removeNode(this)
-      })
+  async delete() {
+    if (!this.canDelete) {
+      throw new Error('Only nodes owned by the current scene can be deleted.');
     }
+
+    const response = await Http.delete<{ deletedNodeIds: number[] }>(
+      `/api/tree-nodes/${this.actualSceneId}/${this.actualNodeId}`,
+    );
+    if (!response.ok) {
+      throw new Error('Could not delete the scene node.');
+    }
+
+    const { deletedNodeIds } = await response.body();
+    runInAction(() => { this.scene.removeNode(this, deletedNodeIds) });
   }
 
   async onChange() {

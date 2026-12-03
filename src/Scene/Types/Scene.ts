@@ -836,12 +836,26 @@ class Scene implements SceneInterface {
     }
   }
 
-  removeNode(node: SceneNode) {
-    const nodes = this.getNodesMap(node.sceneId)
+  removeNode(node: SceneNode, deletedNodeIds: number[]) {
+    const deleted = new Set(deletedNodeIds);
+    const nodes = this.getNodesMap(node.actualSceneId);
+    for (const id of deleted) {
+      nodes.delete(id);
+    }
+    for (const entry of nodes.values()) {
+      if (isModifierNode(entry)) {
+        for (const modification of entry.modifications.values()) {
+          modification.addedNodes = modification.addedNodes.filter((id) => !deleted.has(id));
+        }
+      } else if (entry.children) {
+        entry.children = entry.children.filter((id) => !deleted.has(id));
+      }
+    }
 
-    nodes.delete(node.id)
-
-    node.detachSelf()
+    if (this.selectedNode === node || this.selectedNode?.isAncestor(node)) {
+      this.selectedNode = null;
+    }
+    node.detachSelf();
   }
 
   async addChild(
