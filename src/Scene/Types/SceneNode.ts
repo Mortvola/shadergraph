@@ -440,6 +440,12 @@ class SceneNode {
       `/api/tree-nodes/${this.actualSceneId}/${this.actualNodeId}`,
     );
     if (!response.ok) {
+      if (response.status === 409) {
+        const error: unknown = await response.body();
+        if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+          throw new Error(error.message);
+        }
+      }
       throw new Error('Could not delete the scene node.');
     }
 
