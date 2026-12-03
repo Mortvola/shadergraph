@@ -1,3 +1,4 @@
+import { runInAction } from 'mobx';
 import Http from '../../Http/src';
 import { gpu } from '../Gpu';
 import Texture from './Texture';
@@ -32,6 +33,41 @@ class TextureManager {
     }
     finally {
       this.pendingTextures.delete(id);
+    }
+  }
+
+  public async setFlipY(texture: Texture, flipY: boolean): Promise<void> {
+    if (texture.updatingFlipY || texture.flipY === flipY) {
+      return;
+    }
+
+    runInAction(() => { texture.updatingFlipY = true; });
+    try {
+      const image = await this.loadImage(texture.id);
+      if (!image) {
+        throw new Error('Could not reload the texture image.');
+      }
+
+      try {
+        const target = texture.texture;
+        if (image.width !== target.width || image.height !== target.height) {
+          throw new Error('The texture size changed. Reload the editor and try again.');
+        }
+
+        const response = await Http.patch(`/api/textures/${texture.id}`, { flipY });
+        if (!response.ok) {
+          throw new Error(await response.errorMessage('Could not save Flip Y.'));
+        }
+
+        this.copyImage(image, target, flipY);
+        runInAction(() => { texture.flipY = flipY; });
+      }
+      finally {
+        image.close();
+      }
+    }
+    finally {
+      runInAction(() => { texture.updatingFlipY = false; });
     }
   }
 
@@ -72,33 +108,38 @@ class TextureManager {
     return texture;
   }
 
-  private async retrieveTexture(textureId: number, flipY: boolean): Promise<GPUTexture | undefined> {
-    const res = await Http.get(`/api/textures/${textureId}/file`);
+  private async loadImage(id: number): Promise<ImageBitmap | undefined> {
+    const response = await Http.get(`/api/textures/${id}/file`);
+    if (response.ok) {
+      return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
+    }
+  }
 
-    if (res.ok) {
-      const blob = await res.blob();
+  private copyImage(image: ImageBitmap, texture: GPUTexture, flipY: boolean): void {
+    gpu.device.queue.copyExternalImageToTexture(
+      { source: image, flipY },
+      { texture },
+      { width: image.width, height: image.height },
+    );
+  }
 
-      const image = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
-      try {
-        const gpuTexture = gpu.device.createTexture({
-          format: 'rgba8unorm',
-          size: { width: image.width, height: image.height },
-          usage: GPUTextureUsage.TEXTURE_BINDING |
-                GPUTextureUsage.COPY_DST |
-                GPUTextureUsage.RENDER_ATTACHMENT,
-        });
+  private async retrieveTexture(id: number, flipY: boolean): Promise<GPUTexture | undefined> {
+    const image = await this.loadImage(id);
+    if (!image) {
+      return undefined;
+    }
 
-        gpu.device.queue.copyExternalImageToTexture(
-          { source: image, flipY },
-          { texture: gpuTexture },
-          { width: image.width, height: image.height },
-        );
-
-        return gpuTexture
-      }
-      finally {
-        image.close();
-      }
+    try {
+      const texture = gpu.device.createTexture({
+        format: 'rgba8unorm',
+        size: { width: image.width, height: image.height },
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      this.copyImage(image, texture, flipY);
+      return texture;
+    }
+    finally {
+      image.close();
     }
   }
 }

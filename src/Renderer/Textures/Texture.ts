@@ -6,6 +6,9 @@ class Texture extends Entity implements TextureInterface {
   @observable
   accessor flipY: boolean;
 
+  @observable
+  accessor updatingFlipY = false;
+
   texture: GPUTexture;
 
   constructor(id: number, name: string, flipY: boolean, texture: GPUTexture) {
