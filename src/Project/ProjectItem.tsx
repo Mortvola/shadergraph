@@ -41,8 +41,12 @@ const ProjectItem: React.FC<PropsType> = observer(({
   }
 
   const handleDragStart: React.DragEventHandler = (event) => {
+    event.dataTransfer.effectAllowed = 'all';
     event.dataTransfer.clearData();
     event.dataTransfer.setData('application/project-item', item.id.toString());
+    if (item.type === ProjectItemType.TreeNode && item.itemId !== null) {
+      event.dataTransfer.setData('application/scene-prefab', item.itemId.toString());
+    }
 
     store.draggingItem = item;
   }

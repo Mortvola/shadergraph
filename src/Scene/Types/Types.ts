@@ -272,6 +272,7 @@ export type ItemResponse = {
     id: number,
     name: string,
     type: ProjectItemType,
+    itemId: number | null,
   },
 } & NodesResponse2
 

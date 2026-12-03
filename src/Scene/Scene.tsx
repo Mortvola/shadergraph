@@ -60,11 +60,12 @@ const Scene: React.FC<PropsType> = observer(({
           scene.root
             ? (
               <SceneFolder
-              scene={scene}
-              folder={scene.root}
-              onSelect={handleObjectClick}
-              level={1}
-            />
+                key={`${scene.rootStack.length}:${scene.root.sceneId}:${scene.root.id}`}
+                scene={scene}
+                folder={scene.root}
+                onSelect={handleObjectClick}
+                level={1}
+              />
             )
             : null
         }

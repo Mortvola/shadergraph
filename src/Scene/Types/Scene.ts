@@ -111,7 +111,7 @@ class Scene implements SceneInterface {
       const nodesMap = this.getNodesMap(node.sceneId)
 
       // TODO: consider updating the node in the map
-      if (!this.nodes.has(node.id)) {
+      if (!nodesMap.has(node.id)) {
         if (isTreeNodeDescriptor(node)) {
           nodesMap.set(node.id, node)
         } else {
@@ -719,7 +719,7 @@ class Scene implements SceneInterface {
       const body = await response.body();
 
       const projectItem = new ProjectItem<SceneNode>(
-        body.item.id, body.item.name, body.item.type, folder, node.id,
+        body.item.id, body.item.name, body.item.type, folder, body.item.itemId,
       );
 
       projectItem.item = node;
@@ -753,7 +753,9 @@ class Scene implements SceneInterface {
 
     const body = await response.body();
     this.processNodeResponse(body, parent);
-    await this.createTree(body.root.id, body.root.sceneId, parent);
+    if (!await this.createTree(body.root.id, body.root.sceneId, parent)) {
+      throw new Error('The prefab was saved, but its scene hierarchy could not be displayed. Reopen the scene.');
+    }
   }
 
   private createNode(

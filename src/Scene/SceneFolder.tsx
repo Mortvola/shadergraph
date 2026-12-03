@@ -1,4 +1,5 @@
 import React from 'react';
+import Modal from 'react-bootstrap/Modal';
 import SceneItem from './SceneItem';
 import { useStores } from '../State/store';
 import { observer } from 'mobx-react-lite';
@@ -32,68 +33,68 @@ const SceneFolder: React.FC<PropsType> = observer(({
   const [droppable, setDroppable] = React.useState<boolean>(false);
   const [dropError, setDropError] = React.useState<string | null>(null);
 
+  const getDropEffect = (transfer: DataTransfer): DataTransfer['dropEffect'] => {
+    const node = scene.draggingNode;
+    if (
+      transfer.types.includes('application/scene-item')
+      && node?.isTopLevel
+      && node.parent
+      && node.parent !== folder
+      && node !== folder
+      && !folder.isAncestor(node)
+    ) {
+      return 'move';
+    }
+
+    if (
+      transfer.types.includes('application/scene-prefab')
+      || (transfer.types.includes('application/project-item') && store.draggingItem?.type === ProjectItemType.TreeNode)
+    ) {
+      return 'copy';
+    }
+
+    return 'none';
+  }
+
   const handleDragOver: React.DragEventHandler = (event) => {
     event.stopPropagation();
     event.preventDefault();
 
-    if ((
-      event.dataTransfer.types[0] === 'application/scene-item'
-      && scene.draggingNode
-      && scene.draggingNode.isTopLevel
-      && scene.draggingNode.parent
-      && scene.draggingNode.parent !== folder
-      && scene.draggingNode !== folder
-      && !folder.isAncestor(scene.draggingNode)
-    )) {
-      event.dataTransfer.dropEffect = 'move';
-      setDroppable(true);
-    } else if ((
-      event.dataTransfer.types[0] === 'application/project-item'
-      && store.draggingItem?.type === ProjectItemType.TreeNode
-    )) {
-      event.dataTransfer.dropEffect = 'link';
-      setDroppable(true);
-    }
-    else {
-      event.dataTransfer.dropEffect = 'none';
-      setDroppable(false);
-    }
+    const effect = getDropEffect(event.dataTransfer);
+    event.dataTransfer.dropEffect = effect;
+    setDroppable(effect !== 'none');
   }
 
-  const handleDragLeave = () => {
-    setDroppable(false);
+  const handleDragLeave: React.DragEventHandler = (event) => {
+    event.stopPropagation();
+    if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+      setDroppable(false);
+    }
   }
 
   const handleDrop: React.DragEventHandler = (event) => {
     event.stopPropagation();
     event.preventDefault();
+    setDroppable(false);
 
-    if (droppable) {
-      if (event.dataTransfer.types[0] === 'application/scene-item') {
-        if (scene.draggingNode) {
-          setDropError(null);
-          scene.draggingNode.reparent(folder).catch((error: unknown) => {
-            setDropError(error instanceof Error ? error.message : 'Could not move the scene node.');
-          });
-        }
-      }
-      else if (
-        event.dataTransfer.types[0] === 'application/project-item'
-        && store.draggingItem?.type === ProjectItemType.TreeNode
-      ) {
-        const item = store.draggingItem;
-
-        if (item.itemId === null) {
-          throw new Error('itemId is null')
-        }
-
-        setDropError(null);
-        scene.instantiatePrefab(item.itemId, folder).catch((error: unknown) => {
-          setDropError(error instanceof Error ? error.message : 'Could not place the prefab.');
-        });
+    const effect = getDropEffect(event.dataTransfer);
+    if (effect === 'move' && scene.draggingNode) {
+      setDropError(null);
+      scene.draggingNode.reparent(folder).catch((error: unknown) => {
+        setDropError(error instanceof Error ? error.message : 'Could not move the scene node.');
+      });
+    } else if (effect === 'copy') {
+      const payload = event.dataTransfer.getData('application/scene-prefab');
+      const prefabId = payload ? Number(payload) : store.draggingItem?.itemId;
+      if (typeof prefabId !== 'number' || !Number.isSafeInteger(prefabId) || prefabId <= 0) {
+        setDropError('Could not place the prefab because it has no scene ID.');
+        return;
       }
 
-      setDroppable(false);
+      setDropError(null);
+      scene.instantiatePrefab(prefabId, folder).catch((error: unknown) => {
+        setDropError(error instanceof Error ? error.message : 'Could not place the prefab.');
+      });
     }
   }
 
@@ -184,7 +185,12 @@ const SceneFolder: React.FC<PropsType> = observer(({
         draggable
         level={level}
       />
-      {dropError && <div role="alert">{dropError}</div>}
+      <Modal show={dropError !== null} onHide={() => setDropError(null)} aria-label="Scene drop failed">
+        <Modal.Header closeButton>
+          <Modal.Title>Scene drop failed</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{dropError}</Modal.Body>
+      </Modal>
       {
         folder.newItemType
           ? (
