@@ -30,6 +30,12 @@ export interface GraphInterface {
 
   deleteEdge(edge: GraphEdgeInterface): void;
 
+  wireDropTarget: InputPortInterface | null;
+
+  setWireDropTarget(input: InputPortInterface | null): void;
+
+  canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface): boolean;
+
   link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void;
 
   connectionError: string | null;

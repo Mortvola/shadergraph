@@ -82,6 +82,7 @@ const NodeInputPort: React.FC<PropsType> = observer(({
     <div
       ref={portRef}
       className={`${styles.port} ${styles.input}`}
+      data-wire-drop-target={graph.wireDropTarget === port || undefined}
       data-shader-node={port.node.id}
       data-shader-input={port.name}
     >

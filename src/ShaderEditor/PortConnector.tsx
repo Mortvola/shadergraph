@@ -26,9 +26,22 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
     }
   };
 
+  const findInput = (x: number, y: number) => {
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-shader-input]');
+    if (target) {
+      const node = graph.graph.fragment.nodes.find((node) => String(node.id) === target.dataset.shaderNode);
+      return node?.inputPorts.find((port) => port.name === target.dataset.shaderInput);
+    }
+  };
+
   const handlePointerMove: React.PointerEventHandler<HTMLDivElement> = (event) => {
-    if (drag.current?.pointerId === event.pointerId) {
-      graph.setDragConnector({ port: drag.current.output, point: [event.clientX, event.clientY] });
+    const active = drag.current;
+    if (active?.pointerId === event.pointerId) {
+      const destination = findInput(event.clientX, event.clientY);
+      graph.setDragConnector({ port: active.output, point: [event.clientX, event.clientY] });
+      graph.setWireDropTarget(
+        destination && destination !== input && graph.canLink(active.output, destination) ? destination : null,
+      );
     }
   };
 
@@ -36,6 +49,7 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
     if (drag.current?.pointerId === event.pointerId) {
       drag.current = null;
       graph.setDragConnector(null);
+      graph.setWireDropTarget(null);
     }
   };
 
@@ -46,10 +60,7 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
     }
 
     clearDrag(event);
-    const target = document.elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>('[data-shader-input]');
-    const node = graph.graph.fragment.nodes.find((node) => String(node.id) === target?.dataset.shaderNode);
-    const destination = node?.inputPorts.find((port) => port.name === target?.dataset.shaderInput);
+    const destination = findInput(event.clientX, event.clientY);
     if (destination) {
       graph.link(active.output, destination, input ?? undefined);
     }
@@ -64,6 +75,7 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={clearDrag}
       onLostPointerCapture={clearDrag}
     >
       <div className={`${styles.connector} ${port.connected() ? styles.connected : ''}`} />

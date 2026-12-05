@@ -31,6 +31,8 @@ class Graph implements GraphInterface {
 
   dragConnector: { port: PortInterface, point: [number, number] } | null = null;
 
+  wireDropTarget: InputPortInterface | null = null;
+
   changed = false;
 
   connectionError: string | null = null;
@@ -73,6 +75,7 @@ class Graph implements GraphInterface {
     makeObservable(this, {
       name: observable,
       selectedNode: observable,
+      wireDropTarget: observable.ref,
       connectionError: observable,
       previewError: observable,
     });
@@ -118,28 +121,39 @@ class Graph implements GraphInterface {
     }
   }
 
+  setWireDropTarget(input: InputPortInterface | null): void {
+    runInAction(() => { this.wireDropTarget = input; });
+  }
+
+  canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface): boolean {
+    const visited = new Set<GraphNodeInterface>();
+    const pending = [outputPort.node];
+    while (pending.length) {
+      const node = pending.pop()!;
+      if (node === inputPort.node) {
+        return false;
+      }
+      if (!visited.has(node)) {
+        visited.add(node);
+        for (const input of node.inputPorts) {
+          if (input.edge) {
+            pending.push(input.edge.output.node);
+          }
+        }
+      }
+    }
+    return true;
+  }
+
   link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void {
     runInAction(() => {
       if (source === inputPort) {
         return;
       }
 
-      const visited = new Set<GraphNodeInterface>();
-      const pending = [outputPort.node];
-      while (pending.length) {
-        const node = pending.pop()!;
-        if (node === inputPort.node) {
-          this.connectionError = 'That connection would create a cycle in the shader graph.';
-          return;
-        }
-        if (!visited.has(node)) {
-          visited.add(node);
-          for (const input of node.inputPorts) {
-            if (input.edge) {
-              pending.push(input.edge.output.node);
-            }
-          }
-        }
+      if (!this.canLink(outputPort, inputPort)) {
+        this.connectionError = 'That connection would create a cycle in the shader graph.';
+        return;
       }
 
       this.connectionError = null;
