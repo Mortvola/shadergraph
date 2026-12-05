@@ -92,6 +92,7 @@ class PipelineManager implements PipelineManagerInterface {
     const key = JSON.stringify({
       drawableType,
       shaderDescriptor: graph.createShaderDescriptor(),
+      editMode: graph.editMode,
       root: root?.id,
     });
 
@@ -313,7 +314,9 @@ class PipelineManager implements PipelineManagerInterface {
         layout: pipelineLayout,
       };
 
-      const gpuPipeline = gpu.device.createRenderPipeline(pipelineDescriptor);
+      const gpuPipeline = graph.editMode
+        ? await gpu.device.createRenderPipelineAsync(pipelineDescriptor)
+        : gpu.device.createRenderPipeline(pipelineDescriptor);
 
       pipeline = new Pipeline(gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings);
 

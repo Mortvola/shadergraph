@@ -268,15 +268,23 @@ class Graph implements GraphInterface {
 
   async applyMaterial(): Promise<void> {
     const request = ++this.previewRequest;
+    const modeler = this.store.previewModeler;
+    const model = modeler.model;
+    if (!model || this.store.graph !== this) {
+      return;
+    }
+    const isCurrent = () =>
+      request === this.previewRequest && this.store.graph === this && modeler.model === model;
+
     try {
       const material = await this.generateMaterial();
-      if (request === this.previewRequest) {
-        this.store.previewModeler.applyMaterial(material);
+      if (isCurrent()) {
+        modeler.applyMaterial(material);
         runInAction(() => { this.previewError = null });
       }
     }
     catch (error) {
-      if (request === this.previewRequest) {
+      if (isCurrent()) {
         const message = error instanceof Error ? error.message : 'Could not generate the shader preview.';
         runInAction(() => { this.previewError = message });
       }

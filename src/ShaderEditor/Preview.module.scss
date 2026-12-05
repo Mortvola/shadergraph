@@ -7,7 +7,7 @@
   
   user-select: none;
 
-  div:nth-child(1) {
+  > div:first-child {
     display: flex;
     flex-direction: row;
     justify-content: space-between;
@@ -17,9 +17,19 @@
     border-top-right-radius: 6px;
   }
 
-  div:nth-child(2) {
+  .content {
+    position: relative;
+    grid-area: canvas;
     border-bottom-left-radius: 6px;
     border-bottom-right-radius: 6px;
     overflow: hidden;
   }
+}
+
+.status {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.25rem 0.5rem;
+  background-color: white;
+  color: black;
 }

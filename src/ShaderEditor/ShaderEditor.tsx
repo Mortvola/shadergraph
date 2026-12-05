@@ -153,7 +153,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       </Toolbar>
       <Canvas2d renderer2d={shaderGraphRenderer}/>
       <Graph />
-      <Preview />
+      <Preview graph={graph} />
       <Controls />
       <Properties graph={graph} />
       {

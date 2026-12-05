@@ -314,7 +314,6 @@ class Store implements StoreInterface {
             shaderGraphRenderer.setTranslation(0, 0);
             this.graph = shader;
             this.activeShaderItem = item;
-            shader.applyMaterial();
           });
         }
       }

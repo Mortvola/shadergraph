@@ -7,6 +7,7 @@ import type {
 } from '../Renderer/Types';
 
 export interface ModelerInterface {
+  model: RenderNodeInterface | null;
   applyMaterial(material: MaterialInterface): void
 }
 

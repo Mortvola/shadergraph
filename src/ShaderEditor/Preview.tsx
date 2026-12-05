@@ -8,10 +8,16 @@ import { plane as planeShape } from '../Renderer/Drawables/Shapes/plane';
 import DrawableComponent from '../Renderer/Drawables/DrawableComponent';
 import RenderNode from '../Renderer/Drawables/SceneNodes/RenderNode';
 import { isModelItem, ProjectItemType } from '../Project/Types/types';
+import type { GraphInterface } from '../State/GraphInterface';
+import type { RenderNodeInterface } from '../Renderer/Types';
 
-const Preview: React.FC = () => {
+const Preview: React.FC<{ graph: GraphInterface }> = ({ graph }) => {
   const store = useStores();
-  const { shaderPreview, previewModeler } = store;
+  const { project, shaderPreview, previewModeler } = store;
+  const [modelId, setModelId] = React.useState(-1);
+  const [model, setModel] = React.useState<RenderNodeInterface | null>(null);
+  const [modelError, setModelError] = React.useState<string | null>(null);
+  const [loadingModel, setLoadingModel] = React.useState(true);
 
   type SizeInfo = { x: number, y: number, width: number, height: number };
 
@@ -45,33 +51,59 @@ const Preview: React.FC = () => {
     }
   }, [position]);
 
-  const loadModel = async (value: string) => {
-    if (value === '-1') {
-      const plane = new RenderNode();
-      const component = await DrawableComponent.create(await Mesh.create(planeShape(1, 1), 1));
-      plane.addComponent(component);
-      plane.name = 'Plane';
+  React.useEffect(() => {
+    let active = true;
+    setLoadingModel(true);
+    setModelError(null);
 
-      await previewModeler.assignModel(plane);
-      store.graph?.applyMaterial()
-    }
-    else {
-      const modelItem = store.project.getItemByItemId(parseInt(value, 10), ProjectItemType.Model)
+    const loadModel = async () => {
+      try {
+        let nextModel: RenderNodeInterface | undefined;
+        if (modelId === -1) {
+          const plane = new RenderNode();
+          const component = await DrawableComponent.create(await Mesh.create(planeShape(1, 1), 1));
+          plane.addComponent(component);
+          plane.name = 'Plane';
+          nextModel = plane;
+        }
+        else {
+          const item = project.getItemByItemId(modelId, ProjectItemType.Model);
+          if (isModelItem(item)) {
+            nextModel = await store.getModel(item);
+          }
+        }
 
-      if (isModelItem(modelItem)) {
-        const model = await store.getModel(modelItem)
-
-        if (model) {
-          previewModeler.assignModel(model)
-          store.graph?.applyMaterial()
+        if (active) {
+          if (!nextModel) {
+            throw new Error('Could not load the selected preview model.');
+          }
+          await previewModeler.assignModel(nextModel);
+          if (active) {
+            setModel(nextModel);
+          }
         }
       }
-    }
-  }
+      catch (error) {
+        if (active) {
+          setModelError(error instanceof Error ? error.message : 'Could not load the preview model.');
+        }
+      }
+      finally {
+        if (active) {
+          setLoadingModel(false);
+        }
+      }
+    };
 
-  const handleModelChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    loadModel(event.target.value)
-  }
+    void loadModel();
+    return () => { active = false; };
+  }, [modelId, previewModeler, project, store]);
+
+  React.useEffect(() => {
+    if (model) {
+      void graph.applyMaterial();
+    }
+  }, [graph, model]);
 
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
     if (event.ctrlKey) {
@@ -84,18 +116,16 @@ const Preview: React.FC = () => {
     event.stopPropagation();
   }
 
-  React.useEffect(() => {
-    if (previewModeler.model === null) {
-      loadModel('-1');
-    }
-  }, [previewModeler]);
-
   return (
     <Draggable onPositionChange={handlePositionChange} position={position} onResize={handleResize} resizable >
       <div className={styles.preview} onWheel={handleWheel}>
         <div>
           <div>Preview</div>
-          <select onChange={handleModelChange}>
+          <select
+            aria-label="Preview model"
+            value={modelId}
+            onChange={(event) => setModelId(Number(event.target.value))}
+          >
             <option key={-1} value={-1}>{'Plane'}</option>
             {
               store.project.getAllItemsOfType('model').map((m) => (
@@ -104,7 +134,11 @@ const Preview: React.FC = () => {
             }
           </select>
         </div>
-        <Canvas3d renderer={shaderPreview} />
+        <div className={styles.content}>
+          <Canvas3d renderer={shaderPreview} />
+          {loadingModel && <span className={styles.status} role="status">Loading preview model…</span>}
+          {modelError && <span className={styles.status} role="alert">{modelError}</span>}
+        </div>
       </div>
     </Draggable>
   )
