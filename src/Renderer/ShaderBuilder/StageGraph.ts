@@ -226,6 +226,36 @@ class StageGraph {
     return this.nodes.find((n) => n.type === 'Display') as Display;
   }
 
+  private getDependencyOrder(root: GraphNodeInterface): GraphNodeInterface[] {
+    const ordered: GraphNodeInterface[] = [];
+    const active = new Set<GraphNodeInterface>();
+    const complete = new Set<GraphNodeInterface>();
+    const stack = [{ node: root, leaving: false }];
+
+    while (stack.length) {
+      const { node, leaving } = stack.pop()!;
+      if (leaving) {
+        active.delete(node);
+        complete.add(node);
+        ordered.push(node);
+      }
+      else if (!complete.has(node)) {
+        if (active.has(node)) {
+          throw new Error('The shader graph contains a cycle. Disconnect a wire in the loop and try again.');
+        }
+        active.add(node);
+        stack.push({ node, leaving: true });
+        for (const input of node.inputPorts) {
+          if (input.edge) {
+            stack.push({ node: input.edge.output.node, leaving: false });
+          }
+        }
+      }
+    }
+
+    return ordered;
+  }
+
   generateCode(editMode: boolean, root?: GraphNodeInterface): [string, PropertyInterface[], ShaderModuleSettings] {
     const settings: ShaderModuleSettings = {
       transparent: false,
@@ -267,14 +297,24 @@ class StageGraph {
       setNextVarid(0);
       let nextSamplerId = 0;
 
+      const dependencyOrder = this.getDependencyOrder(outputNode);
+
       outputNode.priority = 0;
+      for (const node of dependencyOrder.reverse()) {
+        for (const input of node.inputPorts) {
+          if (input.edge) {
+            const upstream = input.edge.output.node;
+            upstream.priority = Math.max(upstream.priority ?? 0, (node.priority ?? 0) + 1);
+          }
+        }
+      }
 
       // Output the instructions.
-      let stack: GraphNodeInterface[] = [outputNode];
+      const queue = [outputNode];
+      const discovered = new Set(queue);
 
-      while (stack.length > 0) {
-        const node = stack[0];
-        stack = stack.slice(1)
+      for (let index = 0; index < queue.length; index++) {
+        const node = queue[index];
 
         if (isPropertyNode(node)) {
           // If we have not added this property to the properties array
@@ -307,19 +347,13 @@ class StageGraph {
             }
           }
 
-          // Push the input nodes onto the stack
-          // and generate variables.
           for (const input of node.inputPorts) {
             if (input.edge) {
-              // The node priority is used to determine the order of the
-              // node operations during the output phase.
-              // Update the node priority if it is lower than
-              // the current node's priority plus 1.
-              if (input.edge.output.node.priority ?? 0 < (node.priority ?? 0) + 1) {
-                input.edge.output.node.priority = (node.priority ?? 0) + 1;
+              const upstream = input.edge.output.node;
+              if (!discovered.has(upstream)) {
+                discovered.add(upstream);
+                queue.push(upstream);
               }
-
-              stack.push(input.edge.output.node);
             }
             else if (
               editMode &&

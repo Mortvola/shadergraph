@@ -148,6 +148,8 @@ const ShaderEditor: React.FC<PropsType> = observer(({
         <button type="button" disabled={saving} onClick={handleSave}>{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" disabled={saving} onClick={handleClose}>Close</button>
         {saveError && <span role="alert">Shader changes not saved. {saveError}</span>}
+        {graph.connectionError && <span role="alert">{graph.connectionError}</span>}
+        {graph.previewError && <span role="alert">Shader preview unavailable. {graph.previewError}</span>}
       </Toolbar>
       <Canvas2d renderer2d={shaderGraphRenderer}/>
       <Graph />

@@ -33,6 +33,12 @@ class Graph implements GraphInterface {
 
   changed = false;
 
+  connectionError: string | null = null;
+
+  previewError: string | null = null;
+
+  private previewRequest = 0;
+
   selectedNode: GraphNodeInterface | null = null;
 
   store: StoreInterface;
@@ -67,6 +73,8 @@ class Graph implements GraphInterface {
     makeObservable(this, {
       name: observable,
       selectedNode: observable,
+      connectionError: observable,
+      previewError: observable,
     });
 
     makeObservable(this.graph, {
@@ -110,12 +118,50 @@ class Graph implements GraphInterface {
     }
   }
 
-  link(outputPort: OutputPortInterface, inputPort: InputPortInterface): void {
-    const edge = new GraphEdge(outputPort, inputPort);
+  link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void {
+    runInAction(() => {
+      if (source === inputPort) {
+        return;
+      }
 
-    this.graph.fragment.edges.push(edge);
+      const visited = new Set<GraphNodeInterface>();
+      const pending = [outputPort.node];
+      while (pending.length) {
+        const node = pending.pop()!;
+        if (node === inputPort.node) {
+          this.connectionError = 'That connection would create a cycle in the shader graph.';
+          return;
+        }
+        if (!visited.has(node)) {
+          visited.add(node);
+          for (const input of node.inputPorts) {
+            if (input.edge) {
+              pending.push(input.edge.output.node);
+            }
+          }
+        }
+      }
 
-    this.changed = true;
+      this.connectionError = null;
+      if (source?.edge) {
+        this.delEdge(source.edge);
+      }
+      if (inputPort.edge?.output !== outputPort) {
+        if (inputPort.edge) {
+          this.delEdge(inputPort.edge);
+        }
+
+        this.graph.fragment.edges.push(new GraphEdge(outputPort, inputPort));
+        this.changed = true;
+      }
+    });
+    this.retryPreview();
+  }
+
+  private retryPreview() {
+    if (this.previewError && !this.connectionError) {
+      void this.applyMaterial();
+    }
   }
 
   addNode(node: GraphNodeInterface): void {
@@ -166,7 +212,9 @@ class Graph implements GraphInterface {
   deleteEdge(edge: GraphEdgeInterface): void {
     runInAction(() => {
       this.delEdge(edge);
-    })
+      this.connectionError = null;
+    });
+    this.retryPreview();
   }
 
   deleteNode(node: GraphNodeInterface): void {
@@ -187,7 +235,7 @@ class Graph implements GraphInterface {
 
         // Delete any connected output edges
         for (const outputPort of node.outputPort) {
-          for (const edge of outputPort.edges) {
+          for (const edge of [...outputPort.edges]) {
             this.delEdge(edge);
           }
         }
@@ -198,15 +246,26 @@ class Graph implements GraphInterface {
         ];
 
         this.changed = true;
-      })
+        this.connectionError = null;
+      });
+      this.retryPreview();
     }
   }
 
   async applyMaterial(): Promise<void> {
-    const material = await this.generateMaterial();
-
-    if (material) {
-      this.store.previewModeler.applyMaterial(material);
+    const request = ++this.previewRequest;
+    try {
+      const material = await this.generateMaterial();
+      if (request === this.previewRequest) {
+        this.store.previewModeler.applyMaterial(material);
+        runInAction(() => { this.previewError = null });
+      }
+    }
+    catch (error) {
+      if (request === this.previewRequest) {
+        const message = error instanceof Error ? error.message : 'Could not generate the shader preview.';
+        runInAction(() => { this.previewError = message });
+      }
     }
   }
 

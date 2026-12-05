@@ -30,7 +30,11 @@ export interface GraphInterface {
 
   deleteEdge(edge: GraphEdgeInterface): void;
 
-  link(outputPort: OutputPortInterface, inputPort: InputPortInterface): void;
+  link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void;
+
+  connectionError: string | null;
+
+  previewError: string | null;
 
   setDragConnector(connector: { port: PortInterface, point: [number, number] } | null): void;
 

@@ -50,18 +50,11 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
       ?.closest<HTMLElement>('[data-shader-input]');
     const node = graph.graph.fragment.nodes.find((node) => String(node.id) === target?.dataset.shaderNode);
     const destination = node?.inputPorts.find((port) => port.name === target?.dataset.shaderInput);
-    if (destination === input || destination?.node === active.output.node) {
-      return;
+    if (destination) {
+      graph.link(active.output, destination, input ?? undefined);
     }
-
-    if (input?.edge) {
+    else if (input?.edge) {
       graph.deleteEdge(input.edge);
-    }
-    if (destination && destination.edge?.output !== active.output) {
-      if (destination.edge) {
-        graph.deleteEdge(destination.edge);
-      }
-      graph.link(active.output, destination);
     }
   };
 
