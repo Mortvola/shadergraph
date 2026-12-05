@@ -16,7 +16,7 @@ import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface
 import { lights } from './shaders/lights';
 import { gpu } from './Gpu';
 import { bindGroups } from './BindGroups';
-import { pipelineManager } from './Pipelines/PipelineManager';
+import { CustomShaderPipelineError, pipelineManager } from './Pipelines/PipelineManager';
 import ForwardRenderPass from './RenderPasses/ForwardRenderPass';
 import BloomPass, { createTexture } from './RenderPasses/BloomPass';
 import { outputFormat } from './RenderSettings';
@@ -89,6 +89,8 @@ class Renderer implements RendererInterface {
   renderedDimensions: [number, number] = [0, 0];
 
   scene = new SceneGraph();
+
+  private readonly particlePipelineErrors = new WeakSet<object>();
 
   scene2d = new SceneGraph2D();
 
@@ -314,7 +316,21 @@ class Renderer implements RendererInterface {
         this.camera.updatePosition(this.clock.elapsedTime, this.clock.timestamp);
 
         await Promise.all(Array.from(this.scene.particleSystems).map(
-          (ps) => ps.update(this.clock.timestamp, this.clock.elapsedTime, this.camera),
+          async (ps) => {
+            try {
+              await ps.update(this.clock.timestamp, this.clock.elapsedTime, this.camera);
+              this.particlePipelineErrors.delete(ps);
+            }
+            catch (error) {
+              if (!(error instanceof CustomShaderPipelineError)) {
+                throw error;
+              }
+              if (!this.particlePipelineErrors.has(ps)) {
+                this.particlePipelineErrors.add(ps);
+                console.error('Could not render a particle system because its pipeline failed.', error);
+              }
+            }
+          },
         ))
 
         await this.drawScene(timestamp);

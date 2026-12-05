@@ -1,13 +1,11 @@
 import PSModule from '../Properties/PSModule';
 import { RenderMode, type RendererDescriptor} from './Types';
-import { materialManager } from '../Materials/MaterialManager';
 import type DrawableInterface from '../Drawables/DrawableInterface';
 import Billboard from '../Drawables/Billboard';
 import DrawableComponent from '../Drawables/DrawableComponent';
 import { removeUndefinedKeys } from '../Properties/Types';
 import { PSMaterialItem, PSMeshItem, PSRenderAlignment, PSRenderMode } from '../Properties/Property';
-import type MaterialItem from '../Materials/MaterialItem';
-import { observable, runInAction } from 'mobx';
+import { runInAction } from 'mobx';
 import { DrawableType } from '../Drawables/DrawableInterface';
 import { modelManager } from '../Models/ModelManager';
 import { type DrawableComponentInterface, type RenderNodeInterface } from '../Types';
@@ -18,9 +16,6 @@ class Renderer extends PSModule {
   mode: PSRenderMode;
 
   materialId: PSMaterialItem;
-
-  @observable
-  accessor material: MaterialItem | undefined = undefined;
 
   meshId: PSMeshItem;
 
@@ -60,9 +55,6 @@ class Renderer extends PSModule {
     this.mode.applyModifications(descriptor.mode, override);
     this.renderAlignment.applyModifications(descriptor.renderAlignment, override);
     if (reset || descriptor.materialId !== undefined) {
-      if (this.materialId.get() !== descriptor.materialId) {
-        runInAction(() => { this.material = undefined });
-      }
       this.materialId.replace(descriptor.materialId, override);
     }
     if (reset || descriptor.meshId !== undefined) {
@@ -172,25 +164,12 @@ class Renderer extends PSModule {
         await this.createDrawable()
       }
 
-      const materialId = this.materialId?.get();
-
-      if (materialId !== undefined && this.material === undefined) {
-        this.material = await materialManager.getItem(materialId)
-      }
-
-      return DrawableComponent.create(this.drawable!, this.material);
+      return DrawableComponent.create(this.drawable!, this.materialId.get());
     })
   }
 
   setMaterial(materialId: number, override: boolean) {
-    runInAction(() => {
-      this.materialId.set(materialId, override)
-
-      // If the current material doesn't match the new material id then remove it.
-      if (this.material !== undefined && this.material.id !== materialId) {
-        this.material = undefined;
-      }
-    })
+    this.materialId.set(materialId, override);
   }
 
   setMesh(meshId: number, override: boolean) {
@@ -198,16 +177,6 @@ class Renderer extends PSModule {
       this.meshId.set(meshId, override)
     })
   }
-
-  // async getMaterialName(): Promise<string | undefined> {
-  //   const materialId = this.materialId?.get();
-
-  //   if (materialId !== undefined && this.material === undefined) {
-  //     this.material = await materialManager.getItem(materialId)
-  //   }
-
-  //   return this.material?.name
-  // }
 }
 
 export default Renderer;

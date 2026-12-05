@@ -85,6 +85,17 @@ class Material implements MaterialInterface {
     }
   }
 
+  replaceFallback(material: Material): void {
+    this.textureUpdate++;
+    this.pipeline = material.pipeline;
+    this.color.set(material.color);
+    this.decal = material.decal;
+    this.vertBindings = material.vertBindings;
+    this.fragBindings = material.fragBindings;
+    this.textureIds = material.textureIds;
+    this.hasMissingTextures = material.hasMissingTextures;
+  }
+
   static async create(
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
@@ -97,6 +108,7 @@ class Material implements MaterialInterface {
     if (
       materialDescriptor?.shaderDescriptor === undefined
       && typeof materialDescriptor?.shaderId === 'number'
+      && materialDescriptor.shaderId >= 0
     ) {
       const shaderRecord = await shaderManager.getShader(materialDescriptor.shaderId)
 

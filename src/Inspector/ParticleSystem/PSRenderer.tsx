@@ -1,3 +1,4 @@
+import { materialManager } from '../../Renderer/Materials/MaterialManager';
 import React from 'react';
 import { observer } from 'mobx-react-lite';
 import type Renderer from '../../Renderer/ParticleSystem/Renderer';
@@ -87,6 +88,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
   }
 
   const materialId = value.materialId.get();
+  const materialError = materialManager.getRenderError(materialId);
   const materials = new Map<number, string>();
   for (const item of store.project.getAllItemsOfType(ProjectItemType.Material)) {
     if (item.itemId !== null && !materials.has(item.itemId)) {
@@ -144,6 +146,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
             )}
             {Array.from(materials, ([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
+          {materialError && <div role="alert">{materialError}</div>}
         </div>
       </Property>
       <Property

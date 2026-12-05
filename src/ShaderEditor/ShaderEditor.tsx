@@ -14,6 +14,7 @@ import type { GraphInterface } from '../State/GraphInterface';
 import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type { ProjectItemRecord } from '../State/ProjectItemRecord';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
+import { materialManager } from '../Renderer/Materials/MaterialManager';
 
 type PropsType = {
   graph: GraphInterface,
@@ -114,6 +115,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       }
 
       shaderManager.shaders.set(id, { id, ...snapshot });
+      materialManager.retryFailedShader(id);
       savedSnapshot.current = serialized;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not save the shader.';

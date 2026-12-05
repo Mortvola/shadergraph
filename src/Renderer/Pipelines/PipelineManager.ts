@@ -25,7 +25,15 @@ type PipelineMapEntry = {
   pipeline: PipelineInterface,
 }
 
+export class CustomShaderPipelineError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Could not create the custom shader pipeline.', { cause });
+  }
+}
+
 class PipelineManager implements PipelineManagerInterface {
+  private readonly pendingPipelines = new Map<string, Promise<PipelineInterface>>();
+
   pipelines: Pipelines[] = [];
 
   pipelineMap: Map<string, PipelineMapEntry> = new Map();
@@ -86,245 +94,256 @@ class PipelineManager implements PipelineManagerInterface {
     graph: ShaderGraph,
     root?: GraphNodeInterface,
   ): Promise<PipelineInterface> {
-    let vertStageBindings: StageBindings | null = null;
-    let fragStageBindings: StageBindings | null = null;
-
     const key = JSON.stringify({
       drawableType,
+      vertexProperties,
       shaderDescriptor: graph.createShaderDescriptor(),
       editMode: graph.editMode,
       root: root?.id,
     });
 
-    const pipelineEntry: PipelineMapEntry | undefined = this.pipelineMap.get(key);
-
-    if (pipelineEntry) {
-      return pipelineEntry.pipeline
+    const cached = this.pipelineMap.get(key);
+    if (cached) {
+      return cached.pipeline;
     }
-
-    let pipeline: PipelineInterface;
 
     if (graph.fragment.nodes.length === 0 && graph.type) {
       const entry = this.pipelines.find((pipeline) => pipeline.type === graph.type);
-
       if (!entry) {
-        throw new Error('pipeline not found')
+        throw new Error('pipeline not found');
       }
+      this.pipelineMap.set(key, { pipeline: entry.pipeline });
+      return entry.pipeline;
+    }
 
-      pipeline = entry.pipeline
+    const pending = this.pendingPipelines.get(key);
+    if (pending) {
+      return pending;
+    }
 
+    const request = this.createCustomPipeline(drawableType, vertexProperties, graph, root).catch((error: unknown) => {
+      throw new CustomShaderPipelineError(error);
+    });
+    this.pendingPipelines.set(key, request);
+    try {
+      const pipeline = await request;
       this.pipelineMap.set(key, { pipeline });
+      return pipeline;
+    }
+    finally {
+      this.pendingPipelines.delete(key);
+    }
+  }
+
+  private async createCustomPipeline(
+    drawableType: DrawableType,
+    vertexProperties: PropertyInterface[],
+    graph: ShaderGraph,
+    root?: GraphNodeInterface,
+  ): Promise<PipelineInterface> {
+    let vertStageBindings: StageBindings | null = null;
+    let fragStageBindings: StageBindings | null = null;
+
+    let vertexBufferLayout: GPUVertexBufferLayout[] | undefined = undefined;
+
+    const shaderModule = graph.generateShaderModule(drawableType, vertexProperties, root);
+
+    if (drawableType === DrawableType.Mesh) {
+      vertexBufferLayout = [
+        {
+          attributes: [
+            {
+              shaderLocation: 0, // position
+              offset: 0,
+              format: 'float32x4',
+            },
+          ],
+          arrayStride: 16,
+          stepMode: 'vertex',
+        },
+        {
+          attributes: [
+            {
+              shaderLocation: 1, // normal
+              offset: 0,
+              format: 'float32x4',
+            },
+          ],
+          arrayStride: 16,
+          stepMode: 'vertex',
+        },
+        {
+          attributes: [
+            {
+              shaderLocation: 2, // texcoord
+              offset: 0,
+              format: 'float32x2',
+            },
+          ],
+          arrayStride: 8,
+          stepMode: 'vertex',
+        },
+      ];
+    }
+    else if (drawableType === DrawableType.Mesh2D) {
+      vertexBufferLayout = [
+        {
+          attributes: [
+            {
+              shaderLocation: 0, // position
+              offset: 0,
+              format: 'float32x2',
+            },
+          ],
+          arrayStride: 8,
+          stepMode: 'vertex',
+        },
+        {
+          attributes: [
+            {
+              shaderLocation: 1, // texcoord
+              offset: 0,
+              format: 'float32x2',
+            },
+          ],
+          arrayStride: 8,
+          stepMode: 'vertex',
+        },
+      ];
+    }
+
+    const targets: GPUColorTargetState[] = [];
+
+    if (shaderModule.settings.transparent) {
+      targets.push({
+        format: outputFormat,
+        blend: shaderModule.settings.blendMode === BlendMode.Alpha
+          ? ({
+            color: {
+              srcFactor: 'src-alpha' as GPUBlendFactor,
+              dstFactor: 'one-minus-src-alpha' as GPUBlendFactor,
+            },
+            alpha: {
+              srcFactor: 'zero' as GPUBlendFactor,
+              dstFactor: 'one' as GPUBlendFactor,
+            },
+          })
+          : ({
+            color: {
+              srcFactor: 'one' as GPUBlendFactor,
+              dstFactor: 'one' as GPUBlendFactor,
+            },
+            alpha: {
+              srcFactor: 'zero' as GPUBlendFactor,
+              dstFactor: 'one' as GPUBlendFactor,
+            },
+          }),
+      });
     }
     else {
-      let vertexBufferLayout: GPUVertexBufferLayout[] | undefined = undefined;
-
-      const shaderModule = graph.generateShaderModule(drawableType, vertexProperties, root);
-
-      if (drawableType === DrawableType.Mesh) {
-        vertexBufferLayout = [
-          {
-            attributes: [
-              {
-                shaderLocation: 0, // position
-                offset: 0,
-                format: 'float32x4',
-              },
-            ],
-            arrayStride: 16,
-            stepMode: 'vertex',
-          },
-          {
-            attributes: [
-              {
-                shaderLocation: 1, // normal
-                offset: 0,
-                format: 'float32x4',
-              },
-            ],
-            arrayStride: 16,
-            stepMode: 'vertex',
-          },
-          {
-            attributes: [
-              {
-                shaderLocation: 2, // texcoord
-                offset: 0,
-                format: 'float32x2',
-              },
-            ],
-            arrayStride: 8,
-            stepMode: 'vertex',
-          },
-        ];
-      }
-      else if (drawableType === DrawableType.Mesh2D) {
-        vertexBufferLayout = [
-          {
-            attributes: [
-              {
-                shaderLocation: 0, // position
-                offset: 0,
-                format: 'float32x2',
-              },
-            ],
-            arrayStride: 8,
-            stepMode: 'vertex',
-          },
-          {
-            attributes: [
-              {
-                shaderLocation: 1, // texcoord
-                offset: 0,
-                format: 'float32x2',
-              },
-            ],
-            arrayStride: 8,
-            stepMode: 'vertex',
-          },
-        ];
-      }
-
-      const targets: GPUColorTargetState[] = [];
-
-      if (shaderModule.settings.transparent) {
-        targets.push({
+      targets.push(
+        {
           format: outputFormat,
-          blend: shaderModule.settings.blendMode === BlendMode.Alpha
-            ? ({
-              color: {
-                srcFactor: 'src-alpha' as GPUBlendFactor,
-                dstFactor: 'one-minus-src-alpha' as GPUBlendFactor,
-              },
-              alpha: {
-                srcFactor: 'zero' as GPUBlendFactor,
-                dstFactor: 'one' as GPUBlendFactor,
-              },
-            })
-            : ({
-              color: {
-                srcFactor: 'one' as GPUBlendFactor,
-                dstFactor: 'one' as GPUBlendFactor,
-              },
-              alpha: {
-                srcFactor: 'zero' as GPUBlendFactor,
-                dstFactor: 'one' as GPUBlendFactor,
-              },
-            }),
-        });
-      }
-      else {
+        },
+      )
+
+      if (shaderModule.settings.lit) {
         targets.push(
           {
             format: outputFormat,
           },
+          {
+            format: outputFormat,
+          },
         )
-
-        if (shaderModule.settings.lit) {
-          targets.push(
-            {
-              format: outputFormat,
-            },
-            {
-              format: outputFormat,
-            },
-          )
-        }
       }
-
-      if (!shaderModule.settings.lit && bloom && drawableType !== DrawableType.Mesh2D) {
-        targets.push({
-          format: outputFormat,
-        })
-      }
-
-      const bindGroupLayouts = [
-        bindGroups.getBindGroupLayout0(),
-        bindGroups.getBindGroupLayout1(),
-      ]
-
-      const defs = makeShaderDataDefinitions(shaderModule.code);
-
-      let binding = 2;
-
-      if (shaderModule.vertProperties.length > 0) {
-        const layout = PipelineManager.layoutBindGroup(
-          shaderModule.vertProperties, GPUShaderStage.VERTEX, 'vert group',
-        );
-
-        if (layout) {
-          bindGroupLayouts.push(layout)
-
-          vertStageBindings = {
-            binding,
-            layout,
-            properties: shaderModule.vertProperties,
-            structuredView: defs.structs.VertProperties ? makeStructuredView(defs.structs.VertProperties) : null,
-          }
-
-          binding += 1
-        }
-      }
-
-      if (shaderModule.fragProperties.length > 0) {
-        const layout = PipelineManager.layoutBindGroup(
-          shaderModule.fragProperties, GPUShaderStage.FRAGMENT, 'frag group',
-        )
-
-        if (layout) {
-          bindGroupLayouts.push(layout)
-
-          fragStageBindings = {
-            binding,
-            layout,
-            properties: shaderModule.fragProperties,
-            structuredView: defs.structs.FragProperties ? makeStructuredView(defs.structs.FragProperties) : null,
-          }
-
-          binding += 1
-        }
-      }
-
-      const pipelineLayout = gpu.device.createPipelineLayout({
-        bindGroupLayouts,
-      });
-
-      const pipelineDescriptor: GPURenderPipelineDescriptor = {
-        // eslint-disable-next-line @stylistic/max-len
-        label: `${drawableType}${shaderModule.settings.transparent ? ' transparent' : ''}${bloom ? ' bloom' : ''} pipeline`,
-        vertex: {
-          module: shaderModule.module,
-          entryPoint: 'vs',
-          buffers: vertexBufferLayout,
-        },
-        fragment: {
-          module: shaderModule.module,
-          entryPoint: 'fs',
-          targets,
-        },
-        primitive: {
-          topology: 'triangle-list',
-          cullMode: shaderModule.settings.cullMode,
-          frontFace: 'ccw',
-        },
-        depthStencil: {
-          depthWriteEnabled: shaderModule.settings.depthWriteEnabled ?? true,
-          depthCompare: (shaderModule.settings.transparent ?? false) ? 'less-equal' : 'less',
-          format: 'depth24plus',
-        },
-        layout: pipelineLayout,
-      };
-
-      const gpuPipeline = graph.editMode
-        ? await gpu.device.createRenderPipelineAsync(pipelineDescriptor)
-        : gpu.device.createRenderPipeline(pipelineDescriptor);
-
-      pipeline = new Pipeline(gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings);
-
-      this.pipelineMap.set(key, { pipeline });
     }
 
-    console.log(`pipelines created: ${this.pipelineMap.size}`)
-    return pipeline;
+    if (!shaderModule.settings.lit && bloom && drawableType !== DrawableType.Mesh2D) {
+      targets.push({
+        format: outputFormat,
+      })
+    }
+
+    const bindGroupLayouts = [
+      bindGroups.getBindGroupLayout0(),
+      bindGroups.getBindGroupLayout1(),
+    ]
+
+    const defs = makeShaderDataDefinitions(shaderModule.code);
+
+    let binding = 2;
+
+    if (shaderModule.vertProperties.length > 0) {
+      const layout = PipelineManager.layoutBindGroup(
+        shaderModule.vertProperties, GPUShaderStage.VERTEX, 'vert group',
+      );
+
+      if (layout) {
+        bindGroupLayouts.push(layout)
+
+        vertStageBindings = {
+          binding,
+          layout,
+          properties: shaderModule.vertProperties,
+          structuredView: defs.structs.VertProperties ? makeStructuredView(defs.structs.VertProperties) : null,
+        }
+
+        binding += 1
+      }
+    }
+
+    if (shaderModule.fragProperties.length > 0) {
+      const layout = PipelineManager.layoutBindGroup(
+        shaderModule.fragProperties, GPUShaderStage.FRAGMENT, 'frag group',
+      )
+
+      if (layout) {
+        bindGroupLayouts.push(layout)
+
+        fragStageBindings = {
+          binding,
+          layout,
+          properties: shaderModule.fragProperties,
+          structuredView: defs.structs.FragProperties ? makeStructuredView(defs.structs.FragProperties) : null,
+        }
+
+        binding += 1
+      }
+    }
+
+    const pipelineLayout = gpu.device.createPipelineLayout({
+      bindGroupLayouts,
+    });
+
+    const pipelineDescriptor: GPURenderPipelineDescriptor = {
+      // eslint-disable-next-line @stylistic/max-len
+      label: `${drawableType}${shaderModule.settings.transparent ? ' transparent' : ''}${bloom ? ' bloom' : ''} pipeline`,
+      vertex: {
+        module: shaderModule.module,
+        entryPoint: 'vs',
+        buffers: vertexBufferLayout,
+      },
+      fragment: {
+        module: shaderModule.module,
+        entryPoint: 'fs',
+        targets,
+      },
+      primitive: {
+        topology: 'triangle-list',
+        cullMode: shaderModule.settings.cullMode,
+        frontFace: 'ccw',
+      },
+      depthStencil: {
+        depthWriteEnabled: shaderModule.settings.depthWriteEnabled ?? true,
+        depthCompare: (shaderModule.settings.transparent ?? false) ? 'less-equal' : 'less',
+        format: 'depth24plus',
+      },
+      layout: pipelineLayout,
+    };
+
+    const gpuPipeline = await gpu.device.createRenderPipelineAsync(pipelineDescriptor);
+    return new Pipeline(gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings);
   }
 }
 
