@@ -4,12 +4,14 @@ import OutputPort from './Ports/OutputPort';
 import type { ValueInterface, ValueNodeInterface } from './Types';
 
 class ValueNode extends GraphNode implements ValueNodeInterface {
+  static readonly outputName = 'value';
+
   value: ValueInterface;
 
   constructor(value: ValueInterface, id?: number) {
     super('value', id);
 
-    this.outputPort = [new OutputPort(this, value.dataType, '')];
+    this.outputPort = [new OutputPort(this, value.dataType, ValueNode.outputName)];
 
     this.value = value;
   }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import Canvas3d from '../Canvas3d';
 import styles from './Preview.module.scss';
 import Draggable from './Draggable';
@@ -11,7 +12,7 @@ import { isModelItem, ProjectItemType } from '../Project/Types/types';
 import type { GraphInterface } from '../State/GraphInterface';
 import type { RenderNodeInterface } from '../Renderer/Types';
 
-const Preview: React.FC<{ graph: GraphInterface }> = ({ graph }) => {
+const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
   const store = useStores();
   const { project, shaderPreview, previewModeler } = store;
   const [modelId, setModelId] = React.useState(-1);
@@ -116,6 +117,9 @@ const Preview: React.FC<{ graph: GraphInterface }> = ({ graph }) => {
     event.stopPropagation();
   }
 
+  // WebKit can leave the preview blank if it draws the temporary material first.
+  const canDraw = !loadingModel && model !== null && graph.previewMaterialModel === model;
+
   return (
     <Draggable onPositionChange={handlePositionChange} position={position} onResize={handleResize} resizable >
       <div className={styles.preview} onWheel={handleWheel}>
@@ -135,14 +139,17 @@ const Preview: React.FC<{ graph: GraphInterface }> = ({ graph }) => {
           </select>
         </div>
         <div className={styles.content}>
-          <Canvas3d renderer={shaderPreview} />
+          {canDraw && <Canvas3d renderer={shaderPreview} />}
           {loadingModel && <span className={styles.status} role="status">Loading preview model…</span>}
+          {!loadingModel && !modelError && graph.previewCompiling && (
+            <span className={styles.status} role="status">Compiling shader preview…</span>
+          )}
           {modelError && <span className={styles.status} role="alert">{modelError}</span>}
         </div>
       </div>
     </Draggable>
   )
-}
+});
 
 export default Preview;
 

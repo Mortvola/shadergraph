@@ -5,7 +5,7 @@ import type {
 } from '../Renderer/ShaderBuilder/Types';
 import GraphEdge from '../Renderer/ShaderBuilder/GraphEdge';
 import Display from '../Renderer/ShaderBuilder/Nodes/Display';
-import type { MaterialInterface } from '../Renderer/Types';
+import type { MaterialInterface, RenderNodeInterface } from '../Renderer/Types';
 import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import Material from '../Renderer/Materials/Material';
 import ShaderGraph from '../Renderer/ShaderBuilder/ShaderGraph';
@@ -38,6 +38,10 @@ class Graph implements GraphInterface {
   connectionError: string | null = null;
 
   previewError: string | null = null;
+
+  previewCompiling = false;
+
+  previewMaterialModel: RenderNodeInterface | null = null;
 
   private previewRequest = 0;
 
@@ -78,6 +82,8 @@ class Graph implements GraphInterface {
       wireDropTarget: observable.ref,
       connectionError: observable,
       previewError: observable,
+      previewCompiling: observable,
+      previewMaterialModel: observable.ref,
     });
 
     makeObservable(this.graph, {
@@ -267,26 +273,35 @@ class Graph implements GraphInterface {
   }
 
   async applyMaterial(): Promise<void> {
-    const request = ++this.previewRequest;
     const modeler = this.store.previewModeler;
     const model = modeler.model;
     if (!model || this.store.graph !== this) {
       return;
     }
+    const request = ++this.previewRequest;
     const isCurrent = () =>
       request === this.previewRequest && this.store.graph === this && modeler.model === model;
 
+    runInAction(() => { this.previewCompiling = true; });
     try {
       const material = await this.generateMaterial();
       if (isCurrent()) {
         modeler.applyMaterial(material);
-        runInAction(() => { this.previewError = null });
+        runInAction(() => {
+          this.previewMaterialModel = model;
+          this.previewError = null;
+        });
       }
     }
     catch (error) {
       if (isCurrent()) {
         const message = error instanceof Error ? error.message : 'Could not generate the shader preview.';
         runInAction(() => { this.previewError = message });
+      }
+    }
+    finally {
+      if (request === this.previewRequest) {
+        runInAction(() => { this.previewCompiling = false; });
       }
     }
   }

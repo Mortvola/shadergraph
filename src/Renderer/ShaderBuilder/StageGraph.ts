@@ -197,7 +197,11 @@ class StageGraph {
 
       if (outputNode && inputNode) {
         const inputPort = inputNode.inputPorts.find((p) => p.name === edgeDescr[1].port);
-        const outputPort = outputNode.outputPort.find((p) => p.name === edgeDescr[0].port);
+        const savedOutputName = edgeDescr[0].port;
+        const outputName = outputNode instanceof ValueNode && (savedOutputName === null || savedOutputName === '')
+          ? ValueNode.outputName
+          : savedOutputName;
+        const outputPort = outputNode.outputPort.find((p) => p.name === outputName);
 
         // Make sure we have an output port, an input port and the input port does
         // not currently have an assigned edge.

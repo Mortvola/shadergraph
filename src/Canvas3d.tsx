@@ -13,47 +13,48 @@ const Canvas3d: React.FC<PropsType> = ({
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
-  React.useEffect(() => {
-    const element = canvasRef.current;
-
-    if (element) {
-      (async () => {
-        await renderer.setCanvas(element);
-        renderer.start();
-      })()
+  React.useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      return;
     }
-  }, [renderer])
 
-  React.useEffect(() => {
-    const element = canvasRef.current;
-
-    if (element) {
-      const resizeObserver = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          const dpr = Math.max(devicePixelRatio, 2);
-
-          const width = entry.devicePixelContentBoxSize?.[0].inlineSize ??
-            entry.contentBoxSize[0].inlineSize * dpr;
-          const height = entry.devicePixelContentBoxSize?.[0].blockSize ??
-            entry.contentBoxSize[0].blockSize * dpr;
-
-          const canvas = entry.target as HTMLCanvasElement;
-          canvas.width = Math.max(1, Math.min(width, gpu.device.limits.maxTextureDimension2D ?? 1));
-          canvas.height = Math.max(1, Math.min(height, gpu?.device.limits.maxTextureDimension2D ?? 1));
-        }
-      })
-
-      try {
-        resizeObserver.observe(element, { box: 'device-pixel-content-box' });
+    const maxSize = gpu.device.limits.maxTextureDimension2D;
+    const resize = (width: number, height: number) => {
+      const nextWidth = Math.max(1, Math.min(Math.round(width), maxSize));
+      const nextHeight = Math.max(1, Math.min(Math.round(height), maxSize));
+      if (canvas.width !== nextWidth) {
+        canvas.width = nextWidth;
       }
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      catch (error) {
-        resizeObserver.observe(element, { box: 'content-box' });
+      if (canvas.height !== nextHeight) {
+        canvas.height = nextHeight;
       }
+    };
 
-      return () => resizeObserver.disconnect();
+    const initialRect = canvas.getBoundingClientRect();
+    resize(initialRect.width * devicePixelRatio, initialRect.height * devicePixelRatio);
+    renderer.setCanvas(canvas);
+    renderer.start();
+
+    const observer = new ResizeObserver(([entry]) => {
+      const pixels = entry.devicePixelContentBoxSize?.[0];
+      resize(
+        pixels?.inlineSize ?? entry.contentRect.width * devicePixelRatio,
+        pixels?.blockSize ?? entry.contentRect.height * devicePixelRatio,
+      );
+    });
+    try {
+      observer.observe(canvas, { box: 'device-pixel-content-box' });
     }
-  }, []);
+    catch {
+      observer.observe(canvas);
+    }
+
+    return () => {
+      observer.disconnect();
+      renderer.clearCanvas(canvas);
+    };
+  }, [renderer]);
 
   return (
     <div className="canvas-wrapper" onWheel={onWheel}>

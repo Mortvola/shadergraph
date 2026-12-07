@@ -24,7 +24,7 @@ export type ValueType =
 
 export type GraphPortDescriptor = { id: number, port: string };
 
-export type GraphEdgeDescriptor = [GraphPortDescriptor, GraphPortDescriptor];
+export type GraphEdgeDescriptor = [{ id: number, port: string | null }, GraphPortDescriptor];
 
 export type PortValueDescriptor = {
   port: string,

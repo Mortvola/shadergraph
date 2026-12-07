@@ -1,3 +1,4 @@
+import type { RenderNodeInterface } from '../Renderer/Types';
 import type ShaderGraph from '../Renderer/ShaderBuilder/ShaderGraph';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
@@ -41,6 +42,10 @@ export interface GraphInterface {
   connectionError: string | null;
 
   previewError: string | null;
+
+  previewCompiling: boolean;
+
+  previewMaterialModel: RenderNodeInterface | null;
 
   setDragConnector(connector: { port: PortInterface, point: [number, number] } | null): void;
 

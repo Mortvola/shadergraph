@@ -177,7 +177,7 @@ class Renderer implements RendererInterface {
     return new Renderer(bindGroups.getBindGroupLayout0(), cartesianAxes, floor);
   }
 
-  async setCanvas(canvas: HTMLCanvasElement) {
+  setCanvas(canvas: HTMLCanvasElement) {
     if (this.context) {
       this.context.unconfigure();
     }
@@ -198,6 +198,13 @@ class Renderer implements RendererInterface {
     this.camera.computeViewTransform();
 
     this.scene2d.setCanvasDimensions(canvas.width, canvas.height);
+  }
+
+  clearCanvas(canvas: HTMLCanvasElement): void {
+    if (this.context?.canvas === canvas) {
+      this.context.unconfigure();
+      this.context = null;
+    }
   }
 
   createCameraBindGroups(frameBindGroupLayout: GPUBindGroupLayout) {
@@ -333,9 +340,10 @@ class Renderer implements RendererInterface {
           },
         ))
 
-        await this.drawScene(timestamp);
-
-        this.framesRendered += 1;
+        if (this.context) {
+          await this.drawScene(timestamp);
+          this.framesRendered += 1;
+        }
       }
 
       requestPostAnimationFrame(this.updateFrame);
@@ -356,8 +364,9 @@ class Renderer implements RendererInterface {
   }
 
   async drawScene(timestamp: number) {
-    if (!this.context) {
-      throw new Error('context is null');
+    const context = this.context;
+    if (!context) {
+      return;
     }
 
     if (!this.frameBindGroup) {
@@ -367,23 +376,23 @@ class Renderer implements RendererInterface {
     // this.cursor.translate[0] = this.camera.position[0];
     // this.cursor.translate[2] = this.camera.position[2];
 
-    if (this.context.canvas.width !== this.renderedDimensions[0]
-      || this.context.canvas.height !== this.renderedDimensions[1]
+    if (context.canvas.width !== this.renderedDimensions[0]
+      || context.canvas.height !== this.renderedDimensions[1]
     ) {
-      this.scene2d.setCanvasDimensions(this.context.canvas.width, this.context.canvas.height);
+      this.scene2d.setCanvasDimensions(context.canvas.width, context.canvas.height);
 
       const depthTexture = gpu.device.createTexture({
-        size: { width: this.context.canvas.width, height: this.context.canvas.height },
+        size: { width: context.canvas.width, height: context.canvas.height },
         format: 'depth24plus',
         usage: GPUTextureUsage.RENDER_ATTACHMENT,
       });
 
       this.depthTextureView = depthTexture.createView();
 
-      this.albedoTextureView = createTexture(this.context).createView()
-      this.positionTextureView = createTexture(this.context).createView();
-      this.scratchTextureView = createTexture(this.context).createView();
-      this.decalView = createTexture(this.context).createView()
+      this.albedoTextureView = createTexture(context).createView()
+      this.positionTextureView = createTexture(context).createView();
+      this.scratchTextureView = createTexture(context).createView();
+      this.decalView = createTexture(context).createView()
 
       this.deferredRenderPass = new DeferredRenderPass();
 
@@ -393,13 +402,13 @@ class Renderer implements RendererInterface {
         this.albedoTextureView, this.positionTextureView, this.scratchTextureView, this.decalView,
       );
 
-      this.screenTextureView = createTexture(this.context).createView();
+      this.screenTextureView = createTexture(context).createView();
 
-      this.bloomPass = new BloomPass(this.context, this.screenTextureView, this.scratchTextureView);
+      this.bloomPass = new BloomPass(context, this.screenTextureView, this.scratchTextureView);
 
       this.outlinePass = new OutlinePass(this.scratchTextureView)
 
-      this.aspectRatio[0] = this.context.canvas.width / this.context.canvas.height;
+      this.aspectRatio[0] = context.canvas.width / context.canvas.height;
 
       this.camera.perspectiveTransform = mat4.perspective(
         degToRad(45), // settings.fieldOfView,
@@ -409,19 +418,17 @@ class Renderer implements RendererInterface {
       );
 
       this.camera.orthographicTransform = mat4.ortho(
-        -this.context.canvas.width / 80,
-        this.context.canvas.width / 80,
-        -this.context.canvas.height / 80,
-        this.context.canvas.height / 80,
+        -context.canvas.width / 80,
+        context.canvas.width / 80,
+        -context.canvas.height / 80,
+        context.canvas.height / 80,
         // this.near, this.far,
         -200,
         200,
       );
 
-      this.renderedDimensions = [this.context.canvas.width, this.context.canvas.height];
+      this.renderedDimensions = [context.canvas.width, context.canvas.height];
     }
-
-    this.scene.addInstanceInfo(this);
 
     if (this.camera.projection === 'Perspective') {
       gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[0], 0, this.camera.perspectiveTransform as Float32Array);
@@ -487,9 +494,14 @@ class Renderer implements RendererInterface {
 
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[7], 0, this.timeBuffer);
 
-    await this.scene2d.updateLayout()
+    await this.scene2d.updateLayout();
 
-    this.submitRenderPasses()
+    if (this.context === context
+      && context.canvas.width === this.renderedDimensions[0]
+      && context.canvas.height === this.renderedDimensions[1]) {
+      this.scene.addInstanceInfo(this);
+      this.submitRenderPasses();
+    }
   }
 
   // Note: do not place any awaits in the method as it can cause microtasks to execute
