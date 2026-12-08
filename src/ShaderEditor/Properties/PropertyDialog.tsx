@@ -1,6 +1,7 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
+import { Trash2Icon } from 'lucide-react';
 import styles from './PropertyDialog.module.scss';
 import type { PropertyInterface } from '../../Renderer/ShaderBuilder/Types';
 import Modal from '../../Widgets/Modal';
@@ -73,7 +74,9 @@ const PropertyDialog: React.FC<PropsType> = observer(({
           <input type="text" value={property.name} onChange={handleNameChange} />
           <ValueInput value={property.value} onChange={handleValueChange} />
         </div>
-        <button type="button" onClick={handleDeleteClick}>X</button>
+        <button type="button" aria-label="Delete property" title="Delete property" onClick={handleDeleteClick}>
+          <Trash2Icon size={16} aria-hidden="true" />
+        </button>
       </div>
     </Modal>
   )

@@ -1,4 +1,5 @@
 import React from 'react';
+import styles from './Properties/Properties.module.scss';
 
 type PropsType = {
   value: number,
@@ -45,6 +46,7 @@ const Float: React.FC<PropsType> = ({
     <>
         {label}
         <input
+          className={styles.compactFloat}
           style={style}
           value={value0}
           onChange={handleValue0Change}

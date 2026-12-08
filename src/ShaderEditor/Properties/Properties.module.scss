@@ -47,8 +47,13 @@
   justify-content: space-between;
 }
 
-.float {
+.float,
+.compactFloat {
   text-align: right;
+}
+
+.compactFloat {
+  width: calc(5ch + 0.5rem);
 }
 
 .vector {
@@ -56,9 +61,4 @@
   flex-direction: row;
   column-gap: 0.25rem;
   align-items: center;
-
-  input {
-    width: 2.5rem;
-    text-align: right;
-  }
 }
