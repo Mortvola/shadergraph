@@ -37,21 +37,6 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
-  // Keep a local backup without changing the last confirmed server snapshot.
-  React.useEffect(() => {
-    const timer  = setInterval(() => {
-      if (graph.changed) {
-        const descriptor = graph.graph.createShaderDescriptor();
-        localStorage.setItem('material', JSON.stringify(descriptor))
-        graph.changed = false;
-      }
-    }, 5000)
-
-    return () => {
-      clearInterval(timer);
-    }
-  }, [graph]);
-
   const ref = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
@@ -118,6 +103,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       shaderManager.shaders.set(id, { id, ...snapshot });
       materialManager.retryFailedShader(id);
       savedSnapshot.current = serialized;
+      graph.changed = serializeShader(graph) !== serialized;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not save the shader.';
       setSaveError(message);
@@ -132,7 +118,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       return;
     }
 
-    const discard = serializeShader(graph) !== savedSnapshot.current;
+    const discard = graph.changed || serializeShader(graph) !== savedSnapshot.current;
     if (!discard || window.confirm('Discard unsaved shader edits? Choose Cancel to keep editing.')) {
       onHide?.(discard);
     }

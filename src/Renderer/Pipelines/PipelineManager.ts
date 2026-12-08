@@ -21,9 +21,7 @@ type Pipelines = {
   pipeline: PipelineInterface,
 }
 
-type PipelineMapEntry = {
-  pipeline: PipelineInterface,
-}
+type PipelineCache = Map<string, Promise<PipelineInterface>>;
 
 export class CustomShaderPipelineError extends Error {
   constructor(cause: unknown) {
@@ -32,11 +30,12 @@ export class CustomShaderPipelineError extends Error {
 }
 
 class PipelineManager implements PipelineManagerInterface {
-  private readonly pendingPipelines = new Map<string, Promise<PipelineInterface>>();
+  private readonly runtimePipelines: PipelineCache = new Map();
+
+  // Preview bindings reference live values and port names from their graph instance.
+  private readonly previewPipelines = new WeakMap<ShaderGraph, PipelineCache>();
 
   pipelines: Pipelines[] = [];
-
-  pipelineMap: Map<string, PipelineMapEntry> = new Map();
 
   constructor() {
     this.pipelines = [];
@@ -95,18 +94,18 @@ class PipelineManager implements PipelineManagerInterface {
     root?: ShaderPreviewTarget,
     channel: ShaderPreviewChannel = 'composited',
   ): Promise<PipelineInterface> {
+    const cache = graph.editMode ? this.getPreviewCache(graph) : this.runtimePipelines;
     const key = JSON.stringify({
       drawableType,
       vertexProperties,
       shaderDescriptor: graph.createShaderDescriptor(),
-      editMode: graph.editMode,
       channel,
       root: root && ('node' in root ? [root.node.id, root.name] : root.id),
     });
 
-    const cached = this.pipelineMap.get(key);
+    const cached = cache.get(key);
     if (cached) {
-      return cached.pipeline;
+      return cached;
     }
 
     if (graph.fragment.nodes.length === 0 && graph.type) {
@@ -114,26 +113,29 @@ class PipelineManager implements PipelineManagerInterface {
       if (!entry) {
         throw new Error('pipeline not found');
       }
-      this.pipelineMap.set(key, { pipeline: entry.pipeline });
+      cache.set(key, Promise.resolve(entry.pipeline));
       return entry.pipeline;
-    }
-
-    const pending = this.pendingPipelines.get(key);
-    if (pending) {
-      return pending;
     }
 
     const request = this.createCustomPipeline(drawableType, vertexProperties, graph, channel, root)
       .catch((error: unknown) => { throw new CustomShaderPipelineError(error); });
-    this.pendingPipelines.set(key, request);
+    cache.set(key, request);
     try {
-      const pipeline = await request;
-      this.pipelineMap.set(key, { pipeline });
-      return pipeline;
+      return await request;
     }
-    finally {
-      this.pendingPipelines.delete(key);
+    catch (error) {
+      cache.delete(key);
+      throw error;
     }
+  }
+
+  private getPreviewCache(graph: ShaderGraph): PipelineCache {
+    let cache = this.previewPipelines.get(graph);
+    if (!cache) {
+      cache = new Map();
+      this.previewPipelines.set(graph, cache);
+    }
+    return cache;
   }
 
   private async createCustomPipeline(

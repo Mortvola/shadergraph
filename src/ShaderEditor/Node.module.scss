@@ -10,8 +10,6 @@ $selected-border-width: 3px;
   border-radius: 8px;
   background-color: white;
 
-  overflow: hidden;
-  
   margin: calc($selected-border-width - $unselected-border-width);
 
   &.selected {
@@ -27,6 +25,7 @@ $selected-border-width: 3px;
     height: max-content;
     width: 100%;
     border-bottom: thin black solid;
+    border-radius: 7px 7px 0 0;
     padding: 0.5rem;
     overflow: hidden;
     box-sizing: border-box;
@@ -102,7 +101,7 @@ $selected-border-width: 3px;
 
     &.input {
       justify-content: flex-start;
-      min-height: 1.75rem;
+      min-height: 2.25rem;
       padding-right: 0.5rem;
 
       &[data-wire-drop-target] {
@@ -143,11 +142,36 @@ $selected-border-width: 3px;
   }
 }
 
+.inputRow {
+  position: relative;
+}
+
 .defaults {
+  --default-wire-length: 0.875rem;
+
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--default-wire-length));
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  margin-left: 0.5rem;
+  padding: 2px 4px;
+  width: max-content;
+  white-space: nowrap;
+  background-color: #f5f8fc;
+  border: 1px solid #637486;
+  border-radius: 5px;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    width: calc(var(--default-wire-length) + 5px);
+    border-top: 1px dashed #637486;
+    pointer-events: none;
+  }
 }
 
 .previewOutput {

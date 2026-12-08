@@ -42,6 +42,7 @@ const NodeInputPort: React.FC<PropsType> = observer(({
   }, [origin.x, origin.y, port, scale, translate.x, translate.y]);
 
   const handleValueChange = () => {
+    graph.changed = true;
     if (store.graph && store.previewModeler.model) {
       const drawable = store.previewModeler.getDrawableNode(store.previewModeler.model);
       drawable?.material.setPropertyValues(
@@ -54,7 +55,7 @@ const NodeInputPort: React.FC<PropsType> = observer(({
     if (port.value !== null && port.value !== undefined) {
       switch (port.value.dataType) {
         case 'float':
-          return <SimpleFloat graph={graph} value={port.value} onChange={handleValueChange} />
+          return <SimpleFloat value={port.value} onChange={handleValueChange} />
 
         case 'vec2f':
         case 'vec3f':
@@ -79,18 +80,26 @@ const NodeInputPort: React.FC<PropsType> = observer(({
   const defaultValue = port.edge ? null : simpleValue();
 
   return (
-    <div
-      ref={portRef}
-      className={`${styles.port} ${styles.input}`}
-      data-wire-drop-target={graph.wireDropTarget === port || undefined}
-      data-shader-node={port.node.id}
-      data-shader-input={port.name}
-    >
-      <PortConnector graph={graph} port={port} />
-      <div>{ `${port.name} (${convertType(port.getDataType())})` }</div>
-      {
-        defaultValue && <div className={styles.defaults}>{defaultValue}</div>
-      }
+    <div className={styles.inputRow}>
+      {defaultValue && (
+        <div
+          className={styles.defaults}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {defaultValue}
+        </div>
+      )}
+      <div
+        ref={portRef}
+        className={`${styles.port} ${styles.input}`}
+        data-wire-drop-target={graph.wireDropTarget === port || undefined}
+        data-shader-node={port.node.id}
+        data-shader-input={port.name}
+      >
+        <PortConnector graph={graph} port={port} />
+        <div>{ `${port.name} (${convertType(port.getDataType())})` }</div>
+      </div>
     </div>
   )
 })
