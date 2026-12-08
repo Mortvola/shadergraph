@@ -16,6 +16,14 @@ const Project: React.FC<PropsType> = observer(({
   className,
 }) => {
   const store = useStores();
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+
+  React.useLayoutEffect(() => {
+    const panel = scrollRef.current;
+    if (panel) {
+      panel.scrollTop = 0;
+    }
+  }, [project]);
 
   const handleSelect = (item: ProjectItemLike) => {
     store.selectItem(item, project);
@@ -26,7 +34,7 @@ const Project: React.FC<PropsType> = observer(({
   }
 
   return (
-    <div className={`${styles.layout} ${className ?? ''}`}>
+    <div ref={scrollRef} className={`${styles.layout} ${className ?? ''}`}>
       <div className={styles.project}>
         {
           project.projectItems

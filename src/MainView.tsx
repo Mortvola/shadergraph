@@ -73,58 +73,51 @@ const MainView: React.FC = observer(() => {
 
   return (
     <>
-        {
-          graph
-          ? <ShaderEditor graph={graph} onHide={(discard) => store.closeShader(graph, discard)} />
-          : (
-            <>
-              <div className={styles.main}>
-                <Navbar className={styles.menubar}>
-                  <Container fluid>
-                    <Nav>
-                      <NavDropdown title="Project">
-                        <NavDropdown.Item eventKey="New" onClick={handleNewClick}>New</NavDropdown.Item>
-                        <NavDropdown.Item eventKey="Open" onClick={handleOpenClick}>Open</NavDropdown.Item>
-                      </NavDropdown>
-                    </Nav>
-                    <div>
-                      <Button
-                          className={styles.button}
-                          variant="secondary"
-                          onClick={handleRestartClick}
-                        >
-                        <SkipBack strokeWidth={1.25} />
-                      </Button>
-                      <Button
-                        className={styles.button}
-                        variant="secondary"
-                        onClick={handlePlayClick}
-                      >
-                        {
-                          store.mainView.clock.paused
-                            ? <PlayIcon strokeWidth={1.25} />
-                            : <PauseIcon strokeWidth={1.25} />
-                        }
-                      </Button>
-                      <select value={store.mainView.clock.rate} onChange={handleRateChange}>
-                        <option value="1.25">1.25</option>
-                        <option value="1">1.0</option>
-                        <option value="0.75">0.75</option>
-                        <option value="0.5">0.5</option>
-                        <option value="0.25">0.25</option>
-                        <option value="0.125">0.125</option>
-                      </select>
-                    </div>
-                  </Container>
-                </Navbar>
-                <Canvas3d renderer={mainView} onWheel={handleWheel} />
-                <Scene className={styles.scene} scene={scene} />
-                <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
-                <Project className={styles.project} project={project} />
-              </div>
-            </>
-          )
-        }
+      <div className={graph ? `${styles.main} ${styles.mainHidden}` : styles.main}>
+        <Navbar className={styles.menubar}>
+          <Container fluid>
+            <Nav>
+              <NavDropdown title="Project">
+                <NavDropdown.Item eventKey="New" onClick={handleNewClick}>New</NavDropdown.Item>
+                <NavDropdown.Item eventKey="Open" onClick={handleOpenClick}>Open</NavDropdown.Item>
+              </NavDropdown>
+            </Nav>
+            <div>
+              <Button
+                  className={styles.button}
+                  variant="secondary"
+                  onClick={handleRestartClick}
+                >
+                <SkipBack strokeWidth={1.25} />
+              </Button>
+              <Button
+                className={styles.button}
+                variant="secondary"
+                onClick={handlePlayClick}
+              >
+                {
+                  store.mainView.clock.paused
+                    ? <PlayIcon strokeWidth={1.25} />
+                    : <PauseIcon strokeWidth={1.25} />
+                }
+              </Button>
+              <select value={store.mainView.clock.rate} onChange={handleRateChange}>
+                <option value="1.25">1.25</option>
+                <option value="1">1.0</option>
+                <option value="0.75">0.75</option>
+                <option value="0.5">0.5</option>
+                <option value="0.25">0.25</option>
+                <option value="0.125">0.125</option>
+              </select>
+            </div>
+          </Container>
+        </Navbar>
+        {!graph && <Canvas3d renderer={mainView} onWheel={handleWheel} />}
+        <Scene className={styles.scene} scene={scene} />
+        <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
+        <Project className={styles.project} project={project} />
+      </div>
+      {graph && <ShaderEditor graph={graph} onHide={(discard) => store.closeShader(graph, discard)} />}
       <OpenProjectDialog
         show={showDialog}
         onHide={handleHideDialog}
