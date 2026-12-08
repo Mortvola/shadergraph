@@ -71,14 +71,23 @@ fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
   return albedo;
 }
 
+override showCheckerboard: bool = false;
+
 @fragment
 fn fs(vertexOut: VertexOut) -> @location(0) vec4f
 {
   var albedo = textureSample(albedoTexture, textureSampler, vertexOut.texcoord).rgb;
   var position = textureSample(positionTexture, textureSampler, vertexOut.texcoord);
-  var normal = normalize(textureSample(normalTexture, textureSampler, vertexOut.texcoord).xyz);
+  let normalSample = textureSample(normalTexture, textureSampler, vertexOut.texcoord).xyz;
   var decal = textureSample(decalTexture, textureSampler, vertexOut.texcoord);
 
+  if (showCheckerboard && all(normalSample == vec3f(0.0)) && decal.a == 0.0) {
+    let square = vec2u(vertexOut.position.xy) / 16u;
+    let shade = select(0.20, 0.40, ((square.x + square.y) % 2u) == 0u);
+    return vec4f(vec3f(shade), 1.0);
+  }
+
+  let normal = normalize(normalSample);
   var id = position.w;
   position.w = 1;
 

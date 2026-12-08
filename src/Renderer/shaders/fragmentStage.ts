@@ -20,7 +20,7 @@ const fragmentOut = (lit: boolean, bloom: boolean) => {
     : ''
 }
 
-const store = (lit: boolean, bloom: boolean) => {
+const store = (lit: boolean, bloom: boolean, emitBloom: boolean) => {
   if (lit) {
     return /*wgsl*/`
     var out: FragmentOut;
@@ -45,7 +45,7 @@ const store = (lit: boolean, bloom: boolean) => {
       // Take into account the alpha channel to support the fading out of the material.
       var luminance = dot(out.color.rgb * out.color.a, vec3f(0.299, 0.587, 0.114));
     
-      if (luminance > 1.0) {
+      if (${emitBloom} && luminance > 1.0) {
         out.bright = out.color;
       }
       else {
@@ -58,7 +58,7 @@ const store = (lit: boolean, bloom: boolean) => {
     : 'return fragOut;'
 }
 
-export const  getFragmentStage = (body: string, lit: boolean, bloom: boolean): string => {
+export const  getFragmentStage = (body: string, lit: boolean, bloom: boolean, emitBloom = true): string => {
   return /*wgsl*/`
     ${fragmentOut(lit, bloom)}
 
@@ -71,7 +71,7 @@ export const  getFragmentStage = (body: string, lit: boolean, bloom: boolean): s
           : 'var fragOut = vertexOut.color;'
       }
 
-      ${store(lit, bloom)}
+      ${store(lit, bloom, emitBloom)}
     }
   `
 }

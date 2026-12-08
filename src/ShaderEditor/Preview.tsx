@@ -11,10 +11,12 @@ import RenderNode from '../Renderer/Drawables/SceneNodes/RenderNode';
 import { isModelItem, ProjectItemType } from '../Project/Types/types';
 import type { GraphInterface } from '../State/GraphInterface';
 import type { RenderNodeInterface } from '../Renderer/Types';
+import type { ShaderPreviewChannel } from '../Renderer/ShaderBuilder/Types';
 
 const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
   const store = useStores();
   const { project, shaderPreview, previewModeler } = store;
+  const [checkerboard, setCheckerboard] = React.useState(false);
   const [modelId, setModelId] = React.useState(-1);
   const [model, setModel] = React.useState<RenderNodeInterface | null>(null);
   const [modelError, setModelError] = React.useState<string | null>(null);
@@ -106,6 +108,11 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
     }
   }, [graph, model]);
 
+  React.useLayoutEffect(() => {
+    shaderPreview.previewCheckerboard = checkerboard;
+    return () => { shaderPreview.previewCheckerboard = false; };
+  }, [checkerboard, shaderPreview]);
+
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
     if (event.ctrlKey) {
       shaderPreview?.camera.changeOffset(event.deltaY * 0.01);
@@ -139,6 +146,26 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
               ))
             }
           </select>
+          <div className={styles.channelControls}>
+            <select
+              aria-label="Preview channels"
+              value={graph.previewChannel}
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => graph.setPreviewChannel(event.target.value as ShaderPreviewChannel)}
+            >
+              <option value="composited">Composited</option>
+              <option value="rgb">RGB</option>
+              <option value="alpha">Alpha</option>
+            </select>
+            <label onPointerDown={(event) => event.stopPropagation()}>
+              <input
+                type="checkbox"
+                checked={checkerboard}
+                onChange={(event) => setCheckerboard(event.target.checked)}
+              />
+              Checkerboard
+            </label>
+          </div>
           {output && (
             <div className={styles.outputTarget}>
               <span title={outputLabel ?? undefined} aria-live="polite">{outputLabel}</span>

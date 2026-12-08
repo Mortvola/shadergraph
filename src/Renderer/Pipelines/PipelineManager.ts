@@ -1,7 +1,7 @@
 import { makeShaderDataDefinitions, makeStructuredView } from 'webgpu-utils';
 import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
-import type { PropertyInterface, ShaderPreviewTarget } from '../ShaderBuilder/Types';
+import type { PropertyInterface, ShaderPreviewChannel, ShaderPreviewTarget } from '../ShaderBuilder/Types';
 import type { PipelineInterface, PipelineManagerInterface, StageBindings } from '../Types';
 import LinePipeline from './LinePipeline';
 import Pipeline from './Pipeline';
@@ -93,12 +93,14 @@ class PipelineManager implements PipelineManagerInterface {
     vertexProperties: PropertyInterface[],
     graph: ShaderGraph,
     root?: ShaderPreviewTarget,
+    channel: ShaderPreviewChannel = 'composited',
   ): Promise<PipelineInterface> {
     const key = JSON.stringify({
       drawableType,
       vertexProperties,
       shaderDescriptor: graph.createShaderDescriptor(),
       editMode: graph.editMode,
+      channel,
       root: root && ('node' in root ? [root.node.id, root.name] : root.id),
     });
 
@@ -121,9 +123,8 @@ class PipelineManager implements PipelineManagerInterface {
       return pending;
     }
 
-    const request = this.createCustomPipeline(drawableType, vertexProperties, graph, root).catch((error: unknown) => {
-      throw new CustomShaderPipelineError(error);
-    });
+    const request = this.createCustomPipeline(drawableType, vertexProperties, graph, channel, root)
+      .catch((error: unknown) => { throw new CustomShaderPipelineError(error); });
     this.pendingPipelines.set(key, request);
     try {
       const pipeline = await request;
@@ -139,6 +140,7 @@ class PipelineManager implements PipelineManagerInterface {
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
     graph: ShaderGraph,
+    channel: ShaderPreviewChannel,
     root?: ShaderPreviewTarget,
   ): Promise<PipelineInterface> {
     let vertStageBindings: StageBindings | null = null;
@@ -146,7 +148,7 @@ class PipelineManager implements PipelineManagerInterface {
 
     let vertexBufferLayout: GPUVertexBufferLayout[] | undefined = undefined;
 
-    const shaderModule = await graph.generateShaderModule(drawableType, vertexProperties, root);
+    const shaderModule = await graph.generateShaderModule(drawableType, vertexProperties, root, channel);
 
     if (drawableType === DrawableType.Mesh) {
       vertexBufferLayout = [

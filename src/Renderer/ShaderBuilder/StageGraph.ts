@@ -317,6 +317,11 @@ class StageGraph {
       outputNode = display;
     }
 
+    if (previewPort) {
+      settings.transparent = true;
+      settings.depthWriteEnabled = false;
+    }
+
     if (outputNode) {
       setNextVarid(0);
       let nextSamplerId = 0;

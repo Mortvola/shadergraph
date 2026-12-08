@@ -122,6 +122,8 @@ class Renderer implements RendererInterface {
 
   debugView = false;
 
+  previewCheckerboard = false;
+
   constructor(frameBindGroupLayout: GPUBindGroupLayout, cartesianAxes: DrawableComponent, floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
@@ -531,6 +533,7 @@ class Renderer implements RendererInterface {
           this.screenTextureView!,
           commandEncoder,
           this.frameBindGroup.bindGroup,
+          this.previewCheckerboard,
         )
 
         const bloomView = this.bloomPass?.bloomTextureView

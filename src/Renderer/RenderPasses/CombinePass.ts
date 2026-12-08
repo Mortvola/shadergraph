@@ -4,6 +4,10 @@ import { outputFormat } from '../RenderSettings';
 import { deferredCombine } from '../shaders/deferredCombine';
 
 class CombinePass {
+  private checkerboardPipeline?: GPURenderPipeline;
+
+  private readonly bindGroupLayout: GPUBindGroupLayout;
+
   deferredCombinePipeline: GPURenderPipeline
 
   deferredCombineBindGroup: GPUBindGroup
@@ -74,10 +78,11 @@ class CombinePass {
       ],
     });
 
-    this.deferredCombinePipeline = this.createPipeline(bindGroupLayout);
+    this.bindGroupLayout = bindGroupLayout;
+    this.deferredCombinePipeline = this.createPipeline();
   }
 
-  createPipeline(bindGroupLayout: GPUBindGroupLayout) {
+  private createPipeline(checkerboard = false) {
     const shaderModule = gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: deferredCombine,
@@ -92,6 +97,7 @@ class CombinePass {
       fragment: {
         module: shaderModule,
         entryPoint: 'fs',
+        constants: { showCheckerboard: checkerboard ? 1 : 0 },
         targets: [
           {
             format: outputFormat,
@@ -107,7 +113,7 @@ class CombinePass {
         label: 'Deferred Combine',
         bindGroupLayouts: [
           bindGroups.getBindGroupLayout0(),
-          bindGroupLayout,
+          this.bindGroupLayout,
         ],
       }),
     };
@@ -119,6 +125,7 @@ class CombinePass {
     destination: GPUTextureView,
     commandEncoder: GPUCommandEncoder,
     frameBindGroup: GPUBindGroup,
+    checkerboard = false,
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
@@ -132,7 +139,10 @@ class CombinePass {
       ],
     });
 
-    passEncoder.setPipeline(this.deferredCombinePipeline);
+    const pipeline = checkerboard
+      ? this.checkerboardPipeline ??= this.createPipeline(true)
+      : this.deferredCombinePipeline;
+    passEncoder.setPipeline(pipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
     passEncoder.setBindGroup(1, this.deferredCombineBindGroup);
     passEncoder.draw(3, 1);

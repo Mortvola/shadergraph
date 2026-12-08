@@ -1,7 +1,7 @@
 import { makeObservable, observable, runInAction } from 'mobx';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
-  PortInterface, PropertyInterface,
+  PortInterface, PropertyInterface, ShaderPreviewChannel,
 } from '../Renderer/ShaderBuilder/Types';
 import GraphEdge from '../Renderer/ShaderBuilder/GraphEdge';
 import { acceptsConnection } from '../Renderer/ShaderBuilder/PortCompatibility';
@@ -41,6 +41,8 @@ class Graph implements GraphInterface {
   previewError: string | null = null;
 
   previewCompiling = false;
+
+  previewChannel: ShaderPreviewChannel = 'composited';
 
   previewOutput: OutputPortInterface | null = null;
 
@@ -86,6 +88,7 @@ class Graph implements GraphInterface {
       connectionError: observable,
       previewError: observable,
       previewCompiling: observable,
+      previewChannel: observable,
       previewOutput: observable.ref,
       previewMaterialModel: observable.ref,
     });
@@ -299,6 +302,16 @@ class Graph implements GraphInterface {
     }
   }
 
+  setPreviewChannel(channel: ShaderPreviewChannel): void {
+    if (this.previewChannel !== channel) {
+      runInAction(() => {
+        this.previewChannel = channel;
+        this.previewError = null;
+      });
+      void this.applyMaterial();
+    }
+  }
+
   async applyMaterial(): Promise<void> {
     const modeler = this.store.previewModeler;
     const model = modeler.model;
@@ -337,7 +350,11 @@ class Graph implements GraphInterface {
     // Find a preview node.
     const preview = this.previewOutput ?? this.graph.fragment.nodes.find((n) => n.type === 'Preview');
 
-    return await Material.create(DrawableType.Mesh, [], { graph: this.graph, root: preview });
+    return await Material.create(DrawableType.Mesh, [], {
+      graph: this.graph,
+      root: preview,
+      previewChannel: this.previewChannel,
+    });
   }
 }
 

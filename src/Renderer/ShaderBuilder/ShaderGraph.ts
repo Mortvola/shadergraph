@@ -12,7 +12,9 @@ import { voronoiFunction } from '../shaders/functions/voronoiFunction';
 import type { DataType, GraphDescriptor } from './GraphDescriptor';
 import Property from './Property';
 import StageGraph from './StageGraph';
-import type { PropertyInterface, ShaderPreviewTarget, ShaderModule, ShaderModuleSettings } from './Types';
+import type {
+  PropertyInterface, ShaderModule, ShaderModuleSettings, ShaderPreviewChannel, ShaderPreviewTarget,
+} from './Types';
 import type Display from './Nodes/Display'
 import { BlendMode } from './Types';
 import { runInAction } from 'mobx';
@@ -106,6 +108,7 @@ class ShaderGraph {
     drawableType: DrawableType,
     vertProperties: PropertyInterface[],
     root?: ShaderPreviewTarget,
+    channel: ShaderPreviewChannel = 'composited',
   ): [string, PropertyInterface[], PropertyInterface[], ShaderModuleSettings ] {
     const bindingType = (dataType: DataType) => {
       if (dataType === 'texture2D') {
@@ -168,7 +171,15 @@ class ShaderGraph {
 
     [fragmentBody, fragProperties, settings] = this.fragment.generateCode(this.editMode, root);
 
-    console.log(fragmentBody);
+    if (channel !== 'composited') {
+      // Channel inspection shows the graph output before lighting and blending.
+      settings.lit = false;
+      settings.transparent = false;
+      settings.depthWriteEnabled = true;
+      fragmentBody ||= 'var fragOut = vertexOut.color;';
+      const value = channel === 'alpha' ? 'vec3f(clamp(fragOut.a, 0.0, 1.0))' : 'fragOut.rgb';
+      fragmentBody += `\nfragOut = vec4f(${value}, 1.0);`;
+    }
 
     for (let i = 0; i < fragProperties.length; i += 1) {
       if (fragProperties[i].value.dataType === 'texture2D' || fragProperties[i].value.dataType === 'sampler') {
@@ -222,7 +233,7 @@ class ShaderGraph {
   
       ${voronoiFunction}
   
-      ${getFragmentStage(fragmentBody, settings.lit, bloom)}
+      ${getFragmentStage(fragmentBody, settings.lit, bloom, channel === 'composited')}
       `,
       vertProperties,
       fragProperties,
@@ -234,9 +245,10 @@ class ShaderGraph {
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
     root?: ShaderPreviewTarget,
+    channel: ShaderPreviewChannel = 'composited',
   ): Promise<ShaderModule> {
     const [code, vertProperties, fragProperties, settings]
-      = this.generateShaderCode(drawableType, vertexProperties, root);
+      = this.generateShaderCode(drawableType, vertexProperties, root, channel);
 
     const shaderModule = gpu.device.createShaderModule({
       label: 'custom shader',
