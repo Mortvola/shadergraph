@@ -33,6 +33,11 @@
   transform: translateY(-100%);
 }
 
+.description {
+  pointer-events: none;
+  --bs-tooltip-max-width: 18rem;
+}
+
 .wrapper {
   position: absolute;
   left: 0;

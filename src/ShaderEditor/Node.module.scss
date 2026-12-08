@@ -23,6 +23,7 @@ $selected-border-width: 3px;
     display: flex;
     flex-direction: row;
     justify-content: space-between;
+    gap: 0.5rem;
     height: max-content;
     width: 100%;
     border-bottom: thin black solid;
@@ -30,6 +31,27 @@ $selected-border-width: 3px;
     overflow: hidden;
     box-sizing: border-box;
     background-color: lightblue;
+  }
+
+  .titleActions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .helpButton {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background-color: #cce8ff;
+    }
   }
 
   .body {

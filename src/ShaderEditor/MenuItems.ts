@@ -17,7 +17,7 @@ import Split from '../Renderer/ShaderBuilder/Nodes/Split';
 import Twirl from '../Renderer/ShaderBuilder/Nodes/Twirl';
 import Voronoi from '../Renderer/ShaderBuilder/Nodes/Voronoi';
 import Power from '../Renderer/ShaderBuilder/Nodes/Power';
-import type { MenuItemLike } from '../ContextMenu/types';
+import type { MenuActionRecord, MenuItemLike } from '../ContextMenu/types';
 import Lerp from '../Renderer/ShaderBuilder/Nodes/Lerp';
 import Subtract from '../Renderer/ShaderBuilder/Nodes/Subtract';
 import VertexColor from '../Renderer/ShaderBuilder/Nodes/VertexColor';
@@ -33,17 +33,23 @@ import Inverse from '../Renderer/ShaderBuilder/Nodes/Inverse';
 import Distance from '../Renderer/ShaderBuilder/Nodes/Distance';
 import Preview from '../Renderer/ShaderBuilder/Nodes/Preview';
 import { shaderGraphRenderer } from '../Main';
-import type { DataType } from '../Renderer/ShaderBuilder/GraphDescriptor';
+import type { DataType, NodeType } from '../Renderer/ShaderBuilder/GraphDescriptor';
+import { getNodeDescription } from './NodeDescriptions';
 
 function addNode(node: GraphNodeInterface, x: number, y: number) {
   node.position = { x, y };
   store.graph?.addNode(node)
 }
 
-function createObject<T extends GraphNodeInterface>(o: new () => T, x: number, y: number) {
-  const node = new o();
-  const newPoint = shaderGraphRenderer.screenToViewPoint(x, y);
-  addNode(node, newPoint[0], newPoint[1]);
+function nodeMenuItem(type: NodeType, Node: new () => GraphNodeInterface, name: string = type): MenuActionRecord {
+  return {
+    name,
+    description: getNodeDescription(type),
+    action: (x, y) => {
+      const point = shaderGraphRenderer.screenToViewPoint(x, y);
+      addNode(new Node(), point[0], point[1]);
+    },
+  };
 }
 
 const propertyMenu = (): MenuItemLike[] => (
@@ -75,37 +81,37 @@ const values = (): MenuItemLike[] => (
 )
 
 const math = (): MenuItemLike[] => ([
-  { name: 'Add', action: (x: number, y: number) => createObject(Add, x, y) },
-  { name: 'Subtract', action: (x: number, y: number) => createObject(Subtract, x, y) },
-  { name: 'Multiply', action: (x: number, y: number) => createObject(Multiply, x, y) },
-  { name: 'Divide', action: (x: number, y: number) => createObject(Divide, x, y) },
-  { name: 'Power', action: (x: number, y: number) => createObject(Power, x, y) },
-  { name: 'Inverse', action: (x: number, y: number) => createObject(Inverse, x, y) },
-  { name: 'Lerp', action: (x: number, y: number) => createObject(Lerp, x, y) },
-  { name: 'Max', action: (x: number, y: number) => createObject(Max, x, y) },
-  { name: 'Min', action: (x: number, y: number) => createObject(Min, x, y) },
+  nodeMenuItem('Add', Add),
+  nodeMenuItem('Subtract', Subtract),
+  nodeMenuItem('Multiply', Multiply),
+  nodeMenuItem('Divide', Divide),
+  nodeMenuItem('Power', Power),
+  nodeMenuItem('Inverse', Inverse),
+  nodeMenuItem('Lerp', Lerp),
+  nodeMenuItem('Max', Max),
+  nodeMenuItem('Min', Min),
 ])
 
 export const menuItems = (): MenuItemLike[] => ([
   { name: 'Properties', submenu: propertyMenu },
   { name: 'Values', submenu: values },
   { name: 'Math', submenu: math },
-  { name: 'Clamp', action: (x: number, y: number) => createObject(Clamp, x, y) },
-  { name: 'Combine', action: (x: number, y: number) => createObject(Combine, x, y) },
-  { name: 'Display', action: (x: number, y: number) => createObject(Display, x, y) },
-  { name: 'Distance', action: (x: number, y: number) => createObject(Distance, x, y) },
-  { name: 'Fraction', action: (x: number, y: number) => createObject(Fraction, x, y) },
-  { name: 'FWidth', action: (x: number, y: number) => createObject(FWidth, x, y) },
-  { name: 'Phong Shading', action: (x: number, y: number) => createObject(PhongShading, x, y) },
-  { name: 'SampleTexture', action: (x: number, y: number) => createObject(SampleTexture, x, y) },
-  { name: 'Split', action: (x: number, y: number) => createObject(Split, x, y) },
-  { name: 'Step', action: (x: number, y: number) => createObject(Step, x, y) },
-  { name: 'TileAndScroll', action: (x: number, y: number) => createObject(TileAndScroll, x, y) },
-  { name: 'Time', action: (x: number, y: number) => createObject(Time, x, y) },
-  { name: 'TextureSize', action: (x: number, y: number) => createObject(TextureSize, x, y) },
-  { name: 'Twirl', action: (x: number, y: number) => createObject(Twirl, x, y) },
-  { name: 'UV', action: (x: number, y: number) => createObject(UV, x, y) },
-  { name: 'Vertex Color', action: (x: number, y: number) => createObject(VertexColor, x, y) },
-  { name: 'Voronoi', action: (x: number, y: number) => createObject(Voronoi, x, y) },
-  { name: 'Preview', action: (x: number, y: number) => createObject(Preview, x, y) },
+  nodeMenuItem('Clamp', Clamp),
+  nodeMenuItem('Combine', Combine),
+  nodeMenuItem('Display', Display),
+  nodeMenuItem('Distance', Distance),
+  nodeMenuItem('Fraction', Fraction),
+  nodeMenuItem('FWidth', FWidth),
+  nodeMenuItem('PhongShading', PhongShading, 'Phong Shading'),
+  nodeMenuItem('SampleTexture', SampleTexture),
+  nodeMenuItem('Split', Split),
+  nodeMenuItem('Step', Step),
+  nodeMenuItem('TileAndScroll', TileAndScroll),
+  nodeMenuItem('Time', Time),
+  nodeMenuItem('TextureSize', TextureSize),
+  nodeMenuItem('Twirl', Twirl),
+  nodeMenuItem('UV', UV),
+  nodeMenuItem('VertexColor', VertexColor, 'Vertex Color'),
+  nodeMenuItem('Voronoi', Voronoi),
+  nodeMenuItem('Preview', Preview),
 ])

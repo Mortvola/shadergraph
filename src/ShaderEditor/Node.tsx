@@ -14,6 +14,8 @@ import type { GraphInterface } from '../State/GraphInterface';
 import { SettingsIcon } from 'lucide-react';
 import type Display from '../Renderer/ShaderBuilder/Nodes/Display';
 import DisplaySettings from './DisplaySettings';
+import { getNodeDescription } from './NodeDescriptions';
+import NodeHelp from './NodeHelp';
 
 type PropsType = {
   graph: GraphInterface,
@@ -124,11 +126,14 @@ const Node: React.FC<PropsType> = observer(({
       )
     }
 
+    const description = getNodeDescription(node.type);
+
     return (
       <>
         <div className={styles.title}>
           <div>{node.getName()}</div>
-          <div  onPointerDown={handlePointerDown2}>
+          <div className={styles.titleActions} onPointerDown={handlePointerDown2}>
+            {description && <NodeHelp name={node.getName()} description={description} />}
             {
               node.settings
                 ? <div ref={buttonRef} onClick={handleSettingsClick}><SettingsIcon /></div>
