@@ -16,6 +16,10 @@ class TileAndScroll extends OperationNode {
     this.outputPort = [new OutputPort(this, 'vec2f', 'result')]
   }
 
+  getDataType(): DataType {
+    return 'vec2f';
+  }
+
   getExpression(editMode: boolean): [string, DataType] {
     const [uv] = this.inputPorts[0].getValue(editMode);
     const [tile] = this.inputPorts[1].getValue(editMode);

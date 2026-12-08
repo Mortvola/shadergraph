@@ -4,6 +4,7 @@ import type {
   PortInterface, PropertyInterface,
 } from '../Renderer/ShaderBuilder/Types';
 import GraphEdge from '../Renderer/ShaderBuilder/GraphEdge';
+import { acceptsConnection } from '../Renderer/ShaderBuilder/PortCompatibility';
 import Display from '../Renderer/ShaderBuilder/Nodes/Display';
 import type { MaterialInterface, RenderNodeInterface } from '../Renderer/Types';
 import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
@@ -132,12 +133,16 @@ class Graph implements GraphInterface {
   }
 
   canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface): boolean {
+    return this.getConnectionError(outputPort, inputPort) === null;
+  }
+
+  private getConnectionError(outputPort: OutputPortInterface, inputPort: InputPortInterface): string | null {
     const visited = new Set<GraphNodeInterface>();
     const pending = [outputPort.node];
     while (pending.length) {
       const node = pending.pop()!;
       if (node === inputPort.node) {
-        return false;
+        return 'That connection would create a cycle in the shader graph.';
       }
       if (!visited.has(node)) {
         visited.add(node);
@@ -148,7 +153,13 @@ class Graph implements GraphInterface {
         }
       }
     }
-    return true;
+    if (acceptsConnection(outputPort, inputPort)) {
+      return null;
+    }
+
+    const source = `${outputPort.node.getName()} (${outputPort.getDataType()})`;
+    const destination = `${inputPort.node.getName()}.${inputPort.name}`;
+    return `Cannot connect ${source} to ${destination}.`;
   }
 
   link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void {
@@ -157,12 +168,10 @@ class Graph implements GraphInterface {
         return;
       }
 
-      if (!this.canLink(outputPort, inputPort)) {
-        this.connectionError = 'That connection would create a cycle in the shader graph.';
+      this.connectionError = this.getConnectionError(outputPort, inputPort);
+      if (this.connectionError) {
         return;
       }
-
-      this.connectionError = null;
       if (source?.edge) {
         this.delEdge(source.edge);
       }

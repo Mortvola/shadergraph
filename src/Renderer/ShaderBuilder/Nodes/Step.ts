@@ -15,6 +15,10 @@ class Step extends OperationNode {
     this.outputPort = [new OutputPort(this, 'vec4f', 'result')]
   }
 
+  getDataType(): DataType {
+    return this.inputPorts[0].getDataType();
+  }
+
   getExpression(editMode: boolean): [string, DataType] {
     const [varA, dataTypeA] = this.inputPorts[0].getValue(editMode);
     const [varB] = this.inputPorts[1].getValue(editMode);

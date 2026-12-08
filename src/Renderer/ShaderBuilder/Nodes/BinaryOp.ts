@@ -40,10 +40,10 @@ class BinaryOp extends OperationNode {
   }
 
   getExpression(editMode: boolean): [string, DataType] {
-    const [varA, dataTypeA] = this.inputPorts[0].getValue(editMode);
+    const [varA] = this.inputPorts[0].getValue(editMode);
     const [varB] = this.inputPorts[1].getValue(editMode);
 
-    return [`${varA} ${this.operator} (${varB})`, dataTypeA];
+    return [`${varA} ${this.operator} (${varB})`, this.getDataType()];
   }
 }
 

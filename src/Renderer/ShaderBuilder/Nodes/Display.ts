@@ -53,12 +53,6 @@ class Display extends OperationNode {
   getExpression(editMode: boolean): [string, DataType] {
     const [alpha] = this.inputPorts[1].getValue(editMode)
 
-    if (this.inputPorts[1].edge) {
-      const [varA] = this.inputPorts[0].getValue(editMode)
-
-      return [`vec4f((${varA}).rgb, ${alpha})`, 'vec4f'];
-    }
-
     const [varA, dataType] = this.inputPorts[0].getValue(editMode);
 
     if (dataType === 'float') {
@@ -73,7 +67,11 @@ class Display extends OperationNode {
       return [`vec4f(${varA}, ${alpha})`, 'vec4f'];
     }
 
-    return [`${varA}`, 'vec4f'];
+    if (this.inputPorts[1].edge) {
+      return [`vec4f((${varA}).rgb, ${alpha})`, 'vec4f'];
+    }
+
+    return [varA, 'vec4f'];
   }
 
   output(editMode: boolean): string {
