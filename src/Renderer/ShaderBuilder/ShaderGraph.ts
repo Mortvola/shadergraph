@@ -230,25 +230,27 @@ class ShaderGraph {
     ]
   }
 
-  generateShaderModule (
+  async generateShaderModule (
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
     root?: GraphNodeInterface,
-  ): ShaderModule {
+  ): Promise<ShaderModule> {
     const [code, vertProperties, fragProperties, settings]
       = this.generateShaderCode(drawableType, vertexProperties, root);
 
-    let shaderModule: GPUShaderModule
-    try {
-      shaderModule = gpu.device.createShaderModule({
-        label: 'custom shader',
-        code: code,
-      })
-    }
-    catch (error) {
-      console.log(code)
-      console.log(error);
-      throw error;
+    const shaderModule = gpu.device.createShaderModule({
+      label: 'custom shader',
+      code,
+    });
+
+    const diagnostics = await shaderModule.getCompilationInfo();
+    const firstError = diagnostics.messages.find((message) => message.type === 'error');
+    if (firstError) {
+      const message = firstError.message.trim().split('\n')[0];
+      const { lineNum, linePos } = firstError;
+      const source = lineNum > 0 ? code.split('\n')[lineNum - 1]?.trim() : undefined;
+      const location = lineNum > 0 ? `WGSL line ${lineNum}, column ${linePos}. ` : '';
+      throw new Error(location + message + (source ? `\n${source}` : ''));
     }
 
     return {

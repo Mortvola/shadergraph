@@ -1,6 +1,7 @@
 import { CullMode } from './Types';
 import type { GraphNodeDescriptor, GraphStageDescriptor, PropertyDescriptor, ValueDescriptor } from './GraphDescriptor';
 import GraphEdge from './GraphEdge';
+import { acceptsConnection } from './PortCompatibility';
 import { setNextVarid } from './GraphNode';
 import Add from './Nodes/Add';
 import Clamp from './Nodes/Clamp';
@@ -230,11 +231,11 @@ class StageGraph {
     return this.nodes.find((n) => n.type === 'Display') as Display;
   }
 
-  private getDependencyOrder(root: GraphNodeInterface): GraphNodeInterface[] {
+  private getDependencyOrder(roots: GraphNodeInterface[]): GraphNodeInterface[] {
     const ordered: GraphNodeInterface[] = [];
     const active = new Set<GraphNodeInterface>();
     const complete = new Set<GraphNodeInterface>();
-    const stack = [{ node: root, leaving: false }];
+    const stack = roots.map((node) => ({ node, leaving: false }));
 
     while (stack.length) {
       const { node, leaving } = stack.pop()!;
@@ -260,7 +261,22 @@ class StageGraph {
     return ordered;
   }
 
+  private validateConnections(): void {
+    // Check for cycles first because resolving a port type can follow upstream wires.
+    this.getDependencyOrder(this.nodes);
+
+    for (const { output, input } of this.edges) {
+      if (!acceptsConnection(output, input)) {
+        const from = `${output.node.getName()} #${output.node.id}.${output.name} (${output.getDataType()})`;
+        const to = `${input.node.getName()} #${input.node.id}.${input.name}`;
+        throw new Error(`Incompatible wire from ${from} to ${to}. Disconnect or replace this wire.`);
+      }
+    }
+  }
+
   generateCode(editMode: boolean, root?: GraphNodeInterface): [string, PropertyInterface[], ShaderModuleSettings] {
+    this.validateConnections();
+
     const settings: ShaderModuleSettings = {
       transparent: false,
       blendMode: BlendMode.Alpha,
@@ -301,7 +317,7 @@ class StageGraph {
       setNextVarid(0);
       let nextSamplerId = 0;
 
-      const dependencyOrder = this.getDependencyOrder(outputNode);
+      const dependencyOrder = this.getDependencyOrder([outputNode]);
 
       outputNode.priority = 0;
       for (const node of dependencyOrder.reverse()) {

@@ -146,7 +146,7 @@ class PipelineManager implements PipelineManagerInterface {
 
     let vertexBufferLayout: GPUVertexBufferLayout[] | undefined = undefined;
 
-    const shaderModule = graph.generateShaderModule(drawableType, vertexProperties, root);
+    const shaderModule = await graph.generateShaderModule(drawableType, vertexProperties, root);
 
     if (drawableType === DrawableType.Mesh) {
       vertexBufferLayout = [
