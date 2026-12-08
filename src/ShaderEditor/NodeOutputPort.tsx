@@ -1,8 +1,9 @@
 import React from 'react';
+import { Eye } from 'lucide-react';
 import styles from './Node.module.scss';
 import type { GraphInterface } from '../State/GraphInterface';
 import type { OutputPortInterface} from '../Renderer/ShaderBuilder/Types';
-import { convertType } from '../Renderer/ShaderBuilder/Types';
+import { convertType, getPreviewWidth } from '../Renderer/ShaderBuilder/Types';
 import { observer } from 'mobx-react-lite';
 import PortConnector from './PortConnector';
 
@@ -49,6 +50,9 @@ const NodeOutputPort: React.FC<PropsType> = observer(({
     }
   }, [origin.x, origin.y, port, scale, translate.x, translate.y]);
 
+  const type = port.getDataType();
+  const previewLabel = `Preview ${port.node.getName() || 'Value'}.${port.name}`;
+
   return (
     <div
       ref={portRef}
@@ -56,9 +60,25 @@ const NodeOutputPort: React.FC<PropsType> = observer(({
     >
       {
         !hideName
-          ? <div>{ `${port.name} (${convertType(port.getDataType())})` }</div>
-          : <div>{ convertType(port.getDataType()) }</div>
+          ? <div>{ `${port.name} (${convertType(type)})` }</div>
+          : <div>{ convertType(type) }</div>
       }
+      {getPreviewWidth(type) > 0 && (
+        <button
+          type="button"
+          className={styles.previewOutput}
+          aria-label={previewLabel}
+          title={previewLabel}
+          aria-pressed={graph.previewOutput === port}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            graph.setPreviewOutput(graph.previewOutput === port ? null : port);
+          }}
+        >
+          <Eye size={14} aria-hidden="true" />
+        </button>
+      )}
       <PortConnector graph={graph} port={port} />
     </div>
   )

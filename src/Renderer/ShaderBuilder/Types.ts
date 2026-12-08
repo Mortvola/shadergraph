@@ -49,6 +49,8 @@ export interface OutputPortInterface extends PortInterface {
   unlink(edge: GraphEdgeInterface): void;
 };
 
+export type ShaderPreviewTarget = GraphNodeInterface | OutputPortInterface;
+
 export interface GraphNodeInterface {
   type: NodeType;
 
@@ -149,6 +151,12 @@ export const getLength = (dataType: DataType) => {
 
   return 0;
 }
+
+export const getPreviewWidth = (type: DataType): number => {
+  if (type === 'uv') return 2;
+  if (type === 'rgba') return 4;
+  return getLength(type);
+};
 
 export const convertType = (type: string) => {
   switch (type) {

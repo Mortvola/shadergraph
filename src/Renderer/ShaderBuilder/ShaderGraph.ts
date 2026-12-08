@@ -12,7 +12,7 @@ import { voronoiFunction } from '../shaders/functions/voronoiFunction';
 import type { DataType, GraphDescriptor } from './GraphDescriptor';
 import Property from './Property';
 import StageGraph from './StageGraph';
-import type { GraphNodeInterface, PropertyInterface, ShaderModule, ShaderModuleSettings } from './Types';
+import type { PropertyInterface, ShaderPreviewTarget, ShaderModule, ShaderModuleSettings } from './Types';
 import type Display from './Nodes/Display'
 import { BlendMode } from './Types';
 import { runInAction } from 'mobx';
@@ -105,7 +105,7 @@ class ShaderGraph {
   generateShaderCode (
     drawableType: DrawableType,
     vertProperties: PropertyInterface[],
-    root?: GraphNodeInterface,
+    root?: ShaderPreviewTarget,
   ): [string, PropertyInterface[], PropertyInterface[], ShaderModuleSettings ] {
     const bindingType = (dataType: DataType) => {
       if (dataType === 'texture2D') {
@@ -233,7 +233,7 @@ class ShaderGraph {
   async generateShaderModule (
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
-    root?: GraphNodeInterface,
+    root?: ShaderPreviewTarget,
   ): Promise<ShaderModule> {
     const [code, vertProperties, fragProperties, settings]
       = this.generateShaderCode(drawableType, vertexProperties, root);

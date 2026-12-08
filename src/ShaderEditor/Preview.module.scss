@@ -7,9 +7,10 @@
   
   user-select: none;
 
-  > div:first-child {
+  .header {
     display: flex;
-    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     background-color: white;
     color: black;
@@ -32,4 +33,25 @@
   padding: 0.25rem 0.5rem;
   background-color: white;
   color: black;
+}
+
+.outputTarget {
+  display: flex;
+  align-items: center;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 0.25rem;
+  padding: 0.25rem;
+
+  span {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button {
+    font-size: 0.75rem;
+  }
 }

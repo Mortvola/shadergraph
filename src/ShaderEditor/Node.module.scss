@@ -132,3 +132,21 @@ $selected-border-width: 3px;
     text-align: right;
   }
 }
+
+.previewOutput {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 2px;
+  margin-left: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #34495e;
+
+  &:hover,
+  &[aria-pressed='true'] {
+    border-color: #176aa6;
+    background-color: #cce8ff;
+    color: #123c5c;
+  }
+}

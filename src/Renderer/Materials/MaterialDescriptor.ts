@@ -1,5 +1,5 @@
 import type ShaderGraph from '../ShaderBuilder/ShaderGraph';
-import type { GraphNodeInterface, PropertyInterface } from '../ShaderBuilder/Types';
+import type { PropertyInterface, ShaderPreviewTarget } from '../ShaderBuilder/Types';
 import type { ShaderDescriptor } from '../shaders/ShaderDescriptor';
 
 export type MaterialDescriptor = {
@@ -11,5 +11,5 @@ export type MaterialDescriptor = {
 
   graph?: ShaderGraph
 
-  root?: GraphNodeInterface
+  root?: ShaderPreviewTarget
 }

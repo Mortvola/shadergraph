@@ -36,8 +36,8 @@ import { resetConstantNames } from './Ports/InputPort';
 import Property from './Property';
 import PropertyNode from './PropertyNode';
 import { type ShaderModuleSettings } from './Types';
-import type { GraphEdgeInterface, GraphNodeInterface, PropertyInterface } from './Types';
-import { getLength, isPropertyNode } from './Types';
+import type { GraphEdgeInterface, GraphNodeInterface, PropertyInterface, ShaderPreviewTarget } from './Types';
+import { getLength, getPreviewWidth, isPropertyNode } from './Types';
 import Value from './Value';
 import ValueNode from './ValueNode';
 
@@ -261,12 +261,13 @@ class StageGraph {
     return ordered;
   }
 
-  private validateConnections(): void {
-    // Check for cycles first because resolving a port type can follow upstream wires.
-    this.getDependencyOrder(this.nodes);
-
-    for (const { output, input } of this.edges) {
-      if (!acceptsConnection(output, input)) {
+  private validateConnections(nodes: GraphNodeInterface[]): void {
+    for (const inputNode of nodes) {
+      for (const port of inputNode.inputPorts) {
+        if (!port.edge || acceptsConnection(port.edge.output, port)) {
+          continue;
+        }
+        const { output, input } = port.edge;
         const from = `${output.node.getName()} #${output.node.id}.${output.name} (${output.getDataType()})`;
         const to = `${input.node.getName()} #${input.node.id}.${input.name}`;
         throw new Error(`Incompatible wire from ${from} to ${to}. Disconnect or replace this wire.`);
@@ -274,8 +275,11 @@ class StageGraph {
     }
   }
 
-  generateCode(editMode: boolean, root?: GraphNodeInterface): [string, PropertyInterface[], ShaderModuleSettings] {
-    this.validateConnections();
+  generateCode(editMode: boolean, root?: ShaderPreviewTarget): [string, PropertyInterface[], ShaderModuleSettings] {
+    const previewPort = root && 'node' in root ? root : undefined;
+    const previewDependencies = previewPort ? this.getDependencyOrder([previewPort.node]) : undefined;
+    // Resolve cycles before consulting port types, which can follow upstream wires.
+    this.validateConnections(previewDependencies ?? this.getDependencyOrder(this.nodes));
 
     const settings: ShaderModuleSettings = {
       transparent: false,
@@ -294,7 +298,7 @@ class StageGraph {
     const properties: PropertyInterface[] = [];
 
     // Find the output node
-    let outputNode: GraphNodeInterface | undefined = root;
+    let outputNode = root && ('node' in root ? root.node : root);
 
     if (outputNode === undefined) {
       const display = this.getDisplayNode()
@@ -317,7 +321,7 @@ class StageGraph {
       setNextVarid(0);
       let nextSamplerId = 0;
 
-      const dependencyOrder = this.getDependencyOrder([outputNode]);
+      const dependencyOrder = previewDependencies ?? this.getDependencyOrder([outputNode]);
 
       outputNode.priority = 0;
       for (const node of dependencyOrder.reverse()) {
@@ -396,6 +400,25 @@ class StageGraph {
     visitedNodes.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
 
     let body = '';
+    if (previewPort) {
+      const [value, type] = previewPort.getValue(editMode);
+      switch (getPreviewWidth(type)) {
+        case 1:
+          body = `var fragOut = vec4f(vec3f(${value}), 1.0);\n`;
+          break;
+        case 2:
+          body = `var fragOut = vec4f(${value}, 0.0, 1.0);\n`;
+          break;
+        case 3:
+          body = `var fragOut = vec4f(${value}, 1.0);\n`;
+          break;
+        case 4:
+          body = `var fragOut = ${value};\n`;
+          break;
+        default:
+          throw new Error('Choose a numeric or color output to preview.');
+      }
+    }
 
     for (const node of visitedNodes) {
       const text = node.output(editMode);

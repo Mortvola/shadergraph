@@ -42,6 +42,8 @@ class Graph implements GraphInterface {
 
   previewCompiling = false;
 
+  previewOutput: OutputPortInterface | null = null;
+
   previewMaterialModel: RenderNodeInterface | null = null;
 
   private previewRequest = 0;
@@ -84,6 +86,7 @@ class Graph implements GraphInterface {
       connectionError: observable,
       previewError: observable,
       previewCompiling: observable,
+      previewOutput: observable.ref,
       previewMaterialModel: observable.ref,
     });
 
@@ -188,7 +191,7 @@ class Graph implements GraphInterface {
   }
 
   private retryPreview() {
-    if (this.previewError && !this.connectionError) {
+    if ((this.previewOutput || this.previewError) && !this.connectionError) {
       void this.applyMaterial();
     }
   }
@@ -277,7 +280,22 @@ class Graph implements GraphInterface {
         this.changed = true;
         this.connectionError = null;
       });
-      this.retryPreview();
+      if (this.previewOutput?.node === node) {
+        this.setPreviewOutput(null);
+      }
+      else {
+        this.retryPreview();
+      }
+    }
+  }
+
+  setPreviewOutput(port: OutputPortInterface | null): void {
+    if (this.previewOutput !== port) {
+      runInAction(() => {
+        this.previewOutput = port;
+        this.previewError = null;
+      });
+      void this.applyMaterial();
     }
   }
 
@@ -317,7 +335,7 @@ class Graph implements GraphInterface {
 
   async generateMaterial(): Promise<MaterialInterface> {
     // Find a preview node.
-    const preview = this.graph.fragment.nodes.find((n) => n.type === 'Preview');
+    const preview = this.previewOutput ?? this.graph.fragment.nodes.find((n) => n.type === 'Preview');
 
     return await Material.create(DrawableType.Mesh, [], { graph: this.graph, root: preview });
   }

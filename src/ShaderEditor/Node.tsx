@@ -54,6 +54,9 @@ const Node: React.FC<PropsType> = observer(({
 
   const handleValueChange = () => {
     graph.changed = true;
+    if (graph.previewOutput) {
+      void graph.applyMaterial();
+    }
   }
 
   const [showSettings, setShowSettings] = React.useState<{ right: number, top: number } | null>(null);

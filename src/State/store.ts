@@ -336,6 +336,7 @@ class Store implements StoreInterface {
       }
       this.activeShaderItem = undefined;
       this.graph = null;
+      graph.setPreviewOutput(null);
     });
   }
 

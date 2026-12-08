@@ -1,7 +1,7 @@
 import { makeShaderDataDefinitions, makeStructuredView } from 'webgpu-utils';
 import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
-import type { GraphNodeInterface, PropertyInterface } from '../ShaderBuilder/Types';
+import type { PropertyInterface, ShaderPreviewTarget } from '../ShaderBuilder/Types';
 import type { PipelineInterface, PipelineManagerInterface, StageBindings } from '../Types';
 import LinePipeline from './LinePipeline';
 import Pipeline from './Pipeline';
@@ -92,14 +92,14 @@ class PipelineManager implements PipelineManagerInterface {
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
     graph: ShaderGraph,
-    root?: GraphNodeInterface,
+    root?: ShaderPreviewTarget,
   ): Promise<PipelineInterface> {
     const key = JSON.stringify({
       drawableType,
       vertexProperties,
       shaderDescriptor: graph.createShaderDescriptor(),
       editMode: graph.editMode,
-      root: root?.id,
+      root: root && ('node' in root ? [root.node.id, root.name] : root.id),
     });
 
     const cached = this.pipelineMap.get(key);
@@ -139,7 +139,7 @@ class PipelineManager implements PipelineManagerInterface {
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
     graph: ShaderGraph,
-    root?: GraphNodeInterface,
+    root?: ShaderPreviewTarget,
   ): Promise<PipelineInterface> {
     let vertStageBindings: StageBindings | null = null;
     let fragStageBindings: StageBindings | null = null;

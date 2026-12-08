@@ -119,11 +119,13 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
 
   // WebKit can leave the preview blank if it draws the temporary material first.
   const canDraw = !loadingModel && model !== null && graph.previewMaterialModel === model;
+  const output = graph.previewOutput;
+  const outputLabel = output ? `${output.node.getName() || 'Value'}.${output.name}` : null;
 
   return (
     <Draggable onPositionChange={handlePositionChange} position={position} onResize={handleResize} resizable >
       <div className={styles.preview} onWheel={handleWheel}>
-        <div>
+        <div className={styles.header}>
           <div>Preview</div>
           <select
             aria-label="Preview model"
@@ -137,6 +139,18 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
               ))
             }
           </select>
+          {output && (
+            <div className={styles.outputTarget}>
+              <span title={outputLabel ?? undefined} aria-live="polite">{outputLabel}</span>
+              <button
+                type="button"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => graph.setPreviewOutput(null)}
+              >
+                Back to shader output
+              </button>
+            </div>
+          )}
         </div>
         <div className={styles.content}>
           {canDraw && <Canvas3d renderer={shaderPreview} />}

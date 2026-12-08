@@ -45,6 +45,10 @@ export interface GraphInterface {
 
   previewCompiling: boolean;
 
+  previewOutput: OutputPortInterface | null;
+
+  setPreviewOutput(port: OutputPortInterface | null): void;
+
   previewMaterialModel: RenderNodeInterface | null;
 
   setDragConnector(connector: { port: PortInterface, point: [number, number] } | null): void;
