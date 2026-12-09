@@ -110,7 +110,7 @@ const Properties: React.FC<PropsType> = observer(({
         </div>
       </div>
         {
-          showDialog
+          showDialog && graph.graph.properties.includes(showDialog.property)
             ? (
               <PropertyDialog
                 graph={graph}

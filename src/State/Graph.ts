@@ -71,17 +71,8 @@ class Graph implements GraphInterface {
       this.graph.fragment.nodes = [display];
     }
 
-    // If there is a display node then hook up the change
-    // handler
-    const displayNode = this.graph.getDisplayNode()
-
-    if (displayNode) {
-      displayNode.onChange = () => {
-        this.applyMaterial()
-      }
-    }
-
     makeObservable(this, {
+      graph: observable.ref,
       name: observable,
       selectedNode: observable,
       wireDropTarget: observable.ref,
@@ -93,13 +84,45 @@ class Graph implements GraphInterface {
       previewMaterialModel: observable.ref,
     });
 
-    makeObservable(this.graph, {
-      properties: observable,
-    })
+    this.observeGraph(this.graph);
+  }
 
-    makeObservable(this.graph.fragment, {
+  private observeGraph(graph: ShaderGraph) {
+    const display = graph.getDisplayNode();
+    if (display) {
+      display.onChange = () => { void this.applyMaterial(); };
+    }
+
+    makeObservable(graph, { properties: observable });
+    makeObservable(graph.fragment, {
       nodes: observable,
-    })
+      edges: observable.shallow,
+    });
+  }
+
+  restoreSnapshot(name: string, descriptor: ShaderDescriptor): void {
+    const graph = new ShaderGraph({ ...descriptor, type: this.graph.type }, true);
+    this.observeGraph(graph);
+    const selectedNode = graph.fragment.nodes.find((node) => node.id === this.selectedNode?.id);
+    const preview = this.previewOutput;
+    const previewNode = graph.fragment.nodes.find((node) => node.id === preview?.node.id);
+    const previewOutput = previewNode?.outputPort.find((port) => port.name === preview?.name)
+      ?? (previewNode?.outputPort.length === 1 ? previewNode.outputPort[0] : null);
+
+    this.previewRequest++;
+    runInAction(() => {
+      this.graph = graph;
+      this.name = name;
+      this.selectedNode = selectedNode ?? null;
+      this.previewOutput = previewOutput ?? null;
+      this.dragConnector = null;
+      this.wireDropTarget = null;
+      this.connectionError = null;
+      this.previewError = null;
+      this.previewCompiling = false;
+      this.previewMaterialModel = null;
+    });
+    void this.applyMaterial();
   }
 
   setName(name: string): void {

@@ -11,6 +11,7 @@ import { BlendMode } from './Types';
 import Distance from './Nodes/Distance';
 import Divide from './Nodes/Divide';
 import Fraction from './Nodes/Fraction';
+import Float from './Nodes/Float';
 import FWidth from './Nodes/FWidth';
 import Inverse from './Nodes/Inverse';
 import Lerp from './Nodes/Lerp';
@@ -142,6 +143,11 @@ class StageGraph {
             if (['vec2f', 'vec3f', 'vec4f'].includes(vnode.dataType)) {
               node = new Vector(new Value(vnode.dataType, vnode.value), vnode.id)
             }
+            else if (vnode.dataType === 'float') {
+              const float = new Float(vnode.id);
+              float.value.value = vnode.value;
+              node = float;
+            }
             else {
               node = new ValueNode(new Value(vnode.dataType, vnode.value), nodeDescr.id);
             }
@@ -199,8 +205,10 @@ class StageGraph {
       if (outputNode && inputNode) {
         const inputPort = inputNode.inputPorts.find((p) => p.name === edgeDescr[1].port);
         const savedOutputName = edgeDescr[0].port;
-        const outputName = outputNode instanceof ValueNode && (savedOutputName === null || savedOutputName === '')
-          ? ValueNode.outputName
+        const outputName = outputNode instanceof ValueNode && (
+          !savedOutputName || (outputNode instanceof Float && savedOutputName === ValueNode.outputName)
+        )
+          ? outputNode.outputPort[0]?.name
           : savedOutputName;
         const outputPort = outputNode.outputPort.find((p) => p.name === outputName);
 
@@ -217,12 +225,15 @@ class StageGraph {
     this.edges = edges;
   }
 
-  createDescriptor(): GraphStageDescriptor {
+  createDescriptor(includeConnectedDefaults = false): GraphStageDescriptor {
     return {
-      nodes: this.nodes.map((n) => n.createDescriptor()),
+      nodes: this.nodes.map((n) => n.createDescriptor(includeConnectedDefaults)),
 
       edges: this.edges.map((e) => (
-        [{ id: e.output.node.id, port: e.output.name}, { id: e.input.node.id, port: e.input.name}]
+        [{
+          id: e.output.node.id,
+          port: isPropertyNode(e.output.node) ? e.output.node.property.name : e.output.name,
+        }, { id: e.input.node.id, port: e.input.name }]
       )),
     }
   }

@@ -42,8 +42,8 @@ class Display extends OperationNode {
     )
   }
 
-  createDescriptor(): GraphNodeDescriptor {
-    const descriptor = super.createDescriptor()
+  createDescriptor(includeConnectedDefaults = false): GraphNodeDescriptor {
+    const descriptor = super.createDescriptor(includeConnectedDefaults)
 
     descriptor.settings = this.settings;
 

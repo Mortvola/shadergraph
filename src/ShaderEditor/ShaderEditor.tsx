@@ -1,5 +1,6 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
+import { reaction } from 'mobx';
 import Canvas2d from './Canvas2d';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import Preview from './Preview';
@@ -16,6 +17,7 @@ import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type { ProjectItemRecord } from '../State/ProjectItemRecord';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import { materialManager } from '../Renderer/Materials/MaterialManager';
+import ShaderHistory, { type EditGroup } from './ShaderHistory';
 
 type PropsType = {
   graph: GraphInterface,
@@ -24,20 +26,95 @@ type PropsType = {
 
 type ShaderSnapshot = { name: string, descriptor: ShaderDescriptor };
 
-const serializeShader = (graph: GraphInterface) =>
-  JSON.stringify({ name: graph.name, descriptor: graph.graph.createShaderDescriptor() });
+const serializeShader = (graph: GraphInterface, includeConnectedDefaults = false) =>
+  JSON.stringify({ name: graph.name, descriptor: graph.graph.createShaderDescriptor(includeConnectedDefaults) });
+
+const isTextField = (target: EventTarget) =>
+  target instanceof HTMLElement && (
+    target.isContentEditable
+    || target instanceof HTMLTextAreaElement
+    || (target instanceof HTMLInputElement && ['text', 'number', 'search'].includes(target.type))
+  );
 
 const ShaderEditor: React.FC<PropsType> = observer(({
   graph,
   onHide,
 }) => {
-  const [initialSnapshot] = React.useState(() => serializeShader(graph));
+  const [initialSnapshot] = React.useState(() => serializeShader(graph, true));
   const savedSnapshot = React.useRef(graph.id === null ? null : initialSnapshot);
+  const [history] = React.useState(() => new ShaderHistory(initialSnapshot));
+  const restoring = React.useRef(false);
+  const [graphRevision, setGraphRevision] = React.useState(0);
+  const [historyButtons, setHistoryButtons] = React.useState({ undo: false, redo: false });
   const saveInProgress = React.useRef(false);
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
   const ref = React.useRef<HTMLDivElement | null>(null);
+
+  const updateHistoryButtons = React.useCallback(() => {
+    const { canUndo: undo, canRedo: redo } = history;
+    setHistoryButtons((current) => current.undo === undo && current.redo === redo ? current : { undo, redo });
+  }, [history]);
+
+  React.useLayoutEffect(() => reaction(
+    () => serializeShader(graph, true),
+    (snapshot) => {
+      if (!restoring.current) {
+        history.record(snapshot);
+        updateHistoryButtons();
+      }
+    },
+  ), [graph, history, updateHistoryButtons]);
+
+  const finishEdit = React.useCallback((kind?: EditGroup) => {
+    history.finish(kind);
+    updateHistoryButtons();
+  }, [history, updateHistoryButtons]);
+
+  React.useEffect(() => {
+    const finishPointer = (event: PointerEvent) => {
+      if (event.isPrimary) {
+        finishEdit('pointer');
+      }
+    };
+    const finishOnBlur = () => finishEdit();
+    window.addEventListener('pointerup', finishPointer);
+    window.addEventListener('pointercancel', finishPointer);
+    window.addEventListener('blur', finishOnBlur);
+    return () => {
+      window.removeEventListener('pointerup', finishPointer);
+      window.removeEventListener('pointercancel', finishPointer);
+      window.removeEventListener('blur', finishOnBlur);
+    };
+  }, [finishEdit]);
+
+  const restore = (direction: 'undo' | 'redo') => {
+    if (saveInProgress.current) {
+      return;
+    }
+    const snapshot = history.step(direction);
+    if (snapshot !== undefined) {
+      const { name, descriptor } = JSON.parse(snapshot) as ShaderSnapshot;
+      restoring.current = true;
+      try {
+        graph.restoreSnapshot(name, descriptor);
+        const restored = serializeShader(graph, true);
+        history.setRestoredState(restored);
+        graph.changed = restored !== savedSnapshot.current;
+        setGraphRevision((revision) => revision + 1);
+      } finally {
+        restoring.current = false;
+      }
+    }
+    updateHistoryButtons();
+  };
+
+  const restoreFromToolbar = (event: React.MouseEvent<HTMLButtonElement>, direction: 'undo' | 'redo') => {
+    event.stopPropagation();
+    restore(direction);
+    ref.current?.focus();
+  };
 
   React.useEffect(() => {
     const element = ref.current;
@@ -61,7 +138,16 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   }
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
+    if (isTextField(event.target) || event.target instanceof HTMLSelectElement) {
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      restore(event.shiftKey ? 'redo' : 'undo');
+      return;
+    }
     if (event.code === 'Backspace' && graph.selectedNode) {
+      event.preventDefault();
       graph.deleteNode(graph.selectedNode);
     }
   }
@@ -79,7 +165,9 @@ const ShaderEditor: React.FC<PropsType> = observer(({
     setSaving(true);
     setSaveError(null);
     try {
+      finishEdit();
       const serialized = serializeShader(graph);
+      const savedHistorySnapshot = serializeShader(graph, true);
       const snapshot = JSON.parse(serialized) as ShaderSnapshot;
       let id = graph.id;
 
@@ -102,8 +190,8 @@ const ShaderEditor: React.FC<PropsType> = observer(({
 
       shaderManager.shaders.set(id, { id, ...snapshot });
       materialManager.retryFailedShader(id);
-      savedSnapshot.current = serialized;
-      graph.changed = serializeShader(graph) !== serialized;
+      savedSnapshot.current = savedHistorySnapshot;
+      graph.changed = serializeShader(graph, true) !== savedHistorySnapshot;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not save the shader.';
       setSaveError(message);
@@ -118,7 +206,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       return;
     }
 
-    const discard = graph.changed || serializeShader(graph) !== savedSnapshot.current;
+    const discard = graph.changed || serializeShader(graph, true) !== savedSnapshot.current;
     if (!discard || window.confirm('Discard unsaved shader edits? Choose Cancel to keep editing.')) {
       onHide?.(discard);
     }
@@ -130,10 +218,36 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       className="shaderEditor"
       onContextMenu={handleContextMenu}
       tabIndex={0}
+      onPointerDownCapture={(event) => {
+        if (event.isPrimary && event.button === 0 && !isTextField(event.target)) {
+          history.begin('pointer');
+        }
+      }}
+      onFocusCapture={(event) => {
+        if (isTextField(event.target)) {
+          history.begin('field');
+        }
+      }}
+      onBlurCapture={(event) => {
+        if (isTextField(event.target)) {
+          finishEdit('field');
+        }
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing && isTextField(event.target)) {
+          history.begin('field');
+        }
+      }}
       onKeyDown={handleKeyDown}
       onClick={handleClick}
     >
       <Toolbar>
+        <button type="button" disabled={saving || !historyButtons.undo} onClick={(event) => restoreFromToolbar(event, 'undo')}>
+          Undo
+        </button>
+        <button type="button" disabled={saving || !historyButtons.redo} onClick={(event) => restoreFromToolbar(event, 'redo')}>
+          Redo
+        </button>
         <button type="button" disabled={saving} onClick={handleSave}>{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" disabled={saving} onClick={handleClose}>Close</button>
         {saveError && <span role="alert">Shader changes not saved. {saveError}</span>}
@@ -145,7 +259,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
         )}
       </Toolbar>
       <Canvas2d renderer2d={shaderGraphRenderer}/>
-      <Graph />
+      <Graph key={graphRevision} />
       <Preview graph={graph} />
       <Controls />
       <Properties graph={graph} />

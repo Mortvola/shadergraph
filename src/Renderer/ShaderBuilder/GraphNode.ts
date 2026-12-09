@@ -47,14 +47,14 @@ class GraphNode implements GraphNodeInterface {
     });
   }
 
-  createDescriptor(): GraphNodeDescriptor {
+  createDescriptor(includeConnectedDefaults = false): GraphNodeDescriptor {
     return ({
       id: this.id,
       type: this.type,
       x: this.position?.x,
       y: this.position?.y,
       portValues: this.inputPorts
-        .filter((p) => !p.edge && p.value)
+        .filter((p) => p.value && (includeConnectedDefaults || !p.edge))
         .map((p) => ({ port: p.name, value: p.value!.value })),
     })
   }

@@ -67,8 +67,8 @@ class SampleTexture extends OperationNode {
     return 'vec4f'
   }
 
-  createDescriptor(): GraphNodeDescriptor {
-    const descriptor = super.createDescriptor()
+  createDescriptor(includeConnectedDefaults = false): GraphNodeDescriptor {
+    const descriptor = super.createDescriptor(includeConnectedDefaults)
 
     descriptor.settings = this.settings;
 

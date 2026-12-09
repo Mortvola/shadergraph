@@ -77,7 +77,7 @@ class ShaderGraph {
     return this.fragment.getDisplayNode()
   }
 
-  createShaderDescriptor(): ShaderDescriptor {
+  createShaderDescriptor(includeConnectedDefaults = false): ShaderDescriptor {
     const shaderDescriptor: ShaderDescriptor = {
       properties: this.properties.map((p) => ({
         name: p.name,
@@ -85,20 +85,20 @@ class ShaderGraph {
         value: p.value.value,
       })),
 
-      graphDescriptor: this.createDescriptor(),
+      graphDescriptor: this.createDescriptor(includeConnectedDefaults),
     }
 
     return shaderDescriptor;
   }
 
-  createDescriptor(): GraphDescriptor {
+  createDescriptor(includeConnectedDefaults = false): GraphDescriptor {
     const descriptor: GraphDescriptor = {
       vertex: {
         nodes: [],
         edges: [],
       },
 
-      fragment: this.fragment.createDescriptor(),
+      fragment: this.fragment.createDescriptor(includeConnectedDefaults),
     }
 
     return descriptor;

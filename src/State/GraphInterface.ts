@@ -1,4 +1,5 @@
 import type { RenderNodeInterface } from '../Renderer/Types';
+import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type ShaderGraph from '../Renderer/ShaderBuilder/ShaderGraph';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
@@ -20,6 +21,8 @@ export interface GraphInterface {
   dragConnector: { port: PortInterface, point: [number, number] } | null;
 
   setName(name: string): void;
+
+  restoreSnapshot(name: string, descriptor: ShaderDescriptor): void;
 
   selectNode(node: GraphNodeInterface | null): void;
 

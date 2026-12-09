@@ -64,7 +64,7 @@ export interface GraphNodeInterface {
 
   settings?: unknown;
 
-  createDescriptor(): GraphNodeDescriptor
+  createDescriptor(includeConnectedDefaults?: boolean): GraphNodeDescriptor
 
   getDataType(): DataType;
 
