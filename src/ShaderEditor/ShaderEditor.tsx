@@ -205,7 +205,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       return;
     }
 
-    const discard = graph.changed || serializeShader(graph) !== savedSnapshot.current;
+    const discard = serializeShader(graph) !== savedSnapshot.current;
     if (!discard || window.confirm('Discard unsaved shader edits? Choose Cancel to keep editing.')) {
       onHide?.(discard);
     }
@@ -220,6 +220,11 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       onPointerDownCapture={(event) => {
         if (event.isPrimary && event.button === 0 && !isTextField(event.target)) {
           history.begin('pointer');
+        }
+      }}
+      onLostPointerCapture={(event) => {
+        if (event.isPrimary) {
+          finishEdit('pointer');
         }
       }}
       onFocusCapture={(event) => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import Float from '../Float';
 // import { useStores } from '../../State/store';
 
@@ -8,7 +9,7 @@ type PropsType = {
   onChange: () => void,
 }
 
-const SimpleVector: React.FC<PropsType> = ({
+const SimpleVector: React.FC<PropsType> = observer(({
   value,
   length,
   onChange,
@@ -38,6 +39,6 @@ const SimpleVector: React.FC<PropsType> = ({
       }
     </>
   )
-}
+});
 
 export default SimpleVector;

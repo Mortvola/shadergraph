@@ -56,6 +56,29 @@
   width: calc(5ch + 0.5rem);
 }
 
+.numberField {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.numberDrag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #34495e;
+  cursor: ew-resize;
+  touch-action: none;
+
+  &:hover,
+  &:active {
+    background: #cce8ff;
+  }
+}
+
 .vector {
   display: flex;
   flex-direction: row;

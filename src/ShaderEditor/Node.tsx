@@ -34,9 +34,6 @@ const Node: React.FC<PropsType> = observer(({
   scale = 1,
   origin = { x: 0, y: 0},
 }) => {
-  // const [expanded, setExpanded] = React.useState<boolean>(node.inputPorts.some((ip) => ip.edge));
-  const [expanded, setExpanded] = React.useState<boolean>(true);
-
   const handlePointerDown: React.PointerEventHandler<HTMLDivElement> = (_event) => {
     graph.selectNode(node)
   }
@@ -45,20 +42,13 @@ const Node: React.FC<PropsType> = observer(({
     graph?.changeNodePosition(node, deltaX, deltaY);
   }
 
-  const handleExpansionClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
-    setExpanded((prev) => !prev);
-    event.stopPropagation();
-  }
-
   const handlePointerDown2: React.PointerEventHandler<HTMLDivElement> = (event) => {
     event.stopPropagation();
   }
 
   const handleValueChange = () => {
     graph.changed = true;
-    if (graph.previewOutput) {
-      void graph.applyMaterial();
-    }
+    void graph.applyMaterial();
   }
 
   const [showSettings, setShowSettings] = React.useState<{ right: number, top: number } | null>(null);
@@ -106,12 +96,11 @@ const Node: React.FC<PropsType> = observer(({
       )
     }
 
-    if (isValueNode(node) && !expanded) {
+    if (isValueNode(node) && node.inputPorts.length === 0) {
       return (
         <>
           <div className={styles.value}>
             <ValueInput value={node.value} onChange={handleValueChange} />
-            <div onClick={handleExpansionClick} onPointerDown={handlePointerDown2}>V</div>
             <NodeOutputPort
               graph={graph}
               key={node.outputPort[0].name}

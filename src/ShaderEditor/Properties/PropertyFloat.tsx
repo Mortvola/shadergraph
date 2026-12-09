@@ -1,5 +1,6 @@
 import React from 'react';
-import styles from './Properties.module.scss'
+import { observer } from 'mobx-react-lite';
+import Float from '../Float';
 import type { ValueType } from '../../Renderer/ShaderBuilder/GraphDescriptor';
 
 type PropsType = {
@@ -7,38 +8,8 @@ type PropsType = {
   onChange: (value: number) => void,
 }
 
-const PropertyFloat: React.FC<PropsType> = ({
-  node,
-  onChange,
-}) => {
-  const [value, setValue] = React.useState<string>((node.value as string));
-
-  const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
-    setValue(event.target.value);
-    const v = parseFloat(event.target.value);
-
-    if (!isNaN(v)) {
-      onChange(v);
-    }
-  }
-
-  const handleClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
-    event.stopPropagation();
-  }
-
-  const handlePointerDown: React.PointerEventHandler<HTMLDivElement> = (event) => {
-    event.stopPropagation();
-  }
-
-  const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
-    event.stopPropagation();
-  }
-
-  return (
-    <div onClick={handleClick} onPointerDown={handlePointerDown} onKeyDown={handleKeyDown}>
-      <input className={styles.float} value={value} onChange={handleChange} />
-    </div>
-  )
-}
+const PropertyFloat: React.FC<PropsType> = observer(({ node, onChange }) => (
+  <Float value={Number(node.value)} onChange={onChange} compact={false} />
+));
 
 export default PropertyFloat;
