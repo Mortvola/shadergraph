@@ -26,8 +26,8 @@ type PropsType = {
 
 type ShaderSnapshot = { name: string, descriptor: ShaderDescriptor };
 
-const serializeShader = (graph: GraphInterface, includeConnectedDefaults = false) =>
-  JSON.stringify({ name: graph.name, descriptor: graph.graph.createShaderDescriptor(includeConnectedDefaults) });
+const serializeShader = (graph: GraphInterface) =>
+  JSON.stringify({ name: graph.name, descriptor: graph.graph.createShaderDescriptor(true) });
 
 const isTextField = (target: EventTarget) =>
   target instanceof HTMLElement && (
@@ -40,7 +40,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   graph,
   onHide,
 }) => {
-  const [initialSnapshot] = React.useState(() => serializeShader(graph, true));
+  const [initialSnapshot] = React.useState(() => serializeShader(graph));
   const savedSnapshot = React.useRef(graph.id === null ? null : initialSnapshot);
   const [history] = React.useState(() => new ShaderHistory(initialSnapshot));
   const restoring = React.useRef(false);
@@ -58,7 +58,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   }, [history]);
 
   React.useLayoutEffect(() => reaction(
-    () => serializeShader(graph, true),
+    () => serializeShader(graph),
     (snapshot) => {
       if (!restoring.current) {
         history.record(snapshot);
@@ -99,7 +99,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       restoring.current = true;
       try {
         graph.restoreSnapshot(name, descriptor);
-        const restored = serializeShader(graph, true);
+        const restored = serializeShader(graph);
         history.setRestoredState(restored);
         graph.changed = restored !== savedSnapshot.current;
         setGraphRevision((revision) => revision + 1);
@@ -167,7 +167,6 @@ const ShaderEditor: React.FC<PropsType> = observer(({
     try {
       finishEdit();
       const serialized = serializeShader(graph);
-      const savedHistorySnapshot = serializeShader(graph, true);
       const snapshot = JSON.parse(serialized) as ShaderSnapshot;
       let id = graph.id;
 
@@ -190,8 +189,8 @@ const ShaderEditor: React.FC<PropsType> = observer(({
 
       shaderManager.shaders.set(id, { id, ...snapshot });
       materialManager.retryFailedShader(id);
-      savedSnapshot.current = savedHistorySnapshot;
-      graph.changed = serializeShader(graph, true) !== savedHistorySnapshot;
+      savedSnapshot.current = serialized;
+      graph.changed = serializeShader(graph) !== serialized;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not save the shader.';
       setSaveError(message);
@@ -206,7 +205,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       return;
     }
 
-    const discard = graph.changed || serializeShader(graph, true) !== savedSnapshot.current;
+    const discard = graph.changed || serializeShader(graph) !== savedSnapshot.current;
     if (!discard || window.confirm('Discard unsaved shader edits? Choose Cancel to keep editing.')) {
       onHide?.(discard);
     }
