@@ -102,6 +102,8 @@ const ShaderEditor: React.FC<PropsType> = observer(({
         const restored = serializeShader(graph);
         history.setRestoredState(restored);
         graph.changed = restored !== savedSnapshot.current;
+        // The graph remounts below, including any focused node control.
+        ref.current?.focus({ preventScroll: true });
         setGraphRevision((revision) => revision + 1);
       } finally {
         restoring.current = false;
@@ -113,7 +115,6 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   const restoreFromToolbar = (event: React.MouseEvent<HTMLButtonElement>, direction: 'undo' | 'redo') => {
     event.stopPropagation();
     restore(direction);
-    ref.current?.focus();
   };
 
   React.useEffect(() => {
