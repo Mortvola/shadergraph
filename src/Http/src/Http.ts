@@ -39,6 +39,28 @@ class Http {
     return headers;
   }
 
+  private static async refreshAccessToken(refreshToken: string): Promise<boolean> {
+    const response = await fetch('/api/v1/refresh', {
+      method: 'POST',
+      headers: Http.jsonHeaders(),
+      body: JSON.stringify({ data: { refresh: refreshToken } }),
+    });
+
+    if (!response.ok) {
+      Http.setTokens(null, null);
+      return false;
+    }
+
+    const body = await response.json() as { data?: { access?: unknown; refresh?: unknown } } | null;
+    const { access, refresh } = body?.data ?? {};
+    if (typeof access !== 'string' || !access || typeof refresh !== 'string' || !refresh) {
+      throw new Error('The token refresh response was invalid.');
+    }
+
+    Http.setTokens(access, refresh);
+    return true;
+  }
+
   static async fetch<Res>(url: string, headers: Headers, options?: RequestInit): Promise<HttpResponse<Res>> {
     let res = await fetch(url, {
       ...options,
@@ -50,43 +72,11 @@ class Http {
     }
 
     if (!res.ok && res.status === 401 && Http.refreshToken && options) {
-      if (!Http.refreshing) {
-        Http.refreshing = new Promise(async (resolve) => {
-          const res2 = await fetch('/api/v1/refresh', {
-            method: 'POST',
-            headers: Http.jsonHeaders(),
-            body: JSON.stringify({
-              data: {
-                refresh: Http.refreshToken,
-              },
-            }),
-          });
+      Http.refreshing ??= Http.refreshAccessToken(Http.refreshToken).finally(() => {
+        Http.refreshing = null;
+      });
 
-          type Tokens = {
-            data: {
-              refresh: string,
-              access: string,
-            },
-          }
-
-          if (res2.ok) {
-            const body = await res2.json() as Tokens;
-
-            Http.setTokens(body.data.access, body.data.refresh);
-
-            resolve(true);
-          }
-          else {
-            Http.setTokens(null, null);
-
-            resolve(false);
-          }
-        });
-      }
-
-      // Wait for refresh request to complete.
-      const refreshed = await Http.refreshing
-      Http.refreshing = null;
+      const refreshed = await Http.refreshing;
 
       if (refreshed) {
         // If the refresh succeeded then
