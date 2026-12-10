@@ -1,7 +1,6 @@
-import { vec2 } from 'wgpu-matrix';
 import { store } from './State/store';
 import Renderer2d from './Renderer2d';
-import { type PortInterface } from './Renderer/ShaderBuilder/Types';
+import { getPreviewWidth, type OutputPortInterface, type PortInterface } from './Renderer/ShaderBuilder/Types';
 import { getPortColor } from './ShaderEditor/portColor';
 
 class ShaderGraphRenderer extends Renderer2d {
@@ -18,53 +17,82 @@ class ShaderGraphRenderer extends Renderer2d {
     ]
   }
 
-  drawFrame = () => {
-    if (this.ctx && store.graph) {
-      this.ctx.clearRect(0, 0, this.element?.width ?? 0, this.element?.height ?? 0);
+  private drawWire(
+    ctx: CanvasRenderingContext2D,
+    [startX, startY]: [number, number],
+    [endX, endY]: [number, number],
+    output: OutputPortInterface,
+  ) {
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const distance = Math.hypot(dx, dy);
+    const handle = Math.min(70, Math.max(12, distance / 3));
+    const bend = dx < 0 && Math.abs(dy) < 24 ? -24 : 0;
+    const controlX1 = startX + handle;
+    const controlY1 = startY + bend;
+    const controlX2 = endX - handle;
+    const controlY2 = endY + bend;
+    const type = output.getDataType();
+    const strandCount = Math.max(1, getPreviewWidth(type));
 
-      for (const edge of store.graph.graph.fragment.edges) {
-        const [startX, startY] = this.connectionPoint(edge.output)
-        const [endX, endY] = this.connectionPoint(edge.input)
+    ctx.beginPath();
+    ctx.strokeStyle = getPortColor(type);
 
-        const curveRadius = 20;
+    if (strandCount === 1) {
+      ctx.moveTo(startX, startY);
+      ctx.bezierCurveTo(controlX1, controlY1, controlX2, controlY2, endX, endY);
+      ctx.stroke();
+      return;
+    }
 
-        const start = vec2.create(startX, startY);
-        const end = vec2.create(endX, endY);
-        const turn1 = vec2.add(start, vec2.create(curveRadius, 0));
-        const turn2 = vec2.add(end, vec2.create(-curveRadius, 0));
+    const samples = Math.max(16, Math.min(64, Math.ceil(distance / 8)));
+    const points = Array.from({ length: samples + 1 }, (_, index) => {
+      const t = index / samples;
+      const u = 1 - t;
+      const x = u ** 3 * startX + 3 * u * u * t * controlX1 + 3 * u * t * t * controlX2 + t ** 3 * endX;
+      const y = u ** 3 * startY + 3 * u * u * t * controlY1 + 3 * u * t * t * controlY2 + t ** 3 * endY;
+      const tangentX = u * u * (controlX1 - startX) + 2 * u * t * (controlX2 - controlX1) + t * t * (endX - controlX2);
+      const tangentY = u * u * (controlY1 - startY) + 2 * u * t * (controlY2 - controlY1) + t * t * (endY - controlY2);
+      const tangentLength = Math.hypot(tangentX, tangentY) || 1;
+      // Taper the strands into the shared port or pointer position.
+      const spacing = 2.75 * Math.min(1, Math.min(t, u) * Math.max(distance, handle) / 16);
+      return {
+        x, y,
+        offsetX: -tangentY / tangentLength * spacing,
+        offsetY: tangentX / tangentLength * spacing,
+      };
+    });
 
-        const distance = vec2.distance(turn1, turn2);
-
-        const vector = vec2.normalize(vec2.subtract(turn2, turn1));
-
-        const p1 = vec2.addScaled(turn1, vector, distance / 2);
-        const p2 = vec2.addScaled(turn2, vector, -distance / 2);
-
-        this.ctx.beginPath();
-
-        this.ctx.moveTo(start[0], start[1]);
-        this.ctx.bezierCurveTo(turn1[0], turn1[1], turn1[0], turn1[1], p1[0], p1[1])
-
-        this.ctx.lineTo(p2[0], p2[1]);
-        this.ctx.bezierCurveTo(turn2[0], turn2[1], turn2[0], turn2[1], end[0], end[1])
-
-        this.ctx.strokeStyle = getPortColor(edge.output.getDataType());
-        this.ctx.stroke();
-      }
-
-      if (store.graph && store.graph.dragConnector !== null) {
-        const point1 = this.connectionPoint(store.graph.dragConnector.port)
-        const point2 = store.graph.dragConnector.point;
-
-        this.ctx.beginPath();
-        this.ctx.moveTo(point1[0], point1[1]);
-        this.ctx.lineTo(point1[0] + 10, point1[1])
-        this.ctx.lineTo(point2[0], point2[1]);
-        this.ctx.strokeStyle = getPortColor(store.graph.dragConnector.port.getDataType());
-        this.ctx.stroke();
+    for (let strand = 0; strand < strandCount; strand++) {
+      const offset = strand - (strandCount - 1) / 2;
+      ctx.moveTo(startX, startY);
+      for (const point of points) {
+        ctx.lineTo(point.x + offset * point.offsetX, point.y + offset * point.offsetY);
       }
     }
+    ctx.stroke();
   }
+
+  drawFrame = () => {
+    const ctx = this.ctx;
+    const graph = store.graph;
+    if (!ctx || !graph) {
+      return;
+    }
+
+    ctx.clearRect(0, 0, this.element?.width ?? 0, this.element?.height ?? 0);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const { output, input } of graph.graph.fragment.edges) {
+      this.drawWire(ctx, this.connectionPoint(output), this.connectionPoint(input), output);
+    }
+    const drag = graph.dragConnector;
+    if (drag) {
+      this.drawWire(ctx, this.connectionPoint(drag.port), drag.point, drag.port);
+    }
+    ctx.restore();
+  };
+
 }
 
 export default ShaderGraphRenderer;
