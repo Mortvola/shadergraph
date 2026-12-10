@@ -1,7 +1,7 @@
 import type { DataType, ValueDescriptor } from './GraphDescriptor';
 import GraphNode from './GraphNode';
 import OutputPort from './Ports/OutputPort';
-import type { ValueInterface, ValueNodeInterface } from './Types';
+import { getLength, type ValueInterface, type ValueNodeInterface } from './Types';
 
 class ValueNode extends GraphNode implements ValueNodeInterface {
   static readonly outputName = 'value';
@@ -26,6 +26,16 @@ class ValueNode extends GraphNode implements ValueNodeInterface {
 
   getDataType(): DataType {
     return this.value.dataType
+  }
+
+  getName(): string {
+    const type = this.getDataType();
+    if (type === 'float') {
+      return 'Float';
+    }
+    return type === 'vec2f' || type === 'vec3f' || type === 'vec4f'
+      ? `Vector ${getLength(type)}`
+      : super.getName();
   }
 
   getExpression(_editMode: boolean): [string, DataType] {

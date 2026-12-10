@@ -7,6 +7,7 @@ import type { GraphNodeInterface} from '../Renderer/ShaderBuilder/Types';
 import { isDisplaySettings, isPropertyNode, isValueNode } from '../Renderer/ShaderBuilder/Types';
 import Draggable from './Draggable';
 import ValueInput from './Properties/ValueInput';
+import SimpleFloat from './SimpleValues/SimpleFloat';
 import Modal from '../Widgets/Modal';
 import SampleTextureSettings from './SampleTextureSettings';
 import type SampleTexture from '../Renderer/ShaderBuilder/Nodes/SampleTexture';
@@ -96,42 +97,33 @@ const Node: React.FC<PropsType> = observer(({
       )
     }
 
-    if (isValueNode(node) && node.inputPorts.length === 0) {
-      return (
-        <>
-          <div className={styles.value}>
-            <ValueInput value={node.value} onChange={handleValueChange} />
-            <NodeOutputPort
-              graph={graph}
-              key={node.outputPort[0].name}
-              port={node.outputPort[0]}
-              hideName
-              translate={translate}
-              scale={scale}
-              origin={origin}
-            />
-          </div>
-        </>
-      )
-    }
-
     const description = getNodeDescription(node.type);
+    const title = (
+      <div className={styles.title}>
+        <div>{node.getName()}</div>
+        <div className={styles.titleActions} onPointerDown={handlePointerDown2}>
+          {description && <NodeHelp name={node.getName()} description={description} />}
+          {
+            node.settings
+              ? <div ref={buttonRef} onClick={handleSettingsClick}><SettingsIcon /></div>
+              : null
+          }
+        </div>
+      </div>
+    );
+
+    const inlineValue = isValueNode(node) && node.inputPorts.length === 0 ? node.value : null;
 
     return (
       <>
-        <div className={styles.title}>
-          <div>{node.getName()}</div>
-          <div className={styles.titleActions} onPointerDown={handlePointerDown2}>
-            {description && <NodeHelp name={node.getName()} description={description} />}
-            {
-              node.settings
-                ? <div ref={buttonRef} onClick={handleSettingsClick}><SettingsIcon /></div>
-                : null
-            }
-          </div>
-        </div>
+        {title}
         <div className={styles.body}>
           <div className={styles.inputports}>
+            {inlineValue && (
+              inlineValue.dataType === 'float'
+                ? <SimpleFloat value={inlineValue} onChange={handleValueChange} />
+                : <ValueInput value={inlineValue} onChange={handleValueChange} />
+            )}
             {
               node.inputPorts.map((p) => (
                 <NodeInputPort
@@ -152,6 +144,7 @@ const Node: React.FC<PropsType> = observer(({
                   graph={graph}
                   key={p.name}
                   port={p}
+                  hideName={inlineValue !== null}
                   translate={translate}
                   scale={scale}
                   origin={origin}
