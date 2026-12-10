@@ -6,24 +6,35 @@ import { getPreviewWidth } from '../Types';
 
 const numericTypes: DataType[] = ['float', 'vec2f', 'vec3f', 'vec4f'];
 
+type NumericOperation = string | ((operands: string[], type: DataType) => string);
+
 class DynamicNumericNode extends OperationNode {
-  constructor(type: NodeType, operation: string, descriptor?: GraphNodeDescriptor) {
+  constructor(
+    type: NodeType,
+    private readonly operation: NumericOperation,
+    descriptor?: GraphNodeDescriptor,
+    inputNames = ['A', 'B'],
+  ) {
     super(type, type, descriptor?.id);
-    this.operation = operation;
-    this.inputPorts = [new DynamicNumericInput(this, 'A'), new DynamicNumericInput(this, 'B')];
+    this.inputPorts = inputNames.map((name) => new DynamicNumericInput(this, name, () => this.getOperandType()));
     this.outputPort = [new OutputPort(this, 'float', 'result')];
   }
 
-  private readonly operation: string;
-
-  getDataType(): DataType {
+  protected getOperandType(): DataType {
     const widths = this.inputPorts.map((port) => port.edge ? getPreviewWidth(port.edge.getDataType()) : 0);
     return numericTypes[Math.max(1, ...widths) - 1];
   }
 
+  getDataType(): DataType {
+    return this.getOperandType();
+  }
+
   getExpression(editMode: boolean): [string, DataType] {
-    const [a, b] = this.inputPorts.map((port) => port.getValue(editMode)[0]);
-    return [`${this.operation}(${a}, ${b})`, this.getDataType()];
+    const operands = this.inputPorts.map((port) => port.getValue(editMode)[0]);
+    const expression = typeof this.operation === 'string'
+      ? `${this.operation}(${operands.join(', ')})`
+      : this.operation(operands, this.getOperandType());
+    return [expression, this.getDataType()];
   }
 }
 

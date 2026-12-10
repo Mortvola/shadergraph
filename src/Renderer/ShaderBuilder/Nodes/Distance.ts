@@ -1,29 +1,15 @@
 import type { DataType, GraphNodeDescriptor } from '../GraphDescriptor';
-import OperationNode from '../OperationNode';
-import InputPort from '../Ports/InputPort';
-import OutputPort from '../Ports/OutputPort';
+import DynamicNumericNode from './DynamicNumericNode';
 
-class Distance extends OperationNode {
-  constructor(nodeDescriptor?: GraphNodeDescriptor) {
-    super('Distance', 'Distance', nodeDescriptor?.id)
-
-    this.inputPorts = [
-      new InputPort(this, 'vec2f', 'A'),
-      new InputPort(this, 'vec2f', 'B'),
-    ];
-
-    this.outputPort = [new OutputPort(this, 'float', 'result')]
+class Distance extends DynamicNumericNode {
+  constructor(descriptor?: GraphNodeDescriptor) {
+    super('Distance', ([a, b], type) => (
+      type === 'float' ? `abs((${a}) - (${b}))` : `distance(${a}, ${b})`
+    ), descriptor);
   }
 
   getDataType(): DataType {
-    return 'float'
-  }
-
-  getExpression(editMode: boolean): [string, DataType] {
-    const [varA] = this.inputPorts[0].getValue(editMode);
-    const [varB] = this.inputPorts[1].getValue(editMode);
-
-    return [`distance(${varA}, ${varB})`, 'float'];
+    return 'float';
   }
 }
 

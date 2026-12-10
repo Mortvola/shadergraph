@@ -4,7 +4,7 @@ import Value from '../Value';
 import InputPort from './InputPort';
 
 class DynamicNumericInput extends InputPort {
-  constructor(node: GraphNodeInterface, name: string) {
+  constructor(node: GraphNodeInterface, name: string, private readonly resolveType: () => DataType) {
     super(node, 'vec4f', name);
   }
 
@@ -17,7 +17,7 @@ class DynamicNumericInput extends InputPort {
   }
 
   getDataType(): DataType {
-    return this.node.getDataType();
+    return this.resolveType();
   }
 
   getDefaultValue(): ValueInterface {

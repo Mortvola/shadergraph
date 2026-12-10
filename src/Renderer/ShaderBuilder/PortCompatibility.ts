@@ -1,6 +1,7 @@
 import type { DataType } from './GraphDescriptor';
 import type { InputPortInterface, OutputPortInterface } from './Types';
 import { getLength } from './Types';
+import DynamicNumericInput from './Ports/DynamicNumericInput';
 
 const shaderType = (type: DataType): DataType => {
   if (type === 'color' || type === 'rgba') {
@@ -21,53 +22,29 @@ export function acceptsConnection(output: OutputPortInterface, input: InputPortI
     }
   }
 
-  const peersAccept = (matches: (peer: DataType) => boolean) => node.inputPorts.every((port) =>
-    port === input || !port.edge || matches(shaderType(port.edge.getDataType())),
-  );
+  // Check against the node's other connected dynamic inputs.
+  // Vector widths must match, and scalars can broadcast to that width.
+  if (input instanceof DynamicNumericInput) {
+    return width > 0 && node.inputPorts.every((port) => {
+      if (port === input || !(port instanceof DynamicNumericInput) || !port.edge) {
+        return true;
+      }
+      const peer = shaderType(port.edge.getDataType());
+      return getLength(peer) > 0 && (peer === type || peer === 'float' || type === 'float');
+    });
+  }
 
   switch (node.type) {
     case 'Display':
       return input.name === 'rgb' ? width > 0 : type === 'float';
 
     case 'Preview':
-    case 'FWidth':
-    case 'Fraction':
-    case 'Inverse':
       return width > 0;
 
     case 'Split':
       return width >= 2 && node.outputPort.every((port) =>
         !port.connected() || width >= 'rgba'.indexOf(port.name) + 1,
       );
-
-    case 'Add':
-    case 'Subtract':
-    case 'Multiply':
-    case 'Divide':
-    case 'Power':
-    case 'Step':
-      return width > 0 && peersAccept((peer) => peer === type || peer === 'float' || type === 'float');
-
-    case 'Clamp':
-    case 'Distance':
-    case 'Max':
-    case 'Min':
-      return width > 0 && peersAccept((peer) => peer === type);
-
-    case 'Lerp': {
-      const [a, b, factor] = node.inputPorts;
-      if (input === factor && type === 'float') {
-        return true;
-      }
-      const operands = input === factor ? [a, b] : [input === a ? b : a, factor];
-      return width > 0 && operands.every((port) => {
-        if (!port.edge) {
-          return true;
-        }
-        const peer = shaderType(port.edge.getDataType());
-        return peer === type || (port === factor && peer === 'float');
-      });
-    }
 
     default:
       return shaderType(input.dataType) === type;

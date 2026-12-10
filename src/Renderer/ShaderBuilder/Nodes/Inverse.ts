@@ -1,27 +1,12 @@
-import type { DataType, GraphNodeDescriptor } from '../GraphDescriptor';
-import OperationNode from '../OperationNode';
-import InputPort from '../Ports/InputPort';
-import OutputPort from '../Ports/OutputPort';
+import type { GraphNodeDescriptor } from '../GraphDescriptor';
+import DynamicNumericNode from './DynamicNumericNode';
 
-class Inverse extends OperationNode {
-  constructor(nodeDescriptor?: GraphNodeDescriptor) {
-    super('Inverse', 'Inverse', nodeDescriptor?.id)
-
-    this.inputPorts = [
-      new InputPort(this, 'vec2f', 'Value'),
-    ];
-
-    this.outputPort = [new OutputPort(this, 'vec2f', 'result')]
-  }
-
-  getDataType(): DataType {
-    return this.inputPorts[0].getDataType()
-  }
-
-  getExpression(editMode: boolean): [string, DataType] {
-    const [varA, dataTypeA] = this.inputPorts[0].getValue(editMode);
-
-    return [`1 / (${varA})`, dataTypeA];
+class Inverse extends DynamicNumericNode {
+  constructor(descriptor?: GraphNodeDescriptor) {
+    super('Inverse', ([value], type) => {
+      const one = type === 'float' ? '1.0' : `${type}(1.0)`;
+      return `${one} / (${value})`;
+    }, descriptor, ['Value']);
   }
 }
 

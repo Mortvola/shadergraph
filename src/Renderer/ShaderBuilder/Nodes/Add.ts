@@ -3,7 +3,7 @@ import BinaryOp from './BinaryOp';
 
 class Add extends BinaryOp {
   constructor(nodeDescriptor?: GraphNodeDescriptor) {
-    super('Add', 'Add', '+', nodeDescriptor?.id)
+    super('Add', '+', nodeDescriptor);
   }
 }
 
