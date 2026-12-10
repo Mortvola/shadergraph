@@ -40,7 +40,8 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
       const destination = findInput(event.clientX, event.clientY);
       graph.setDragConnector({ port: active.output, point: [event.clientX, event.clientY] });
       graph.setWireDropTarget(
-        destination && destination !== input && graph.canLink(active.output, destination) ? destination : null,
+        destination && destination !== input && graph.canLink(active.output, destination, input ?? undefined)
+          ? destination : null,
       );
     }
   };

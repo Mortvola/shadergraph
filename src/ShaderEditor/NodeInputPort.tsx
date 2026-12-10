@@ -1,7 +1,7 @@
 import React from 'react';
 import styles from './Node.module.scss';
 import type { InputPortInterface} from '../Renderer/ShaderBuilder/Types';
-import { convertType, getLength } from '../Renderer/ShaderBuilder/Types';
+import { convertType, getLength, getPreviewWidth } from '../Renderer/ShaderBuilder/Types';
 import { useStores } from '../State/store';
 import { observer } from 'mobx-react-lite';
 import SimpleVector from './SimpleValues/SimpleVector';
@@ -80,6 +80,10 @@ const NodeInputPort: React.FC<PropsType> = observer(({
   }
 
   const defaultValue = port.edge ? null : simpleValue();
+  const resolvedWidth = getPreviewWidth(port.getDataType());
+  const incomingWidth = port instanceof DynamicNumericInput && port.edge
+    ? getPreviewWidth(port.edge.getDataType())
+    : resolvedWidth;
 
   return (
     <div className={styles.inputRow}>
@@ -101,6 +105,14 @@ const NodeInputPort: React.FC<PropsType> = observer(({
       >
         <PortConnector graph={graph} port={port} />
         <div>{ `${port.name} (${convertType(port.getDataType())})` }</div>
+        {incomingWidth > resolvedWidth && (
+          <span
+            className={styles.truncation}
+            title={`Vector ${incomingWidth} → Vector ${resolvedWidth}. Uses ${'XYZW'.slice(0, resolvedWidth)}.`}
+          >
+            {incomingWidth} → {resolvedWidth}
+          </span>
+        )}
       </div>
     </div>
   )

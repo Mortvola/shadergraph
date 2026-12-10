@@ -21,8 +21,12 @@ class DynamicNumericNode extends OperationNode {
   }
 
   protected getOperandType(): DataType {
-    const widths = this.inputPorts.map((port) => port.edge ? getPreviewWidth(port.edge.getDataType()) : 0);
-    return numericTypes[Math.max(1, ...widths) - 1];
+    const vectorWidths = this.inputPorts
+      .map((port) => port.edge ? getPreviewWidth(port.edge.getDataType()) : 0)
+      .filter((width) => width > 1);
+    return vectorWidths.length
+      ? numericTypes[Math.min(...vectorWidths) - 1]
+      : 'float';
   }
 
   getDataType(): DataType {

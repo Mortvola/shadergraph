@@ -22,16 +22,9 @@ export function acceptsConnection(output: OutputPortInterface, input: InputPortI
     }
   }
 
-  // Check against the node's other connected dynamic inputs.
-  // Vector widths must match, and scalars can broadcast to that width.
+  // Dynamic numeric inputs resolve to the narrowest connected vector width.
   if (input instanceof DynamicNumericInput) {
-    return width > 0 && node.inputPorts.every((port) => {
-      if (port === input || !(port instanceof DynamicNumericInput) || !port.edge) {
-        return true;
-      }
-      const peer = shaderType(port.edge.getDataType());
-      return getLength(peer) > 0 && (peer === type || peer === 'float' || type === 'float');
-    });
+    return width > 0;
   }
 
   switch (node.type) {

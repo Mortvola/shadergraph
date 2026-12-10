@@ -163,11 +163,15 @@ class Graph implements GraphInterface {
     runInAction(() => { this.wireDropTarget = input; });
   }
 
-  canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface): boolean {
-    return this.getConnectionError(outputPort, inputPort) === null;
+  canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): boolean {
+    return this.getConnectionError(outputPort, inputPort, source) === null;
   }
 
-  private getConnectionError(outputPort: OutputPortInterface, inputPort: InputPortInterface): string | null {
+  private getConnectionError(
+    outputPort: OutputPortInterface,
+    inputPort: InputPortInterface,
+    source?: InputPortInterface,
+  ): string | null {
     const visited = new Set<GraphNodeInterface>();
     const pending = [outputPort.node];
     while (pending.length) {
@@ -185,12 +189,66 @@ class Graph implements GraphInterface {
       }
     }
     if (acceptsConnection(outputPort, inputPort)) {
+      return this.getDownstreamConnectionError(outputPort, inputPort, source);
+    }
+
+    const outputLabel = `${outputPort.node.getName()} (${outputPort.getDataType()})`;
+    const destination = `${inputPort.node.getName()}.${inputPort.name}`;
+    return `Cannot connect ${outputLabel} to ${destination}.`;
+  }
+
+  private getDownstreamConnectionError(
+    output: OutputPortInterface,
+    input: InputPortInterface,
+    source?: InputPortInterface,
+  ): string | null {
+    if (source === input) {
       return null;
     }
 
-    const source = `${outputPort.node.getName()} (${outputPort.getDataType()})`;
-    const destination = `${inputPort.node.getName()}.${inputPort.name}`;
-    return `Cannot connect ${source} to ${destination}.`;
+    const previousInput = input.edge;
+    const previousSource = source?.edge ?? null;
+    const downstream = new Set<GraphEdgeInterface>();
+    const visited = new Set<GraphNodeInterface>();
+    const pending = source ? [input.node, source.node] : [input.node];
+    while (pending.length > 0) {
+      const node = pending.pop()!;
+      if (visited.has(node)) {
+        continue;
+      }
+      visited.add(node);
+      for (const port of node.outputPort) {
+        for (const edge of port.edges) {
+          if (edge !== previousInput && edge !== previousSource) {
+            downstream.add(edge);
+            pending.push(edge.input.node);
+          }
+        }
+      }
+    }
+
+    const valid = [...downstream].filter((edge) => acceptsConnection(edge.output, edge.input));
+    return runInAction(() => {
+      // Resolve types with the proposed input wires before changing the graph.
+      input.edge = new GraphEdge(output, input, false);
+      if (source) {
+        source.edge = null;
+      }
+      try {
+        const broken = valid.find((edge) => !acceptsConnection(edge.output, edge.input));
+        if (broken) {
+          const from = `${broken.output.node.getName()}.${broken.output.name}`;
+          const to = `${broken.input.node.getName()}.${broken.input.name}`;
+          return `That wire would make the connection from ${from} to ${to} incompatible.`;
+        }
+        return null;
+      } finally {
+        input.edge = previousInput;
+        if (source) {
+          source.edge = previousSource;
+        }
+      }
+    });
   }
 
   link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void {
@@ -199,7 +257,7 @@ class Graph implements GraphInterface {
         return;
       }
 
-      this.connectionError = this.getConnectionError(outputPort, inputPort);
+      this.connectionError = this.getConnectionError(outputPort, inputPort, source);
       if (this.connectionError) {
         return;
       }

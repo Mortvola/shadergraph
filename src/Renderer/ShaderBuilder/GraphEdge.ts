@@ -7,10 +7,14 @@ class GraphEdge implements GraphEdgeInterface {
 
   input: InputPortInterface;
 
-  constructor(outputPort: OutputPortInterface, inputPort: InputPortInterface) {
+  constructor(outputPort: OutputPortInterface, inputPort: InputPortInterface, attach = true) {
     this.output = outputPort;
 
     this.input = inputPort;
+
+    if (!attach) {
+      return;
+    }
 
     runInAction(() => {
       outputPort.edges.push(this);

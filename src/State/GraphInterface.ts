@@ -38,7 +38,7 @@ export interface GraphInterface {
 
   setWireDropTarget(input: InputPortInterface | null): void;
 
-  canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface): boolean;
+  canLink(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): boolean;
 
   link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void;
 

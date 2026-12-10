@@ -1,5 +1,5 @@
 import type { DataType, ValueType } from '../GraphDescriptor';
-import { getLength, type GraphNodeInterface, type ValueInterface } from '../Types';
+import { getLength, getPreviewWidth, type GraphNodeInterface, type ValueInterface } from '../Types';
 import Value from '../Value';
 import InputPort from './InputPort';
 
@@ -41,9 +41,14 @@ class DynamicNumericInput extends InputPort {
   getValue(editMode: boolean): [string, DataType] {
     const [expression, type] = super.getValue(editMode);
     const resolved = this.getDataType();
-    return type === 'float' && getLength(resolved) > 1
-      ? [`${resolved}(${expression})`, resolved]
-      : [expression, resolved];
+    const width = getLength(resolved);
+    if (type === 'float' && width > 1) {
+      return [`${resolved}(${expression})`, resolved];
+    }
+    if (getPreviewWidth(type) > width) {
+      return [`(${expression}).${'xyzw'.slice(0, width)}`, resolved];
+    }
+    return [expression, resolved];
   }
 }
 
