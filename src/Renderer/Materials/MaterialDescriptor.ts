@@ -1,5 +1,5 @@
 import type ShaderGraph from '../ShaderBuilder/ShaderGraph';
-import type { PropertyInterface, ShaderPreviewChannel, ShaderPreviewTarget } from '../ShaderBuilder/Types';
+import type { PropertyInterface, ShaderPreviewChannel, ShaderPreviewTarget, ShaderSource } from '../ShaderBuilder/Types';
 import type { ShaderDescriptor } from '../shaders/ShaderDescriptor';
 
 export type MaterialDescriptor = {
@@ -14,4 +14,6 @@ export type MaterialDescriptor = {
   root?: ShaderPreviewTarget
 
   previewChannel?: ShaderPreviewChannel
+
+  onShaderSource?: (source: ShaderSource) => void
 }

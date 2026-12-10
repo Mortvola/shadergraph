@@ -1,7 +1,7 @@
 import { makeShaderDataDefinitions, makeStructuredView } from 'webgpu-utils';
 import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
-import type { PropertyInterface, ShaderPreviewChannel, ShaderPreviewTarget } from '../ShaderBuilder/Types';
+import type { PropertyInterface, ShaderPreviewChannel, ShaderPreviewTarget, ShaderSource } from '../ShaderBuilder/Types';
 import type { PipelineInterface, PipelineManagerInterface, StageBindings } from '../Types';
 import LinePipeline from './LinePipeline';
 import Pipeline from './Pipeline';
@@ -21,7 +21,10 @@ type Pipelines = {
   pipeline: PipelineInterface,
 }
 
-type PipelineCache = Map<string, Promise<PipelineInterface>>;
+type PipelineCache = Map<string, {
+  request: Promise<PipelineInterface>;
+  capture: { source?: ShaderSource };
+}>;
 
 export class CustomShaderPipelineError extends Error {
   constructor(cause: unknown) {
@@ -93,6 +96,7 @@ class PipelineManager implements PipelineManagerInterface {
     graph: ShaderGraph,
     root?: ShaderPreviewTarget,
     channel: ShaderPreviewChannel = 'composited',
+    onSource?: (source: ShaderSource) => void,
   ): Promise<PipelineInterface> {
     const cache = graph.editMode ? this.getPreviewCache(graph) : this.runtimePipelines;
     const key = JSON.stringify({
@@ -105,7 +109,18 @@ class PipelineManager implements PipelineManagerInterface {
 
     const cached = cache.get(key);
     if (cached) {
-      return cached;
+      const source = cached.capture.source;
+      if (source) {
+        onSource?.(source);
+      }
+      try {
+        return await cached.request;
+      } finally {
+        const latest = cached.capture.source;
+        if (latest && latest !== source) {
+          onSource?.(latest);
+        }
+      }
     }
 
     if (graph.fragment.nodes.length === 0 && graph.type) {
@@ -113,13 +128,20 @@ class PipelineManager implements PipelineManagerInterface {
       if (!entry) {
         throw new Error('pipeline not found');
       }
-      cache.set(key, Promise.resolve(entry.pipeline));
+      cache.set(key, { request: Promise.resolve(entry.pipeline), capture: {} });
       return entry.pipeline;
     }
 
-    const request = this.createCustomPipeline(drawableType, vertexProperties, graph, channel, root)
+    const capture: { source?: ShaderSource } = {};
+    const captureSource = (source: ShaderSource) => {
+      capture.source = source;
+      onSource?.(source);
+    };
+    const request = this.createCustomPipeline(
+      drawableType, vertexProperties, graph, channel, root, graph.editMode || onSource ? captureSource : undefined,
+    )
       .catch((error: unknown) => { throw new CustomShaderPipelineError(error); });
-    cache.set(key, request);
+    cache.set(key, { request, capture });
     try {
       return await request;
     }
@@ -144,13 +166,14 @@ class PipelineManager implements PipelineManagerInterface {
     graph: ShaderGraph,
     channel: ShaderPreviewChannel,
     root?: ShaderPreviewTarget,
+    onSource?: (source: ShaderSource) => void,
   ): Promise<PipelineInterface> {
     let vertStageBindings: StageBindings | null = null;
     let fragStageBindings: StageBindings | null = null;
 
     let vertexBufferLayout: GPUVertexBufferLayout[] | undefined = undefined;
 
-    const shaderModule = await graph.generateShaderModule(drawableType, vertexProperties, root, channel);
+    const shaderModule = await graph.generateShaderModule(drawableType, vertexProperties, root, channel, onSource);
 
     if (drawableType === DrawableType.Mesh) {
       vertexBufferLayout = [

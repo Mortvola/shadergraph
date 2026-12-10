@@ -33,7 +33,6 @@ import UV from './Nodes/UV';
 import Vector from './Nodes/Vector';
 import VertexColor from './Nodes/VertexColor';
 import Voronoi from './Nodes/Voronoi';
-import { resetConstantNames } from './Ports/InputPort';
 import DynamicNumericInput from './Ports/DynamicNumericInput';
 import Property from './Property';
 import PropertyNode from './PropertyNode';
@@ -88,8 +87,6 @@ class StageGraph {
     const edges: GraphEdgeInterface[] = [];
 
     console.log('build graph');
-
-    resetConstantNames();
 
     // Create the nodes
     for (const nodeDescr of graphDescr.nodes) {

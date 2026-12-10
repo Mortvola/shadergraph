@@ -3,7 +3,7 @@ import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type ShaderGraph from '../Renderer/ShaderBuilder/ShaderGraph';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
-  PropertyInterface, ShaderPreviewChannel,
+  PropertyInterface, ShaderPreviewChannel, ShaderSource,
 } from '../Renderer/ShaderBuilder/Types';
 
 export interface GraphInterface {
@@ -44,6 +44,8 @@ export interface GraphInterface {
   connectionError: string | null;
 
   previewError: string | null;
+
+  previewSource: ShaderSource | null;
 
   previewCompiling: boolean;
 

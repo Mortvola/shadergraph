@@ -220,6 +220,11 @@ export type ShaderModuleSettings = {
   lit: boolean;
 };
 
+export type ShaderSource = {
+  code: string;
+  diagnostics: readonly GPUCompilationMessage[];
+};
+
 export type ShaderModule = {
   module: GPUShaderModule;
   vertProperties: PropertyInterface[];

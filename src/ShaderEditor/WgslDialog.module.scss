@@ -1,0 +1,52 @@
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.source {
+  max-height: 60vh;
+  overflow: auto;
+  background: #181d25;
+  color: #e8eef6;
+  padding: 0.75rem;
+  margin: 0;
+  user-select: text;
+
+  code {
+    display: block;
+    min-width: max-content;
+  }
+
+  code > span {
+    display: block;
+    min-height: 1.35em;
+
+    &::before {
+      content: attr(data-line);
+      display: inline-block;
+      width: 5ch;
+      margin-right: 1ch;
+      text-align: right;
+      color: #a6b4c6;
+      user-select: none;
+    }
+  }
+}
+
+.selectedLine {
+  background: #38485e;
+}
+
+.error,
+.diagnostics {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diagnostics {
+  max-height: 20vh;
+  overflow: auto;
+}

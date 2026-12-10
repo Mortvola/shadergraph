@@ -15,10 +15,6 @@ const getConstantName = (): string => {
   return name;
 }
 
-export const resetConstantNames = () => {
-  constantNameId = 0;
-}
-
 class InputPort extends Port implements InputPortInterface {
   edge: GraphEdgeInterface | null = null;
 

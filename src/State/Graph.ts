@@ -1,7 +1,7 @@
 import { makeObservable, observable, runInAction } from 'mobx';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
-  PropertyInterface, ShaderPreviewChannel,
+  PropertyInterface, ShaderPreviewChannel, ShaderSource,
 } from '../Renderer/ShaderBuilder/Types';
 import GraphEdge from '../Renderer/ShaderBuilder/GraphEdge';
 import { acceptsConnection } from '../Renderer/ShaderBuilder/PortCompatibility';
@@ -39,6 +39,8 @@ class Graph implements GraphInterface {
   connectionError: string | null = null;
 
   previewError: string | null = null;
+
+  previewSource: ShaderSource | null = null;
 
   previewCompiling = false;
 
@@ -80,6 +82,7 @@ class Graph implements GraphInterface {
       wireDropTarget: observable.ref,
       connectionError: observable,
       previewError: observable,
+      previewSource: observable.ref,
       previewCompiling: observable,
       previewChannel: observable,
       previewOutput: observable.ref,
@@ -121,6 +124,7 @@ class Graph implements GraphInterface {
       this.wireDropTarget = null;
       this.connectionError = null;
       this.previewError = null;
+      this.previewSource = null;
       this.previewCompiling = false;
       this.previewMaterialModel = null;
     });
@@ -414,9 +418,17 @@ class Graph implements GraphInterface {
     const isCurrent = () =>
       request === this.previewRequest && this.store.graph === this && modeler.model === model;
 
-    runInAction(() => { this.previewCompiling = true; });
+    runInAction(() => {
+      this.previewCompiling = true;
+      this.previewSource = null;
+      this.previewError = null;
+    });
     try {
-      const material = await this.generateMaterial();
+      const material = await this.generateMaterial((source) => {
+        if (isCurrent()) {
+          runInAction(() => { this.previewSource = source; });
+        }
+      });
       if (isCurrent()) {
         modeler.applyMaterial(material);
         runInAction(() => {
@@ -438,7 +450,7 @@ class Graph implements GraphInterface {
     }
   }
 
-  async generateMaterial(): Promise<MaterialInterface> {
+  async generateMaterial(onShaderSource?: (source: ShaderSource) => void): Promise<MaterialInterface> {
     // Find a preview node.
     const preview = this.previewOutput ?? this.graph.fragment.nodes.find((n) => n.type === 'Preview');
 
@@ -446,6 +458,7 @@ class Graph implements GraphInterface {
       graph: this.graph,
       root: preview,
       previewChannel: this.previewChannel,
+      onShaderSource,
     });
   }
 }

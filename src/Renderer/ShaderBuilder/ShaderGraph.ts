@@ -13,7 +13,7 @@ import type { DataType, GraphDescriptor } from './GraphDescriptor';
 import Property from './Property';
 import StageGraph from './StageGraph';
 import type {
-  PropertyInterface, ShaderModule, ShaderModuleSettings, ShaderPreviewChannel, ShaderPreviewTarget,
+  PropertyInterface, ShaderModule, ShaderModuleSettings, ShaderPreviewChannel, ShaderPreviewTarget, ShaderSource,
 } from './Types';
 import type Display from './Nodes/Display'
 import { BlendMode } from './Types';
@@ -246,16 +246,21 @@ class ShaderGraph {
     vertexProperties: PropertyInterface[],
     root?: ShaderPreviewTarget,
     channel: ShaderPreviewChannel = 'composited',
+    onSource?: (source: ShaderSource) => void,
   ): Promise<ShaderModule> {
     const [code, vertProperties, fragProperties, settings]
       = this.generateShaderCode(drawableType, vertexProperties, root, channel);
 
+    onSource?.({ code, diagnostics: [] });
     const shaderModule = gpu.device.createShaderModule({
       label: 'custom shader',
       code,
     });
 
     const diagnostics = await shaderModule.getCompilationInfo();
+    if (diagnostics.messages.length > 0) {
+      onSource?.({ code, diagnostics: diagnostics.messages });
+    }
     const firstError = diagnostics.messages.find((message) => message.type === 'error');
     if (firstError) {
       const message = firstError.message.trim().split('\n')[0];

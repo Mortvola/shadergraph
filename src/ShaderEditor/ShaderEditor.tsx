@@ -18,6 +18,7 @@ import type { ProjectItemRecord } from '../State/ProjectItemRecord';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import { materialManager } from '../Renderer/Materials/MaterialManager';
 import ShaderHistory, { type EditGroup } from './ShaderHistory';
+import WgslDialog from './WgslDialog';
 
 type PropsType = {
   graph: GraphInterface,
@@ -49,6 +50,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
   const saveInProgress = React.useRef(false);
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [showWgsl, setShowWgsl] = React.useState(false);
 
   const ref = React.useRef<HTMLDivElement | null>(null);
 
@@ -255,6 +257,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
         </button>
         <button type="button" disabled={saving} onClick={handleSave}>{saving ? 'Saving…' : 'Save'}</button>
         <button type="button" disabled={saving} onClick={handleClose}>Close</button>
+        <button type="button" onClick={() => setShowWgsl(true)}>View WGSL</button>
         {saveError && <span role="alert">Shader changes not saved. {saveError}</span>}
         {graph.connectionError && <span role="alert">{graph.connectionError}</span>}
         {graph.previewError && (
@@ -268,6 +271,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       <Preview graph={graph} />
       <Controls />
       <Properties graph={graph} />
+      {showWgsl && <WgslDialog graph={graph} onHide={() => setShowWgsl(false)} />}
       {
         showMenu
           ? <ContextMenu menuItems={menuItems} x={showMenu[0]} y={showMenu[1]} onClose={handleMenuClose} />

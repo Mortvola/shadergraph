@@ -131,6 +131,7 @@ class Material implements MaterialInterface {
 
     const pipeline = await pipelineManager.getPipeline(
       drawableType, vertexProperties, graph, materialDescriptor?.root, materialDescriptor?.previewChannel,
+      materialDescriptor?.onShaderSource,
     );
 
     const textureIds = Material.getTextureIds(pipeline.fragmentStageBindings, materialDescriptor?.properties);
