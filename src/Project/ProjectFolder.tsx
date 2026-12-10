@@ -6,6 +6,7 @@ import { observer } from 'mobx-react-lite';
 import styles from './Project.module.scss';
 import { isTreeNode } from '../Scene/Types/Types';
 import NewProjectItem from './NewProjectItem';
+import Modal from 'react-bootstrap/Modal';
 
 type PropsType = {
   project: ProjectInterface,
@@ -34,6 +35,7 @@ const ProjectFolder: React.FC<PropsType> = observer(({
 
   const [droppable, setDroppable] = React.useState<boolean>(false);
   const [moveError, setMoveError] = React.useState(false);
+  const [prefabError, setPrefabError] = React.useState<string | null>(null);
 
   const handleDragOver: React.DragEventHandler = (event) => {
     event.stopPropagation();
@@ -78,8 +80,12 @@ const ProjectFolder: React.FC<PropsType> = observer(({
         }
       }
       else if (event.dataTransfer.types[0] === 'application/scene-item') {
-        if (isTreeNode(store.scene?.draggingNode)) {
-          store.scene.createPrefab(store.scene.draggingNode, folder);
+        const scene = store.scene;
+        if (isTreeNode(scene?.draggingNode)) {
+          setPrefabError(null);
+          scene.createPrefab(scene.draggingNode, folder).catch((error: unknown) => {
+            setPrefabError(error instanceof Error ? error.message : 'Could not create the prefab.');
+          });
         }
       }
 
@@ -120,6 +126,12 @@ const ProjectFolder: React.FC<PropsType> = observer(({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
     >
+      <Modal show={prefabError !== null} onHide={() => setPrefabError(null)} aria-label="Prefab creation error">
+        <Modal.Header closeButton>
+          <Modal.Title>Prefab creation error</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{prefabError}</Modal.Body>
+      </Modal>
       {/*
           The value multiplied by level is the height of the item. This value and
           the corresponding value in css must be kept in sync

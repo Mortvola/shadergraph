@@ -717,11 +717,12 @@ class Scene implements SceneInterface {
   }
 
   async createPrefab(node: SceneNode, folder: FolderInterface) {
-    if (node.parent === undefined) {
-      throw new Error('no parent set')
+    const parent = node.parent;
+    if (!parent) {
+      throw new Error('Select a scene node with a parent to create a prefab.');
     }
 
-    const { descriptor: parentDescriptor, modifierNode } = node.parent.getParentDescriptor()
+    const { descriptor: parentDescriptor, modifierNode } = parent.getParentDescriptor()
 
     const payload = {
       folderId: folder.id,
@@ -733,7 +734,11 @@ class Scene implements SceneInterface {
 
     const response = await Http.post<unknown, ItemResponse>(`/api/tree-nodes/tree/${sceneId}`, payload)
 
-    if (response.ok) {
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('Could not create the prefab.'));
+    }
+
+    try {
       const body = await response.body();
 
       const projectItem = new ProjectItem<SceneNode>(
@@ -744,11 +749,18 @@ class Scene implements SceneInterface {
 
       folder.addItem(projectItem)
 
-      const parent = node.parent;
-      node.detachSelf()
+      this.processNodeResponse(body, parent);
+      const replacement = await this.createTree(body.root.id, body.root.sceneId, parent);
+      if (!replacement) {
+        throw new Error('The server response did not resolve to a replacement node.');
+      }
 
-      this.processNodeResponse(body, parent)
-      this.createTree(body.root.id, body.root.sceneId, parent)
+      node.detachSelf();
+      if (this.selectedNode === node) {
+        this.setSelected(replacement);
+      }
+    } catch (cause) {
+      throw new Error('The prefab was saved, but its replacement could not be displayed. Reopen the scene.', { cause });
     }
   }
 
