@@ -1,5 +1,5 @@
 import { makeObservable, observable } from 'mobx';
-import type { GraphEdgeInterface, GraphNodeInterface, InputPortInterface } from '../Types';
+import type { GraphEdgeInterface, GraphNodeInterface, InputPortInterface, ValueInterface } from '../Types';
 import Port from './Port';
 import Value from '../Value';
 import type { DataType } from '../GraphDescriptor';
@@ -64,7 +64,11 @@ class InputPort extends Port implements InputPortInterface {
   }
 
   getVarName(): [string, DataType] {
-    return this.edge?.getVarName() ?? ['', this.dataType];
+    return this.edge?.getVarName() ?? ['', this.getDataType()];
+  }
+
+  getDefaultValue(): ValueInterface | undefined {
+    return this.value;
   }
 
   getValue(editMode: boolean): [string, DataType] {
@@ -72,12 +76,13 @@ class InputPort extends Port implements InputPortInterface {
       return this.edge.getValue(editMode);
     }
 
-    if (this.value !== undefined) {
-      if (editMode && this.value.dataType !== 'uv') {
-        return [`fragProperties.${this.constantName}`, this.dataType];
+    const value = this.getDefaultValue();
+    if (value !== undefined) {
+      if (editMode && value.dataType !== 'uv') {
+        return [`fragProperties.${this.constantName}`, value.dataType];
       }
 
-      return this.value.getValueString();
+      return value.getValueString();
     }
 
     return ['', this.dataType];

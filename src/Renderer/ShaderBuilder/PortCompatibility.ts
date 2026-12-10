@@ -44,14 +44,14 @@ export function acceptsConnection(output: OutputPortInterface, input: InputPortI
     case 'Subtract':
     case 'Multiply':
     case 'Divide':
+    case 'Power':
+    case 'Step':
       return width > 0 && peersAccept((peer) => peer === type || peer === 'float' || type === 'float');
 
     case 'Clamp':
     case 'Distance':
     case 'Max':
     case 'Min':
-    case 'Power':
-    case 'Step':
       return width > 0 && peersAccept((peer) => peer === type);
 
     case 'Lerp': {

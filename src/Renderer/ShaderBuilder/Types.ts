@@ -24,6 +24,8 @@ export interface InputPortInterface extends PortInterface {
 
   getValue(editMode: boolean): [string, DataType];
 
+  getDefaultValue(): ValueInterface | undefined;
+
   getDataType(): DataType;
 
   connected(): boolean;

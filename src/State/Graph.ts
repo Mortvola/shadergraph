@@ -50,6 +50,8 @@ class Graph implements GraphInterface {
 
   private previewRequest = 0;
 
+  private previewUpdateQueued = false;
+
   selectedNode: GraphNodeInterface | null = null;
 
   store: StoreInterface;
@@ -90,7 +92,7 @@ class Graph implements GraphInterface {
   private observeGraph(graph: ShaderGraph) {
     const display = graph.getDisplayNode();
     if (display) {
-      display.onChange = () => { void this.applyMaterial(); };
+      display.onChange = () => this.schedulePreviewUpdate();
     }
 
     makeObservable(graph, { properties: observable });
@@ -192,7 +194,7 @@ class Graph implements GraphInterface {
   }
 
   link(outputPort: OutputPortInterface, inputPort: InputPortInterface, source?: InputPortInterface): void {
-    runInAction(() => {
+    const changed = runInAction(() => {
       if (source === inputPort) {
         return;
       }
@@ -211,15 +213,24 @@ class Graph implements GraphInterface {
 
         this.graph.fragment.edges.push(new GraphEdge(outputPort, inputPort));
         this.changed = true;
+        return true;
       }
     });
-    this.retryPreview();
+    if (changed) {
+      this.schedulePreviewUpdate();
+    }
   }
 
-  private retryPreview() {
-    if ((this.previewOutput || this.previewError) && !this.connectionError) {
-      void this.applyMaterial();
+  private schedulePreviewUpdate() {
+    if (this.previewUpdateQueued) {
+      return;
     }
+    this.previewUpdateQueued = true;
+    // Port notifications can fire before the graph's edge list is updated.
+    queueMicrotask(() => {
+      this.previewUpdateQueued = false;
+      void this.applyMaterial();
+    });
   }
 
   addNode(node: GraphNodeInterface): void {
@@ -272,7 +283,7 @@ class Graph implements GraphInterface {
       this.delEdge(edge);
       this.connectionError = null;
     });
-    this.retryPreview();
+    this.schedulePreviewUpdate();
   }
 
   deleteNode(node: GraphNodeInterface): void {
@@ -310,7 +321,7 @@ class Graph implements GraphInterface {
         this.setPreviewOutput(null);
       }
       else {
-        this.retryPreview();
+        this.schedulePreviewUpdate();
       }
     }
   }
@@ -321,7 +332,7 @@ class Graph implements GraphInterface {
         this.previewOutput = port;
         this.previewError = null;
       });
-      void this.applyMaterial();
+      this.schedulePreviewUpdate();
     }
   }
 

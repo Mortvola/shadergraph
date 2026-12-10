@@ -34,6 +34,7 @@ import Vector from './Nodes/Vector';
 import VertexColor from './Nodes/VertexColor';
 import Voronoi from './Nodes/Voronoi';
 import { resetConstantNames } from './Ports/InputPort';
+import DynamicNumericInput from './Ports/DynamicNumericInput';
 import Property from './Property';
 import PropertyNode from './PropertyNode';
 import { type ShaderModuleSettings } from './Types';
@@ -168,6 +169,10 @@ class StageGraph {
             const port = node.inputPorts.find((p) => p.name === portValue.port);
 
             if (port) {
+              if (port instanceof DynamicNumericInput) {
+                port.restoreDefault(portValue.value);
+                continue;
+              }
               switch (port.dataType) {
                 case 'float':
                 case 'vec2f':
@@ -395,13 +400,11 @@ class StageGraph {
                 queue.push(upstream);
               }
             }
-            else if (
-              editMode &&
-              input.value !== undefined &&
-              input.dataType !== 'uv' &&
-              !properties.some((p) => p.name === input.constantName)
-            ) {
-              properties.push({ name: input.constantName, value: input.value, builtin: false });
+            else if (editMode && !properties.some((p) => p.name === input.constantName)) {
+              const value = input.getDefaultValue();
+              if (value && value.dataType !== 'uv') {
+                properties.push({ name: input.constantName, value, builtin: false });
+              }
             }
           }
         }

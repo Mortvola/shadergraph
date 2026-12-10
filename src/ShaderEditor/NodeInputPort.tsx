@@ -9,6 +9,7 @@ import SimpleUV from './SimpleValues/SimpleUV';
 import SimpleFloat from './SimpleValues/SimpleFloat';
 import type { GraphInterface } from '../State/GraphInterface';
 import PortConnector from './PortConnector';
+import DynamicNumericInput from '../Renderer/ShaderBuilder/Ports/DynamicNumericInput';
 
 type PropsType = {
   graph: GraphInterface,
@@ -43,10 +44,11 @@ const NodeInputPort: React.FC<PropsType> = observer(({
 
   const handleValueChange = () => {
     graph.changed = true;
-    if (store.graph && store.previewModeler.model) {
+    const value = port.getDefaultValue();
+    if (value && store.graph && store.previewModeler.model) {
       const drawable = store.previewModeler.getDrawableNode(store.previewModeler.model);
       drawable?.material.setPropertyValues(
-        GPUShaderStage.FRAGMENT, [{ name: port.constantName, value: port.value!, builtin: false }],
+        GPUShaderStage.FRAGMENT, [{ name: port.constantName, value, builtin: false }],
       )
     }
   }
@@ -64,7 +66,7 @@ const NodeInputPort: React.FC<PropsType> = observer(({
           ? (
             <SimpleVector
               value={port.value.value as number[]}
-              length={getLength(port.value.dataType)}
+              length={getLength(port instanceof DynamicNumericInput ? port.getDataType() : port.value.dataType)}
               onChange={handleValueChange}
             />
           )

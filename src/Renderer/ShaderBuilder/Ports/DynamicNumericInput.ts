@@ -1,0 +1,50 @@
+import type { DataType, ValueType } from '../GraphDescriptor';
+import { getLength, type GraphNodeInterface, type ValueInterface } from '../Types';
+import Value from '../Value';
+import InputPort from './InputPort';
+
+class DynamicNumericInput extends InputPort {
+  constructor(node: GraphNodeInterface, name: string) {
+    super(node, 'vec4f', name);
+  }
+
+  restoreDefault(value: ValueType) {
+    if (typeof value === 'number') {
+      this.value = new Value('vec4f', [value, value, value, value]);
+    } else if (Array.isArray(value)) {
+      this.value = new Value('vec4f', [value[0] ?? 0, value[1] ?? 0, value[2] ?? 0, value[3] ?? 0]);
+    }
+  }
+
+  getDataType(): DataType {
+    return this.node.getDataType();
+  }
+
+  getDefaultValue(): ValueInterface {
+    const dataType = this.getDataType();
+    const stored = this.value!.value as number[];
+    const read = (): ValueType => {
+      switch (dataType) {
+        case 'vec2f': return [stored[0], stored[1]];
+        case 'vec3f': return [stored[0], stored[1], stored[2]];
+        case 'vec4f': return [stored[0], stored[1], stored[2], stored[3]];
+        default: return stored[0];
+      }
+    };
+    return {
+      dataType,
+      get value() { return read(); },
+      getValueString: () => new Value(dataType, read()).getValueString(),
+    };
+  }
+
+  getValue(editMode: boolean): [string, DataType] {
+    const [expression, type] = super.getValue(editMode);
+    const resolved = this.getDataType();
+    return type === 'float' && getLength(resolved) > 1
+      ? [`${resolved}(${expression})`, resolved]
+      : [expression, resolved];
+  }
+}
+
+export default DynamicNumericInput;
