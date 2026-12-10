@@ -81,9 +81,17 @@ const NodeInputPort: React.FC<PropsType> = observer(({
 
   const defaultValue = port.edge ? null : simpleValue();
   const resolvedWidth = getPreviewWidth(port.getDataType());
-  const incomingWidth = port instanceof DynamicNumericInput && port.edge
+  const incomingWidth = port.edge && (port instanceof DynamicNumericInput || port.getFixedNumericType())
     ? getPreviewWidth(port.edge.getDataType())
     : resolvedWidth;
+  const conversion = incomingWidth > 0 && incomingWidth !== resolvedWidth
+    ? `${incomingWidth} → ${resolvedWidth}`
+    : null;
+  const conversionDetail = incomingWidth > resolvedWidth
+    ? `Uses ${'XYZW'.slice(0, resolvedWidth)}.`
+    : incomingWidth === 1
+      ? 'Repeats the scalar in each component.'
+      : resolvedWidth === 4 ? 'Fills missing components with zero except W, which is one.' : 'Fills missing components with zero.';
 
   return (
     <div className={styles.inputRow}>
@@ -105,12 +113,12 @@ const NodeInputPort: React.FC<PropsType> = observer(({
       >
         <PortConnector graph={graph} port={port} />
         <div>{ `${port.name} (${convertType(port.getDataType())})` }</div>
-        {incomingWidth > resolvedWidth && (
+        {conversion && (
           <span
-            className={styles.truncation}
-            title={`Vector ${incomingWidth} → Vector ${resolvedWidth}. Uses ${'XYZW'.slice(0, resolvedWidth)}.`}
+            className={styles.portConversion}
+            title={`${conversion} components. ${conversionDetail}`}
           >
-            {incomingWidth} → {resolvedWidth}
+            {conversion}
           </span>
         )}
       </div>

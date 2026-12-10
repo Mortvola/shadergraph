@@ -26,6 +26,8 @@ export interface InputPortInterface extends PortInterface {
 
   getDefaultValue(): ValueInterface | undefined;
 
+  getFixedNumericType(): DataType | undefined;
+
   getDataType(): DataType;
 
   connected(): boolean;

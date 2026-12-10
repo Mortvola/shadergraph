@@ -3,6 +3,7 @@ import type { GraphEdgeInterface, GraphNodeInterface, InputPortInterface, ValueI
 import Port from './Port';
 import Value from '../Value';
 import type { DataType } from '../GraphDescriptor';
+import { convertNumeric, getNumericType } from '../NumericConversion';
 
 let constantNameId = 0;
 
@@ -57,14 +58,30 @@ class InputPort extends Port implements InputPortInterface {
 
   getDataType(): DataType {
     if (this.edge) {
-      return this.edge.getDataType()
+      return this.getFixedNumericType() ?? this.edge.getDataType();
     }
 
     return this.dataType
   }
 
   getVarName(): [string, DataType] {
-    return this.edge?.getVarName() ?? ['', this.getDataType()];
+    return this.edge ? this.convertConnectedValue(this.edge.getVarName()) : ['', this.getDataType()];
+  }
+
+  getFixedNumericType(): DataType | undefined {
+    switch (this.node.type) {
+      case 'Display':
+      case 'Preview':
+      case 'Split':
+        return undefined;
+      default:
+        return getNumericType(this.dataType);
+    }
+  }
+
+  private convertConnectedValue(value: [string, DataType]): [string, DataType] {
+    const target = this.getFixedNumericType();
+    return target ? convertNumeric(...value, target) : value;
   }
 
   getDefaultValue(): ValueInterface | undefined {
@@ -73,7 +90,7 @@ class InputPort extends Port implements InputPortInterface {
 
   getValue(editMode: boolean): [string, DataType] {
     if (this.edge) {
-      return this.edge.getValue(editMode);
+      return this.convertConnectedValue(this.edge.getValue(editMode));
     }
 
     const value = this.getDefaultValue();

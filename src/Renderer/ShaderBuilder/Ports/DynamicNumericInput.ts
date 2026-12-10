@@ -1,5 +1,6 @@
 import type { DataType, ValueType } from '../GraphDescriptor';
-import { getLength, getPreviewWidth, type GraphNodeInterface, type ValueInterface } from '../Types';
+import type { GraphNodeInterface, ValueInterface } from '../Types';
+import { convertNumeric } from '../NumericConversion';
 import Value from '../Value';
 import InputPort from './InputPort';
 
@@ -18,6 +19,10 @@ class DynamicNumericInput extends InputPort {
 
   getDataType(): DataType {
     return this.resolveType();
+  }
+
+  getFixedNumericType(): undefined {
+    return undefined;
   }
 
   getDefaultValue(): ValueInterface {
@@ -40,15 +45,7 @@ class DynamicNumericInput extends InputPort {
 
   getValue(editMode: boolean): [string, DataType] {
     const [expression, type] = super.getValue(editMode);
-    const resolved = this.getDataType();
-    const width = getLength(resolved);
-    if (type === 'float' && width > 1) {
-      return [`${resolved}(${expression})`, resolved];
-    }
-    if (getPreviewWidth(type) > width) {
-      return [`(${expression}).${'xyzw'.slice(0, width)}`, resolved];
-    }
-    return [expression, resolved];
+    return convertNumeric(expression, type, this.getDataType());
   }
 }
 

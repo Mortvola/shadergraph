@@ -40,6 +40,6 @@ export function acceptsConnection(output: OutputPortInterface, input: InputPortI
       );
 
     default:
-      return shaderType(input.dataType) === type;
+      return input.getFixedNumericType() ? width > 0 : shaderType(input.dataType) === type;
   }
 }
