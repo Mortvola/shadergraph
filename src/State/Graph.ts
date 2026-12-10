@@ -1,7 +1,7 @@
 import { makeObservable, observable, runInAction } from 'mobx';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
-  PortInterface, PropertyInterface, ShaderPreviewChannel,
+  PropertyInterface, ShaderPreviewChannel,
 } from '../Renderer/ShaderBuilder/Types';
 import GraphEdge from '../Renderer/ShaderBuilder/GraphEdge';
 import { acceptsConnection } from '../Renderer/ShaderBuilder/PortCompatibility';
@@ -30,7 +30,7 @@ class Graph implements GraphInterface {
 
   graph: ShaderGraph;
 
-  dragConnector: { port: PortInterface, point: [number, number] } | null = null;
+  dragConnector: { port: OutputPortInterface, point: [number, number] } | null = null;
 
   wireDropTarget: InputPortInterface | null = null;
 
@@ -133,7 +133,7 @@ class Graph implements GraphInterface {
     })
   }
 
-  setDragConnector(connector: { port: PortInterface, point: [number, number] } | null): void {
+  setDragConnector(connector: { port: OutputPortInterface, point: [number, number] } | null): void {
     this.dragConnector = connector;
   }
 

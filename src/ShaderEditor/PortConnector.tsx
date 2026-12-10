@@ -1,14 +1,16 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import styles from './PortConnector.module.scss';
 import type { InputPortInterface, OutputPortInterface } from '../Renderer/ShaderBuilder/Types';
 import type { GraphInterface } from '../State/GraphInterface';
+import { getPortColor } from './portColor';
 
 type PropsType = {
   graph: GraphInterface,
   port: InputPortInterface | OutputPortInterface,
 }
 
-const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
+const PortConnector: React.FC<PropsType> = observer(({ graph, port }) => {
   const drag = React.useRef<{ pointerId: number, output: OutputPortInterface } | null>(null);
   const input = 'edge' in port ? port : null;
 
@@ -79,9 +81,12 @@ const PortConnector: React.FC<PropsType> = ({ graph, port }) => {
       onPointerCancel={clearDrag}
       onLostPointerCapture={clearDrag}
     >
-      <div className={`${styles.connector} ${port.connected() ? styles.connected : ''}`} />
+      <div
+        className={`${styles.connector} ${port.connected() ? styles.connected : ''}`}
+        style={{ '--port-color': getPortColor(port.getDataType()) } as React.CSSProperties}
+      />
     </div>
   );
-};
+});
 
 export default PortConnector;

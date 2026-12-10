@@ -3,7 +3,6 @@ import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type ShaderGraph from '../Renderer/ShaderBuilder/ShaderGraph';
 import type {
   GraphEdgeInterface, GraphNodeInterface, InputPortInterface, OutputPortInterface,
-  PortInterface,
   PropertyInterface, ShaderPreviewChannel,
 } from '../Renderer/ShaderBuilder/Types';
 
@@ -18,7 +17,7 @@ export interface GraphInterface {
 
   selectedNode: GraphNodeInterface | null;
 
-  dragConnector: { port: PortInterface, point: [number, number] } | null;
+  dragConnector: { port: OutputPortInterface, point: [number, number] } | null;
 
   setName(name: string): void;
 
@@ -58,7 +57,7 @@ export interface GraphInterface {
 
   previewMaterialModel: RenderNodeInterface | null;
 
-  setDragConnector(connector: { port: PortInterface, point: [number, number] } | null): void;
+  setDragConnector(connector: { port: OutputPortInterface, point: [number, number] } | null): void;
 
   addProperty(property: PropertyInterface): void;
 
