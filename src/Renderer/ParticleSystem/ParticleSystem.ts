@@ -179,7 +179,12 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         )
       ) {
         await this.emit(time, emitterDuration, camera)
-        await this.burst(time, emitterDuration, camera);
+        try {
+          await this.burst(time, emitterDuration, camera);
+        } finally {
+          // Burst particles have already been spawned, even if drawable setup failed.
+          this.lastTime = time;
+        }
       }
 
       this.lastTime = time;
@@ -188,6 +193,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   private async burst(time: number, emitterDuration: number, camera: Camera) {
     const maxParticles = this.props.maxPoints.get();
+    const emissions: Promise<void>[] = [];
 
     for (const burst of this.props.emissions.bursts.get()) {
       let lastTime = this.lastTime
@@ -228,7 +234,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         while (emitTime < endEmitTime) {
           const numParticles = Math.min(burst.count.getValue(0), maxParticles - this.particles.size)
           for (let i = 0; i < numParticles; i += 1) {
-            this.emitOne(emitTime, time, emitterDuration, camera)
+            emissions.push(this.emitOne(emitTime, time, emitterDuration, camera));
           }
 
           emitTime += interval
@@ -240,6 +246,14 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
         periodStartTime += emitterDuration
         lastTime = periodStartTime
+      }
+    }
+
+    if (emissions.length > 0) {
+      const results = await Promise.allSettled(emissions);
+      const failure = results.find((result) => result.status === 'rejected');
+      if (failure) {
+        throw failure.reason;
       }
     }
   }
