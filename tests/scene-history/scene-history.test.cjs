@@ -55,11 +55,13 @@ const rendererTypes = {
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
-  '../../Renderer/ParticleSystem/ParticleSystem': { default: class {} },
+  '../../Renderer/ParticleSystem/ParticleSystem': { default: class { detachEmitter() {} } },
   'wgpu-matrix': { vec3: { copy() {} } },
   '../../Renderer/Drawables/SceneNodes/RenderNode': {
     default: class {
-      addComponent() {}
+      components = new Set();
+      addComponent(component) { this.components.add(component); }
+      removeComponent(component) { this.components.delete(component); }
       addNode() {}
       removeNode() {}
       setFromAngles() {}
@@ -145,14 +147,12 @@ class HeadlessSceneObject {
     const transform = Object.fromEntries(Object.keys(values).map((channel) => [
       channel, { get: () => values[channel], override: false },
     ]));
-    const descriptor = components.get('ParticleSystem');
-    const light = components.has('Light') ? new LightProps(components.get('Light')) : undefined;
     function makeProperty(initialValue) {
       let value = initialValue;
       return { get: () => value, replace: (next) => { value = next; } };
     }
     const rendererDefaults = { enabled: true, mode: 'Billboard', renderAlignment: 'View', materialId: undefined, meshId: undefined };
-    const particle = descriptor && {
+    const makeParticle = (descriptor) => ({
       duration: makeProperty(descriptor.duration ?? 5),
       startDelay: makeProperty(descriptor.startDelay ?? 0),
       loop: makeProperty(descriptor.loop ?? true),
@@ -171,18 +171,29 @@ class HeadlessSceneObject {
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
-    };
+    });
     let liveName = name;
     return {
       id,
       name: { get: () => liveName },
       components: {
         ...(components.has('Transform') && { Transform: transform }),
-        ...(particle && { ParticleSystem: particle }),
-        ...(light && { Light: light }),
+        ...(components.has('ParticleSystem') && { ParticleSystem: makeParticle(components.get('ParticleSystem')) }),
+        ...(components.has('Light') && { Light: new LightProps(components.get('Light')) }),
       },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
+      removeComponent(type) { delete this.components[type]; },
       updateComponent(type, descriptor, override, reset) {
+        if (reset && type === 'Light' && !this.components.Light) {
+          this.components.Light = new LightProps(descriptor);
+          return;
+        }
+        if (reset && type === 'ParticleSystem' && !this.components.ParticleSystem) {
+          this.components.ParticleSystem = makeParticle(descriptor);
+          return;
+        }
+        const light = this.components.Light;
+        const particle = this.components.ParticleSystem;
         if (type === 'name') {
           liveName = descriptor;
           return;
@@ -1479,6 +1490,103 @@ test('remaining particle controls replay in order and preserve renderer asset as
     await verify(true, 0, space, maxPoints);
     for (let i = 0; i < 4; i++) await step('redo');
     await verify(false, 12, particleTypes.SpaceType.World, 120);
+  } finally {
+    await db.end();
+  }
+});
+
+test('component presence replays with property edits and subtree history', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Component presence');
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild(undefined, 'Emitter', scene.root);
+    const objectId = node.sceneObject.id;
+    const originalColor = [1, 1, 1, 1];
+    const editedColor = [0.2, 0.4, 0.8, 1];
+    const originalLight = { color: originalColor, ...LIGHT_DEFAULT_ATTENUATION };
+    const read = async (type) => (await db.query(
+      'select id, props from components where scene_object_id = $1 and type = $2', [objectId, type],
+    )).rows[0];
+    const step = async (direction) => {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    };
+
+    await scene.setComponentPresence(node, 'Light', originalLight);
+    assert.equal(scene.undoSceneLabel, 'Undo Add Light');
+    const { id: lightId } = await read('Light');
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['color'], grouping: 'gesture', defaultValue: originalColor,
+      field: {
+        get: () => node.sceneObject.components.Light.color,
+        replace: (value) => { node.sceneObject.components.Light.color = value; },
+      },
+    }, editedColor);
+    await scene.setComponentPresence(node, 'Light', null);
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal(scene.undoSceneLabel, 'Undo Remove Light');
+    assert.equal(node.sceneObject.components.Light, undefined);
+    assert.equal(await read('Light'), undefined);
+
+    await step('undo');
+    assert.deepEqual(node.sceneObject.components.Light.color, editedColor);
+    assert.deepEqual(await read('Light'), { id: lightId, props: { ...originalLight, color: editedColor } });
+    await step('undo');
+    assert.deepEqual(node.sceneObject.components.Light.color, originalColor);
+
+    // Reject removal during replay if a concurrent edit changed the component.
+    const url = `/api/scene-objects/${objectId}/components/Light/property`;
+    await expectSuccess(request('PATCH', url, {
+      path: ['color'], previous: { value: originalColor }, value: { value: editedColor },
+    }));
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /saved component changed/i);
+    assert.equal(scene.undoSceneLabel, 'Undo Add Light');
+    assert.deepEqual((await read('Light')).props.color, editedColor);
+    await expectSuccess(request('PATCH', url, {
+      path: ['color'], previous: { value: editedColor }, value: { value: originalColor },
+    }));
+
+    await step('undo');
+    await step('undo');
+    assert.equal(scene.root.children.length, 0);
+    await step('redo');
+    await step('redo');
+    assert.equal((await read('Light')).id, lightId);
+    await step('redo');
+    await step('redo');
+    assert.equal(await read('Light'), undefined);
+
+    const live = scene.root.children[0];
+    const particles = { duration: 4, renderer: { enabled: true } };
+    await scene.setComponentPresence(live, 'ParticleSystem', particles);
+    assert.equal(live.sceneObject.components.ParticleSystem.duration.get(), 4);
+    assert.equal(live.renderNode.components.size, 1);
+    const { id: particleId } = await read('ParticleSystem');
+    await scene.setComponentPresence(live, 'ParticleSystem', null);
+    assert.equal(live.sceneObject.components.ParticleSystem, undefined);
+    assert.equal(live.renderNode.components.size, 0);
+    await step('undo');
+    assert.equal(live.renderNode.components.size, 1);
+    assert.deepEqual(await read('ParticleSystem'), { id: particleId, props: particles });
+    const reopened = await Scene.fromDescriptor(main);
+    assert.equal(reopened.root.children[0].sceneObject.components.ParticleSystem.duration.get(), 4);
+    assert.equal(reopened.root.children[0].sceneObject.components.Light, undefined);
+
+    const withLight = await scene.addChild({
+      type: 'Light', props: { toDescriptor: () => originalLight },
+    }, 'Node created with a Light', scene.root);
+    await scene.setComponentPresence(withLight, 'Light', null);
+    await step('undo');
+    await step('undo');
+    assert.equal(scene.root.children.includes(withLight), false);
   } finally {
     await db.end();
   }

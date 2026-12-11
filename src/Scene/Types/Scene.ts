@@ -100,6 +100,15 @@ type ComponentPropertyDraft = {
   restore: (saved: SavedProperty) => void;
 };
 
+type ComponentPresenceEdit = {
+  kind: 'component-presence';
+  added: boolean;
+  objectId: number;
+  componentType: ComponentType;
+  props: ComponentPropsDescriptor;
+  restoreToken?: string;
+};
+
 type ReparentEdit = {
   kind: 'reparent';
   sceneId: number;
@@ -144,7 +153,7 @@ type ConversionEdit = {
 type SubtreeResponse = NodesResponse2 & { historyToken?: string };
 type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
-type SceneEdit = TransformEdit | ComponentPropertyEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
+type SceneEdit = TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
 type RecordedSceneEdit = SceneEdit & { label: string };
 
@@ -426,6 +435,63 @@ class Scene implements SceneInterface {
         current.components.set(type, snapshot);
       }
     }
+  }
+
+  async setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null) {
+    if (this.sceneHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel || node.modifierNode
+      || componentType === ComponentType.Transform || componentType === ComponentType.Self) {
+      return;
+    }
+    const objectId = node.sceneObject.id;
+    const added = props !== null;
+    const wasSavingProperty = this.propertySavePending;
+    this.finishPropertyEdits();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      await this.saves.enqueue('component-presence', 'Could not save the component change.', async () => {
+        if (wasSavingProperty && this.saves.errors.has('component-property-edit')) {
+          throw new Error('Resolve the component property save failure first.');
+        }
+        const saved = this.objects.get(objectId)?.components.get(componentType);
+        const snapshot = props ?? saved;
+        if (!snapshot || (added && saved)) {
+          throw new Error('The component is already in the requested state.');
+        }
+        const edit: ComponentPresenceEdit = { kind: 'component-presence', added, objectId, componentType, props: snapshot };
+        await this.persistComponentPresence(edit, false);
+        this.refreshSavedObject(objectId, componentType, true);
+        const verb = added ? 'Add' : 'Remove';
+        this.recordSceneEdit(edit, verb + ' ' + propertyLabel(componentType));
+      }, false);
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
+
+  private async persistComponentPresence(edit: ComponentPresenceEdit, reverting: boolean) {
+    const { objectId, componentType, props, restoreToken } = edit;
+    const object = this.objects.get(objectId);
+    if (!object || this.saves.unsaved.has(`base:${objectId}:${componentType}`)) {
+      throw new Error('Resolve the unsaved component changes first.');
+    }
+    const adding = edit.added !== reverting;
+    const response = await Http.put<unknown, { restoreToken?: string }>(
+      `/api/scene-objects/${objectId}/components/${componentType}/presence`, {
+        previous: adding ? null : props,
+        value: adding ? props : null,
+        ...(adding && restoreToken && { restoreToken }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('The component change was rejected.'));
+    }
+    edit.restoreToken = (await response.body()).restoreToken;
+    if (adding) {
+      object.components.set(componentType, props);
+    } else {
+      object.components.delete(componentType);
+    }
+    object.descriptor = { ...object.descriptor, components: [...object.components.keys()] };
   }
 
   setComponentProperty<T extends ComponentPropertyValue>(
@@ -823,6 +889,8 @@ class Scene implements SceneInterface {
           );
         } else if (edit.kind === 'component-property') {
           await this.persistComponentProperties(edit, reverting);
+        } else if (edit.kind === 'component-presence') {
+          await this.persistComponentPresence(edit, reverting);
         } else if (edit.kind === 'rename') {
           await this.persistRename(edit, reverting);
         } else if (edit.kind === 'override') {
@@ -848,7 +916,8 @@ class Scene implements SceneInterface {
         });
         if (edit.kind === 'transform') {
           this.refreshSavedObject(edit.objectId, ComponentType.Transform);
-        } else if (edit.kind === 'component-property' || edit.kind === 'override' || edit.kind === 'apply-override' || edit.kind === 'transfer-override') {
+        } else if (edit.kind === 'component-property' || edit.kind === 'component-presence'
+          || edit.kind === 'override' || edit.kind === 'apply-override' || edit.kind === 'transfer-override') {
           this.refreshSavedObject(edit.objectId, edit.componentType, true);
         } else if (edit.kind === 'rename') {
           this.refreshSavedObject(edit.objectId, ComponentType.Self);
@@ -1146,10 +1215,16 @@ class Scene implements SceneInterface {
           const descriptor = object.components.get(componentType)
 
           if (descriptor === undefined) {
-            throw new Error('descriptor not found')
+            node.sceneObject.removeComponent(componentType);
+            node.syncRenderComponent(componentType);
+            continue;
           }
 
-          node.sceneObject.updateComponent(componentType, descriptor, false, true)
+          const hadComponent = node.sceneObject.components[componentType] !== undefined;
+          node.sceneObject.updateComponent(componentType, descriptor, false, true);
+          if (!hadComponent) {
+            node.syncRenderComponent(componentType);
+          }
         }
 
         let n: SceneNode | undefined = node.sceneRoot;

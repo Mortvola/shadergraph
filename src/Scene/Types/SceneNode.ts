@@ -5,23 +5,14 @@ import {
   type ModificationEntry,
 } from './Types';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
-import type LightProps from '../../Renderer/Properties/LightProps';
 import {
   ComponentType,
   type TransformPropsInterface,
-  type LightInterface,
-  type ParticleSystemInterface,
 } from '../../Renderer/Types';
 import ParticleSystem from '../../Renderer/ParticleSystem/ParticleSystem';
 import { vec3 } from 'wgpu-matrix';
 import Http from '../../Http/src';
 import type ModifierNode from './ModifierNode';
-
-type NodeComponent = {
-  type: ComponentType,
-  props: ParticleSystemProps | LightProps,
-  component: ParticleSystemInterface | LightInterface,
-}
 
 export type ParentDescriptor = {
   parentNodeId: number | null,
@@ -92,11 +83,12 @@ class SceneNode {
   //   this._sceneObject = object
   //   object.node = this;
 
-  //   this.getComponentProps()
   //   this.transformChanged()
   // }
 
   renderNode = new RenderNode();
+
+  private particleSystem?: ParticleSystem;
 
   scene: SceneInterface;
 
@@ -129,7 +121,7 @@ class SceneNode {
 
     this.scene = scene;
 
-    this.getComponentProps()
+    this.syncRenderComponent(ComponentType.ParticleSystem);
     this.transformChanged()
   }
 
@@ -359,69 +351,18 @@ class SceneNode {
     }
   }
 
-  private getComponentProps() {
-    // const stack: SceneObjectInterface[] = [];
-    const object: SceneObjectInterface | undefined = this._sceneObject;
-
-    // Generate array of object derivations so that we can work
-    // backwards from the base object to the most recent derivation.
-    // while (nodeObject) {
-    //   stack.push(nodeObject)
-
-    //   nodeObject = nodeObject.baseObject;
-    // }
-
-    const components: Map<string, NodeComponent> = new Map();
-
-    // while (stack.length > 0) {
-    //   const object = stack.pop();
-
-      if (object) {
-        for (const type in object.components) {
-          const comp = object.components[type]
-
-          switch (type) {
-            case ComponentType.ParticleSystem: {
-              // const props = new ParticleSystemProps(
-              //   undefined,
-              //   comp.props as ParticleSystemProps,
-              // );
-              const props = comp as ParticleSystemProps;
-
-              const ps = new ParticleSystem(props)
-
-              components.set(`${object.id}:${type}`, {
-                type,
-                props,
-                component: ps,
-              })
-
-              break;
-            }
-
-            case ComponentType.Light: {
-            //   const light = new Light(c.props as LightPropsInterface);
-
-            //   // object.renderNode.addComponent(light)
-
-            //   return {
-            //     id: c.id,
-            //     type: c.type,
-            //     props: c.props,
-            //     object: light,
-            //     node: object,
-            //   }
-            // }
-            }
-          }
-        }
-      }
-    // }
-
-    // this.components = components;
-
-    for (const [, component] of components) {
-      this.renderNode.addComponent(component.component)
+  syncRenderComponent(type: ComponentType) {
+    if (type !== ComponentType.ParticleSystem) {
+      return;
+    }
+    const props = this.sceneObject.components[type] as ParticleSystemProps | undefined;
+    if (props && !this.particleSystem) {
+      this.particleSystem = new ParticleSystem(props);
+      this.renderNode.addComponent(this.particleSystem);
+    } else if (!props && this.particleSystem) {
+      this.renderNode.removeComponent(this.particleSystem);
+      this.particleSystem.detachEmitter();
+      this.particleSystem = undefined;
     }
   }
 

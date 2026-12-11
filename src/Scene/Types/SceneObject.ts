@@ -16,7 +16,6 @@ import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemPro
 import { type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
 import LightProps from '../../Renderer/Properties/LightProps';
 import { PSString } from '../../Renderer/Properties/Property';
-import Http from '../../Http/src';
 
 export type ComponentMap = Map<string, ComponentPropsDescriptor>
 
@@ -157,7 +156,9 @@ class SceneObject implements SceneObjectInterface {
     } else {
       const component = this.components[componentType]
 
-      if (component) {
+      if (!component && reset) {
+        runInAction(() => { this.createComponent(componentType, componentDescriptor as ComponentPropsDescriptor); });
+      } else if (component) {
         switch (componentType) {
           case ComponentType.Transform: {
             const descriptor = componentDescriptor as TransformPropsDescriptor;
@@ -216,53 +217,8 @@ class SceneObject implements SceneObjectInterface {
     }
   }
 
-  async addComponent(componentType: ComponentType, component: SceneObjectComponent) {
-    const response = await Http.post(
-      `/api/scene-objects/${this.id}/components`,
-      {
-        type: componentType,
-        props: component.toDescriptor(false),
-      },
-    )
-
-    if (response.ok) {
-      runInAction(() => {
-        this.components[componentType] = component
-      })
-
-      component.onChange = this.onChange;
-
-      // if (component.component) {
-        // this.renderNode.addComponent(component.component)
-      // }
-
-      this.onChange()
-    }
-  }
-
   removeComponent(componentType: ComponentType) {
-    const c = this.components[componentType]
-
-    if (c !== undefined) {
-      // this.renderNode.removeComponent(c.component)
-      delete this.components[componentType]
-      this.onChange()
-    }
-
-    // const index = this.components.findIndex((i) => i.id === component.id)
-
-    // if (index !== -1) {
-    //   this.components = [
-    //     ...this.components.slice(0, index),
-    //     ...this.components.slice(index + 1),
-    //   ]
-
-    //   // if (component.component) {
-    //     // this.renderNode.removeComponent(component.component)
-    //   // }
-
-      // this.onChange()
-    // }
+    runInAction(() => { delete this.components[componentType]; });
   }
 
   transformChanged = () => {

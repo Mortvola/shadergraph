@@ -57,6 +57,20 @@ class SceneGraph implements SceneGraphInterface {
     }
   }
 
+  componentRemoved(component: Component) {
+    if (component.type === ComponentType.Light) {
+      this.lights.delete(component as Light)
+    }
+    else if (component.type === ComponentType.RangeCircle) {
+      this.rangeCircles.delete(component as RangeCircle)
+    }
+    else if (component.type === ComponentType.ParticleSystem) {
+      const particleSystem = component as ParticleSystem;
+      particleSystem.removeParticles()
+      this.particleSystems.delete(particleSystem)
+    }
+  }
+
   removeNode(node: RenderNodeInterface) {
     this.rootRenderNode.removeNode(node);
     this.nodeRemoved(node);
@@ -77,19 +91,7 @@ class SceneGraph implements SceneGraphInterface {
         // Look the set of components for lights and
         // remove them to the lights set.
         for (const component of Array.from(n.components)) {
-          if (component.type === ComponentType.Light) {
-            this.lights.delete(component as Light)
-          }
-          else if (component.type === ComponentType.RangeCircle) {
-            this.rangeCircles.delete(component as RangeCircle)
-          }
-          else if (component.type === ComponentType.ParticleSystem) {
-            const particleSystem = component as ParticleSystem;
-
-            particleSystem.removeParticles()
-
-            this.particleSystems.delete(component as ParticleSystem)
-          }
+          this.componentRemoved(component)
         }
       }
     }

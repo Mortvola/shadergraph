@@ -3,7 +3,6 @@ import { isGameObject2D } from '../State/types';
 import { useStores } from '../State/store';
 import styles from './Inspector.module.scss'
 import { observer } from 'mobx-react-lite';
-import type { SceneObjectComponent } from '../Renderer/Types';
 import { ComponentType } from '../Renderer/Types';
 import GameObject2D from './GameObject2d';
 import ContextMenu from '../ContextMenu/ContextMenu';
@@ -112,10 +111,6 @@ const SceneObject: React.FC<PropsType> = observer(({
     // })
   // }
 
-  const handleDelete = (componentType: ComponentType, component: SceneObjectComponent) => {
-    sceneObject.removeComponent(componentType, component);
-  }
-
   const componentTypeName = (type: ComponentType) => {
     switch (type) {
       case ComponentType.Mesh:
@@ -153,61 +148,44 @@ const SceneObject: React.FC<PropsType> = observer(({
     setShowMenu(null);
   }
 
-  const addComponent = React.useCallback((type: ComponentType) => {
-    switch (type) {
-      // case ComponentType.Decal:
-      //   sceneObject.items.push({
-      //     item: { toDescriptor: () => { return { type: ComponentType.Decal, props: {} } }},
-      //     type: ComponentType.Decal,
-      //   })
-      //   sceneObject.save()
-      //   break;
-
-      case ComponentType.Light: {
-        const props = new LightProps()
-
-        sceneObject.addComponent(ComponentType.Light, props);
-        break;
-      }
-
-      // case ComponentType.Mesh:
-      //   sceneObject.items.push(
-      //     {
-      //       item: { id: 0, materials: {}, toDescriptor: () => { return { type: ComponentType.Mesh, props: {} } } },
-      //       type: ComponentType.Mesh,
-      //     },
-      //   )
-      //   sceneObject.save()
-      //   break;
-
-      case ComponentType.ParticleSystem: {
-        const props = new ParticleSystemProps();
-        // const particleSystem = new ParticleSystemData(props);
-
-        // particleSystemManager.add(particleSystem);
-
-        sceneObject.addComponent(ComponentType.ParticleSystem, props);
-
-        break;
-      }
+  const sceneNode = sceneObject.node;
+  const canEditComponents = sceneNode && sceneObject.isTopLevel && !sceneNode.modifierNode;
+  const componentEditPending = sceneNode?.scene.sceneHistoryPending;
+  const menuItems = (): MenuItemLike[] => {
+    if (!canEditComponents || componentEditPending) {
+      return [];
     }
-  }, [sceneObject])
-
-  const menuItems = React.useCallback((): MenuItemLike[] => ([
-    { name: 'Model', action: () => { addComponent(ComponentType.Mesh)} },
-    { name: 'Particle System', action: () => { addComponent(ComponentType.ParticleSystem) } },
-    { name: 'Decal', action: () => {  addComponent(ComponentType.Decal) } },
-    { name: 'Light', action: () => { addComponent(ComponentType.Light) } },
-  ]), [addComponent]);
+    return [
+      { type: ComponentType.Light, name: 'Light', create: () => new LightProps().toDescriptor() },
+      { type: ComponentType.ParticleSystem, name: 'Particle System', create: () => new ParticleSystemProps().toDescriptor(false) },
+    ].filter(({ type }) => !sceneObject.components[type]).map(({ type, name, create }) => ({
+      name,
+      action: async () => {
+        const props = create();
+        if (props) {
+          await sceneNode.scene.setComponentPresence(sceneNode, type, props);
+        }
+      },
+    }));
+  };
 
   const renderComponent = (componentType: ComponentType) => (
     <div className={styles.item} key={componentType} >
       <div className={styles.componentTitle}>
         { componentTypeName(componentType) }
         {
-          componentType === ComponentType.Transform
-            ? null
-            : <Trash2Icon onClick={() => handleDelete(componentType, sceneObject.components[componentType])} />
+          canEditComponents && componentType !== ComponentType.Transform
+            ? (
+              <button
+                type="button"
+                aria-label={`Remove ${componentTypeName(componentType)}`}
+                disabled={componentEditPending}
+                onClick={() => void sceneNode.scene.setComponentPresence(sceneNode, componentType, null)}
+              >
+                <Trash2Icon aria-hidden="true" />
+              </button>
+            )
+            : null
         }
       </div>
       <Component
@@ -223,7 +201,18 @@ const SceneObject: React.FC<PropsType> = observer(({
       <div className={styles.title}>
         <Header header={sceneObject} sceneNode={sceneObject.node!} />
         <div>
-          <button ref={buttonRef} onClick={handleAddClick}>Add Component</button>
+          {canEditComponents && (
+            <button
+              type="button"
+              ref={buttonRef}
+              disabled={componentEditPending || (
+                !!sceneObject.components[ComponentType.Light] && !!sceneObject.components[ComponentType.ParticleSystem]
+              )}
+              onClick={handleAddClick}
+            >
+              Add Component
+            </button>
+          )}
           {
             sceneObject.isPrefabInstanceRoot() && sceneObject.node
               ? (

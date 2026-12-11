@@ -97,6 +97,8 @@ export interface SceneInterface {
 
   finishPropertyEdits(): void;
 
+  setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;
+
   setComponentProperty<T extends ComponentPropertyValue>(
     node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
   ): void;
@@ -157,9 +159,7 @@ export interface SceneObjectInterface {
     reset?: boolean,
   ): void;
 
-  addComponent(componentType: ComponentType, component: SceneObjectComponent): void;
-
-  removeComponent(componentType: ComponentType, component: SceneObjectComponent): void;
+  removeComponent(componentType: ComponentType): void;
 
   isPrefabInstanceRoot(): boolean;
 

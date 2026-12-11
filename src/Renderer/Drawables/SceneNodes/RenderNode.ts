@@ -129,8 +129,10 @@ class RenderNode implements RenderNodeInterface {
   }
 
   removeComponent(component: Component) {
-    this.components.delete(component);
-    component.renderNode = null;
+    if (this.components.delete(component)) {
+      this.sceneGraph?.componentRemoved(component);
+      component.renderNode = null;
+    }
   }
 
   modelHitTest(origin: Vec4, ray: Vec4, filter?: (node: DrawableInterface) => boolean): HitTestResult | null {

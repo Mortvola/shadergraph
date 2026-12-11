@@ -293,6 +293,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   private async emitOne(particleStartTime: number, time: number, emitterDuration: number, camera: Camera) {
     const elapsedSinceParticleStart = particleStartTime - this.startTime;
 
+    const renderNode = this.renderNode;
+    if (!renderNode) {
+      return;
+    }
+
     const durationT = (elapsedSinceParticleStart % emitterDuration) / emitterDuration;
 
     const particleLifetime = this.props.lifetime.getValue(durationT / 1000.0);
@@ -317,11 +322,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       if (this.props.space.get() === SpaceType.World) {
         // Transform the position to world psace.
-        vec4.transformMat4(particle.position, this.renderNode!.transform, particle.position)
+        vec4.transformMat4(particle.position, renderNode.transform, particle.position)
       }
 
       // Convert velocity to world space
-      vec4.transformMat4(particle.velocity, this.renderNode!.transform, particle.velocity)
+      vec4.transformMat4(particle.velocity, renderNode.transform, particle.velocity)
 
       this.particles.set(particle.id, particle)
 
@@ -404,7 +409,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       if (particle.drawable === null) {
         const drawable = await this.props.renderer.createDrawableComponent();
-        if (!drawable) {
+        if (!drawable || !particle.renderNode || !this.renderNode) {
           return;
         }
         particle.drawable = drawable;
@@ -553,6 +558,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       particle.renderNode.detachSelf();
       particle.renderNode = null;
     }
+  }
+
+  public detachEmitter(): void {
+    this.removeParticles();
+    this.rootNode.detachSelf();
   }
 
   public removeParticles(): void {
