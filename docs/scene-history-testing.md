@@ -16,4 +16,4 @@ A second test converts an ordinary subtree into a prefab after renaming a child.
 
 The ordinary particle system test interleaves grouped Duration and Start Delay edits, individual Loop toggles, a node rename, and a Material assignment. It checks replay order, restoration of the default Duration and unassigned Material, and conflict detection for a newer value of the same property.
 
-The Light test covers grouped attenuation field edits and one-step preset replay. It verifies that replay preserves a newer color and rejects the whole preset rollback when a single attenuation value conflicts.
+The Light test covers grouped attenuation field edits and one-step preset replay. It verifies that replay preserves a newer color and rejects the whole preset rollback when a single attenuation value conflicts. It also verifies that a slow color drag stays one undo step and that color and preset changes replay in order.

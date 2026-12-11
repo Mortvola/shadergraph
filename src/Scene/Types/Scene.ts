@@ -386,9 +386,7 @@ class Scene implements SceneInterface {
   setComponentProperty<T extends ComponentPropertyValue>(
     node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
   ): void {
-    if (options.field.get() !== value) {
-      this.queueComponentProperties(node, options.componentType, [{ ...options, value }], options.grouping);
-    }
+    this.queueComponentProperties(node, options.componentType, [{ ...options, value }], options.grouping);
   }
 
   setComponentProperties<T extends ComponentPropertyValue>(
@@ -398,11 +396,13 @@ class Scene implements SceneInterface {
   }
 
   private queueComponentProperties<T extends ComponentPropertyValue>(
-    node: SceneNode, componentType: ComponentType, edits: ComponentPropertyInput<T>[], grouping: 'typing' | 'discrete',
+    node: SceneNode, componentType: ComponentType, edits: ComponentPropertyInput<T>[], grouping: ComponentPropertyOptions<T>['grouping'],
   ) {
     if (this.sceneHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel || node.modifierNode
-      || !edits.length || edits.some(({ path, value }) => !path.length || (typeof value === 'number' && !Number.isFinite(value)))
-      || edits.every(({ field, value }) => field.get() === value)) {
+      || !edits.length || edits.some(({ path, value }) => !path.length
+        || (typeof value === 'number' && !Number.isFinite(value))
+        || (Array.isArray(value) && !value.every(Number.isFinite)))
+      || edits.every(({ field, value }) => comparer.structural(field.get(), value))) {
       return;
     }
 
@@ -410,7 +410,7 @@ class Scene implements SceneInterface {
     const drafts = edits.map(({ path, field, value, defaultValue }): ComponentPropertyDraft => ({
       key: JSON.stringify([objectId, componentType, path]),
       objectId, componentType, path, defaultValue,
-      value: value === undefined ? null : { value },
+      value: value === undefined ? null : { value: Array.isArray(value) ? [...value] : value },
       restore: (saved) => field.replace(saved === null ? defaultValue : saved.value as T, false),
     }));
     const [first] = drafts;
@@ -420,12 +420,14 @@ class Scene implements SceneInterface {
     for (const draft of drafts) {
       this.latestPropertyDrafts.set(draft.key, draft);
     }
-    if (grouping === 'typing') {
+    if (grouping === 'discrete') {
+      this.saveComponentPropertyDrafts(drafts);
+    } else {
       runInAction(() => { this.propertyDraft = first; });
       clearTimeout(this.propertyTimer);
-      this.propertyTimer = setTimeout(() => this.flushComponentPropertyDraft(), 250);
-    } else {
-      this.saveComponentPropertyDrafts(drafts);
+      if (grouping === 'typing') {
+        this.propertyTimer = setTimeout(() => this.flushComponentPropertyDraft(), 250);
+      }
     }
     runInAction(() => {
       for (const { field, value } of edits) {
@@ -486,7 +488,7 @@ class Scene implements SceneInterface {
     const save = this.saves.enqueue('component-property-edit', 'Could not save the component properties.', async () => {
       const changes = drafts.map(({ path, value, defaultValue }) => {
         const before = this.savedComponentProperty(objectId, componentType, path);
-        return { path, before, after: before === null && value?.value === defaultValue ? null : value };
+        return { path, before, after: before === null && comparer.structural(value?.value, defaultValue) ? null : value };
       });
       if (changes.some(({ before, after }) => !comparer.structural(before, after))) {
         const edit: ComponentPropertyEdit = { kind: 'component-property', objectId, componentType, changes };

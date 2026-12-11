@@ -1,11 +1,11 @@
 import React from 'react';
 import convert from 'color-convert';
-import ColorSlider from './ColorSlider';
+import ColorSlider, { type ColorGestureHandlers } from './ColorSlider';
 import styles from './ColorPicker.module.scss';
 import NumberInput from '../Inspector/NumberInput';
 import type ColorMutator from './ColorMutator';
 
-type PropsType = {
+type PropsType = ColorGestureHandlers & {
   colorMutator?: ColorMutator,
   onChange: () => void,
 }
@@ -13,6 +13,7 @@ type PropsType = {
 const HsvPicker: React.FC<PropsType> = ({
   colorMutator,
   onChange,
+  ...gestureHandlers
 }) => {
   const [h, setH] = React.useState(0);
   const [s, setS] = React.useState(0);
@@ -88,6 +89,7 @@ const HsvPicker: React.FC<PropsType> = ({
       <label>
         H:
         <ColorSlider
+          {...gestureHandlers}
           className={styles.hueGradient}
           min={0}
           max={360}
@@ -99,6 +101,7 @@ const HsvPicker: React.FC<PropsType> = ({
       <label>
         S:
         <ColorSlider
+          {...gestureHandlers}
           style={{ background: `linear-gradient(90deg, ${saturationRange})`}}
           onChange={handleSChange}
           value={s}
@@ -108,6 +111,7 @@ const HsvPicker: React.FC<PropsType> = ({
       <label>
         V:
         <ColorSlider
+          {...gestureHandlers}
           style={{ background: `linear-gradient(90deg, ${valueRange})`}}
           onChange={handleVChange}
           value={v}

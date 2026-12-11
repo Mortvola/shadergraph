@@ -1,9 +1,9 @@
 import React from 'react';
-import ColorSlider from './ColorSlider';
+import ColorSlider, { type ColorGestureHandlers } from './ColorSlider';
 import NumberInput from '../Inspector/NumberInput';
 import type ColorMutator from './ColorMutator';
 
-type PropsType = {
+type PropsType = ColorGestureHandlers & {
   colorMutator?: ColorMutator,
   onChange: () => void,
 }
@@ -11,6 +11,7 @@ type PropsType = {
 const RgbPicker: React.FC<PropsType> = ({
   colorMutator,
   onChange,
+  ...gestureHandlers
 }) => {
   const [red, setRed] = React.useState<number>(0);
   const [green, setGreen] = React.useState<number>(0);
@@ -91,6 +92,7 @@ const RgbPicker: React.FC<PropsType> = ({
       <label>
         R:
         <ColorSlider
+          {...gestureHandlers}
           style={{ background: `linear-gradient(90deg, ${redRange})`}}
           min={0}
           max={255}
@@ -102,6 +104,7 @@ const RgbPicker: React.FC<PropsType> = ({
       <label>
         G:
         <ColorSlider
+          {...gestureHandlers}
           style={{ background: `linear-gradient(90deg, ${greenRange})`}}
           min={0}
           max={255}
@@ -113,6 +116,7 @@ const RgbPicker: React.FC<PropsType> = ({
       <label>
         B:
         <ColorSlider
+          {...gestureHandlers}
           style={{ background: `linear-gradient(90deg, ${blueRange})`}}
           min={0}
           max={255}

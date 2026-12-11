@@ -1,7 +1,12 @@
 import React from 'react';
 import styles from './ColorPicker.module.scss';
 
-type PropsType = {
+export type ColorGestureHandlers = {
+  onGestureStart?: () => void,
+  onGestureEnd?: () => void,
+};
+
+type PropsType = ColorGestureHandlers & {
   value?: number,
   className?: string,
   style?: React.CSSProperties,
@@ -16,8 +21,11 @@ const ColorSlider: React.FC<PropsType> = ({
   min = 0,
   max = 100,
   onChange,
+  onGestureStart,
+  onGestureEnd,
 }) => {
   const ref = React.useRef<HTMLDivElement>(null);
+  const activePointer = React.useRef<number>();
   const [position, setPosition] = React.useState<number>(min);
 
   const updatePoint = (element: HTMLDivElement, event: React.PointerEvent) => {
@@ -37,28 +45,36 @@ const ColorSlider: React.FC<PropsType> = ({
   const handlePointerDown: React.PointerEventHandler<HTMLDivElement> = (event) => {
     const element = ref.current;
 
-    if (element) {
+    if (element && activePointer.current === undefined) {
       element.setPointerCapture(event.pointerId);
-
+      activePointer.current = event.pointerId;
+      onGestureStart?.();
       updatePoint(element, event);
     }
   }
 
   const handlePointerMove: React.PointerEventHandler<HTMLDivElement> = (event) => {
     const element = ref.current;
-
-    if (element && element.hasPointerCapture(event.pointerId)) {
+    if (element && activePointer.current === event.pointerId) {
       updatePoint(element, event);
+    }
+  }
+
+  const endGesture: React.PointerEventHandler<HTMLDivElement> = (event) => {
+    if (activePointer.current === event.pointerId) {
+      activePointer.current = undefined;
+      onGestureEnd?.();
     }
   }
 
   const handlePointerUp: React.PointerEventHandler<HTMLDivElement> = (event) => {
     const element = ref.current;
-
-    if (element) {
-      element.releasePointerCapture(event.pointerId);
-
+    if (element && activePointer.current === event.pointerId) {
       updatePoint(element, event);
+      endGesture(event);
+      if (element.hasPointerCapture(event.pointerId)) {
+        element.releasePointerCapture(event.pointerId);
+      }
     }
   }
 
@@ -82,6 +98,8 @@ const ColorSlider: React.FC<PropsType> = ({
       onPointerDownCapture={handlePointerDown}
       onPointerMoveCapture={handlePointerMove}
       onPointerUpCapture={handlePointerUp}
+      onPointerCancel={endGesture}
+      onLostPointerCapture={endGesture}
     >
       <div style={{ left: `${position}px` }} />
     </div>

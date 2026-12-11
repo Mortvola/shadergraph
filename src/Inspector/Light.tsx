@@ -4,7 +4,7 @@ import NumberInput from './NumberInput';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
-import { LIGHT_DEFAULT_ATTENUATION } from '../Renderer/Properties/LightProps';
+import { LIGHT_DEFAULT_ATTENUATION, LIGHT_DEFAULT_COLOR } from '../Renderer/Properties/LightProps';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
@@ -20,6 +20,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
   const { scene } = sceneNode;
   const tracked = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
   const locked = tracked && scene.sceneHistoryPending;
+  const colorDragging = React.useRef(false);
   const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
 
   const attenuationField = (property: AttenuationField) => ({
@@ -30,14 +31,37 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
       replace: (value: number) => { lightProps[property] = value; },
     },
   });
+  const beginColorGesture = () => {
+    scene.finishPropertyEdits();
+    colorDragging.current = true;
+  };
+
+  const endColorGesture = () => {
+    colorDragging.current = false;
+    scene.finishPropertyEdits();
+  };
+
   const handleColorChange = (value: number[]) => {
     if (locked) {
       return;
     }
-    runInAction(() => {
-      lightProps.color = [...value];
-      lightProps.handleChange();
-    })
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.Light,
+        path: ['color'],
+        grouping: colorDragging.current ? 'gesture' : 'typing',
+        defaultValue: [...LIGHT_DEFAULT_COLOR],
+        field: {
+          get: () => lightProps.color,
+          replace: (color: number[]) => { lightProps.color = [...color]; },
+        },
+      }, value);
+    } else {
+      runInAction(() => {
+        lightProps.color = [...value];
+        lightProps.handleChange();
+      });
+    }
   }
 
   const changeAttenuation = (property: AttenuationField, value: number) => {
@@ -97,7 +121,13 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
       <label>
         Color:
         <div>
-          <ColorPicker value={lightProps.color} onChange={handleColorChange} />
+          <ColorPicker
+            value={lightProps.color}
+            onChange={handleColorChange}
+            onGestureStart={tracked ? beginColorGesture : undefined}
+            onGestureEnd={tracked ? endColorGesture : undefined}
+            onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
+          />
         </div>
       </label>
       Attenuation:

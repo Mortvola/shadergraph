@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const { createRequire } = require('node:module');
 const { join } = require('node:path');
 const { test } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
 const vm = require('node:vm');
 const mobx = require('mobx');
 const ts = require('typescript');
@@ -554,6 +555,38 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
     assert.deepEqual(await saved(), { color: newColor, ...preset, quadratic: 0.5 });
     assert.equal(scene.canRedoScene, false);
+
+    const colorOptions = {
+      path: ['color'], componentType: 'Light', grouping: 'gesture', defaultValue: [1, 1, 1, 1],
+      field: { get: () => light.color, replace: (value) => { light.color = [...value]; } },
+    };
+    const firstColor = [0.3, 0.45, 0.6, 1];
+    const lastColor = [0.2, 0.5, 0.15, 1];
+    const nextPreset = { constant: 1, linear: 0.07, quadratic: 0.017 };
+    scene.setComponentProperty(node, colorOptions, [0.3, 0.45, 0.1, 1]);
+    // Even a pause longer than the typing debounce must stay inside the drag.
+    await delay(300);
+    assert.deepEqual((await saved()).color, newColor);
+    scene.setComponentProperty(node, colorOptions, firstColor);
+    scene.finishPropertyEdits();
+    scene.setComponentProperties(node, 'Light',
+      Object.entries(nextPreset).map(([key, value]) => ({ ...property(key), value })));
+    scene.setComponentProperty(node, colorOptions, [0.2, 0.5, 0.1, 1]);
+    scene.setComponentProperty(node, colorOptions, lastColor);
+    scene.finishPropertyEdits();
+    await scene.pendingSaves;
+    assert.deepEqual(await saved(), { color: lastColor, ...nextPreset });
+
+    await step('undo');
+    assertLive({ color: firstColor, ...nextPreset });
+    await step('undo');
+    assertLive({ color: firstColor, ...preset, quadratic: 0.5 });
+    await step('undo');
+    assertLive({ color: newColor, ...preset, quadratic: 0.5 });
+    await step('redo');
+    await step('redo');
+    await step('redo');
+    assert.deepEqual(await saved(), { color: lastColor, ...nextPreset });
   } finally {
     await db.end();
   }

@@ -220,11 +220,11 @@ export type SceneDescriptor = {
   rootNodeId: number,
 }
 
-export type ComponentPropertyValue = number | boolean | string | null | undefined;
+export type ComponentPropertyValue = number | boolean | string | number[] | null | undefined;
 
 export type ComponentPropertyOptions<T extends ComponentPropertyValue> = ComponentPropertyField<T> & {
   componentType: ComponentType;
-  grouping: 'typing' | 'discrete';
+  grouping: 'typing' | 'gesture' | 'discrete';
 };
 
 export type ComponentPropertyInput<T extends ComponentPropertyValue> = ComponentPropertyField<T> & { value: T };

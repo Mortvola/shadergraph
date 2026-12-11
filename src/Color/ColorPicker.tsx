@@ -1,15 +1,17 @@
 import React from 'react';
 import styles from './ColorPicker.module.scss'
 import ColorPickerPopup from './ColorPickerPopup';
+import type { ColorGestureHandlers } from './ColorSlider';
 import ColorMutator from './ColorMutator';
 import Color from './Color';
 import { observer } from 'mobx-react-lite';
 
-type PropsType = {
+type PropsType = ColorGestureHandlers & {
   value: number[],
   useHdr?: boolean,
   useAlpha?: boolean,
   onChange: (value: number[]) => void,
+  onHistoryStep?: (direction: 'undo' | 'redo') => void,
 }
 
 const ColorPicker: React.FC<PropsType> = observer(({
@@ -17,6 +19,9 @@ const ColorPicker: React.FC<PropsType> = observer(({
   useHdr = false,
   useAlpha = false,
   onChange,
+  onGestureStart,
+  onGestureEnd,
+  onHistoryStep,
 }) => {
   const [open, setOpen] = React.useState<DOMRect | null>();
   const ref = React.useRef<HTMLDivElement>(null);
@@ -29,6 +34,7 @@ const ColorPicker: React.FC<PropsType> = observer(({
   }, [value])
 
   const handleClose = () => {
+    onGestureEnd?.();
     setOpen(null);
   }
 
@@ -59,6 +65,9 @@ const ColorPicker: React.FC<PropsType> = observer(({
               <ColorPickerPopup
                 value={value}
                 onChange={onChange}
+                onGestureStart={onGestureStart}
+                onGestureEnd={onGestureEnd}
+                onHistoryStep={onHistoryStep}
                 onClose={handleClose}
                 parentRect={open}
                 useHdr={useHdr}
