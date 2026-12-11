@@ -220,7 +220,7 @@ export type SceneDescriptor = {
   rootNodeId: number,
 }
 
-export type ComponentPropertyValue = number | boolean | string | readonly unknown[] | null | undefined;
+export type ComponentPropertyValue = number | boolean | string | readonly unknown[] | Record<string, unknown> | null | undefined;
 
 export type ComponentPropertyOptions<T extends ComponentPropertyValue> = ComponentPropertyField<T> & {
   componentType: ComponentType;

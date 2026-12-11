@@ -85,6 +85,11 @@ export type PSValueDescriptor = {
   curveRange?: [number, number],
 }
 
+export const PARTICLE_VALUE_DEFAULTS: Record<'lifetime' | 'startVelocity', PSValueDescriptor> = {
+  lifetime: { type: PSValueType.Constant, value: [5, 5] },
+  startVelocity: {},
+};
+
 export type PSValue3DDescriptor = {
   separateAxes: boolean,
   type: PSValueType,

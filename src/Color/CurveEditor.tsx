@@ -10,6 +10,8 @@ type PropsType = {
   disabled?: boolean,
   range?: [number, number],
   onRangeChange?: (range: [number, number]) => void,
+  onRangeEditEnd?: () => void,
+  onCurveCommit?: () => void,
 }
 
 const CurveEditor: React.FC<PropsType> = observer(({
@@ -18,6 +20,8 @@ const CurveEditor: React.FC<PropsType> = observer(({
   disabled,
   range,
   onRangeChange,
+  onRangeEditEnd,
+  onCurveCommit,
 }) => {
   const [anchor, setAnchor] = React.useState<HTMLDivElement | null>(null);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -60,6 +64,9 @@ const CurveEditor: React.FC<PropsType> = observer(({
               isOverride={isOverride}
               range={range}
               onRangeChange={onRangeChange}
+              onRangeEditEnd={onRangeEditEnd}
+              onCurveCommit={onCurveCommit}
+              disabled={disabled}
               onClose={handleClose}
               anchor={anchor}
             />

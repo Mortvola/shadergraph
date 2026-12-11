@@ -11,7 +11,7 @@ import PSValue3D from '../Properties/PSValue3D';
 import Renderer from './Renderer';
 import Shape from './Shapes/Shape';
 import {
-  PARTICLE_SYSTEM_DEFAULTS, type ParticleSystemPropsDescriptor,
+  PARTICLE_SYSTEM_DEFAULTS, PARTICLE_VALUE_DEFAULTS, type ParticleSystemPropsDescriptor,
   PSValueType, RenderMode,
   SpaceType,
 } from './Types';
@@ -85,13 +85,13 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
 
     this.lifetime = new PSValue(
       descriptor?.lifetime,
-      { type: PSValueType.Constant, value: [5, 5] },
+      PARTICLE_VALUE_DEFAULTS.lifetime,
       this.handleChange,
     );
 
     this.shape = new Shape(descriptor?.shape, this.handleChange);
     this.startSpeed = new PSValue(
-      descriptor?.startVelocity, {}, this.handleChange,
+      descriptor?.startVelocity, PARTICLE_VALUE_DEFAULTS.startVelocity, this.handleChange,
     );
 
     this.startSize = new PSValue3D(

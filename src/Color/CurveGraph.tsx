@@ -10,17 +10,21 @@ import { useStores } from '../State/store';
 type PropsType = {
   value: PSCurve,
   isOverride: boolean,
+  onCommit?: () => void,
+  disabled?: boolean,
 }
 
 const CurveGraph: React.FC<PropsType> = observer(({
   value,
   isOverride,
+  onCommit,
+  disabled,
 }) => {
   const { undoQueue } = useStores();
   const graphRef = React.useRef<HTMLDivElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const renderer = React.useRef<CurveRenderer>(new CurveRenderer())
-  const [dragPoint, setDragPoint] = React.useState<{ point: PSCurvePoint, subpoint: Subpoint }>();
+  const drag = React.useRef<{ point: PSCurvePoint, subpoint: Subpoint, pointerId: number, changed: boolean }>();
 
   React.useEffect(() => {
     renderer.current.updateCurve(value.points);
@@ -29,7 +33,7 @@ const CurveGraph: React.FC<PropsType> = observer(({
   const handlePointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
     const element = canvasRef.current;
 
-    if (element) {
+    if (element && !disabled && !drag.current) {
       const canvasRect = element.getBoundingClientRect()
       const x = (event.clientX - canvasRect.left) / canvasRect.width;
       const y = 1 - (event.clientY - canvasRect.top) / canvasRect.height;
@@ -37,7 +41,7 @@ const CurveGraph: React.FC<PropsType> = observer(({
       const point = renderer.current.hitTest(x, y);
 
       if (point) {
-        setDragPoint(point)
+        drag.current = { ...point, pointerId: event.pointerId, changed: false };
         element.setPointerCapture(event.pointerId);
       }
     }
@@ -46,7 +50,8 @@ const CurveGraph: React.FC<PropsType> = observer(({
   const handlePointerMove: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
     const element = canvasRef.current;
 
-    if (element && element.hasPointerCapture(event.pointerId) && dragPoint) {
+    const dragPoint = drag.current;
+    if (element && !disabled && dragPoint?.pointerId === event.pointerId) {
       const x = event.clientX
       const y = event.clientY
 
@@ -114,29 +119,35 @@ const CurveGraph: React.FC<PropsType> = observer(({
           }
         }
 
-        value.updatePoint(index, updatedPoint, isOverride, false)
+        value.updatePoint(index, updatedPoint, isOverride, false);
+        dragPoint.changed = true;
       }
     }
   }
 
-  const handlePointerUp: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
+  const finishDrag: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
+    const dragPoint = drag.current;
+    if (dragPoint?.pointerId !== event.pointerId) {
+      return;
+    }
+    drag.current = undefined;
     const element = canvasRef.current;
-
-    if (dragPoint) {
-      const index = value.points.findIndex((p) => p.id === dragPoint.point.id);
-
-      if (index !== -1) {
-        undoQueue.queue.push(() => { value.updatePoint(index, dragPoint.point, isOverride, true)})
-      }
-    }
-
-    if (element) {
+    if (element?.hasPointerCapture(event.pointerId)) {
       element.releasePointerCapture(event.pointerId);
-      setDragPoint(undefined);
     }
-
-    value.setPoints(value.points.slice(), isOverride, true)
-  }
+    if (!dragPoint.changed) {
+      return;
+    }
+    if (onCommit) {
+      onCommit();
+    } else {
+      const index = value.points.findIndex((point) => point.id === dragPoint.point.id);
+      if (index !== -1) {
+        undoQueue.queue.push(() => { value.updatePoint(index, dragPoint.point, isOverride, true); });
+      }
+      value.setPoints(value.points.slice(), isOverride, true);
+    }
+  };
 
   return (
     <div ref={graphRef}>
@@ -145,7 +156,9 @@ const CurveGraph: React.FC<PropsType> = observer(({
         renderer2d={renderer.current}
         onPointerDownCapture={handlePointerDown}
         onPointerMoveCapture={handlePointerMove}
-        onPointerUpCapture={handlePointerUp}
+        onPointerUpCapture={finishDrag}
+        onPointerCancel={finishDrag}
+        onLostPointerCapture={finishDrag}
       />
     </div>
   )

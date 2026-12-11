@@ -99,6 +99,15 @@ class PSValue extends PropertyBase {
     }
   }
 
+  replaceDescriptor(descriptor: PSValueDescriptor, override: boolean) {
+    this.disableReaction();
+    try {
+      this.update(descriptor, override);
+    } finally {
+      this.enableReaction();
+    }
+  }
+
   applyDescriptor(descriptor: PSValueDescriptor) {
     this.valueType = { value: descriptor.type ?? PSValueType.Constant };
     this.value = { value: (descriptor.value !== undefined

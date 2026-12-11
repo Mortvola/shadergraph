@@ -8,6 +8,8 @@ type PropsType = {
   onPointerDownCapture?: (event: React.PointerEvent<HTMLCanvasElement>) => void,
   onPointerMoveCapture?: (event: React.PointerEvent<HTMLCanvasElement>) => void,
   onPointerUpCapture?: (event: React.PointerEvent<HTMLCanvasElement>) => void,
+  onPointerCancel?: React.PointerEventHandler<HTMLCanvasElement>,
+  onLostPointerCapture?: React.PointerEventHandler<HTMLCanvasElement>,
   onMouseMove?: (event: React.MouseEvent<HTMLCanvasElement>) => void,
 }
 
@@ -17,6 +19,8 @@ const Canvas2d = React.forwardRef<HTMLCanvasElement, PropsType>(({
   onPointerDownCapture,
   onPointerMoveCapture,
   onPointerUpCapture,
+  onPointerCancel,
+  onLostPointerCapture,
   onMouseMove,
 }, forwardedRef) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -87,6 +91,8 @@ const Canvas2d = React.forwardRef<HTMLCanvasElement, PropsType>(({
       onPointerDownCapture={onPointerDownCapture}
       onPointerMoveCapture={onPointerMoveCapture}
       onPointerUpCapture={onPointerUpCapture}
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onLostPointerCapture}
       onMouseMove={onMouseMove}
     />
   )

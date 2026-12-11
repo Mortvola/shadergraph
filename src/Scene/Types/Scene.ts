@@ -410,7 +410,9 @@ class Scene implements SceneInterface {
     const drafts = edits.map(({ path, field, value, defaultValue }): ComponentPropertyDraft => ({
       key: JSON.stringify([objectId, componentType, path]),
       objectId, componentType, path, defaultValue,
-      value: value === undefined ? null : { value: Array.isArray(value) ? JSON.parse(JSON.stringify(value)) : value },
+      value: value === undefined ? null : {
+        value: value !== null && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value,
+      },
       restore: (saved) => field.replace(saved === null ? defaultValue : saved.value as T, false),
     }));
     const [first] = drafts;

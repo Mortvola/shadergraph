@@ -111,6 +111,8 @@ class HeadlessSceneObject {
       startDelay: makeProperty(descriptor.startDelay ?? 0),
       loop: makeProperty(descriptor.loop ?? true),
       emissions: new Emissions(descriptor.emissions),
+      lifetime: new psValue.default(descriptor.lifetime, particleTypes.PARTICLE_VALUE_DEFAULTS.lifetime),
+      startVelocity: new psValue.default(descriptor.startVelocity, particleTypes.PARTICLE_VALUE_DEFAULTS.startVelocity),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -138,6 +140,11 @@ class HeadlessSceneObject {
           for (const [key, fallback] of Object.entries({ duration: 5, startDelay: 0, loop: true })) {
             if (reset || descriptor[key] !== undefined) {
               particle[key].replace(descriptor[key] ?? fallback);
+            }
+          }
+          for (const key of ['lifetime', 'startVelocity']) {
+            if (reset || descriptor[key]) {
+              particle[key].update(descriptor[key] ?? particleTypes.PARTICLE_VALUE_DEFAULTS[key], override);
             }
           }
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
@@ -787,6 +794,86 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
     assert.deepEqual((await saved()).bursts, newer);
     assert.equal(scene.canRedoScene, false);
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle value descriptors replay type changes, separate bounds, and committed curve drags', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Value history scene');
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => ({ loop: false }) },
+    }, 'Emitter', scene.root);
+    const { lifetime, startVelocity } = node.sceneObject.components.ParticleSystem;
+    const { Constant, Random, Curve } = particleTypes.PSValueType;
+
+    function edit(property, changes, grouping = 'discrete', previewApplied = false) {
+      const field = property === 'lifetime' ? lifetime : startVelocity;
+      const read = () => field.toDescriptor(false);
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: [property], grouping, previewApplied,
+        defaultValue: particleTypes.PARTICLE_VALUE_DEFAULTS[property],
+        field: { get: read, replace: (descriptor, override) => field.replaceDescriptor(descriptor, override) },
+      }, { ...read(), ...changes });
+    }
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.equal(props.loop, false);
+      return props;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    edit('lifetime', { type: Random });
+    edit('lifetime', { value: [1, 5] }, 'typing');
+    edit('lifetime', { value: [12, 5] }, 'typing');
+    scene.finishPropertyEdits();
+    edit('lifetime', { value: [12, 2] }, 'typing');
+    edit('lifetime', { value: [12, 24] }, 'typing');
+    await scene.pendingSaves;
+    assert.deepEqual((await saved()).lifetime.value, [12, 24]);
+    await step('undo');
+    assert.deepEqual(Array.from(lifetime.value), [12, 5]);
+    await step('undo');
+    assert.deepEqual(Array.from(lifetime.value), [5, 5]);
+    assert.equal(lifetime.valueType, Random);
+    await step('undo');
+    assert.equal(lifetime.valueType, Constant);
+    assert.equal((await saved()).lifetime, undefined);
+    await step('redo');
+    await step('redo');
+    await step('redo');
+
+    edit('startVelocity', { type: Curve });
+    await scene.pendingSaves;
+    const point = startVelocity.curve[0].points[0];
+    startVelocity.curve[0].updatePoint(0, { ...point, y: 0.5 }, false, false);
+    await delay(300);
+    assert.equal((await saved()).startVelocity.curve[0].points[0].y, 1);
+    startVelocity.curve[0].updatePoint(0, { ...point, y: 0.25 }, false, false);
+    edit('startVelocity', {}, 'discrete', true);
+    await scene.pendingSaves;
+    assert.equal((await saved()).startVelocity.curve[0].points[0].y, 0.25);
+    await step('undo');
+    assert.equal(startVelocity.curve[0].points[0].y, 1);
+    assert.equal(startVelocity.valueType, Curve);
+    assert.deepEqual(Array.from(lifetime.value), [12, 24]);
+    await step('redo');
+    assert.equal(startVelocity.curve[0].points[0].y, 0.25);
+    assert.equal((await saved()).startVelocity.curve[0].points[0].y, 0.25);
   } finally {
     await db.end();
   }

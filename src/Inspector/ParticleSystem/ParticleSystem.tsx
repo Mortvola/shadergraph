@@ -126,7 +126,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="lifetime"
         >
-          <PSValueInput value={particleSystemProps.lifetime} sceneNode={sceneNode} />
+          <PSValueInput value={particleSystemProps.lifetime} historyProperty="lifetime" sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Speed"
@@ -135,7 +135,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startVelocity"
         >
-          <PSValueInput value={particleSystemProps.startSpeed} sceneNode={sceneNode} />
+          <PSValueInput value={particleSystemProps.startSpeed} historyProperty="startVelocity" sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Size"

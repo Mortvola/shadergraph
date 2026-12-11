@@ -11,6 +11,9 @@ type PropsType = {
   isOverride: boolean,
   range?: [number, number],
   onRangeChange?: (range: [number, number]) => void,
+  onRangeEditEnd?: () => void,
+  onCurveCommit?: () => void,
+  disabled?: boolean,
   onClose: () => void,
   anchor: HTMLElement,
 }
@@ -20,6 +23,9 @@ const CurveEditorPopup: React.FC<PropsType> = observer(({
   isOverride,
   range = [0, 1],
   onRangeChange,
+  onRangeEditEnd,
+  onCurveCommit,
+  disabled,
   onClose,
   anchor,
 }) => {
@@ -100,11 +106,15 @@ const CurveEditorPopup: React.FC<PropsType> = observer(({
           onKeyDown={handleKeyDown}
         >
           <div className={styles.range}>
-          <NumberInput value={range[1]} onChange={handleMaxRangeChange} />
-          <NumberInput value={range[0]} onChange={handleMinRangeChange} />
+          <NumberInput
+              value={range[1]} onChange={handleMaxRangeChange} onEditEnd={onRangeEditEnd} readOnly={disabled}
+            />
+          <NumberInput
+              value={range[0]} onChange={handleMinRangeChange} onEditEnd={onRangeEditEnd} readOnly={disabled}
+            />
           </div>
           <div className={styles.graph}>
-            <CurveGraph value={value} isOverride={isOverride} />
+            <CurveGraph value={value} isOverride={isOverride} onCommit={onCurveCommit} disabled={disabled} />
           </div>
         </div>
       </div>,

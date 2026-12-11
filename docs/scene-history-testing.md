@@ -21,3 +21,5 @@ The Light test covers grouped attenuation field edits and one-step preset replay
 The particle renderer test covers Render Mode, Mesh, and Render Alignment as separate steps. It checks that replay preserves the Material and that switching away from Mesh mode keeps the saved mesh assignment.
 
 The Emissions test replays Enabled and grouped Rate edits along with burst additions, edits, and deletion. It checks burst order and count values on restore and verifies that replay rejects a newer saved burst list.
+
+The particle value test covers Lifetime type changes, separately grouped random bounds, and a Start Speed curve drag. It checks that intermediate curve previews stay local until the drag is committed and that replay preserves the other value field.
