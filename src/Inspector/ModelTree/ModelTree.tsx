@@ -1,13 +1,10 @@
 import { observer } from 'mobx-react-lite';
 import React from 'react';
-import { useStores } from '../../State/store';
 import type { RenderNodeInterface, DrawableComponentInterface} from '../../Renderer/Types';
 import { isRenderNode } from '../../Renderer/Drawables/SceneNodes/RenderNode';
 import { isDrawableComponent } from '../../Renderer/Drawables/SceneNodes/utils';
 import MeshNode from './MeshNode';
-import { modelManager } from '../../Renderer/Models/ModelManager';
 import type ModelProjectItem from '../../Project/Types/ModelProjectItem';
-import { ProjectItemType } from '../../Project/Types/types';
 
 type PropsType = {
   modelItem: ModelProjectItem,
@@ -16,22 +13,36 @@ type PropsType = {
 
 const ModelTree: React.FC<PropsType> = observer(({
   modelItem,
-  onChange,
 }) => {
-  const store = useStores();
-  // const { project: { selectedItem }, materials} = store;
-
-  const [model, setModel] = React.useState<RenderNodeInterface | null>(null)
+  const [load, setLoad] = React.useState<{
+    item: ModelProjectItem;
+    result: { model: RenderNodeInterface } | { error: string };
+  } | null>(null);
+  const currentLoad = load?.item === modelItem ? load.result : null;
+  const model = currentLoad && 'model' in currentLoad ? currentLoad.model : null;
 
   React.useEffect(() => {
-    (async () => {
-      const m = await modelManager.getModel(modelItem.id)
-
-      if (m) {
-        setModel(m)
+    let active = true;
+    const loadModel = async () => {
+      try {
+        const item = await modelItem.getItem();
+        if (active) {
+          if (!item) {
+            throw new Error('Could not load the selected model.');
+          }
+          setLoad({ item: modelItem, result: { model: item.model } });
+        }
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error ? error.message : 'Could not load the selected model.';
+          setLoad({ item: modelItem, result: { error: message } });
+        }
       }
-    })()
-  }, [modelItem.id, store.previewModeler])
+    };
+
+    void loadModel();
+    return () => { active = false; };
+  }, [modelItem]);
 
   const handleMaterialAssignment = (node: DrawableComponentInterface, materialId: number) => {
     const materials: Record<string, number> = { ...modelItem.materials }
@@ -80,11 +91,13 @@ const ModelTree: React.FC<PropsType> = observer(({
     return elements;
   }
 
-  const modelName = store.project.getItemByItemId(modelItem.id, ProjectItemType.Model)?.name ?? ''
+  const modelName = modelItem.name;
 
   return (
     <div>
       <div>{`Model: ${modelName}`}</div>
+      {currentLoad === null && <div role="status">Loading model…</div>}
+      {currentLoad && 'error' in currentLoad && <div role="alert">{currentLoad.error}</div>}
       {
         renderTree()
       }

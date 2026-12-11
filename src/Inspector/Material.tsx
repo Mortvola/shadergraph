@@ -5,7 +5,7 @@ import ValueInput from '../ShaderEditor/Properties/ValueInput';
 import styles from './Material.module.scss';
 import type { MaterialItemInterface } from '../State/types';
 import { materialManager } from '../Renderer/Materials/MaterialManager';
-import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
+import { runInAction } from 'mobx';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import Value from '../Renderer/ShaderBuilder/Value';
 
@@ -26,34 +26,79 @@ const Material: React.FC<PropsType> = observer(({
 
   const [shaders] = React.useState(project.getAllItemsOfType('shader'))
 
-  const [shaderDescr, setShaderDescr] = React.useState<ShaderDescriptor | null>(null)
-  const [propValues, setPropValues] = React.useState<{ name: string, value: Value }[]>([])
+  const shaderId = materialItem?.shaderId;
+  const [shaderLoad, setShaderLoad] = React.useState<{
+    item: MaterialItemInterface;
+    shaderId: number;
+    result: { fields: string[] } | { error: string };
+  } | null>(null);
+  const currentLoad = shaderLoad?.item === materialItem && shaderLoad.shaderId === shaderId
+    ? shaderLoad.result
+    : null;
 
   React.useEffect(() => {
-    (async () => {
-      if (materialItem?.shaderId) {
-        const shaderRecord = await shaderManager.getShader(materialItem.shaderId)
+    if (!materialItem || shaderId === undefined || shaderId < 0) {
+      return;
+    }
 
-        setShaderDescr(shaderRecord?.descriptor ?? null)
+    let active = true;
+    const isCurrent = () => active && materialItem.shaderId === shaderId;
+    const loadShader = async () => {
+      try {
+        const shader = await shaderManager.getShader(shaderId);
+        if (!isCurrent()) {
+          return;
+        }
+        if (!shader) {
+          throw new Error('Could not load the material shader.');
+        }
 
-        const values = (shaderRecord?.descriptor.properties?.map((p) => ({
-          name: p.name,
-          value: new Value(p.dataType, p.value),
-        })) ?? [])
-
-        setPropValues(values);
+        const fields = (shader.descriptor.properties ?? []).filter((property) => property.dataType !== 'sampler');
+        const missing = fields.filter((field) => !materialItem.properties.some((property) => property.name === field.name));
+        if (missing.length > 0) {
+          runInAction(() => {
+            materialItem.properties = [
+              ...materialItem.properties,
+              ...missing.map(({ name, dataType, value }) => ({
+                name, value: new Value(dataType, value), builtin: false,
+              })),
+            ];
+          });
+        }
+        setShaderLoad({ item: materialItem, shaderId, result: { fields: fields.map((field) => field.name) } });
+      } catch (error) {
+        if (isCurrent()) {
+          const message = error instanceof Error ? error.message : 'Could not load the material shader.';
+          setShaderLoad({ item: materialItem, shaderId, result: { error: message } });
+        }
       }
-    })()
-  }, [materialItem?.shaderId])
+    };
 
-  const [shaderError, setShaderError] = React.useState<{ id: number, message: string } | null>(null);
+    void loadShader();
+    return () => { active = false; };
+  }, [materialItem, shaderId]);
+
+  const [shaderChoice, setShaderChoice] = React.useState<{
+    item: MaterialItemInterface;
+    id: number;
+    error?: string;
+  } | null>(null);
+  const currentChoice = shaderChoice?.item === materialItem ? shaderChoice : null;
+  const choosingShader = currentChoice !== null && !currentChoice.error && currentChoice.id !== shaderId;
   const handleShaderChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
     if (materialItem) {
-      setShaderError(null);
-      materialItem.setShaderId(parseInt(event.target.value, 10)).catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : 'Could not select the shader.';
-        setShaderError({ id: materialItem.id, message });
-      });
+      const choice = { item: materialItem, id: Number(event.target.value) };
+      if (!Number.isInteger(choice.id)) {
+        return;
+      }
+      setShaderChoice(choice);
+      materialItem.setShaderId(choice.id).then(
+        () => setShaderChoice((current) => current === choice ? null : current),
+        (error: unknown) => {
+          const message = error instanceof Error ? error.message : 'Could not select the shader.';
+          setShaderChoice((current) => current === choice ? { ...choice, error: message } : current);
+        },
+      );
     }
   }
   const saveError = materialItem ? materialManager.getSaveError(materialItem.id) : undefined;
@@ -61,10 +106,10 @@ const Material: React.FC<PropsType> = observer(({
   return (
     <>
       {saveError && <div role="alert">{saveError}</div>}
-      {shaderError && shaderError.id === materialItem?.id && <div role="alert">{shaderError.message}</div>}
+      {currentChoice?.error && <div role="alert">{currentChoice.error}</div>}
       <label>
         Shader:
-        <select value={materialItem?.shaderId} onChange={handleShaderChange}>
+        <select value={choosingShader ? currentChoice.id : shaderId} onChange={handleShaderChange}>
           <option value={-1}>Decal</option>
           {
             shaders.map((s) => (
@@ -75,37 +120,19 @@ const Material: React.FC<PropsType> = observer(({
           <option>test2</option>
         </select>
       </label>
-      {
-        shaderDescr?.properties
-          ? (
-            propValues.filter((p) => p.value.dataType !== 'sampler')
-            .map((p, index) => {
-              let materialProp = materialItem?.properties.find((mp) => mp.name === p.name)
-
-              if (!materialProp) {
-                materialProp = {
-                  name: p.name,
-                  value: p.value.copy(),
-                  builtin: false,
-                }
-
-                materialItem?.properties.push(materialProp)
-              }
-
-              return (
-                <div key={p.name} className={styles.property} >
-                  <div>{`${p.name}:`}</div>
-                  <ValueInput
-                    key={`${materialItem?.id}:${index}`}
-                    value={materialProp.value}
-                    onChange={handleValueChange}
-                  />
-                </div>
-              )
-            })
-          )
-          : null
-      }
+      {(choosingShader || (shaderId !== undefined && shaderId >= 0 && currentLoad === null)) && (
+        <div role="status">Loading shader properties…</div>
+      )}
+      {!choosingShader && currentLoad && 'error' in currentLoad && <div role="alert">{currentLoad.error}</div>}
+      {!choosingShader && materialItem && currentLoad && 'fields' in currentLoad && currentLoad.fields.map((name) => {
+        const property = materialItem.properties.find((entry) => entry.name === name);
+        return property && (
+          <div key={`${materialItem.id}:${shaderId}:${name}`} className={styles.property}>
+            <div>{name}</div>
+            <ValueInput value={property.value} onChange={handleValueChange} />
+          </div>
+        );
+      })}
     </>
   )
 })
