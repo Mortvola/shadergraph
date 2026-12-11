@@ -86,16 +86,18 @@ export interface SceneInterface {
   readonly saveErrors: ReadonlyMap<string, string>;
   readonly pendingSaves: Promise<void>;
   readonly hasUnsavedEdits: boolean;
-  readonly transformHistoryPending: boolean;
+  readonly sceneHistoryPending: boolean;
   readonly transformSavePending: boolean;
-  readonly canUndoTransform: boolean;
-  readonly canRedoTransform: boolean;
+  readonly canUndoScene: boolean;
+  readonly canRedoScene: boolean;
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void;
 
   finishTransformEdit(): void;
 
-  stepTransformHistory(direction: 'undo' | 'redo'): Promise<void>;
+  stepSceneHistory(direction: 'undo' | 'redo'): Promise<void>;
+
+  moveNode(node: SceneNode, newParent: SceneNode): Promise<void>;
 
   treeError: string | null;
 

@@ -40,12 +40,23 @@ type OverrideResult = {
 }
 
 type TransformEdit = {
+  kind: 'transform';
   objectId: number;
   channel: TransformChannel;
   axis: 0 | 1 | 2;
   before: number;
   after: number;
 };
+
+type ReparentEdit = {
+  kind: 'reparent';
+  sceneId: number;
+  nodeId: number;
+  beforeParentId: number;
+  afterParentId: number;
+};
+
+type SceneEdit = TransformEdit | ReparentEdit;
 
 type TransformGroup = {
   node: SceneNode;
@@ -89,13 +100,13 @@ class Scene implements SceneInterface {
   private readonly saves = new SaveQueue<string>();
 
   @observable.shallow
-  private accessor transformUndo: TransformEdit[] = [];
+  private accessor sceneUndo: SceneEdit[] = [];
 
   @observable.shallow
-  private accessor transformRedo: TransformEdit[] = [];
+  private accessor sceneRedo: SceneEdit[] = [];
 
   @observable
-  accessor transformHistoryPending = false;
+  accessor sceneHistoryPending = false;
 
   @observable.ref
   private accessor transformDraft: TransformDraft | undefined;
@@ -110,15 +121,15 @@ class Scene implements SceneInterface {
   private readonly latestTransformDrafts = new Map<string, TransformDraft>();
 
   get transformSavePending() {
-    return this.transformHistoryPending || this.transformDraft !== undefined || this.transformWrites > 0;
+    return this.sceneHistoryPending || this.transformDraft !== undefined || this.transformWrites > 0;
   }
 
-  get canUndoTransform() {
-    return !this.transformHistoryPending && (this.transformUndo.length > 0 || this.transformSavePending);
+  get canUndoScene() {
+    return !this.sceneHistoryPending && (this.sceneUndo.length > 0 || this.transformSavePending);
   }
 
-  get canRedoTransform() {
-    return !this.transformSavePending && this.transformRedo.length > 0;
+  get canRedoScene() {
+    return !this.transformSavePending && this.sceneRedo.length > 0;
   }
 
   get saveErrors(): ReadonlyMap<string, string> {
@@ -266,7 +277,7 @@ class Scene implements SceneInterface {
   }
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void {
-    if (this.transformHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel
+    if (this.sceneHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel
       || node.modifierNode || !Number.isFinite(value)) {
       return;
     }
@@ -322,13 +333,7 @@ class Scene implements SceneInterface {
     const save = this.saves.enqueue('transform-edit', 'Could not save the transform.', async () => {
       const before = await this.persistTransformAxis(objectId, channel, axis, value);
       if (before !== value) {
-        runInAction(() => {
-          this.transformUndo.push({ objectId, channel, axis, before, after: value });
-          if (this.transformUndo.length > 50) {
-            this.transformUndo.shift();
-          }
-          this.transformRedo = [];
-        });
+        this.recordSceneEdit({ kind: 'transform', objectId, channel, axis, before, after: value });
       }
     }, false);
     void save.then(() => {
@@ -345,38 +350,121 @@ class Scene implements SceneInterface {
     });
   }
 
-  async stepTransformHistory(direction: 'undo' | 'redo'): Promise<void> {
-    if (direction === 'undo' ? !this.canUndoTransform : !this.canRedoTransform) {
+  private recordSceneEdit(edit: SceneEdit) {
+    runInAction(() => {
+      this.sceneUndo.push(edit);
+      if (this.sceneUndo.length > 50) {
+        this.sceneUndo.shift();
+      }
+      this.sceneRedo = [];
+    });
+  }
+
+  async moveNode(node: SceneNode, newParent: SceneNode): Promise<void> {
+    if (node.parent === newParent) {
+      return;
+    }
+    if (this.sceneHistoryPending) {
+      throw new Error('Wait for the current scene edit to finish.');
+    }
+
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    let moveError: Error | undefined;
+    try {
+      await this.saves.enqueue('scene-move', 'Could not move the scene node.', async () => {
+        const previousParent = node.parent;
+        const sceneId = this.root?.sceneId;
+        const trackMove = sceneId !== undefined && previousParent !== undefined
+          && [node, previousParent, newParent].every((entry) =>
+            entry.sceneId === sceneId && !entry.getTopLevelModifierNode());
+        try {
+          await node.reparent(newParent);
+        } catch (error) {
+          // Show initial move failures in the scene drop dialog.
+          moveError = error instanceof Error ? error : new Error('Could not move the scene node.');
+          return;
+        }
+        if (trackMove) {
+          this.recordSceneEdit({
+            kind: 'reparent', sceneId, nodeId: node.id,
+            beforeParentId: previousParent.id, afterParentId: newParent.id,
+          });
+        } else {
+          runInAction(() => { this.sceneRedo = []; });
+        }
+      }, false);
+      if (moveError) {
+        throw moveError;
+      }
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
+
+  private async replayReparent(edit: ReparentEdit, reverting: boolean) {
+    const expectedParentId = reverting ? edit.afterParentId : edit.beforeParentId;
+    const destinationId = reverting ? edit.beforeParentId : edit.afterParentId;
+    let node: SceneNode | undefined;
+    let destination: SceneNode | undefined;
+    const pending = this.root?.sceneId === edit.sceneId ? [this.root] : [];
+    for (let entry = pending.pop(); entry; entry = pending.pop()) {
+      if (entry.sceneId !== edit.sceneId || entry.modifierNode || entry.parentModifierNode) {
+        continue;
+      }
+      if (entry.id === edit.nodeId) {
+        node = entry;
+      }
+      if (entry.id === destinationId) {
+        destination = entry;
+      }
+      if (node && destination) {
+        break;
+      }
+      pending.push(...entry.children);
+    }
+    if (!node || !destination || node.parent?.id !== expectedParentId) {
+      throw new Error('The move no longer matches the open scene hierarchy.');
+    }
+    await node.reparent(destination);
+  }
+
+  async stepSceneHistory(direction: 'undo' | 'redo'): Promise<void> {
+    if (direction === 'undo' ? !this.canUndoScene : !this.canRedoScene) {
       return;
     }
     const wasSaving = this.transformSavePending;
     this.finishTransformEdit();
-    runInAction(() => { this.transformHistoryPending = true; });
+    runInAction(() => { this.sceneHistoryPending = true; });
     try {
-      await this.saves.pending;
-      if (wasSaving && this.saves.errors.has('transform-edit')) {
-        return;
-      }
-      const from = direction === 'undo' ? this.transformUndo : this.transformRedo;
-      const to = direction === 'undo' ? this.transformRedo : this.transformUndo;
-      const edit = from.at(-1);
-      if (!edit) {
-        return;
-      }
-
-      await this.saves.enqueue('transform-history', `Could not ${direction} the transform edit.`, async () => {
+      await this.saves.enqueue('scene-history', `Could not ${direction} the scene edit.`, async () => {
+        if (wasSaving && this.saves.errors.has('transform-edit')) {
+          return;
+        }
+        const from = direction === 'undo' ? this.sceneUndo : this.sceneRedo;
+        const to = direction === 'undo' ? this.sceneRedo : this.sceneUndo;
+        const edit = from.at(-1);
+        if (!edit) {
+          return;
+        }
         const reverting = direction === 'undo';
-        await this.persistTransformAxis(
-          edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
-        );
+        if (edit.kind === 'transform') {
+          await this.persistTransformAxis(
+            edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
+          );
+        } else {
+          await this.replayReparent(edit, reverting);
+        }
         runInAction(() => {
           from.pop();
           to.push(edit);
         });
-        this.refreshSavedTransform(edit.objectId);
+        if (edit.kind === 'transform') {
+          this.refreshSavedTransform(edit.objectId);
+        }
       }, false);
     } finally {
-      runInAction(() => { this.transformHistoryPending = false; });
+      runInAction(() => { this.sceneHistoryPending = false; });
     }
   }
 

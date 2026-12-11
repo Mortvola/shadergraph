@@ -59,19 +59,19 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       <button ref={ref} type="button" onClick={handleAddClick}>+</button>
       <button
         type="button"
-        aria-label="Undo transform edit"
-        title="Undo transform edit"
-        disabled={!scene?.canUndoTransform}
-        onClick={() => void scene?.stepTransformHistory('undo')}
+        aria-label="Undo scene edit"
+        title="Undo scene edit"
+        disabled={!scene?.canUndoScene}
+        onClick={() => void scene?.stepSceneHistory('undo')}
       >
         <Undo2 size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
-        aria-label="Redo transform edit"
-        title="Redo transform edit"
-        disabled={!scene?.canRedoTransform}
-        onClick={() => void scene?.stepTransformHistory('redo')}
+        aria-label="Redo scene edit"
+        title="Redo scene edit"
+        disabled={!scene?.canRedoScene}
+        onClick={() => void scene?.stepSceneHistory('redo')}
       >
         <Redo2 size={14} aria-hidden="true" />
       </button>

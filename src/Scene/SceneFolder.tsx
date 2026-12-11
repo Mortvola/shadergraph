@@ -80,7 +80,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
     const effect = getDropEffect(event.dataTransfer);
     if (effect === 'move' && scene.draggingNode) {
       setDropError(null);
-      scene.draggingNode.reparent(folder).catch((error: unknown) => {
+      scene.moveNode(scene.draggingNode, folder).catch((error: unknown) => {
         setDropError(error instanceof Error ? error.message : 'Could not move the scene node.');
       });
     } else if (effect === 'copy') {

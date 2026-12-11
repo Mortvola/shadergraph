@@ -23,7 +23,7 @@ const Transform: React.FC<PropsType> = observer(({
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
   const trackTransform = !isOverride && !sceneNode.modifierNode;
-  const readOnly = trackTransform ? scene.transformHistoryPending : scene.transformSavePending;
+  const readOnly = trackTransform ? scene.sceneHistoryPending : scene.transformSavePending;
 
   const changeAxis = (channel: TransformChannel, axis: 0 | 1 | 2, displayed: number) => {
     const value = channel === 'rotate' ? degToRad(displayed) : displayed;
