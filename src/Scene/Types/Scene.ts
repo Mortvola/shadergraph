@@ -448,10 +448,8 @@ class Scene implements SceneInterface {
       await this.saves.enqueue('scene-move', 'Could not move the scene node.', async () => {
         try {
           const move = await node.reparent(newParent);
-          if (move && !node.modifierNode) {
+          if (move) {
             this.recordSceneEdit({ kind: 'reparent', ...move });
-          } else if (move) {
-            runInAction(() => { this.sceneRedo = []; });
           }
         } catch (error) {
           // Show initial move failures in the scene drop dialog.
@@ -551,7 +549,7 @@ class Scene implements SceneInterface {
     const destinationParent = reverting ? edit.before : edit.after;
     let node: SceneNode | undefined;
     for (const entry of this.openSceneNodes(edit.sceneId)) {
-      if (entry.actualSceneId === edit.sceneId && entry.actualNodeId === edit.nodeId && !entry.modifierNode) {
+      if (entry.actualSceneId === edit.sceneId && entry.actualNodeId === edit.nodeId) {
         if (node) {
           throw new Error('The moved node matches multiple nodes in the open scene hierarchy.');
         }
