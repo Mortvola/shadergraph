@@ -117,7 +117,13 @@ class SceneObject implements SceneObjectInterface {
         const propsDescriptor = descriptor as LightPropsDescriptor;
 
         const props = new LightProps(propsDescriptor);
-        props.onChange = this.onChange;
+        props.onChange = () => {
+          if (this.isTopLevel) {
+            void this.saveComponent(componentType, props);
+          } else {
+            void this.onChange();
+          }
+        };
 
         this.components[componentType] = props
 
@@ -162,6 +168,11 @@ class SceneObject implements SceneObjectInterface {
               override,
             )
             this.node?.transformChanged();
+            break;
+          }
+
+          case ComponentType.Light: {
+            (component as LightProps).applyModifications(componentDescriptor as LightPropsDescriptor, reset);
             break;
           }
 

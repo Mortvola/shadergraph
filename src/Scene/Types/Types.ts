@@ -99,6 +99,10 @@ export interface SceneInterface {
     node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
   ): void;
 
+  setComponentProperties<T extends ComponentPropertyValue>(
+    node: SceneNode, componentType: ComponentType, edits: ComponentPropertyInput<T>[],
+  ): void;
+
   stepSceneHistory(direction: 'undo' | 'redo'): Promise<void>;
 
   moveNode(node: SceneNode, newParent: SceneNode): Promise<void>;
@@ -218,10 +222,15 @@ export type SceneDescriptor = {
 
 export type ComponentPropertyValue = number | boolean | string | null | undefined;
 
-export type ComponentPropertyOptions<T extends ComponentPropertyValue> = {
+export type ComponentPropertyOptions<T extends ComponentPropertyValue> = ComponentPropertyField<T> & {
   componentType: ComponentType;
-  path: readonly string[];
   grouping: 'typing' | 'discrete';
+};
+
+export type ComponentPropertyInput<T extends ComponentPropertyValue> = ComponentPropertyField<T> & { value: T };
+
+type ComponentPropertyField<T extends ComponentPropertyValue> = {
+  path: readonly string[];
   field: { get(): T; replace(value: T, override: boolean): void };
   defaultValue: T;
 };

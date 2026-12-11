@@ -8,7 +8,7 @@ import type {
   ItemResponse,
   ModificationEntry,
   NodeId,
-  ComponentPropertyOptions, ComponentPropertyValue, NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
+  ComponentPropertyInput, ComponentPropertyOptions, ComponentPropertyValue, NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
   SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
 import SceneNode, { type ParentDescriptor } from './SceneNode';
@@ -87,9 +87,7 @@ type ComponentPropertyEdit = {
   kind: 'component-property';
   objectId: number;
   componentType: ComponentType;
-  path: readonly string[];
-  before: SavedProperty;
-  after: SavedProperty;
+  changes: { path: readonly string[]; before: SavedProperty; after: SavedProperty }[];
 };
 
 type ComponentPropertyDraft = {
@@ -388,31 +386,52 @@ class Scene implements SceneInterface {
   setComponentProperty<T extends ComponentPropertyValue>(
     node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
   ): void {
-    const { componentType, path, grouping, field, defaultValue } = options;
+    if (options.field.get() !== value) {
+      this.queueComponentProperties(node, options.componentType, [{ ...options, value }], options.grouping);
+    }
+  }
+
+  setComponentProperties<T extends ComponentPropertyValue>(
+    node: SceneNode, componentType: ComponentType, edits: ComponentPropertyInput<T>[],
+  ): void {
+    this.queueComponentProperties(node, componentType, edits, 'discrete');
+  }
+
+  private queueComponentProperties<T extends ComponentPropertyValue>(
+    node: SceneNode, componentType: ComponentType, edits: ComponentPropertyInput<T>[], grouping: 'typing' | 'discrete',
+  ) {
     if (this.sceneHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel || node.modifierNode
-      || !path.length || (typeof value === 'number' && !Number.isFinite(value)) || field.get() === value) {
+      || !edits.length || edits.some(({ path, value }) => !path.length || (typeof value === 'number' && !Number.isFinite(value)))
+      || edits.every(({ field, value }) => field.get() === value)) {
       return;
     }
 
     const objectId = node.sceneObject.id;
-    const key = JSON.stringify([objectId, componentType, path]);
-    if (grouping === 'discrete' || this.propertyDraft?.key !== key) {
-      this.finishPropertyEdits();
-    }
-    const draft: ComponentPropertyDraft = {
-      key, objectId, componentType, path, defaultValue,
+    const drafts = edits.map(({ path, field, value, defaultValue }): ComponentPropertyDraft => ({
+      key: JSON.stringify([objectId, componentType, path]),
+      objectId, componentType, path, defaultValue,
       value: value === undefined ? null : { value },
       restore: (saved) => field.replace(saved === null ? defaultValue : saved.value as T, false),
-    };
-    this.latestPropertyDrafts.set(key, draft);
+    }));
+    const [first] = drafts;
+    if (grouping === 'discrete' || this.propertyDraft?.key !== first.key) {
+      this.finishPropertyEdits();
+    }
+    for (const draft of drafts) {
+      this.latestPropertyDrafts.set(draft.key, draft);
+    }
     if (grouping === 'typing') {
-      runInAction(() => { this.propertyDraft = draft; });
+      runInAction(() => { this.propertyDraft = first; });
       clearTimeout(this.propertyTimer);
       this.propertyTimer = setTimeout(() => this.flushComponentPropertyDraft(), 250);
     } else {
-      this.saveComponentPropertyDraft(draft);
+      this.saveComponentPropertyDrafts(drafts);
     }
-    field.replace(value, false);
+    runInAction(() => {
+      for (const { field, value } of edits) {
+        field.replace(value, false);
+      }
+    });
   }
 
   private flushComponentPropertyDraft() {
@@ -420,7 +439,7 @@ class Scene implements SceneInterface {
     const draft = this.propertyDraft;
     if (draft) {
       runInAction(() => { this.propertyDraft = undefined; });
-      this.saveComponentPropertyDraft(draft);
+      this.saveComponentPropertyDrafts([draft]);
     }
   }
 
@@ -439,42 +458,55 @@ class Scene implements SceneInterface {
     return value === undefined ? null : { value };
   }
 
-  private async persistComponentProperty(
-    objectId: number, type: ComponentType, path: readonly string[], previous: SavedProperty, value: SavedProperty,
+  private async persistComponentProperties(
+    { objectId, componentType, changes }: ComponentPropertyEdit, reverting: boolean,
   ) {
-    if (this.saves.unsaved.has(`base:${objectId}:${type}`)) {
+    if (this.saves.unsaved.has(`base:${objectId}:${componentType}`)) {
       throw new Error('Resolve the unsaved component changes first.');
     }
+    const updates = changes.map(({ path, before, after }) => ({
+      path, previous: reverting ? after : before, value: reverting ? before : after,
+    }));
+    const url = `/api/scene-objects/${objectId}/components/${componentType}`;
     const response = await Http.patch<unknown, ComponentPropsDescriptor>(
-      `/api/scene-objects/${objectId}/components/${type}/property`, { path, previous, value },
+      updates.length === 1 ? `${url}/property` : `${url}/properties`,
+      updates.length === 1 ? updates[0] : { changes: updates },
     );
     if (!response.ok) {
       throw new Error(await response.errorMessage('The component property save was rejected.'));
     }
     const props = await response.body();
-    this.objects.get(objectId)?.components.set(type, props);
+    this.objects.get(objectId)?.components.set(componentType, props);
   }
 
-  private saveComponentPropertyDraft(draft: ComponentPropertyDraft) {
-    const { objectId, componentType, path, key, value, defaultValue } = draft;
+  private saveComponentPropertyDrafts(drafts: ComponentPropertyDraft[]) {
+    const [{ objectId, componentType }] = drafts;
     let saved = false;
     runInAction(() => { this.propertyWrites++; });
-    const save = this.saves.enqueue('component-property-edit', 'Could not save the component property.', async () => {
-      const before = this.savedComponentProperty(objectId, componentType, path);
-      if (!comparer.structural(before, value) && !(before === null && value?.value === defaultValue)) {
-        await this.persistComponentProperty(objectId, componentType, path, before, value);
-        this.recordSceneEdit({ kind: 'component-property', objectId, componentType, path, before, after: value });
+    const save = this.saves.enqueue('component-property-edit', 'Could not save the component properties.', async () => {
+      const changes = drafts.map(({ path, value, defaultValue }) => {
+        const before = this.savedComponentProperty(objectId, componentType, path);
+        return { path, before, after: before === null && value?.value === defaultValue ? null : value };
+      });
+      if (changes.some(({ before, after }) => !comparer.structural(before, after))) {
+        const edit: ComponentPropertyEdit = { kind: 'component-property', objectId, componentType, changes };
+        await this.persistComponentProperties(edit, false);
+        this.recordSceneEdit(edit);
       }
       saved = true;
     }, false);
     void save.then(() => {
-      if (this.latestPropertyDrafts.get(key) === draft) {
-        this.latestPropertyDrafts.delete(key);
-        if (!saved && this.objects.get(objectId)?.components.has(componentType)) {
-          draft.restore(this.savedComponentProperty(objectId, componentType, path));
+      runInAction(() => {
+        for (const draft of drafts) {
+          if (this.latestPropertyDrafts.get(draft.key) === draft) {
+            this.latestPropertyDrafts.delete(draft.key);
+            if (!saved && this.objects.get(objectId)?.components.has(componentType)) {
+              draft.restore(this.savedComponentProperty(objectId, componentType, draft.path));
+            }
+          }
         }
-      }
-      runInAction(() => { this.propertyWrites--; });
+        this.propertyWrites--;
+      });
     });
   }
 
@@ -739,9 +771,7 @@ class Scene implements SceneInterface {
             edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
           );
         } else if (edit.kind === 'component-property') {
-          await this.persistComponentProperty(
-            edit.objectId, edit.componentType, edit.path, reverting ? edit.after : edit.before, reverting ? edit.before : edit.after,
-          );
+          await this.persistComponentProperties(edit, reverting);
         } else if (edit.kind === 'rename') {
           await this.persistRename(edit, reverting);
         } else if (edit.kind === 'override') {

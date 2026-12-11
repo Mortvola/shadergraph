@@ -66,6 +66,10 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   },
 });
 
+const { default: LightProps, LIGHT_DEFAULT_ATTENUATION } = load('src/Renderer/Properties/LightProps.ts', {
+  './PropsBase': { default: class {} },
+});
+
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
     const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
@@ -74,6 +78,7 @@ class HeadlessSceneObject {
       channel, { get: () => values[channel], override: false },
     ]));
     const descriptor = components.get('ParticleSystem');
+    const light = components.has('Light') ? new LightProps(components.get('Light')) : undefined;
     function makeProperty(initialValue) {
       let value = initialValue;
       return { get: () => value, replace: (next) => { value = next; } };
@@ -91,11 +96,16 @@ class HeadlessSceneObject {
       components: {
         ...(components.has('Transform') && { Transform: transform }),
         ...(particle && { ParticleSystem: particle }),
+        ...(light && { Light: light }),
       },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       updateComponent(type, descriptor, override, reset) {
         if (type === 'name') {
           liveName = descriptor;
+          return;
+        }
+        if (type === 'Light' && light) {
+          light.applyModifications(descriptor, reset);
           return;
         }
         if (type === 'ParticleSystem' && particle) {
@@ -460,6 +470,90 @@ test('ordinary component property edits preserve grouping and share scene histor
     assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
     assert.equal(scene.canRedoScene, false);
     assert.deepEqual(await readParticle(), { duration: 20, startDelay: 15, loop: true, renderer: { enabled: false } });
+  } finally {
+    await db.end();
+  }
+});
+
+test('light numeric edits group and an attenuation preset replays atomically', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Light history scene');
+    const color = [0.25, 0.5, 1, 1];
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild({
+      type: 'Light', props: { toDescriptor: () => ({ color, ...LIGHT_DEFAULT_ATTENUATION }) },
+    }, 'Light', scene.root);
+    const objectId = node.sceneObject.id;
+    const light = node.sceneObject.components.Light;
+    const property = (key) => ({
+      path: [key], defaultValue: LIGHT_DEFAULT_ATTENUATION[key],
+      field: { get: () => light[key], replace: (value) => { light[key] = value; } },
+    });
+    function type(key, value) {
+      scene.setComponentProperty(node, { ...property(key), componentType: 'Light', grouping: 'typing' }, value);
+    }
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'Light'", [objectId],
+      );
+      return props;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+    function assertLive(expected) {
+      for (const [key, value] of Object.entries(expected)) assert.deepEqual(light[key], value);
+    }
+
+    type('constant', 2);
+    type('constant', 21);
+    type('linear', 0.2);
+    type('linear', 0.25);
+    type('quadratic', 0.7);
+    type('quadratic', 0.72);
+    const custom = { constant: 21, linear: 0.25, quadratic: 0.72 };
+    const preset = { constant: 1, linear: 0.045, quadratic: 0.0075 };
+    scene.setComponentProperties(node, 'Light',
+      Object.entries(preset).map(([key, value]) => ({ ...property(key), value })));
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.deepEqual(await saved(), { color, ...preset });
+    assertLive(preset);
+
+    const newColor = [0.7, 0.4, 0.2, 1];
+    const url = `/api/scene-objects/${objectId}/components/Light/property`;
+    await expectSuccess(request('PATCH', url, { path: ['color'], previous: { value: color }, value: { value: newColor } }));
+    await step('undo');
+    assert.deepEqual(await saved(), { color: newColor, ...custom });
+    assertLive({ color: newColor, ...custom });
+    await step('undo');
+    assertLive({ ...custom, quadratic: LIGHT_DEFAULT_ATTENUATION.quadratic });
+    await step('undo');
+    assertLive({ constant: 21, linear: LIGHT_DEFAULT_ATTENUATION.linear });
+    await step('undo');
+    assertLive(LIGHT_DEFAULT_ATTENUATION);
+
+    await step('redo');
+    await step('redo');
+    await step('redo');
+    await step('redo');
+    assert.deepEqual(await saved(), { color: newColor, ...preset });
+
+    await expectSuccess(request('PATCH', url, {
+      path: ['quadratic'], previous: { value: preset.quadratic }, value: { value: 0.5 },
+    }));
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
+    assert.deepEqual(await saved(), { color: newColor, ...preset, quadratic: 0.5 });
+    assert.equal(scene.canRedoScene, false);
   } finally {
     await db.end();
   }

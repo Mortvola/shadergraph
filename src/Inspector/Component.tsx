@@ -38,7 +38,7 @@ const Component: React.FC<PropsType> = ({
       //   return <Decal decalItem={item.item as DecalItem} onChange={handleDecalChange} />
 
       case ComponentType.Light:
-        return <LightComponent lightProps={component as LightProps} />
+        return <LightComponent lightProps={component as LightProps} sceneNode={sceneNode} />
     }
 
     return null;

@@ -3,43 +3,55 @@ import ColorPicker from '../Color/ColorPicker';
 import NumberInput from './NumberInput';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
-import type { LightPropsInterface } from '../Renderer/Types';
+import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
+import { LIGHT_DEFAULT_ATTENUATION } from '../Renderer/Properties/LightProps';
+import type SceneNode from '../Scene/Types/SceneNode';
+import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
 
 type PropsType = {
   lightProps: LightPropsInterface,
+  sceneNode: SceneNode,
 }
 
-const LightComponent: React.FC<PropsType> = ({
-  lightProps,
-}) => {
+type AttenuationField = keyof typeof LIGHT_DEFAULT_ATTENUATION;
+
+const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode }) => {
+  const { scene } = sceneNode;
+  const tracked = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
+  const locked = tracked && scene.sceneHistoryPending;
+  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
+
+  const attenuationField = (property: AttenuationField) => ({
+    path: [property],
+    defaultValue: LIGHT_DEFAULT_ATTENUATION[property],
+    field: {
+      get: () => lightProps[property],
+      replace: (value: number) => { lightProps[property] = value; },
+    },
+  });
   const handleColorChange = (value: number[]) => {
+    if (locked) {
+      return;
+    }
     runInAction(() => {
       lightProps.color = [...value];
       lightProps.handleChange();
     })
   }
 
-  const handleConstantChange = (value: number) => {
-    runInAction(() => {
-      lightProps.constant = value;
-      lightProps.handleChange();
-    })
-  }
-
-  const handleLinearChange = (value: number) => {
-    runInAction(() => {
-      lightProps.linear = value;
-      lightProps.handleChange();
-    })
-  }
-
-  const handleQuadraticChange = (value: number) => {
-    runInAction(() => {
-      lightProps.quadratic = value;
-      lightProps.handleChange();
-    })
-  }
+  const changeAttenuation = (property: AttenuationField, value: number) => {
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        ...attenuationField(property), componentType: ComponentType.Light, grouping: 'typing',
+      }, value);
+    } else {
+      runInAction(() => {
+        lightProps[property] = value;
+        lightProps.handleChange();
+      });
+    }
+  };
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
   const presetRef = React.useRef<HTMLButtonElement>(null);
@@ -60,19 +72,25 @@ const LightComponent: React.FC<PropsType> = ({
     setShowMenu(null);
   }
 
-  const setPreset = React.useCallback((index: number) => {
-    runInAction(() => {
-      lightProps.constant = attenuationPresets[index][1];
-      lightProps.linear = attenuationPresets[index][2];
-      lightProps.quadratic = attenuationPresets[index][3];
+  const setPreset = (index: number) => {
+    const [, constant, linear, quadratic] = attenuationPresets[index];
+    if (tracked) {
+      scene.setComponentProperties(sceneNode, ComponentType.Light, [
+        { ...attenuationField('constant'), value: constant },
+        { ...attenuationField('linear'), value: linear },
+        { ...attenuationField('quadratic'), value: quadratic },
+      ]);
+    } else {
+      runInAction(() => {
+        Object.assign(lightProps, { constant, linear, quadratic });
+        lightProps.handleChange();
+      });
+    }
+  };
 
-      lightProps.handleChange();
-    })
-  }, [lightProps])
-
-  const menuItems = React.useCallback((): MenuItemLike[] => ([
-    ...attenuationPresets.map((l, index) => ({ name: l[0].toString(), action: () => {setPreset(index)} })),
-  ]), [setPreset]);
+  const menuItems = (): MenuItemLike[] => attenuationPresets.map(([distance], index) => ({
+    name: distance.toString(), action: () => setPreset(index),
+  }));
 
   return (
     <div>
@@ -86,17 +104,32 @@ const LightComponent: React.FC<PropsType> = ({
       <div>
         <label>
           Constant:
-          <NumberInput value={lightProps.constant} onChange={handleConstantChange} />
+          <NumberInput
+            value={lightProps.constant}
+            onChange={(value) => changeAttenuation('constant', value)}
+            onEditEnd={finishEdit}
+            readOnly={locked}
+          />
         </label>
         <label>
           Linear:
-          <NumberInput value={lightProps.linear} onChange={handleLinearChange} />
+          <NumberInput
+            value={lightProps.linear}
+            onChange={(value) => changeAttenuation('linear', value)}
+            onEditEnd={finishEdit}
+            readOnly={locked}
+          />
         </label>
         <label>
           Quadratic:
-          <NumberInput value={lightProps.quadratic} onChange={handleQuadraticChange} />
+          <NumberInput
+            value={lightProps.quadratic}
+            onChange={(value) => changeAttenuation('quadratic', value)}
+            onEditEnd={finishEdit}
+            readOnly={locked}
+          />
         </label>
-        <button ref={presetRef} onClick={handlePresetClick}>Presets</button>
+        <button type="button" ref={presetRef} onClick={handlePresetClick} disabled={locked}>Presets</button>
       </div>
       {
         showMenu
@@ -105,7 +138,7 @@ const LightComponent: React.FC<PropsType> = ({
       }
     </div>
   )
-}
+});
 
 // From wiki.ogre3d.org
 const attenuationPresets: number[][] = [

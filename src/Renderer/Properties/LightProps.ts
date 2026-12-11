@@ -1,15 +1,17 @@
-import { makeObservable, observable } from 'mobx';
+import { makeObservable, observable, runInAction } from 'mobx';
 import type { LightPropsDescriptor, LightPropsInterface } from '../Types';
 import PropsBase from './PropsBase';
+
+export const LIGHT_DEFAULT_ATTENUATION = { constant: 1, linear: 0.09, quadratic: 0.032 } as const;
 
 class LightProps extends PropsBase implements LightPropsInterface {
   color: number[] = [1, 1, 1, 1];
 
-  constant = 1.0;
+  constant: number = LIGHT_DEFAULT_ATTENUATION.constant;
 
-  linear = 0.09;
+  linear: number = LIGHT_DEFAULT_ATTENUATION.linear;
 
-  quadratic = 0.032;
+  quadratic: number = LIGHT_DEFAULT_ATTENUATION.quadratic;
 
   constructor(descriptor?: LightPropsDescriptor) {
     super()
@@ -33,6 +35,15 @@ class LightProps extends PropsBase implements LightPropsInterface {
     if (this.onChange) {
       this.onChange()
     }
+  }
+
+  applyModifications(descriptor: Partial<LightPropsDescriptor>, reset: boolean) {
+    runInAction(() => {
+      this.color = descriptor.color ?? (reset ? [1, 1, 1, 1] : this.color);
+      this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);
+      this.linear = descriptor.linear ?? (reset ? LIGHT_DEFAULT_ATTENUATION.linear : this.linear);
+      this.quadratic = descriptor.quadratic ?? (reset ? LIGHT_DEFAULT_ATTENUATION.quadratic : this.quadratic);
+    });
   }
 
   toDescriptor(): LightPropsDescriptor {
