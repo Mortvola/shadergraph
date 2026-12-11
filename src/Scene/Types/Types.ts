@@ -67,7 +67,7 @@ export interface SceneInterface {
     parent: SceneNode,
   ): Promise<SceneNode | undefined>
 
-  removeNode(node: SceneNode, deletedNodeIds: number[]): void;
+  deleteNode(node: SceneNode): Promise<void>;
 
   setSelected(node: SceneNode | null): void;
 

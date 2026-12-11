@@ -105,7 +105,7 @@ const SceneFolder: React.FC<PropsType> = observer(({
       folder.cancelNewItem()
       setName('');
     }
-    else if (event.code === 'Enter' && name.length > 0) {
+    else if (event.code === 'Enter' && name.length > 0 && !scene.sceneHistoryPending) {
       (
         async () => {
           switch (folder.newItemType) {

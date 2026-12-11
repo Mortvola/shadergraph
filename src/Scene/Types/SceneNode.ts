@@ -431,26 +431,8 @@ class SceneNode {
     return this.isTopLevel && this.parent !== undefined;
   }
 
-  async delete() {
-    if (!this.canDelete) {
-      throw new Error('Only nodes owned by the current scene can be deleted.');
-    }
-
-    const response = await Http.delete<{ deletedNodeIds: number[] }>(
-      `/api/tree-nodes/${this.actualSceneId}/${this.actualNodeId}`,
-    );
-    if (!response.ok) {
-      if (response.status === 409) {
-        const error: unknown = await response.body();
-        if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
-          throw new Error(error.message);
-        }
-      }
-      throw new Error('Could not delete the scene node.');
-    }
-
-    const { deletedNodeIds } = await response.body();
-    runInAction(() => { this.scene.removeNode(this, deletedNodeIds) });
+  delete() {
+    return this.scene.deleteNode(this);
   }
 
   async onChange() {

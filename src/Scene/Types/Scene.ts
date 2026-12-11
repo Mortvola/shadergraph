@@ -65,7 +65,18 @@ type RenameEdit = {
   after: string;
 };
 
-type SceneEdit = TransformEdit | ReparentEdit | RenameEdit;
+type SubtreeEdit = {
+  kind: 'create' | 'delete';
+  sceneId: number;
+  nodeId: number;
+  parentId: number;
+  token: string;
+};
+
+type SubtreeResponse = NodesResponse2 & { historyToken?: string };
+type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
+type ReplayResponse<T> = T & { historyToken: string };
+type SceneEdit = TransformEdit | ReparentEdit | RenameEdit | SubtreeEdit;
 
 type TransformGroup = {
   node: SceneNode;
@@ -517,8 +528,10 @@ class Scene implements SceneInterface {
           );
         } else if (edit.kind === 'rename') {
           await this.persistRename(edit, reverting);
-        } else {
+        } else if (edit.kind === 'reparent') {
           await this.replayReparent(edit, reverting);
+        } else {
+          await this.replaySubtree(edit, reverting);
         }
         runInAction(() => {
           from.pop();
@@ -1228,11 +1241,105 @@ class Scene implements SceneInterface {
     node.detachSelf();
   }
 
+  async deleteNode(node: SceneNode): Promise<void> {
+    if (!node.canDelete) {
+      throw new Error('Only nodes owned by the current scene can be deleted.');
+    }
+    if (this.sceneHistoryPending) {
+      throw new Error('Wait for the current scene edit to finish.');
+    }
+
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    let failure: Error | undefined;
+    try {
+      await this.saves.enqueue('scene-delete', 'Could not delete the scene node.', async () => {
+        const parentId = node.parent?.id;
+        const { actualSceneId: sceneId, actualNodeId: nodeId } = node;
+        let result: DeleteResponse;
+        try {
+          const response = await Http.delete<DeleteResponse>(`/api/tree-nodes/${sceneId}/${nodeId}`);
+          if (!response.ok) {
+            throw new Error(await response.errorMessage('Could not delete the scene node.'));
+          }
+          result = await response.body();
+        } catch (error) {
+          // Initial deletion errors appear in the existing deletion dialog.
+          failure = error instanceof Error ? error : new Error('Could not delete the scene node.');
+          return;
+        }
+        if (result.historyToken && parentId !== undefined) {
+          this.recordSceneEdit({ kind: 'delete', sceneId, nodeId, parentId, token: result.historyToken });
+        } else {
+          runInAction(() => { this.sceneRedo = []; });
+        }
+        runInAction(() => { this.removeNode(node, result.deletedNodeIds); });
+      }, false);
+      if (failure) {
+        throw failure;
+      }
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
+
+  private async attachSavedSubtree(body: NodesResponse2, parent: SceneNode) {
+    try {
+      this.processNodeResponse(body, parent);
+      const node = await this.createTree(body.root.id, body.root.sceneId, parent);
+      if (node) {
+        return node;
+      }
+    } catch {
+      // The server has already committed the edit, even if the editor cannot rebuild it.
+    }
+    runInAction(() => {
+      this.treeError = 'The node was saved, but the hierarchy could not be refreshed. Reopen the scene.';
+    });
+  }
+
+  private async replaySubtree(edit: SubtreeEdit, reverting: boolean) {
+    const { sceneId, nodeId, parentId, token } = edit;
+    const deleting = (edit.kind === 'create') === reverting;
+    const url = `/api/tree-nodes/${sceneId}/${nodeId}/history`;
+    const targetId = deleting ? nodeId : parentId;
+    let target: SceneNode | undefined;
+    for (const entry of this.ordinaryNodes(sceneId)) {
+      if (entry.id === targetId) {
+        target = entry;
+        break;
+      }
+    }
+    if (!target || (deleting && target.parent?.id !== parentId)) {
+      throw new Error('This history step no longer matches the open scene hierarchy.');
+    }
+    if (deleting) {
+      const response = await Http.post<{ token: string }, ReplayResponse<DeleteResponse>>(`${url}/delete`, { token });
+      if (!response.ok) {
+        throw new Error(await response.errorMessage('Could not delete the subtree.'));
+      }
+      const result = await response.body();
+      edit.token = result.historyToken;
+      runInAction(() => { this.removeNode(target, result.deletedNodeIds); });
+    } else {
+      const response = await Http.post<{ token: string }, ReplayResponse<SubtreeResponse>>(`${url}/restore`, { token });
+      if (!response.ok) {
+        throw new Error(await response.errorMessage('Could not restore the subtree.'));
+      }
+      const result = await response.body();
+      edit.token = result.historyToken;
+      await this.attachSavedSubtree(result, target);
+    }
+  }
+
   async addChild(
     component: { type: ComponentType, props: PropsBase } | undefined,
     name: string,
     parent: SceneNode,
   ) {
+    if (this.sceneHistoryPending) {
+      return;
+    }
     const { descriptor: parentDescriptor, modifierNode } = parent.getParentDescriptor()
 
     const payload = {
@@ -1248,16 +1355,28 @@ class Scene implements SceneInterface {
 
     const sceneId = modifierNode?.modifierNode?.sceneId ?? parent.sceneId
 
-    const response = await Http.post<unknown, NodesResponse2>(`/api/scene-objects/${sceneId}`, payload);
-
-    if (response.ok) {
-      const body = await response.body();
-
-      this.processNodeResponse(body, parent)
-
-      const subtree = this.createTree(body.root.id, body.root.sceneId, parent)
-
-      return subtree
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      let subtree: SceneNode | undefined;
+      await this.saves.enqueue('scene-create', 'Could not create the scene node.', async () => {
+        const response = await Http.post<unknown, SubtreeResponse>(`/api/scene-objects/${sceneId}`, payload);
+        if (!response.ok) {
+          throw new Error(await response.errorMessage('The scene creation was rejected.'));
+        }
+        const body = await response.body();
+        if (body.historyToken) {
+          this.recordSceneEdit({
+            kind: 'create', sceneId, nodeId: body.root.id, parentId: parent.id, token: body.historyToken,
+          });
+        } else {
+          runInAction(() => { this.sceneRedo = []; });
+        }
+        subtree = await this.attachSavedSubtree(body, parent);
+      }, false);
+      return subtree;
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
     }
   }
 
