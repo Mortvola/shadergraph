@@ -22,7 +22,9 @@ const Transform: React.FC<PropsType> = observer(({
 }) => {
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const trackTransform = !isOverride && !sceneNode.modifierNode;
+  const trackTransform = isOverride
+    ? sceneNode.getTopLevelModifierNode()?.modifierNode !== undefined
+    : !sceneNode.modifierNode;
   const readOnly = trackTransform ? scene.sceneHistoryPending : scene.transformSavePending;
 
   const changeAxis = (channel: TransformChannel, axis: 0 | 1 | 2, displayed: number) => {
@@ -63,7 +65,7 @@ const Transform: React.FC<PropsType> = observer(({
                   readOnly={readOnly}
                   title={trackTransform
                     ? 'Edits save after a pause. Each saved change can be undone.'
-                    : 'Transform undo is available for ordinary scene nodes.'}
+                    : undefined}
                   onChange={(value) => changeAxis(channel, axis, value)}
                   onEditEnd={trackTransform ? () => scene.finishTransformEdit() : undefined}
                 />
