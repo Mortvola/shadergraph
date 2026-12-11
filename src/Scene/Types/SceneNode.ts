@@ -23,7 +23,7 @@ type NodeComponent = {
   component: ParticleSystemInterface | LightInterface,
 }
 
-type ParentDescriptor = {
+export type ParentDescriptor = {
   parentNodeId: number | null,
   modifierNodeId: number | null,
   pathId: number | null,
@@ -295,6 +295,10 @@ class SceneNode {
 
     const { descriptor: previousParent } = this.parent.getParentDescriptor()
     const { descriptor: parent, modifierNode: newModifierNode } = newParent.getParentDescriptor()
+    if (previousParent.parentNodeId === parent.parentNodeId
+      && previousParent.modifierNodeId === parent.modifierNodeId && previousParent.pathId === parent.pathId) {
+      throw new Error('The two parents have the same stored attachment path.');
+    }
 
     const payload = {
       previousParent,
@@ -321,6 +325,7 @@ class SceneNode {
       this.parentModifierNode = newModifierNode
       newParent.addNode(this);
     })
+    return { sceneId, nodeId, before: previousParent, after: parent };
   }
 
   async applyConnectionOverride(parentWrapperId?: number): Promise<void> {

@@ -11,7 +11,7 @@ import type {
   NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
   SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
-import SceneNode from './SceneNode';
+import SceneNode, { type ParentDescriptor } from './SceneNode';
 import SceneObject, { type ComponentMap } from './SceneObject';
 import ModifierNode from './ModifierNode';
 import { isModifierNode } from './ModifierNode';
@@ -85,8 +85,8 @@ type ReparentEdit = {
   kind: 'reparent';
   sceneId: number;
   nodeId: number;
-  beforeParentId: number;
-  afterParentId: number;
+  before: ParentDescriptor;
+  after: ParentDescriptor;
 };
 
 type RenameEdit = {
@@ -446,25 +446,16 @@ class Scene implements SceneInterface {
     let moveError: Error | undefined;
     try {
       await this.saves.enqueue('scene-move', 'Could not move the scene node.', async () => {
-        const previousParent = node.parent;
-        const sceneId = this.root?.sceneId;
-        const trackMove = sceneId !== undefined && previousParent !== undefined
-          && [node, previousParent, newParent].every((entry) =>
-            entry.sceneId === sceneId && !entry.getTopLevelModifierNode());
         try {
-          await node.reparent(newParent);
+          const move = await node.reparent(newParent);
+          if (move && !node.modifierNode) {
+            this.recordSceneEdit({ kind: 'reparent', ...move });
+          } else if (move) {
+            runInAction(() => { this.sceneRedo = []; });
+          }
         } catch (error) {
           // Show initial move failures in the scene drop dialog.
           moveError = error instanceof Error ? error : new Error('Could not move the scene node.');
-          return;
-        }
-        if (trackMove) {
-          this.recordSceneEdit({
-            kind: 'reparent', sceneId, nodeId: node.id,
-            beforeParentId: previousParent.id, afterParentId: newParent.id,
-          });
-        } else {
-          runInAction(() => { this.sceneRedo = []; });
         }
       }, false);
       if (moveError) {
@@ -535,22 +526,28 @@ class Scene implements SceneInterface {
   }
 
   private async replayReparent(edit: ReparentEdit, reverting: boolean) {
-    const expectedParentId = reverting ? edit.afterParentId : edit.beforeParentId;
-    const destinationId = reverting ? edit.beforeParentId : edit.afterParentId;
+    const expectedParent = reverting ? edit.after : edit.before;
+    const destinationParent = reverting ? edit.before : edit.after;
     let node: SceneNode | undefined;
     let destination: SceneNode | undefined;
-    for (const entry of this.ordinaryNodes(edit.sceneId)) {
-      if (entry.id === edit.nodeId) {
+    const pending = this.root?.sceneId === edit.sceneId ? [this.root] : [];
+    for (let entry = pending.pop(); entry; entry = pending.pop()) {
+      if (entry.actualSceneId === edit.sceneId && entry.actualNodeId === edit.nodeId && !entry.modifierNode) {
+        if (node) {
+          throw new Error('The moved node matches multiple nodes in the open scene hierarchy.');
+        }
         node = entry;
       }
-      if (entry.id === destinationId) {
+      if (comparer.structural(entry.getParentDescriptor().descriptor, destinationParent)) {
+        if (destination) {
+          throw new Error('The move destination matches multiple nodes in the open scene hierarchy.');
+        }
         destination = entry;
       }
-      if (node && destination) {
-        break;
-      }
+      pending.push(...entry.children);
     }
-    if (!node || !destination || node.parent?.id !== expectedParentId) {
+    if (!node?.parent || !destination
+      || !comparer.structural(node.parent.getParentDescriptor().descriptor, expectedParent)) {
       throw new Error('The move no longer matches the open scene hierarchy.');
     }
     await node.reparent(destination);
