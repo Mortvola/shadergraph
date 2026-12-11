@@ -56,7 +56,16 @@ type ReparentEdit = {
   afterParentId: number;
 };
 
-type SceneEdit = TransformEdit | ReparentEdit;
+type RenameEdit = {
+  kind: 'rename';
+  sceneId: number;
+  nodeId: number;
+  objectId: number;
+  before: string;
+  after: string;
+};
+
+type SceneEdit = TransformEdit | ReparentEdit | RenameEdit;
 
 type TransformGroup = {
   node: SceneNode;
@@ -402,16 +411,71 @@ class Scene implements SceneInterface {
     }
   }
 
+  private *ordinaryNodes(sceneId: number) {
+    const pending = this.root?.sceneId === sceneId ? [this.root] : [];
+    for (let entry = pending.pop(); entry; entry = pending.pop()) {
+      if (entry.sceneId !== sceneId || entry.modifierNode || entry.parentModifierNode) {
+        continue;
+      }
+      yield entry;
+      pending.push(...entry.children);
+    }
+  }
+
+  async renameNode(node: SceneNode, name: string): Promise<void> {
+    if (this.sceneHistoryPending) {
+      return;
+    }
+    const after = name.trim();
+    if (after === node.sceneObject.name.get()) {
+      return;
+    }
+
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      await this.saves.enqueue('scene-rename', 'Could not rename the scene node.', async () => {
+        const { sceneId, id: nodeId, sceneObject: { id: objectId } } = node;
+        const before = this.objects.get(objectId)?.descriptor.name;
+        if (before === undefined) {
+          throw new Error('The scene object is unavailable.');
+        }
+        if (before !== after) {
+          const edit: RenameEdit = { kind: 'rename', sceneId, nodeId, objectId, before, after };
+          await this.persistRename(edit, false);
+          this.recordSceneEdit(edit);
+          this.refreshSavedObject(objectId, ComponentType.Self);
+        }
+      }, false);
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
+
+  private async persistRename(edit: RenameEdit, reverting: boolean) {
+    const { sceneId, nodeId, objectId } = edit;
+    const descriptor = this.objects.get(objectId)?.descriptor;
+    const expected = reverting ? edit.after : edit.before;
+    if (!descriptor || descriptor.name !== expected) {
+      throw new Error('The saved name has changed since this history step.');
+    }
+    for (const node of this.ordinaryNodes(sceneId)) {
+      if (node.id === nodeId && node.sceneObject.id === objectId && node.sceneObject.name.get() === expected) {
+        await this.persistObjectComponent(objectId, ComponentType.Self, {
+          ...descriptor, name: reverting ? edit.before : edit.after,
+        });
+        return;
+      }
+    }
+    throw new Error('The rename no longer matches the open scene hierarchy.');
+  }
+
   private async replayReparent(edit: ReparentEdit, reverting: boolean) {
     const expectedParentId = reverting ? edit.afterParentId : edit.beforeParentId;
     const destinationId = reverting ? edit.beforeParentId : edit.afterParentId;
     let node: SceneNode | undefined;
     let destination: SceneNode | undefined;
-    const pending = this.root?.sceneId === edit.sceneId ? [this.root] : [];
-    for (let entry = pending.pop(); entry; entry = pending.pop()) {
-      if (entry.sceneId !== edit.sceneId || entry.modifierNode || entry.parentModifierNode) {
-        continue;
-      }
+    for (const entry of this.ordinaryNodes(edit.sceneId)) {
       if (entry.id === edit.nodeId) {
         node = entry;
       }
@@ -421,7 +485,6 @@ class Scene implements SceneInterface {
       if (node && destination) {
         break;
       }
-      pending.push(...entry.children);
     }
     if (!node || !destination || node.parent?.id !== expectedParentId) {
       throw new Error('The move no longer matches the open scene hierarchy.');
@@ -452,6 +515,8 @@ class Scene implements SceneInterface {
           await this.persistTransformAxis(
             edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
           );
+        } else if (edit.kind === 'rename') {
+          await this.persistRename(edit, reverting);
         } else {
           await this.replayReparent(edit, reverting);
         }
@@ -460,7 +525,9 @@ class Scene implements SceneInterface {
           to.push(edit);
         });
         if (edit.kind === 'transform') {
-          this.refreshSavedTransform(edit.objectId);
+          this.refreshSavedObject(edit.objectId, ComponentType.Transform);
+        } else if (edit.kind === 'rename') {
+          this.refreshSavedObject(edit.objectId, ComponentType.Self);
         }
       }, false);
     } finally {
@@ -490,12 +557,13 @@ class Scene implements SceneInterface {
     return before;
   }
 
-  private refreshSavedTransform(objectId: number) {
+  private refreshSavedObject(objectId: number, type: ComponentType.Self | ComponentType.Transform) {
     try {
-      this.rebuildSceneObject(objectId, ComponentType.Transform);
+      this.rebuildSceneObject(objectId, type);
     } catch {
       runInAction(() => {
-        this.treeError = 'The transform was saved, but the scene could not be refreshed. Reopen the scene.';
+        const label = type === ComponentType.Self ? 'name' : 'transform';
+        this.treeError = `The ${label} was saved, but the scene could not be refreshed. Reopen the scene.`;
       });
     }
   }

@@ -99,6 +99,8 @@ export interface SceneInterface {
 
   moveNode(node: SceneNode, newParent: SceneNode): Promise<void>;
 
+  renameNode(node: SceneNode, name: string): Promise<void>;
+
   treeError: string | null;
 
   saveOverride(node: SceneNode, componentType: ComponentType, value: unknown): Promise<void>;

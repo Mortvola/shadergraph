@@ -51,13 +51,15 @@ const SceneItem: React.FC<PropsType> = observer(({
 
   const handleKeyDown: React.KeyboardEventHandler = (event) => {
     if (event.code === 'Enter') {
-      setEditing((prev) => {
-        if (prev) {
-          treeNode.changeName(name)
-        }
-
-        return !prev
-      });
+      if (scene.sceneHistoryPending) {
+        return;
+      }
+      if (editing) {
+        treeNode.changeName(name);
+      } else {
+        setName(treeNode.sceneObject.name.get() ?? '');
+      }
+      setEditing(!editing);
     }
     else if (event.code === 'Escape') {
       setEditing(false);
