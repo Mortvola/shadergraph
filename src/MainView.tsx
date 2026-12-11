@@ -22,6 +22,29 @@ const MainView: React.FC = observer(() => {
   const [showDialog, setShowDialog] = React.useState(false);
   const dialogRequestedSwitch = React.useRef(false);
 
+  React.useEffect(() => {
+    if (!scene || graph || showDialog) {
+      return;
+    }
+    const handleHistoryKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) {
+        return;
+      }
+      const target = event.target;
+      if (target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest('input, textarea, select, [role="dialog"]'))) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'z') {
+        event.preventDefault();
+        void scene.stepPositionHistory(event.shiftKey ? 'redo' : 'undo');
+      }
+    };
+    window.addEventListener('keydown', handleHistoryKey);
+    return () => window.removeEventListener('keydown', handleHistoryKey);
+  }, [scene, graph, showDialog]);
+
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
     if (event.ctrlKey) {
       mainView?.camera.changeOffset(event.deltaY * 0.01);

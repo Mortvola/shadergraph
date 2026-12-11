@@ -86,6 +86,16 @@ export interface SceneInterface {
   readonly saveErrors: ReadonlyMap<string, string>;
   readonly pendingSaves: Promise<void>;
   readonly hasUnsavedEdits: boolean;
+  readonly positionEditPending: boolean;
+  readonly positionSavePending: boolean;
+  readonly canUndoPosition: boolean;
+  readonly canRedoPosition: boolean;
+
+  setPositionAxis(node: SceneNode, axis: 0 | 1 | 2, value: number): void;
+
+  finishPositionEdit(): void;
+
+  stepPositionHistory(direction: 'undo' | 'redo'): Promise<void>;
 
   treeError: string | null;
 

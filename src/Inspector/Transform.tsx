@@ -20,30 +20,14 @@ const Transform: React.FC<PropsType> = observer(({
   sceneNode,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+  const trackPosition = !isOverride && !sceneNode.modifierNode;
+  const readOnly = sceneNode.scene.positionSavePending;
 
-  const handleTranslateXChange = (x: number) => {
-    transformProps.translate.set(vec3n.create(
-      x,
-      transformProps.translate.get()[1],
-      transformProps.translate.get()[2],
-    ), isOverride)
-  }
-
-  const handleTranslateYChange = (y: number) => {
-    transformProps.translate.set(vec3n.create(
-      transformProps.translate.get()[0],
-      y,
-      transformProps.translate.get()[2],
-    ), isOverride)
-  }
-
-  const handleTranslateZChange = (z: number) => {
-    transformProps.translate.set(vec3n.create(
-      transformProps.translate.get()[0],
-      transformProps.translate.get()[1],
-      z,
-    ), isOverride)
-  }
+  const handleTranslateChange = (axis: 0 | 1 | 2, value: number) => {
+    const position = vec3n.create(...transformProps.translate.get());
+    position[axis] = value;
+    transformProps.translate.set(position, isOverride);
+  };
 
   const handleRotateXChange = (x: number) => {
     transformProps.rotate.set(vec3n.create(
@@ -104,9 +88,24 @@ const Transform: React.FC<PropsType> = observer(({
         propertyPath="translate"
       >
         <div>
-          <NumberInput value={transformProps.translate.get()[0]} onChange={handleTranslateXChange} />
-          <NumberInput value={transformProps.translate.get()[1]} onChange={handleTranslateYChange} />
-          <NumberInput value={transformProps.translate.get()[2]} onChange={handleTranslateZChange} />
+          {([0, 1, 2] as const).map((axis) => (
+            <NumberInput
+              key={axis}
+              value={transformProps.translate.get()[axis]}
+              readOnly={trackPosition ? sceneNode.scene.positionEditPending : readOnly}
+              title={trackPosition
+                ? 'Position saves after a pause. Each saved change can be undone.'
+                : 'Position undo is available for ordinary scene nodes.'}
+              onChange={(value) => {
+                if (trackPosition) {
+                  sceneNode.scene.setPositionAxis(sceneNode, axis, value);
+                } else {
+                  handleTranslateChange(axis, value);
+                }
+              }}
+              onEditEnd={trackPosition ? () => sceneNode.scene.finishPositionEdit() : undefined}
+            />
+          ))}
         </div>
       </Property>
 
@@ -119,9 +118,9 @@ const Transform: React.FC<PropsType> = observer(({
         propertyPath="rotate"
       >
         <div>
-          <NumberInput value={radToDeg(transformProps.rotate.get()[0])} onChange={handleRotateXChange} />
-          <NumberInput value={radToDeg(transformProps.rotate.get()[1])} onChange={handleRotateYChange} />
-          <NumberInput value={radToDeg(transformProps.rotate.get()[2])} onChange={handleRotateZChange} />
+          <NumberInput value={radToDeg(transformProps.rotate.get()[0])} onChange={handleRotateXChange} readOnly={readOnly} />
+          <NumberInput value={radToDeg(transformProps.rotate.get()[1])} onChange={handleRotateYChange} readOnly={readOnly} />
+          <NumberInput value={radToDeg(transformProps.rotate.get()[2])} onChange={handleRotateZChange} readOnly={readOnly} />
         </div>
       </Property>
 
@@ -134,9 +133,9 @@ const Transform: React.FC<PropsType> = observer(({
         propertyPath="scale"
       >
         <div>
-          <NumberInput value={transformProps.scale.get()[0]} onChange={handleScaleXChange} />
-          <NumberInput value={transformProps.scale.get()[1]} onChange={handleScaleYChange} />
-          <NumberInput value={transformProps.scale.get()[2]} onChange={handleScaleZChange} />
+          <NumberInput value={transformProps.scale.get()[0]} onChange={handleScaleXChange} readOnly={readOnly} />
+          <NumberInput value={transformProps.scale.get()[1]} onChange={handleScaleYChange} readOnly={readOnly} />
+          <NumberInput value={transformProps.scale.get()[2]} onChange={handleScaleZChange} readOnly={readOnly} />
         </div>
       </Property>
     </div>

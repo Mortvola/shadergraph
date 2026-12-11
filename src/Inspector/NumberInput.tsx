@@ -6,6 +6,9 @@ type PropsType = {
   onChange?: (value: number) => void,
   onFocus?: () => void,
   onBlur?: () => void,
+  onEditEnd?: () => void,
+  readOnly?: boolean,
+  title?: string,
 }
 
 const NumberInput: React.FC<PropsType> = ({
@@ -13,25 +16,44 @@ const NumberInput: React.FC<PropsType> = ({
   onChange,
   onFocus,
   onBlur,
+  onEditEnd,
+  readOnly,
+  title,
 }) => {
   const [stringValue, setStringValue] = React.useState<string>(value.toString())
+  const editing = React.useRef(false);
 
   React.useEffect(() => {
-    setStringValue(value.toString())
-  }, [value])
+    if (!onEditEnd || !editing.current) {
+      setStringValue(value.toString());
+    }
+  }, [value, onEditEnd]);
 
   const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     setStringValue(event.target.value)
 
     const newValue = parseFloat(event.target.value);
 
-    if (onChange && !isNaN(newValue)) {
+    if (onChange && Number.isFinite(newValue)) {
       onChange(newValue)
     }
   }
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
-    event.stopPropagation()
+    event.stopPropagation();
+    if (onEditEnd && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.currentTarget.blur();
+    }
+  };
+
+  const handleBlur = () => {
+    editing.current = false;
+    if (onEditEnd) {
+      onEditEnd();
+      setStringValue(value.toString());
+    }
+    onBlur?.();
   }
 
   return (
@@ -39,10 +61,15 @@ const NumberInput: React.FC<PropsType> = ({
       type="text"
       className={styles.input}
       value={stringValue}
+      readOnly={readOnly}
+      title={title}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
-      onFocus={onFocus}
-      onBlur={onBlur}
+      onFocus={() => {
+        editing.current = true;
+        onFocus?.();
+      }}
+      onBlur={handleBlur}
     />
   )
 }

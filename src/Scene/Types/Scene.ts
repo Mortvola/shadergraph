@@ -9,7 +9,7 @@ import type {
   ModificationEntry,
   NodeId,
   NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
-  SceneObjectInterface, SceneObjectModifications, TreeNodeDescriptor,
+  SceneObjectInterface, SceneObjectModifications, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
 import SceneNode from './SceneNode';
 import SceneObject, { type ComponentMap } from './SceneObject';
@@ -19,7 +19,7 @@ import ProjectItem from '../../Project/Types/ProjectItem';
 import { type FolderInterface } from '../../Project/Types/types';
 import {
   type ComponentPropsDescriptor,
-  ComponentType,
+  ComponentType, type TransformPropsInterface,
 } from '../../Renderer/Types';
 import type PropsBase from '../../Renderer/Properties/PropsBase';
 
@@ -38,6 +38,23 @@ type OverrideResult = {
   base?: ComponentPropsDescriptor | string,
   sourceModifications?: SceneObjectModifications,
 }
+
+type PositionEdit = {
+  objectId: number;
+  axis: 0 | 1 | 2;
+  before: number;
+  after: number;
+};
+
+type PositionGroup = {
+  node: SceneNode;
+  axis: 0 | 1 | 2;
+};
+
+type PositionDraft = {
+  group: PositionGroup;
+  value: number;
+};
 
 class Scene implements SceneInterface {
   id: number;
@@ -69,6 +86,39 @@ class Scene implements SceneInterface {
 
   private readonly saves = new SaveQueue<string>();
 
+  @observable.shallow
+  private accessor positionUndo: PositionEdit[] = [];
+
+  @observable.shallow
+  private accessor positionRedo: PositionEdit[] = [];
+
+  @observable
+  accessor positionEditPending = false;
+
+  @observable.ref
+  private accessor positionDraft: PositionDraft | undefined;
+
+  @observable
+  private accessor positionWrites = 0;
+
+  private positionGroup?: PositionGroup;
+
+  private positionTimer?: ReturnType<typeof setTimeout>;
+
+  private readonly latestPositionDrafts = new Map<string, PositionDraft>();
+
+  get positionSavePending() {
+    return this.positionEditPending || this.positionDraft !== undefined || this.positionWrites > 0;
+  }
+
+  get canUndoPosition() {
+    return !this.positionEditPending && (this.positionUndo.length > 0 || this.positionSavePending);
+  }
+
+  get canRedoPosition() {
+    return !this.positionSavePending && this.positionRedo.length > 0;
+  }
+
   get saveErrors(): ReadonlyMap<string, string> {
     return this.saves.errors;
   }
@@ -76,6 +126,7 @@ class Scene implements SceneInterface {
   private treeNavigation = 0;
 
   get pendingSaves(): Promise<void> {
+    this.finishPositionEdit();
     return this.saves.pending;
   }
 
@@ -192,22 +243,171 @@ class Scene implements SceneInterface {
     const label = object?.descriptor.name ?? 'scene object';
     const failure = `Unsaved changes to "${label}".`;
 
-    return this.saves.enqueue(key, failure, async () => {
-      const url = `/api/scene-objects/${sceneObjectId}`;
-      const response = await Http.patch(type === ComponentType.Self ? url : `${url}/components/${type}`, snapshot);
-      if (!response.ok) {
-        throw new Error(await response.errorMessage('The scene save was rejected.'));
-      }
+    return this.saves.enqueue(key, failure, () => this.persistObjectComponent(sceneObjectId, type, snapshot));
+  }
 
-      const current = this.objects.get(sceneObjectId);
-      if (current) {
-        if (type === ComponentType.Self) {
-          current.descriptor = snapshot as SceneObjectDescriptor;
-        } else {
-          current.components.set(type, snapshot);
+  private async persistObjectComponent(objectId: number, type: ComponentType, snapshot: ComponentPropsDescriptor) {
+    const url = `/api/scene-objects/${objectId}`;
+    const response = await Http.patch(type === ComponentType.Self ? url : `${url}/components/${type}`, snapshot);
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('The scene save was rejected.'));
+    }
+
+    const current = this.objects.get(objectId);
+    if (current) {
+      if (type === ComponentType.Self) {
+        current.descriptor = snapshot as SceneObjectDescriptor;
+      } else {
+        current.components.set(type, snapshot);
+      }
+    }
+  }
+
+  setPositionAxis(node: SceneNode, axis: 0 | 1 | 2, value: number): void {
+    if (this.positionEditPending || node.scene !== this || !node.sceneObject.isTopLevel
+      || node.modifierNode || !Number.isFinite(value)) {
+      return;
+    }
+
+    if (this.positionGroup?.node !== node || this.positionGroup.axis !== axis) {
+      this.finishPositionEdit();
+      this.positionGroup = { node, axis };
+    }
+
+    const draft = { group: this.positionGroup, value };
+    this.latestPositionDrafts.set(this.positionKey(draft.group), draft);
+    runInAction(() => { this.positionDraft = draft; });
+    this.applyPositionAxis(node, axis, value);
+
+    clearTimeout(this.positionTimer);
+    this.positionTimer = setTimeout(() => this.flushPositionDraft(), 250);
+  }
+
+  finishPositionEdit(): void {
+    this.positionGroup = undefined;
+    this.flushPositionDraft();
+  }
+
+  private positionKey({ node, axis }: PositionGroup): string {
+    return `${node.sceneObject.id}:${axis}`;
+  }
+
+  private applyPositionAxis(node: SceneNode, axis: 0 | 1 | 2, value: number) {
+    const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
+    if (transform) {
+      const translate = [...transform.translate.get()];
+      translate[axis] = value;
+      node.sceneObject.updateComponent(ComponentType.Transform, { translate }, false);
+    }
+  }
+
+  private flushPositionDraft() {
+    clearTimeout(this.positionTimer);
+    const draft = this.positionDraft;
+    if (!draft) {
+      return;
+    }
+
+    const { group, value } = draft;
+    const { node, axis } = group;
+    const objectId = node.sceneObject.id;
+    const key = this.positionKey(group);
+    runInAction(() => {
+      this.positionDraft = undefined;
+      this.positionWrites++;
+    });
+
+    const save = this.saves.enqueue('position-edit', 'Could not save the position.', async () => {
+      const before = await this.persistPositionAxis(objectId, axis, value);
+      if (before !== value) {
+        runInAction(() => {
+          this.positionUndo.push({ objectId, axis, before, after: value });
+          if (this.positionUndo.length > 50) {
+            this.positionUndo.shift();
+          }
+          this.positionRedo = [];
+        });
+      }
+    }, false);
+    void save.then(() => {
+      if (this.latestPositionDrafts.get(key) === draft) {
+        this.latestPositionDrafts.delete(key);
+        if (this.saves.errors.has('position-edit')) {
+          const transform = this.objects.get(objectId)?.components.get(ComponentType.Transform) as TransformPropsDescriptor | undefined;
+          if (transform) {
+            this.applyPositionAxis(node, axis, transform.translate?.[axis] ?? 0);
+          }
         }
       }
+      runInAction(() => { this.positionWrites--; });
     });
+  }
+
+  async stepPositionHistory(direction: 'undo' | 'redo'): Promise<void> {
+    if (direction === 'undo' ? !this.canUndoPosition : !this.canRedoPosition) {
+      return;
+    }
+    const wasSaving = this.positionSavePending;
+    this.finishPositionEdit();
+    runInAction(() => { this.positionEditPending = true; });
+    try {
+      await this.saves.pending;
+      if (wasSaving && this.saves.errors.has('position-edit')) {
+        return;
+      }
+      const from = direction === 'undo' ? this.positionUndo : this.positionRedo;
+      const to = direction === 'undo' ? this.positionRedo : this.positionUndo;
+      const edit = from.at(-1);
+      if (!edit) {
+        return;
+      }
+
+      await this.saves.enqueue('position-history', `Could not ${direction} the position change.`, async () => {
+        const reverting = direction === 'undo';
+        await this.persistPositionAxis(
+          edit.objectId, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
+        );
+        runInAction(() => {
+          from.pop();
+          to.push(edit);
+        });
+        this.refreshSavedPosition(edit.objectId);
+      }, false);
+    } finally {
+      runInAction(() => { this.positionEditPending = false; });
+    }
+  }
+
+  private async persistPositionAxis(objectId: number, axis: 0 | 1 | 2, value: number, expected?: number) {
+    const type = ComponentType.Transform;
+    if (this.saves.unsaved.has(`base:${objectId}:${type}`)) {
+      throw new Error('Resolve the unsaved transform changes first.');
+    }
+
+    const transform = this.objects.get(objectId)?.components.get(type) as TransformPropsDescriptor | undefined;
+    if (!transform) {
+      throw new Error('The scene object no longer has a transform.');
+    }
+    const translate = [0, 1, 2].map((index) => transform.translate?.[index] ?? 0);
+    const before = translate[axis];
+    if (expected !== undefined && before !== expected) {
+      throw new Error('The saved position has changed since this history step.');
+    }
+    if (before !== value) {
+      translate[axis] = value;
+      await this.persistObjectComponent(objectId, type, { ...transform, translate });
+    }
+    return before;
+  }
+
+  private refreshSavedPosition(objectId: number) {
+    try {
+      this.rebuildSceneObject(objectId, ComponentType.Transform);
+    } catch {
+      runInAction(() => {
+        this.treeError = 'The position was saved, but the scene could not be refreshed. Reopen the scene.';
+      });
+    }
   }
 
   static async fromDescriptor(descriptor: SceneDescriptor) {
@@ -430,9 +630,9 @@ class Scene implements SceneInterface {
     return root;
   }
 
-  private rebuildSceneObject(sceneObject: SceneObjectInterface, componentType: ComponentType) {
+  private rebuildSceneObject(objectId: number, componentType: ComponentType) {
     // Rebuild scene object using new descriptor and modifications
-    const object = this.objects.get(sceneObject.id)
+    const object = this.objects.get(objectId)
 
     if (object === undefined) {
       throw new Error('object not found')
@@ -444,7 +644,7 @@ class Scene implements SceneInterface {
       for (const child of node.children) {
         pending.push(child);
       }
-      if (node.sceneObject.id !== sceneObject.id) {
+      if (node.sceneObject.id !== objectId) {
         continue;
       }
 
@@ -546,7 +746,7 @@ class Scene implements SceneInterface {
 
       const entry = modifier.getModificationEntry(address.pathId);
       runInAction(() => { entry.sceneObject = modifications });
-      this.rebuildSceneObject(node.sceneObject, componentType);
+      this.rebuildSceneObject(node.sceneObject.id, componentType);
     }, false);
   }
 
@@ -577,7 +777,7 @@ class Scene implements SceneInterface {
         }
         entry.sceneObject = modifications;
       });
-      this.rebuildSceneObject(node.sceneObject, componentType);
+      this.rebuildSceneObject(node.sceneObject.id, componentType);
     }, false);
   }
 
@@ -607,7 +807,7 @@ class Scene implements SceneInterface {
           sourceModifier.getModificationEntry(source.pathId).sceneObject = sourceModifications;
         }
       });
-      this.rebuildSceneObject(node.sceneObject, componentType);
+      this.rebuildSceneObject(node.sceneObject.id, componentType);
     }, false);
   }
 
