@@ -5,12 +5,19 @@ import Billboard from '../Drawables/Billboard';
 import DrawableComponent from '../Drawables/DrawableComponent';
 import { removeUndefinedKeys } from '../Properties/Types';
 import { PSMaterialItem, PSMeshItem, PSRenderAlignment, PSRenderMode } from '../Properties/Property';
-import { runInAction } from 'mobx';
-import { DrawableType } from '../Drawables/DrawableInterface';
+import { observable, runInAction } from 'mobx';
 import { modelManager } from '../Models/ModelManager';
 import { type DrawableComponentInterface, type RenderNodeInterface } from '../Types';
 import { isRenderNode } from '../Drawables/SceneNodes/RenderNode';
 import { isDrawableComponent } from '../Drawables/SceneNodes/utils';
+
+// Billboard modes share geometry. A mesh selection is identified by its model ID.
+type DrawableSelection = 'billboard' | number | undefined;
+
+type DrawableRequest = {
+  selection: DrawableSelection;
+  promise: Promise<DrawableInterface | undefined>;
+};
 
 class Renderer extends PSModule {
   mode: PSRenderMode;
@@ -19,7 +26,19 @@ class Renderer extends PSModule {
 
   meshId: PSMeshItem;
 
-  drawable?: DrawableInterface;
+  private drawableRequest?: DrawableRequest;
+
+  @observable.ref
+  private accessor meshLoadFailure: { meshId: number; message: string } | undefined;
+
+  private get drawableSelection(): DrawableSelection {
+    return this.mode.get() === RenderMode.Mesh ? this.meshId.get() : 'billboard';
+  }
+
+  get meshLoadError(): string | undefined {
+    const failure = this.meshLoadFailure;
+    return failure?.meshId === this.drawableSelection ? failure?.message : undefined;
+  }
 
   renderAlignment: PSRenderAlignment;
 
@@ -31,18 +50,18 @@ class Renderer extends PSModule {
     super(descriptor?.enabled, defaultDescriptor?.enabled, onChange);
 
     this.materialId = new PSMaterialItem(
-      descriptor?.materialId, this.onMaterialChange,
+      descriptor?.materialId, this.notifyChange,
     )
 
-    this.meshId = new PSMeshItem(descriptor?.meshId, onChange)
+    this.meshId = new PSMeshItem(descriptor?.meshId, this.notifyChange)
 
     this.mode = new PSRenderMode(
-      descriptor?.mode, defaultDescriptor?.mode, this.onMaterialChange,
+      descriptor?.mode, defaultDescriptor?.mode, this.notifyChange,
     );
 
     this.renderAlignment = new PSRenderAlignment(
       descriptor?.renderAlignment, defaultDescriptor?.renderAlignment,
-      this.onMaterialChange,
+      this.notifyChange,
     );
   }
 
@@ -58,19 +77,13 @@ class Renderer extends PSModule {
       this.materialId.replace(descriptor.materialId, override);
     }
     if (reset || descriptor.meshId !== undefined) {
-      if (this.meshId.get() !== descriptor.meshId) {
-        this.drawable = undefined;
-      }
       this.meshId.replace(descriptor.meshId, override);
     }
   }
 
-  onMaterialChange = () => {
-    if (this.onChange) {
-      this.createDrawable();
-      this.onChange();
-    }
-  }
+  private notifyChange = () => {
+    this.onChange?.();
+  };
 
   toDescriptor(overridesOnly: boolean): RendererDescriptor | undefined {
     const descriptor = {
@@ -82,10 +95,6 @@ class Renderer extends PSModule {
     }
 
     return removeUndefinedKeys(descriptor)
-  }
-
-  protected setOnChange(onChange: () => void) {
-    super.setOnChange(onChange)
   }
 
   private getDrawableNode(node: RenderNodeInterface): DrawableComponentInterface | null {
@@ -108,64 +117,63 @@ class Renderer extends PSModule {
     return null;
   }
 
-  private async createDrawable() {
-    const neededType = () => {
-      switch (this.mode.get()) {
-        case RenderMode.Billboard:
-        case RenderMode.HorizontalBillboard:
-        case RenderMode.VerticalBillboard:
-        case RenderMode.StretchedBillboard:
-          return DrawableType.Billboard
+  private async loadMesh(meshId: number): Promise<DrawableInterface> {
+    const model = await modelManager.getModel(meshId);
+    const drawable = model && this.getDrawableNode(model)?.drawable;
+    if (!drawable) {
+      throw new Error(`Model #${meshId} has no usable mesh.`);
+    }
+    return drawable;
+  }
 
-        case RenderMode.Mesh:
-          return DrawableType.Mesh;
-      }
+  private getDrawableRequest(): DrawableRequest {
+    const selection = this.drawableSelection;
+    if (this.drawableRequest && this.drawableRequest.selection === selection) {
+      return this.drawableRequest;
     }
 
-    if (!this.drawable || this.drawable.type !== neededType()) {
-      switch (neededType()) {
-        case DrawableType.Billboard:
-          this.drawable = new Billboard()
-          break;
-
-        case DrawableType.Mesh: {
-          const meshId = this.meshId.get()
-          if (meshId) {
-            const model = await modelManager.getModel(meshId)
-
-            if (model) {
-              this.drawable = this.getDrawableNode(model)?.drawable
-            }
+    runInAction(() => { this.meshLoadFailure = undefined; });
+    const request: DrawableRequest = {
+      selection,
+      promise: typeof selection === 'number'
+        ? this.loadMesh(selection).catch((error: unknown) => {
+          if (this.drawableRequest === request && this.drawableSelection === selection) {
+            const detail = error instanceof Error ? ` ${error.message}` : '';
+            runInAction(() => {
+              this.meshLoadFailure = { meshId: selection, message: `Could not load the particle mesh.${detail}` };
+            });
           }
+          return undefined;
+        })
+        : Promise.resolve(selection === 'billboard' ? new Billboard() : undefined),
+    };
+    this.drawableRequest = request;
+    return request;
+  }
+
+  async createDrawableComponent(): Promise<DrawableComponent | undefined> {
+    while (true) {
+      const request = this.getDrawableRequest();
+      const drawable = await request.promise;
+      const isCurrent = () => this.drawableRequest === request && this.drawableSelection === request.selection;
+      if (!isCurrent()) {
+        continue;
+      }
+      if (!drawable) {
+        return undefined;
+      }
+      const materialId = this.materialId.get();
+      try {
+        const component = await DrawableComponent.create(drawable, materialId);
+        if (isCurrent() && this.materialId.get() === materialId) {
+          return component;
+        }
+      } catch (error) {
+        if (isCurrent() && this.materialId.get() === materialId) {
+          throw error;
         }
       }
     }
-
-    // switch (this.mode.get()) {
-    //   case RenderMode.Billboard:
-    //     if (!this.drawable || this.drawable.type !== DrawableType.Billboard) {
-    //       this.drawable = new Billboard()
-    //     }
-
-    //     break;
-
-    //   case RenderMode.HorizontalBillboard:
-    //     if (!this.drawable || this.drawable.type !== DrawableType.HorizontalBillboard) {
-    //       this.drawable = new HorizontalBillboard()
-    //     }
-
-    //     break;
-    // }
-  }
-
-  async createDrawableComponent(): Promise<DrawableComponent> {
-    return runInAction(async () => {
-      if (this.drawable === undefined) {
-        await this.createDrawable()
-      }
-
-      return DrawableComponent.create(this.drawable!, this.materialId.get());
-    })
   }
 
   setMaterial(materialId: number, override: boolean) {
@@ -174,6 +182,10 @@ class Renderer extends PSModule {
 
   setMesh(meshId: number, override: boolean) {
     runInAction(() => {
+      if (this.meshLoadFailure?.meshId === meshId) {
+        this.drawableRequest = undefined;
+        this.meshLoadFailure = undefined;
+      }
       this.meshId.set(meshId, override)
     })
   }

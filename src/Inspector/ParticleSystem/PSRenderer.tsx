@@ -126,6 +126,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
               propertyPath="renderer.meshId"
             >
               <div {...meshDrop}>{getMeshName()}</div>
+              {value.meshLoadError && <div role="alert">{value.meshLoadError}</div>}
             </Property>
           )
           : null

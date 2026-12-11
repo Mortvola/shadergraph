@@ -13,30 +13,27 @@ class ModelManager {
   modelMap: Map<number, RenderNodeInterface> = new Map()
 
   async getModel(id: number) {
-    const url = `/api/models/${id}`;
-
-    let model = this.modelMap.get(id);
-
-    if (!model) {
-      const promise = this.loading[id]
-
-      if (promise === undefined) {
-        this.loading[id] = loadFbx(url);
-
-        model = await this.loading[id]
-
-        if (model) {
-          this.modelMap.set(id, model)
-        }
-      }
-      else {
-        model = await promise
-      }
-
-      delete this.loading[id]
+    const cached = this.modelMap.get(id);
+    if (cached) {
+      return cached;
     }
 
-    return model;
+    const pending = this.loading[id];
+    if (pending) {
+      return pending;
+    }
+
+    const request = loadFbx(`/api/models/${id}`);
+    this.loading[id] = request;
+    try {
+      const model = await request;
+      if (model) {
+        this.modelMap.set(id, model);
+      }
+      return model;
+    } finally {
+      delete this.loading[id];
+    }
   }
 }
 

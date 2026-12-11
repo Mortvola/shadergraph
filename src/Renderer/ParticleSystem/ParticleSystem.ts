@@ -403,7 +403,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       }
 
       if (particle.drawable === null) {
-        particle.drawable = await this.props.renderer.createDrawableComponent()
+        const drawable = await this.props.renderer.createDrawableComponent();
+        if (!drawable) {
+          return;
+        }
+        particle.drawable = drawable;
         particle.renderNode.addComponent(particle.drawable);
       }
 
