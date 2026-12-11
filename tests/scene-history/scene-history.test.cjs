@@ -71,12 +71,17 @@ class HeadlessSceneObject {
     const transform = Object.fromEntries(Object.keys(values).map((channel) => [
       channel, { get: () => values[channel], override: false },
     ]));
+    let liveName = name;
     return {
       id,
-      name: { get: () => name },
+      name: { get: () => liveName },
       components: components.has('Transform') ? { Transform: transform } : {},
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       updateComponent(type, descriptor, override, reset) {
+        if (type === 'name') {
+          liveName = descriptor;
+          return;
+        }
         if (type !== 'Transform') {
           return;
         }
@@ -100,6 +105,14 @@ const Scene = load('src/Scene/Types/Scene.ts', {
   '../../Renderer/Types': rendererTypes,
   './SceneNode': SceneNode,
   './SceneObject': { default: HeadlessSceneObject },
+  '../../State/store': { store: {} },
+  '../../Project/Types/ProjectItem': {
+    default: class {
+      constructor(id, name, type, parent, itemId) {
+        Object.assign(this, { id, name, type, parent, itemId });
+      }
+    },
+  },
   './Types': { isTreeNodeDescriptor: (row) => row?.sceneObjectId !== undefined },
   './ModifierNode': load('src/Scene/Types/ModifierNode.ts'),
 }).default;
@@ -240,6 +253,74 @@ test('scene history replays placement, override, attachment, move, and deletion 
     await scene.stepSceneHistory('redo');
     assert.equal(scene.saveErrors.has('scene-history'), false);
     await verify(states[5]);
+  } finally {
+    await db.end();
+  }
+});
+
+
+test('prefab conversion keeps original and generated identities across history', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Conversion scene');
+    const { rows: [{ id: folderId }] } = await db.query(
+      "insert into folder_items(name, type) values ('Prefabs', 'folder') returning id",
+    );
+    const folder = { id: folderId, items: [], addItem(item) { this.items.push(item); } };
+    const scene = await Scene.fromDescriptor(main);
+    const parent = await scene.addChild(undefined, 'Parent', scene.root);
+    const child = await scene.addChild(undefined, 'Original child', parent);
+    const childId = child.id;
+    const objectId = child.sceneObject.id;
+    await scene.renameNode(child, 'Renamed child');
+    await scene.createPrefab(parent, folder);
+    assert.equal(folder.items.length, 1);
+    const [{ id: itemId, itemId: prefabId }] = folder.items;
+    const modifierId = scene.root.children[0].actualNodeId;
+    assert.ok(scene.root.children[0].modifierNode);
+    assert.equal(scene.root.children[0].children[0].sceneObject.name.get(), 'Renamed child');
+
+    const other = await expectSuccess(request('POST', `/api/tree-nodes/${main.id}`, {
+      ...ordinaryParent(main.rootNodeId), subSceneId: prefabId,
+    }));
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /in use elsewhere/i);
+    assert.equal(folder.items[0].id, itemId);
+    assert.equal(scene.root.children[0].actualNodeId, modifierId);
+    assert.equal(scene.canRedoScene, false);
+    await expectSuccess(request('DELETE', `/api/tree-nodes/${main.id}/${other.root.id}`));
+
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+    await step('undo');
+    assert.equal(folder.items.length, 0);
+    assert.equal(scene.root.children[0].id, parent.id);
+    const restored = scene.root.children[0].children[0];
+    assert.equal(restored.id, childId);
+    assert.equal(restored.sceneObject.id, objectId);
+    assert.equal(restored.sceneObject.name.get(), 'Renamed child');
+    assert.equal((await db.query('select id from scenes where id = $1', [prefabId])).rowCount, 0);
+    assert.equal((await db.query('select id from folder_items where id = $1', [itemId])).rowCount, 0);
+
+    await step('undo');
+    assert.equal(restored.sceneObject.name.get(), 'Original child');
+    await step('redo');
+    assert.equal(restored.sceneObject.name.get(), 'Renamed child');
+    await step('redo');
+    assert.equal(folder.items[0].id, itemId);
+    assert.equal(folder.items[0].itemId, prefabId);
+    assert.equal(scene.root.children[0].actualNodeId, modifierId);
+    assert.equal(scene.root.children[0].children[0].sceneObject.id, objectId);
+    const saved = await expectSuccess(request('GET', `/api/tree-nodes/${main.id}/${modifierId}`));
+    assert.ok(saved.objects.some((object) => object.id === objectId && object.name === 'Renamed child'));
   } finally {
     await db.end();
   }

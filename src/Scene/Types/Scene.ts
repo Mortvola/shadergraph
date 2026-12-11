@@ -106,10 +106,26 @@ type SubtreeEdit = {
   token: string;
 };
 
+type ConversionResponse = NodesResponse2 & {
+  item?: ItemResponse['item'];
+  conversionToken?: string;
+  removedItemId?: number;
+};
+
+type ConversionEdit = {
+  kind: 'convert-prefab';
+  sceneId: number;
+  parent: ParentDescriptor;
+  nodeId: number;
+  modifierId: number;
+  folder: FolderInterface;
+  token: string;
+};
+
 type SubtreeResponse = NodesResponse2 & { historyToken?: string };
 type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
-type SceneEdit = TransformEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | SubtreeEdit;
+type SceneEdit = TransformEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
 type TransformGroup = {
   node: SceneNode;
@@ -603,6 +619,8 @@ class Scene implements SceneInterface {
           await this.replayOverrideTransfer(edit, direction);
         } else if (edit.kind === 'reparent') {
           await this.replayReparent(edit, reverting);
+        } else if (edit.kind === 'convert-prefab') {
+          await this.replayConversion(edit, direction);
         } else {
           await this.replaySubtree(edit, reverting);
         }
@@ -1334,36 +1352,85 @@ class Scene implements SceneInterface {
 
     const sceneId = modifierNode?.modifierNode?.sceneId ?? node.sceneId
 
-    const response = await Http.post<unknown, ItemResponse>(`/api/tree-nodes/tree/${sceneId}`, payload)
-
-    if (!response.ok) {
-      throw new Error(await response.errorMessage('Could not create the prefab.'));
+    if (this.sceneHistoryPending) {
+      throw new Error('Wait for the current scene edit to finish.');
     }
-
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    let failure: unknown;
     try {
-      const body = await response.body();
-
-      const projectItem = new ProjectItem<SceneNode>(
-        body.item.id, body.item.name, body.item.type, folder, body.item.itemId,
-      );
-
-      projectItem.item = node;
-
-      folder.addItem(projectItem)
-
-      this.processNodeResponse(body, parent);
-      const replacement = await this.createTree(body.root.id, body.root.sceneId, parent);
-      if (!replacement) {
-        throw new Error('The server response did not resolve to a replacement node.');
+      await this.saves.enqueue('prefab-conversion', 'Could not create the prefab.', async () => {
+        let body: ConversionResponse;
+        try {
+          const response = await Http.post<unknown, ConversionResponse>(`/api/tree-nodes/tree/${sceneId}`, payload);
+          if (!response.ok) {
+            throw new Error(await response.errorMessage('Could not create the prefab.'));
+          }
+          body = await response.body();
+        } catch (error) {
+          failure = error instanceof Error ? error : new Error('Could not create the prefab.');
+          return;
+        }
+        if (body.conversionToken) {
+          this.recordSceneEdit({
+            kind: 'convert-prefab', sceneId, parent: parentDescriptor, nodeId: node.id,
+            modifierId: body.root.id, folder, token: body.conversionToken,
+          });
+        } else {
+          runInAction(() => { this.sceneRedo = []; });
+        }
+        await this.replaceConvertedNode(node, parent, folder, body);
+      }, false);
+      if (failure) {
+        throw failure;
       }
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
 
+  private async replaceConvertedNode(node: SceneNode, parent: SceneNode, folder: FolderInterface, body: ConversionResponse) {
+    const { item, removedItemId } = body;
+    runInAction(() => {
+      if (item) {
+        const projectItem = new ProjectItem<SceneNode>(item.id, item.name, item.type, folder, item.itemId);
+        projectItem.item = node;
+        folder.addItem(projectItem);
+      }
+      if (removedItemId !== undefined) {
+        folder.items = folder.items.filter((entry) => entry.id !== removedItemId);
+        const project = store.project;
+        if (project?.selectedItem?.id === removedItemId) {
+          project.selectedItem = null;
+        }
+      }
+      this.updateCachedParent(node.actualSceneId, node.actualNodeId, parent.getParentDescriptor().descriptor.parentNodeId, null);
+    });
+    const replacement = await this.attachSavedSubtree(body, parent);
+    if (replacement) {
+      const selected = this.selectedNode === node || this.selectedNode?.isAncestor(node);
       node.detachSelf();
-      if (this.selectedNode === node) {
+      if (selected) {
         this.setSelected(replacement);
       }
-    } catch (cause) {
-      throw new Error('The prefab was saved, but its replacement could not be displayed. Reopen the scene.', { cause });
     }
+  }
+
+  private async replayConversion(edit: ConversionEdit, direction: 'undo' | 'redo') {
+    const { sceneId, parent: address, folder, token } = edit;
+    const parent = this.findHistoryParent(sceneId, address);
+    const expected = direction === 'undo' ? edit.modifierId : edit.nodeId;
+    const node = parent?.children.find((entry) => entry.actualSceneId === sceneId && entry.actualNodeId === expected);
+    if (!node || !parent) {
+      throw new Error('The prefab conversion no longer matches the open scene hierarchy.');
+    }
+    const response = await Http.post<unknown, ConversionResponse>(`/api/tree-nodes/tree/${sceneId}/history`, { token, direction });
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('Could not replay the prefab conversion.'));
+    }
+    const body = await response.body();
+    edit.token = body.conversionToken ?? token;
+    await this.replaceConvertedNode(node, parent, folder, body);
   }
 
   async instantiatePrefab(subSceneId: number, parent: SceneNode) {
