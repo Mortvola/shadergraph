@@ -35,13 +35,17 @@ type OverrideOperation =
   | { apply: OverrideKey & OverrideTarget & { expected?: { previous: OverrideValue } } }
   | { replayApply: { token: string, direction: 'undo' | 'redo' } }
   | { remove: OverrideKey & { expected?: OverrideExpectation } }
-  | { source: OverrideKey & OverrideAddress }
+  | { source: OverrideKey & OverrideAddress & {
+    expected: { target: OverrideTarget, source: OverrideValue, destination: OverrideValue }
+  } }
+  | { replayTransfer: { token: string, direction: 'undo' | 'redo' } }
 
 type OverrideResult = {
   modifications: SceneObjectModifications,
   base?: ComponentPropsDescriptor | string,
   sourceModifications?: SceneObjectModifications,
   applyToken?: string,
+  transferToken?: string,
 }
 
 type TransformEdit = {
@@ -68,6 +72,12 @@ type OverrideEdit = OverrideEditLocation & {
 
 type ApplyOverrideEdit = OverrideEditLocation & {
   kind: 'apply-override';
+  token: string;
+};
+
+type TransferOverrideEdit = OverrideEditLocation & {
+  kind: 'transfer-override';
+  destination: OverrideAddress;
   token: string;
 };
 
@@ -99,7 +109,7 @@ type SubtreeEdit = {
 type SubtreeResponse = NodesResponse2 & { historyToken?: string };
 type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
-type SceneEdit = TransformEdit | OverrideEdit | ApplyOverrideEdit | ReparentEdit | RenameEdit | SubtreeEdit;
+type SceneEdit = TransformEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | SubtreeEdit;
 
 type TransformGroup = {
   node: SceneNode;
@@ -574,13 +584,15 @@ class Scene implements SceneInterface {
         } else if (edit.kind === 'rename') {
           await this.persistRename(edit, reverting);
         } else if (edit.kind === 'override') {
-          const modifier = this.findOverrideModifier(edit);
+          const { modifier } = this.findOverrideNode(edit);
           await this.persistOverrideEdit(edit, modifier, reverting);
         } else if (edit.kind === 'apply-override') {
-          const modifier = this.findOverrideModifier(edit);
+          const { modifier } = this.findOverrideNode(edit);
           this.requireSavedPrefab(edit.objectId, edit.componentType);
           const result = await this.updateOverride(edit.address, { replayApply: { token: edit.token, direction } });
           this.updateAppliedOverrideCache(edit, modifier, result);
+        } else if (edit.kind === 'transfer-override') {
+          await this.replayOverrideTransfer(edit, direction);
         } else if (edit.kind === 'reparent') {
           await this.replayReparent(edit, reverting);
         } else {
@@ -592,7 +604,7 @@ class Scene implements SceneInterface {
         });
         if (edit.kind === 'transform') {
           this.refreshSavedObject(edit.objectId, ComponentType.Transform);
-        } else if (edit.kind === 'override' || edit.kind === 'apply-override') {
+        } else if (edit.kind === 'override' || edit.kind === 'apply-override' || edit.kind === 'transfer-override') {
           this.refreshSavedObject(edit.objectId, edit.componentType, true);
         } else if (edit.kind === 'rename') {
           this.refreshSavedObject(edit.objectId, ComponentType.Self);
@@ -985,7 +997,7 @@ class Scene implements SceneInterface {
     return true;
   }
 
-  private findOverrideModifier(edit: OverrideEditLocation): ModifierNode {
+  private findOverrideNode(edit: OverrideEditLocation) {
     const { address, target, objectId, componentType } = edit;
     if (this.saves.unsaved.has(Scene.overrideSaveKey(address, componentType))) {
       throw new Error('Resolve the unsaved override first.');
@@ -994,8 +1006,9 @@ class Scene implements SceneInterface {
     for (let node = pending.pop(); node; node = pending.pop()) {
       if (node.id === target.nodeId && node.sceneId === target.sceneId && node.sceneObject.id === objectId) {
         const modifier = node.getTopLevelModifierNode()?.modifierNode;
-        if (modifier?.id === address.modifierNodeId && node.getPathId(modifier) === address.pathId) {
-          return modifier;
+        if (modifier?.id === address.modifierNodeId && modifier.sceneId === address.sceneId
+          && node.getPathId(modifier) === address.pathId) {
+          return { node, modifier };
         }
       }
       pending.push(...node.children);
@@ -1143,92 +1156,108 @@ class Scene implements SceneInterface {
     }
   }
 
-  private applyAsOverride(
+  private updateOverrideTransferCache(
+    source: OverrideAddress, sourceModifier: ModifierNode, destination: OverrideAddress, modifier: ModifierNode,
+    { modifications, sourceModifications }: OverrideResult,
+  ) {
+    runInAction(() => {
+      modifier.getModificationEntry(destination.pathId).sceneObject = modifications;
+      if (sourceModifications) {
+        sourceModifier.getModificationEntry(source.pathId).sceneObject = sourceModifications;
+      }
+    });
+  }
+
+  private async replayOverrideTransfer(edit: TransferOverrideEdit, direction: 'undo' | 'redo') {
+    const { address, destination, componentType, token } = edit;
+    const { node, modifier: sourceModifier } = this.findOverrideNode(edit);
+    const entry = this.getModifiers(node).find(({ modifier }) =>
+      modifier.id === destination.modifierNodeId && modifier.sceneId === destination.sceneId
+      && node.getPathId(modifier) === destination.pathId);
+    if (!entry) {
+      throw new Error('The destination override no longer matches the open scene hierarchy.');
+    }
+    if (this.saves.unsaved.has(Scene.overrideSaveKey(destination, componentType))) {
+      throw new Error('Resolve the unsaved destination override first.');
+    }
+    const result = await this.updateOverride(destination, { replayTransfer: { token, direction } });
+    this.updateOverrideTransferCache(address, sourceModifier, destination, entry.modifier, result);
+  }
+
+  private async applyAsOverride(
     root: SceneNode,
     node: SceneNode,
     modifier: ModifierNode,
     componentType: ComponentType,
     propertyPath?: string,
   ) {
-    if (componentType === ComponentType.Transform) {
-      this.finishTransformEdit();
-    }
     const sourceModifier = root.modifierNode;
-    if (!sourceModifier) {
+    if (this.sceneHistoryPending || !sourceModifier) {
       return;
     }
 
     const source = Scene.overrideAddress(node, sourceModifier);
-    const key = Scene.overrideSaveKey(source, componentType);
-    return this.saves.enqueue(key, 'Could not transfer the override.', async () => {
-      const destination = Scene.overrideAddress(node, modifier);
-      const { modifications, sourceModifications } = await this.updateOverride(destination, {
-        source: { ...source, key: componentType, propertyPath },
-      });
-
-      runInAction(() => {
-        modifier.getModificationEntry(destination.pathId).sceneObject = modifications;
-        if (sourceModifications) {
-          sourceModifier.getModificationEntry(source.pathId).sceneObject = sourceModifications;
+    const destination = Scene.overrideAddress(node, modifier);
+    const target = { nodeId: node.id, sceneId: node.sceneId };
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      await this.saves.enqueue('transfer-override', 'Could not transfer the override.', async () => {
+        if ([source, destination].some((address) => this.saves.unsaved.has(Scene.overrideSaveKey(address, componentType)))) {
+          throw new Error('Resolve the unsaved overrides first.');
         }
-      });
-      this.rebuildSceneObject(node.sceneObject.id, componentType);
-    }, false);
+        const result = await this.updateOverride(destination, {
+          source: {
+            ...source, key: componentType, propertyPath, expected: {
+              target,
+              source: this.savedOverride(sourceModifier, source.pathId, componentType),
+              destination: this.savedOverride(modifier, destination.pathId, componentType),
+            },
+          },
+        });
+        this.updateOverrideTransferCache(source, sourceModifier, destination, modifier, result);
+        if (result.transferToken) {
+          this.recordSceneEdit({
+            kind: 'transfer-override', address: source, destination, target,
+            objectId: node.sceneObject.id, componentType, token: result.transferToken,
+          });
+        } else {
+          runInAction(() => { this.sceneRedo = []; });
+        }
+        this.refreshSavedObject(node.sceneObject.id, componentType, true);
+      }, false);
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
   }
 
   getApplyTargets(node: SceneNode, componentType: ComponentType, propertyPath?: string) {
-    const t: { label: string, action: () => void, }[] = []
-
-    const root = node.getTopLevelModifierNode()
-
-    if (root === undefined) {
-      throw new Error('root is not defiend')
+    const root = node.getTopLevelModifierNode();
+    const source = root?.modifierNode;
+    const base = this.objects.get(node.sceneObject.id);
+    if (!root || !source || !base) {
+      return [];
     }
 
-    t.push({
-      label: 'Revert Override',
-      action: () => this.revertOverride(node, root.modifierNode!, componentType, propertyPath),
-    })
-
-    let n: SceneNode | undefined = node.sceneRoot;
-
-    while (n) {
-      if (n.sceneRoot.sceneId === node.sceneId) {
-        const base = this.objects.get(node.sceneObject.id)
-
-        if (base === undefined) {
-          throw new Error('object not found')
-        }
-
-        t.push({
-          label: `Apply to ${base.descriptor.name}`,
-          action: () => { this.applyOverride(node, root.modifierNode!, componentType, propertyPath) },
-        })
-      } else if (n.modifierNode) {
-        // If we reached a modifier node in the top level scene then
-        // we don't need to look any further.
-        if (n.modifierNode.sceneId === n.scene.root?.sceneId) {
-          break;
-        }
-
-        const object = this.objects.get(n.sceneRoot.sceneObject.id)
-
-        if (object === undefined) {
-          throw new Error('object not defined')
-        }
-
-        const modifierNode = n.modifierNode
-
-        t.push({
-          label: `Apply as override in ${object.descriptor.name}`,
-          action: () => { this.applyAsOverride(root, node, modifierNode, componentType, propertyPath) },
-        })
+    const targets: { label: string, action: () => void }[] = [{
+      label: `Apply to ${base.descriptor.name}`,
+      action: () => { void this.applyOverride(node, source, componentType, propertyPath); },
+    }];
+    for (const { modifier, node: instance } of this.getModifiers(node)) {
+      if (modifier !== source && instance) {
+        const parent = instance.parentModifierNode?.parent ?? instance.parent;
+        const name = parent?.sceneRoot.sceneObject.name.get() ?? instance.sceneObject.name.get();
+        targets.push({
+          label: `Apply as override in ${name}`,
+          action: () => { void this.applyAsOverride(root, node, modifier, componentType, propertyPath); },
+        });
       }
-
-      n = (n.parentModifierNode?.parent ?? n.parent)?.sceneRoot
     }
-
-    return t.reverse();
+    targets.push({
+      label: 'Revert Override',
+      action: () => { void this.revertOverride(node, source, componentType, propertyPath); },
+    });
+    return targets;
   }
 
   private async navigateTree(nodeId: number, sceneId: number, stack: SceneNode[]) {
