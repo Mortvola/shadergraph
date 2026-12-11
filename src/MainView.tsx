@@ -38,7 +38,7 @@ const MainView: React.FC = observer(() => {
       const key = event.key.toLowerCase();
       if (key === 'z') {
         event.preventDefault();
-        void scene.stepPositionHistory(event.shiftKey ? 'redo' : 'undo');
+        void scene.stepTransformHistory(event.shiftKey ? 'redo' : 'undo');
       }
     };
     window.addEventListener('keydown', handleHistoryKey);

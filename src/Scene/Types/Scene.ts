@@ -9,7 +9,7 @@ import type {
   ModificationEntry,
   NodeId,
   NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
-  SceneObjectInterface, SceneObjectModifications, TransformPropsDescriptor, TreeNodeDescriptor,
+  SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
 import SceneNode from './SceneNode';
 import SceneObject, { type ComponentMap } from './SceneObject';
@@ -39,20 +39,22 @@ type OverrideResult = {
   sourceModifications?: SceneObjectModifications,
 }
 
-type PositionEdit = {
+type TransformEdit = {
   objectId: number;
+  channel: TransformChannel;
   axis: 0 | 1 | 2;
   before: number;
   after: number;
 };
 
-type PositionGroup = {
+type TransformGroup = {
   node: SceneNode;
+  channel: TransformChannel;
   axis: 0 | 1 | 2;
 };
 
-type PositionDraft = {
-  group: PositionGroup;
+type TransformDraft = {
+  group: TransformGroup;
   value: number;
 };
 
@@ -87,36 +89,36 @@ class Scene implements SceneInterface {
   private readonly saves = new SaveQueue<string>();
 
   @observable.shallow
-  private accessor positionUndo: PositionEdit[] = [];
+  private accessor transformUndo: TransformEdit[] = [];
 
   @observable.shallow
-  private accessor positionRedo: PositionEdit[] = [];
+  private accessor transformRedo: TransformEdit[] = [];
 
   @observable
-  accessor positionEditPending = false;
+  accessor transformHistoryPending = false;
 
   @observable.ref
-  private accessor positionDraft: PositionDraft | undefined;
+  private accessor transformDraft: TransformDraft | undefined;
 
   @observable
-  private accessor positionWrites = 0;
+  private accessor transformWrites = 0;
 
-  private positionGroup?: PositionGroup;
+  private transformGroup?: TransformGroup;
 
-  private positionTimer?: ReturnType<typeof setTimeout>;
+  private transformTimer?: ReturnType<typeof setTimeout>;
 
-  private readonly latestPositionDrafts = new Map<string, PositionDraft>();
+  private readonly latestTransformDrafts = new Map<string, TransformDraft>();
 
-  get positionSavePending() {
-    return this.positionEditPending || this.positionDraft !== undefined || this.positionWrites > 0;
+  get transformSavePending() {
+    return this.transformHistoryPending || this.transformDraft !== undefined || this.transformWrites > 0;
   }
 
-  get canUndoPosition() {
-    return !this.positionEditPending && (this.positionUndo.length > 0 || this.positionSavePending);
+  get canUndoTransform() {
+    return !this.transformHistoryPending && (this.transformUndo.length > 0 || this.transformSavePending);
   }
 
-  get canRedoPosition() {
-    return !this.positionSavePending && this.positionRedo.length > 0;
+  get canRedoTransform() {
+    return !this.transformSavePending && this.transformRedo.length > 0;
   }
 
   get saveErrors(): ReadonlyMap<string, string> {
@@ -126,7 +128,7 @@ class Scene implements SceneInterface {
   private treeNavigation = 0;
 
   get pendingSaves(): Promise<void> {
-    this.finishPositionEdit();
+    this.finishTransformEdit();
     return this.saves.pending;
   }
 
@@ -263,122 +265,122 @@ class Scene implements SceneInterface {
     }
   }
 
-  setPositionAxis(node: SceneNode, axis: 0 | 1 | 2, value: number): void {
-    if (this.positionEditPending || node.scene !== this || !node.sceneObject.isTopLevel
+  setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void {
+    if (this.transformHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel
       || node.modifierNode || !Number.isFinite(value)) {
       return;
     }
 
-    if (this.positionGroup?.node !== node || this.positionGroup.axis !== axis) {
-      this.finishPositionEdit();
-      this.positionGroup = { node, axis };
+    if (this.transformGroup?.node !== node || this.transformGroup.channel !== channel || this.transformGroup.axis !== axis) {
+      this.finishTransformEdit();
+      this.transformGroup = { node, channel, axis };
     }
 
-    const draft = { group: this.positionGroup, value };
-    this.latestPositionDrafts.set(this.positionKey(draft.group), draft);
-    runInAction(() => { this.positionDraft = draft; });
-    this.applyPositionAxis(node, axis, value);
+    const draft = { group: this.transformGroup, value };
+    this.latestTransformDrafts.set(this.transformKey(draft.group), draft);
+    runInAction(() => { this.transformDraft = draft; });
+    this.applyTransformAxis(node, channel, axis, value);
 
-    clearTimeout(this.positionTimer);
-    this.positionTimer = setTimeout(() => this.flushPositionDraft(), 250);
+    clearTimeout(this.transformTimer);
+    this.transformTimer = setTimeout(() => this.flushTransformDraft(), 250);
   }
 
-  finishPositionEdit(): void {
-    this.positionGroup = undefined;
-    this.flushPositionDraft();
+  finishTransformEdit(): void {
+    this.transformGroup = undefined;
+    this.flushTransformDraft();
   }
 
-  private positionKey({ node, axis }: PositionGroup): string {
-    return `${node.sceneObject.id}:${axis}`;
+  private transformKey({ node, channel, axis }: TransformGroup): string {
+    return `${node.sceneObject.id}:${channel}:${axis}`;
   }
 
-  private applyPositionAxis(node: SceneNode, axis: 0 | 1 | 2, value: number) {
+  private applyTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number) {
     const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
     if (transform) {
-      const translate = [...transform.translate.get()];
-      translate[axis] = value;
-      node.sceneObject.updateComponent(ComponentType.Transform, { translate }, false);
+      const axes = [...transform[channel].get()];
+      axes[axis] = value;
+      node.sceneObject.updateComponent(ComponentType.Transform, { [channel]: axes }, false);
     }
   }
 
-  private flushPositionDraft() {
-    clearTimeout(this.positionTimer);
-    const draft = this.positionDraft;
+  private flushTransformDraft() {
+    clearTimeout(this.transformTimer);
+    const draft = this.transformDraft;
     if (!draft) {
       return;
     }
 
     const { group, value } = draft;
-    const { node, axis } = group;
+    const { node, channel, axis } = group;
     const objectId = node.sceneObject.id;
-    const key = this.positionKey(group);
+    const key = this.transformKey(group);
     runInAction(() => {
-      this.positionDraft = undefined;
-      this.positionWrites++;
+      this.transformDraft = undefined;
+      this.transformWrites++;
     });
 
-    const save = this.saves.enqueue('position-edit', 'Could not save the position.', async () => {
-      const before = await this.persistPositionAxis(objectId, axis, value);
+    const save = this.saves.enqueue('transform-edit', 'Could not save the transform.', async () => {
+      const before = await this.persistTransformAxis(objectId, channel, axis, value);
       if (before !== value) {
         runInAction(() => {
-          this.positionUndo.push({ objectId, axis, before, after: value });
-          if (this.positionUndo.length > 50) {
-            this.positionUndo.shift();
+          this.transformUndo.push({ objectId, channel, axis, before, after: value });
+          if (this.transformUndo.length > 50) {
+            this.transformUndo.shift();
           }
-          this.positionRedo = [];
+          this.transformRedo = [];
         });
       }
     }, false);
     void save.then(() => {
-      if (this.latestPositionDrafts.get(key) === draft) {
-        this.latestPositionDrafts.delete(key);
-        if (this.saves.errors.has('position-edit')) {
+      if (this.latestTransformDrafts.get(key) === draft) {
+        this.latestTransformDrafts.delete(key);
+        if (this.saves.errors.has('transform-edit')) {
           const transform = this.objects.get(objectId)?.components.get(ComponentType.Transform) as TransformPropsDescriptor | undefined;
           if (transform) {
-            this.applyPositionAxis(node, axis, transform.translate?.[axis] ?? 0);
+            this.applyTransformAxis(node, channel, axis, transform[channel]?.[axis] ?? (channel === 'scale' ? 1 : 0));
           }
         }
       }
-      runInAction(() => { this.positionWrites--; });
+      runInAction(() => { this.transformWrites--; });
     });
   }
 
-  async stepPositionHistory(direction: 'undo' | 'redo'): Promise<void> {
-    if (direction === 'undo' ? !this.canUndoPosition : !this.canRedoPosition) {
+  async stepTransformHistory(direction: 'undo' | 'redo'): Promise<void> {
+    if (direction === 'undo' ? !this.canUndoTransform : !this.canRedoTransform) {
       return;
     }
-    const wasSaving = this.positionSavePending;
-    this.finishPositionEdit();
-    runInAction(() => { this.positionEditPending = true; });
+    const wasSaving = this.transformSavePending;
+    this.finishTransformEdit();
+    runInAction(() => { this.transformHistoryPending = true; });
     try {
       await this.saves.pending;
-      if (wasSaving && this.saves.errors.has('position-edit')) {
+      if (wasSaving && this.saves.errors.has('transform-edit')) {
         return;
       }
-      const from = direction === 'undo' ? this.positionUndo : this.positionRedo;
-      const to = direction === 'undo' ? this.positionRedo : this.positionUndo;
+      const from = direction === 'undo' ? this.transformUndo : this.transformRedo;
+      const to = direction === 'undo' ? this.transformRedo : this.transformUndo;
       const edit = from.at(-1);
       if (!edit) {
         return;
       }
 
-      await this.saves.enqueue('position-history', `Could not ${direction} the position change.`, async () => {
+      await this.saves.enqueue('transform-history', `Could not ${direction} the transform edit.`, async () => {
         const reverting = direction === 'undo';
-        await this.persistPositionAxis(
-          edit.objectId, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
+        await this.persistTransformAxis(
+          edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
         );
         runInAction(() => {
           from.pop();
           to.push(edit);
         });
-        this.refreshSavedPosition(edit.objectId);
+        this.refreshSavedTransform(edit.objectId);
       }, false);
     } finally {
-      runInAction(() => { this.positionEditPending = false; });
+      runInAction(() => { this.transformHistoryPending = false; });
     }
   }
 
-  private async persistPositionAxis(objectId: number, axis: 0 | 1 | 2, value: number, expected?: number) {
+  private async persistTransformAxis(objectId: number, channel: TransformChannel, axis: 0 | 1 | 2, value: number, expected?: number) {
     const type = ComponentType.Transform;
     if (this.saves.unsaved.has(`base:${objectId}:${type}`)) {
       throw new Error('Resolve the unsaved transform changes first.');
@@ -388,24 +390,24 @@ class Scene implements SceneInterface {
     if (!transform) {
       throw new Error('The scene object no longer has a transform.');
     }
-    const translate = [0, 1, 2].map((index) => transform.translate?.[index] ?? 0);
-    const before = translate[axis];
+    const axes = [0, 1, 2].map((index) => transform[channel]?.[index] ?? (channel === 'scale' ? 1 : 0));
+    const before = axes[axis];
     if (expected !== undefined && before !== expected) {
-      throw new Error('The saved position has changed since this history step.');
+      throw new Error('The saved transform has changed since this history step.');
     }
     if (before !== value) {
-      translate[axis] = value;
-      await this.persistObjectComponent(objectId, type, { ...transform, translate });
+      axes[axis] = value;
+      await this.persistObjectComponent(objectId, type, { ...transform, [channel]: axes });
     }
     return before;
   }
 
-  private refreshSavedPosition(objectId: number) {
+  private refreshSavedTransform(objectId: number) {
     try {
       this.rebuildSceneObject(objectId, ComponentType.Transform);
     } catch {
       runInAction(() => {
-        this.treeError = 'The position was saved, but the scene could not be refreshed. Reopen the scene.';
+        this.treeError = 'The transform was saved, but the scene could not be refreshed. Reopen the scene.';
       });
     }
   }
