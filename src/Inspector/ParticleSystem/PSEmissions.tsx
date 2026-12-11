@@ -1,5 +1,7 @@
 import React from 'react';
-import type Emissions from '../../Renderer/ParticleSystem/Emissions';
+import { comparer } from 'mobx';
+import { EMISSIONS_DEFAULTS, type default as Emissions } from '../../Renderer/ParticleSystem/Emissions';
+import { PSBursts, type Burst } from '../../Renderer/Properties/PSBursts';
 import NumberInput from '../NumberInput';
 import Property from '../Property';
 import styles from './PSEmissions.module.scss';
@@ -15,72 +17,93 @@ type PropsType = {
   sceneNode: SceneNode,
 }
 
-const PSEmissions: React.FC<PropsType> = observer(({
-  emissions,
-  sceneNode,
-}) => {
+const burstFields = [
+  ['time', 'Time'],
+  ['cycles', 'Cycles'],
+  ['interval', 'Interval'],
+  ['probability', 'Probability'],
+] as const;
+
+const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => {
+  const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+  const tracked = !isOverride && !sceneNode.modifierNode;
+  const locked = tracked && scene.sceneHistoryPending;
+  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
+  const [activeKey, setActiveKey] = React.useState<string>();
+
+  const saveBursts = React.useCallback((rows: Burst[], grouping: 'typing' | 'discrete', previewApplied = false) => {
+    if (!tracked) {
+      emissions.bursts.set(rows, true);
+      return;
+    }
+    const descriptors = PSBursts.describe(rows);
+    scene.setComponentProperty(sceneNode, {
+      componentType: ComponentType.ParticleSystem,
+      path: ['emissions', 'bursts'],
+      grouping,
+      previewApplied,
+      defaultValue: [],
+      field: {
+        get: () => emissions.bursts.toDescriptor(false) ?? [],
+        replace: (saved) => {
+          if (comparer.structural(descriptors, saved)) {
+            emissions.bursts.replace(rows, false);
+          } else {
+            emissions.replaceBursts(saved);
+          }
+        },
+      },
+    }, descriptors);
+  }, [emissions, scene, sceneNode, tracked]);
+
+  React.useLayoutEffect(() => {
+    if (tracked) {
+      emissions.onBurstCountChange = (grouping) => saveBursts(emissions.bursts.get(), grouping, true);
+      return () => { emissions.onBurstCountChange = undefined; };
+    }
+  }, [emissions, saveBursts, tracked]);
 
   const handleRateChange = (value: number) => {
-    emissions.rate.set(value, isOverride);
-  }
-
-  const handleAddClick = () => {
-    emissions.addBurst()
-  }
-
-  const handleDeleteClick = () => {
-    if (activeRow !== undefined) {
-      emissions.deleteBurst(activeRow)
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem,
+        path: ['emissions', 'rate'],
+        grouping: 'typing',
+        defaultValue: EMISSIONS_DEFAULTS.rate,
+        field: emissions.rate,
+      }, value);
+    } else {
+      emissions.rate.set(value, isOverride);
     }
-  }
+  };
 
-  const handleTimeChange = (index: number, value: number) => {
-    emissions.updateBurstTime(index, value)
-  }
+  const rows = emissions.bursts.get();
+  const handleAddClick = () => {
+    const burst = emissions.createBurst();
+    saveBursts([...rows, burst], 'discrete');
+    setActiveKey(burst.key);
+  };
+  const handleDeleteClick = () => {
+    saveBursts(rows.filter((burst) => burst.key !== activeKey), 'discrete');
+    setActiveKey(undefined);
+  };
 
-  const handleCyclesChange = (index: number, value: number) => {
-    emissions.updateCycles(index, value)
-  }
-
-  const handleIntervalChange = (index: number, value: number) => {
-    emissions.updateIntervalTime(index, value)
-  }
-
-  const [activeRow, setActiveRow] = React.useState<number>()
-
-  const handleRowFocus = (index: number) => {
-    setActiveRow(index)
-  }
-
-  const renderBurstsTable = () => (
-    emissions.bursts.get().map((burst, index) => (
-      <React.Fragment key={burst.key}>
-        <div>
-          <NumberInput
-            value={burst.time}
-            onChange={(value: number) => handleTimeChange(index, value)}
-            onFocus={() => handleRowFocus(index)}
-          />
-        </div>
-        <div><PSValueInput value={burst.count} onFocus={() => handleRowFocus(index)} sceneNode={sceneNode} /></div>
-        <div>
-          <NumberInput
-            value={burst.cycles}
-            onFocus={() => handleRowFocus(index)}
-            onChange={(value: number) => handleCyclesChange(index, value)}
-          />
-        </div>
-        <div>
-          <NumberInput
-            value={burst.interval}
-            onFocus={() => handleRowFocus(index)}
-            onChange={(value: number) => handleIntervalChange(index, value)}
-          /></div>
-        <div><NumberInput value={burst.probability} onFocus={() => handleRowFocus(index)} /></div>
-      </React.Fragment>
-    ))
-  )
+  const renderBurstField = (burst: Burst, property: typeof burstFields[number][0], label: string) => (
+    <div key={property}>
+      <NumberInput
+        ariaLabel={label}
+        value={burst[property]}
+        onChange={(value) => saveBursts(
+          emissions.bursts.get().map((row) => row.key === burst.key ? { ...row, [property]: value } : row),
+          'typing',
+        )}
+        onFocus={() => setActiveKey(burst.key)}
+        onEditEnd={finishEdit}
+        readOnly={locked}
+      />
+    </div>
+  );
 
   return (
     <>
@@ -91,7 +114,7 @@ const PSEmissions: React.FC<PropsType> = observer(({
         componentType={ComponentType.ParticleSystem}
         propertyPath="emissions.rate"
       >
-        <NumberInput value={emissions.rate.get()} onChange={handleRateChange} />
+        <NumberInput value={emissions.rate.get()} onChange={handleRateChange} onEditEnd={finishEdit} readOnly={locked} />
       </Property>
       <div className={styles.bursts}>
         <Property
@@ -104,18 +127,27 @@ const PSEmissions: React.FC<PropsType> = observer(({
         <div className={styles.table}>
           <div className={styles.title}>Time</div>
           <div className={styles.title}>Count</div>
-          <div className={styles.title}>Cycles</div>
-          <div className={styles.title}>Interval</div>
-          <div className={styles.title}>Probability</div>
-          {
-            renderBurstsTable()
-          }
+          {burstFields.slice(1).map(([key, label]) => <div className={styles.title} key={key}>{label}</div>)}
+          {rows.map((burst) => (
+            <React.Fragment key={burst.key}>
+              {renderBurstField(burst, 'time', 'Time')}
+              <div onFocusCapture={() => setActiveKey(burst.key)} onPointerDownCapture={() => setActiveKey(burst.key)}>
+                <PSValueInput value={burst.count} onEditEnd={finishEdit} readOnly={locked} sceneNode={sceneNode} />
+              </div>
+              {burstFields.slice(1).map(([key, label]) => renderBurstField(burst, key, label))}
+            </React.Fragment>
+          ))}
         </div>
-        <Button className={styles.iconButton} onClick={handleAddClick}><PlusIcon size={12} /></Button>
-        <Button className={styles.iconButton} onClick={handleDeleteClick}><MinusIcon size={12} /></Button>
+        <Button className={styles.iconButton} aria-label="Add burst" onClick={handleAddClick} disabled={locked}>
+          <PlusIcon size={12} />
+        </Button>
+        <Button className={styles.iconButton} aria-label="Delete selected burst" onClick={handleDeleteClick}
+          disabled={locked || !rows.some(({ key }) => key === activeKey)}>
+          <MinusIcon size={12} />
+        </Button>
       </div>
     </>
-  )
-})
+  );
+});
 
 export default PSEmissions;

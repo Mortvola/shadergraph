@@ -7,12 +7,14 @@ import { CheckIcon } from 'lucide-react';
 
 type PropsType = {
   value: PSValueType
+  disabled?: boolean,
   onChange: (value: PSValueType) => void,
 }
 
 const PSValueTypeSelector: React.FC<PropsType> = observer(({
   value,
   onChange,
+  disabled,
 }) => {
   const handleSelect = (value: string | null) => {
     if (value !== null) {
@@ -35,7 +37,7 @@ const PSValueTypeSelector: React.FC<PropsType> = observer(({
 
   return (
     <Dropdown className={styles.options} onSelect={handleSelect}>
-      <Dropdown.Toggle variant="success" id="dropdown-basic" />
+      <Dropdown.Toggle variant="success" id="dropdown-basic" disabled={disabled} />
 
       <Dropdown.Menu>
         {

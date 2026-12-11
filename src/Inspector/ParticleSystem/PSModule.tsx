@@ -14,6 +14,7 @@ type PropsType = {
   propertyPath: string,
   children?: React.ReactNode,
   sceneNode: SceneNode,
+  historyDefaultEnabled?: boolean,
 }
 
 const PSModule: React.FC<PropsType> = observer(({
@@ -22,8 +23,11 @@ const PSModule: React.FC<PropsType> = observer(({
   propertyPath,
   children,
   sceneNode,
+  historyDefaultEnabled,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+
+  const tracked = historyDefaultEnabled !== undefined && !isOverride && !sceneNode.modifierNode;
 
   const [open, setOpen] = React.useState<boolean>(false);
 
@@ -32,7 +36,17 @@ const PSModule: React.FC<PropsType> = observer(({
   }
 
   const handleEnableChange = (value: boolean) => {
-    module.enabled.set(value, isOverride)
+    if (tracked) {
+      sceneNode.scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem,
+        path: [...propertyPath.split('.'), 'enabled'],
+        grouping: 'discrete',
+        field: module.enabled,
+        defaultValue: historyDefaultEnabled,
+      }, value);
+    } else {
+      module.enabled.set(value, isOverride);
+    }
   }
 
   return (
@@ -50,6 +64,7 @@ const PSModule: React.FC<PropsType> = observer(({
           }
           value={module.enabled.get()}
           onChange={handleEnableChange}
+          disabled={tracked && sceneNode.scene.sceneHistoryPending}
         />
       </div>
       {

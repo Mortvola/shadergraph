@@ -7,6 +7,7 @@ import type PSCurve from '../Renderer/Properties/PSCurve';
 type PropsType = {
   value: PSCurve,
   isOverride: boolean,
+  disabled?: boolean,
   range?: [number, number],
   onRangeChange?: (range: [number, number]) => void,
 }
@@ -14,6 +15,7 @@ type PropsType = {
 const CurveEditor: React.FC<PropsType> = observer(({
   value,
   isOverride,
+  disabled,
   range,
   onRangeChange,
 }) => {
@@ -32,7 +34,7 @@ const CurveEditor: React.FC<PropsType> = observer(({
 
     const element = ref.current;
 
-    if (element) {
+    if (element && !disabled) {
       setAnchor(element);
     }
   }

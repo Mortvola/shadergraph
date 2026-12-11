@@ -71,6 +71,27 @@ const { default: LightProps, LIGHT_DEFAULT_ATTENUATION } = load('src/Renderer/Pr
   './PropsBase': { default: class {} },
 });
 
+const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
+const propertyBase = load('src/Renderer/Properties/PropertyBase.ts');
+const properties = load('src/Renderer/Properties/Property.ts', {
+  '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase,
+});
+const moduleProps = load('src/Renderer/Properties/PSModule.ts', { './Property': properties });
+const { PSBursts } = load('src/Renderer/Properties/PSBursts.ts', { './Property': properties });
+const psValue = load('src/Renderer/Properties/PSValue.ts', {
+  '../ParticleSystem/Types': particleTypes,
+  './PropertyBase': propertyBase,
+  './PSCurve': load('src/Renderer/Properties/PSCurve.ts'),
+});
+const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', {
+  '../Properties/Property': properties,
+  '../Properties/PSModule': moduleProps,
+  '../Properties/PSBursts': { PSBursts },
+  '../Properties/PSValue': psValue,
+  '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
+  uuid: require('uuid'),
+});
+
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
     const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
@@ -89,6 +110,7 @@ class HeadlessSceneObject {
       duration: makeProperty(descriptor.duration ?? 5),
       startDelay: makeProperty(descriptor.startDelay ?? 0),
       loop: makeProperty(descriptor.loop ?? true),
+      emissions: new Emissions(descriptor.emissions),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -118,6 +140,8 @@ class HeadlessSceneObject {
               particle[key].replace(descriptor[key] ?? fallback);
             }
           }
+          particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
+            override, reset);
           for (const [key, fallback] of Object.entries(rendererDefaults)) {
             if (reset || descriptor.renderer?.[key] !== undefined) {
               particle.renderer[key].replace(descriptor.renderer?.[key] ?? fallback);
@@ -666,6 +690,103 @@ test('particle renderer mode, mesh, and alignment replay independently of materi
     await verify('Mesh', meshId, 'Local');
     await step('redo');
     await verify('Horizontal Billboard', meshId, 'Local');
+  } finally {
+    await db.end();
+  }
+});
+
+test('emissions history replays toggles, grouped rate edits, and ordered burst changes', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Emissions history scene');
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => ({ emissions: { enabled: true, rate: 2, bursts: [] }, loop: false }) },
+    }, 'Emitter', scene.root);
+    const emissions = node.sceneObject.components.ParticleSystem.emissions;
+
+    function edit(property, field, defaultValue, value, grouping, previewApplied = false) {
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: ['emissions', property], field, defaultValue, grouping, previewApplied,
+      }, value);
+    }
+    function saveBursts(rows, grouping = 'discrete', previewApplied = false) {
+      edit('bursts', {
+        get: () => PSBursts.describe(emissions.bursts.get()),
+        replace: (value) => emissions.replaceBursts(value),
+      }, [], PSBursts.describe(rows), grouping, previewApplied);
+    }
+    const rows = () => emissions.bursts.get();
+    emissions.onBurstCountChange = (grouping) => saveBursts(rows(), grouping, true);
+
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.equal(props.loop, false);
+      return props.emissions;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    edit('enabled', emissions.enabled, true, false, 'discrete');
+    edit('rate', emissions.rate, 2, 1, 'typing');
+    edit('rate', emissions.rate, 2, 12, 'typing');
+    saveBursts([emissions.createBurst()]);
+    saveBursts([...rows(), emissions.createBurst({ time: 4, count: { value: [6, 6] }, cycles: 2, interval: 1, probability: 1 })]);
+    saveBursts(rows().map((row, index) => index === 0 ? { ...row, time: 1 } : row), 'typing');
+    saveBursts(rows().map((row, index) => index === 0 ? { ...row, time: 12 } : row), 'typing');
+    scene.finishPropertyEdits();
+    rows()[0].count.value = { value: [3, 1] };
+    rows()[0].count.value = { value: [32, 1] };
+    scene.finishPropertyEdits();
+    saveBursts(rows().slice(0, 1));
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.deepEqual((await saved()).bursts.map(({ time }) => time), [12]);
+
+    await step('undo');
+    assert.deepEqual((await saved()).bursts.map(({ time }) => time), [12, 4]);
+    assert.equal(rows()[0].count.value[0], 32);
+    assert.equal(rows()[1].count.value[0], 6);
+    await step('undo');
+    assert.equal(rows()[0].count.value[0], 1);
+    await step('undo');
+    assert.deepEqual((await saved()).bursts.map(({ time }) => time), [0, 4]);
+    await step('undo');
+    await step('undo');
+    assert.equal(rows().length, 0);
+    await step('undo');
+    assert.equal(emissions.rate.get(), 2);
+    assert.equal(emissions.enabled.get(), false);
+    await step('undo');
+    assert.equal(emissions.enabled.get(), true);
+
+    for (let i = 0; i < 7; i++) {
+      await step('redo');
+    }
+    assert.deepEqual((await saved()).bursts.map(({ time }) => time), [12]);
+    assert.equal(rows()[0].count.value[0], 32);
+    assert.equal(emissions.rate.get(), 12);
+    assert.equal(emissions.enabled.get(), false);
+
+    const before = (await saved()).bursts;
+    const newer = before.map((burst) => ({ ...burst, probability: 0.5 }));
+    await expectSuccess(request('PATCH', `/api/scene-objects/${node.sceneObject.id}/components/ParticleSystem/property`, {
+      path: ['emissions', 'bursts'], previous: { value: before }, value: { value: newer },
+    }));
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
+    assert.deepEqual((await saved()).bursts, newer);
+    assert.equal(scene.canRedoScene, false);
   } finally {
     await db.end();
   }

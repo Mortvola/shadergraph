@@ -1,133 +1,73 @@
+import { comparer } from 'mobx';
+import { v4 as uuidv4 } from 'uuid';
 import { PSNumber } from '../Properties/Property';
 import { removeUndefinedKeys } from '../Properties/Types';
 import PSModule from '../Properties/PSModule';
-import { type EmissionsDescriptor } from './Types';
-import { PSBursts } from '../Properties/PSBursts';
+import { type BurstDescriptor, type EmissionsDescriptor } from './Types';
+import { PSBursts, type Burst } from '../Properties/PSBursts';
 import PSValue from '../Properties/PSValue';
-import { runInAction } from 'mobx';
-import { v4 as uuidv4 } from 'uuid';
+
+export const EMISSIONS_DEFAULTS = { enabled: true, rate: 2 } as const;
 
 class Emissions extends PSModule {
-  rate: PSNumber
+  rate: PSNumber;
 
-  bursts: PSBursts
+  bursts: PSBursts;
+
+  onBurstCountChange?: (grouping: 'typing' | 'discrete') => void;
 
   constructor(descriptor?: EmissionsDescriptor, onChange?: () => void) {
-    super(descriptor?.enabled, true, onChange)
-
-    this.rate = new PSNumber(descriptor?.rate, 2, this.onChange)
-
-    const bursts = descriptor?.bursts
-      ? descriptor.bursts.map((burst) => ({
-          key: uuidv4(),
-          time: burst.time,
-          count: new PSValue(burst.count, undefined, this.onChange),
-          cycles: burst.cycles,
-          interval: burst.interval ?? 1,
-          probability: burst.probability,
-        }))
-      : []
-
-    this.bursts = new PSBursts(bursts, undefined, this.onChange)
+    super(descriptor?.enabled, EMISSIONS_DEFAULTS.enabled, onChange);
+    this.rate = new PSNumber(descriptor?.rate, EMISSIONS_DEFAULTS.rate, this.onChange);
+    this.bursts = new PSBursts(descriptor?.bursts?.map((burst) => this.createBurst(burst)), undefined, this.onChange);
   }
 
-  update(descriptor?: EmissionsDescriptor, override = false) {
-    if (descriptor) {
-      this.enabled.applyModifications(descriptor.enabled, override)
-      this.rate.applyModifications(descriptor.rate, override)
+  createBurst(descriptor: BurstDescriptor = { time: 0, count: { value: [1, 1] }, cycles: 1, interval: 1, probability: 1 }): Burst {
+    const count = new PSValue(descriptor.count);
+    let type = count.valueType;
+    let points = count.curve.map((curve) => curve.points);
+    count.onChange = () => {
+      const discrete = type !== count.valueType || count.curve.some((curve, index) => curve.points !== points[index]);
+      type = count.valueType;
+      points = count.curve.map((curve) => curve.points);
+      if (this.onBurstCountChange) {
+        this.onBurstCountChange(discrete ? 'discrete' : 'typing');
+      } else {
+        this.onChange?.();
+      }
+    };
+    return {
+      key: uuidv4(), count, time: descriptor.time, cycles: descriptor.cycles,
+      interval: descriptor.interval ?? 1, probability: descriptor.probability,
+    };
+  }
 
-      this.bursts.applyModifications(
-        descriptor.bursts?.map((burst) => ({
-          key: uuidv4(),
-          time: burst.time,
-          count: new PSValue(burst.count, undefined, this.onChange),
-          cycles: burst.cycles,
-          interval: burst.interval ?? 1,
-          probability: burst.probability,
-        })),
-        override,
-      )
+  replaceBursts(descriptors: BurstDescriptor[], override = false) {
+    const current = this.bursts.get();
+    const packed = PSBursts.describe(current);
+    if (comparer.structural(packed, descriptors) && this.bursts.override === override) {
+      return;
     }
+    this.bursts.replace(descriptors.map((descriptor, index) =>
+      comparer.structural(packed[index], descriptor) ? current[index] : this.createBurst(descriptor)), override);
   }
 
-  addBurst() {
-    runInAction(() => {
-      this.bursts.set(
-        [
-          ...this.bursts.get(),
-          {
-            key: uuidv4(),
-            time: 0,
-            count: new PSValue({ value: [1, 1] }),
-            cycles: 1,
-            interval: 1,
-            probability: 1,
-          },
-        ],
-        true,
-      )
-    })
-  }
-
-  deleteBurst(index: number) {
-    runInAction(() => {
-      this.bursts.set(
-        [
-          ...this.bursts.get().slice(0, index),
-          ...this.bursts.get().slice(index + 1),
-        ],
-        true,
-      )
-    })
-  }
-
-  updateBurstTime(index: number, value: number) {
-    runInAction(() => {
-      this.bursts.set(
-        [
-          ...this.bursts.get().slice(0, index),
-          { ...this.bursts.get()[index], time: value },
-          ...this.bursts.get().slice(index + 1),
-        ],
-        true,
-      )
-    })
-  }
-
-  updateCycles(index: number, value: number) {
-    runInAction(() => {
-      this.bursts.set(
-        [
-          ...this.bursts.get().slice(0, index),
-          { ...this.bursts.get()[index], cycles: value },
-          ...this.bursts.get().slice(index + 1),
-        ],
-        true,
-      )
-    })
-  }
-
-  updateIntervalTime(index: number, value: number) {
-    runInAction(() => {
-      this.bursts.set(
-        [
-          ...this.bursts.get().slice(0, index),
-          { ...this.bursts.get()[index], interval: value },
-          ...this.bursts.get().slice(index + 1),
-        ],
-        true,
-      )
-    })
+  update(descriptor?: EmissionsDescriptor, override = false, reset = false) {
+    if (descriptor) {
+      this.enabled.applyModifications(descriptor.enabled, override);
+      this.rate.applyModifications(descriptor.rate, override);
+    }
+    if (descriptor?.bursts || reset) {
+      this.replaceBursts(descriptor?.bursts ?? [], override);
+    }
   }
 
   toDescriptor(overridesOnly: boolean): EmissionsDescriptor | undefined {
-    const descriptor = {
+    return removeUndefinedKeys({
       enabled: this.enabled.toDescriptor(overridesOnly),
       rate: this.rate.toDescriptor(overridesOnly),
       bursts: this.bursts.toDescriptor(overridesOnly),
-    }
-
-    return removeUndefinedKeys(descriptor)
+    });
   }
 }
 

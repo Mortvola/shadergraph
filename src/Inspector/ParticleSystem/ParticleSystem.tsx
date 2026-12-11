@@ -16,6 +16,7 @@ import PSSpaceTypeSelector from './PSSpaceTypeSelector';
 import PSValue3DInput from './PSValue3DInput';
 import Checkbox from '../../ShaderEditor/Controls/Checkbox';
 import PSEmissions from './PSEmissions';
+import { EMISSIONS_DEFAULTS } from '../../Renderer/ParticleSystem/Emissions';
 import type SceneNode from '../../Scene/Types/SceneNode';
 import { ComponentType } from '../../Renderer/Types';
 
@@ -182,7 +183,8 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           <PSValueInput value={particleSystemProps.gravityModifier} sceneNode={sceneNode} />
         </Property>
       </div>
-      <PSModule title="Emissions" propertyPath="emissions" module={particleSystemProps.emissions} sceneNode={sceneNode}>
+      <PSModule title="Emissions" propertyPath="emissions" module={particleSystemProps.emissions} sceneNode={sceneNode}
+        historyDefaultEnabled={EMISSIONS_DEFAULTS.enabled}>
         <PSEmissions emissions={particleSystemProps.emissions} sceneNode={sceneNode} />
       </PSModule>
       <PSModule title="Shape" propertyPath="shape" module={particleSystemProps.shape} sceneNode={sceneNode}>

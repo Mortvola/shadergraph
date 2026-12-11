@@ -152,7 +152,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
   this.duration.applyModifications(descriptor.duration, override)
   this.startDelay.applyModifications(descriptor.startDelay, override)
   this.loop.applyModifications(descriptor.loop, override)
-  this.emissions.update(descriptor.emissions, override)
+  this.emissions.update(descriptor.emissions, override, reset)
   this.maxPoints.applyModifications(descriptor.maxPoints, override)
   this.lifetime.update(descriptor.lifetime, override)
   this.shape.update(descriptor.shape, override)

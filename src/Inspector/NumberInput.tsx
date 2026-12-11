@@ -9,6 +9,7 @@ type PropsType = {
   onEditEnd?: () => void,
   readOnly?: boolean,
   title?: string,
+  ariaLabel?: string,
 }
 
 const NumberInput: React.FC<PropsType> = ({
@@ -19,6 +20,7 @@ const NumberInput: React.FC<PropsType> = ({
   onEditEnd,
   readOnly,
   title,
+  ariaLabel,
 }) => {
   const [stringValue, setStringValue] = React.useState<string>(value.toString())
   const editing = React.useRef(false);
@@ -59,6 +61,7 @@ const NumberInput: React.FC<PropsType> = ({
   return (
     <input
       type="text"
+      aria-label={ariaLabel}
       className={styles.input}
       value={stringValue}
       readOnly={readOnly}

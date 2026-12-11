@@ -11,6 +11,8 @@ type PropsType = {
   value: PSValue,
   onFocus?: () => void,
   onBlur?: () => void,
+  onEditEnd?: () => void,
+  readOnly?: boolean,
   sceneNode: SceneNode,
 }
 
@@ -18,6 +20,8 @@ const PSValueInput: React.FC<PropsType> = observer(({
   value,
   onFocus,
   onBlur,
+  onEditEnd,
+  readOnly,
   sceneNode,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
@@ -52,6 +56,8 @@ const PSValueInput: React.FC<PropsType> = observer(({
                     onChange={handleMinChange}
                     onFocus={onFocus}
                     onBlur={onBlur}
+                    onEditEnd={onEditEnd}
+                    readOnly={readOnly}
                   />
                 )
 
@@ -62,6 +68,7 @@ const PSValueInput: React.FC<PropsType> = observer(({
                     isOverride={isOverride}
                     range={value.curveRange}
                     onRangeChange={handleRangeChange}
+                    disabled={readOnly}
                   />
                 )
             }
@@ -81,6 +88,8 @@ const PSValueInput: React.FC<PropsType> = observer(({
                     onChange={handleMaxChange}
                     onFocus={onFocus}
                     onBlur={onBlur}
+                    onEditEnd={onEditEnd}
+                    readOnly={readOnly}
                   />
                 )
             }
@@ -89,7 +98,7 @@ const PSValueInput: React.FC<PropsType> = observer(({
           }
         )()
       }
-      <PSValueTypeSelector value={value.valueType} onChange={handleTypeChange} />
+      <PSValueTypeSelector value={value.valueType} onChange={handleTypeChange} disabled={readOnly} />
     </div>
   )
 })

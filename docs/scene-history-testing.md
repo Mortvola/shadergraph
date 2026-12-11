@@ -19,3 +19,5 @@ The ordinary particle system test interleaves grouped Duration and Start Delay e
 The Light test covers grouped attenuation field edits and one-step preset replay. It verifies that replay preserves a newer color and rejects the whole preset rollback when a single attenuation value conflicts. It also verifies that a slow color drag stays one undo step and that color and preset changes replay in order.
 
 The particle renderer test covers Render Mode, Mesh, and Render Alignment as separate steps. It checks that replay preserves the Material and that switching away from Mesh mode keeps the saved mesh assignment.
+
+The Emissions test replays Enabled and grouped Rate edits along with burst additions, edits, and deletion. It checks burst order and count values on restore and verifies that replay rejects a newer saved burst list.
