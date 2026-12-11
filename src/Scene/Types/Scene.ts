@@ -102,7 +102,7 @@ type SubtreeEdit = {
   kind: 'create' | 'delete' | 'place-prefab' | 'delete-prefab';
   sceneId: number;
   nodeId: number;
-  parentId: number;
+  parent: ParentDescriptor;
   token: string;
 };
 
@@ -525,27 +525,40 @@ class Scene implements SceneInterface {
     throw new Error('The rename no longer matches the open scene hierarchy.');
   }
 
+  private *openSceneNodes(sceneId: number) {
+    const pending = this.root?.sceneId === sceneId ? [this.root] : [];
+    for (let node = pending.pop(); node; node = pending.pop()) {
+      yield node;
+      pending.push(...node.children);
+    }
+  }
+
+  private findHistoryParent(sceneId: number, parent: ParentDescriptor) {
+    let destination: SceneNode | undefined;
+    for (const node of this.openSceneNodes(sceneId)) {
+      if (comparer.structural(node.getParentDescriptor().descriptor, parent)) {
+        if (destination) {
+          throw new Error('The attachment path matches multiple parents in the open scene hierarchy.');
+        }
+        destination = node;
+      }
+    }
+    return destination;
+  }
+
   private async replayReparent(edit: ReparentEdit, reverting: boolean) {
     const expectedParent = reverting ? edit.after : edit.before;
     const destinationParent = reverting ? edit.before : edit.after;
     let node: SceneNode | undefined;
-    let destination: SceneNode | undefined;
-    const pending = this.root?.sceneId === edit.sceneId ? [this.root] : [];
-    for (let entry = pending.pop(); entry; entry = pending.pop()) {
+    for (const entry of this.openSceneNodes(edit.sceneId)) {
       if (entry.actualSceneId === edit.sceneId && entry.actualNodeId === edit.nodeId && !entry.modifierNode) {
         if (node) {
           throw new Error('The moved node matches multiple nodes in the open scene hierarchy.');
         }
         node = entry;
       }
-      if (comparer.structural(entry.getParentDescriptor().descriptor, destinationParent)) {
-        if (destination) {
-          throw new Error('The move destination matches multiple nodes in the open scene hierarchy.');
-        }
-        destination = entry;
-      }
-      pending.push(...entry.children);
     }
+    const destination = this.findHistoryParent(edit.sceneId, destinationParent);
     if (!node?.parent || !destination
       || !comparer.structural(node.parent.getParentDescriptor().descriptor, expectedParent)) {
       throw new Error('The move no longer matches the open scene hierarchy.');
@@ -1387,7 +1400,7 @@ class Scene implements SceneInterface {
         }
         if (body.historyToken) {
           this.recordSceneEdit({
-            kind: 'place-prefab', sceneId, nodeId: body.root.id, parentId: parent.id, token: body.historyToken,
+            kind: 'place-prefab', sceneId, nodeId: body.root.id, parent: parentDescriptor, token: body.historyToken,
           });
         } else {
           runInAction(() => { this.sceneRedo = []; });
@@ -1497,7 +1510,7 @@ class Scene implements SceneInterface {
     let failure: Error | undefined;
     try {
       await this.saves.enqueue('scene-delete', 'Could not delete the scene node.', async () => {
-        const parentId = node.parent?.id;
+        const parent = node.parent?.getParentDescriptor().descriptor;
         const { actualSceneId: sceneId, actualNodeId: nodeId } = node;
         let result: DeleteResponse;
         try {
@@ -1511,9 +1524,9 @@ class Scene implements SceneInterface {
           failure = error instanceof Error ? error : new Error('Could not delete the scene node.');
           return;
         }
-        if (result.historyToken && parentId !== undefined) {
+        if (result.historyToken && parent) {
           const kind = node.modifierNode ? 'delete-prefab' : 'delete';
-          this.recordSceneEdit({ kind, sceneId, nodeId, parentId, token: result.historyToken });
+          this.recordSceneEdit({ kind, sceneId, nodeId, parent, token: result.historyToken });
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
@@ -1543,22 +1556,15 @@ class Scene implements SceneInterface {
   }
 
   private async replaySubtree(edit: SubtreeEdit, reverting: boolean) {
-    const { sceneId, nodeId, parentId, token } = edit;
+    const { sceneId, nodeId, parent, token } = edit;
     const creation = edit.kind === 'create' || edit.kind === 'place-prefab';
     const deleting = creation === reverting;
     const url = `/api/tree-nodes/${sceneId}/${nodeId}/history`;
-    const deletingPrefab = deleting && (edit.kind === 'place-prefab' || edit.kind === 'delete-prefab');
-    const targetId = deleting && !deletingPrefab ? nodeId : parentId;
-    let target: SceneNode | undefined;
-    for (const entry of this.ordinaryNodes(sceneId)) {
-      if (entry.id === targetId) {
-        target = deletingPrefab
-          ? entry.children.find((child) => child.modifierNode?.id === nodeId)
-          : entry;
-        break;
-      }
-    }
-    if (!target || (deleting && target.parent?.id !== parentId)) {
+    const destination = this.findHistoryParent(sceneId, parent);
+    const target = deleting
+      ? destination?.children.find((child) => child.actualSceneId === sceneId && child.actualNodeId === nodeId)
+      : destination;
+    if (!target) {
       throw new Error('This history step no longer matches the open scene hierarchy.');
     }
     if (deleting) {
@@ -1615,7 +1621,7 @@ class Scene implements SceneInterface {
         const body = await response.body();
         if (body.historyToken) {
           this.recordSceneEdit({
-            kind: 'create', sceneId, nodeId: body.root.id, parentId: parent.id, token: body.historyToken,
+            kind: 'create', sceneId, nodeId: body.root.id, parent: parentDescriptor, token: body.historyToken,
           });
         } else {
           runInAction(() => { this.sceneRedo = []; });
