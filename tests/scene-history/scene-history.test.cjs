@@ -1,0 +1,246 @@
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { createRequire } = require('node:module');
+const { join } = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+const mobx = require('mobx');
+const ts = require('typescript');
+
+const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: serverRepo } = process.env;
+assert.ok(origin && serverRepo, 'Run this test with npm run test:scene-history.');
+const { Client } = createRequire(join(serverRepo, 'package.json'))('pg');
+
+// Load the production history and tree classes without starting the WebGPU renderer.
+function load(file, imports = {}) {
+  const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  vm.runInNewContext(outputText, {
+    exports, Error, setTimeout, clearTimeout,
+    require: (id) => id === 'mobx' ? mobx : imports[id] ?? {},
+  }, { filename: file });
+  return exports;
+}
+
+async function request(method, path, payload) {
+  const response = await fetch(origin + path, {
+    method,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  const text = await response.text();
+  const data = text && response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text;
+  return {
+    ok: response.ok,
+    status: response.status,
+    body: async () => data,
+    errorMessage: async (fallback) => data?.message ?? (`HTTP ${response.status}: ${fallback}`),
+  };
+}
+
+async function expectSuccess(pending) {
+  const result = await pending;
+  assert.ok(result.ok, await result.errorMessage('Expected a successful response.'));
+  return result.body();
+}
+
+const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'put'].map((method) =>
+  [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
+const rendererTypes = {
+  ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light' },
+};
+const SceneNode = load('src/Scene/Types/SceneNode.ts', {
+  '../../Http/src': Http,
+  '../../Renderer/Types': rendererTypes,
+  'wgpu-matrix': { vec3: { copy() {} } },
+  '../../Renderer/Drawables/SceneNodes/RenderNode': {
+    default: class {
+      addNode() {}
+      removeNode() {}
+      setFromAngles() {}
+    },
+  },
+});
+
+class HeadlessSceneObject {
+  static fromDescriptor({ id, name }, components) {
+    const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
+    const values = { ...defaults, ...components.get('Transform') };
+    const transform = Object.fromEntries(Object.keys(values).map((channel) => [
+      channel, { get: () => values[channel], override: false },
+    ]));
+    return {
+      id,
+      name: { get: () => name },
+      components: components.has('Transform') ? { Transform: transform } : {},
+      get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
+      updateComponent(type, descriptor, override, reset) {
+        if (type !== 'Transform') {
+          return;
+        }
+        for (const [channel, axes] of Object.entries(reset ? { ...defaults, ...descriptor } : descriptor)) {
+          values[channel] = axes;
+          transform[channel].override = override;
+        }
+      },
+      applyModifications(modifications, override) {
+        for (const [type, descriptor] of Object.entries(modifications)) {
+          this.updateComponent(type, descriptor, override);
+        }
+      },
+    };
+  }
+}
+
+const Scene = load('src/Scene/Types/Scene.ts', {
+  '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
+  '../../Http/src': Http,
+  '../../Renderer/Types': rendererTypes,
+  './SceneNode': SceneNode,
+  './SceneObject': { default: HeadlessSceneObject },
+  './Types': { isTreeNodeDescriptor: (row) => row?.sceneObjectId !== undefined },
+  './ModifierNode': load('src/Scene/Types/ModifierNode.ts'),
+}).default;
+
+async function createScene(db, name) {
+  const { rows: [{ id }] } = await db.query('insert into scenes(name) values ($1) returning id', [name]);
+  const { rows: [{ id: objectId }] } = await db.query('insert into scene_objects(name) values ($1) returning id', [name]);
+  const rootNodeId = -id;
+  await db.query('insert into tree_nodes(id, scene_id, scene_object_id) values ($1, $2, $3)', [rootNodeId, id, objectId]);
+  await db.query('update scenes set root_node_id = $1 where id = $2', [rootNodeId, id]);
+  return { id, rootNodeId, name, objectId };
+}
+
+const ordinaryParent = (parentNodeId) => ({ parentNodeId, modifierNodeId: null, pathId: null });
+
+test('scene history replays placement, override, attachment, move, and deletion in order', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Main scene');
+    const outer = await createScene(db, 'Outer prefab');
+    const beacon = await createScene(db, 'Beacon prefab');
+    const baseTransform = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
+    await db.query("insert into components(scene_object_id, type, props) values ($1, 'Transform', $2)",
+      [beacon.objectId, JSON.stringify(baseTransform)]);
+    const { root: target } = await expectSuccess(request('POST', `/api/scene-objects/${outer.id}`, {
+      ...ordinaryParent(outer.rootNodeId), name: 'Attachment point',
+    }));
+    async function placeOuter() {
+      const { root } = await expectSuccess(request('POST', `/api/tree-nodes/${main.id}`, {
+        ...ordinaryParent(main.rootNodeId), subSceneId: outer.id,
+      }));
+      return root.id;
+    }
+    const outerA = await placeOuter();
+    const outerB = await placeOuter();
+    const scene = await Scene.fromDescriptor(main);
+    const firstTarget = scene.root.children.find((node) => node.actualNodeId === outerA).children[0];
+    const secondTarget = scene.root.children.find((node) => node.actualNodeId === outerB).children[0];
+    assert.equal(firstTarget.id, target.id);
+    assert.equal(secondTarget.id, target.id);
+
+    await scene.instantiatePrefab(beacon.id, scene.root);
+    const instance = scene.root.children.find((node) => node.sceneId === beacon.id);
+    assert.ok(instance);
+    const instanceId = instance.actualNodeId;
+    const angle = Math.PI / 4;
+    scene.setTransformAxis(instance, 'rotate', 0, angle);
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    const child = await scene.addChild(undefined, 'Beacon attachment', instance);
+    assert.ok(child);
+    const childId = child.id;
+    const childObjectId = child.sceneObject.id;
+    await scene.moveNode(instance, firstTarget);
+    await scene.deleteNode(instance);
+
+    const instancePath = `/api/tree-nodes/${main.id}/${instanceId}`;
+    async function verify({ parent, rotation, attached = false }) {
+      assert.equal(secondTarget.children.length, 0);
+      const row = await db.query('select parent_node_id, root_scene_id from tree_nodes where id = $1', [instanceId]);
+      const { rows: links } = await db.query(
+        'select node_id, path_id from node_modifications where scene_id = $1 and added_nodes @> $2::jsonb',
+        [main.id, JSON.stringify([instanceId])],
+      );
+      assert.deepEqual(links, parent === firstTarget ? [{ node_id: outerA, path_id: target.id }] : []);
+      if (!parent) {
+        assert.equal(row.rowCount, 0);
+        assert.equal(scene.root.children.some((node) => node.actualNodeId === instanceId), false);
+        assert.equal(firstTarget.children.length, 0);
+      } else {
+        assert.equal(row.rows[0]?.root_scene_id, beacon.id);
+        assert.equal(row.rows[0]?.parent_node_id, parent === scene.root ? scene.root.id : null);
+        const live = parent.children.find((node) => node.actualNodeId === instanceId);
+        assert.ok(live);
+        assert.equal(live.sceneObject.components.Transform.rotate.get()[0], rotation);
+        assert.equal(live.children.length, attached ? 1 : 0);
+        if (attached) {
+          assert.equal(live.children[0].id, childId);
+          assert.equal(live.children[0].sceneObject.id, childObjectId);
+        }
+        const saved = await expectSuccess(request('GET', instancePath));
+        const modifier = saved.nodes.find((node) => node.id === instanceId);
+        const override = modifier.modifications?.find(({ pathId }) => pathId === beacon.rootNodeId)?.sceneObject.Transform;
+        assert.equal(override?.rotate[0] ?? 0, rotation);
+      }
+      const childRow = await db.query('select scene_object_id from tree_nodes where id = $1', [childId]);
+      assert.equal(childRow.rows[0]?.scene_object_id, attached ? childObjectId : undefined);
+    }
+
+    const states = [
+      {},
+      { parent: scene.root, rotation: 0 },
+      { parent: scene.root, rotation: angle },
+      { parent: scene.root, rotation: angle, attached: true },
+      { parent: firstTarget, rotation: angle, attached: true },
+      {},
+    ];
+    await verify(states[5]);
+    for (const state of states.slice(0, 5).reverse()) {
+      await scene.stepSceneHistory('undo');
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+      await verify(state);
+    }
+    assert.equal(scene.canUndoScene, false);
+    for (const state of states.slice(1)) {
+      await scene.stepSceneHistory('redo');
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+      await verify(state);
+    }
+    assert.equal(scene.canRedoScene, false);
+
+    await scene.stepSceneHistory('undo');
+    await verify(states[4]);
+    const overrideAddress = { sceneId: main.id, modifierNodeId: instanceId, pathId: beacon.rootNodeId };
+    const original = { rotate: [angle, 0, 0] };
+    const newer = { rotate: [1, 0, 0] };
+    async function writeOverride(previous, value) {
+      await expectSuccess(request('PUT', '/api/node-modifications', {
+        ...overrideAddress, change: { key: 'Transform', previous, value },
+      }));
+    }
+    await writeOverride(original, newer);
+    await scene.stepSceneHistory('redo');
+    assert.match(scene.saveErrors.get('scene-history'), /subtree has changed/i);
+    assert.equal(scene.canRedoScene, true);
+    assert.equal(firstTarget.children[0].actualNodeId, instanceId);
+    assert.equal(firstTarget.children[0].children[0].id, childId);
+    const saved = await expectSuccess(request('GET', instancePath));
+    const modifier = saved.nodes.find((node) => node.id === instanceId);
+    assert.deepEqual(modifier.modifications.find(({ pathId }) => pathId === beacon.rootNodeId).sceneObject.Transform, newer);
+    await writeOverride(newer, original);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.saveErrors.has('scene-history'), false);
+    await verify(states[5]);
+  } finally {
+    await db.end();
+  }
+});

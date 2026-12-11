@@ -35,6 +35,7 @@
     "start": "vite",
     "build": "clear && tsc && vite build",
     "serve": "vite preview",
+    "test:scene-history": "node tests/scene-history/run.mjs",
     "watch": "tsc --noEmit --watch",
     "eslint": "clear && eslint .",
     "madge": "clear && madge -c ./src/index.tsx",
