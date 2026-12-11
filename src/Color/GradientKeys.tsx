@@ -1,9 +1,11 @@
 import React from 'react';
 import styles from './ColorPicker.module.scss';
 import GradientKey from './GradientKey';
+import type { ColorGestureHandlers } from './ColorSlider';
 import type { AlphaGradientKey, ColorGradientKey } from '../Renderer/ParticleSystem/Types';
 
-type PropsType = {
+type PropsType = ColorGestureHandlers & {
+  disabled?: boolean,
   keys: (AlphaGradientKey | ColorGradientKey)[],
   onKeyClick?: (index: number) => void,
   selected?: number,
@@ -17,6 +19,8 @@ const GradientKeys: React.FC<PropsType> = ({
   selected,
   onAddKey,
   onMove,
+  disabled,
+  ...gestureHandlers
 }) => {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState<number>(0);
@@ -40,7 +44,7 @@ const GradientKeys: React.FC<PropsType> = ({
   const handleClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
     const element = ref.current;
 
-    if (element) {
+    if (element && !disabled) {
       const rect = element.getBoundingClientRect();
 
       if (onAddKey) {
@@ -52,7 +56,7 @@ const GradientKeys: React.FC<PropsType> = ({
   const handleMove = (id: number, clientX: number) => {
     const element = ref.current;
 
-    if (element) {
+    if (element && !disabled) {
       const rect = element.getBoundingClientRect();
 
       const position = Math.max(Math.min(1, (clientX - rect.left) / rect.width), 0);
@@ -74,6 +78,8 @@ const GradientKeys: React.FC<PropsType> = ({
             onClick={handleKeyClick}
             selected={k.id === selected}
             onMove={handleMove}
+            disabled={disabled}
+            {...gestureHandlers}
           />
         ))
       }

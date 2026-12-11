@@ -41,7 +41,8 @@ class PSColor extends PropertyBase {
     })
   }
 
-  gradients: [Gradient, Gradient];
+  @observable.ref
+  accessor gradients: [Gradient, Gradient];
 
   constructor(
     descriptor?: PSColorDescriptor, onChange?: () => void,
@@ -82,7 +83,16 @@ class PSColor extends PropertyBase {
     }
   }
 
-  applyDescriptor(descriptor: PSColorDescriptor) {
+  editWithoutAutosave<T>(edit: () => T): T {
+    this.disableReaction();
+    try {
+      return runInAction(edit);
+    } finally {
+      this.enableReaction();
+    }
+  }
+
+  applyDescriptor(descriptor: Partial<PSColorDescriptor>) {
     this.style = { value: descriptor.type ?? PSColorType.Constant };
     this.color = descriptor.color !== undefined
       ? { value: [[...descriptor.color[0]], [...descriptor.color[1]]] }

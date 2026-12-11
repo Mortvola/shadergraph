@@ -6,153 +6,125 @@ import ColorPicker from './ColorPicker';
 import NumberInput from '../Inspector/NumberInput';
 import { getGradientCss } from './Color';
 import { observer } from 'mobx-react-lite';
+import type { GradientHistory } from './GradientEditor';
 import type Gradient from '../Renderer/ParticleSystem/Gradient';
 
 type PropsType = {
   value: Gradient,
+  history?: GradientHistory,
   onClose: () => void,
   rect: DOMRect,
 }
 
 const GradientEditorPopup: React.FC<PropsType> = observer(({
   value,
+  history,
   onClose,
   rect,
 }) => {
   const ref = React.useRef<HTMLDivElement>(null);
   const [wrapperBounds, setWrapperBounds] = React.useState<DOMRect>();
-  const [selectedAlphaId, setSelectedAlphaId] = React.useState<number | undefined>()
-  const [alpha, setAlpha] = React.useState<number>(0);
-  const [selectedColorId, setSelectedColorId] = React.useState<number | undefined>()
-  const [color, setColor] = React.useState<number[]>([1, 1, 1, 1]);
-  const [colorGradient, setColorGradient] = React.useState<string>('')
-  const [position, setPosition] = React.useState<number>(0);
-
-  const updateRgbGradients = React.useCallback(() => {
-    const gradients = getGradientCss(value.colorKeys, value.alphaKeys)
-    setColorGradient(gradients)
-  }, [value.alphaKeys, value.colorKeys])
+  const [selectedAlphaId, setSelectedAlphaId] = React.useState<number>();
+  const [selectedColorId, setSelectedColorId] = React.useState<number>();
+  const dragging = React.useRef(false);
+  const alphaKey = value.alphaKeys.find(({ id }) => id === selectedAlphaId);
+  const colorKey = value.colorKeys.find(({ id }) => id === selectedColorId);
+  const locked = history?.locked;
+  const gradient = getGradientCss(value.colorKeys, value.alphaKeys);
 
   React.useEffect(() => {
-    const element = ref.current;
-
-    if (element) {
-      const rect = element.getBoundingClientRect();
-
-      setWrapperBounds(rect);
-
-      updateRgbGradients()
+    if (ref.current) {
+      setWrapperBounds(ref.current.getBoundingClientRect());
     }
-  }, [updateRgbGradients])
+  }, []);
 
-  const handleClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
-    event.stopPropagation();
-  }
+  const edit = <T,>(mutation: () => T, grouping: 'typing' | 'gesture' | 'discrete') =>
+    history ? history.edit(mutation, grouping) : mutation();
 
-  const handleAlphaKeyClick = (id: number) => {
-    const key = value.alphaKeys.find((k) => k.id === id);
+  const beginGesture = () => {
+    history?.finish();
+    dragging.current = true;
+  };
 
-    if (key) {
-      setAlpha(Math.round(key.value * 255))
-      setPosition(key.position);
+  const endGesture = () => {
+    dragging.current = false;
+    history?.finish();
+  };
 
-      setSelectedAlphaId(id);
-      setSelectedColorId(undefined)
-    }
-  }
+  const selectAlpha = (id: number) => {
+    setSelectedAlphaId(id);
+    setSelectedColorId(undefined);
+  };
+
+  const selectColor = (id: number) => {
+    setSelectedColorId(id);
+    setSelectedAlphaId(undefined);
+  };
 
   const handleAddAlphaKey = (position: number) => {
-    const newKey = value.addAlphaKey(position, true);
-
-    if (newKey !== undefined) {
-      setAlpha(Math.round(newKey.value * 255))
-      setSelectedAlphaId(newKey.id);
-      setSelectedColorId(undefined)
+    const key = edit(() => value.addAlphaKey(position, true), 'discrete');
+    if (key) {
+      selectAlpha(key.id);
     }
-  }
+  };
 
   const handleAddColorKey = (position: number) => {
-    const newKey = value.addColorKey(position, true);
-
-    if (newKey !== undefined) {
-      setColor(newKey.value)
-      setSelectedColorId(newKey.id);
-      setSelectedAlphaId(undefined)
+    const key = edit(() => value.addColorKey(position, true), 'discrete');
+    if (key) {
+      selectColor(key.id);
     }
-  }
+  };
 
-  const handleAlphaChange = (a: number) => {
-    if (
-      selectedAlphaId !== undefined
-      && value.alphaChange(selectedAlphaId, a)
-    ) {
-      setAlpha(a)
+  const handleAlphaChange = (alpha: number) => {
+    if (alphaKey) {
+      edit(() => value.alphaChange(alphaKey.id, alpha, true), 'typing');
     }
-  }
+  };
 
   const handleColorChange = (color: number[]) => {
-    if (
-      selectedColorId !== undefined
-      && value.colorChange(selectedColorId, color, true)
-    ) {
-      setColor(color)
+    if (colorKey) {
+      edit(() => value.colorChange(colorKey.id, [...color], true), dragging.current ? 'gesture' : 'typing');
     }
-  }
-
-  const handleColorKeyClick = (id: number) => {
-    const key = value.colorKeys.find((k) => k.id === id);
-
-    if (key) {
-      setColor(key.value)
-      setPosition(key.position);
-
-      setSelectedColorId(id);
-      setSelectedAlphaId(undefined)
-    }
-  }
-
-  const deleteAlphaKey = (id: number) => {
-    value.deleteAlphaKey(id, true);
-    setSelectedAlphaId(undefined);
-  }
-
-  const deleteColorKey = (id: number) => {
-    value.deleteColorKey(id, true);
-    setSelectedColorId(undefined);
-  }
+  };
 
   const handleMoveAlphaKey = (id: number, position: number) => {
-    if (value.moveAlphaKey(id, position, true)) {
-      setPosition(position);
-    }
-  }
+    edit(() => value.moveAlphaKey(id, position, true), dragging.current ? 'gesture' : 'typing');
+  };
 
   const handleMoveColorKey = (id: number, position: number) => {
-    if (value.moveColorKey(id, position, true)) {
-      setPosition(position);
-    }
-  }
+    edit(() => value.moveColorKey(id, position, true), dragging.current ? 'gesture' : 'typing');
+  };
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
     event.stopPropagation();
-    if (event.code === 'Backspace' || event.code === 'Delete') {
-      if (selectedAlphaId !== undefined) {
-        deleteAlphaKey(selectedAlphaId)
-      }
-      else if (selectedColorId !== undefined) {
-        deleteColorKey(selectedColorId)
+    if (history && !event.defaultPrevented && !event.nativeEvent.isComposing && !event.altKey
+      && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      history.step(event.shiftKey ? 'redo' : 'undo');
+    } else if (event.code === 'Backspace' || event.code === 'Delete') {
+      if (alphaKey && !locked) {
+        edit(() => value.deleteAlphaKey(alphaKey.id, true), 'discrete');
+        setSelectedAlphaId(undefined);
+        if (history) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
+      } else if (colorKey && !locked) {
+        edit(() => value.deleteColorKey(colorKey.id, true), 'discrete');
+        setSelectedColorId(undefined);
+        if (history) {
+          event.currentTarget.focus({ preventScroll: true });
+        }
       }
     }
-  }
+  };
 
-  const handlePositionChange = (value: number) => {
-    if (selectedAlphaId !== undefined) {
-      handleMoveAlphaKey(selectedAlphaId, value)
+  const handlePositionChange = (position: number) => {
+    if (alphaKey) {
+      handleMoveAlphaKey(alphaKey.id, position);
+    } else if (colorKey) {
+      handleMoveColorKey(colorKey.id, position);
     }
-    else if (selectedColorId !== undefined) {
-      handleMoveColorKey(selectedColorId, value)
-    }
-  }
+  };
 
   return (
     createPortal(
@@ -167,61 +139,77 @@ const GradientEditorPopup: React.FC<PropsType> = observer(({
               <div
                 className={styles.gradientPopup}
                 style={{ left: rect.left, bottom: wrapperBounds!.bottom - rect.top }}
-                onClick={handleClick}
+                onClick={(event) => event.stopPropagation()}
                 onKeyDown={handleKeyDown}
+                tabIndex={history ? -1 : undefined}
               >
                 <GradientKeys
                   keys={value.alphaKeys}
-                  onKeyClick={handleAlphaKeyClick}
+                  onKeyClick={selectAlpha}
                   onAddKey={handleAddAlphaKey}
                   onMove={handleMoveAlphaKey}
+                  onGestureStart={history ? beginGesture : undefined}
+                  onGestureEnd={history ? endGesture : undefined}
+                  disabled={locked}
                   selected={selectedAlphaId}
                 />
                 <div className={`${styles.gradientGraph}  ${styles.checkerboard}`}>
-                  <div style={{ background: `linear-gradient(90deg, ${colorGradient})`}} />
+                  <div style={{ background: `linear-gradient(90deg, ${gradient})`}} />
                 </div>
                 <GradientKeys
                   keys={value.colorKeys}
-                  onKeyClick={handleColorKeyClick}
+                  onKeyClick={selectColor}
                   onAddKey={handleAddColorKey}
                   onMove={handleMoveColorKey}
+                  onGestureStart={history ? beginGesture : undefined}
+                  onGestureEnd={history ? endGesture : undefined}
+                  disabled={locked}
                   selected={selectedColorId}
                 />
                 <div className={styles.gradientControls}>
                   {
-                    selectedAlphaId !== undefined
+                    alphaKey
                       ? (
                         <>
                           <label>
                             Position:
-                            <NumberInput value={position} onChange={handlePositionChange} />
+                            <NumberInput value={alphaKey.position} onChange={handlePositionChange}
+                              onEditEnd={history?.finish} readOnly={locked} />
                           </label>
                           <label>
                             Alpha:
-                            < NumberInput value={alpha} onChange={handleAlphaChange} />
+                            <NumberInput value={Math.round(alphaKey.value * 255)} onChange={handleAlphaChange}
+                              onEditEnd={history?.finish} readOnly={locked} />
                           </label>
                         </>
                       )
                       : null
                   }
                   {
-                    selectedColorId !== undefined
+                    colorKey
                       ? (
                         <>
                           <label>
                             Position:
-                            <NumberInput value={position} onChange={handlePositionChange} />
+                            <NumberInput value={colorKey.position} onChange={handlePositionChange}
+                              onEditEnd={history?.finish} readOnly={locked} />
                           </label>
                           <label>
                             Color:
-                            <ColorPicker value={color} onChange={handleColorChange} />
+                            <ColorPicker
+                              value={colorKey.value}
+                              onChange={handleColorChange}
+                              onGestureStart={history ? beginGesture : undefined}
+                              onGestureEnd={history ? endGesture : undefined}
+                              onHistoryStep={history?.step}
+                            />
                           </label>
                         </>
                       )
                       : null
                   }
                   {
-                    selectedAlphaId === undefined && selectedColorId === undefined
+                    !alphaKey && !colorKey
                       ? <>Select a key to edit.</>
                       : null
                   }

@@ -1,7 +1,9 @@
 import React from 'react';
 import styles from './ColorPicker.module.scss';
+import type { ColorGestureHandlers } from './ColorSlider';
 
-type PropsType = {
+type PropsType = ColorGestureHandlers & {
+  disabled?: boolean,
   id: number,
   position: number,
   selected?: boolean,
@@ -15,9 +17,12 @@ const GradientKey: React.FC<PropsType> = ({
   selected = false,
   onClick,
   onMove,
+  onGestureStart,
+  onGestureEnd,
+  disabled,
 }) => {
   const ref = React.useRef<HTMLDivElement>(null);
-  const [dragOffset, setDragOffset] = React.useState<number>(0);
+  const drag = React.useRef<{ pointerId: number, offset: number }>();
 
   // Set the focus on the key if it is selected when it mounts.
   React.useEffect(() => {
@@ -44,48 +49,33 @@ const GradientKey: React.FC<PropsType> = ({
     }
   }
 
-  // const handleMouseDown: React.MouseEventHandler = (event) => {
-  //   event.stopPropagation()
-  //   event.preventDefault()
-  // }
-
   const handlePointerDown: React.PointerEventHandler<HTMLDivElement> = (event) => {
     const element = ref.current;
-
-    if (element) {
+    if (element && !disabled && !drag.current) {
       element.setPointerCapture(event.pointerId);
-
-      const rect = element.getBoundingClientRect();
-
-      setDragOffset(event.clientX - rect.left)
-      // updatePoint(element, event);
+      drag.current = { pointerId: event.pointerId, offset: event.clientX - element.getBoundingClientRect().left };
+      onGestureStart?.();
     }
-  }
+  };
 
   const handlePointerMove: React.PointerEventHandler<HTMLDivElement> = (event) => {
-    const element = ref.current;
-
-    if (element && element.hasPointerCapture(event.pointerId) && onMove) {
-      // The 8.5 is to account for the effects of the transform on the element for the key.
-      // The element size is 12x12. Therefore,
-      // a^2 + a^2 = c^2 (where is the distance from a corner to the center and c is the length of a side)
-      // 2a^2 = 12 * 12
-      // a^2 = 144 / 2
-      // a = sqrt(72)
-      // a = ~8.5
-      onMove(id, event.clientX - dragOffset + 8.5)
+    if (!disabled && drag.current?.pointerId === event.pointerId) {
+      // The rotated 12px key has a horizontal radius of about 8.5px.
+      onMove?.(id, event.clientX - drag.current.offset + 8.5);
     }
-  }
+  };
 
-  const handlePointerUp: React.PointerEventHandler<HTMLDivElement> = (event) => {
+  const finishDrag: React.PointerEventHandler<HTMLDivElement> = (event) => {
+    if (drag.current?.pointerId !== event.pointerId) {
+      return;
+    }
+    drag.current = undefined;
     const element = ref.current;
-
-    if (element) {
+    if (element?.hasPointerCapture(event.pointerId)) {
       element.releasePointerCapture(event.pointerId);
-
-      // updatePoint(element, event);
     }
-  }
+    onGestureEnd?.();
+  };
 
   return (
     <div
@@ -93,12 +83,13 @@ const GradientKey: React.FC<PropsType> = ({
       className={`${styles.key} ${selected ? styles.selected : ''}`}
       style={{ left: `${position}px` }}
       onClick={handleClick}
-      // onMouseDown={handleMouseDown}
       tabIndex={0}
       onFocus={handleFocus}
       onPointerDownCapture={handlePointerDown}
       onPointerMoveCapture={handlePointerMove}
-      onPointerUpCapture={handlePointerUp}
+      onPointerUpCapture={finishDrag}
+      onPointerCancel={finishDrag}
+      onLostPointerCapture={finishDrag}
     />
   )
 }

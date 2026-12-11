@@ -99,6 +99,12 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
   uuid: require('uuid'),
 });
 
+const { default: PSColor } = load('src/Renderer/Properties/PSColor.ts', {
+  '../ParticleSystem/Types': particleTypes,
+  './PropertyBase': propertyBase,
+  '../ParticleSystem/Gradient': load('src/Renderer/ParticleSystem/Gradient.ts'),
+});
+
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
     const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
@@ -122,6 +128,7 @@ class HeadlessSceneObject {
       startVelocity: new psValue.default(descriptor.startVelocity, particleTypes.PARTICLE_VALUE_DEFAULTS.startVelocity),
       startSize: new PSValue3D(descriptor.startSize),
       startRotation: new PSValue3D(descriptor.startRotation),
+      startColor: new PSColor(descriptor.startColor),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -160,6 +167,9 @@ class HeadlessSceneObject {
             if (reset || descriptor[key]) {
               particle[key].update(descriptor[key] ?? particleTypes.PARTICLE_VALUE_3D_DEFAULT, override);
             }
+          }
+          if (reset || descriptor.startColor) {
+            particle.startColor.update(descriptor.startColor ?? {}, override);
           }
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
             override, reset);
@@ -978,6 +988,100 @@ test('particle size and rotation history restores axis mode, individual axes, an
     assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
     await step('redo');
     assert.equal(startRotation.values[2].curve[0].points[0].y, 0.3);
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle start color restores gradient key edits and preserves other properties', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Gradient history scene');
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Gradient material', 1, '{}') returning id",
+    );
+    const scene = await Scene.fromDescriptor(main);
+    const initialAxes = JSON.parse(JSON.stringify(particleTypes.PARTICLE_VALUE_3D_DEFAULT));
+    const initial = { startSize: initialAxes, startRotation: initialAxes, renderer: { materialId } };
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => initial },
+    }, 'Emitter', scene.root);
+    const { startColor } = node.sceneObject.components.ParticleSystem;
+    const descriptor = () => startColor.toDescriptor(false);
+    function edit(mutation, grouping) {
+      startColor.editWithoutAutosave(mutation);
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: ['startColor'], grouping, previewApplied: true,
+        defaultValue: {},
+        field: {
+          get: descriptor,
+          replace: (value) => startColor.editWithoutAutosave(() => startColor.applyDescriptor(value)),
+        },
+      }, descriptor());
+    }
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.deepEqual(props.startSize, initial.startSize);
+      assert.deepEqual(props.startRotation, initial.startRotation);
+      assert.equal(props.renderer.materialId, materialId);
+      return props.startColor;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+    const gradient = () => startColor.gradients[0];
+    let id;
+    edit(() => { startColor.style = { value: particleTypes.PSColorType.Gradient }; }, 'discrete');
+    edit(() => { id = gradient().addColorKey(0.25, true).id; }, 'discrete');
+    await scene.pendingSaves;
+    edit(() => gradient().moveColorKey(id, 0.4, true), 'gesture');
+    await delay(300);
+    assert.equal((await saved()).gradients[0].colorKeys.find((key) => key.id === id).position, 0.25);
+    edit(() => gradient().moveColorKey(id, 0.6, true), 'gesture');
+    scene.finishPropertyEdits();
+    edit(() => gradient().colorChange(id, [0.6, 0.1, 0.2], true), 'gesture');
+    scene.finishPropertyEdits();
+    edit(() => gradient().deleteColorKey(id, true), 'discrete');
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal(gradient().colorKeys.some((key) => key.id === id), false);
+
+    function assertKey(position, color) {
+      const key = gradient().colorKeys.find((entry) => entry.id === id);
+      assert.equal(key.position, position);
+      assert.deepEqual(Array.from(key.value), color);
+    }
+    await step('undo');
+    assertKey(0.6, [0.6, 0.1, 0.2]);
+    await step('undo');
+    assertKey(0.6, [1, 1, 1]);
+    await step('undo');
+    assertKey(0.25, [1, 1, 1]);
+    await step('undo');
+    assert.equal(gradient().colorKeys.some((key) => key.id === id), false);
+    await step('redo');
+    await step('redo');
+    await step('redo');
+    assertKey(0.6, [0.6, 0.1, 0.2]);
+    await step('redo');
+    assert.equal((await saved()).gradients[0].colorKeys.some((key) => key.id === id), false);
+
+    let alphaId;
+    edit(() => { alphaId = gradient().addAlphaKey(0.5, true).id; }, 'discrete');
+    edit(() => gradient().alphaChange(alphaId, 51, true), 'typing');
+    await scene.pendingSaves;
+    assert.equal((await saved()).gradients[0].alphaKeys.find((key) => key.id === alphaId).value, 0.2);
+    await step('undo');
+    assert.equal(gradient().alphaKeys.find((key) => key.id === alphaId).value, 1);
   } finally {
     await db.end();
   }

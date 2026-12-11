@@ -5,12 +5,21 @@ import { getGradientCss } from './Color';
 import { observer } from 'mobx-react-lite';
 import type Gradient from '../Renderer/ParticleSystem/Gradient';
 
+export type GradientHistory = {
+  edit: <T>(mutation: () => T, grouping: 'discrete' | 'typing' | 'gesture') => T | undefined;
+  finish: () => void;
+  locked: boolean;
+  step: (direction: 'undo' | 'redo') => void;
+};
+
 type PropsType = {
   value: Gradient,
+  history?: GradientHistory,
 }
 
 const GradientEditor: React.FC<PropsType> = observer(({
   value,
+  history,
 }) => {
   const [open, setOpen] = React.useState<DOMRect | null>();
   const ref = React.useRef<HTMLDivElement>(null);
@@ -27,7 +36,7 @@ const GradientEditor: React.FC<PropsType> = observer(({
 
     const element = ref.current;
 
-    if (element) {
+    if (element && !history?.locked) {
       const rect = element.getBoundingClientRect();
 
       setOpen(rect);
@@ -35,6 +44,7 @@ const GradientEditor: React.FC<PropsType> = observer(({
   }
 
   const handleClose = () => {
+    history?.finish();
     setOpen(null);
   }
 
@@ -52,6 +62,7 @@ const GradientEditor: React.FC<PropsType> = observer(({
           ? (
             <GradientEditorPopup
               value={value}
+              history={history}
               onClose={handleClose} rect={open}
             />
           )

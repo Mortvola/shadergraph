@@ -162,7 +162,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startColor"
         >
-          <PSColorInput value={particleSystemProps.startColor} sceneNode={sceneNode} />
+          <PSColorInput value={particleSystemProps.startColor} trackHistory sceneNode={sceneNode} />
         </Property>
         <Property
           label="Space"

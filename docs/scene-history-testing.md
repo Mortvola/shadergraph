@@ -25,3 +25,5 @@ The Emissions test replays Enabled and grouped Rate edits along with burst addit
 The particle value test covers Lifetime type changes, separately grouped random bounds, and a Start Speed curve drag. It checks that intermediate curve previews stay local until the drag is committed and that replay preserves the other value field.
 
 The particle axis test verifies Separate Axes toggles, independently grouped X and Z edits, and a committed Start Rotation curve drag. Replay preserves Start Speed and Lifetime.
+
+The Start Color test replays gradient key movement, color changes, deletion, and opacity edits. It verifies that a paused drag stays one step and that Start Size, Start Rotation, and Material retain their saved values.
