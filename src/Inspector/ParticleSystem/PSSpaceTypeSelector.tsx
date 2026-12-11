@@ -5,12 +5,14 @@ import styles from './PSSpaceTypeSelector.module.scss'
 
 type PropsType = {
   value: SpaceType,
+  disabled?: boolean,
   onChange?: (value: SpaceType) => void,
 }
 
 const PSSpaceTypeSelector: React.FC<PropsType> = observer(({
   value,
   onChange,
+  disabled,
 }) => {
   const handleChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
     if (onChange) {
@@ -19,7 +21,7 @@ const PSSpaceTypeSelector: React.FC<PropsType> = observer(({
   }
 
   return (
-    <select className={styles.layout} value={value} onChange={handleChange}>
+    <select className={styles.layout} value={value} onChange={handleChange} disabled={disabled}>
       <option value={SpaceType.Local}>Local</option>
       <option value={SpaceType.World}>World</option>
     </select>

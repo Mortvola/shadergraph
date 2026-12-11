@@ -151,14 +151,17 @@ class HeadlessSceneObject {
       let value = initialValue;
       return { get: () => value, replace: (next) => { value = next; } };
     }
-    const rendererDefaults = { mode: 'Billboard', renderAlignment: 'View', materialId: undefined, meshId: undefined };
+    const rendererDefaults = { enabled: true, mode: 'Billboard', renderAlignment: 'View', materialId: undefined, meshId: undefined };
     const particle = descriptor && {
       duration: makeProperty(descriptor.duration ?? 5),
       startDelay: makeProperty(descriptor.startDelay ?? 0),
       loop: makeProperty(descriptor.loop ?? true),
+      maxPoints: makeProperty(descriptor.maxPoints ?? particleTypes.PARTICLE_SYSTEM_DEFAULTS.maxPoints),
+      space: makeProperty(descriptor.space ?? particleTypes.PARTICLE_SYSTEM_DEFAULTS.space),
       emissions: new Emissions(descriptor.emissions),
       lifetime: new psValue.default(descriptor.lifetime, particleTypes.PARTICLE_VALUE_DEFAULTS.lifetime),
       startVelocity: new psValue.default(descriptor.startVelocity, particleTypes.PARTICLE_VALUE_DEFAULTS.startVelocity),
+      gravityModifier: new psValue.default(descriptor.gravityModifier, particleTypes.PARTICLE_VALUE_DEFAULTS.gravityModifier),
       startSize: new PSValue3D(descriptor.startSize),
       startRotation: new PSValue3D(descriptor.startRotation),
       startColor: new PSColor(descriptor.startColor),
@@ -189,12 +192,12 @@ class HeadlessSceneObject {
           return;
         }
         if (type === 'ParticleSystem' && particle) {
-          for (const [key, fallback] of Object.entries({ duration: 5, startDelay: 0, loop: true })) {
+          for (const [key, fallback] of Object.entries({ duration: 5, startDelay: 0, loop: true, maxPoints: 50, space: particleTypes.SpaceType.Local })) {
             if (reset || descriptor[key] !== undefined) {
               particle[key].replace(descriptor[key] ?? fallback);
             }
           }
-          for (const key of ['lifetime', 'startVelocity']) {
+          for (const key of ['lifetime', 'startVelocity', 'gravityModifier']) {
             if (reset || descriptor[key]) {
               particle[key].update(descriptor[key] ?? particleTypes.PARTICLE_VALUE_DEFAULTS[key], override);
             }
@@ -1388,6 +1391,85 @@ test('over-lifetime history preserves curves, colors, axes, and values when togg
     assert.equal(lifetimeColor.color.gradients[0].alphaKeys.some(({ id }) => id === alphaId), true);
     assert.equal(lifetimeVelocity.enabled.get(), true);
     assert.equal(lifetimeVelocity.speedModifier.value[0], 25);
+  } finally {
+    await db.end();
+  }
+});
+
+test('remaining particle controls replay in order and preserve renderer asset assignments', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Particle controls history scene');
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Particle material', 1, '{}') returning id",
+    );
+    const { rows: [{ id: meshId }] } = await db.query(
+      "insert into models(name, filename) values ('Particle mesh', 'particle-controls-mesh.fbx') returning id",
+    );
+    const scene = await Scene.fromDescriptor(main);
+    const initial = { renderer: { enabled: true, materialId, meshId, mode: 'Mesh' } };
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => initial },
+    }, 'Emitter', scene.root);
+    const particle = node.sceneObject.components.ParticleSystem;
+    const { maxPoints, space, rendererEnabled } = particleTypes.PARTICLE_SYSTEM_DEFAULTS;
+
+    function edit(path, field, defaultValue, value, grouping = 'discrete') {
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path, grouping, field, defaultValue,
+      }, value);
+    }
+    function gravity(next) {
+      const field = particle.gravityModifier;
+      edit(['gravityModifier'], {
+        get: () => field.toDescriptor(false),
+        replace: (descriptor, override) => field.replaceDescriptor(descriptor, override),
+      }, particleTypes.PARTICLE_VALUE_DEFAULTS.gravityModifier,
+      { ...field.toDescriptor(false), value: [next, 0] }, 'typing');
+    }
+    async function verify(enabled, gravityValue, spaceValue, points) {
+      assert.equal(particle.renderer.enabled.get(), enabled);
+      assert.equal(particle.gravityModifier.value[0], gravityValue);
+      assert.equal(particle.space.get(), spaceValue);
+      assert.equal(particle.maxPoints.get(), points);
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.deepEqual(props.renderer, { ...initial.renderer, enabled });
+      assert.equal(props.gravityModifier?.value[0] ?? 0, gravityValue);
+      assert.equal(props.space ?? space, spaceValue);
+      assert.equal(props.maxPoints ?? maxPoints, points);
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    edit(['maxPoints'], particle.maxPoints, maxPoints, 1, 'typing');
+    edit(['maxPoints'], particle.maxPoints, maxPoints, 120, 'typing');
+    edit(['space'], particle.space, space, particleTypes.SpaceType.World);
+    gravity(1);
+    gravity(12);
+    edit(['renderer', 'enabled'], particle.renderer.enabled, rendererEnabled, false);
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    await verify(false, 12, particleTypes.SpaceType.World, 120);
+    await step('undo');
+    await verify(true, 12, particleTypes.SpaceType.World, 120);
+    await step('undo');
+    await verify(true, 0, particleTypes.SpaceType.World, 120);
+    await step('undo');
+    await verify(true, 0, space, 120);
+    await step('undo');
+    await verify(true, 0, space, maxPoints);
+    for (let i = 0; i < 4; i++) await step('redo');
+    await verify(false, 12, particleTypes.SpaceType.World, 120);
   } finally {
     await db.end();
   }

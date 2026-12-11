@@ -33,3 +33,5 @@ The Shape test covers the Enabled toggle, type changes, and grouped parameters. 
 The Collision test covers grouped Bounce and Dampen edits and a separate Enabled toggle. It checks that disabling the module preserves its parameters and that replay leaves Duration unchanged.
 
 The over-lifetime test covers Enabled toggles, a size curve drag, separate rotation axes, a color gradient key, and a grouped speed edit. It verifies that disabling a module preserves its settings and that undo restores an older scalar Size descriptor.
+
+The remaining particle controls test interleaves grouped Max Particles and Gravity Modifier edits with Space and Renderer Enabled changes. It verifies their replay order and preservation of the Renderer material and mesh assignments.

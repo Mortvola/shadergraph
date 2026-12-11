@@ -12,8 +12,7 @@ import Renderer from './Renderer';
 import Shape from './Shapes/Shape';
 import {
   PARTICLE_SYSTEM_DEFAULTS, PARTICLE_VALUE_DEFAULTS, type ParticleSystemPropsDescriptor,
-  PSValueType, RenderMode,
-  SpaceType,
+  RenderMode,
 } from './Types';
 import type { ParticleSystemPropsInterface } from './ParticleSystemPropsInterface';
 import Emissions from './Emissions';
@@ -80,7 +79,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
     this.emissions = new Emissions(emissionsDescriptor, this.handleChange)
 
     this.maxPoints = new PSNumber(
-      descriptor?.maxPoints, 50, this.handleChange,
+      descriptor?.maxPoints, PARTICLE_SYSTEM_DEFAULTS.maxPoints, this.handleChange,
     );
 
     this.lifetime = new PSValue(
@@ -107,7 +106,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
     );
 
     this.space = new PSSpace(
-      descriptor?.space, SpaceType.Local, this.handleChange,
+      descriptor?.space, PARTICLE_SYSTEM_DEFAULTS.space, this.handleChange,
     );
 
     this.lifetimeSize = new LifetimeSize(
@@ -128,10 +127,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
 
     this.gravityModifier = new PSValue(
       descriptor?.gravityModifier,
-      {
-        type: PSValueType.Constant,
-        value: [0, 0],
-      },
+      PARTICLE_VALUE_DEFAULTS.gravityModifier,
       this.handleChange,
     );
 
@@ -139,7 +135,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
 
     this.renderer = new Renderer(
       descriptor?.renderer,
-      { enabled: true, mode: RenderMode.Billboard },
+      { enabled: PARTICLE_SYSTEM_DEFAULTS.rendererEnabled, mode: RenderMode.Billboard },
       this.handleChange,
     );
  }

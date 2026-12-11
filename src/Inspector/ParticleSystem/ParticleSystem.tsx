@@ -35,7 +35,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
   const readOnly = trackProperties && sceneNode.scene.sceneHistoryPending;
   const finishEdit = trackProperties ? () => sceneNode.scene.finishPropertyEdits() : undefined;
 
-  const setNumericProperty = (property: 'duration' | 'startDelay', value: number) => {
+  const setNumericProperty = (property: 'duration' | 'startDelay' | 'maxPoints', value: number) => {
     const field = particleSystemProps[property];
     if (trackProperties) {
       sceneNode.scene.setComponentProperty(sceneNode, {
@@ -59,13 +59,17 @@ const ParticleSystem: React.FC<PropsType> = observer(({
     }
   };
 
-  const handleMaxPointsChange = (value: number) => {
-    particleSystemProps.maxPoints.set(value, isOverride);
-  }
-
   const handleSpaceChange = (value: SpaceType) => {
-    particleSystemProps.space.set(value, isOverride);
-  }
+    const field = particleSystemProps.space;
+    if (trackProperties) {
+      sceneNode.scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem, path: ['space'], field,
+        grouping: 'discrete', defaultValue: PARTICLE_SYSTEM_DEFAULTS.space,
+      }, value);
+    } else {
+      field.set(value, isOverride);
+    }
+  };
 
   return (
     <div className={styles.particle}>
@@ -118,7 +122,12 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="maxPoints"
         >
-          <NumberInput value={particleSystemProps.maxPoints.get()} onChange={handleMaxPointsChange} />
+          <NumberInput
+            value={particleSystemProps.maxPoints.get()}
+            onChange={(value) => setNumericProperty('maxPoints', value)}
+            onEditEnd={finishEdit}
+            readOnly={readOnly}
+          />
         </Property>
         <Property
           label="Lifetime"
@@ -172,7 +181,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="space"
         >
-          <PSSpaceTypeSelector value={particleSystemProps.space.get()} onChange={handleSpaceChange} />
+          <PSSpaceTypeSelector value={particleSystemProps.space.get()} onChange={handleSpaceChange} disabled={readOnly} />
         </Property>
         <Property
           label="Gravity Modifier"
@@ -181,7 +190,12 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="gravityModifier"
         >
-          <PSValueInput value={particleSystemProps.gravityModifier} sceneNode={sceneNode} />
+          <PSValueInput
+            value={particleSystemProps.gravityModifier}
+            historyPath={['gravityModifier']}
+            historyDefault={PARTICLE_VALUE_DEFAULTS.gravityModifier}
+            sceneNode={sceneNode}
+          />
         </Property>
       </div>
       <PSModule title="Emissions" propertyPath="emissions" module={particleSystemProps.emissions} sceneNode={sceneNode}
@@ -264,7 +278,8 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         historyDefaultEnabled={COLLISION_DEFAULTS.enabled}>
         <Collision value={particleSystemProps.collision} sceneNode={sceneNode} />
       </PSModule>
-      <PSModule title="Renderer" propertyPath="renderer" module={particleSystemProps.renderer} sceneNode={sceneNode}>
+      <PSModule title="Renderer" propertyPath="renderer" module={particleSystemProps.renderer} sceneNode={sceneNode}
+        historyDefaultEnabled={PARTICLE_SYSTEM_DEFAULTS.rendererEnabled}>
         <PSRenderer value={particleSystemProps.renderer} sceneNode={sceneNode} />
       </PSModule>
     </div>

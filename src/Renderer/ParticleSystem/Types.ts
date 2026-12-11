@@ -85,9 +85,10 @@ export type PSValueDescriptor = {
   curveRange?: [number, number],
 }
 
-export const PARTICLE_VALUE_DEFAULTS: Record<'lifetime' | 'startVelocity', PSValueDescriptor> = {
+export const PARTICLE_VALUE_DEFAULTS: Record<'lifetime' | 'startVelocity' | 'gravityModifier', PSValueDescriptor> = {
   lifetime: { type: PSValueType.Constant, value: [5, 5] },
   startVelocity: {},
+  gravityModifier: { type: PSValueType.Constant, value: [0, 0] },
 };
 
 export type PSValue3DDescriptor = {
@@ -221,4 +222,11 @@ export type ParticleSystemPropsDescriptor = {
   renderer?: RendererDescriptor,
 }
 
-export const PARTICLE_SYSTEM_DEFAULTS = { duration: 5, startDelay: 0, loop: true } as const;
+export const PARTICLE_SYSTEM_DEFAULTS = {
+  duration: 5,
+  startDelay: 0,
+  loop: true,
+  maxPoints: 50,
+  space: SpaceType.Local,
+  rendererEnabled: true,
+} as const;
