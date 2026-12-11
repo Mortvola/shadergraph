@@ -66,7 +66,7 @@ type RenameEdit = {
 };
 
 type SubtreeEdit = {
-  kind: 'create' | 'delete';
+  kind: 'create' | 'delete' | 'place-prefab';
   sceneId: number;
   nodeId: number;
   parentId: number;
@@ -1136,6 +1136,9 @@ class Scene implements SceneInterface {
   }
 
   async instantiatePrefab(subSceneId: number, parent: SceneNode) {
+    if (this.sceneHistoryPending) {
+      throw new Error('Wait for the current scene edit to finish.');
+    }
     const { descriptor: parentDescriptor, modifierNode } = parent.getParentDescriptor()
 
     const payload = {
@@ -1145,17 +1148,37 @@ class Scene implements SceneInterface {
 
     const sceneId = modifierNode?.modifierNode?.sceneId ?? parent.sceneId
 
-    const response = await Http.post<unknown, NodesResponse2>(`/api/tree-nodes/${sceneId}`, payload)
-
-    if (!response.ok) {
-      const error = await response.body().catch(() => null) as { message?: string } | null;
-      throw new Error(error?.message ?? 'Could not place the prefab.');
-    }
-
-    const body = await response.body();
-    this.processNodeResponse(body, parent);
-    if (!await this.createTree(body.root.id, body.root.sceneId, parent)) {
-      throw new Error('The prefab was saved, but its scene hierarchy could not be displayed. Reopen the scene.');
+    this.finishTransformEdit();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    let failure: Error | undefined;
+    try {
+      await this.saves.enqueue('prefab-placement', 'Could not place the prefab.', async () => {
+        let body: SubtreeResponse;
+        try {
+          const response = await Http.post<unknown, SubtreeResponse>(`/api/tree-nodes/${sceneId}`, payload);
+          if (!response.ok) {
+            throw new Error(await response.errorMessage('Could not place the prefab.'));
+          }
+          body = await response.body();
+        } catch (error) {
+          // Placement failures appear in the scene drop dialog.
+          failure = error instanceof Error ? error : new Error('Could not place the prefab.');
+          return;
+        }
+        if (body.historyToken) {
+          this.recordSceneEdit({
+            kind: 'place-prefab', sceneId, nodeId: body.root.id, parentId: parent.id, token: body.historyToken,
+          });
+        } else {
+          runInAction(() => { this.sceneRedo = []; });
+        }
+        await this.attachSavedSubtree(body, parent);
+      }, false);
+      if (failure) {
+        throw failure;
+      }
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
     }
   }
 
@@ -1300,13 +1323,16 @@ class Scene implements SceneInterface {
 
   private async replaySubtree(edit: SubtreeEdit, reverting: boolean) {
     const { sceneId, nodeId, parentId, token } = edit;
-    const deleting = (edit.kind === 'create') === reverting;
+    const deleting = (edit.kind !== 'delete') === reverting;
     const url = `/api/tree-nodes/${sceneId}/${nodeId}/history`;
-    const targetId = deleting ? nodeId : parentId;
+    const deletingPlacement = deleting && edit.kind === 'place-prefab';
+    const targetId = deleting && !deletingPlacement ? nodeId : parentId;
     let target: SceneNode | undefined;
     for (const entry of this.ordinaryNodes(sceneId)) {
       if (entry.id === targetId) {
-        target = entry;
+        target = deletingPlacement
+          ? entry.children.find((child) => child.modifierNode?.id === nodeId)
+          : entry;
         break;
       }
     }
