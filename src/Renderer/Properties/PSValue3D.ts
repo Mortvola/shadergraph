@@ -75,6 +75,15 @@ class PSValue3D extends PropertyBase {
     }
   }
 
+  replaceDescriptor(descriptor: PSValue3DDescriptor, override: boolean) {
+    this.disableReaction();
+    try {
+      this.update(descriptor, override);
+    } finally {
+      this.enableReaction();
+    }
+  }
+
   applyDescriptor(descriptor: PSValue3DDescriptor & { value?: [number, number] }) {
     this.separateAxes = { value: descriptor.separateAxes };
     this.style = { value: descriptor.type ?? PSValueType.Constant };

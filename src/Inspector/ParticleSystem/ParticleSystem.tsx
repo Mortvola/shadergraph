@@ -144,7 +144,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startSize"
         >
-          <PSValue3DInput value={particleSystemProps.startSize} sceneNode={sceneNode} />
+          <PSValue3DInput value={particleSystemProps.startSize} historyProperty="startSize" sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Rotation"
@@ -153,7 +153,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startRotation"
         >
-          <PSValue3DInput value={particleSystemProps.startRotation} sceneNode={sceneNode} />
+          <PSValue3DInput value={particleSystemProps.startRotation} historyProperty="startRotation" sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Color"

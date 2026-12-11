@@ -1,148 +1,137 @@
 import React from 'react';
 import NumberInput from '../NumberInput';
 import PSValueTypeSelector from './PSValueTypeSelector';
-import { PSValueType } from '../../Renderer/ParticleSystem/Types';
+import {
+  PARTICLE_VALUE_3D_DEFAULT, PSValueType, type PSValue3DDescriptor, type PSValueDescriptor,
+} from '../../Renderer/ParticleSystem/Types';
 import type PSValue3D from '../../Renderer/Properties/PSValue3D';
 import { observer } from 'mobx-react-lite';
 import CurveEditor from '../../Color/CurveEditor';
 import Checkbox from '../../ShaderEditor/Controls/Checkbox';
 import RangeInput from './RangeInput';
 import type SceneNode from '../../Scene/Types/SceneNode';
+import { ComponentType } from '../../Renderer/Types';
 import styles from './PSValue3DInput.module.scss';
 
 type PropsType = {
   value: PSValue3D,
   sceneNode: SceneNode,
+  historyProperty?: 'startSize' | 'startRotation',
 }
 
-const PSValue3DInput: React.FC<PropsType> = observer(({
-  value,
-  sceneNode,
-}) => {
+type Axis = 0 | 1 | 2;
+const axisLabels = ['X', 'Y', 'Z'] as const;
+
+const PSValue3DInput: React.FC<PropsType> = observer(({ value, sceneNode, historyProperty }) => {
+  const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+  const tracked = historyProperty !== undefined && !isOverride && !sceneNode.modifierNode;
+  const locked = tracked && scene.sceneHistoryPending;
+  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
+  const read = () => value.toDescriptor(false) ?? PARTICLE_VALUE_3D_DEFAULT;
 
-  const handleXChange = (min: number) => {
-    value.values[0].value = { value: [min, value.values[0].value[1]], override: isOverride }
-  }
+  const saveDescriptor = (
+    changes: Partial<PSValue3DDescriptor>, grouping: 'typing' | 'discrete', previewApplied = false,
+  ) => {
+    if (!historyProperty) {
+      return;
+    }
+    scene.setComponentProperty(sceneNode, {
+      componentType: ComponentType.ParticleSystem,
+      path: [historyProperty],
+      grouping,
+      previewApplied,
+      defaultValue: PARTICLE_VALUE_3D_DEFAULT,
+      field: { get: read, replace: (descriptor, override) => value.replaceDescriptor(descriptor, override) },
+    }, { ...read(), ...changes });
+  };
 
-  const handleYChange = (min: number) => {
-    value.values[1].value = { value: [min, value.values[1].value[1]], override: isOverride }
-  }
+  const saveAxis = (axis: Axis, changes: Partial<PSValueDescriptor>) => {
+    const values = read().values;
+    values[axis] = { ...values[axis], ...changes };
+    saveDescriptor({ values }, 'typing');
+  };
 
-  const handleZChange = (min: number) => {
-    value.values[2].value = { value: [min, value.values[2].value[1]], override: isOverride }
-  }
+  const changeBounds = (axis: Axis, range: [number, number]) => {
+    if (tracked) {
+      saveAxis(axis, { value: range });
+    } else {
+      value.values[axis].value = { value: range, override: isOverride };
+    }
+  };
 
-  const handleTypeChange = (newValue: PSValueType) => {
-    value.style = { value: newValue, override: isOverride }
-  }
+  const changeCurveRange = (axis: Axis, range: [number, number]) => {
+    if (tracked) {
+      saveAxis(axis, { curveRange: range });
+    } else {
+      value.values[axis].curveRange = { value: range, override: isOverride };
+    }
+  };
 
-  const handleRangeXChange = (range: [number, number]) => {
-    value.values[0].curveRange = { value: range, override: isOverride };
-  }
+  const changeAxes = (separateAxes: boolean) => {
+    if (tracked) {
+      saveDescriptor({ separateAxes }, 'discrete');
+    } else {
+      value.separateAxes = { value: separateAxes, override: isOverride };
+    }
+  };
 
-  const handleRangeYChange = (range: [number, number]) => {
-    value.values[1].curveRange = { value: range, override: isOverride };
-  }
+  const changeType = (type: PSValueType) => {
+    if (tracked) {
+      saveDescriptor({ type }, 'discrete');
+    } else {
+      value.style = { value: type, override: isOverride };
+    }
+  };
 
-  const handleRangeZChange = (range: [number, number]) => {
-    value.values[2].curveRange = { value: range, override: isOverride };
-  }
+  const renderAxis = (axis: Axis) => {
+    const field = value.values[axis];
+    switch (value.style) {
+      case PSValueType.Constant:
+        return (
+          <NumberInput
+            ariaLabel={value.separateAxes ? axisLabels[axis] : 'Shared value'}
+            value={field.value[0]}
+            onChange={(next) => changeBounds(axis, [next, field.value[1]])}
+            onEditEnd={finishEdit}
+            readOnly={locked}
+          />
+        );
+      case PSValueType.Random:
+        return (
+          <RangeInput
+            value={field}
+            isOverride={isOverride}
+            onChange={tracked ? (range) => changeBounds(axis, range) : undefined}
+            onEditEnd={finishEdit}
+            readOnly={locked}
+          />
+        );
+      case PSValueType.Curve:
+        return (
+          <CurveEditor
+            value={field.curve[0]}
+            isOverride={isOverride}
+            range={field.curveRange}
+            onRangeChange={(range) => changeCurveRange(axis, range)}
+            onRangeEditEnd={finishEdit}
+            onCurveCommit={tracked ? () => saveDescriptor({}, 'discrete', true) : undefined}
+            disabled={locked}
+          />
+        );
+      default:
+        return null;
+    }
+  };
 
-  const handleAxesChange = (separateAxes: boolean) => {
-    value.separateAxes = { value: separateAxes, override: isOverride }
-  }
-
+  const axes: Axis[] = value.separateAxes ? [0, 1, 2] : [0];
   return (
     <div className={`${styles.layout} ${value.separateAxes ? styles.triple : ''}`}>
-      <Checkbox value={value.separateAxes} label="3D" onChange={handleAxesChange} />
-      {
-        (
-          () => {
-            switch (value.style) {
-              case PSValueType.Constant:
-                return (
-                  <>
-                    <NumberInput
-                      value={value.values[0].value[0]}
-                      onChange={handleXChange}
-                    />
-                    {
-                      value.separateAxes
-                        ? (
-                          <>
-                            <NumberInput
-                              value={value.values[1].value[0]}
-                              onChange={handleYChange}
-                            />
-                            <NumberInput
-                              value={value.values[2].value[0]}
-                              onChange={handleZChange}
-                            />
-                          </>
-                        )
-                        : null
-                    }
-                  </>
-                )
-
-              case PSValueType.Random:
-                return (
-                  <>
-                    <RangeInput value={value.values[0]} isOverride={isOverride} />
-                    {
-                      value.separateAxes
-                        ? (
-                          <>
-                            <RangeInput value={value.values[1]} isOverride={isOverride} />
-                            <RangeInput value={value.values[2]} isOverride={isOverride} />
-                          </>
-                        )
-                        : null
-                    }
-                  </>
-                )
-
-              case PSValueType.Curve:
-                return (
-                  <>
-                    <CurveEditor
-                      value={value.values[0].curve[0]}
-                      isOverride={isOverride}
-                      range={value.values[0].curveRange}
-                      onRangeChange={handleRangeXChange}
-                    />
-                    {
-                      value.separateAxes
-                        ? (
-                          <>
-                            <CurveEditor
-                              value={value.values[1].curve[0]}
-                              isOverride={isOverride}
-                              range={value.values[1].curveRange}
-                              onRangeChange={handleRangeYChange}
-                            />
-                            <CurveEditor
-                              value={value.values[2].curve[0]}
-                              isOverride={isOverride}
-                              range={value.values[2].curveRange}
-                              onRangeChange={handleRangeZChange}
-                            />
-                            </>
-                        )
-                        : null
-                    }
-                  </>
-                )
-            }
-
-            return null;
-          }
-        )()
-      }
-      <PSValueTypeSelector value={value.style} onChange={handleTypeChange} />
+      <Checkbox value={value.separateAxes} label="3D" onChange={changeAxes} disabled={locked} />
+      {axes.map((axis) => <React.Fragment key={axis}>{renderAxis(axis)}</React.Fragment>)}
+      <PSValueTypeSelector value={value.style} onChange={changeType} disabled={locked} />
     </div>
-  )
-})
+  );
+});
 
 export default PSValue3DInput;

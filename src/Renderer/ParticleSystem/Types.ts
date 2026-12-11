@@ -96,6 +96,12 @@ export type PSValue3DDescriptor = {
   values: [PSValueDescriptor, PSValueDescriptor, PSValueDescriptor]
 }
 
+export const PARTICLE_VALUE_3D_DEFAULT: PSValue3DDescriptor = {
+  separateAxes: false,
+  type: PSValueType.Constant,
+  values: [{ value: [1, 1] }, { value: [1, 1] }, { value: [1, 1] }],
+};
+
 export const isPSValue3DDescriptor = (r: unknown): r is PSValue3DDescriptor => (
   (r as PSValue3DDescriptor)?.separateAxes !== undefined
 )

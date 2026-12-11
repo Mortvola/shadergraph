@@ -6,29 +6,41 @@ import styles from './PSValue3DInput.module.scss';
 type PropsType = {
   value: PSValue2,
   isOverride: boolean,
+  onChange?: (range: [number, number]) => void,
+  onEditEnd?: () => void,
+  readOnly?: boolean,
 }
 
 const RangeInput: React.FC<PropsType> = ({
   value,
   isOverride,
+  onChange,
+  onEditEnd,
+  readOnly,
 }) => {
-  const handleMinChange = (min: number) => {
-    value.value = { value: [min, value.value[1]], override: isOverride }
-  }
-
-  const handleMaxChange = (max: number) => {
-    value.value = { value: [value.value[0], max], override: isOverride }
-  }
+  const changeBound = (index: 0 | 1, bound: number) => {
+    const range: [number, number] = [...value.value];
+    range[index] = bound;
+    if (onChange) {
+      onChange(range);
+    } else {
+      value.value = { value: range, override: isOverride };
+    }
+  };
 
   return (
     <div className={styles.range}>
       <NumberInput
         value={value.value[0]}
-        onChange={handleMinChange}
+        onChange={(min) => changeBound(0, min)}
+        onEditEnd={onEditEnd}
+        readOnly={readOnly}
       />
       <NumberInput
         value={value.value[1]}
-        onChange={handleMaxChange}
+        onChange={(max) => changeBound(1, max)}
+        onEditEnd={onEditEnd}
+        readOnly={readOnly}
       />
     </div>
   )

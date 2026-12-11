@@ -83,6 +83,13 @@ const psValue = load('src/Renderer/Properties/PSValue.ts', {
   './PropertyBase': propertyBase,
   './PSCurve': load('src/Renderer/Properties/PSCurve.ts'),
 });
+const psCurve = load('src/Renderer/Properties/PSCurve.ts');
+const { default: PSValue3D } = load('src/Renderer/Properties/PSValue3D.ts', {
+  '../ParticleSystem/Types': particleTypes,
+  './PropertyBase': propertyBase,
+  './PSCurve': psCurve,
+  './PSValue2': load('src/Renderer/Properties/PSValue2.ts', { './PSCurve': psCurve }),
+});
 const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', {
   '../Properties/Property': properties,
   '../Properties/PSModule': moduleProps,
@@ -113,6 +120,8 @@ class HeadlessSceneObject {
       emissions: new Emissions(descriptor.emissions),
       lifetime: new psValue.default(descriptor.lifetime, particleTypes.PARTICLE_VALUE_DEFAULTS.lifetime),
       startVelocity: new psValue.default(descriptor.startVelocity, particleTypes.PARTICLE_VALUE_DEFAULTS.startVelocity),
+      startSize: new PSValue3D(descriptor.startSize),
+      startRotation: new PSValue3D(descriptor.startRotation),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -145,6 +154,11 @@ class HeadlessSceneObject {
           for (const key of ['lifetime', 'startVelocity']) {
             if (reset || descriptor[key]) {
               particle[key].update(descriptor[key] ?? particleTypes.PARTICLE_VALUE_DEFAULTS[key], override);
+            }
+          }
+          for (const key of ['startSize', 'startRotation']) {
+            if (reset || descriptor[key]) {
+              particle[key].update(descriptor[key] ?? particleTypes.PARTICLE_VALUE_3D_DEFAULT, override);
             }
           }
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
@@ -874,6 +888,96 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     await step('redo');
     assert.equal(startVelocity.curve[0].points[0].y, 0.25);
     assert.equal((await saved()).startVelocity.curve[0].points[0].y, 0.25);
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle size and rotation history restores axis mode, individual axes, and committed curves', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Particle axis history scene');
+    const scene = await Scene.fromDescriptor(main);
+    const initial = {
+      lifetime: { value: [3, 4] }, startVelocity: { type: 'Random', value: [2, 8] },
+      startSize: { separateAxes: false, type: 'Constant', values: [{ value: [2, 2] }, { value: [4, 4] }, { value: [6, 6] }] },
+    };
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => initial },
+    }, 'Emitter', scene.root);
+    const { startSize, startRotation } = node.sceneObject.components.ParticleSystem;
+    function edit(property, changes, grouping = 'discrete', previewApplied = false) {
+      const field = property === 'startSize' ? startSize : startRotation;
+      const read = () => field.toDescriptor(false);
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: [property], grouping, previewApplied,
+        defaultValue: particleTypes.PARTICLE_VALUE_3D_DEFAULT,
+        field: { get: read, replace: (descriptor, override) => field.replaceDescriptor(descriptor, override) },
+      }, { ...read(), ...changes });
+    }
+    function editAxis(index, bound) {
+      const { values } = startSize.toDescriptor(false);
+      values[index] = { ...values[index], value: [bound, values[index].value[1]] };
+      edit('startSize', { values }, 'typing');
+    }
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.deepEqual(props.lifetime, initial.lifetime);
+      assert.deepEqual(props.startVelocity, initial.startVelocity);
+      return props;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    edit('startSize', { separateAxes: true });
+    editAxis(0, 1);
+    editAxis(0, 12);
+    scene.finishPropertyEdits();
+    editAxis(2, 2);
+    editAxis(2, 24);
+    await scene.pendingSaves;
+    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
+    await step('undo');
+    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 6]);
+    await step('undo');
+    assert.deepEqual(Array.from(startSize.getValue(0)), [2, 4, 6]);
+    await step('undo');
+    assert.equal(startSize.separateAxes, false);
+    assert.deepEqual(Array.from(startSize.getValue(0)), [2, 2, 2]);
+    assert.deepEqual((await saved()).startSize, initial.startSize);
+    await step('redo');
+    await step('redo');
+    await step('redo');
+    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
+
+    edit('startRotation', { separateAxes: true });
+    edit('startRotation', { type: particleTypes.PSValueType.Curve });
+    await scene.pendingSaves;
+    const curve = startRotation.values[2].curve[0];
+    const point = curve.points[0];
+    curve.updatePoint(0, { ...point, y: 0.45 }, false, false);
+    await delay(300);
+    assert.equal((await saved()).startRotation.values[2].curve[0].points[0].y, 1);
+    curve.updatePoint(0, { ...point, y: 0.3 }, false, false);
+    edit('startRotation', {}, 'discrete', true);
+    await scene.pendingSaves;
+    assert.equal((await saved()).startRotation.values[2].curve[0].points[0].y, 0.3);
+    await step('undo');
+    assert.equal(startRotation.values[2].curve[0].points[0].y, 1);
+    assert.equal(startRotation.style, particleTypes.PSValueType.Curve);
+    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
+    await step('redo');
+    assert.equal(startRotation.values[2].curve[0].points[0].y, 0.3);
   } finally {
     await db.end();
   }
