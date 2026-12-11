@@ -3,7 +3,7 @@ import React from 'react';
 import { observer } from 'mobx-react-lite';
 import type Renderer from '../../Renderer/ParticleSystem/Renderer';
 import PSRenderModeTypeSelector from './PSRenderModeTypeSelector';
-import { type RenderAlignment, RenderMode } from '../../Renderer/ParticleSystem/Types';
+import { RenderAlignment, RenderMode, type RendererDescriptor } from '../../Renderer/ParticleSystem/Types';
 import { useStores } from '../../State/store';
 import Property from '../Property';
 import { ProjectItemType } from '../../Project/Types/types';
@@ -21,33 +21,45 @@ const PSRenderer: React.FC<PropsType> = observer(({
   sceneNode,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const trackMaterial = !isOverride && !sceneNode.modifierNode;
-  const materialLocked = trackMaterial && sceneNode.scene.sceneHistoryPending;
+  const trackRenderer = !isOverride && !sceneNode.modifierNode;
+  const rendererLocked = trackRenderer && sceneNode.scene.sceneHistoryPending;
 
   const store = useStores();
 
-  const handleModeChange = (mode: RenderMode) => {
-    value.mode.set(mode, isOverride);
-  }
-
-  const handleRenderAlignmentChange = (mode: RenderAlignment) => {
-    value.renderAlignment.set(mode, isOverride);
-  }
-
-  const setMaterial = (id: number) => {
-    if (trackMaterial) {
+  const setRendererField = <T extends string | number | undefined>(
+    property: keyof RendererDescriptor,
+    field: { get(): T; replace(next: T, override: boolean): void; set(next: T, override: boolean): void },
+    defaultValue: T,
+    next: T,
+  ) => {
+    if (trackRenderer) {
       sceneNode.scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.ParticleSystem, path: ['renderer', 'materialId'],
-        grouping: 'discrete', field: value.materialId, defaultValue: undefined,
-      }, id);
+        componentType: ComponentType.ParticleSystem, path: ['renderer', property],
+        grouping: 'discrete', field, defaultValue,
+      }, next);
     } else {
-      value.setMaterial(id, isOverride);
+      field.set(next, isOverride);
     }
+  };
+
+  const setMaterial = (id: number) => setRendererField('materialId', value.materialId, undefined, id);
+
+  const setMesh = (id: number) => {
+    if (value.meshId.get() === id) {
+      // Dropping the selected mesh again can retry a failed load.
+      value.setMesh(id, isOverride);
+      return;
+    }
+    setRendererField('meshId', {
+      get: () => value.meshId.get(),
+      replace: (next, override) => value.setMesh(next, override, false),
+      set: (next, override) => value.setMesh(next, override),
+    }, undefined, id);
   };
 
   const assetDropHandlers = (type: ProjectItemType.Material | ProjectItemType.Model) => {
     const getDraggedAssetId = (transfer: DataTransfer) => {
-      if (type === ProjectItemType.Material && materialLocked) {
+      if (rendererLocked) {
         return null;
       }
       const item = store.draggingItem;
@@ -78,7 +90,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
             setMaterial(id);
           }
           else {
-            value.setMesh(id, isOverride);
+            setMesh(id);
           }
         }
       },
@@ -128,7 +140,11 @@ const PSRenderer: React.FC<PropsType> = observer(({
         componentType={ComponentType.ParticleSystem}
         propertyPath="renderer.mode"
       >
-        <PSRenderModeTypeSelector value={value.mode.get()} onChange={handleModeChange} />
+        <PSRenderModeTypeSelector
+          value={value.mode.get()}
+          onChange={(mode) => setRendererField('mode', value.mode, RenderMode.Billboard, mode)}
+          disabled={rendererLocked}
+        />
       </Property>
       {
         value.mode.get() === RenderMode.Mesh
@@ -156,7 +172,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
         propertyPath="renderer.materialId"
       >
         <div {...materialDrop} style={{ justifySelf: 'stretch' }}>
-          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange} disabled={materialLocked}>
+          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange} disabled={rendererLocked}>
             <option value="" disabled>not assigned</option>
             {materialId !== undefined && !materials.has(materialId) && (
               <option value={materialId}>{`Material #${materialId}`}</option>
@@ -173,7 +189,11 @@ const PSRenderer: React.FC<PropsType> = observer(({
         componentType={ComponentType.ParticleSystem}
         propertyPath="renderer.renderAlignment"
       >
-        <PSRenderAlignmentSelector value={value.renderAlignment.get()} onChange={handleRenderAlignmentChange} />
+        <PSRenderAlignmentSelector
+          value={value.renderAlignment.get()}
+          onChange={(alignment) => setRendererField('renderAlignment', value.renderAlignment, RenderAlignment.View, alignment)}
+          disabled={rendererLocked}
+        />
       </Property>
     </>
   )

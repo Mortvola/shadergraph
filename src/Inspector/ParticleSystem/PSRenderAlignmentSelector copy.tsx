@@ -4,12 +4,14 @@ import { observer } from 'mobx-react-lite';
 
 type PropsType = {
   value: RenderAlignment,
+  disabled?: boolean,
   onChange?: (value: RenderAlignment) => void,
 }
 
 const PSRenderAlignmentSelector: React.FC<PropsType> = observer(({
   value,
   onChange,
+  disabled,
 }) => {
   const handleChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
     if (onChange) {
@@ -18,7 +20,7 @@ const PSRenderAlignmentSelector: React.FC<PropsType> = observer(({
   }
 
   return (
-    <select value={value} onChange={handleChange}>
+    <select value={value} onChange={handleChange} disabled={disabled}>
       <option value={RenderAlignment.View}>View</option>
       <option value={RenderAlignment.Local}>Local</option>
       <option value={RenderAlignment.World}>World</option>

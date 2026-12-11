@@ -180,13 +180,17 @@ class Renderer extends PSModule {
     this.materialId.set(materialId, override);
   }
 
-  setMesh(meshId: number, override: boolean) {
+  setMesh(meshId: number | undefined, override: boolean, autosave = true) {
     runInAction(() => {
       if (this.meshLoadFailure?.meshId === meshId) {
         this.drawableRequest = undefined;
         this.meshLoadFailure = undefined;
       }
-      this.meshId.set(meshId, override)
+      if (autosave) {
+        this.meshId.set(meshId, override);
+      } else {
+        this.meshId.replace(meshId, override);
+      }
     })
   }
 }

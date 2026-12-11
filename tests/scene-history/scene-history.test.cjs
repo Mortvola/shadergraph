@@ -84,11 +84,14 @@ class HeadlessSceneObject {
       let value = initialValue;
       return { get: () => value, replace: (next) => { value = next; } };
     }
+    const rendererDefaults = { mode: 'Billboard', renderAlignment: 'View', materialId: undefined, meshId: undefined };
     const particle = descriptor && {
       duration: makeProperty(descriptor.duration ?? 5),
       startDelay: makeProperty(descriptor.startDelay ?? 0),
       loop: makeProperty(descriptor.loop ?? true),
-      renderer: { materialId: makeProperty(descriptor.renderer?.materialId) },
+      renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
+        key, makeProperty(descriptor.renderer?.[key] ?? fallback),
+      ])),
     };
     let liveName = name;
     return {
@@ -115,8 +118,10 @@ class HeadlessSceneObject {
               particle[key].replace(descriptor[key] ?? fallback);
             }
           }
-          if (reset || descriptor.renderer?.materialId !== undefined) {
-            particle.renderer.materialId.replace(descriptor.renderer?.materialId);
+          for (const [key, fallback] of Object.entries(rendererDefaults)) {
+            if (reset || descriptor.renderer?.[key] !== undefined) {
+              particle.renderer[key].replace(descriptor.renderer?.[key] ?? fallback);
+            }
           }
           return;
         }
@@ -587,6 +592,80 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     await step('redo');
     await step('redo');
     assert.deepEqual(await saved(), { color: lastColor, ...nextPreset });
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle renderer mode, mesh, and alignment replay independently of material', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Renderer history scene');
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Renderer material', 1, '{}') returning id",
+    );
+    const { rows: [{ id: meshId }] } = await db.query(
+      "insert into models(name, filename) values ('Renderer mesh', 'history-mesh.fbx') returning id",
+    );
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => ({ renderer: { enabled: true, materialId } }) },
+    }, 'Emitter', scene.root);
+    const renderer = node.sceneObject.components.ParticleSystem.renderer;
+    function change(key, defaultValue, value) {
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: ['renderer', key], grouping: 'discrete',
+        field: renderer[key], defaultValue,
+      }, value);
+    }
+    async function verify(mode, mesh, alignment) {
+      assert.equal(renderer.mode.get(), mode);
+      assert.equal(renderer.meshId.get(), mesh);
+      assert.equal(renderer.renderAlignment.get(), alignment);
+      assert.equal(renderer.materialId.get(), materialId);
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.equal(props.renderer.mode ?? 'Billboard', mode);
+      assert.equal(props.renderer.meshId, mesh);
+      assert.equal(props.renderer.renderAlignment ?? 'View', alignment);
+      assert.equal(props.renderer.materialId, materialId);
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    change('mode', 'Billboard', 'Mesh');
+    change('meshId', undefined, meshId);
+    change('renderAlignment', 'View', 'Local');
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    await verify('Mesh', meshId, 'Local');
+    await step('undo');
+    await verify('Mesh', meshId, 'View');
+    await step('undo');
+    await verify('Mesh', undefined, 'View');
+    await step('undo');
+    await verify('Billboard', undefined, 'View');
+    await step('redo');
+    await step('redo');
+    await step('redo');
+    await verify('Mesh', meshId, 'Local');
+
+    change('mode', 'Billboard', 'Horizontal Billboard');
+    await scene.pendingSaves;
+    await verify('Horizontal Billboard', meshId, 'Local');
+    await step('undo');
+    await verify('Mesh', meshId, 'Local');
+    await step('redo');
+    await verify('Horizontal Billboard', meshId, 'Local');
   } finally {
     await db.end();
   }
