@@ -12,13 +12,13 @@ import { ComponentType } from '../../Renderer/Types';
 type PropsType = {
   value: PSColor,
   sceneNode: SceneNode,
-  trackHistory?: boolean,
+  historyPath?: readonly string[],
 }
 
-const PSColorInput: React.FC<PropsType> = observer(({ value, sceneNode, trackHistory }) => {
+const PSColorInput: React.FC<PropsType> = observer(({ value, sceneNode, historyPath }) => {
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const tracked = trackHistory && !isOverride && !sceneNode.modifierNode;
+  const tracked = historyPath !== undefined && !isOverride && !sceneNode.modifierNode;
   const locked = !!tracked && scene.sceneHistoryPending;
   const dragging = React.useRef(false);
   const read = () => value.toDescriptor(false) ?? {};
@@ -27,9 +27,12 @@ const PSColorInput: React.FC<PropsType> = observer(({ value, sceneNode, trackHis
   const saveDescriptor = (
     changes: Partial<PSColorDescriptor>, grouping: 'typing' | 'discrete' | 'gesture', previewApplied = false,
   ) => {
+    if (!historyPath) {
+      return;
+    }
     scene.setComponentProperty(sceneNode, {
       componentType: ComponentType.ParticleSystem,
-      path: ['startColor'], grouping, previewApplied, defaultValue: {},
+      path: historyPath, grouping, previewApplied, defaultValue: {},
       field: {
         get: read,
         replace: (descriptor, override) => value.editWithoutAutosave(() => {

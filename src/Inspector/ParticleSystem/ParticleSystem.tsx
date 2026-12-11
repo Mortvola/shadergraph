@@ -12,7 +12,7 @@ import { COLLISION_DEFAULTS } from '../../Renderer/ParticleSystem/Collision';
 import PSRenderer from './PSRenderer';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import Property from '../Property';
-import { PARTICLE_SYSTEM_DEFAULTS, SHAPE_DEFAULTS, type SpaceType } from '../../Renderer/ParticleSystem/Types';
+import { PARTICLE_SYSTEM_DEFAULTS, PARTICLE_VALUE_DEFAULTS, SHAPE_DEFAULTS, type SpaceType } from '../../Renderer/ParticleSystem/Types';
 import PSSpaceTypeSelector from './PSSpaceTypeSelector';
 import PSValue3DInput from './PSValue3DInput';
 import Checkbox from '../../ShaderEditor/Controls/Checkbox';
@@ -127,7 +127,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="lifetime"
         >
-          <PSValueInput value={particleSystemProps.lifetime} historyProperty="lifetime" sceneNode={sceneNode} />
+          <PSValueInput value={particleSystemProps.lifetime} historyPath={['lifetime']} historyDefault={PARTICLE_VALUE_DEFAULTS.lifetime} sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Speed"
@@ -136,7 +136,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startVelocity"
         >
-          <PSValueInput value={particleSystemProps.startSpeed} historyProperty="startVelocity" sceneNode={sceneNode} />
+          <PSValueInput value={particleSystemProps.startSpeed} historyPath={['startVelocity']} sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Size"
@@ -145,7 +145,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startSize"
         >
-          <PSValue3DInput value={particleSystemProps.startSize} historyProperty="startSize" sceneNode={sceneNode} />
+          <PSValue3DInput value={particleSystemProps.startSize} historyPath={['startSize']} sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Rotation"
@@ -154,7 +154,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startRotation"
         >
-          <PSValue3DInput value={particleSystemProps.startRotation} historyProperty="startRotation" sceneNode={sceneNode} />
+          <PSValue3DInput value={particleSystemProps.startRotation} historyPath={['startRotation']} sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Color"
@@ -163,7 +163,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startColor"
         >
-          <PSColorInput value={particleSystemProps.startColor} trackHistory sceneNode={sceneNode} />
+          <PSColorInput value={particleSystemProps.startColor} historyPath={['startColor']} sceneNode={sceneNode} />
         </Property>
         <Property
           label="Space"
@@ -196,6 +196,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         title="Size over lifetime"
         propertyPath="lifetimeSize"
         module={particleSystemProps.lifetimeSize}
+        historyDefaultEnabled={false}
         sceneNode={sceneNode}
       >
         <Property
@@ -205,13 +206,14 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="lifetimeSize.size"
         >
-          <PSValue3DInput value={particleSystemProps.lifetimeSize.size} sceneNode={sceneNode} />
+          <PSValue3DInput value={particleSystemProps.lifetimeSize.size} historyPath={['lifetimeSize', 'size']} sceneNode={sceneNode} />
         </Property>
       </PSModule>
       <PSModule
         title="Rotation over lifetime"
         propertyPath="lifetimeRotation"
         module={particleSystemProps.lifetimeRotation}
+        historyDefaultEnabled={false}
         sceneNode={sceneNode}
       >
         <Property
@@ -221,13 +223,14 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="lifetimeRotation.angularVelocity"
         >
-          <PSValue3DInput value={particleSystemProps.lifetimeRotation.angularVelocity} sceneNode={sceneNode} />
+          <PSValue3DInput value={particleSystemProps.lifetimeRotation.angularVelocity} historyPath={['lifetimeRotation', 'angularVelocity']} sceneNode={sceneNode} />
         </Property>
       </PSModule>
       <PSModule
         title="Color over lifetime"
         propertyPath="lifetimeColor"
         module={particleSystemProps.lifetimeColor}
+        historyDefaultEnabled={false}
         sceneNode={sceneNode}
       >
         <Property
@@ -237,13 +240,14 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="lifetimeColor.color"
         >
-          <PSColorInput value={particleSystemProps.lifetimeColor.color} sceneNode={sceneNode} />
+          <PSColorInput value={particleSystemProps.lifetimeColor.color} historyPath={['lifetimeColor', 'color']} sceneNode={sceneNode} />
         </Property>
       </PSModule>
       <PSModule
         title="Velocity over lifetime"
         propertyPath="lifetimeVelocity"
         module={particleSystemProps.lifetimeVelocity}
+        historyDefaultEnabled={false}
         sceneNode={sceneNode}
       >
         <Property
@@ -253,7 +257,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="lifetimeVelocity.speedModifier"
         >
-          <PSValueInput value={particleSystemProps.lifetimeVelocity.speedModifier} sceneNode={sceneNode} />
+          <PSValueInput value={particleSystemProps.lifetimeVelocity.speedModifier} historyPath={['lifetimeVelocity', 'speedModifier']} sceneNode={sceneNode} />
         </Property>
       </PSModule>
       <PSModule title="Collision" propertyPath="collision" module={particleSystemProps.collision} sceneNode={sceneNode}

@@ -123,6 +123,21 @@ const { default: Collision, COLLISION_DEFAULTS } = load('src/Renderer/ParticleSy
   '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
 });
 
+const lifetimeImports = {
+  '../Properties/PSModule': moduleProps,
+  '../Properties/PSValue3D': { default: PSValue3D },
+  '../Properties/PSValue': psValue,
+  '../Properties/PSColor': { default: PSColor },
+  '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
+  './Types': particleTypes,
+};
+const lifetimeModules = {
+  lifetimeSize: load('src/Renderer/ParticleSystem/LIfetimeSize.ts', lifetimeImports).default,
+  lifetimeRotation: load('src/Renderer/ParticleSystem/LifetimeRotation.ts', lifetimeImports).default,
+  lifetimeColor: load('src/Renderer/ParticleSystem/LifetimeColor.ts', lifetimeImports).default,
+  lifetimeVelocity: load('src/Renderer/ParticleSystem/LifetimeVelocity.ts', lifetimeImports).default,
+};
+
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
     const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
@@ -149,6 +164,7 @@ class HeadlessSceneObject {
       startColor: new PSColor(descriptor.startColor),
       shape: new Shape(descriptor.shape),
       collision: new Collision(descriptor.collision),
+      ...Object.fromEntries(Object.entries(lifetimeModules).map(([key, Module]) => [key, new Module(descriptor[key])])),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -197,6 +213,12 @@ class HeadlessSceneObject {
           }
           if (reset || descriptor.collision) {
             particle.collision.update(reset ? { ...COLLISION_DEFAULTS, ...descriptor.collision } : descriptor.collision, override);
+          }
+          for (const [key, Module] of Object.entries(lifetimeModules)) {
+            if (reset || descriptor[key]) {
+              const module = reset ? new Module(descriptor[key]).toDescriptor(false) : descriptor[key];
+              particle[key].update(module, override);
+            }
           }
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
             override, reset);
@@ -1245,6 +1267,127 @@ test('particle Collision history preserves settings when toggling the module', {
     await verify({ enabled: true, bounce: 0.25, dampen: 0.75 });
     await step('redo');
     await verify({ enabled: false, bounce: 0.25, dampen: 0.75 });
+  } finally {
+    await db.end();
+  }
+});
+
+test('over-lifetime history preserves curves, colors, axes, and values when toggling modules', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Over-lifetime history scene');
+    const scene = await Scene.fromDescriptor(main);
+    const baseSize = { type: particleTypes.PSValueType.Curve, value: [2, 2] }; // Legacy scalar size.
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => ({ lifetimeSize: { size: baseSize }, duration: 5 }) },
+    }, 'Emitter', scene.root);
+    const { lifetimeSize, lifetimeRotation, lifetimeColor, lifetimeVelocity } = node.sceneObject.components.ParticleSystem;
+
+    function enable(moduleName, module, next) {
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: [moduleName, 'enabled'],
+        field: module.enabled, defaultValue: false, grouping: 'discrete',
+      }, next);
+    }
+    function edit(path, field, defaultValue, changes, grouping = 'discrete', previewApplied = false) {
+      const read = () => field.toDescriptor(false);
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path, grouping, previewApplied, defaultValue,
+        field: {
+          get: read,
+          replace: (descriptor, override) => {
+            if (field instanceof PSColor) {
+              field.editWithoutAutosave(() => {
+                field.applyDescriptor(descriptor);
+                field.override = override;
+              });
+            } else {
+              field.replaceDescriptor(descriptor, override);
+            }
+          },
+        },
+      }, { ...read(), ...changes });
+    }
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.equal(props.duration, 5);
+      return props;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    enable('lifetimeSize', lifetimeSize, true);
+    await scene.pendingSaves;
+    const sizeCurve = lifetimeSize.size.values[0].curve[0];
+    const sizePoint = sizeCurve.points[0];
+    sizeCurve.updatePoint(0, { ...sizePoint, y: 0.25 }, false, false);
+    assert.deepEqual((await saved()).lifetimeSize.size, baseSize);
+    edit(['lifetimeSize', 'size'], lifetimeSize.size, particleTypes.PARTICLE_VALUE_3D_DEFAULT, {}, 'discrete', true);
+    enable('lifetimeSize', lifetimeSize, false);
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal((await saved()).lifetimeSize.size.values[0].curve[0].points[0].y, 0.25);
+    await step('undo');
+    assert.equal(lifetimeSize.enabled.get(), true);
+    assert.equal(lifetimeSize.size.values[0].curve[0].points[0].y, 0.25);
+    await step('undo');
+    assert.deepEqual((await saved()).lifetimeSize.size, baseSize);
+    assert.equal(lifetimeSize.size.values[0].curve[0].points[0].y, 1);
+    await step('undo');
+    assert.equal(lifetimeSize.enabled.get(), false);
+    await step('redo');
+    await step('redo');
+    await step('redo');
+
+    enable('lifetimeRotation', lifetimeRotation, true);
+    edit(['lifetimeRotation', 'angularVelocity'], lifetimeRotation.angularVelocity,
+      particleTypes.PARTICLE_VALUE_3D_DEFAULT, { separateAxes: true });
+    enable('lifetimeColor', lifetimeColor, true);
+    edit(['lifetimeColor', 'color'], lifetimeColor.color, {}, { type: particleTypes.PSColorType.Gradient });
+    let alphaId;
+    lifetimeColor.color.editWithoutAutosave(() => { alphaId = lifetimeColor.color.gradients[0].addAlphaKey(0.5).id; });
+    edit(['lifetimeColor', 'color'], lifetimeColor.color, {}, {}, 'discrete', true);
+    enable('lifetimeVelocity', lifetimeVelocity, true);
+    edit(['lifetimeVelocity', 'speedModifier'], lifetimeVelocity.speedModifier, {}, { value: [2, 1] }, 'typing');
+    edit(['lifetimeVelocity', 'speedModifier'], lifetimeVelocity.speedModifier, {}, { value: [25, 1] }, 'typing');
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal((await saved()).lifetimeVelocity.speedModifier.value[0], 25);
+
+    await step('undo');
+    assert.equal(lifetimeVelocity.speedModifier.value[0], 1);
+    assert.equal(lifetimeVelocity.enabled.get(), true);
+    await step('undo');
+    assert.equal(lifetimeVelocity.enabled.get(), false);
+    await step('undo');
+    assert.equal(lifetimeColor.color.gradients[0].alphaKeys.some(({ id }) => id === alphaId), false);
+    await step('undo');
+    assert.equal(lifetimeColor.color.style, particleTypes.PSColorType.Constant);
+    await step('undo');
+    assert.equal(lifetimeColor.enabled.get(), false);
+    await step('undo');
+    assert.equal(lifetimeRotation.angularVelocity.separateAxes, false);
+    await step('undo');
+    assert.equal(lifetimeRotation.enabled.get(), false);
+    assert.equal(lifetimeSize.size.values[0].curve[0].points[0].y, 0.25);
+
+    for (let i = 0; i < 7; i++) await step('redo');
+    assert.equal(lifetimeRotation.enabled.get(), true);
+    assert.equal(lifetimeRotation.angularVelocity.separateAxes, true);
+    assert.equal(lifetimeColor.enabled.get(), true);
+    assert.equal(lifetimeColor.color.gradients[0].alphaKeys.some(({ id }) => id === alphaId), true);
+    assert.equal(lifetimeVelocity.enabled.get(), true);
+    assert.equal(lifetimeVelocity.speedModifier.value[0], 25);
   } finally {
     await db.end();
   }

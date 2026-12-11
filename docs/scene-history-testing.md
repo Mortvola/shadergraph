@@ -31,3 +31,5 @@ The Start Color test replays gradient key movement, color changes, deletion, and
 The Shape test covers the Enabled toggle, type changes, and grouped parameters. It verifies that Cone, Sphere, and Hemisphere settings survive switching between shapes and replaying the changes.
 
 The Collision test covers grouped Bounce and Dampen edits and a separate Enabled toggle. It checks that disabling the module preserves its parameters and that replay leaves Duration unchanged.
+
+The over-lifetime test covers Enabled toggles, a size curve drag, separate rotation axes, a color gradient key, and a grouped speed edit. It verifies that disabling a module preserves its settings and that undo restores an older scalar Size descriptor.

@@ -16,16 +16,16 @@ import styles from './PSValue3DInput.module.scss';
 type PropsType = {
   value: PSValue3D,
   sceneNode: SceneNode,
-  historyProperty?: 'startSize' | 'startRotation',
+  historyPath?: readonly string[],
 }
 
 type Axis = 0 | 1 | 2;
 const axisLabels = ['X', 'Y', 'Z'] as const;
 
-const PSValue3DInput: React.FC<PropsType> = observer(({ value, sceneNode, historyProperty }) => {
+const PSValue3DInput: React.FC<PropsType> = observer(({ value, sceneNode, historyPath }) => {
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const tracked = historyProperty !== undefined && !isOverride && !sceneNode.modifierNode;
+  const tracked = historyPath !== undefined && !isOverride && !sceneNode.modifierNode;
   const locked = tracked && scene.sceneHistoryPending;
   const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
   const read = () => value.toDescriptor(false) ?? PARTICLE_VALUE_3D_DEFAULT;
@@ -33,12 +33,12 @@ const PSValue3DInput: React.FC<PropsType> = observer(({ value, sceneNode, histor
   const saveDescriptor = (
     changes: Partial<PSValue3DDescriptor>, grouping: 'typing' | 'discrete', previewApplied = false,
   ) => {
-    if (!historyProperty) {
+    if (!historyPath) {
       return;
     }
     scene.setComponentProperty(sceneNode, {
       componentType: ComponentType.ParticleSystem,
-      path: [historyProperty],
+      path: historyPath,
       grouping,
       previewApplied,
       defaultValue: PARTICLE_VALUE_3D_DEFAULT,

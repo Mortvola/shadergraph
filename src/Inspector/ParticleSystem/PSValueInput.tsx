@@ -1,7 +1,7 @@
 import React from 'react';
 import NumberInput from '../NumberInput';
 import PSValueTypeSelector from './PSValueTypeSelector';
-import { PARTICLE_VALUE_DEFAULTS, PSValueType, type PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
+import { PSValueType, type PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
 import type PSValue from '../../Renderer/Properties/PSValue';
 import { observer } from 'mobx-react-lite';
 import CurveEditor from '../../Color/CurveEditor';
@@ -14,7 +14,8 @@ type PropsType = {
   onBlur?: () => void,
   onEditEnd?: () => void,
   readOnly?: boolean,
-  historyProperty?: keyof typeof PARTICLE_VALUE_DEFAULTS,
+  historyPath?: readonly string[],
+  historyDefault?: PSValueDescriptor,
   sceneNode: SceneNode,
 }
 
@@ -24,26 +25,27 @@ const PSValueInput: React.FC<PropsType> = observer(({
   onBlur,
   onEditEnd,
   readOnly,
-  historyProperty,
+  historyPath,
+  historyDefault = {},
   sceneNode,
 }) => {
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const tracked = historyProperty !== undefined && !isOverride && !sceneNode.modifierNode;
+  const tracked = historyPath !== undefined && !isOverride && !sceneNode.modifierNode;
   const locked = readOnly || (tracked && scene.sceneHistoryPending);
   const finishEdit = tracked ? () => scene.finishPropertyEdits() : onEditEnd;
 
   const saveDescriptor = (changes: Partial<PSValueDescriptor>, grouping: 'typing' | 'discrete', previewApplied = false) => {
-    if (historyProperty === undefined) {
+    if (historyPath === undefined) {
       return;
     }
     const read = () => value.toDescriptor(false) ?? {};
     scene.setComponentProperty(sceneNode, {
       componentType: ComponentType.ParticleSystem,
-      path: [historyProperty],
+      path: historyPath,
       grouping,
       previewApplied,
-      defaultValue: PARTICLE_VALUE_DEFAULTS[historyProperty],
+      defaultValue: historyDefault,
       field: { get: read, replace: (descriptor, override) => value.replaceDescriptor(descriptor, override) },
     }, { ...read(), ...changes });
   };
