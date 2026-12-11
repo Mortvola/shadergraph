@@ -80,6 +80,8 @@ class HeadlessSceneObject {
     }
     const particle = descriptor && {
       duration: makeProperty(descriptor.duration ?? 5),
+      startDelay: makeProperty(descriptor.startDelay ?? 0),
+      loop: makeProperty(descriptor.loop ?? true),
       renderer: { materialId: makeProperty(descriptor.renderer?.materialId) },
     };
     let liveName = name;
@@ -97,8 +99,10 @@ class HeadlessSceneObject {
           return;
         }
         if (type === 'ParticleSystem' && particle) {
-          if (reset || descriptor.duration !== undefined) {
-            particle.duration.replace(descriptor.duration ?? 5);
+          for (const [key, fallback] of Object.entries({ duration: 5, startDelay: 0, loop: true })) {
+            if (reset || descriptor[key] !== undefined) {
+              particle[key].replace(descriptor[key] ?? fallback);
+            }
           }
           if (reset || descriptor.renderer?.materialId !== undefined) {
             particle.renderer.materialId.replace(descriptor.renderer?.materialId);
@@ -128,7 +132,6 @@ const Scene = load('src/Scene/Types/Scene.ts', {
   '../../Renderer/Types': rendererTypes,
   './SceneNode': SceneNode,
   './SceneObject': { default: HeadlessSceneObject },
-  '../../Renderer/ParticleSystem/Types': { DEFAULT_PARTICLE_DURATION: 5 },
   '../../State/store': { store: {} },
   '../../Project/Types/ProjectItem': {
     default: class {
@@ -351,7 +354,7 @@ test('prefab conversion keeps original and generated identities across history',
 });
 
 
-test('ordinary particle duration and material changes share scene history with renames', { timeout: 30_000 }, async () => {
+test('ordinary component property edits preserve grouping and share scene history with renames', { timeout: 30_000 }, async () => {
   const db = new Client({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
@@ -381,17 +384,37 @@ test('ordinary particle duration and material changes share scene history with r
       await scene.stepSceneHistory(direction);
       assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
     }
-    scene.setParticleProperty(node, 'duration', 1);
-    scene.setParticleProperty(node, 'duration', 12);
+    function edit(path, field, defaultValue, grouping, value) {
+      scene.setComponentProperty(node, { componentType: 'ParticleSystem', path, field, defaultValue, grouping }, value);
+    }
+    edit(['duration'], particle.duration, 5, 'typing', 1);
+    edit(['duration'], particle.duration, 5, 'typing', 12);
     assert.equal(particle.duration.get(), 12);
     await scene.renameNode(node, 'Renamed emitter');
-    scene.setParticleProperty(node, 'renderer.materialId', materialId);
+    edit(['startDelay'], particle.startDelay, 0, 'typing', 1);
+    edit(['startDelay'], particle.startDelay, 0, 'typing', 15);
+    edit(['loop'], particle.loop, true, 'discrete', false);
+    edit(['loop'], particle.loop, true, 'discrete', true);
+    edit(['renderer', 'materialId'], particle.renderer.materialId, undefined, 'discrete', materialId);
     await scene.pendingSaves;
     assert.equal(scene.saveErrors.size, 0);
-    assert.deepEqual(await readParticle(), { duration: 12, loop: true, renderer: { enabled: false, materialId } });
+    assert.deepEqual(await readParticle(), {
+      duration: 12, startDelay: 15, loop: true, renderer: { enabled: false, materialId },
+    });
+
     await step('undo');
     assert.equal(particle.renderer.materialId.get(), undefined);
     assert.equal(particle.duration.get(), 12);
+    assert.equal(particle.startDelay.get(), 15);
+    assert.equal(particle.loop.get(), true);
+    await step('undo');
+    assert.equal(particle.loop.get(), false);
+    assert.equal(particle.startDelay.get(), 15);
+    await step('undo');
+    assert.equal(particle.loop.get(), true);
+    await step('undo');
+    assert.equal(particle.startDelay.get(), 0);
+    assert.equal((await readParticle()).startDelay, undefined);
     assert.equal(node.sceneObject.name.get(), 'Renamed emitter');
     await step('undo');
     assert.equal(node.sceneObject.name.get(), 'Emitter');
@@ -399,9 +422,16 @@ test('ordinary particle duration and material changes share scene history with r
     await step('undo');
     assert.equal(particle.duration.get(), 5);
     assert.equal((await readParticle()).duration, undefined);
+
     await step('redo');
     assert.equal(particle.duration.get(), 12);
     await step('redo');
+    await step('redo');
+    assert.equal(particle.startDelay.get(), 15);
+    await step('redo');
+    assert.equal(particle.loop.get(), false);
+    await step('redo');
+    assert.equal(particle.loop.get(), true);
     await step('redo');
     assert.equal(particle.renderer.materialId.get(), materialId);
 
@@ -429,7 +459,7 @@ test('ordinary particle duration and material changes share scene history with r
     await scene.stepSceneHistory('undo');
     assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
     assert.equal(scene.canRedoScene, false);
-    assert.deepEqual(await readParticle(), { duration: 20, loop: true, renderer: { enabled: false } });
+    assert.deepEqual(await readParticle(), { duration: 20, startDelay: 15, loop: true, renderer: { enabled: false } });
   } finally {
     await db.end();
   }

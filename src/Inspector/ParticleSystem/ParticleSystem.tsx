@@ -11,7 +11,7 @@ import Collision from './Collision';
 import PSRenderer from './PSRenderer';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import Property from '../Property';
-import { type SpaceType } from '../../Renderer/ParticleSystem/Types';
+import { PARTICLE_SYSTEM_DEFAULTS, type SpaceType } from '../../Renderer/ParticleSystem/Types';
 import PSSpaceTypeSelector from './PSSpaceTypeSelector';
 import PSValue3DInput from './PSValue3DInput';
 import Checkbox from '../../ShaderEditor/Controls/Checkbox';
@@ -29,23 +29,33 @@ const ParticleSystem: React.FC<PropsType> = observer(({
   sceneNode,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const trackDuration = !isOverride && !sceneNode.modifierNode;
+  const trackProperties = !isOverride && !sceneNode.modifierNode;
+  const readOnly = trackProperties && sceneNode.scene.sceneHistoryPending;
+  const finishEdit = trackProperties ? () => sceneNode.scene.finishPropertyEdits() : undefined;
 
-  const handleDurationChange = (value: number) => {
-    if (trackDuration) {
-      sceneNode.scene.setParticleProperty(sceneNode, 'duration', value);
+  const setNumericProperty = (property: 'duration' | 'startDelay', value: number) => {
+    const field = particleSystemProps[property];
+    if (trackProperties) {
+      sceneNode.scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem, path: [property], field,
+        grouping: 'typing', defaultValue: PARTICLE_SYSTEM_DEFAULTS[property],
+      }, value);
     } else {
-      particleSystemProps.duration.set(value, isOverride);
+      field.set(value, isOverride);
     }
-  }
-
-  const handleStartDelayChange = (value: number) => {
-    particleSystemProps.startDelay.set(value, isOverride);
-  }
+  };
 
   const handleLoopChange = (value: boolean) => {
-    particleSystemProps.loop.set(value, isOverride);
-  }
+    const field = particleSystemProps.loop;
+    if (trackProperties) {
+      sceneNode.scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem, path: ['loop'], field,
+        grouping: 'discrete', defaultValue: PARTICLE_SYSTEM_DEFAULTS.loop,
+      }, value);
+    } else {
+      field.set(value, isOverride);
+    }
+  };
 
   const handleMaxPointsChange = (value: number) => {
     particleSystemProps.maxPoints.set(value, isOverride);
@@ -67,9 +77,9 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         >
           <NumberInput
             value={particleSystemProps.duration.get()}
-            onChange={handleDurationChange}
-            onEditEnd={trackDuration ? () => sceneNode.scene.finishPropertyEdits() : undefined}
-            readOnly={trackDuration && sceneNode.scene.sceneHistoryPending}
+            onChange={(value) => setNumericProperty('duration', value)}
+            onEditEnd={finishEdit}
+            readOnly={readOnly}
           />
         </Property>
         <Property
@@ -79,7 +89,12 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="startDelay"
         >
-          <NumberInput value={particleSystemProps.startDelay.get()} onChange={handleStartDelayChange} />
+          <NumberInput
+            value={particleSystemProps.startDelay.get()}
+            onChange={(value) => setNumericProperty('startDelay', value)}
+            onEditEnd={finishEdit}
+            readOnly={readOnly}
+          />
         </Property>
         <Property
           label="Loop"
@@ -91,6 +106,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           <Checkbox
             value={particleSystemProps.loop.get()}
             onChange={handleLoopChange}
+            disabled={readOnly}
           />
         </Property>
         <Property

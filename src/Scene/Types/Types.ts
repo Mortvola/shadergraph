@@ -95,7 +95,9 @@ export interface SceneInterface {
 
   finishPropertyEdits(): void;
 
-  setParticleProperty(node: SceneNode, property: ParticleProperty, value: number): void;
+  setComponentProperty<T extends ComponentPropertyValue>(
+    node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
+  ): void;
 
   stepSceneHistory(direction: 'undo' | 'redo'): Promise<void>;
 
@@ -214,7 +216,15 @@ export type SceneDescriptor = {
   rootNodeId: number,
 }
 
-export type ParticleProperty = 'duration' | 'renderer.materialId';
+export type ComponentPropertyValue = number | boolean | string | null | undefined;
+
+export type ComponentPropertyOptions<T extends ComponentPropertyValue> = {
+  componentType: ComponentType;
+  path: readonly string[];
+  grouping: 'typing' | 'discrete';
+  field: { get(): T; replace(value: T, override: boolean): void };
+  defaultValue: T;
+};
 
 export type TransformChannel = 'translate' | 'rotate' | 'scale';
 

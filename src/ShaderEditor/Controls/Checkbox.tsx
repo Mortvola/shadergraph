@@ -3,12 +3,14 @@ import styles from './Checkbox.module.scss'
 
 type PropsType = {
   value: boolean,
+  disabled?: boolean,
   label?: React.ReactNode,
   onChange?: (value: boolean) => void,
 }
 
 const Checkbox: React.FC<PropsType> = ({
   value,
+  disabled,
   label,
   onChange,
 }) => {
@@ -39,6 +41,7 @@ const Checkbox: React.FC<PropsType> = ({
               <input
                 type="checkbox"
                 checked={value}
+                disabled={disabled}
                 onChange={handleChange}
                 onPointerDown={handlePointerDown}
                 onKeyDown={handleKeyDown}
@@ -50,6 +53,7 @@ const Checkbox: React.FC<PropsType> = ({
               <input
                 type="checkbox"
                 checked={value}
+            disabled={disabled}
                 onChange={handleChange}
                 onPointerDown={handlePointerDown}
                 onKeyDown={handleKeyDown}

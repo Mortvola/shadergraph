@@ -8,7 +8,7 @@ import type {
   ItemResponse,
   ModificationEntry,
   NodeId,
-  NodesResponse2, ParticleProperty, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
+  ComponentPropertyOptions, ComponentPropertyValue, NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
   SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
 import SceneNode, { type ParentDescriptor } from './SceneNode';
@@ -21,8 +21,6 @@ import {
   type ComponentPropsDescriptor,
   ComponentType, type TransformPropsInterface,
 } from '../../Renderer/Types';
-import type { ParticleSystemPropsInterface } from '../../Renderer/ParticleSystem/ParticleSystemPropsInterface';
-import { DEFAULT_PARTICLE_DURATION, type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
 import type PropsBase from '../../Renderer/Properties/PropsBase';
 
 type ModifierNodeEntry = { modifier: ModifierNode, node?: SceneNode }
@@ -83,15 +81,26 @@ type TransferOverrideEdit = OverrideEditLocation & {
   token: string;
 };
 
-type ParticleEdit = {
-  kind: 'particle';
+type SavedProperty = { value: unknown } | null;
+
+type ComponentPropertyEdit = {
+  kind: 'component-property';
   objectId: number;
-  property: ParticleProperty;
-  before: number | null;
-  after: number | null;
+  componentType: ComponentType;
+  path: readonly string[];
+  before: SavedProperty;
+  after: SavedProperty;
 };
 
-type ParticleDraft = { node: SceneNode; property: ParticleProperty; value: number };
+type ComponentPropertyDraft = {
+  key: string;
+  objectId: number;
+  componentType: ComponentType;
+  path: readonly string[];
+  value: SavedProperty;
+  defaultValue: ComponentPropertyValue;
+  restore: (saved: SavedProperty) => void;
+};
 
 type ReparentEdit = {
   kind: 'reparent';
@@ -137,7 +146,7 @@ type ConversionEdit = {
 type SubtreeResponse = NodesResponse2 & { historyToken?: string };
 type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
-type SceneEdit = TransformEdit | ParticleEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
+type SceneEdit = TransformEdit | ComponentPropertyEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
 type TransformGroup = {
   node: SceneNode;
@@ -197,14 +206,14 @@ class Scene implements SceneInterface {
   private accessor transformWrites = 0;
 
   @observable.ref
-  private accessor durationDraft: ParticleDraft | undefined;
+  private accessor propertyDraft: ComponentPropertyDraft | undefined;
 
   @observable
-  private accessor particleWrites = 0;
+  private accessor propertyWrites = 0;
 
-  private durationTimer?: ReturnType<typeof setTimeout>;
+  private propertyTimer?: ReturnType<typeof setTimeout>;
 
-  private readonly latestParticleDrafts = new Map<string, ParticleDraft>();
+  private readonly latestPropertyDrafts = new Map<string, ComponentPropertyDraft>();
 
   private readonly pendingOverrideWrites = observable.map<string, number>();
 
@@ -218,17 +227,17 @@ class Scene implements SceneInterface {
     return this.sceneHistoryPending || this.transformDraft !== undefined || this.transformWrites > 0;
   }
 
-  private get particleSavePending() {
-    return this.durationDraft !== undefined || this.particleWrites > 0;
+  private get propertySavePending() {
+    return this.propertyDraft !== undefined || this.propertyWrites > 0;
   }
 
   get canUndoScene() {
     return !this.sceneHistoryPending && (this.sceneUndo.length > 0 || this.transformSavePending
-      || this.particleSavePending || this.pendingOverrideWrites.size > 0);
+      || this.propertySavePending || this.pendingOverrideWrites.size > 0);
   }
 
   get canRedoScene() {
-    return !this.transformSavePending && !this.particleSavePending && this.pendingOverrideWrites.size === 0 && this.sceneRedo.length > 0;
+    return !this.transformSavePending && !this.propertySavePending && this.pendingOverrideWrites.size === 0 && this.sceneRedo.length > 0;
   }
 
   get saveErrors(): ReadonlyMap<string, string> {
@@ -376,100 +385,96 @@ class Scene implements SceneInterface {
     }
   }
 
-  private particleProperty(node: SceneNode, property: ParticleProperty) {
-    const props = node.sceneObject.components[ComponentType.ParticleSystem] as ParticleSystemPropsInterface | undefined;
-    return property === 'duration' ? props?.duration : props?.renderer.materialId;
-  }
-
-  setParticleProperty(node: SceneNode, property: ParticleProperty, value: number): void {
-    if (this.sceneHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel
-      || node.modifierNode || !Number.isFinite(value)) {
-      return;
-    }
-    const field = this.particleProperty(node, property);
-    if (!field || field.get() === value) {
+  setComponentProperty<T extends ComponentPropertyValue>(
+    node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
+  ): void {
+    const { componentType, path, grouping, field, defaultValue } = options;
+    if (this.sceneHistoryPending || node.scene !== this || !node.sceneObject.isTopLevel || node.modifierNode
+      || !path.length || (typeof value === 'number' && !Number.isFinite(value)) || field.get() === value) {
       return;
     }
 
-    if (property !== 'duration' || this.durationDraft?.node !== node) {
+    const objectId = node.sceneObject.id;
+    const key = JSON.stringify([objectId, componentType, path]);
+    if (grouping === 'discrete' || this.propertyDraft?.key !== key) {
       this.finishPropertyEdits();
     }
-    const draft = { node, property, value };
-    this.latestParticleDrafts.set(`${node.sceneObject.id}:${property}`, draft);
-    if (property === 'duration') {
-      runInAction(() => { this.durationDraft = draft; });
-      clearTimeout(this.durationTimer);
-      this.durationTimer = setTimeout(() => this.flushDurationDraft(), 250);
+    const draft: ComponentPropertyDraft = {
+      key, objectId, componentType, path, defaultValue,
+      value: value === undefined ? null : { value },
+      restore: (saved) => field.replace(saved === null ? defaultValue : saved.value as T, false),
+    };
+    this.latestPropertyDrafts.set(key, draft);
+    if (grouping === 'typing') {
+      runInAction(() => { this.propertyDraft = draft; });
+      clearTimeout(this.propertyTimer);
+      this.propertyTimer = setTimeout(() => this.flushComponentPropertyDraft(), 250);
     } else {
-      this.saveParticleDraft(draft);
+      this.saveComponentPropertyDraft(draft);
     }
     field.replace(value, false);
   }
 
-  private flushDurationDraft() {
-    clearTimeout(this.durationTimer);
-    const draft = this.durationDraft;
+  private flushComponentPropertyDraft() {
+    clearTimeout(this.propertyTimer);
+    const draft = this.propertyDraft;
     if (draft) {
-      runInAction(() => { this.durationDraft = undefined; });
-      this.saveParticleDraft(draft);
+      runInAction(() => { this.propertyDraft = undefined; });
+      this.saveComponentPropertyDraft(draft);
     }
   }
 
-  private savedParticleValue(objectId: number, property: ParticleProperty) {
-    const component = this.objects.get(objectId)?.components.get(ComponentType.ParticleSystem) as ParticleSystemPropsDescriptor | undefined;
+  private savedComponentProperty(objectId: number, type: ComponentType, path: readonly string[]): SavedProperty {
+    const component = this.objects.get(objectId)?.components.get(type);
     if (!component) {
-      throw new Error('The scene object no longer has a particle system.');
+      throw new Error('The scene object no longer has this component.');
     }
-    return (property === 'duration' ? component.duration : component.renderer?.materialId) ?? null;
+    let value: unknown = component;
+    for (const part of path) {
+      if (value === null || typeof value !== 'object' || Array.isArray(value) || !Object.hasOwn(value, part)) {
+        return null;
+      }
+      value = (value as Record<string, unknown>)[part];
+    }
+    return value === undefined ? null : { value };
   }
 
-  private async persistParticleProperty(objectId: number, property: ParticleProperty, previous: number | null, value: number | null) {
-    const type = ComponentType.ParticleSystem;
+  private async persistComponentProperty(
+    objectId: number, type: ComponentType, path: readonly string[], previous: SavedProperty, value: SavedProperty,
+  ) {
     if (this.saves.unsaved.has(`base:${objectId}:${type}`)) {
-      throw new Error('Resolve the unsaved particle system changes first.');
+      throw new Error('Resolve the unsaved component changes first.');
     }
-    const response = await Http.patch<unknown, ParticleSystemPropsDescriptor>(
-      `/api/scene-objects/${objectId}/components/${type}/property`, {
-        path: property.split('.'),
-        previous: previous === null ? null : { value: previous },
-        value: value === null ? null : { value },
-      },
+    const response = await Http.patch<unknown, ComponentPropsDescriptor>(
+      `/api/scene-objects/${objectId}/components/${type}/property`, { path, previous, value },
     );
     if (!response.ok) {
-      throw new Error(await response.errorMessage('The particle property save was rejected.'));
+      throw new Error(await response.errorMessage('The component property save was rejected.'));
     }
     const props = await response.body();
     this.objects.get(objectId)?.components.set(type, props);
   }
 
-  private saveParticleDraft(draft: ParticleDraft) {
-    const { node, property, value } = draft;
-    const objectId = node.sceneObject.id;
-    const key = `${objectId}:${property}`;
+  private saveComponentPropertyDraft(draft: ComponentPropertyDraft) {
+    const { objectId, componentType, path, key, value, defaultValue } = draft;
     let saved = false;
-    runInAction(() => { this.particleWrites++; });
-    const save = this.saves.enqueue('particle-edit', 'Could not save the particle property.', async () => {
-      const before = this.savedParticleValue(objectId, property);
-      if (before !== value && !(before === null && property === 'duration' && value === DEFAULT_PARTICLE_DURATION)) {
-        await this.persistParticleProperty(objectId, property, before, value);
-        this.recordSceneEdit({ kind: 'particle', objectId, property, before, after: value });
+    runInAction(() => { this.propertyWrites++; });
+    const save = this.saves.enqueue('component-property-edit', 'Could not save the component property.', async () => {
+      const before = this.savedComponentProperty(objectId, componentType, path);
+      if (!comparer.structural(before, value) && !(before === null && value?.value === defaultValue)) {
+        await this.persistComponentProperty(objectId, componentType, path, before, value);
+        this.recordSceneEdit({ kind: 'component-property', objectId, componentType, path, before, after: value });
       }
       saved = true;
     }, false);
     void save.then(() => {
-      if (this.latestParticleDrafts.get(key) === draft) {
-        this.latestParticleDrafts.delete(key);
-        if (!saved && this.objects.get(objectId)?.components.has(ComponentType.ParticleSystem)) {
-          const before = this.savedParticleValue(objectId, property);
-          if (property === 'duration' || before !== null) {
-            this.particleProperty(node, property)?.replace(before ?? DEFAULT_PARTICLE_DURATION, false);
-          } else {
-            const props = node.sceneObject.components[ComponentType.ParticleSystem] as ParticleSystemPropsInterface | undefined;
-            props?.renderer.materialId.replace(undefined, false);
-          }
+      if (this.latestPropertyDrafts.get(key) === draft) {
+        this.latestPropertyDrafts.delete(key);
+        if (!saved && this.objects.get(objectId)?.components.has(componentType)) {
+          draft.restore(this.savedComponentProperty(objectId, componentType, path));
         }
       }
-      runInAction(() => { this.particleWrites--; });
+      runInAction(() => { this.propertyWrites--; });
     });
   }
 
@@ -503,7 +508,7 @@ class Scene implements SceneInterface {
   finishPropertyEdits(): void {
     this.transformGroup = undefined;
     this.flushTransformDraft();
-    this.flushDurationDraft();
+    this.flushComponentPropertyDraft();
   }
 
   private transformKey({ node, modifier, channel, axis }: TransformGroup): string {
@@ -711,14 +716,14 @@ class Scene implements SceneInterface {
       return;
     }
     const wasSaving = this.transformSavePending;
-    const wasSavingParticle = this.particleSavePending;
+    const wasSavingProperty = this.propertySavePending;
     const pendingOverrides = [...this.pendingOverrideWrites.keys()];
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
       await this.saves.enqueue('scene-history', `Could not ${direction} the scene edit.`, async () => {
         if ((wasSaving && this.saves.errors.has('transform-edit'))
-          || (wasSavingParticle && this.saves.errors.has('particle-edit'))
+          || (wasSavingProperty && this.saves.errors.has('component-property-edit'))
           || pendingOverrides.some((key) => this.saves.unsaved.has(key))) {
           return;
         }
@@ -733,9 +738,9 @@ class Scene implements SceneInterface {
           await this.persistTransformAxis(
             edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
           );
-        } else if (edit.kind === 'particle') {
-          await this.persistParticleProperty(
-            edit.objectId, edit.property, reverting ? edit.after : edit.before, reverting ? edit.before : edit.after,
+        } else if (edit.kind === 'component-property') {
+          await this.persistComponentProperty(
+            edit.objectId, edit.componentType, edit.path, reverting ? edit.after : edit.before, reverting ? edit.before : edit.after,
           );
         } else if (edit.kind === 'rename') {
           await this.persistRename(edit, reverting);
@@ -762,9 +767,7 @@ class Scene implements SceneInterface {
         });
         if (edit.kind === 'transform') {
           this.refreshSavedObject(edit.objectId, ComponentType.Transform);
-        } else if (edit.kind === 'particle') {
-          this.refreshSavedObject(edit.objectId, ComponentType.ParticleSystem, true);
-        } else if (edit.kind === 'override' || edit.kind === 'apply-override' || edit.kind === 'transfer-override') {
+        } else if (edit.kind === 'component-property' || edit.kind === 'override' || edit.kind === 'apply-override' || edit.kind === 'transfer-override') {
           this.refreshSavedObject(edit.objectId, edit.componentType, true);
         } else if (edit.kind === 'rename') {
           this.refreshSavedObject(edit.objectId, ComponentType.Self);

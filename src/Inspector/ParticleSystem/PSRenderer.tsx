@@ -36,7 +36,10 @@ const PSRenderer: React.FC<PropsType> = observer(({
 
   const setMaterial = (id: number) => {
     if (trackMaterial) {
-      sceneNode.scene.setParticleProperty(sceneNode, 'renderer.materialId', id);
+      sceneNode.scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem, path: ['renderer', 'materialId'],
+        grouping: 'discrete', field: value.materialId, defaultValue: undefined,
+      }, id);
     } else {
       value.setMaterial(id, isOverride);
     }

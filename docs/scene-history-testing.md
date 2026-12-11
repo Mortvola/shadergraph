@@ -14,4 +14,4 @@ The test uses the client scene and history models with the real game server and 
 
 A second test converts an ordinary subtree into a prefab after renaming a child. It verifies that undo reinstates the original child ID and that the earlier rename can still be undone. Redo reinstates the same prefab, project item, and instance IDs. An additional instance blocks conversion undo until that reference is removed.
 
-The ordinary particle system test interleaves a grouped Duration edit, a node rename, and a Material assignment. It checks replay order, restoration of the default Duration and unassigned Material, and conflict detection for a newer value of the same property.
+The ordinary particle system test interleaves grouped Duration and Start Delay edits, individual Loop toggles, a node rename, and a Material assignment. It checks replay order, restoration of the default Duration and unassigned Material, and conflict detection for a newer value of the same property.

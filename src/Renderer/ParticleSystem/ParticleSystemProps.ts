@@ -11,7 +11,7 @@ import PSValue3D from '../Properties/PSValue3D';
 import Renderer from './Renderer';
 import Shape from './Shapes/Shape';
 import {
-  DEFAULT_PARTICLE_DURATION, type ParticleSystemPropsDescriptor,
+  PARTICLE_SYSTEM_DEFAULTS, type ParticleSystemPropsDescriptor,
   PSValueType, RenderMode,
   SpaceType,
 } from './Types';
@@ -63,11 +63,11 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
   ) {
     super();
 
-    this.duration = new PSNumber(descriptor?.duration, DEFAULT_PARTICLE_DURATION, this.handleChange);
+    this.duration = new PSNumber(descriptor?.duration, PARTICLE_SYSTEM_DEFAULTS.duration, this.handleChange);
     this.startDelay = new PSNumber(
-      descriptor?.startDelay, 0, this.handleChange,
+      descriptor?.startDelay, PARTICLE_SYSTEM_DEFAULTS.startDelay, this.handleChange,
     );
-    this.loop = new PSBoolean(descriptor?.loop, true, this.handleChange);
+    this.loop = new PSBoolean(descriptor?.loop, PARTICLE_SYSTEM_DEFAULTS.loop, this.handleChange);
 
     // Handle retrieving the rate over time from the old location
     // TODO: Remove when no longer needed.
