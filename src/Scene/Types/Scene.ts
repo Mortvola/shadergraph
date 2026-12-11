@@ -66,7 +66,7 @@ type RenameEdit = {
 };
 
 type SubtreeEdit = {
-  kind: 'create' | 'delete' | 'place-prefab';
+  kind: 'create' | 'delete' | 'place-prefab' | 'delete-prefab';
   sceneId: number;
   nodeId: number;
   parentId: number;
@@ -1292,7 +1292,8 @@ class Scene implements SceneInterface {
           return;
         }
         if (result.historyToken && parentId !== undefined) {
-          this.recordSceneEdit({ kind: 'delete', sceneId, nodeId, parentId, token: result.historyToken });
+          const kind = node.modifierNode ? 'delete-prefab' : 'delete';
+          this.recordSceneEdit({ kind, sceneId, nodeId, parentId, token: result.historyToken });
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
@@ -1323,14 +1324,15 @@ class Scene implements SceneInterface {
 
   private async replaySubtree(edit: SubtreeEdit, reverting: boolean) {
     const { sceneId, nodeId, parentId, token } = edit;
-    const deleting = (edit.kind !== 'delete') === reverting;
+    const creation = edit.kind === 'create' || edit.kind === 'place-prefab';
+    const deleting = creation === reverting;
     const url = `/api/tree-nodes/${sceneId}/${nodeId}/history`;
-    const deletingPlacement = deleting && edit.kind === 'place-prefab';
-    const targetId = deleting && !deletingPlacement ? nodeId : parentId;
+    const deletingPrefab = deleting && (edit.kind === 'place-prefab' || edit.kind === 'delete-prefab');
+    const targetId = deleting && !deletingPrefab ? nodeId : parentId;
     let target: SceneNode | undefined;
     for (const entry of this.ordinaryNodes(sceneId)) {
       if (entry.id === targetId) {
-        target = deletingPlacement
+        target = deletingPrefab
           ? entry.children.find((child) => child.modifierNode?.id === nodeId)
           : entry;
         break;
