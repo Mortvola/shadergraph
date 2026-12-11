@@ -54,13 +54,16 @@ const SceneToolbar: React.FC<PropsType> = observer(({
     // { name: 'Create folder', action: () => { store.project.createFolder() } },
   ]), [scene]);
 
+  const undoLabel = scene?.undoSceneLabel ?? 'Undo scene edit';
+  const redoLabel = scene?.redoSceneLabel ?? 'Redo scene edit';
+
   return (
     <div className={styles.toolbar}>
       <button ref={ref} type="button" onClick={handleAddClick}>+</button>
       <button
         type="button"
-        aria-label="Undo scene edit"
-        title="Undo scene edit"
+        aria-label={undoLabel}
+        title={undoLabel}
         disabled={!scene?.canUndoScene}
         onClick={() => void scene?.stepSceneHistory('undo')}
       >
@@ -68,8 +71,8 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       </button>
       <button
         type="button"
-        aria-label="Redo scene edit"
-        title="Redo scene edit"
+        aria-label={redoLabel}
+        title={redoLabel}
         disabled={!scene?.canRedoScene}
         onClick={() => void scene?.stepSceneHistory('redo')}
       >

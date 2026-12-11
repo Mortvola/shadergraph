@@ -90,6 +90,8 @@ export interface SceneInterface {
   readonly transformSavePending: boolean;
   readonly canUndoScene: boolean;
   readonly canRedoScene: boolean;
+  readonly undoSceneLabel: string;
+  readonly redoSceneLabel: string;
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void;
 

@@ -313,9 +313,11 @@ test('scene history replays placement, override, attachment, move, and deletion 
     await scene.instantiatePrefab(beacon.id, scene.root);
     const instance = scene.root.children.find((node) => node.sceneId === beacon.id);
     assert.ok(instance);
+    assert.equal(scene.undoSceneLabel, 'Undo Place Beacon prefab');
     const instanceId = instance.actualNodeId;
     const angle = Math.PI / 4;
     scene.setTransformAxis(instance, 'rotate', 0, angle);
+    assert.equal(scene.undoSceneLabel, 'Undo Change Rotation Override');
     await scene.pendingSaves;
     assert.equal(scene.saveErrors.size, 0);
     const child = await scene.addChild(undefined, 'Beacon attachment', instance);
@@ -324,6 +326,7 @@ test('scene history replays placement, override, attachment, move, and deletion 
     const childObjectId = child.sceneObject.id;
     await scene.moveNode(instance, firstTarget);
     await scene.deleteNode(instance);
+    assert.equal(scene.undoSceneLabel, 'Undo Delete Beacon prefab');
 
     const instancePath = `/api/tree-nodes/${main.id}/${instanceId}`;
     async function verify({ parent, rotation, attached = false }) {
@@ -373,6 +376,8 @@ test('scene history replays placement, override, attachment, move, and deletion 
       await verify(state);
     }
     assert.equal(scene.canUndoScene, false);
+    assert.equal(scene.undoSceneLabel, 'Undo scene edit');
+    assert.equal(scene.redoSceneLabel, 'Redo Place Beacon prefab');
     for (const state of states.slice(1)) {
       await scene.stepSceneHistory('redo');
       assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
@@ -393,6 +398,7 @@ test('scene history replays placement, override, attachment, move, and deletion 
     await writeOverride(original, newer);
     await scene.stepSceneHistory('redo');
     assert.match(scene.saveErrors.get('scene-history'), /subtree has changed/i);
+    assert.equal(scene.redoSceneLabel, 'Redo Delete Beacon prefab');
     assert.equal(scene.canRedoScene, true);
     assert.equal(firstTarget.children[0].actualNodeId, instanceId);
     assert.equal(firstTarget.children[0].children[0].id, childId);
@@ -1096,6 +1102,7 @@ test('particle start color restores gradient key edits and preserves other prope
     edit(() => { id = gradient().addColorKey(0.25, true).id; }, 'discrete');
     await scene.pendingSaves;
     edit(() => gradient().moveColorKey(id, 0.4, true), 'gesture');
+    assert.equal(scene.undoSceneLabel, 'Undo Change Start Color');
     await delay(300);
     assert.equal((await saved()).gradients[0].colorKeys.find((key) => key.id === id).position, 0.25);
     edit(() => gradient().moveColorKey(id, 0.6, true), 'gesture');
@@ -1106,6 +1113,7 @@ test('particle start color restores gradient key edits and preserves other prope
     await scene.pendingSaves;
     assert.equal(scene.saveErrors.size, 0);
     assert.equal(gradient().colorKeys.some((key) => key.id === id), false);
+    assert.equal(scene.undoSceneLabel, 'Undo Change Start Color');
 
     function assertKey(position, color) {
       const key = gradient().colorKeys.find((entry) => entry.id === id);
@@ -1113,6 +1121,7 @@ test('particle start color restores gradient key edits and preserves other prope
       assert.deepEqual(Array.from(key.value), color);
     }
     await step('undo');
+    assert.equal(scene.redoSceneLabel, 'Redo Change Start Color');
     assertKey(0.6, [0.6, 0.1, 0.2]);
     await step('undo');
     assertKey(0.6, [1, 1, 1]);

@@ -146,6 +146,30 @@ type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
 type SceneEdit = TransformEdit | ComponentPropertyEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
+type RecordedSceneEdit = SceneEdit & { label: string };
+
+const transformLabels = { translate: 'Position', rotate: 'Rotation', scale: 'Scale' };
+
+function propertyLabel(property: string) {
+  const words = property.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  return words.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
+
+function componentEditLabel(paths: readonly (readonly string[])[], componentType: ComponentType) {
+  const [path] = paths;
+  if (paths.length > 1) {
+    return componentType === ComponentType.Light ? 'Change Light Settings' : 'Change Component Settings';
+  }
+  return 'Change ' + path.map(propertyLabel).join(' ');
+}
+
+function overrideLabel(componentType: ComponentType, propertyPath?: string) {
+  if (propertyPath) {
+    return propertyLabel(propertyPath.split('.')[0]) + ' Override';
+  }
+  return propertyLabel(componentType) + ' Override';
+}
+
 type TransformGroup = {
   node: SceneNode;
   modifier?: ModifierNode;
@@ -189,10 +213,10 @@ class Scene implements SceneInterface {
   private readonly saves = new SaveQueue<string>();
 
   @observable.shallow
-  private accessor sceneUndo: SceneEdit[] = [];
+  private accessor sceneUndo: RecordedSceneEdit[] = [];
 
   @observable.shallow
-  private accessor sceneRedo: SceneEdit[] = [];
+  private accessor sceneRedo: RecordedSceneEdit[] = [];
 
   @observable
   accessor sceneHistoryPending = false;
@@ -236,6 +260,27 @@ class Scene implements SceneInterface {
 
   get canRedoScene() {
     return !this.transformSavePending && !this.propertySavePending && this.pendingOverrideWrites.size === 0 && this.sceneRedo.length > 0;
+  }
+
+  get undoSceneLabel() {
+    if (this.propertyDraft) {
+      const { path, componentType } = this.propertyDraft;
+      return 'Undo ' + componentEditLabel([path], componentType);
+    }
+    if (this.transformDraft) {
+      const { channel, modifier } = this.transformDraft.group;
+      return 'Undo Change ' + transformLabels[channel] + (modifier ? ' Override' : '');
+    }
+    if (!this.sceneHistoryPending && (this.transformWrites || this.propertyWrites || this.pendingOverrideWrites.size)) {
+      return 'Undo scene edit';
+    }
+    const edit = this.sceneUndo.at(-1);
+    return edit ? 'Undo ' + edit.label : 'Undo scene edit';
+  }
+
+  get redoSceneLabel() {
+    const edit = this.sceneRedo.at(-1);
+    return edit ? 'Redo ' + edit.label : 'Redo scene edit';
   }
 
   get saveErrors(): ReadonlyMap<string, string> {
@@ -497,7 +542,7 @@ class Scene implements SceneInterface {
       if (changes.some(({ before, after }) => !comparer.structural(before, after))) {
         const edit: ComponentPropertyEdit = { kind: 'component-property', objectId, componentType, changes };
         await this.persistComponentProperties(edit, false);
-        this.recordSceneEdit(edit);
+        this.recordSceneEdit(edit, componentEditLabel(changes.map(({ path }) => path), componentType));
       }
       saved = true;
     }, false);
@@ -589,7 +634,7 @@ class Scene implements SceneInterface {
       }
       const before = await this.persistTransformAxis(objectId, channel, axis, value);
       if (before !== value) {
-        this.recordSceneEdit({ kind: 'transform', objectId, channel, axis, before, after: value });
+        this.recordSceneEdit({ kind: 'transform', objectId, channel, axis, before, after: value }, 'Change ' + transformLabels[channel]);
       }
     }, false);
     void save.then(() => {
@@ -608,9 +653,9 @@ class Scene implements SceneInterface {
     });
   }
 
-  private recordSceneEdit(edit: SceneEdit) {
+  private recordSceneEdit(edit: SceneEdit, label: string) {
     runInAction(() => {
-      this.sceneUndo.push(edit);
+      this.sceneUndo.push({ ...edit, label });
       if (this.sceneUndo.length > 50) {
         this.sceneUndo.shift();
       }
@@ -634,7 +679,7 @@ class Scene implements SceneInterface {
         try {
           const move = await node.reparent(newParent);
           if (move) {
-            this.recordSceneEdit({ kind: 'reparent', ...move });
+            this.recordSceneEdit({ kind: 'reparent', ...move }, 'Move ' + node.sceneObject.name.get());
           }
         } catch (error) {
           // Show initial move failures in the scene drop dialog.
@@ -681,7 +726,7 @@ class Scene implements SceneInterface {
         if (before !== after) {
           const edit: RenameEdit = { kind: 'rename', sceneId, nodeId, objectId, before, after };
           await this.persistRename(edit, false);
-          this.recordSceneEdit(edit);
+          this.recordSceneEdit(edit, 'Rename ' + before);
           this.refreshSavedObject(objectId, ComponentType.Self);
         }
       }, false);
@@ -1192,7 +1237,7 @@ class Scene implements SceneInterface {
       objectId: node.sceneObject.id, componentType: ComponentType.Transform, before, after: { ...before, [channel]: axes },
     };
     await this.persistOverrideEdit(edit, modifier, false);
-    this.recordSceneEdit(edit);
+    this.recordSceneEdit(edit, 'Change ' + transformLabels[channel] + ' Override');
     return true;
   }
 
@@ -1240,7 +1285,11 @@ class Scene implements SceneInterface {
       };
       const modifications = await this.persistOverrideEdit(edit, modifier, false);
       edit.after = modifications[componentType] ?? null;
-      this.recordSceneEdit(edit);
+      const previousName = typeof before === 'string' ? before : this.objects.get(edit.objectId)?.descriptor.name;
+      const label = componentType === ComponentType.Self
+        ? 'Rename ' + (previousName ?? 'Prefab Instance')
+        : 'Change ' + overrideLabel(componentType);
+      this.recordSceneEdit(edit, label);
     }).finally(() => {
       runInAction(() => {
         const count = this.pendingOverrideWrites.get(key);
@@ -1278,7 +1327,7 @@ class Scene implements SceneInterface {
         this.recordSceneEdit({
           kind: 'override', address, target, objectId: node.sceneObject.id,
           componentType, before, after: modifications[componentType] ?? null,
-        });
+        }, 'Revert ' + overrideLabel(componentType, propertyPath));
         reverted = true;
       }, false);
       if (reverted) {
@@ -1344,7 +1393,7 @@ class Scene implements SceneInterface {
         });
         this.updateAppliedOverrideCache(location, modifier, result);
         if (result.applyToken) {
-          this.recordSceneEdit({ ...location, kind: 'apply-override', token: result.applyToken });
+          this.recordSceneEdit({ ...location, kind: 'apply-override', token: result.applyToken }, 'Apply ' + overrideLabel(componentType, propertyPath));
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
@@ -1419,7 +1468,7 @@ class Scene implements SceneInterface {
           this.recordSceneEdit({
             kind: 'transfer-override', address: source, destination, target,
             objectId: node.sceneObject.id, componentType, token: result.transferToken,
-          });
+          }, 'Transfer ' + overrideLabel(componentType, propertyPath));
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
@@ -1548,7 +1597,7 @@ class Scene implements SceneInterface {
           this.recordSceneEdit({
             kind: 'convert-prefab', sceneId, parent: parentDescriptor, nodeId: node.id,
             modifierId: body.root.id, folder, token: body.conversionToken,
-          });
+          }, 'Convert ' + node.sceneObject.name.get() + ' to Prefab');
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
@@ -1636,14 +1685,14 @@ class Scene implements SceneInterface {
           failure = error instanceof Error ? error : new Error('Could not place the prefab.');
           return;
         }
+        const placed = await this.attachSavedSubtree(body, parent);
         if (body.historyToken) {
           this.recordSceneEdit({
             kind: 'place-prefab', sceneId, nodeId: body.root.id, parent: parentDescriptor, token: body.historyToken,
-          });
+          }, 'Place ' + (placed?.sceneObject.name.get() ?? 'Prefab'));
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
-        await this.attachSavedSubtree(body, parent);
       }, false);
       if (failure) {
         throw failure;
@@ -1764,7 +1813,7 @@ class Scene implements SceneInterface {
         }
         if (result.historyToken && parent) {
           const kind = node.modifierNode ? 'delete-prefab' : 'delete';
-          this.recordSceneEdit({ kind, sceneId, nodeId, parent, token: result.historyToken });
+          this.recordSceneEdit({ kind, sceneId, nodeId, parent, token: result.historyToken }, 'Delete ' + node.sceneObject.name.get());
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
@@ -1860,7 +1909,7 @@ class Scene implements SceneInterface {
         if (body.historyToken) {
           this.recordSceneEdit({
             kind: 'create', sceneId, nodeId: body.root.id, parent: parentDescriptor, token: body.historyToken,
-          });
+          }, 'Create ' + name);
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
