@@ -57,26 +57,61 @@ const ProjectItem: React.FC<PropsType> = observer(({
 
   const [editing, setEditing] = React.useState<boolean>(false);
   const [name, setName] = React.useState<string>(item.name);
+  const [savingName, setSavingName] = React.useState(false);
+  const [renameError, setRenameError] = React.useState<string | null>(null);
+  const renamePending = React.useRef(false);
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const nameRef = React.useRef<HTMLInputElement>(null);
 
-  const handleKeyDown: React.KeyboardEventHandler = (event) => {
+  const handleKeyDown: React.KeyboardEventHandler = async (event) => {
+    if (!event.currentTarget.contains(event.target as Node)) {
+      return;
+    }
     event.stopPropagation();
 
-    if (event.code === 'Enter') {
-      setEditing((prev) => {
-        if (prev) {
-          item.changeName(name)
-        }
-
-        return !prev
-      });
+    if (event.nativeEvent.isComposing || renamePending.current) {
+      return;
     }
-    else if (event.code === 'Escape') {
+
+    if (event.key === 'Escape') {
+      if (document.activeElement === nameRef.current) {
+        rowRef.current?.focus({ preventScroll: true });
+      }
       setEditing(false);
+      return;
+    }
+    if (event.key !== 'Enter') {
+      return;
+    }
+
+    event.preventDefault();
+    if (!editing) {
+      setRenameError(null);
+      setName(item.name);
+      setEditing(true);
+      return;
+    }
+
+    renamePending.current = true;
+    setSavingName(true);
+    try {
+      await item.changeName(name);
+      if (document.activeElement === nameRef.current) {
+        rowRef.current?.focus({ preventScroll: true });
+      }
+      setEditing(false);
+    } catch (error) {
+      setRenameError(error instanceof Error ? error.message : 'Could not rename the project item.');
+    } finally {
+      renamePending.current = false;
+      setSavingName(false);
     }
   }
 
   const handleBlur = () => {
-    setEditing(false);
+    if (!renamePending.current && renameError === null) {
+      setEditing(false);
+    }
   }
 
   const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
@@ -165,6 +200,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
 
   return (
     <div
+      ref={rowRef}
       className={`${styles.item} ${selected ? styles.selected : ''}`}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
@@ -183,10 +219,15 @@ const ProjectItem: React.FC<PropsType> = observer(({
         editing
           ? (
             <input
+              ref={nameRef}
               type="text"
+              aria-label="Project item name"
+              aria-busy={savingName}
+              readOnly={savingName}
               value={name}
               onBlur={handleBlur}
               onChange={handleChange}
+              onDoubleClick={(event) => event.stopPropagation()}
               autoFocus
               onFocus={handleFocus}
             />
@@ -198,6 +239,12 @@ const ProjectItem: React.FC<PropsType> = observer(({
           ? <ContextMenu menuItems={menuItems} x={showMenu.x} y={showMenu.y} onClose={handleMenuClose} />
           : null
       }
+      <Modal show={renameError !== null} onHide={() => setRenameError(null)} aria-label="Project rename failed">
+        <Modal.Header closeButton>
+          <Modal.Title>Project rename failed</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>{renameError}</Modal.Body>
+      </Modal>
       <Modal show={deleteError !== null} onHide={() => setDeleteError(null)} aria-label="Project deletion failed">
         <Modal.Header closeButton>
           <Modal.Title>Project deletion failed</Modal.Title>

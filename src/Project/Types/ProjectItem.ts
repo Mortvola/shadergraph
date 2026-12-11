@@ -26,21 +26,18 @@ class ProjectItem<T> implements ProjectItemInterface<T> {
   }
 
   async changeName(name: string): Promise<boolean> {
-    if (name !== this.name) {
-      const response = await Http.patch(`/api/folders/${this.id}`, {
-        name,
-      })
-
-      if (response) {
-        runInAction(() => {
-          this.name = name;
-        })
-      }
-
-      return true;
+    const trimmedName = name.trim();
+    if (trimmedName === this.name) {
+      return false;
     }
 
-    return false;
+    const response = await Http.patch(`/api/folders/${this.id}`, { name: trimmedName });
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('Could not rename the project item.'));
+    }
+
+    runInAction(() => { this.name = trimmedName; });
+    return true;
   }
 
   async delete(): Promise<void> {
