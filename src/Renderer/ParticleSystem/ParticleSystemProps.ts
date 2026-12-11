@@ -11,7 +11,7 @@ import PSValue3D from '../Properties/PSValue3D';
 import Renderer from './Renderer';
 import Shape from './Shapes/Shape';
 import {
-  type ParticleSystemPropsDescriptor,
+  DEFAULT_PARTICLE_DURATION, type ParticleSystemPropsDescriptor,
   PSValueType, RenderMode,
   SpaceType,
 } from './Types';
@@ -63,7 +63,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
   ) {
     super();
 
-    this.duration = new PSNumber(descriptor?.duration, 5, this.handleChange);
+    this.duration = new PSNumber(descriptor?.duration, DEFAULT_PARTICLE_DURATION, this.handleChange);
     this.startDelay = new PSNumber(
       descriptor?.startDelay, 0, this.handleChange,
     );

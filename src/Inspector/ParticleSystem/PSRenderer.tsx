@@ -21,6 +21,8 @@ const PSRenderer: React.FC<PropsType> = observer(({
   sceneNode,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+  const trackMaterial = !isOverride && !sceneNode.modifierNode;
+  const materialLocked = trackMaterial && sceneNode.scene.sceneHistoryPending;
 
   const store = useStores();
 
@@ -32,8 +34,19 @@ const PSRenderer: React.FC<PropsType> = observer(({
     value.renderAlignment.set(mode, isOverride);
   }
 
+  const setMaterial = (id: number) => {
+    if (trackMaterial) {
+      sceneNode.scene.setParticleProperty(sceneNode, 'renderer.materialId', id);
+    } else {
+      value.setMaterial(id, isOverride);
+    }
+  };
+
   const assetDropHandlers = (type: ProjectItemType.Material | ProjectItemType.Model) => {
     const getDraggedAssetId = (transfer: DataTransfer) => {
+      if (type === ProjectItemType.Material && materialLocked) {
+        return null;
+      }
       const item = store.draggingItem;
       if (item?.type === type && transfer.types.includes('application/project-item')) {
         return item.itemId;
@@ -59,7 +72,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
         const id = getDraggedAssetId(event.dataTransfer);
         if (id !== null) {
           if (type === ProjectItemType.Material) {
-            value.setMaterial(id, isOverride);
+            setMaterial(id);
           }
           else {
             value.setMesh(id, isOverride);
@@ -99,7 +112,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
   const handleMaterialChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
     const id = Number(event.currentTarget.value);
     if (materials.has(id)) {
-      value.setMaterial(id, isOverride);
+      setMaterial(id);
     }
   };
 
@@ -140,7 +153,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
         propertyPath="renderer.materialId"
       >
         <div {...materialDrop} style={{ justifySelf: 'stretch' }}>
-          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange}>
+          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange} disabled={materialLocked}>
             <option value="" disabled>not assigned</option>
             {materialId !== undefined && !materials.has(materialId) && (
               <option value={materialId}>{`Material #${materialId}`}</option>

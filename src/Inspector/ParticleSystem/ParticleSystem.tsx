@@ -29,9 +29,14 @@ const ParticleSystem: React.FC<PropsType> = observer(({
   sceneNode,
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+  const trackDuration = !isOverride && !sceneNode.modifierNode;
 
   const handleDurationChange = (value: number) => {
-    particleSystemProps.duration.set(value, isOverride);
+    if (trackDuration) {
+      sceneNode.scene.setParticleProperty(sceneNode, 'duration', value);
+    } else {
+      particleSystemProps.duration.set(value, isOverride);
+    }
   }
 
   const handleStartDelayChange = (value: number) => {
@@ -60,7 +65,12 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           componentType={ComponentType.ParticleSystem}
           propertyPath="duration"
         >
-          <NumberInput value={particleSystemProps.duration.get()} onChange={handleDurationChange} />
+          <NumberInput
+            value={particleSystemProps.duration.get()}
+            onChange={handleDurationChange}
+            onEditEnd={trackDuration ? () => sceneNode.scene.finishPropertyEdits() : undefined}
+            readOnly={trackDuration && sceneNode.scene.sceneHistoryPending}
+          />
         </Property>
         <Property
           label="Start Delay"

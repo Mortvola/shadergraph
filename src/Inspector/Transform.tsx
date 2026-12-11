@@ -67,7 +67,7 @@ const Transform: React.FC<PropsType> = observer(({
                     ? 'Edits save after a pause. Each saved change can be undone.'
                     : undefined}
                   onChange={(value) => changeAxis(channel, axis, value)}
-                  onEditEnd={trackTransform ? () => scene.finishTransformEdit() : undefined}
+                  onEditEnd={trackTransform ? () => scene.finishPropertyEdits() : undefined}
                 />
               );
             })}

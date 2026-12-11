@@ -202,3 +202,5 @@ export type ParticleSystemPropsDescriptor = {
 
   renderer?: RendererDescriptor,
 }
+
+export const DEFAULT_PARTICLE_DURATION = 5;

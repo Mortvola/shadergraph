@@ -93,7 +93,9 @@ export interface SceneInterface {
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void;
 
-  finishTransformEdit(): void;
+  finishPropertyEdits(): void;
+
+  setParticleProperty(node: SceneNode, property: ParticleProperty, value: number): void;
 
   stepSceneHistory(direction: 'undo' | 'redo'): Promise<void>;
 
@@ -211,6 +213,8 @@ export type SceneDescriptor = {
   name: string,
   rootNodeId: number,
 }
+
+export type ParticleProperty = 'duration' | 'renderer.materialId';
 
 export type TransformChannel = 'translate' | 'rotate' | 'scale';
 

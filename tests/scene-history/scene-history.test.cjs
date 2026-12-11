@@ -54,9 +54,11 @@ const rendererTypes = {
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
+  '../../Renderer/ParticleSystem/ParticleSystem': { default: class {} },
   'wgpu-matrix': { vec3: { copy() {} } },
   '../../Renderer/Drawables/SceneNodes/RenderNode': {
     default: class {
+      addComponent() {}
       addNode() {}
       removeNode() {}
       setFromAngles() {}
@@ -71,15 +73,36 @@ class HeadlessSceneObject {
     const transform = Object.fromEntries(Object.keys(values).map((channel) => [
       channel, { get: () => values[channel], override: false },
     ]));
+    const descriptor = components.get('ParticleSystem');
+    function makeProperty(initialValue) {
+      let value = initialValue;
+      return { get: () => value, replace: (next) => { value = next; } };
+    }
+    const particle = descriptor && {
+      duration: makeProperty(descriptor.duration ?? 5),
+      renderer: { materialId: makeProperty(descriptor.renderer?.materialId) },
+    };
     let liveName = name;
     return {
       id,
       name: { get: () => liveName },
-      components: components.has('Transform') ? { Transform: transform } : {},
+      components: {
+        ...(components.has('Transform') && { Transform: transform }),
+        ...(particle && { ParticleSystem: particle }),
+      },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       updateComponent(type, descriptor, override, reset) {
         if (type === 'name') {
           liveName = descriptor;
+          return;
+        }
+        if (type === 'ParticleSystem' && particle) {
+          if (reset || descriptor.duration !== undefined) {
+            particle.duration.replace(descriptor.duration ?? 5);
+          }
+          if (reset || descriptor.renderer?.materialId !== undefined) {
+            particle.renderer.materialId.replace(descriptor.renderer?.materialId);
+          }
           return;
         }
         if (type !== 'Transform') {
@@ -105,6 +128,7 @@ const Scene = load('src/Scene/Types/Scene.ts', {
   '../../Renderer/Types': rendererTypes,
   './SceneNode': SceneNode,
   './SceneObject': { default: HeadlessSceneObject },
+  '../../Renderer/ParticleSystem/Types': { DEFAULT_PARTICLE_DURATION: 5 },
   '../../State/store': { store: {} },
   '../../Project/Types/ProjectItem': {
     default: class {
@@ -321,6 +345,91 @@ test('prefab conversion keeps original and generated identities across history',
     assert.equal(scene.root.children[0].children[0].sceneObject.id, objectId);
     const saved = await expectSuccess(request('GET', `/api/tree-nodes/${main.id}/${modifierId}`));
     assert.ok(saved.objects.some((object) => object.id === objectId && object.name === 'Renamed child'));
+  } finally {
+    await db.end();
+  }
+});
+
+
+test('ordinary particle duration and material changes share scene history with renames', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Particle history scene');
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Test material', 1, '{}') returning id",
+    );
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => ({ renderer: { enabled: false }, loop: true }) },
+    }, 'Emitter', scene.root);
+    const objectId = node.sceneObject.id;
+    const particle = node.sceneObject.components.ParticleSystem;
+    const url = `/api/scene-objects/${objectId}/components/ParticleSystem/property`;
+    async function readParticle() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [objectId],
+      );
+      return props;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+    scene.setParticleProperty(node, 'duration', 1);
+    scene.setParticleProperty(node, 'duration', 12);
+    assert.equal(particle.duration.get(), 12);
+    await scene.renameNode(node, 'Renamed emitter');
+    scene.setParticleProperty(node, 'renderer.materialId', materialId);
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.deepEqual(await readParticle(), { duration: 12, loop: true, renderer: { enabled: false, materialId } });
+    await step('undo');
+    assert.equal(particle.renderer.materialId.get(), undefined);
+    assert.equal(particle.duration.get(), 12);
+    assert.equal(node.sceneObject.name.get(), 'Renamed emitter');
+    await step('undo');
+    assert.equal(node.sceneObject.name.get(), 'Emitter');
+    assert.equal(particle.duration.get(), 12);
+    await step('undo');
+    assert.equal(particle.duration.get(), 5);
+    assert.equal((await readParticle()).duration, undefined);
+    await step('redo');
+    assert.equal(particle.duration.get(), 12);
+    await step('redo');
+    await step('redo');
+    assert.equal(particle.renderer.materialId.get(), materialId);
+
+    // The same endpoint handles a component the server has no special handling for.
+    await db.query(
+      "insert into components(scene_object_id, type, props) values ($1, 'CustomEmitter', $2)",
+      [objectId, JSON.stringify({ settings: { label: 'original', enabled: true } })],
+    );
+    const customUrl = `/api/scene-objects/${objectId}/components/CustomEmitter/property`;
+    const custom = await expectSuccess(request('PATCH', customUrl, {
+      path: ['settings', 'label'], previous: { value: 'original' }, value: { value: null },
+    }));
+    assert.deepEqual(custom, { settings: { label: null, enabled: true } });
+    const removed = await expectSuccess(request('PATCH', customUrl, {
+      path: ['settings', 'label'], previous: { value: null }, value: null,
+    }));
+    assert.deepEqual(removed, { settings: { enabled: true } });
+
+    // An unrelated changed field survives replay, while a newer value of the same field blocks it.
+    await expectSuccess(request('PATCH', url, { path: ['duration'], previous: { value: 12 }, value: { value: 20 } }));
+    await step('undo');
+    assert.equal((await readParticle()).duration, 20);
+    await step('redo');
+    await expectSuccess(request('PATCH', url, { path: ['renderer', 'materialId'], previous: { value: materialId }, value: null }));
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /saved component property changed/i);
+    assert.equal(scene.canRedoScene, false);
+    assert.deepEqual(await readParticle(), { duration: 20, loop: true, renderer: { enabled: false } });
   } finally {
     await db.end();
   }
