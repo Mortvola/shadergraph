@@ -1,4 +1,4 @@
-import type { ConeDescriptor } from '../Types';
+import { SHAPE_DEFAULTS, type ConeDescriptor } from '../Types';
 import type { Vec4} from 'wgpu-matrix';
 import { mat4, vec4 } from 'wgpu-matrix';
 import { degToRad } from '../../Math';
@@ -11,9 +11,9 @@ class Cone {
   originRadius: PSNumber;
 
   constructor(descriptor?: ConeDescriptor, onChange?: () => void) {
-    this.angle = new PSNumber(descriptor?.angle, 25, onChange);
+    this.angle = new PSNumber(descriptor?.angle, SHAPE_DEFAULTS.cone.angle, onChange);
     this.originRadius = new PSNumber(
-      descriptor?.originRadius, 1, onChange,
+      descriptor?.originRadius, SHAPE_DEFAULTS.cone.originRadius, onChange,
     );
   }
 

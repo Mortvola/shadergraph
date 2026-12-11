@@ -1,10 +1,10 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import ShapeTypeSelector from './ShapeTypeSelector';
 import type Shape from '../../../Renderer/ParticleSystem/Shapes/Shape';
-import { ShapeType } from '../../../Renderer/ParticleSystem/Types';
-import { observer } from 'mobx-react-lite';
-import Cone from './Cone';
-import Sphere from './Sphere';
+import { SHAPE_DEFAULTS, ShapeType } from '../../../Renderer/ParticleSystem/Types';
+import type { PSNumber } from '../../../Renderer/Properties/Property';
+import NumberInput from '../../NumberInput';
 import Property from '../../Property';
 import type SceneNode from '../../../Scene/Types/SceneNode';
 import { ComponentType } from '../../../Renderer/Types';
@@ -14,16 +14,48 @@ type PropsType = {
   sceneNode: SceneNode,
 }
 
-const ShapeModule: React.FC<PropsType> = observer(({
-  shape,
-  sceneNode,
-}) => {
+const ShapeModule: React.FC<PropsType> = observer(({ shape, sceneNode }) => {
+  const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
+  const tracked = !isOverride && !sceneNode.modifierNode;
+  const locked = tracked && scene.sceneHistoryPending;
+  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
 
   const handleShapeTypeChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    shape.type.set(event.target.value as ShapeType, isOverride);
-  }
+    const type = event.target.value as ShapeType;
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.ParticleSystem, path: ['shape', 'type'],
+        grouping: 'discrete', field: shape.type, defaultValue: SHAPE_DEFAULTS.type,
+      }, type);
+    } else {
+      shape.type.set(type, isOverride);
+    }
+  };
 
+  const parameter = (label: string, path: string[], field: PSNumber, defaultValue: number) => (
+    <React.Fragment key={path.join('.')}>
+      <label>{label}:</label>
+      <NumberInput
+        ariaLabel={label}
+        value={field.get()}
+        onChange={(value) => {
+          if (tracked) {
+            scene.setComponentProperty(sceneNode, {
+              componentType: ComponentType.ParticleSystem, path: ['shape', ...path],
+              grouping: 'typing', field, defaultValue,
+            }, value);
+          } else {
+            field.set(value, isOverride);
+          }
+        }}
+        onEditEnd={finishEdit}
+        readOnly={locked}
+      />
+    </React.Fragment>
+  );
+
+  const type = shape.type.get();
   return (
     <>
       <Property
@@ -33,27 +65,19 @@ const ShapeModule: React.FC<PropsType> = observer(({
         componentType={ComponentType.ParticleSystem}
         propertyPath="shape.type"
       >
-        <ShapeTypeSelector value={shape.type.get()} onChange={handleShapeTypeChange} />
+        <ShapeTypeSelector value={type} onChange={handleShapeTypeChange} disabled={locked} />
       </Property>
-      {
-        (() => {
-          switch (shape.type.get()) {
-            case ShapeType.Cone:
-              return <Cone cone={shape.cone} sceneNode={sceneNode} />
-
-            case ShapeType.Sphere:
-              return <Sphere sphere={shape.sphere} sceneNode={sceneNode} />
-
-            case ShapeType.Hemisphere:
-              return <Sphere sphere={shape.hemisphere} sceneNode={sceneNode} />
-
-            default:
-              return null;
-          }
-        })()
-      }
+      {type === ShapeType.Cone && (
+        <>
+          {parameter('Angle', ['cone', 'angle'], shape.cone.angle, SHAPE_DEFAULTS.cone.angle)}
+          {parameter('Radius', ['cone', 'originRadius'], shape.cone.originRadius, SHAPE_DEFAULTS.cone.originRadius)}
+        </>
+      )}
+      {type === ShapeType.Sphere && parameter('Radius', ['sphere', 'radius'], shape.sphere.radius, SHAPE_DEFAULTS.sphereRadius)}
+      {type === ShapeType.Hemisphere
+        && parameter('Radius', ['hemisphere', 'radius'], shape.hemisphere.radius, SHAPE_DEFAULTS.sphereRadius)}
     </>
-  )
-})
+  );
+});
 
 export default ShapeModule;

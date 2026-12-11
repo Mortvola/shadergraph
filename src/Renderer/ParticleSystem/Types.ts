@@ -158,6 +158,13 @@ export enum ShapeType {
   Box = 'Box',
 }
 
+export const SHAPE_DEFAULTS = {
+  enabled: true,
+  type: ShapeType.Cone,
+  cone: { angle: 25, originRadius: 1 },
+  sphereRadius: 1,
+} as const;
+
 export type ConeDescriptor = {
   angle?: number;
   originRadius?: number;

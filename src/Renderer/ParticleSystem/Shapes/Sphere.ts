@@ -1,7 +1,7 @@
 import { removeUndefinedKeys } from '../../Properties/Types';
 import type { Vec4} from 'wgpu-matrix';
 import { vec4 } from 'wgpu-matrix';
-import type { SphereDescriptor } from '../Types';
+import { SHAPE_DEFAULTS, type SphereDescriptor } from '../Types';
 import { PSNumber } from '../../Properties/Property';
 
 class Sphere {
@@ -14,7 +14,7 @@ class Sphere {
     descriptor?: SphereDescriptor,
     onChange?: () => void,
   ) {
-    this.radius = new PSNumber(descriptor?.radius, 1, onChange)
+    this.radius = new PSNumber(descriptor?.radius, SHAPE_DEFAULTS.sphereRadius, onChange)
     this.hemisphere = hemisphere;
   }
 

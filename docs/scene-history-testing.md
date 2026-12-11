@@ -27,3 +27,5 @@ The particle value test covers Lifetime type changes, separately grouped random 
 The particle axis test verifies Separate Axes toggles, independently grouped X and Z edits, and a committed Start Rotation curve drag. Replay preserves Start Speed and Lifetime.
 
 The Start Color test replays gradient key movement, color changes, deletion, and opacity edits. It verifies that a paused drag stays one step and that Start Size, Start Rotation, and Material retain their saved values.
+
+The Shape test covers the Enabled toggle, type changes, and grouped parameters. It verifies that Cone, Sphere, and Hemisphere settings survive switching between shapes and replaying the changes.

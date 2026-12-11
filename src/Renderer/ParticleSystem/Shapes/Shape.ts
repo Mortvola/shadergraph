@@ -1,5 +1,5 @@
 import type { ShapeDescriptor} from '../Types';
-import { ShapeType } from '../Types';
+import { SHAPE_DEFAULTS, ShapeType } from '../Types';
 import Cone from './Cone';
 import type { Vec4 } from 'wgpu-matrix';
 import { vec4 } from 'wgpu-matrix';
@@ -21,12 +21,10 @@ class Shape extends PSModule {
     descriptor?: ShapeDescriptor,
     onChange?: () => void,
   ) {
-    const defaultDescriptor: ShapeDescriptor = { enabled: true, type: ShapeType.Cone };
-
-    super(descriptor?.enabled, defaultDescriptor.enabled, onChange);
+    super(descriptor?.enabled, SHAPE_DEFAULTS.enabled, onChange);
 
     this.type = new PSShapeType(
-      descriptor?.type, defaultDescriptor?.type, onChange,
+      descriptor?.type, SHAPE_DEFAULTS.type, onChange,
     )
 
     this.cone = new Cone(descriptor?.cone, onChange);

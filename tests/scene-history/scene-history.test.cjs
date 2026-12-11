@@ -105,6 +105,18 @@ const { default: PSColor } = load('src/Renderer/Properties/PSColor.ts', {
   '../ParticleSystem/Gradient': load('src/Renderer/ParticleSystem/Gradient.ts'),
 });
 
+const shapeImports = {
+  '../Types': particleTypes,
+  '../../Properties/Property': properties,
+  '../../Properties/Types': load('src/Renderer/Properties/Types.ts'),
+};
+const { default: Shape } = load('src/Renderer/ParticleSystem/Shapes/Shape.ts', {
+  ...shapeImports,
+  '../../Properties/PSModule': moduleProps,
+  './Cone': load('src/Renderer/ParticleSystem/Shapes/Cone.ts', shapeImports),
+  './Sphere': load('src/Renderer/ParticleSystem/Shapes/Sphere.ts', shapeImports),
+});
+
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
     const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
@@ -129,6 +141,7 @@ class HeadlessSceneObject {
       startSize: new PSValue3D(descriptor.startSize),
       startRotation: new PSValue3D(descriptor.startRotation),
       startColor: new PSColor(descriptor.startColor),
+      shape: new Shape(descriptor.shape),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -170,6 +183,10 @@ class HeadlessSceneObject {
           }
           if (reset || descriptor.startColor) {
             particle.startColor.update(descriptor.startColor ?? {}, override);
+          }
+          if (reset || descriptor.shape) {
+            const shape = reset ? new Shape(descriptor.shape).toDescriptor(false) : descriptor.shape;
+            particle.shape.update(shape, override);
           }
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
             override, reset);
@@ -1082,6 +1099,82 @@ test('particle start color restores gradient key edits and preserves other prope
     assert.equal((await saved()).gradients[0].alphaKeys.find((key) => key.id === alphaId).value, 0.2);
     await step('undo');
     assert.equal(gradient().alphaKeys.find((key) => key.id === alphaId).value, 1);
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle Shape history restores parameters without losing other shape settings', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Shape history scene');
+    const scene = await Scene.fromDescriptor(main);
+    const initial = { shape: { cone: { originRadius: 2 } }, duration: 7, renderer: { enabled: false } };
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => initial },
+    }, 'Emitter', scene.root);
+    const { shape } = node.sceneObject.components.ParticleSystem;
+    const { ShapeType, SHAPE_DEFAULTS } = particleTypes;
+    function edit(path, field, defaultValue, value, grouping = 'discrete') {
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: ['shape', ...path], grouping, field, defaultValue,
+      }, value);
+    }
+    async function saved() {
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.equal(props.duration, initial.duration);
+      assert.deepEqual(props.renderer, initial.renderer);
+      return props.shape;
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+
+    edit(['enabled'], shape.enabled, SHAPE_DEFAULTS.enabled, false);
+    edit(['cone', 'angle'], shape.cone.angle, SHAPE_DEFAULTS.cone.angle, 4, 'typing');
+    edit(['cone', 'angle'], shape.cone.angle, SHAPE_DEFAULTS.cone.angle, 42, 'typing');
+    edit(['type'], shape.type, SHAPE_DEFAULTS.type, ShapeType.Sphere);
+    edit(['sphere', 'radius'], shape.sphere.radius, SHAPE_DEFAULTS.sphereRadius, 3, 'typing');
+    edit(['sphere', 'radius'], shape.sphere.radius, SHAPE_DEFAULTS.sphereRadius, 35, 'typing');
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal((await saved()).sphere.radius, 35);
+    assert.equal((await saved()).cone.angle, 42);
+
+    await step('undo');
+    assert.equal(shape.sphere.radius.get(), 1);
+    assert.equal(shape.type.get(), ShapeType.Sphere);
+    await step('undo');
+    assert.equal(shape.type.get(), ShapeType.Cone);
+    assert.equal(shape.cone.angle.get(), 42);
+    await step('undo');
+    assert.equal(shape.cone.angle.get(), 25);
+    assert.equal(shape.cone.originRadius.get(), 2);
+    assert.equal(shape.enabled.get(), false);
+    await step('undo');
+    assert.equal(shape.enabled.get(), true);
+
+    for (let i = 0; i < 4; i++) await step('redo');
+    assert.equal(shape.type.get(), ShapeType.Sphere);
+    assert.equal(shape.sphere.radius.get(), 35);
+    assert.equal(shape.cone.angle.get(), 42);
+    edit(['type'], shape.type, SHAPE_DEFAULTS.type, ShapeType.Hemisphere);
+    edit(['hemisphere', 'radius'], shape.hemisphere.radius, SHAPE_DEFAULTS.sphereRadius, 9, 'typing');
+    await scene.pendingSaves;
+    assert.equal(shape.sphere.radius.get(), 35);
+    assert.equal((await saved()).hemisphere.radius, 9);
+    await step('undo');
+    assert.equal(shape.hemisphere.radius.get(), 1);
+    assert.equal(shape.sphere.radius.get(), 35);
   } finally {
     await db.end();
   }

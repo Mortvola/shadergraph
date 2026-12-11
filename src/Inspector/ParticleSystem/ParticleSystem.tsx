@@ -11,7 +11,7 @@ import Collision from './Collision';
 import PSRenderer from './PSRenderer';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import Property from '../Property';
-import { PARTICLE_SYSTEM_DEFAULTS, type SpaceType } from '../../Renderer/ParticleSystem/Types';
+import { PARTICLE_SYSTEM_DEFAULTS, SHAPE_DEFAULTS, type SpaceType } from '../../Renderer/ParticleSystem/Types';
 import PSSpaceTypeSelector from './PSSpaceTypeSelector';
 import PSValue3DInput from './PSValue3DInput';
 import Checkbox from '../../ShaderEditor/Controls/Checkbox';
@@ -187,7 +187,8 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         historyDefaultEnabled={EMISSIONS_DEFAULTS.enabled}>
         <PSEmissions emissions={particleSystemProps.emissions} sceneNode={sceneNode} />
       </PSModule>
-      <PSModule title="Shape" propertyPath="shape" module={particleSystemProps.shape} sceneNode={sceneNode}>
+      <PSModule title="Shape" propertyPath="shape" module={particleSystemProps.shape} sceneNode={sceneNode}
+        historyDefaultEnabled={SHAPE_DEFAULTS.enabled}>
         <ShapeModule shape={particleSystemProps.shape} sceneNode={sceneNode} />
       </PSModule>
       <PSModule
