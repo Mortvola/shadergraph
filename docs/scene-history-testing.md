@@ -29,3 +29,5 @@ The particle axis test verifies Separate Axes toggles, independently grouped X a
 The Start Color test replays gradient key movement, color changes, deletion, and opacity edits. It verifies that a paused drag stays one step and that Start Size, Start Rotation, and Material retain their saved values.
 
 The Shape test covers the Enabled toggle, type changes, and grouped parameters. It verifies that Cone, Sphere, and Hemisphere settings survive switching between shapes and replaying the changes.
+
+The Collision test covers grouped Bounce and Dampen edits and a separate Enabled toggle. It checks that disabling the module preserves its parameters and that replay leaves Duration unchanged.

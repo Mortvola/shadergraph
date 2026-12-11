@@ -1,51 +1,64 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import NumberInput from '../NumberInput';
-import type CollisionData from '../../Renderer/ParticleSystem/Collision';
+import { COLLISION_DEFAULTS, type default as CollisionData } from '../../Renderer/ParticleSystem/Collision';
 import Property from '../Property';
 import type SceneNode from '../../Scene/Types/SceneNode';
 import { ComponentType } from '../../Renderer/Types';
 
 type PropsType = {
-  value: CollisionData
+  value: CollisionData,
   sceneNode: SceneNode,
 }
 
-const Collision: React.FC<PropsType> = ({
-  value,
-  sceneNode,
-}) => {
+const fields = [
+  ['bounce', 'Bounce'],
+  ['dampen', 'Dampen'],
+] as const;
+
+const Collision: React.FC<PropsType> = observer(({ value, sceneNode }) => {
+  const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
-
-  const handleBounceChange = (bounce: number) => {
-    value.bounce.set(bounce, isOverride)
-  }
-
-  const handleDampenChange = (dampen: number) => {
-    value.dampen.set(dampen, isOverride)
-  }
+  const tracked = !isOverride && !sceneNode.modifierNode;
+  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
 
   return (
     <>
-      <Property
-        label="Bounce"
-        property={value.bounce}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="collision.bounce"
-      >
-        <NumberInput value={value.bounce.get()} onChange={handleBounceChange} />
-      </Property>
-      <Property
-        label="Dampen"
-        property={value.dampen}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="collision.dampen"
-      >
-        <NumberInput value={value.dampen.get()} onChange={handleDampenChange} />
-      </Property>
+      {fields.map(([key, label]) => {
+        const field = value[key];
+        return (
+          <Property
+            key={key}
+            label={label}
+            property={field}
+            sceneNode={sceneNode}
+            componentType={ComponentType.ParticleSystem}
+            propertyPath={`collision.${key}`}
+          >
+            <NumberInput
+              ariaLabel={label}
+              value={field.get()}
+              onChange={(next) => {
+                if (tracked) {
+                  scene.setComponentProperty(sceneNode, {
+                    componentType: ComponentType.ParticleSystem,
+                    path: ['collision', key],
+                    grouping: 'typing',
+                    field,
+                    defaultValue: COLLISION_DEFAULTS[key],
+                  }, next);
+                } else {
+                  field.set(next, isOverride);
+                }
+              }}
+              onEditEnd={finishEdit}
+              readOnly={tracked && scene.sceneHistoryPending}
+            />
+          </Property>
+        );
+      })}
     </>
-  )
-}
+  );
+});
 
 export default Collision;

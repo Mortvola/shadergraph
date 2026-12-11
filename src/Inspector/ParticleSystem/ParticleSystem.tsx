@@ -8,6 +8,7 @@ import PSColorInput from './PSColorInput';
 import ShapeModule from './Shapes/ShapeModule';
 import PSModule from './PSModule';
 import Collision from './Collision';
+import { COLLISION_DEFAULTS } from '../../Renderer/ParticleSystem/Collision';
 import PSRenderer from './PSRenderer';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import Property from '../Property';
@@ -255,7 +256,8 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           <PSValueInput value={particleSystemProps.lifetimeVelocity.speedModifier} sceneNode={sceneNode} />
         </Property>
       </PSModule>
-      <PSModule title="Collsion" propertyPath="collision" module={particleSystemProps.collision} sceneNode={sceneNode}>
+      <PSModule title="Collision" propertyPath="collision" module={particleSystemProps.collision} sceneNode={sceneNode}
+        historyDefaultEnabled={COLLISION_DEFAULTS.enabled}>
         <Collision value={particleSystemProps.collision} sceneNode={sceneNode} />
       </PSModule>
       <PSModule title="Renderer" propertyPath="renderer" module={particleSystemProps.renderer} sceneNode={sceneNode}>

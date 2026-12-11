@@ -117,6 +117,12 @@ const { default: Shape } = load('src/Renderer/ParticleSystem/Shapes/Shape.ts', {
   './Sphere': load('src/Renderer/ParticleSystem/Shapes/Sphere.ts', shapeImports),
 });
 
+const { default: Collision, COLLISION_DEFAULTS } = load('src/Renderer/ParticleSystem/Collision.ts', {
+  '../Properties/PSModule': moduleProps,
+  '../Properties/Property': properties,
+  '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
+});
+
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
     const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
@@ -142,6 +148,7 @@ class HeadlessSceneObject {
       startRotation: new PSValue3D(descriptor.startRotation),
       startColor: new PSColor(descriptor.startColor),
       shape: new Shape(descriptor.shape),
+      collision: new Collision(descriptor.collision),
       renderer: Object.fromEntries(Object.entries(rendererDefaults).map(([key, fallback]) => [
         key, makeProperty(descriptor.renderer?.[key] ?? fallback),
       ])),
@@ -187,6 +194,9 @@ class HeadlessSceneObject {
           if (reset || descriptor.shape) {
             const shape = reset ? new Shape(descriptor.shape).toDescriptor(false) : descriptor.shape;
             particle.shape.update(shape, override);
+          }
+          if (reset || descriptor.collision) {
+            particle.collision.update(reset ? { ...COLLISION_DEFAULTS, ...descriptor.collision } : descriptor.collision, override);
           }
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
             override, reset);
@@ -1175,6 +1185,66 @@ test('particle Shape history restores parameters without losing other shape sett
     await step('undo');
     assert.equal(shape.hemisphere.radius.get(), 1);
     assert.equal(shape.sphere.radius.get(), 35);
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle Collision history preserves settings when toggling the module', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Collision history scene');
+    const scene = await Scene.fromDescriptor(main);
+    const node = await scene.addChild({
+      type: 'ParticleSystem', props: { toDescriptor: () => ({ collision: { enabled: true }, duration: 5 }) },
+    }, 'Emitter', scene.root);
+    const { collision } = node.sceneObject.components.ParticleSystem;
+    function edit(key, value, grouping = 'typing') {
+      scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: ['collision', key], grouping,
+        field: collision[key], defaultValue: COLLISION_DEFAULTS[key],
+      }, value);
+    }
+    async function verify(expected) {
+      assert.equal(collision.enabled.get(), expected.enabled);
+      assert.equal(collision.bounce.get(), expected.bounce ?? COLLISION_DEFAULTS.bounce);
+      assert.equal(collision.dampen.get(), expected.dampen ?? COLLISION_DEFAULTS.dampen);
+      const { rows: [{ props }] } = await db.query(
+        "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
+      );
+      assert.equal(props.duration, 5);
+      assert.deepEqual(props.collision, expected);
+    }
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+    edit('bounce', 0.2);
+    edit('bounce', 0.25);
+    edit('dampen', 0.7);
+    edit('dampen', 0.75);
+    edit('enabled', false, 'discrete');
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    await verify({ enabled: false, bounce: 0.25, dampen: 0.75 });
+    await step('undo');
+    await verify({ enabled: true, bounce: 0.25, dampen: 0.75 });
+    await step('undo');
+    await verify({ enabled: true, bounce: 0.25 });
+    await step('undo');
+    await verify({ enabled: true });
+    await step('redo');
+    await verify({ enabled: true, bounce: 0.25 });
+    await step('redo');
+    await verify({ enabled: true, bounce: 0.25, dampen: 0.75 });
+    await step('redo');
+    await verify({ enabled: false, bounce: 0.25, dampen: 0.75 });
   } finally {
     await db.end();
   }
