@@ -1126,8 +1126,7 @@ class Scene implements SceneInterface {
         if (this.saves.unsaved.has(key)) {
           throw new Error('Resolve the unsaved override first.');
         }
-        const tracked = componentType === ComponentType.Transform;
-        const expected = tracked ? { previous: this.savedOverride(modifier, address.pathId, componentType) } : undefined;
+        const expected = { previous: this.savedOverride(modifier, address.pathId, componentType) };
         const result = await this.updateOverride(address, {
           apply: { key: componentType, propertyPath, ...location.target, expected },
         });
