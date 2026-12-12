@@ -17,14 +17,16 @@ fn blinnPhong(
   var specularStrength = 0.5;
   var shininess = 2.0;
 
-  var NdotL = dot(normal, lightDirection);
-  output.diffuse = max(NdotL, 0) * lightColor * attenuation;
+  // Skip diffuse and specular lighting when the light is at or behind the surface horizon.
+  let NdotL = dot(normal, lightDirection);
+  if (NdotL <= 0.0) {
+    return Lighting(vec3f(0.0), vec3f(0.0));
+  }
+  output.diffuse = NdotL * lightColor * attenuation;
 
   var halfwayDir = normalize(viewDirection + lightDirection);
   var NdotH = dot(normal, halfwayDir);
-  // The step call is to eliminate specular (without using branching) if the surface is facing away from the light
-  // (The -0.1 is a fudge factor to reduce fighting).
-  output.specular = step(-0.1, NdotL) * specularStrength * pow(max(NdotH, 0), shininess) * lightColor * attenuation;
+  output.specular = specularStrength * pow(max(NdotH, 0), shininess) * lightColor * attenuation;
 
   return output;
 }

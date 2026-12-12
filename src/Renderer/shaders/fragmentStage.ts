@@ -28,7 +28,7 @@ const store = (lit: boolean, bloom: boolean, emitBloom: boolean) => {
     out.color = fragOut;
     out.position = vertexOut.fragPos;
     out.position.w = vertexOut.id;
-    out.normal = vertexOut.normal;
+    out.normal = select(-1.0, 1.0, frontFacing) * vertexOut.normal;
 
     return out;
     `
@@ -63,7 +63,8 @@ export const  getFragmentStage = (body: string, lit: boolean, bloom: boolean, em
     ${fragmentOut(lit, bloom)}
 
     @fragment
-    fn fs(vertexOut: VertexOut) -> ${ bloom ? 'FragmentOut' : '@location(0) vec4f' }
+    fn fs(vertexOut: VertexOut${lit ? ', @builtin(front_facing) frontFacing: bool' : ''})
+      -> ${lit || bloom ? 'FragmentOut' : '@location(0) vec4f'}
     {
       ${
         body
