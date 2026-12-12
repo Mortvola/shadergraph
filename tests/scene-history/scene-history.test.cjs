@@ -52,10 +52,16 @@ const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'p
 const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube' },
 };
+const Light = load('src/Renderer/Drawables/Light.ts', {
+  './Component': { default: class { constructor(type) { this.type = type; } } },
+  '../Types': rendererTypes,
+  'wgpu-matrix': require('wgpu-matrix'),
+});
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/ParticleSystem/ParticleSystem': { default: class { detachEmitter() {} } },
+  '../../Renderer/Drawables/Light': Light,
   '../../Renderer/Drawables/DrawableComponent': { default: { create: async (mesh) => ({ mesh }) } },
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => mesh } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
@@ -1526,6 +1532,9 @@ test('component presence replays with property edits and subtree history', { tim
 
     await scene.setComponentPresence(node, 'Light', originalLight);
     assert.equal(scene.undoSceneLabel, 'Undo Add Light');
+    const [light] = node.renderNode.components;
+    assert.equal(light.type, 'Light');
+    assert.equal(light.props, node.sceneObject.components.Light);
     const { id: lightId } = await read('Light');
     scene.setComponentProperty(node, {
       componentType: 'Light', path: ['color'], grouping: 'gesture', defaultValue: originalColor,
@@ -1538,10 +1547,12 @@ test('component presence replays with property edits and subtree history', { tim
     assert.equal(scene.saveErrors.size, 0);
     assert.equal(scene.undoSceneLabel, 'Undo Remove Light');
     assert.equal(node.sceneObject.components.Light, undefined);
+    assert.equal(node.renderNode.components.size, 0);
     assert.equal(await read('Light'), undefined);
 
     await step('undo');
     assert.deepEqual(node.sceneObject.components.Light.color, editedColor);
+    assert.equal([...node.renderNode.components][0].props, node.sceneObject.components.Light);
     assert.deepEqual(await read('Light'), { id: lightId, props: { ...originalLight, color: editedColor } });
     await step('undo');
     assert.deepEqual(node.sceneObject.components.Light.color, originalColor);

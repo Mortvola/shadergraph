@@ -4,6 +4,8 @@ import {
   type SceneObjectInterface, type SceneInterface, type SceneItemType,
   type ModificationEntry,
 } from './Types';
+import Light from '../../Renderer/Drawables/Light';
+import type LightProps from '../../Renderer/Properties/LightProps';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import {
   ComponentType,
@@ -94,6 +96,8 @@ class SceneNode {
 
   renderNode = new RenderNode();
 
+  private light?: Light;
+
   private particleSystem?: ParticleSystem;
 
   private cubeDrawable?: DrawableComponent;
@@ -129,6 +133,7 @@ class SceneNode {
 
     this.scene = scene;
 
+    this.syncRenderComponent(ComponentType.Light);
     this.syncRenderComponent(ComponentType.ParticleSystem);
     this.syncRenderComponent(ComponentType.Cube);
     this.transformChanged()
@@ -361,6 +366,18 @@ class SceneNode {
   }
 
   syncRenderComponent(type: ComponentType) {
+    if (type === ComponentType.Light) {
+      const props = this.sceneObject.components[type] as LightProps | undefined;
+      if (props && !this.light) {
+        this.light = new Light(props);
+        this.renderNode.addComponent(this.light);
+      } else if (!props && this.light) {
+        this.renderNode.removeComponent(this.light);
+        this.light = undefined;
+      }
+      return;
+    }
+
     if (type === ComponentType.Cube) {
       this.syncCube();
       return;

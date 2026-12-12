@@ -12,7 +12,7 @@ import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface } from './Types';
-import { lights } from './shaders/lights';
+import { lights, maxPointLights } from './shaders/lights';
 import { gpu } from './Gpu';
 import { bindGroups } from './BindGroups';
 import { CustomShaderPipelineError, pipelineManager } from './Pipelines/PipelineManager';
@@ -447,7 +447,7 @@ class Renderer implements RendererInterface {
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[3], 0, cameraPosition as Float32Array);
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[4], 0, this.aspectRatio as Float32Array);
 
-    const lights = this.scene.getLights()
+    const lights = this.scene.getLights().slice(0, maxPointLights)
 
     // Update the light information
     lightsStructure.set({

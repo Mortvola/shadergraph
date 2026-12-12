@@ -1,3 +1,5 @@
+export const maxPointLights = 16;
+
 export const lights = /*wgsl*/`
 struct DirectionalLight {
   direction: vec4f,
@@ -16,6 +18,6 @@ struct Lights {
   numDirectional: u32,
   directional: array<DirectionalLight, 4>,
   numPointLights: u32,
-  pointLights: array<PointLight, 16>,
+  pointLights: array<PointLight, ${maxPointLights}>,
 }
 `
