@@ -50,12 +50,15 @@ async function expectSuccess(pending) {
 const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'put'].map((method) =>
   [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
 const rendererTypes = {
-  ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light' },
+  ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube' },
 };
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/ParticleSystem/ParticleSystem': { default: class { detachEmitter() {} } },
+  '../../Renderer/Drawables/DrawableComponent': { default: { create: async (mesh) => ({ mesh }) } },
+  '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => mesh } },
+  '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
   'wgpu-matrix': { vec3: { copy() {} } },
   '../../Renderer/Drawables/SceneNodes/RenderNode': {
     default: class {
@@ -180,6 +183,7 @@ class HeadlessSceneObject {
         ...(components.has('Transform') && { Transform: transform }),
         ...(components.has('ParticleSystem') && { ParticleSystem: makeParticle(components.get('ParticleSystem')) }),
         ...(components.has('Light') && { Light: new LightProps(components.get('Light')) }),
+        ...(components.has('Cube') && { Cube: {} }),
       },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       removeComponent(type) { delete this.components[type]; },
@@ -1642,6 +1646,40 @@ test('applying a prefab root name updates the Project entry through undo and red
     await verify(overrideName, overrideName, overrideName);
   } finally {
     delete store.project;
+    await db.end();
+  }
+});
+
+test('created cubes persist and return with the same node after undo and redo', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const descriptor = await createScene(db, 'Cube scene');
+    const scene = await Scene.fromDescriptor(descriptor);
+    const node = await scene.addChild({ type: 'Cube', props: { toDescriptor: () => ({}) } }, 'Cube', scene.root);
+    async function verify(parent) {
+      const cube = parent.children[0];
+      assert.equal(cube.id, node.id);
+      assert.deepEqual(cube.sceneObject.components.Cube, {});
+      await new Promise(setImmediate);
+      assert.equal([...cube.renderNode.components][0]?.mesh, 'cube mesh');
+    }
+
+    await verify(scene.root);
+    assert.equal(scene.undoSceneLabel, 'Undo Create Cube');
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.root.children.length, 0);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.saveErrors.size, 0);
+    await verify(scene.root);
+    const reopened = await Scene.fromDescriptor(descriptor);
+    await verify(reopened.root);
+  } finally {
     await db.end();
   }
 });

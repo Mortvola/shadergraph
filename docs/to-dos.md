@@ -20,6 +20,7 @@ The feature backlog is listed in priority order. The network investigation depen
 
 ## Unranked proposals
 
+- **Reusable shader subgraphs.** Define a group of shader nodes with named, typed inputs and outputs, then use it as a node in other shader graphs. Start with shared subgraph assets and detect circular references.
 - Vertex-stage authoring for shader graphs, starting with mesh displacement and normals.
 - Port the Waves ocean simulation and water shader to WebGPU.
 

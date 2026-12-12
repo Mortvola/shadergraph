@@ -5,6 +5,8 @@ import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import styles from '../Project/Project.module.scss'
 import { SceneItemType, type SceneInterface } from './Types/Types';
+import { ComponentType } from '../Renderer/Types';
+import CubeProps from '../Renderer/Properties/CubeProps';
 
 type PropsType = {
   scene?: SceneInterface,
@@ -46,6 +48,16 @@ const SceneToolbar: React.FC<PropsType> = observer(({
     { name: 'Create light', action: async () => {
       if (scene) {
         scene.addNewItem(SceneItemType.Light)
+      }
+    } },
+
+    { name: 'Create cube', action: async () => {
+      const parent = scene?.selectedNode ?? scene?.root;
+      if (scene && parent) {
+        const cube = await scene.addChild({ type: ComponentType.Cube, props: new CubeProps() }, 'Cube', parent);
+        if (cube) {
+          scene.setSelected(cube);
+        }
       }
     } },
 

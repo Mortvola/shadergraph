@@ -10,6 +10,7 @@ import type { ParticleSystemPropsDescriptor } from './ParticleSystem/Types';
 import type { MaterialItemInterface } from '../State/types';
 import type ParticleSystemProps from './ParticleSystem/ParticleSystemProps';
 import type LightProps from './Properties/LightProps';
+import type CubeProps from './Properties/CubeProps';
 import type { PSVec3Type } from './Properties/Property';
 import type { ValueType } from './ShaderBuilder/GraphDescriptor';
 import type { TransformPropsDescriptor } from '../Scene/Types/Types';
@@ -191,6 +192,7 @@ export enum ComponentType {
   RangeCircle = 'RangeCircle',
   ParticleSystem = 'ParticleSystem',
   Mesh = 'Mesh',
+  Cube = 'Cube',
   Decal = 'Decal',
 }
 
@@ -241,7 +243,7 @@ export interface LightInterface extends ComponentInterface {
   props: LightPropsInterface;
 }
 
-export type SceneObjectComponent = TransformProps | ParticleSystemProps | LightProps
+export type SceneObjectComponent = TransformProps | ParticleSystemProps | LightProps | CubeProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
   translate: PSVec3Type;

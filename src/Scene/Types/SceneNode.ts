@@ -10,9 +10,15 @@ import {
   type TransformPropsInterface,
 } from '../../Renderer/Types';
 import ParticleSystem from '../../Renderer/ParticleSystem/ParticleSystem';
+import DrawableComponent from '../../Renderer/Drawables/DrawableComponent';
+import Mesh from '../../Renderer/Drawables/Mesh';
+import { cube } from '../../Renderer/Drawables/Shapes/cube';
+import { litDescriptor } from '../../Renderer/shaders/descriptors/LitDescriptor';
 import { vec3 } from 'wgpu-matrix';
 import Http from '../../Http/src';
 import type ModifierNode from './ModifierNode';
+
+let cubeMesh: Promise<Mesh> | undefined;
 
 export type ParentDescriptor = {
   parentNodeId: number | null,
@@ -90,6 +96,8 @@ class SceneNode {
 
   private particleSystem?: ParticleSystem;
 
+  private cubeDrawable?: DrawableComponent;
+
   scene: SceneInterface;
 
   @observable
@@ -122,6 +130,7 @@ class SceneNode {
     this.scene = scene;
 
     this.syncRenderComponent(ComponentType.ParticleSystem);
+    this.syncRenderComponent(ComponentType.Cube);
     this.transformChanged()
   }
 
@@ -352,6 +361,10 @@ class SceneNode {
   }
 
   syncRenderComponent(type: ComponentType) {
+    if (type === ComponentType.Cube) {
+      this.syncCube();
+      return;
+    }
     if (type !== ComponentType.ParticleSystem) {
       return;
     }
@@ -364,6 +377,37 @@ class SceneNode {
       this.particleSystem.detachEmitter();
       this.particleSystem = undefined;
     }
+  }
+
+  private syncCube() {
+    const props = this.sceneObject.components[ComponentType.Cube];
+    if (!props) {
+      if (this.cubeDrawable) {
+        this.renderNode.removeComponent(this.cubeDrawable);
+        this.cubeDrawable = undefined;
+      }
+      return;
+    }
+    if (this.cubeDrawable) {
+      return;
+    }
+
+    cubeMesh ??= Mesh.create(cube(), 0).catch((error: unknown) => {
+      cubeMesh = undefined;
+      throw error;
+    });
+    void cubeMesh.then((mesh) => DrawableComponent.create(mesh, { shaderDescriptor: litDescriptor }))
+      .then((drawable) => {
+        if (this.sceneObject.components[ComponentType.Cube] === props && !this.cubeDrawable) {
+          this.cubeDrawable = drawable;
+          this.renderNode.addComponent(drawable);
+        }
+      })
+      .catch(() => {
+        if (this.sceneObject.components[ComponentType.Cube] === props) {
+          runInAction(() => { this.scene.treeError = 'Could not render the cube. Reopen the scene to retry.'; });
+        }
+      });
   }
 
   detachSelf() {

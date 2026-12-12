@@ -15,6 +15,7 @@ import type SceneNode from './SceneNode';
 import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import { type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
 import LightProps from '../../Renderer/Properties/LightProps';
+import CubeProps from '../../Renderer/Properties/CubeProps';
 import { PSString } from '../../Renderer/Properties/Property';
 
 export type ComponentMap = Map<string, ComponentPropsDescriptor>
@@ -111,6 +112,10 @@ class SceneObject implements SceneObjectInterface {
 
         break;
       }
+
+      case ComponentType.Cube:
+        this.components[componentType] = new CubeProps();
+        break;
 
       case ComponentType.Light: {
         const propsDescriptor = descriptor as LightPropsDescriptor;
