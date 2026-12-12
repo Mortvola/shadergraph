@@ -199,6 +199,7 @@ class Store implements StoreInterface {
         localStorage.setItem('projectId', String(id));
         this.leaveScene(departure.discard);
         this.scene = undefined;
+        this.graph?.clearPreviewOutputs();
         this.graph = null;
         this.activeShaderItem = undefined;
         this.project = next;
@@ -313,8 +314,8 @@ class Store implements StoreInterface {
           runInAction(() => {
             shaderGraphRenderer.setTranslation(0, 0);
             if (this.graph !== shader) {
-              this.graph?.setPreviewOutput(null);
-              shader.setPreviewOutput(null);
+              this.graph?.clearPreviewOutputs();
+              shader.clearPreviewOutputs();
             }
             this.graph = shader;
             this.activeShaderItem = item;
@@ -340,7 +341,7 @@ class Store implements StoreInterface {
       }
       this.activeShaderItem = undefined;
       this.graph = null;
-      graph.setPreviewOutput(null);
+      graph.clearPreviewOutputs();
       graph.setPreviewChannel('composited');
     });
   }

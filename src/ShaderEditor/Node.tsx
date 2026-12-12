@@ -158,7 +158,7 @@ const Node: React.FC<PropsType> = observer(({
     )
   }
 
-  const preview = graph.previewOutput?.node === node ? graph.previewOutput : null;
+  const preview = graph.getPreviewOutput(node);
 
   return (
     <Draggable
@@ -175,7 +175,7 @@ const Node: React.FC<PropsType> = observer(({
       >
         {renderNode()}
         {preview && (
-          <InlinePreview key={preview.name} graph={graph} port={preview} revision={graph.inlinePreviewRevision} />
+          <InlinePreview graph={graph} port={preview} revision={graph.inlinePreviewRevision} />
         )}
         <Modal show={showSettings !== null} onHide={handleSettingsHide}>
           {

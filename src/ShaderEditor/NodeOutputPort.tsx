@@ -69,11 +69,11 @@ const NodeOutputPort: React.FC<PropsType> = observer(({
           className={styles.previewOutput}
           aria-label={previewLabel}
           title={previewLabel}
-          aria-pressed={graph.previewOutput === port}
+          aria-pressed={graph.getPreviewOutput(port.node) === port}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            graph.setPreviewOutput(graph.previewOutput === port ? null : port);
+            graph.togglePreviewOutput(port);
           }}
         >
           <Eye size={14} aria-hidden="true" />

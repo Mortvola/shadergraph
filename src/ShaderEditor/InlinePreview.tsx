@@ -18,8 +18,6 @@ async function createModeler() {
   return modeler;
 }
 
-let modelerRequest: Promise<Modeler> | undefined;
-
 type Props = {
   graph: GraphInterface;
   port: OutputPortInterface;
@@ -27,42 +25,70 @@ type Props = {
 };
 
 const InlinePreview: React.FC<Props> = ({ graph, port, revision }) => {
-  const [renderer, setRenderer] = React.useState<Renderer>();
-  const [error, setError] = React.useState<string>();
+  const container = React.useRef<HTMLDivElement>(null);
+  const modelerRequest = React.useRef<Promise<Modeler>>();
+  const applied = React.useRef<{ port: OutputPortInterface; revision: number }>();
+  const [visible, setVisible] = React.useState(false);
+  const [ready, setReady] = React.useState<{ renderer: Renderer; port: OutputPortInterface }>();
+  const [error, setError] = React.useState<{ port: OutputPortInterface; message: string }>();
 
   React.useEffect(() => {
+    const element = container.current;
+    if (!element) {
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useEffect(() => {
+    if (!visible || (applied.current?.port === port && applied.current.revision === revision)) {
+      return;
+    }
     let active = true;
-    const isCurrent = () => active && graph.previewOutput === port && graph.inlinePreviewRevision === revision;
+    const isCurrent = () =>
+      active && graph.getPreviewOutput(port.node) === port && graph.inlinePreviewRevision === revision;
     setError(undefined);
 
-    modelerRequest ??= createModeler().catch((reason: unknown) => {
-      modelerRequest = undefined;
+    modelerRequest.current ??= createModeler().catch((reason: unknown) => {
+      modelerRequest.current = undefined;
       throw reason;
     });
 
-    void Promise.all([modelerRequest, graph.generateInlinePreviewMaterial(port)])
+    void Promise.all([modelerRequest.current, graph.generateInlinePreviewMaterial(port)])
       .then(([modeler, material]) => {
         if (isCurrent()) {
           modeler.applyMaterial(material);
-          // Wait for the real material before mounting the WebGPU canvas.
-          setRenderer(modeler.renderer);
+          applied.current = { port, revision };
+          // Wait for the selected material before mounting the WebGPU canvas.
+          setReady({ port, renderer: modeler.renderer });
         }
       })
       .catch((reason: unknown) => {
         if (isCurrent()) {
-          setError(reason instanceof Error ? reason.message : 'Could not render the selected output.');
+          setError({ port, message: reason instanceof Error ? reason.message : 'Could not render the selected output.' });
         }
       });
 
     return () => { active = false; };
-  }, [graph, port, revision]);
+  }, [graph, port, revision, visible]);
 
+  const renderer = ready?.port === port ? ready.renderer : undefined;
+  const message = error?.port === port ? error.message : undefined;
   return (
-    <div className={styles.inlinePreview} aria-label={`Inline preview of ${port.name}`} role="region">
-      {renderer && <Canvas3d renderer={renderer} />}
-      {error
-        ? <div className={styles.inlinePreviewStatus} role="alert">Preview unavailable. {error}</div>
-        : !renderer && <div className={styles.inlinePreviewStatus} role="status">Loading preview…</div>}
+    <div
+      ref={container}
+      className={styles.inlinePreview}
+      aria-label={`Inline preview of ${port.node.getName() || 'Value'}.${port.name}`}
+      role="region"
+    >
+      {visible && renderer && <Canvas3d renderer={renderer} />}
+      {visible && (message
+        ? <div className={styles.inlinePreviewStatus} role="alert">Preview unavailable. {message}</div>
+        : !renderer && <div className={styles.inlinePreviewStatus} role="status">Loading preview…</div>)}
     </div>
   );
 };

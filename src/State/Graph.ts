@@ -46,7 +46,7 @@ class Graph implements GraphInterface {
 
   previewChannel: ShaderPreviewChannel = 'composited';
 
-  previewOutput: OutputPortInterface | null = null;
+  private readonly previewOutputs = observable.map<number, OutputPortInterface>(undefined, { deep: false });
 
   inlinePreviewRevision = 0;
 
@@ -87,7 +87,6 @@ class Graph implements GraphInterface {
       previewSource: observable.ref,
       previewCompiling: observable,
       previewChannel: observable,
-      previewOutput: observable.ref,
       inlinePreviewRevision: observable,
       previewMaterialModel: observable.ref,
     });
@@ -112,17 +111,18 @@ class Graph implements GraphInterface {
     const graph = new ShaderGraph({ ...descriptor, type: this.graph.type }, true);
     this.observeGraph(graph);
     const selectedNode = graph.fragment.nodes.find((node) => node.id === this.selectedNode?.id);
-    const preview = this.previewOutput;
-    const previewNode = graph.fragment.nodes.find((node) => node.id === preview?.node.id);
-    const previewOutput = previewNode?.outputPort.find((port) => port.name === preview?.name)
-      ?? (previewNode?.outputPort.length === 1 ? previewNode.outputPort[0] : null);
+    const previews = graph.fragment.nodes.flatMap((node) => {
+      const previous = this.previewOutputs.get(node.id);
+      const port = previous && node.outputPort.find((output) => output.name === previous.name);
+      return port ? [[node.id, port] as const] : [];
+    });
 
     this.previewRequest++;
     runInAction(() => {
       this.graph = graph;
       this.name = name;
       this.selectedNode = selectedNode ?? null;
-      this.previewOutput = previewOutput ?? null;
+      this.previewOutputs.replace(previews);
       this.dragConnector = null;
       this.wireDropTarget = null;
       this.connectionError = null;
@@ -381,24 +381,33 @@ class Graph implements GraphInterface {
 
         this.changed = true;
         this.connectionError = null;
+        this.previewOutputs.delete(node.id);
       });
-      if (this.previewOutput?.node === node) {
-        this.setPreviewOutput(null);
-      }
       this.schedulePreviewUpdate();
     }
   }
 
-  setPreviewOutput(port: OutputPortInterface | null): void {
-    if (this.previewOutput !== port) {
-      runInAction(() => {
-        this.previewOutput = port;
-      });
-    }
+  getPreviewOutput(node: GraphNodeInterface): OutputPortInterface | undefined {
+    const port = this.previewOutputs.get(node.id);
+    return port?.node === node ? port : undefined;
+  }
+
+  togglePreviewOutput(port: OutputPortInterface): void {
+    runInAction(() => {
+      if (this.getPreviewOutput(port.node) === port) {
+        this.previewOutputs.delete(port.node.id);
+      } else {
+        this.previewOutputs.set(port.node.id, port);
+      }
+    });
+  }
+
+  clearPreviewOutputs(): void {
+    runInAction(() => { this.previewOutputs.clear(); });
   }
 
   refreshInlinePreview(): void {
-    if (this.previewOutput) {
+    if (this.previewOutputs.size) {
       runInAction(() => { this.inlinePreviewRevision++; });
     }
   }

@@ -10,7 +10,6 @@ import { degToRad } from './Math';
 import RenderNode, { isRenderNode } from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import type Light from './Drawables/Light';
-import CartesianAxes from './Drawables/CartesianAxes';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface } from './Types';
 import { lights } from './shaders/lights';
@@ -35,7 +34,6 @@ import CombinePass from './RenderPasses/CombinePass';
 import { runInAction } from 'mobx';
 import Clock from './Clock';
 import { litDescriptor } from './shaders/descriptors/LitDescriptor';
-import { lineDescriptor } from './shaders/descriptors/Line';
 
 const requestPostAnimationFrame = (task: (timestamp: number) => void) => {
   requestAnimationFrame((timestamp: number) => {
@@ -124,13 +122,12 @@ class Renderer implements RendererInterface {
 
   previewCheckerboard = false;
 
-  constructor(frameBindGroupLayout: GPUBindGroupLayout, cartesianAxes: DrawableComponent, floor?: RenderNodeInterface) {
+  constructor(frameBindGroupLayout: GPUBindGroupLayout, floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
     // this.reticle = reticle;
 
     this.aspectRatio[0] = 1.0;
-    // this.scene.addNode(cartesianAxes);
 
     if (floor) {
       this.scene.addNode(floor);
@@ -164,8 +161,6 @@ class Renderer implements RendererInterface {
     await gpu.ready();
     await pipelineManager.ready();
 
-    const cartesianAxes = await DrawableComponent.create(new CartesianAxes(), { shaderDescriptor: lineDescriptor })
-
     let floor: RenderNode | undefined = undefined;
 
     if (withFloor) {
@@ -176,7 +171,7 @@ class Renderer implements RendererInterface {
       floor.postTransforms.push(mat4.fromQuat(quat.fromEuler(degToRad(270), 0, 0, 'xyz')))
     }
 
-    return new Renderer(bindGroups.getBindGroupLayout0(), cartesianAxes, floor);
+    return new Renderer(bindGroups.getBindGroupLayout0(), floor);
   }
 
   setCanvas(canvas: HTMLCanvasElement) {

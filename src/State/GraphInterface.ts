@@ -53,9 +53,11 @@ export interface GraphInterface {
 
   setPreviewChannel(channel: ShaderPreviewChannel): void;
 
-  previewOutput: OutputPortInterface | null;
+  getPreviewOutput(node: GraphNodeInterface): OutputPortInterface | undefined;
 
-  setPreviewOutput(port: OutputPortInterface | null): void;
+  togglePreviewOutput(port: OutputPortInterface): void;
+
+  clearPreviewOutputs(): void;
 
   readonly inlinePreviewRevision: number;
 
