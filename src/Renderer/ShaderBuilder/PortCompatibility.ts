@@ -31,9 +31,6 @@ export function acceptsConnection(output: OutputPortInterface, input: InputPortI
     case 'Display':
       return input.name === 'rgb' ? width > 0 : type === 'float';
 
-    case 'Preview':
-      return width > 0;
-
     case 'Split':
       return width >= 2 && node.outputPort.every((port) =>
         !port.connected() || width >= 'rgba'.indexOf(port.name) + 1,

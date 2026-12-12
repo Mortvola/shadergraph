@@ -55,8 +55,6 @@ export interface OutputPortInterface extends PortInterface {
 
 export type ShaderPreviewChannel = 'composited' | 'rgb' | 'alpha';
 
-export type ShaderPreviewTarget = GraphNodeInterface | OutputPortInterface;
-
 export interface GraphNodeInterface {
   type: NodeType;
 

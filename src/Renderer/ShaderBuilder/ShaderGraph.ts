@@ -13,7 +13,7 @@ import type { DataType, GraphDescriptor } from './GraphDescriptor';
 import Property from './Property';
 import StageGraph from './StageGraph';
 import type {
-  PropertyInterface, ShaderModule, ShaderModuleSettings, ShaderPreviewChannel, ShaderPreviewTarget, ShaderSource,
+  PropertyInterface, ShaderModule, ShaderModuleSettings, ShaderPreviewChannel, OutputPortInterface, ShaderSource,
 } from './Types';
 import type Display from './Nodes/Display'
 import { BlendMode } from './Types';
@@ -107,7 +107,7 @@ class ShaderGraph {
   generateShaderCode (
     drawableType: DrawableType,
     vertProperties: PropertyInterface[],
-    root?: ShaderPreviewTarget,
+    root?: OutputPortInterface,
     channel: ShaderPreviewChannel = 'composited',
   ): [string, PropertyInterface[], PropertyInterface[], ShaderModuleSettings ] {
     const bindingType = (dataType: DataType) => {
@@ -244,7 +244,7 @@ class ShaderGraph {
   async generateShaderModule (
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
-    root?: ShaderPreviewTarget,
+    root?: OutputPortInterface,
     channel: ShaderPreviewChannel = 'composited',
     onSource?: (source: ShaderSource) => void,
   ): Promise<ShaderModule> {

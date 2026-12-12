@@ -67,7 +67,6 @@ class InputPort extends Port implements InputPortInterface {
   getFixedNumericType(): DataType | undefined {
     switch (this.node.type) {
       case 'Display':
-      case 'Preview':
       case 'Split':
         return undefined;
       default:

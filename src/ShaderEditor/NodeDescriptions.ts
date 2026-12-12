@@ -29,7 +29,6 @@ const descriptions: Record<FunctionalNodeType, string> = {
   VertexColor: 'Outputs the mesh’s interpolated vertex color as RGBA. Use it to tint a material or read masks stored in vertex color channels.',
   PhongShading: 'Currently passes through the input color and exposes its individual RGBA channels. The node itself applies no lighting.',
   Display: 'Sets the final shader color and alpha. Its settings control transparency, blending, face culling, depth writes, and lighting. A connected a input overrides the alpha from a four-component color.',
-  Preview: 'Legacy preview node. Use the eye beside an upstream output to inspect it inline.',
 };
 
 export function getNodeDescription(type: NodeType): string | undefined {

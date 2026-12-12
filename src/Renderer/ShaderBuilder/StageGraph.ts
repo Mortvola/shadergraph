@@ -20,7 +20,6 @@ import Min from './Nodes/Min';
 import Multiply from './Nodes/Multiply';
 import PhongShading from './Nodes/PhongShading';
 import Power from './Nodes/Power';
-import Preview from './Nodes/Preview';
 import SampleTexture from './Nodes/SampleTexture';
 import Split from './Nodes/Split';
 import Step from './Nodes/Step';
@@ -37,7 +36,7 @@ import DynamicNumericInput from './Ports/DynamicNumericInput';
 import Property from './Property';
 import PropertyNode from './PropertyNode';
 import { type ShaderModuleSettings } from './Types';
-import type { GraphEdgeInterface, GraphNodeInterface, PropertyInterface, ShaderPreviewTarget } from './Types';
+import type { GraphEdgeInterface, GraphNodeInterface, PropertyInterface, OutputPortInterface } from './Types';
 import { getLength, getPreviewWidth, isPropertyNode } from './Types';
 import Value from './Value';
 import ValueNode from './ValueNode';
@@ -74,7 +73,6 @@ const nodeTable: { name: string, constructor: NodeConstructor }[] = [
   { name: 'Subtract', constructor: Subtract },
   { name: 'TextureSize', constructor: TextureSize },
   { name: 'VertexColor', constructor: VertexColor },
-  { name: 'Preview', constructor: Preview },
 ]
 
 class StageGraph {
@@ -288,8 +286,7 @@ class StageGraph {
     }
   }
 
-  generateCode(editMode: boolean, root?: ShaderPreviewTarget): [string, PropertyInterface[], ShaderModuleSettings] {
-    const previewPort = root && 'node' in root ? root : undefined;
+  generateCode(editMode: boolean, previewPort?: OutputPortInterface): [string, PropertyInterface[], ShaderModuleSettings] {
     const previewDependencies = previewPort ? this.getDependencyOrder([previewPort.node]) : undefined;
     // Resolve cycles before consulting port types, which can follow upstream wires.
     this.validateConnections(previewDependencies ?? this.getDependencyOrder(this.nodes));
@@ -311,7 +308,7 @@ class StageGraph {
     const properties: PropertyInterface[] = [];
 
     // Find the output node
-    let outputNode = root && ('node' in root ? root.node : root);
+    let outputNode = previewPort?.node;
 
     if (outputNode === undefined) {
       const display = this.getDisplayNode()

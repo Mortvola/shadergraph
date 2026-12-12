@@ -8,8 +8,7 @@ export type NodeType =
   | 'Add' | 'Clamp' | 'Combine' | 'display' | 'Display' | 'Distance' | 'Divide'
   | 'Fraction' | 'FWidth' | 'Inverse' | 'Lerp' | 'Max' | 'Min' | 'Multiply' | 'Power'
   | 'SampleTexture' | 'Split' | 'Subtract' | 'Step' | 'TileAndScroll'
-  | 'PhongShading' | 'TextureSize' | 'Twirl' | 'VertexColor' | 'Voronoi'
-  | 'Preview';
+  | 'PhongShading' | 'TextureSize' | 'Twirl' | 'VertexColor' | 'Voronoi';
 
 export type SamplerDescriptor = object;
 
