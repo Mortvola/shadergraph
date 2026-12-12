@@ -1,6 +1,7 @@
 import React from 'react';
 import styles from './MainView.module.scss';
 import Canvas3d from './Canvas3d';
+import LightBillboards from './Scene/LightBillboards';
 import { useStores } from './State/store';
 import Inspector from './Inspector/Inspector';
 import Project from './Project/Project';
@@ -135,7 +136,11 @@ const MainView: React.FC = observer(() => {
             </div>
           </Container>
         </Navbar>
-        {!graph && <Canvas3d renderer={mainView} onWheel={handleWheel} />}
+        {!graph && (
+          <Canvas3d renderer={mainView} onWheel={handleWheel}>
+            {scene && <LightBillboards renderer={mainView} />}
+          </Canvas3d>
+        )}
         <Scene className={styles.scene} scene={scene} />
         <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
         <Project className={styles.project} project={project} />

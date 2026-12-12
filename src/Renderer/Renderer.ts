@@ -1,5 +1,5 @@
 
-import type { Vec4} from 'wgpu-matrix';
+import type { Mat4, Vec4 } from 'wgpu-matrix';
 import { mat4, quat, vec4 } from 'wgpu-matrix';
 import {
   makeShaderDataDefinitions,
@@ -65,6 +65,13 @@ class Renderer implements RendererInterface {
   framesRendered = 0;
 
   onFpsChange?: (fps: number) => void;
+
+  private readonly frameListeners = new Set<(viewProjection: Mat4) => void>();
+
+  addFrameListener(listener: (viewProjection: Mat4) => void): () => void {
+    this.frameListeners.add(listener);
+    return () => { this.frameListeners.delete(listener); };
+  }
 
   camera = new Camera();
 
@@ -431,11 +438,10 @@ class Renderer implements RendererInterface {
       this.renderedDimensions = [context.canvas.width, context.canvas.height];
     }
 
-    if (this.camera.projection === 'Perspective') {
-      gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[0], 0, this.camera.perspectiveTransform as Float32Array);
-    } else {
-      gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[0], 0, this.camera.orthographicTransform as Float32Array);
-    }
+    const projection = this.camera.projection === 'Perspective'
+      ? this.camera.perspectiveTransform
+      : this.camera.orthographicTransform;
+    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[0], 0, projection as Float32Array);
 
     const inverseViewtransform = mat4.inverse(this.camera.viewTransform);
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[1], 0, inverseViewtransform as Float32Array);
@@ -502,6 +508,13 @@ class Renderer implements RendererInterface {
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
       this.submitRenderPasses();
+
+      if (this.frameListeners.size) {
+        const viewProjection = mat4.multiply(projection, inverseViewtransform);
+        for (const listener of this.frameListeners) {
+          listener(viewProjection);
+        }
+      }
     }
   }
 

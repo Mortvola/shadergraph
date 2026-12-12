@@ -31,3 +31,22 @@
 .tree {
   overflow-y: auto;
 }
+.lightBillboards {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lightBillboard {
+  position: absolute;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ffdb77;
+  border-radius: 50%;
+  background-color: #262319;
+  color: #ffdb77;
+}
