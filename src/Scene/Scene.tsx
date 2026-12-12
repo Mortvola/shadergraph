@@ -43,7 +43,9 @@ const Scene: React.FC<PropsType> = observer(({
     <div className={`${styles.scene} ${className ?? ''}`}>
       <div>
         <div className={styles.sceneTitle}>
-          Scene
+          <span className={styles.sceneName} title={scene.name || undefined}>
+            {scene.name ? `Scene · ${scene.name}` : 'Scene'}
+          </span>
           <SceneToolbar scene={scene} />
         </div>
         {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}

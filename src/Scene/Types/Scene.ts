@@ -195,7 +195,8 @@ type TransformDraft = {
 class Scene implements SceneInterface {
   id: number;
 
-  name: string = '';
+  @observable
+  accessor name = '';
 
   @observable
   accessor rootStack: SceneNode[] = []

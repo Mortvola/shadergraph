@@ -13,11 +13,19 @@
 }
 
 .sceneTitle {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.25rem;
   border-bottom: thin black solid;
-  padding: 0.25rem 0.25rem 0.25rem 0.25rem
+  padding: 0.25rem;
+}
+
+.sceneName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tree {

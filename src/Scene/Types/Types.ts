@@ -35,6 +35,8 @@ export type SceneId = number;
 export type NodeId = number;
 
 export interface SceneInterface {
+  name: string;
+
   id: number;
 
   root: SceneNode | undefined;

@@ -16,16 +16,13 @@ class SceneProjectItem extends ProjectItem<SceneInterface> {
     const changed = await super.changeName(name);
 
     if (changed) {
-      // runInAction(() => {
-      //   if (this.item?.tree) {
-      //     this.item.tree.name = name;
-      //   }
-      // })
-
-      return true;
+      runInAction(() => {
+        if (this.item) {
+          this.item.name = this.name;
+        }
+      });
     }
-
-    return false;
+    return changed;
   }
 
   async getItem(): Promise<SceneInterface | null> {
