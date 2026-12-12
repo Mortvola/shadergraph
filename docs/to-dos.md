@@ -4,19 +4,15 @@ The feature backlog is listed in priority order. The network investigation depen
 
 ## Ranked feature backlog
 
-- [ ] **1. Inline shader output previews.** Use the eye icons to open one inline port preview per graph. Clicking the active eye closes it. Keep the Main Preview on its final shader output and keep the eye selection out of saved graphs.
+- [ ] **1. Combine the editor and server repositories.** Preserve both Git histories, keep Vite and AdonisJS as separate packages, and add a root development command. Keep the current deployment process for the initial migration.
 
-- [ ] **2. Combine the editor and server repositories.** Preserve both Git histories, keep Vite and AdonisJS as separate packages, and add a root development command. Keep the current deployment process for the initial migration.
+- [ ] **2. Preview playback controls.** Add pause, restart, and scrubbing. Use the same preview time for inline and main previews.
 
-- [ ] **3. Preview playback controls.** Add pause, restart, and scrubbing. Use the same preview time for inline and main previews.
+- [ ] **3. Quad and editable text previews.** Add a front-facing quad first, then editable sample text at several sizes for testing font shaders.
 
-- [ ] **4. Quad and editable text previews.** Add a front-facing quad first, then editable sample text at several sizes for testing font shaders.
+- [ ] **4. Help for value and property nodes.** Add short descriptions for Float, Vector, and Property using the existing node help UI.
 
-- [ ] **5. Synchronized side-by-side preview.** Compare a selected port with the final shader using the same camera, mesh, and time.
-
-- [ ] **6. Help for value and property nodes.** Add short descriptions for Float, Vector, and Property using the existing node help UI.
-
-- [ ] **7. Scene revision history.** Start with project-level snapshots and restore. Evaluate branching once the restore workflow is in use.
+- [ ] **5. Scene revision history.** Start with project-level snapshots and restore. Evaluate branching once the restore workflow is in use.
 
 ## Conditional network investigation
 
@@ -37,3 +33,4 @@ The feature backlog is listed in priority order. The network investigation depen
 - [x] **P2. Guard particle renderer drawable loads.** Report failures for the current mesh and disregard stale mesh and material loads. (`da77cef`)
 - [x] **P2. Handle failures and stale responses in UI loaders.** Guard the material inspector and model tree against failed loads and responses from previous selections. (`828e156`)
 - [x] **Main editor scene graph undo and redo.** Replay node creation, deletion, renaming, and moves, prefab placement, conversion, and overrides, and edits to transforms, lights, and particle systems. Component additions and removals persist through replay, and the toolbar labels the next action. (`b5307b2`, `b3e0c29`, game-server `f807b86`)
+- [x] **Inline shader output previews.** Open one inline preview per node with the output eye icons. Multiple nodes can preview at once, and offscreen previews pause rendering. The Main Preview shows the final shader output, and inline selections stay out of saved graphs. (`52613b8`, `52c2ff4`)
