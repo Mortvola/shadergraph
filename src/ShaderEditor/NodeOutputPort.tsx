@@ -51,7 +51,7 @@ const NodeOutputPort: React.FC<PropsType> = observer(({
   }, [origin.x, origin.y, port, scale, translate.x, translate.y]);
 
   const type = port.getDataType();
-  const previewLabel = `Preview ${port.node.getName() || 'Value'}.${port.name}`;
+  const previewLabel = `Preview inline ${port.node.getName() || 'Value'}.${port.name}`;
 
   return (
     <div

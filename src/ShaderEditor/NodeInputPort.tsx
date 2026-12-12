@@ -44,6 +44,7 @@ const NodeInputPort: React.FC<PropsType> = observer(({
 
   const handleValueChange = () => {
     graph.changed = true;
+    graph.refreshInlinePreview();
     const value = port.getDefaultValue();
     if (value && store.graph && store.previewModeler.model) {
       const drawable = store.previewModeler.getDrawableNode(store.previewModeler.model);

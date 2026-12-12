@@ -1,4 +1,4 @@
-import type { RenderNodeInterface } from '../Renderer/Types';
+import type { MaterialInterface, RenderNodeInterface } from '../Renderer/Types';
 import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type ShaderGraph from '../Renderer/ShaderBuilder/ShaderGraph';
 import type {
@@ -56,6 +56,12 @@ export interface GraphInterface {
   previewOutput: OutputPortInterface | null;
 
   setPreviewOutput(port: OutputPortInterface | null): void;
+
+  readonly inlinePreviewRevision: number;
+
+  refreshInlinePreview(): void;
+
+  generateInlinePreviewMaterial(port: OutputPortInterface): Promise<MaterialInterface>;
 
   previewMaterialModel: RenderNodeInterface | null;
 

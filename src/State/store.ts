@@ -312,6 +312,10 @@ class Store implements StoreInterface {
         if (shader && project === this.project && request === this.itemRequest) {
           runInAction(() => {
             shaderGraphRenderer.setTranslation(0, 0);
+            if (this.graph !== shader) {
+              this.graph?.setPreviewOutput(null);
+              shader.setPreviewOutput(null);
+            }
             this.graph = shader;
             this.activeShaderItem = item;
           });

@@ -6,42 +6,20 @@ import { runInAction } from 'mobx';
 
 type PropsType = {
   node: SampleTexture,
+  onChange: () => void,
   style?: React.CSSProperties,
 }
 
 const SampleTextureSettings: React.FC<PropsType> = observer(({
   node,
+  onChange,
   style,
 }) => {
-  const handleUAddressModeChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    runInAction(() => {
-      node.settings.addressModeU = event.target.value
-    })
-  }
-
-  const handleVAddressModeChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    runInAction(() => {
-      node.settings.addressModeV = event.target.value
-    })
-  }
-
-  const handleMinFilterChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    runInAction(() => {
-      node.settings.minFilter = event.target.value
-    })
-  }
-
-  const handleMagFilterChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    runInAction(() => {
-      node.settings.magFilter = event.target.value
-    })
-  }
-
-  const handleMipmapFilterChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    runInAction(() => {
-      node.settings.mipmapFilter = event.target.value
-    })
-  }
+  const changeSetting = (key: keyof SampleTexture['settings']) => (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value;
+    runInAction(() => { node.settings[key] = value; });
+    onChange();
+  };
 
   const handlePointerDown: React.MouseEventHandler = (event) => {
     event.stopPropagation()
@@ -55,7 +33,7 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
     <div className={styles.settings} style={style} onPointerDown={handlePointerDown} onClick={handleClick}>
       <label>
         U Address Mode:
-        <select value={node.settings.addressModeU} onChange={handleUAddressModeChange}>
+        <select value={node.settings.addressModeU} onChange={changeSetting('addressModeU')}>
           <option value="clamp-to-edge">clamp to edge</option>
           <option value="repeat">repeat</option>
           <option value="mirror-repeat">mirror repeat</option>
@@ -64,7 +42,7 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
 
       <label>
         V Address Mode:
-        <select value={node.settings.addressModeV} onChange={handleVAddressModeChange}>
+        <select value={node.settings.addressModeV} onChange={changeSetting('addressModeV')}>
           <option value="clamp-to-edge">clamp to edge</option>
           <option value="repeat">repeat</option>
           <option value="mirror-repeat">mirror repeat</option>
@@ -73,7 +51,7 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
 
       <label>
         Min Filter:
-        <select value={node.settings.minFilter} onChange={handleMinFilterChange}>
+        <select value={node.settings.minFilter} onChange={changeSetting('minFilter')}>
           <option value="nearest">nearest</option>
           <option value="linear">linear</option>
         </select>
@@ -81,7 +59,7 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
 
       <label>
         Mag Filter:
-        <select value={node.settings.magFilter} onChange={handleMagFilterChange}>
+        <select value={node.settings.magFilter} onChange={changeSetting('magFilter')}>
           <option value="nearest">nearest</option>
           <option value="linear">linear</option>
         </select>
@@ -89,7 +67,7 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
 
       <label>
         Mipmap Filter:
-        <select value={node.settings.mipmapFilter} onChange={handleMipmapFilterChange}>
+        <select value={node.settings.mipmapFilter} onChange={changeSetting('mipmapFilter')}>
           <option value="nearest">nearest</option>
           <option value="linear">linear</option>
         </select>

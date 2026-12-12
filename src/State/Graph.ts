@@ -48,6 +48,8 @@ class Graph implements GraphInterface {
 
   previewOutput: OutputPortInterface | null = null;
 
+  inlinePreviewRevision = 0;
+
   previewMaterialModel: RenderNodeInterface | null = null;
 
   private previewRequest = 0;
@@ -86,6 +88,7 @@ class Graph implements GraphInterface {
       previewCompiling: observable,
       previewChannel: observable,
       previewOutput: observable.ref,
+      inlinePreviewRevision: observable,
       previewMaterialModel: observable.ref,
     });
 
@@ -382,9 +385,7 @@ class Graph implements GraphInterface {
       if (this.previewOutput?.node === node) {
         this.setPreviewOutput(null);
       }
-      else {
-        this.schedulePreviewUpdate();
-      }
+      this.schedulePreviewUpdate();
     }
   }
 
@@ -392,10 +393,18 @@ class Graph implements GraphInterface {
     if (this.previewOutput !== port) {
       runInAction(() => {
         this.previewOutput = port;
-        this.previewError = null;
       });
-      this.schedulePreviewUpdate();
     }
+  }
+
+  refreshInlinePreview(): void {
+    if (this.previewOutput) {
+      runInAction(() => { this.inlinePreviewRevision++; });
+    }
+  }
+
+  generateInlinePreviewMaterial(port: OutputPortInterface): Promise<MaterialInterface> {
+    return Material.create(DrawableType.Mesh, [], { graph: this.graph, root: port });
   }
 
   setPreviewChannel(channel: ShaderPreviewChannel): void {
@@ -404,11 +413,16 @@ class Graph implements GraphInterface {
         this.previewChannel = channel;
         this.previewError = null;
       });
-      void this.applyMaterial();
+      void this.applyMainPreviewMaterial();
     }
   }
 
-  async applyMaterial(): Promise<void> {
+  applyMaterial(): Promise<void> {
+    this.refreshInlinePreview();
+    return this.applyMainPreviewMaterial();
+  }
+
+  private async applyMainPreviewMaterial(): Promise<void> {
     const modeler = this.store.previewModeler;
     const model = modeler.model;
     if (!model || this.store.graph !== this) {
@@ -450,13 +464,9 @@ class Graph implements GraphInterface {
     }
   }
 
-  async generateMaterial(onShaderSource?: (source: ShaderSource) => void): Promise<MaterialInterface> {
-    // Find a preview node.
-    const preview = this.previewOutput ?? this.graph.fragment.nodes.find((n) => n.type === 'Preview');
-
-    return await Material.create(DrawableType.Mesh, [], {
+  private generateMaterial(onShaderSource: (source: ShaderSource) => void): Promise<MaterialInterface> {
+    return Material.create(DrawableType.Mesh, [], {
       graph: this.graph,
-      root: preview,
       previewChannel: this.previewChannel,
       onShaderSource,
     });

@@ -31,7 +31,6 @@ import Divide from '../Renderer/ShaderBuilder/Nodes/Divide';
 import TextureSize from '../Renderer/ShaderBuilder/Nodes/TextureSize';
 import Inverse from '../Renderer/ShaderBuilder/Nodes/Inverse';
 import Distance from '../Renderer/ShaderBuilder/Nodes/Distance';
-import Preview from '../Renderer/ShaderBuilder/Nodes/Preview';
 import { shaderGraphRenderer } from '../Main';
 import type { DataType, NodeType } from '../Renderer/ShaderBuilder/GraphDescriptor';
 import { getNodeDescription } from './NodeDescriptions';
@@ -113,5 +112,4 @@ export const menuItems = (): MenuItemLike[] => ([
   nodeMenuItem('UV', UV),
   nodeMenuItem('VertexColor', VertexColor, 'Vertex Color'),
   nodeMenuItem('Voronoi', Voronoi),
-  nodeMenuItem('Preview', Preview),
 ])

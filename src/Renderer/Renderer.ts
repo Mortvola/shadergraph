@@ -298,8 +298,10 @@ class Renderer implements RendererInterface {
     this.scene.removeNode(node);
   }
 
+  renderWithoutCanvas = true;
+
   updateFrame = async (timestamp: number) => {
-    if (this.render) {
+    if (this.render && (this.context || this.renderWithoutCanvas)) {
       if (timestamp !== this.clock.previousTimestamp) {
         if (this.startFpsTime === null) {
           this.startFpsTime = timestamp;
@@ -349,6 +351,8 @@ class Renderer implements RendererInterface {
       }
 
       requestPostAnimationFrame(this.updateFrame);
+    } else {
+      this.started = false;
     }
   };
 

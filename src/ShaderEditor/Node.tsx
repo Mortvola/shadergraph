@@ -17,6 +17,7 @@ import type Display from '../Renderer/ShaderBuilder/Nodes/Display';
 import DisplaySettings from './DisplaySettings';
 import { getNodeDescription } from './NodeDescriptions';
 import NodeHelp from './NodeHelp';
+import InlinePreview from './InlinePreview';
 
 type PropsType = {
   graph: GraphInterface,
@@ -157,7 +158,7 @@ const Node: React.FC<PropsType> = observer(({
     )
   }
 
-  // console.log(scale)
+  const preview = graph.previewOutput?.node === node ? graph.previewOutput : null;
 
   return (
     <Draggable
@@ -172,9 +173,10 @@ const Node: React.FC<PropsType> = observer(({
         className={`${styles.node} ${node === graph.selectedNode ? styles.selected : ''}`}
         onPointerDown={handlePointerDown}
       >
-        {
-          renderNode()
-        }
+        {renderNode()}
+        {preview && (
+          <InlinePreview key={preview.name} graph={graph} port={preview} revision={graph.inlinePreviewRevision} />
+        )}
         <Modal show={showSettings !== null} onHide={handleSettingsHide}>
           {
             isDisplaySettings(node.settings)
@@ -191,6 +193,10 @@ const Node: React.FC<PropsType> = observer(({
               : (
                 <SampleTextureSettings
                   node={node as SampleTexture}
+                  onChange={() => {
+                    graph.changed = true;
+                    graph.refreshInlinePreview();
+                  }}
                   style={{
                     left: showSettings?.right,
                     top: showSettings?.top,
