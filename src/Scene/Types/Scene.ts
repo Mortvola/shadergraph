@@ -44,6 +44,7 @@ type OverrideResult = {
   modifications: SceneObjectModifications,
   base?: ComponentPropsDescriptor | string,
   sourceModifications?: SceneObjectModifications,
+  projectNames?: { sceneName: string; items: { id: number; name: string }[] },
   applyToken?: string,
   transferToken?: string,
 }
@@ -1425,7 +1426,7 @@ class Scene implements SceneInterface {
   private updateAppliedOverrideCache(
     { address, objectId, componentType }: OverrideEditLocation,
     modifier: ModifierNode,
-    { base, modifications }: OverrideResult,
+    { base, modifications, projectNames }: OverrideResult,
   ) {
     const object = this.objects.get(objectId);
     runInAction(() => {
@@ -1434,6 +1435,15 @@ class Scene implements SceneInterface {
           object.descriptor = { ...object.descriptor, name: base };
         } else if (base && typeof base === 'object') {
           object.components.set(componentType, base);
+        }
+      }
+      if (projectNames?.items.length) {
+        // The folder API displays the prefab scene name, which can differ from the stored folder item name.
+        const ids = new Set(projectNames.items.map(({ id }) => id));
+        for (const item of store.project?.getAllItemsOfType('tree-node') ?? []) {
+          if (ids.has(item.id)) {
+            item.name = projectNames.sceneName;
+          }
         }
       }
       modifier.getModificationEntry(address.pathId).sceneObject = modifications;

@@ -260,13 +260,14 @@ class HeadlessSceneObject {
   }
 }
 
+const store = {};
 const Scene = load('src/Scene/Types/Scene.ts', {
   '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
   './SceneNode': SceneNode,
   './SceneObject': { default: HeadlessSceneObject },
-  '../../State/store': { store: {} },
+  '../../State/store': { store },
   '../../Project/Types/ProjectItem': {
     default: class {
       constructor(id, name, type, parent, itemId) {
@@ -1588,6 +1589,59 @@ test('component presence replays with property edits and subtree history', { tim
     await step('undo');
     assert.equal(scene.root.children.includes(withLight), false);
   } finally {
+    await db.end();
+  }
+});
+
+test('applying a prefab root name updates the Project entry through undo and redo', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Main scene');
+    const prefab = await createScene(db, 'Beacon');
+    const { rows: [item] } = await db.query(
+      "insert into folder_items(name, type, item_id) values ('unknown', 'tree-node', $1) returning id, name",
+      [prefab.id],
+    );
+    item.name = (await expectSuccess(request('GET', '/api/folders'))).find(({ id }) => id === item.id).name;
+    assert.equal(item.name, 'Beacon');
+    store.project = { getAllItemsOfType: () => [item] };
+    const scene = await Scene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const instance = scene.root.children[0];
+    const overrideName = 'New Beacon';
+    await scene.saveOverride(instance, 'name', overrideName);
+    scene.getApplyTargets(instance, 'name')[0].action();
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+
+    async function verify(objectName, sceneName, projectName) {
+      const { rows: [saved] } = await db.query(
+        'select name from folder_items where id = $1', [item.id],
+      );
+      assert.equal(saved.name, projectName);
+      assert.equal(item.name, sceneName);
+      const { rows: [definition] } = await db.query(
+        'select scenes.name, scene_objects.name as object_name from scenes join tree_nodes on tree_nodes.id = scenes.root_node_id join scene_objects on scene_objects.id = tree_nodes.scene_object_id where scenes.id = $1',
+        [prefab.id],
+      );
+      assert.deepEqual(definition, { name: sceneName, object_name: objectName });
+    }
+
+    await verify(overrideName, overrideName, overrideName);
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.saveErrors.size, 0);
+    await verify('Beacon', 'Beacon', 'unknown');
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.saveErrors.size, 0);
+    await verify(overrideName, overrideName, overrideName);
+  } finally {
+    delete store.project;
     await db.end();
   }
 });
