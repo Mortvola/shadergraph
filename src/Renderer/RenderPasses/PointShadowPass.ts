@@ -1,7 +1,7 @@
 import { mat4, vec3, type Vec3 } from 'wgpu-matrix';
 import type Mesh from '../Drawables/Mesh';
 import { gpu } from '../Gpu';
-import { pointShadowNear } from '../PointShadowSettings';
+import { pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
 import type { ShadowInstanceRange } from './DeferredRenderPass';
 import ShadowDepthPass from './ShadowDepthPass';
 
@@ -41,7 +41,7 @@ type CachedMesh = {
 const matrixSize = 16;
 
 export default class PointShadowPass {
-  private readonly texture = createCubeDepth(512);
+  private readonly texture = createCubeDepth(pointShadowResolution);
   readonly view = this.texture.createView({ dimension: 'cube' });
 
   private readonly layers: ReturnType<ShadowDepthPass['createLayer']>[];

@@ -1,7 +1,7 @@
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
 import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from '../DirectionalShadowCascades';
-import { pointShadowNear } from '../PointShadowSettings';
+import { pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
 export const deferredCombine = /*wgsl*/`
@@ -29,13 +29,8 @@ struct DirectionalShadows {
 @group(1) @binding(8) var pointShadowDepth0: texture_depth_cube;
 @group(1) @binding(9) var pointShadowDepth1: texture_depth_cube;
 
-fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
+fn samplePointShadow(offset: vec3f, slot: i32, far: f32) -> f32 {
   let near = ${pointShadowNear}f;
-  if (distanceToLight >= far) {
-    return 1.0;
-  }
-
-  let offset = (inverseViewMatrix * vec4f(viewOffset, 0.0)).xyz;
   let axes = abs(offset);
   let faceDepth = max(axes.x, max(axes.y, axes.z));
   if (faceDepth <= near) {
@@ -44,12 +39,33 @@ fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32, far: f32)
 
   let projected = far / (far - near) * (1.0 - near / faceDepth);
   let reference = projected - 0.000002;
-  var visibility: f32;
   if (slot == 0) {
-    visibility = textureSampleCompareLevel(pointShadowDepth0, shadowSampler, offset, reference);
-  } else {
-    visibility = textureSampleCompareLevel(pointShadowDepth1, shadowSampler, offset, reference);
+    return textureSampleCompareLevel(pointShadowDepth0, shadowSampler, offset, reference);
   }
+  return textureSampleCompareLevel(pointShadowDepth1, shadowSampler, offset, reference);
+}
+
+fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
+  if (distanceToLight <= ${pointShadowNear}f || distanceToLight >= far) {
+    return 1.0;
+  }
+
+  let offset = (inverseViewMatrix * vec4f(viewOffset, 0.0)).xyz;
+  let direction = normalize(offset);
+  let up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.99);
+  let tangent = normalize(cross(up, direction));
+  let bitangent = cross(direction, tangent);
+  let radius = 2.0 / f32(${pointShadowResolution});
+
+  // Offset cubemap directions in world space so taps can cross face edges.
+  // Project each tap at the receiver's radial distance using its own face depth.
+  let visibility = (
+    samplePointShadow(offset, slot, far)
+    + samplePointShadow(normalize(direction + radius * tangent) * distanceToLight, slot, far)
+    + samplePointShadow(normalize(direction - radius * tangent) * distanceToLight, slot, far)
+    + samplePointShadow(normalize(direction + radius * bitangent) * distanceToLight, slot, far)
+    + samplePointShadow(normalize(direction - radius * bitangent) * distanceToLight, slot, far)
+  ) * 0.2;
   return mix(visibility, 1.0, smoothstep(far * 0.9, far, distanceToLight));
 }
 
