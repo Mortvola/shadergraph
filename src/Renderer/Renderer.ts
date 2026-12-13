@@ -487,7 +487,10 @@ class Renderer implements RendererInterface {
     const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
 
     this.assignPointShadowSlots(pointLights);
-    const pointShadowPositions = this.pointShadowOwners.map((light) => light?.worldPosition);
+    const pointShadowLights = this.pointShadowOwners.map((light) => light && ({
+      position: light.worldPosition,
+      distance: Math.fround(light.props.pointShadowDistance),
+    }));
 
     lightsStructure.set({
       numDirectional: directionalLights.length,
@@ -504,6 +507,7 @@ class Renderer implements RendererInterface {
         attLinear: light.props.linear,
         attQuadratic: light.props.quadratic,
         shadowSlot: this.pointShadowOwners.indexOf(light),
+        shadowDistance: Math.fround(light.props.pointShadowDistance),
       })),
     });
 
@@ -536,7 +540,7 @@ class Renderer implements RendererInterface {
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
-      this.submitRenderPasses(projection, cameraToWorld, shadowDirection, pointShadowPositions);
+      this.submitRenderPasses(projection, cameraToWorld, shadowDirection, pointShadowLights);
 
       if (this.frameListeners.size) {
         const viewProjection = mat4.multiply(projection, inverseViewtransform);
@@ -550,7 +554,10 @@ class Renderer implements RendererInterface {
   // Note: do not place any awaits in the method as it can cause microtasks to execute
   // which can impact the rendering process.
   private submitRenderPasses(
-    projection: Mat4, cameraToWorld: Mat4, shadowDirection: Vec4 | undefined, pointShadowPositions: readonly (Vec4 | undefined)[],
+    projection: Mat4,
+    cameraToWorld: Mat4,
+    shadowDirection: Vec4 | undefined,
+    pointShadowLights: readonly ({ position: Vec4; distance: number } | undefined)[],
   ) {
     if (this.context && this.frameBindGroup) {
       const commandEncoder = gpu.device.createCommandEncoder();
@@ -558,7 +565,7 @@ class Renderer implements RendererInterface {
       const canvasView = this.context.getCurrentTexture().createView()
 
       const shadows = shadowDirection && this.directionalShadows;
-      const shadowCasters = shadows || pointShadowPositions.some(Boolean) ? this.deferredRenderPass!.getShadowCasters() : undefined;
+      const shadowCasters = shadows || pointShadowLights.some(Boolean) ? this.deferredRenderPass!.getShadowCasters() : undefined;
       this.deferredRenderPass!.render(
         this.albedoTextureView!,
         this.positionTextureView!,
@@ -584,9 +591,9 @@ class Renderer implements RendererInterface {
           );
         }
         if (shadowCasters) {
-          pointShadowPositions.forEach((position, slot) => {
-            if (position) {
-              this.pointShadows?.[slot].render(commandEncoder, shadowCasters, position);
+          pointShadowLights.forEach((light, slot) => {
+            if (light) {
+              this.pointShadows?.[slot].render(commandEncoder, shadowCasters, light.position, light.distance);
             }
           });
         }

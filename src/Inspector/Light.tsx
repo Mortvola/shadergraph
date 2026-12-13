@@ -10,6 +10,7 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
 import { useStores } from '../State/store';
+import { defaultPointShadowDistance, isPointShadowDistance, minPointShadowDistance } from '../Renderer/PointShadowSettings';
 
 type PropsType = {
   lightProps: LightPropsInterface,
@@ -124,6 +125,29 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
     }
   };
 
+  const changeShadowDistance = (value: number) => {
+    if (locked || !isPointShadowDistance(value)) {
+      return;
+    }
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.Light,
+        path: ['pointShadowDistance'],
+        grouping: 'typing',
+        defaultValue: defaultPointShadowDistance,
+        field: {
+          get: () => lightProps.pointShadowDistance,
+          replace: (distance) => { lightProps.pointShadowDistance = distance; },
+        },
+      }, value);
+    } else {
+      runInAction(() => {
+        lightProps.pointShadowDistance = value;
+        lightProps.handleChange();
+      });
+    }
+  };
+
   const handlePresetClick = () => {
     if (!showMenu) {
       const element = presetRef.current;
@@ -188,6 +212,18 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         />
         Cast Shadows
       </label>
+      {lightProps.lightType === 'point' && lightProps.pointCastShadows && (
+        <label className={styles.lightRow}>
+          Shadow Distance
+          <NumberInput
+            value={lightProps.pointShadowDistance}
+            onChange={changeShadowDistance}
+            onEditEnd={() => scene.finishPropertyEdits()}
+            readOnly={locked}
+            title={`Maximum shadow distance in scene units (minimum ${minPointShadowDistance})`}
+          />
+        </label>
+      )}
       {lightProps.lightType === 'point' && lightProps.pointCastShadows && sceneNode.active
         && !mainView.hasPointShadowSlot(lightProps) && (
           <small role="status">Waiting for a point shadow slot</small>

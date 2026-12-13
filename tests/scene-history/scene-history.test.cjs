@@ -82,6 +82,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
 });
 
 const { default: LightProps, LIGHT_DEFAULT_ATTENUATION } = load('src/Renderer/Properties/LightProps.ts', {
+  '../PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
   './PropsBase': { default: class {} },
 });
 
@@ -784,6 +785,22 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     assertLive({ pointCastShadows: false, castShadows: false });
     await step('redo');
     assertLive({ pointCastShadows: true, castShadows: false });
+
+    assert.equal(light.pointShadowDistance, 60);
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['pointShadowDistance'], grouping: 'typing', defaultValue: 60,
+      field: { get: () => light.pointShadowDistance, replace: (value) => { light.pointShadowDistance = value; } },
+    }, 12);
+    scene.finishPropertyEdits();
+    await scene.pendingSaves;
+    assertLive({ pointShadowDistance: 12, pointCastShadows: true });
+    assert.equal((await saved()).pointShadowDistance, 12);
+    await step('undo');
+    assertLive({ pointShadowDistance: 60, pointCastShadows: true });
+    assert.equal((await saved()).pointShadowDistance, undefined);
+    await step('redo');
+    assertLive({ pointShadowDistance: 12, pointCastShadows: true });
+    assert.equal((await saved()).pointShadowDistance, 12);
   } finally {
     await db.end();
   }

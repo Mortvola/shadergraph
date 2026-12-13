@@ -1,7 +1,7 @@
 import { mat4, vec3, type Vec3 } from 'wgpu-matrix';
 import type Mesh from '../Drawables/Mesh';
 import { gpu } from '../Gpu';
-import { pointShadowFar, pointShadowNear } from '../PointShadowSettings';
+import { pointShadowNear } from '../PointShadowSettings';
 import type { ShadowInstanceRange } from './DeferredRenderPass';
 import ShadowDepthPass from './ShadowDepthPass';
 
@@ -46,25 +46,23 @@ export default class PointShadowPass {
 
   private readonly layers: ReturnType<ShadowDepthPass['createLayer']>[];
   private cachedPosition?: Vec3;
+  private cachedDistance?: number;
   private cachedCasters = new Map<Mesh, CachedMesh>();
-
-  private readonly projection = mat4.perspective(Math.PI / 2, 1, pointShadowNear, pointShadowFar);
 
   constructor(private readonly depthPass: ShadowDepthPass) {
     this.layers = faces.map((_, index) => depthPass.createLayer(this.texture, index));
-    // Cube face texture coordinates increase downwards, opposite to clip-space Y.
-    this.projection[5] *= -1;
   }
 
   invalidate() {
     this.cachedPosition = undefined;
+    this.cachedDistance = undefined;
     this.cachedCasters.clear();
   }
 
-  private matchesCache(casters: Casters, position: Vec3): boolean {
+  private matchesCache(casters: Casters, position: Vec3, distance: number): boolean {
     const cached = this.cachedPosition;
     if (!cached || cached[0] !== position[0] || cached[1] !== position[1] || cached[2] !== position[2]
-      || this.cachedCasters.size !== casters.size) {
+      || this.cachedDistance !== distance || this.cachedCasters.size !== casters.size) {
       return false;
     }
 
@@ -92,7 +90,8 @@ export default class PointShadowPass {
     return true;
   }
 
-  private rememberCasters(casters: Casters, lightPosition: Vec3) {
+  private rememberCasters(casters: Casters, lightPosition: Vec3, distance: number) {
+    this.cachedDistance = distance;
     this.cachedPosition = vec3.create(lightPosition[0], lightPosition[1], lightPosition[2]);
     this.cachedCasters.clear();
 
@@ -114,18 +113,21 @@ export default class PointShadowPass {
     }
   }
 
-  render(encoder: GPUCommandEncoder, casters: Casters, lightPosition: Vec3) {
-    if (this.matchesCache(casters, lightPosition)) {
+  render(encoder: GPUCommandEncoder, casters: Casters, lightPosition: Vec3, distance: number) {
+    if (this.matchesCache(casters, lightPosition, distance)) {
       return;
     }
+    const projection = mat4.perspective(Math.PI / 2, 1, pointShadowNear, distance);
+    // Cube face texture coordinates increase downwards, opposite to clip-space Y.
+    projection[5] *= -1;
     const viewProjection = new Float32Array(16);
     this.layers.forEach((layer, index) => {
       const { direction, up } = faces[index];
       const view = mat4.lookAt(lightPosition, vec3.add(lightPosition, direction), up);
-      mat4.multiply(this.projection, view, viewProjection);
+      mat4.multiply(projection, view, viewProjection);
       gpu.device.queue.writeBuffer(layer.matrixBuffer, 0, viewProjection);
       this.depthPass.renderLayer(encoder, layer, casters, `Point light shadow face ${index + 1}`);
     });
-    this.rememberCasters(casters, lightPosition);
+    this.rememberCasters(casters, lightPosition, distance);
   }
 }

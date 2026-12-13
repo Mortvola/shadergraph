@@ -14,6 +14,7 @@ struct PointLight {
   attLinear: f32,
   attQuadratic: f32,
   shadowSlot: i32,
+  shadowDistance: f32,
 }
 
 struct Lights {

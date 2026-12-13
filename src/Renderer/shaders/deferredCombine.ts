@@ -1,7 +1,7 @@
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
 import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from '../DirectionalShadowCascades';
-import { pointShadowFar, pointShadowNear } from '../PointShadowSettings';
+import { pointShadowNear } from '../PointShadowSettings';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
 export const deferredCombine = /*wgsl*/`
@@ -29,9 +29,8 @@ struct DirectionalShadows {
 @group(1) @binding(8) var pointShadowDepth0: texture_depth_cube;
 @group(1) @binding(9) var pointShadowDepth1: texture_depth_cube;
 
-fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32) -> f32 {
+fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
   let near = ${pointShadowNear}f;
-  let far = ${pointShadowFar}f;
   if (distanceToLight >= far) {
     return 1.0;
   }
@@ -148,7 +147,7 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
 
     var shadow = 1.0;
     if (pointLight.shadowSlot >= 0) {
-      shadow = pointVisibility(offset, distance, pointLight.shadowSlot);
+      shadow = pointVisibility(offset, distance, pointLight.shadowSlot, pointLight.shadowDistance);
     }
     let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);
 
