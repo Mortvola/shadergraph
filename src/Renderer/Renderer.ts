@@ -16,7 +16,7 @@ import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface, LightPropsInterface } from './Types';
-import { lights, maxDirectionalLights, maxPointLights } from './shaders/lights';
+import { lights, maxDirectionalLights, maxPointLights, maxSpotLights } from './shaders/lights';
 import { gpu } from './Gpu';
 import GpuTiming, { type GpuTimingSample } from './GpuTiming';
 import { bindGroups } from './BindGroups';
@@ -517,6 +517,7 @@ class Renderer implements RendererInterface {
       : -1;
     const shadowDirection = directionalLights[shadowDirectionalIndex]?.directionToLight;
     const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
+    const spotLights = lights.filter((light) => light.props.lightType === 'spot').slice(0, maxSpotLights);
 
     this.updatePointShadowPool();
     this.assignPointShadowSlots(pointLights);
@@ -542,6 +543,16 @@ class Renderer implements RendererInterface {
         attQuadratic: light.props.quadratic,
         shadowSlot: this.pointShadowOwners.indexOf(light),
         shadowDistance: Math.fround(light.props.pointShadowDistance),
+      })),
+      numSpotLights: spotLights.length,
+      spotLights: spotLights.map((light) => ({
+        position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
+        directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, inverseViewtransform)),
+        color: light.props.color,
+        range: light.props.spotRange,
+        // A prefab can inherit an outer angle smaller than its authored inner angle.
+        innerCosine: Math.cos(degToRad(Math.min(light.props.spotInnerAngle, light.props.spotOuterAngle) * 0.5)),
+        outerCosine: Math.cos(degToRad(light.props.spotOuterAngle * 0.5)),
       })),
     });
 

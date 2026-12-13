@@ -81,7 +81,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   },
 });
 
-const { default: LightProps, LIGHT_DEFAULT_ATTENUATION } = load('src/Renderer/Properties/LightProps.ts', {
+const { default: LightProps, LIGHT_DEFAULT_ATTENUATION, SPOT_LIGHT_DEFAULTS } = load('src/Renderer/Properties/LightProps.ts', {
   '../PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
   './PropsBase': { default: class {} },
 });
@@ -812,6 +812,81 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     await step('redo');
     assertLive({ pointShadowDistance: 12, pointCastShadows: true });
     assert.equal((await saved()).pointShadowDistance, 12);
+
+    assertLive(SPOT_LIGHT_DEFAULTS);
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['lightType'], grouping: 'discrete', defaultValue: 'point',
+      field: { get: () => light.lightType, replace: (value) => { light.lightType = value; } },
+    }, 'spot');
+    const settings = { spotRange: 15, spotOuterAngle: 72, spotInnerAngle: 42 };
+    for (const [key, value] of Object.entries(settings)) {
+      scene.setComponentProperty(node, {
+        componentType: 'Light', path: [key], grouping: 'typing', defaultValue: SPOT_LIGHT_DEFAULTS[key],
+        field: { get: () => light[key], replace: (next) => { light[key] = next; } },
+      }, value);
+      scene.finishPropertyEdits();
+      await scene.pendingSaves;
+    }
+    assertLive({ lightType: 'spot', ...settings, pointShadowDistance: 12 });
+    for (const [key, value] of Object.entries({ lightType: 'spot', ...settings })) {
+      assert.equal((await saved())[key], value);
+    }
+    await step('undo');
+    assertLive({ spotInnerAngle: SPOT_LIGHT_DEFAULTS.spotInnerAngle, spotOuterAngle: 72 });
+    assert.equal((await saved()).spotInnerAngle, undefined);
+    await step('redo');
+    assertLive(settings);
+    const reopened = await Scene.fromDescriptor(main);
+    const reopenedLight = reopened.root.children[0].sceneObject.components.Light;
+    for (const [key, value] of Object.entries({ lightType: 'spot', ...settings })) {
+      assert.equal(reopenedLight[key], value);
+    }
+  } finally {
+    await db.end();
+  }
+});
+
+test('spot light prefab overrides merge and replay without changing the source light', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Spot light instance scene');
+    const prefab = await createScene(db, 'Light prefab');
+    const original = { color: [1, 0.5, 0.25, 1], ...LIGHT_DEFAULT_ATTENUATION };
+    await db.query("insert into components(scene_object_id, type, props) values ($1, 'Light', $2)",
+      [prefab.objectId, JSON.stringify(original)]);
+    const scene = await Scene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const instance = scene.root.children.find((node) => node.sceneId === prefab.id);
+    assert.ok(instance);
+    const edits = [{ lightType: 'spot' }, { spotRange: 17 }, { spotInnerAngle: 35, spotOuterAngle: 65 }];
+    await Promise.all(edits.map((patch) => {
+      instance.sceneObject.updateComponent('Light', patch, true);
+      return scene.saveOverride(instance, 'Light', patch, true);
+    }));
+    const readOverride = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
+      [main.id, instance.actualNodeId],
+    )).rows[0]?.scene_object.Light;
+    const merged = { lightType: 'spot', spotRange: 17, spotInnerAngle: 35, spotOuterAngle: 65 };
+    assert.deepEqual(await readOverride(), merged);
+    assert.deepEqual((await db.query(
+      "select props from components where scene_object_id = $1 and type = 'Light'", [prefab.objectId],
+    )).rows[0].props, original);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await readOverride(), { lightType: 'spot', spotRange: 17 });
+    assert.equal(instance.sceneObject.components.Light.spotOuterAngle, SPOT_LIGHT_DEFAULTS.spotOuterAngle);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual(await readOverride(), merged);
+    const reopened = await Scene.fromDescriptor(main);
+    const light = reopened.root.children.find((node) => node.sceneId === prefab.id).sceneObject.components.Light;
+    for (const [key, value] of Object.entries(merged)) assert.equal(light[key], value);
+    assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();
   }

@@ -1368,7 +1368,7 @@ class Scene implements SceneInterface {
     throw new Error('The prefab override no longer matches the open scene hierarchy.');
   }
 
-  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown): Promise<void> {
+  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown, mergeProperties = false): Promise<void> {
     const modifier = node.getTopLevelModifierNode()?.modifierNode;
     if (!modifier) {
       return Promise.resolve();
@@ -1376,7 +1376,7 @@ class Scene implements SceneInterface {
 
     const address = Scene.overrideAddress(node, modifier);
     // Capture the live value now and read the previous saved value when this write runs.
-    const after: OverrideValue = JSON.parse(JSON.stringify(value ?? null));
+    const requested: OverrideValue = JSON.parse(JSON.stringify(value ?? null));
     const key = Scene.overrideSaveKey(address, componentType);
     const failure = `Unsaved override on "${node.sceneObject.name.get()}".`;
     this.finishPropertyEdits();
@@ -1384,6 +1384,9 @@ class Scene implements SceneInterface {
 
     return this.saves.enqueue(key, failure, async () => {
       const before = this.savedOverride(modifier, address.pathId, componentType);
+      const after = mergeProperties && requested && typeof requested === 'object'
+        ? { ...(typeof before === 'object' ? before : {}), ...requested }
+        : requested;
       if (comparer.structural(before, after)) {
         return;
       }

@@ -121,7 +121,7 @@ export interface SceneInterface {
 
   treeError: string | null;
 
-  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown): Promise<void>;
+  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown, mergeProperties?: boolean): Promise<void>;
 
   getApplyTargets(
     node: SceneNode,

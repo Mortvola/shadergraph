@@ -5,7 +5,10 @@ import styles from './Inspector.module.scss';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import { ComponentType, type LightPropsInterface, type LightType } from '../Renderer/Types';
-import { LIGHT_DEFAULT_ATTENUATION, LIGHT_DEFAULT_COLOR } from '../Renderer/Properties/LightProps';
+import {
+  LIGHT_DEFAULT_ATTENUATION, LIGHT_DEFAULT_COLOR, SPOT_LIGHT_DEFAULTS,
+  SPOT_MIN_RANGE, SPOT_MIN_OUTER_ANGLE, SPOT_MAX_ANGLE, isSpotLightSetting, type SpotLightSetting,
+} from '../Renderer/Properties/LightProps';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
@@ -24,6 +27,11 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
   const { mainView } = useStores();
   const tracked = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
   const locked = tracked && scene.sceneHistoryPending;
+  const modifier = sceneNode.getTopLevelModifierNode()?.modifierNode;
+  const lightTypeLocked = scene.sceneHistoryPending || (!tracked && !modifier);
+  const spotLight = lightProps.lightType === 'spot';
+  const innerAngle = Math.min(lightProps.spotInnerAngle, lightProps.spotOuterAngle);
+  const spotEditStart = React.useRef<number>();
   const colorDragging = React.useRef(false);
   const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
 
@@ -86,6 +94,8 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
 
   const handleTypeChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
     const value = event.target.value as LightType;
+    if (lightTypeLocked || value === lightProps.lightType) return;
+
     setShowMenu(null);
     if (tracked) {
       scene.setComponentProperty(sceneNode, {
@@ -95,13 +105,52 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         defaultValue: 'point',
         field: { get: () => lightProps.lightType, replace: (type) => { lightProps.lightType = type; } },
       }, value);
-    } else {
-      runInAction(() => {
-        lightProps.lightType = value;
-        lightProps.handleChange();
-      });
+    } else if (modifier) {
+      runInAction(() => { lightProps.lightType = value; });
+      void scene.saveOverride(sceneNode, ComponentType.Light, { lightType: value }, true);
     }
   };
+
+  const changeSpotSetting = (property: SpotLightSetting, value: number) => {
+    if (lightTypeLocked || !isSpotLightSetting(property, value)
+      || (property === 'spotInnerAngle' && value > lightProps.spotOuterAngle)
+      || (property === 'spotOuterAngle' && value < innerAngle)) {
+      return;
+    }
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.Light,
+        path: [property],
+        grouping: 'typing',
+        defaultValue: SPOT_LIGHT_DEFAULTS[property],
+        field: {
+          get: () => lightProps[property],
+          replace: (next: number) => { lightProps[property] = next; },
+        },
+      }, value);
+    } else if (modifier) {
+      runInAction(() => { lightProps[property] = value; });
+    }
+  };
+
+  const finishSpotEdit = (property: SpotLightSetting) => {
+    const start = spotEditStart.current;
+    spotEditStart.current = undefined;
+    if (tracked) {
+      scene.finishPropertyEdits();
+    } else if (modifier && start !== undefined && start !== lightProps[property]) {
+      void scene.saveOverride(sceneNode, ComponentType.Light, { [property]: lightProps[property] }, true);
+    }
+  };
+
+  const spotFields: { property: SpotLightSetting; label: string; value: number; title: string }[] = [
+    { property: 'spotRange', label: 'Range', value: lightProps.spotRange, title: `Scene units, minimum ${SPOT_MIN_RANGE}` },
+    { property: 'spotInnerAngle', label: 'Inner Angle (°)', value: innerAngle, title: 'Full angle from 0° up to the outer angle' },
+    {
+      property: 'spotOuterAngle', label: 'Outer Angle (°)', value: lightProps.spotOuterAngle,
+      title: `Full angle from ${SPOT_MIN_OUTER_ANGLE}° to ${SPOT_MAX_ANGLE}°, at least the inner angle`,
+    },
+  ];
 
   const shadowProperty = lightProps.lightType === 'point' ? 'pointCastShadows' : 'castShadows';
 
@@ -188,9 +237,10 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
     <div>
       <label className={styles.lightRow}>
         <span>Type:</span>
-        <select value={lightProps.lightType} onChange={handleTypeChange} disabled={locked}>
+        <select value={lightProps.lightType} onChange={handleTypeChange} disabled={lightTypeLocked}>
           <option value="point">Point</option>
           <option value="directional">Directional</option>
+          <option value="spot">Spot</option>
         </select>
       </label>
       <div className={styles.lightRow}>
@@ -203,15 +253,29 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
           onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
         />
       </div>
-      <label className={styles.lightRow}>
-        <input
-          type="checkbox"
-          checked={lightProps[shadowProperty]}
-          disabled={locked}
-          onChange={(event) => setCastShadows(event.target.checked)}
-        />
-        Cast Shadows
-      </label>
+      {spotLight ? spotFields.map(({ property, label, title, value }) => (
+        <label key={property} className={styles.lightRow}>
+          {label}
+          <NumberInput
+            value={value}
+            onChange={(next) => changeSpotSetting(property, next)}
+            onFocus={() => { spotEditStart.current = lightProps[property]; }}
+            onEditEnd={() => finishSpotEdit(property)}
+            readOnly={lightTypeLocked}
+            title={title}
+          />
+        </label>
+      )) : (
+        <label className={styles.lightRow}>
+          <input
+            type="checkbox"
+            checked={lightProps[shadowProperty]}
+            disabled={locked}
+            onChange={(event) => setCastShadows(event.target.checked)}
+          />
+          Cast Shadows
+        </label>
+      )}
       {lightProps.lightType === 'point' && lightProps.pointCastShadows && (
         <label className={styles.lightRow}>
           Shadow Distance

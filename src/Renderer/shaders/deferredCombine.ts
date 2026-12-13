@@ -204,6 +204,30 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
     lighting.specular += result.specular;
   }
 
+  for (var i: u32 = 0; i < lights.numSpotLights; i++) {
+    let spotLight = lights.spotLights[i];
+    let toLight = spotLight.position.xyz - position;
+    let distance = length(toLight);
+    if (distance <= 0.0 || distance >= spotLight.range) {
+      continue;
+    }
+
+    let lightDirection = toLight / distance;
+    let coneCosine = dot(lightDirection, spotLight.directionToLight.xyz);
+    if (coneCosine < spotLight.outerCosine || dot(normal, lightDirection) <= 0.0) {
+      continue;
+    }
+
+    var cone = 1.0;
+    if (spotLight.innerCosine > spotLight.outerCosine) {
+      cone = smoothstep(spotLight.outerCosine, spotLight.innerCosine, coneCosine);
+    }
+    let distanceFade = 1.0 - smoothstep(0.0, spotLight.range, distance);
+    let result = blinnPhong(viewDir, normal, lightDirection, spotLight.color.rgb, cone * distanceFade);
+    lighting.diffuse += result.diffuse;
+    lighting.specular += result.specular;
+  }
+
   return (ambientStrength * ambientColor + lighting.diffuse + lighting.specular) * albedo;
 }
 

@@ -228,13 +228,16 @@ export type ModificationDescriptor = {
   props?: ComponentPropsDescriptor,
 }
 
-export type LightType = 'point' | 'directional';
+export type LightType = 'point' | 'directional' | 'spot';
 
 export type LightPropsDescriptor = {
   lightType?: LightType,
   castShadows?: boolean,
   pointCastShadows?: boolean,
   pointShadowDistance?: number,
+  spotRange?: number,
+  spotInnerAngle?: number,
+  spotOuterAngle?: number,
   color: number[],
   constant: number,
   linear: number,
@@ -246,6 +249,9 @@ export interface LightPropsInterface {
   castShadows: boolean,
   pointCastShadows: boolean,
   pointShadowDistance: number,
+  spotRange: number,
+  spotInnerAngle: number,
+  spotOuterAngle: number,
   color: number[],
   constant: number,
   linear: number,

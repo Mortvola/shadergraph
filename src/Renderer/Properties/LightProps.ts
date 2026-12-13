@@ -7,6 +7,19 @@ export const LIGHT_DEFAULT_COLOR = [1, 1, 1, 1] as const;
 
 export const LIGHT_DEFAULT_ATTENUATION = { constant: 1, linear: 0.09, quadratic: 0.032 } as const;
 
+export const SPOT_LIGHT_DEFAULTS = { spotRange: 10, spotInnerAngle: 30, spotOuterAngle: 60 };
+export type SpotLightSetting = keyof typeof SPOT_LIGHT_DEFAULTS;
+
+export const SPOT_MIN_RANGE = 0.1;
+export const SPOT_MIN_OUTER_ANGLE = 1;
+export const SPOT_MAX_ANGLE = 179;
+
+export function isSpotLightSetting(property: SpotLightSetting, value: unknown): value is number {
+  if (typeof value !== 'number' || !Number.isFinite(Math.fround(value))) return false;
+  if (property === 'spotRange') return value >= SPOT_MIN_RANGE;
+  return value >= (property === 'spotInnerAngle' ? 0 : SPOT_MIN_OUTER_ANGLE) && value <= SPOT_MAX_ANGLE;
+}
+
 class LightProps extends PropsBase implements LightPropsInterface {
   lightType: LightType = 'point';
 
@@ -15,6 +28,12 @@ class LightProps extends PropsBase implements LightPropsInterface {
   pointCastShadows = false;
 
   pointShadowDistance = defaultPointShadowDistance;
+
+  spotRange = SPOT_LIGHT_DEFAULTS.spotRange;
+
+  spotInnerAngle = SPOT_LIGHT_DEFAULTS.spotInnerAngle;
+
+  spotOuterAngle = SPOT_LIGHT_DEFAULTS.spotOuterAngle;
 
   color: number[] = [...LIGHT_DEFAULT_COLOR];
 
@@ -33,6 +52,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     if (isPointShadowDistance(descriptor?.pointShadowDistance)) {
       this.pointShadowDistance = descriptor.pointShadowDistance;
     }
+    this.applySpotSettings(descriptor, false);
     this.color = descriptor?.color ?? this.color;
     this.constant = descriptor?.constant ?? this.constant;
     this.linear = descriptor?.linear ?? this.linear;
@@ -43,6 +63,9 @@ class LightProps extends PropsBase implements LightPropsInterface {
       castShadows: observable,
       pointCastShadows: observable,
       pointShadowDistance: observable,
+      spotRange: observable,
+      spotInnerAngle: observable,
+      spotOuterAngle: observable,
       color: observable,
       constant: observable,
       linear: observable,
@@ -58,6 +81,17 @@ class LightProps extends PropsBase implements LightPropsInterface {
     }
   }
 
+  private applySpotSettings(descriptor: Partial<LightPropsDescriptor> | undefined, reset: boolean) {
+    for (const property of ['spotRange', 'spotInnerAngle', 'spotOuterAngle'] as const) {
+      const value = descriptor?.[property];
+      if (isSpotLightSetting(property, value)) {
+        this[property] = value;
+      } else if (reset) {
+        this[property] = SPOT_LIGHT_DEFAULTS[property];
+      }
+    }
+  }
+
   applyModifications(descriptor: Partial<LightPropsDescriptor>, reset: boolean) {
     runInAction(() => {
       this.lightType = descriptor.lightType ?? (reset ? 'point' : this.lightType);
@@ -66,6 +100,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
       this.pointShadowDistance = isPointShadowDistance(descriptor.pointShadowDistance)
         ? descriptor.pointShadowDistance
         : reset ? defaultPointShadowDistance : this.pointShadowDistance;
+      this.applySpotSettings(descriptor, reset);
       this.color = descriptor.color ?? (reset ? [...LIGHT_DEFAULT_COLOR] : this.color);
       this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);
       this.linear = descriptor.linear ?? (reset ? LIGHT_DEFAULT_ATTENUATION.linear : this.linear);
@@ -79,6 +114,10 @@ class LightProps extends PropsBase implements LightPropsInterface {
       castShadows: this.castShadows,
       pointCastShadows: this.pointCastShadows,
       pointShadowDistance: this.pointShadowDistance,
+      ...(this.lightType === 'spot' || this.spotRange !== SPOT_LIGHT_DEFAULTS.spotRange
+        || this.spotInnerAngle !== SPOT_LIGHT_DEFAULTS.spotInnerAngle || this.spotOuterAngle !== SPOT_LIGHT_DEFAULTS.spotOuterAngle
+        ? { spotRange: this.spotRange, spotInnerAngle: this.spotInnerAngle, spotOuterAngle: this.spotOuterAngle }
+        : {}),
       color: this.color,
       constant: this.constant,
       linear: this.linear,
