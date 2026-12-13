@@ -3,6 +3,8 @@ import { ComponentType, type SceneObjectComponent } from '../Renderer/Types'
 import Transform from './Transform'
 import ParticleSystem from './ParticleSystem/ParticleSystem'
 import LightComponent from './Light'
+import Cube from './Cube'
+import type CubeProps from '../Renderer/Properties/CubeProps'
 import type TransformProps from '../Renderer/Properties/TransformProps'
 import type ParticleSystemProps from '../Renderer/ParticleSystem/ParticleSystemProps'
 import type LightProps from '../Renderer/Properties/LightProps'
@@ -36,6 +38,9 @@ const Component: React.FC<PropsType> = ({
 
       // case ComponentType.Decal:
       //   return <Decal decalItem={item.item as DecalItem} onChange={handleDecalChange} />
+
+      case ComponentType.Cube:
+        return <Cube props={component as CubeProps} sceneNode={sceneNode} />
 
       case ComponentType.Light:
         return <LightComponent lightProps={component as LightProps} sceneNode={sceneNode} />

@@ -18,6 +18,8 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
 
   instanceIndex = 0;
 
+  castShadows = true;
+
   private constructor(drawable: DrawableInterface, material: MaterialInterface) {
     super(ComponentType.Drawable);
     this.drawable = drawable;

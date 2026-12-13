@@ -192,7 +192,7 @@ class HeadlessSceneObject {
         ...(components.has('Transform') && { Transform: transform }),
         ...(components.has('ParticleSystem') && { ParticleSystem: makeParticle(components.get('ParticleSystem')) }),
         ...(components.has('Light') && { Light: new LightProps(components.get('Light')) }),
-        ...(components.has('Cube') && { Cube: {} }),
+        ...(components.has('Cube') && { Cube: { castShadows: makeProperty(components.get('Cube').castShadows ?? true) } }),
       },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       removeComponent(type) { delete this.components[type]; },
@@ -253,6 +253,13 @@ class HeadlessSceneObject {
             if (reset || descriptor.renderer?.[key] !== undefined) {
               particle.renderer[key].replace(descriptor.renderer?.[key] ?? fallback);
             }
+          }
+          return;
+        }
+        if (type === 'Cube') {
+          if (reset || descriptor.castShadows !== undefined) {
+            this.components.Cube.castShadows.replace(descriptor.castShadows ?? true);
+            this.node?.syncRenderComponent(type);
           }
           return;
         }
@@ -1694,7 +1701,7 @@ test('created cubes persist and return with the same node after undo and redo', 
     async function verify(parent) {
       const cube = parent.children[0];
       assert.equal(cube.id, node.id);
-      assert.deepEqual(cube.sceneObject.components.Cube, {});
+      assert.equal(cube.sceneObject.components.Cube.castShadows.get(), true);
       await new Promise(setImmediate);
       assert.equal([...cube.renderNode.components][0]?.mesh, 'cube mesh');
     }
@@ -1708,6 +1715,24 @@ test('created cubes persist and return with the same node after undo and redo', 
     await verify(scene.root);
     const reopened = await Scene.fromDescriptor(descriptor);
     await verify(reopened.root);
+
+    const live = scene.root.children[0];
+    const castShadows = live.sceneObject.components.Cube.castShadows;
+    scene.setComponentProperty(live, {
+      componentType: 'Cube', path: ['castShadows'], grouping: 'discrete', defaultValue: true,
+      field: {
+        get: () => castShadows.get(),
+        replace: (value, override) => live.sceneObject.updateComponent('Cube', { castShadows: value }, override),
+      },
+    }, false);
+    await scene.pendingSaves;
+    assert.equal([...live.renderNode.components][0].castShadows, false);
+    assert.equal((await Scene.fromDescriptor(descriptor)).root.children[0].sceneObject.components.Cube.castShadows.get(), false);
+    await scene.stepSceneHistory('undo');
+    assert.equal([...live.renderNode.components][0].castShadows, true);
+    await scene.stepSceneHistory('redo');
+    assert.equal([...live.renderNode.components][0].castShadows, false);
+    assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();
   }

@@ -23,6 +23,14 @@ const MainView: React.FC = observer(() => {
   const { mainView, scene, project, graph } = store;
 
   const [showDialog, setShowDialog] = React.useState(false);
+  const [floorCastShadows, setFloorCastShadows] = React.useState(
+    () => localStorage.getItem('floorCastShadows') !== 'false',
+  );
+  React.useLayoutEffect(() => {
+    mainView.setFloorCastShadows(floorCastShadows);
+    localStorage.setItem('floorCastShadows', String(floorCastShadows));
+  }, [mainView, floorCastShadows]);
+
   const dialogRequestedSwitch = React.useRef(false);
   const viewProjection = React.useRef<Mat4>();
   const meshDrag = useViewportDrag(scene, !graph);
@@ -158,6 +166,18 @@ const MainView: React.FC = observer(() => {
               <NavDropdown title="Project">
                 <NavDropdown.Item eventKey="New" onClick={handleNewClick}>New</NavDropdown.Item>
                 <NavDropdown.Item eventKey="Open" onClick={handleOpenClick}>Open</NavDropdown.Item>
+              </NavDropdown>
+              <NavDropdown title="View">
+                <div className="dropdown-item">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={floorCastShadows}
+                      onChange={(event) => setFloorCastShadows(event.target.checked)}
+                    />{' '}
+                    Floor Casts Shadows
+                  </label>
+                </div>
               </NavDropdown>
             </Nav>
             <div>

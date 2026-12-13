@@ -5,6 +5,7 @@ import {
   type ModificationEntry,
 } from './Types';
 import Light from '../../Renderer/Drawables/Light';
+import type CubeProps from '../../Renderer/Properties/CubeProps';
 import type LightProps from '../../Renderer/Properties/LightProps';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import {
@@ -398,7 +399,7 @@ class SceneNode {
   }
 
   private syncCube() {
-    const props = this.sceneObject.components[ComponentType.Cube];
+    const props = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
     if (!props) {
       if (this.cubeDrawable) {
         this.renderNode.removeComponent(this.cubeDrawable);
@@ -407,6 +408,7 @@ class SceneNode {
       return;
     }
     if (this.cubeDrawable) {
+      this.cubeDrawable.castShadows = props.castShadows.get();
       return;
     }
 
@@ -417,6 +419,7 @@ class SceneNode {
     void cubeMesh.then((mesh) => DrawableComponent.create(mesh, { shaderDescriptor: litDescriptor }))
       .then((drawable) => {
         if (this.sceneObject.components[ComponentType.Cube] === props && !this.cubeDrawable) {
+          drawable.castShadows = props.castShadows.get();
           this.cubeDrawable = drawable;
           this.renderNode.addComponent(drawable);
         }

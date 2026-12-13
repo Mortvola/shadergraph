@@ -1,19 +1,34 @@
 import RenderPass from './RenderPass';
 import Mesh from '../Drawables/Mesh';
+import type { DrawableComponentInterface } from '../Types';
+
+export type ShadowInstanceRange = { firstInstance: number; count: number };
 
 class DeferredRenderPass extends RenderPass {
-  getShadowCasters(): Map<Mesh, number> {
-    const casters = new Map<Mesh, number>();
-    for (const { materials } of this.pipelines) {
-      for (const drawables of materials.values()) {
-        for (const drawable of drawables) {
-          if (drawable instanceof Mesh && drawable.numInstances > 0) {
-            casters.set(drawable, drawable.numInstances);
-          }
-        }
+  private shadowCasters = new Map<Mesh, ShadowInstanceRange[]>();
+
+  override addDrawable(component: DrawableComponentInterface) {
+    super.addDrawable(component);
+    const { drawable, instanceIndex, castShadows } = component;
+    if (!castShadows || !(drawable instanceof Mesh) || instanceIndex >= drawable.numInstances) {
+      return;
+    }
+    const ranges = this.shadowCasters.get(drawable);
+    const last = ranges?.at(-1);
+    if (last && last.firstInstance + last.count === instanceIndex) {
+      last.count++;
+    } else {
+      const range = { firstInstance: instanceIndex, count: 1 };
+      if (ranges) {
+        ranges.push(range);
+      } else {
+        this.shadowCasters.set(drawable, [range]);
       }
     }
-    return casters;
+  }
+
+  getShadowCasters(): ReadonlyMap<Mesh, readonly ShadowInstanceRange[]> {
+    return this.shadowCasters;
   }
 
   getDescriptor(
@@ -77,6 +92,7 @@ class DeferredRenderPass extends RenderPass {
     passEncoder.setBindGroup(0, frameBindGroup);
 
     this.runPipelines(passEncoder)
+    this.shadowCasters = new Map();
 
     passEncoder.end();
   }

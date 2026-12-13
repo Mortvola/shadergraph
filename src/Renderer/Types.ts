@@ -119,6 +119,8 @@ export interface DrawableComponentInterface {
 
   instanceIndex: number;
 
+  castShadows: boolean;
+
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null;
 }
 

@@ -2,6 +2,7 @@ import type { Mat4, Vec3 } from 'wgpu-matrix';
 import { bindGroups } from '../BindGroups';
 import { fitDirectionalShadowCascades, shadowCascadeCount } from '../DirectionalShadowCascades';
 import type Mesh from '../Drawables/Mesh';
+import type { ShadowInstanceRange } from './DeferredRenderPass';
 import { gpu } from '../Gpu';
 import { meshInstances } from '../shaders/meshInstances';
 
@@ -106,7 +107,7 @@ export default class DirectionalShadowPass {
 
   render(
     encoder: GPUCommandEncoder,
-    casters: ReadonlyMap<Mesh, number>,
+    casters: ReadonlyMap<Mesh, readonly ShadowInstanceRange[]>,
     projection: Mat4,
     cameraToWorld: Mat4,
     directionToLight: Vec3,
@@ -134,11 +135,13 @@ export default class DirectionalShadowPass {
       });
       pass.setPipeline(this.pipeline);
       pass.setBindGroup(0, bindGroup);
-      for (const [mesh, count] of casters) {
+      for (const [mesh, ranges] of casters) {
         pass.setBindGroup(1, mesh.bindGroup);
         pass.setVertexBuffer(0, mesh.vertexBuffer);
         pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
-        pass.drawIndexed(mesh.mesh.indexes.length, count);
+        for (const { firstInstance, count } of ranges) {
+          pass.drawIndexed(mesh.mesh.indexes.length, count, 0, 0, firstInstance);
+        }
       }
       pass.end();
     });

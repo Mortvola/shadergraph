@@ -15,7 +15,7 @@ import type SceneNode from './SceneNode';
 import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import { type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
 import LightProps from '../../Renderer/Properties/LightProps';
-import CubeProps from '../../Renderer/Properties/CubeProps';
+import CubeProps, { type CubePropsDescriptor } from '../../Renderer/Properties/CubeProps';
 import { PSString } from '../../Renderer/Properties/Property';
 
 export type ComponentMap = Map<string, ComponentPropsDescriptor>
@@ -114,7 +114,7 @@ class SceneObject implements SceneObjectInterface {
       }
 
       case ComponentType.Cube:
-        this.components[componentType] = new CubeProps();
+        this.components[componentType] = new CubeProps(descriptor as CubePropsDescriptor);
         break;
 
       case ComponentType.Light: {
@@ -174,6 +174,13 @@ class SceneObject implements SceneObjectInterface {
               override,
             )
             this.node?.transformChanged();
+            break;
+          }
+
+          case ComponentType.Cube: {
+            const { castShadows } = componentDescriptor as CubePropsDescriptor;
+            (component as CubeProps).castShadows.applyModifications(castShadows ?? (reset ? true : undefined), override);
+            this.node?.syncRenderComponent(componentType);
             break;
           }
 

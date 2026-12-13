@@ -135,7 +135,7 @@ class Renderer implements RendererInterface {
 
   previewCheckerboard = false;
 
-  constructor(frameBindGroupLayout: GPUBindGroupLayout, floor?: RenderNodeInterface) {
+  constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
     // this.reticle = reticle;
@@ -603,6 +603,14 @@ class Renderer implements RendererInterface {
       //);
 
       gpu.device.queue.submit([commandEncoder.finish()]);
+    }
+  }
+
+  setFloorCastShadows(value: boolean) {
+    for (const component of this.floor?.components ?? []) {
+      if (isDrawableComponent(component)) {
+        component.castShadows = value;
+      }
     }
   }
 
