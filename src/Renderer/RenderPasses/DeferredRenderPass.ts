@@ -1,6 +1,21 @@
 import RenderPass from './RenderPass';
+import Mesh from '../Drawables/Mesh';
 
 class DeferredRenderPass extends RenderPass {
+  getShadowCasters(): Map<Mesh, number> {
+    const casters = new Map<Mesh, number>();
+    for (const { materials } of this.pipelines) {
+      for (const drawables of materials.values()) {
+        for (const drawable of drawables) {
+          if (drawable instanceof Mesh && drawable.numInstances > 0) {
+            casters.set(drawable, drawable.numInstances);
+          }
+        }
+      }
+    }
+    return casters;
+  }
+
   getDescriptor(
     albedoView: GPUTextureView,
     positionView: GPUTextureView,

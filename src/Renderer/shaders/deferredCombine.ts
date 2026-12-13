@@ -1,5 +1,6 @@
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
+import { shadowCascadeCount } from '../DirectionalShadowCascades';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
 export const deferredCombine = /*wgsl*/`
@@ -14,6 +15,49 @@ ${blinnPhongFunction}
 @group(1) @binding(2) var positionTexture: texture_2d<f32>;
 @group(1) @binding(3) var normalTexture: texture_2d<f32>;
 @group(1) @binding(4) var decalTexture: texture_2d<f32>;
+
+struct DirectionalShadows {
+  matrices: array<mat4x4f, ${shadowCascadeCount}>,
+  ends: vec4f,
+  blendStarts: vec4f,
+}
+
+@group(1) @binding(5) var<uniform> shadows: DirectionalShadows;
+@group(1) @binding(6) var shadowDepth: texture_depth_2d_array;
+@group(1) @binding(7) var shadowSampler: sampler_comparison;
+
+fn sampleCascade(worldPosition: vec4f, cascade: u32) -> f32 {
+  let projected = shadows.matrices[cascade] * worldPosition;
+  let uv = projected.xy * vec2f(0.5, -0.5) + vec2f(0.5);
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0)) || projected.z < 0.0 || projected.z > 1.0) {
+    return 1.0;
+  }
+  return textureSampleCompareLevel(shadowDepth, shadowSampler, uv, cascade, projected.z - 0.0002);
+}
+
+fn directionalVisibility(position: vec3f) -> f32 {
+  let depth = -position.z;
+  if (depth <= 0.0 || depth > shadows.ends[${shadowCascadeCount - 1}]) {
+    return 1.0;
+  }
+  let worldPosition = inverseViewMatrix * vec4f(position, 1.0);
+  for (var cascade = 0u; cascade < ${shadowCascadeCount}u; cascade++) {
+    let end = shadows.ends[cascade];
+    if (depth <= end) {
+      let visibility = sampleCascade(worldPosition, cascade);
+      let blendStart = shadows.blendStarts[cascade];
+      if (depth < blendStart) {
+        return visibility;
+      }
+      var nextVisibility = 1.0;
+      if (cascade + 1u < ${shadowCascadeCount}u) {
+        nextVisibility = sampleCascade(worldPosition, cascade + 1u);
+      }
+      return mix(visibility, nextVisibility, smoothstep(blendStart, end, depth));
+    }
+  }
+  return 1.0;
+}
 
 fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
 {
@@ -32,7 +76,11 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
     var lightColor = light.color.rgb;
     var lightDirection = normalize(light.direction.xyz);
   
-    var result = blinnPhong(viewDir, normal, lightDirection, lightColor, 1.0);
+    var visibility = 1.0;
+    if (i == 0u) {
+      visibility = directionalVisibility(position);
+    }
+    var result = blinnPhong(viewDir, normal, lightDirection, lightColor, visibility);
 
     lighting.diffuse += result.diffuse;
     lighting.specular += result.specular;

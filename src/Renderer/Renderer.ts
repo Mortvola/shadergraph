@@ -9,6 +9,7 @@ import Camera from './Camera';
 import { degToRad } from './Math';
 import RenderNode from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
+import DirectionalShadowPass, { getDisabledShadowBindings } from './RenderPasses/DirectionalShadowPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface } from './Types';
@@ -106,6 +107,10 @@ class Renderer implements RendererInterface {
 
   combinePass: CombinePass | null = null;
 
+  private readonly directionalShadows?: DirectionalShadowPass;
+
+  directionalShadowDistance = 60;
+
   unlitRenderPass: ForwardRenderPass | null = new ForwardRenderPass('Unlit Render Pass');
 
   transparentPass: ForwardRenderPass | null = new ForwardRenderPass('Transparent Render Pass');
@@ -138,6 +143,7 @@ class Renderer implements RendererInterface {
     this.aspectRatio[0] = 1.0;
 
     if (floor) {
+      this.directionalShadows = new DirectionalShadowPass();
       this.scene.addNode(floor);
     }
 
@@ -409,6 +415,7 @@ class Renderer implements RendererInterface {
 
       this.combinePass = new CombinePass(
         this.albedoTextureView, this.positionTextureView, this.scratchTextureView, this.decalView,
+        this.directionalShadows?.bindings ?? getDisabledShadowBindings(),
       );
 
       this.screenTextureView = createTexture(context).createView();
@@ -444,7 +451,8 @@ class Renderer implements RendererInterface {
       : this.camera.orthographicTransform;
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[0], 0, projection as Float32Array);
 
-    const inverseViewtransform = mat4.inverse(this.camera.viewTransform);
+    const cameraToWorld = this.camera.viewTransform;
+    const inverseViewtransform = mat4.inverse(cameraToWorld);
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[1], 0, inverseViewtransform as Float32Array);
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[2], 0, this.camera.viewTransform as Float32Array);
 
@@ -456,6 +464,7 @@ class Renderer implements RendererInterface {
 
     const lights = this.scene.getLights();
     const directionalLights = lights.filter((light) => light.props.lightType === 'directional').slice(0, maxDirectionalLights);
+    const shadowDirection = directionalLights[0]?.directionToLight;
     const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
 
     lightsStructure.set({
@@ -503,7 +512,7 @@ class Renderer implements RendererInterface {
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
-      this.submitRenderPasses();
+      this.submitRenderPasses(projection, cameraToWorld, shadowDirection);
 
       if (this.frameListeners.size) {
         const viewProjection = mat4.multiply(projection, inverseViewtransform);
@@ -516,12 +525,14 @@ class Renderer implements RendererInterface {
 
   // Note: do not place any awaits in the method as it can cause microtasks to execute
   // which can impact the rendering process.
-  submitRenderPasses() {
+  private submitRenderPasses(projection: Mat4, cameraToWorld: Mat4, shadowDirection?: Vec4) {
     if (this.context && this.frameBindGroup) {
       const commandEncoder = gpu.device.createCommandEncoder();
 
       const canvasView = this.context.getCurrentTexture().createView()
 
+      const shadows = shadowDirection && this.directionalShadows;
+      const shadowCasters = shadows ? this.deferredRenderPass!.getShadowCasters() : undefined;
       this.deferredRenderPass!.render(
         this.albedoTextureView!,
         this.positionTextureView!,
@@ -535,6 +546,12 @@ class Renderer implements RendererInterface {
         this.decalPass!.render(canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup)
       }
       else {
+        if (shadows && shadowCasters && shadowDirection) {
+          shadows.render(
+            commandEncoder, shadowCasters, projection, cameraToWorld, shadowDirection,
+            this.camera.near, Math.min(this.camera.far, this.directionalShadowDistance),
+          );
+        }
         this.decalPass!.render(this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup)
 
         this.combinePass!.render(
