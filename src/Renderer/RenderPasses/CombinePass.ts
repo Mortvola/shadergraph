@@ -39,7 +39,7 @@ class CombinePass {
         { // Position Texture
           binding: 2,
           visibility: GPUShaderStage.FRAGMENT,
-          texture: {},
+          texture: { sampleType: 'unfilterable-float' },
         },
         { // Normal Texture
           binding: 3,

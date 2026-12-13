@@ -7,7 +7,7 @@ import LinePipeline from './LinePipeline';
 import Pipeline from './Pipeline';
 // import ReticlePipeline from "./ReticlePipeline";
 import TrajectoryPipeline from './TrajectoryPipeline';
-import { bloom, outputFormat } from '../RenderSettings';
+import { bloom, outputFormat, positionFormat } from '../RenderSettings';
 import DecalPipeline from './DecalPipeline';
 import type ShaderGraph from '../ShaderBuilder/ShaderGraph';
 import { DrawableType } from '../Drawables/DrawableInterface';
@@ -277,7 +277,7 @@ class PipelineManager implements PipelineManagerInterface {
       if (shaderModule.settings.lit) {
         targets.push(
           {
-            format: outputFormat,
+            format: positionFormat,
           },
           {
             format: outputFormat,

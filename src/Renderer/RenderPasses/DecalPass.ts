@@ -12,29 +12,18 @@ class DecalPass extends RenderPass {
     const bindGroupLayout = gpu.device.createBindGroupLayout({
       label: 'Decal Pass',
       entries: [
-        { // Sampler
-          binding: 0,
-          visibility: GPUShaderStage.FRAGMENT,
-          sampler: {},
-        },
         { // Position Texture
           binding: 1,
           visibility: GPUShaderStage.FRAGMENT,
-          texture: {},
+          texture: { sampleType: 'unfilterable-float' },
         },
       ],
     });
-
-    const sampler = gpu.device.createSampler();
 
     this.decalBindGroup = gpu.device.createBindGroup({
       label: 'Decal Pass',
       layout: bindGroupLayout,
       entries: [
-        {
-          binding: 0,
-          resource: sampler,
-        },
         {
           binding: 1,
           resource: positionView,

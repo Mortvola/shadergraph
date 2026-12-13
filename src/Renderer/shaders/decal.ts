@@ -32,16 +32,12 @@ fn vs(
 @group(2) @binding(0) var textureSampler: sampler;
 @group(2) @binding(1) var texture: texture_2d<f32>;
 
-@group(3) @binding(0) var positionSampler: sampler;
 @group(3) @binding(1) var positionTexture: texture_2d<f32>;
 
 @fragment
 fn fs(vertexOut: VertexOut) -> @location(0) vec4f
 {
-  // vertexOut.position.xy is the position on the screen
-  // Determine the position in the position texture and retrieve it.
-  var texturePos = vertexOut.position.xy / vec2f(textureDimensions(positionTexture));
-  var position = textureSample(positionTexture, positionSampler, texturePos);
+  var position = textureLoad(positionTexture, vec2i(vertexOut.position.xy), 0);
 
   var id = position.w;
   position.w = 1.0;

@@ -21,7 +21,7 @@ import { bindGroups } from './BindGroups';
 import { CustomShaderPipelineError, pipelineManager } from './Pipelines/PipelineManager';
 import ForwardRenderPass from './RenderPasses/ForwardRenderPass';
 import BloomPass, { createTexture } from './RenderPasses/BloomPass';
-import { outputFormat } from './RenderSettings';
+import { outputFormat, positionFormat } from './RenderSettings';
 import RenderPass2D from './RenderPasses/RenderPass2D';
 import SceneGraph2D from './SceneGraph2d';
 import TransparentRenderPass2D from './RenderPasses/TransparentRenderPass2D';
@@ -417,7 +417,7 @@ class Renderer implements RendererInterface {
       this.depthTextureView = depthTexture.createView();
 
       this.albedoTextureView = createTexture(context).createView()
-      this.positionTextureView = createTexture(context).createView();
+      this.positionTextureView = createTexture(context, positionFormat).createView();
       this.scratchTextureView = createTexture(context).createView();
       this.decalView = createTexture(context).createView()
 

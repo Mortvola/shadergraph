@@ -3,9 +3,9 @@ import { outputFormat } from '../RenderSettings';
 import { bloomShader } from '../shaders/bloom';
 import BlurPass from './BlurPass';
 
-export const createTexture = (context: GPUCanvasContext) => {
+export const createTexture = (context: GPUCanvasContext, format: GPUTextureFormat = outputFormat) => {
   return gpu.device.createTexture({
-    format: outputFormat,
+    format,
     size: { width: context.canvas.width, height: context.canvas.height },
     usage: GPUTextureUsage.TEXTURE_BINDING |
           GPUTextureUsage.COPY_DST |

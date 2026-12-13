@@ -219,7 +219,7 @@ override showShadowCascades: bool = false;
 fn fs(vertexOut: VertexOut) -> @location(0) vec4f
 {
   var albedo = textureSample(albedoTexture, textureSampler, vertexOut.texcoord).rgb;
-  var position = textureSample(positionTexture, textureSampler, vertexOut.texcoord);
+  var position = textureLoad(positionTexture, vec2i(vertexOut.position.xy), 0);
   let normalSample = textureSample(normalTexture, textureSampler, vertexOut.texcoord).xyz;
   var decal = textureSample(decalTexture, textureSampler, vertexOut.texcoord);
 
