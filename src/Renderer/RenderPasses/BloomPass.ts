@@ -121,7 +121,7 @@ class BloomPass {
     return gpu.device.createRenderPipeline(pipelineDescriptor);
   }
 
-  render(view: GPUTextureView, commandEncoder: GPUCommandEncoder) {
+  render(view: GPUTextureView, commandEncoder: GPUCommandEncoder, timestampWrites?: GPURenderPassTimestampWrites) {
     this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
     this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
     this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
@@ -129,6 +129,7 @@ class BloomPass {
     this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
 
     const passEncoder = commandEncoder.beginRenderPass({
+      timestampWrites,
       label: 'bloom render pass',
       colorAttachments: [
         {

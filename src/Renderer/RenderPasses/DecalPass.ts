@@ -37,9 +37,11 @@ class DecalPass extends RenderPass {
     depthView: GPUTextureView,
     commandEncoder: GPUCommandEncoder,
     frameBindGroup: GPUBindGroup,
+    timestampWrites?: GPURenderPassTimestampWrites,
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'Decal Pass',
+      timestampWrites,
       colorAttachments: [
         {
           view: destination,

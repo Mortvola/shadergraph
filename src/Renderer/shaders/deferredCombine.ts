@@ -1,7 +1,7 @@
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
 import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from '../DirectionalShadowCascades';
-import { pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
+import { pointShadowMapBindings, pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
 export const deferredCombine = /*wgsl*/`
@@ -26,8 +26,9 @@ struct DirectionalShadows {
 @group(1) @binding(5) var<uniform> shadows: DirectionalShadows;
 @group(1) @binding(6) var shadowDepth: texture_depth_2d_array;
 @group(1) @binding(7) var shadowSampler: sampler_comparison;
-@group(1) @binding(8) var pointShadowDepth0: texture_depth_cube;
-@group(1) @binding(9) var pointShadowDepth1: texture_depth_cube;
+${pointShadowMapBindings.map((binding, slot) =>
+  `@group(1) @binding(${binding}) var pointShadowDepth${slot}: texture_depth_cube;`).join('\n')}
+@group(1) @binding(12) var<uniform> bypassPointShadowSampling: u32;
 
 fn samplePointShadow(offset: vec3f, slot: i32, far: f32) -> f32 {
   let near = ${pointShadowNear}f;
@@ -39,16 +40,20 @@ fn samplePointShadow(offset: vec3f, slot: i32, far: f32) -> f32 {
 
   let projected = far / (far - near) * (1.0 - near / faceDepth);
   let reference = projected - 0.000002;
-  if (slot == 0) {
-    return textureSampleCompareLevel(pointShadowDepth0, shadowSampler, offset, reference);
+  switch slot {
+${pointShadowMapBindings.map((_, slot) => `    case ${slot}: {
+      return textureSampleCompareLevel(pointShadowDepth${slot}, shadowSampler, offset, reference);
+    }`).join('\n')}
+    default: { return 1.0; }
   }
-  return textureSampleCompareLevel(pointShadowDepth1, shadowSampler, offset, reference);
 }
 
 fn samplePointShadowOnPlane(ray: vec3f, normal: vec3f, planeDistance: f32, slot: i32, far: f32) -> f32 {
   let offset = ray * (planeDistance / dot(normal, ray));
   return samplePointShadow(offset, slot, far);
 }
+
+override filterPointShadows: bool = true;
 
 fn pointVisibility(viewOffset: vec3f, viewNormal: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
   if (distanceToLight <= ${pointShadowNear}f || distanceToLight >= far) {
@@ -66,19 +71,24 @@ fn pointVisibility(viewOffset: vec3f, viewNormal: vec3f, distanceToLight: f32, s
   // The offset is strongest at grazing angles, where depth varies across a texel.
   let receiverBias = texelSize * (1.0 - clamp(facing, 0.0, 1.0));
   let offset = receiver + normal * receiverBias;
+  let center = samplePointShadow(offset, slot, far);
+  let fade = smoothstep(far * 0.9, far, distanceToLight);
+  if (!filterPointShadows) {
+    return mix(center, 1.0, fade);
+  }
+
   let direction = normalize(offset);
   let incidence = abs(dot(normal, direction));
   // Shrink the kernel near grazing angles, where a small ray offset can move
   // its intersection far along the receiver plane.
   let radius = (2.0 / f32(${pointShadowResolution})) * smoothstep(0.02, 0.1, incidence);
-  let up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.99);
-  let tangent = normalize(cross(up, direction));
-  let bitangent = cross(direction, tangent);
-  let center = samplePointShadow(offset, slot, far);
-  let fade = smoothstep(far * 0.9, far, distanceToLight);
   if (radius == 0.0) {
     return mix(center, 1.0, fade);
   }
+
+  let up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.99);
+  let tangent = normalize(cross(up, direction));
+  let bitangent = cross(direction, tangent);
 
   // Compare each cubemap tap at the depth where its ray reaches the receiver
   // plane. A shared radial distance can put neighboring taps below the surface.
@@ -179,14 +189,19 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
   for (var i: u32 = 0; i < lights.numPointLights; i++) {
     let pointLight = lights.pointLights[i];
     let offset = position - pointLight.position.xyz;
-    let lightColor = pointLight.color.rgb;
     let lightDirection = normalize(-offset);
+    // Blinn-Phong contributes zero diffuse and specular at or behind the horizon.
+    if (dot(normal, lightDirection) <= 0.0) {
+      continue;
+    }
+
+    let lightColor = pointLight.color.rgb;
     let distance = length(offset);
     var attenuation = 1.0 
       / (pointLight.attConstant + pointLight.attLinear * distance + pointLight.attQuadratic * distance * distance);
 
     var shadow = 1.0;
-    if (pointLight.shadowSlot >= 0) {
+    if (bypassPointShadowSampling == 0u && pointLight.shadowSlot >= 0) {
       shadow = pointVisibility(offset, normal, distance, pointLight.shadowSlot, pointLight.shadowDistance);
     }
     let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);

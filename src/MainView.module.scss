@@ -91,3 +91,33 @@
     border-radius: 2px;
   }
 }
+
+.gpuTiming {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  max-width: calc(100% - 1rem);
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  background-color: #202020;
+  color: white;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+
+  dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem 0.75rem;
+    margin: 0;
+  }
+
+  dt {
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+  }
+}

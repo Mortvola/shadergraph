@@ -56,8 +56,11 @@ class ForwardRenderPass extends RenderPass {
     depthView: GPUTextureView | null,
     commandEncoder: GPUCommandEncoder,
     frameBindGroup: GPUBindGroup,
+    timestampWrites?: GPURenderPassTimestampWrites,
   ) {
-    const passEncoder = commandEncoder.beginRenderPass(this.getDescriptor(view, bloom, loadBloom, depthView!));
+    const descriptor = this.getDescriptor(view, bloom, loadBloom, depthView!);
+    descriptor.timestampWrites = timestampWrites;
+    const passEncoder = commandEncoder.beginRenderPass(descriptor);
 
     passEncoder.setBindGroup(0, frameBindGroup);
 

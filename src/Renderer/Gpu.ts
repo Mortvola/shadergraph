@@ -27,7 +27,9 @@ class Gpu {
 
       if (adapter) {
         if (!this.devicePromise) {
-          this.devicePromise = adapter.requestDevice();
+          this.devicePromise = adapter.requestDevice({
+            requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [],
+          });
         }
 
         this.d = await this.devicePromise

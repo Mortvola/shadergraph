@@ -79,15 +79,11 @@ class DeferredRenderPass extends RenderPass {
     depthView: GPUTextureView | null,
     commandEncoder: GPUCommandEncoder,
     frameBindGroup: GPUBindGroup,
+    timestampWrites?: GPURenderPassTimestampWrites,
   ) {
-    const passEncoder = commandEncoder.beginRenderPass(
-      this.getDescriptor(
-        albedoView,
-        positionView,
-        normalView,
-        depthView!,
-      ),
-    );
+    const descriptor = this.getDescriptor(albedoView, positionView, normalView, depthView!);
+    descriptor.timestampWrites = timestampWrites;
+    const passEncoder = commandEncoder.beginRenderPass(descriptor);
 
     passEncoder.setBindGroup(0, frameBindGroup);
 

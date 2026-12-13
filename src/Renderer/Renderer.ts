@@ -10,13 +10,15 @@ import { degToRad } from './Math';
 import RenderNode from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import DirectionalShadowPass, { getDisabledShadowBindings } from './RenderPasses/DirectionalShadowPass';
-import PointShadowPass, { getDisabledPointShadowView } from './RenderPasses/PointShadowPass';
+import PointShadowPass from './RenderPasses/PointShadowPass';
+import { pointShadowMapBindings, type PointShadowSlotCount } from './PointShadowSettings';
 import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface, LightPropsInterface } from './Types';
 import { lights, maxDirectionalLights, maxPointLights } from './shaders/lights';
 import { gpu } from './Gpu';
+import GpuTiming, { type GpuTimingSample } from './GpuTiming';
 import { bindGroups } from './BindGroups';
 import { CustomShaderPipelineError, pipelineManager } from './Pipelines/PipelineManager';
 import ForwardRenderPass from './RenderPasses/ForwardRenderPass';
@@ -70,6 +72,24 @@ class Renderer implements RendererInterface {
 
   onFpsChange?: (fps: number) => void;
 
+  private gpuTiming?: GpuTiming;
+
+  get supportsGpuTiming() {
+    return gpu.device.features.has('timestamp-query');
+  }
+
+  startGpuTiming(onSample: (sample: GpuTimingSample | null) => void) {
+    if (!this.supportsGpuTiming) return;
+
+    this.gpuTiming?.dispose();
+    const timing = new GpuTiming(gpu.device, pointShadowMapBindings.length, onSample);
+    this.gpuTiming = timing;
+    return () => {
+      timing.dispose();
+      if (this.gpuTiming === timing) this.gpuTiming = undefined;
+    };
+  }
+
   private readonly frameListeners = new Set<(viewProjection: Mat4) => void>();
 
   addFrameListener(listener: (viewProjection: Mat4) => void): () => void {
@@ -110,7 +130,10 @@ class Renderer implements RendererInterface {
   combinePass: CombinePass | null = null;
 
   private readonly directionalShadows?: DirectionalShadowPass;
-  private readonly pointShadows?: readonly [PointShadowPass, PointShadowPass];
+  private readonly pointShadowDepthPass?: ShadowDepthPass;
+  private readonly pointShadows: PointShadowPass[] = [];
+
+  pointShadowSlotCount: PointShadowSlotCount = 2;
 
   @observable.ref
   private accessor pointShadowOwners: readonly (Light | undefined)[] = [];
@@ -145,6 +168,10 @@ class Renderer implements RendererInterface {
 
   showShadowCascades = false;
 
+  pointShadowSamples: 1 | 5 = 5;
+
+  bypassPointShadowSampling = false;
+
   constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
@@ -155,7 +182,8 @@ class Renderer implements RendererInterface {
     if (floor) {
       const depthPass = new ShadowDepthPass();
       this.directionalShadows = new DirectionalShadowPass(depthPass);
-      this.pointShadows = [new PointShadowPass(depthPass), new PointShadowPass(depthPass)];
+      this.pointShadowDepthPass = depthPass;
+      this.updatePointShadowPool();
       this.scene.addNode(floor);
     }
 
@@ -227,6 +255,8 @@ class Renderer implements RendererInterface {
     if (this.context?.canvas === canvas) {
       this.context.unconfigure();
       this.context = null;
+      this.outlinePass?.destroy();
+      this.outlinePass = null;
     }
   }
 
@@ -428,17 +458,15 @@ class Renderer implements RendererInterface {
       this.combinePass = new CombinePass(
         this.albedoTextureView, this.positionTextureView, this.scratchTextureView, this.decalView,
         this.directionalShadows?.bindings ?? getDisabledShadowBindings(),
-        [
-          this.pointShadows?.[0].view ?? getDisabledPointShadowView(),
-          this.pointShadows?.[1].view ?? getDisabledPointShadowView(),
-        ],
+        this.pointShadows.map((pass) => pass.view),
       );
 
       this.screenTextureView = createTexture(context).createView();
 
       this.bloomPass = new BloomPass(context, this.screenTextureView, this.scratchTextureView);
 
-      this.outlinePass = new OutlinePass(this.scratchTextureView)
+      this.outlinePass?.destroy();
+      this.outlinePass = null;
 
       this.aspectRatio[0] = context.canvas.width / context.canvas.height;
 
@@ -486,8 +514,10 @@ class Renderer implements RendererInterface {
     const shadowDirection = directionalLights[shadowDirectionalIndex]?.directionToLight;
     const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
 
+    this.updatePointShadowPool();
     this.assignPointShadowSlots(pointLights);
     const pointShadowLights = this.pointShadowOwners.map((light) => light && ({
+      name: light.renderNode?.name,
       position: light.worldPosition,
       distance: Math.fround(light.props.pointShadowDistance),
     }));
@@ -557,12 +587,14 @@ class Renderer implements RendererInterface {
     projection: Mat4,
     cameraToWorld: Mat4,
     shadowDirection: Vec4 | undefined,
-    pointShadowLights: readonly ({ position: Vec4; distance: number } | undefined)[],
+    pointShadowLights: readonly ({ name: string | undefined; position: Vec4; distance: number } | undefined)[],
   ) {
     if (this.context && this.frameBindGroup) {
       const commandEncoder = gpu.device.createCommandEncoder();
-
-      const canvasView = this.context.getCurrentTexture().createView()
+      const canvasTexture = this.context.getCurrentTexture();
+      const canvasView = canvasTexture.createView();
+      const timing = this.gpuTiming;
+      const timedFrame = timing?.beginFrame(canvasTexture.width, canvasTexture.height);
 
       const shadows = shadowDirection && this.directionalShadows;
       const shadowCasters = shadows || pointShadowLights.some(Boolean) ? this.deferredRenderPass!.getShadowCasters() : undefined;
@@ -573,10 +605,13 @@ class Renderer implements RendererInterface {
         this.depthTextureView!,
         commandEncoder,
         this.frameBindGroup.bindGroup,
+        timedFrame?.frameStart,
       );
 
       if (this.debugView) {
-        this.decalPass!.render(canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup)
+        this.decalPass!.render(
+          canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.frameEnd,
+        );
       }
       else {
         if (shadows && shadowCasters && shadowDirection) {
@@ -593,7 +628,10 @@ class Renderer implements RendererInterface {
         if (shadowCasters) {
           pointShadowLights.forEach((light, slot) => {
             if (light) {
-              this.pointShadows?.[slot].render(commandEncoder, shadowCasters, light.position, light.distance);
+              this.pointShadows[slot].render(
+                commandEncoder, shadowCasters, light.position, light.distance,
+                timedFrame?.recordPointShadow(light.name || `Point light ${slot + 1}`),
+              );
             }
           });
         }
@@ -605,6 +643,9 @@ class Renderer implements RendererInterface {
           this.frameBindGroup.bindGroup,
           this.previewCheckerboard,
           this.showShadowCascades,
+          this.pointShadowSamples,
+          this.bypassPointShadowSampling,
+          timedFrame?.recordLighting(),
         )
 
         const bloomView = this.bloomPass?.bloomTextureView
@@ -618,6 +659,12 @@ class Renderer implements RendererInterface {
           this.frameBindGroup.bindGroup,
         )
 
+        const outlineComponent = this.outlineNode?.active && this.outlineNode.sceneGraph === this.scene
+          ? [...this.outlineNode.components].find((component): component is typeof component & DrawableComponentInterface =>
+            isDrawableComponent(component) && component.drawable.type === DrawableType.Mesh)
+          : undefined;
+        const frameEnd = timedFrame?.frameEnd;
+
         this.transparentPass!.render(
           this.screenTextureView!,
           bloomView!,
@@ -625,19 +672,13 @@ class Renderer implements RendererInterface {
           this.depthTextureView!,
           commandEncoder,
           this.frameBindGroup.bindGroup,
-        )
+          this.bloomPass || outlineComponent ? undefined : frameEnd,
+        );
 
-        if (this.bloomPass) {
-          this.bloomPass.render(canvasView, commandEncoder);
-        }
-
-        if (this.outlinePass && this.outlineNode?.active && this.outlineNode.sceneGraph === this.scene) {
-          for (const component of this.outlineNode.components) {
-            if (isDrawableComponent(component) && component.drawable.type === DrawableType.Mesh) {
-              this.outlinePass.render(canvasView, this.frameBindGroup.bindGroup, component, commandEncoder);
-              break;
-            }
-          }
+        this.bloomPass?.render(canvasView, commandEncoder, outlineComponent ? undefined : frameEnd);
+        if (outlineComponent) {
+          this.outlinePass ??= new OutlinePass(createTexture(this.context));
+          this.outlinePass.render(canvasView, this.frameBindGroup.bindGroup, outlineComponent, commandEncoder, frameEnd);
         }
       }
 
@@ -648,15 +689,28 @@ class Renderer implements RendererInterface {
       //  canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, this.scene2d,
       //);
 
+      if (timedFrame && timing) timing.resolve(commandEncoder, timedFrame);
       gpu.device.queue.submit([commandEncoder.finish()]);
+      timing?.recordSubmission();
+      if (timedFrame && timing) void timing.read(timedFrame);
     }
+  }
+
+  private updatePointShadowPool() {
+    const depthPass = this.pointShadowDepthPass;
+    if (!depthPass || this.pointShadows.length === this.pointShadowSlotCount) return;
+
+    const removed = this.pointShadows.splice(this.pointShadowSlotCount);
+    while (this.pointShadows.length < this.pointShadowSlotCount) {
+      this.pointShadows.push(new PointShadowPass(depthPass));
+    }
+    this.combinePass?.setPointShadowViews(this.pointShadows.map((pass) => pass.view));
+    for (const pass of removed) pass.destroy();
   }
 
   private assignPointShadowSlots(pointLights: readonly Light[]) {
     const passes = this.pointShadows;
-    if (!passes) {
-      return;
-    }
+    if (passes.length === 0) return;
 
     const eligible = pointLights.filter((light) => light.props.pointCastShadows);
     const previous = this.pointShadowOwners;
@@ -673,7 +727,7 @@ class Renderer implements RendererInterface {
       }
     });
 
-    if (slots.some((owner, index) => owner !== previous[index])) {
+    if (slots.length !== previous.length || slots.some((owner, index) => owner !== previous[index])) {
       runInAction(() => { this.pointShadowOwners = slots; });
     }
   }

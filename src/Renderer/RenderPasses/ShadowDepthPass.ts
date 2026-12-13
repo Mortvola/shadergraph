@@ -61,9 +61,11 @@ export default class ShadowDepthPass {
     { view, bindGroup }: ReturnType<ShadowDepthPass['createLayer']>,
     casters: ReadonlyMap<Mesh, readonly ShadowInstanceRange[]>,
     label: string,
+    timestampWrites?: GPURenderPassTimestampWrites,
   ) {
     const pass = encoder.beginRenderPass({
       label,
+      timestampWrites,
       colorAttachments: [],
       depthStencilAttachment: { view, depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'store' },
     });

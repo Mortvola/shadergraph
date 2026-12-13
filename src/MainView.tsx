@@ -1,6 +1,8 @@
 import React from 'react';
 import styles from './MainView.module.scss';
 import Canvas3d from './Canvas3d';
+import type { GpuTimingSample } from './Renderer/GpuTiming';
+import type { PointShadowSlotCount } from './Renderer/PointShadowSettings';
 import LightBillboards from './Scene/LightBillboards';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import useViewportDrag from './Scene/useViewportDrag';
@@ -24,6 +26,26 @@ const MainView: React.FC = observer(() => {
   const { mainView, scene, project, graph } = store;
 
   const [showDialog, setShowDialog] = React.useState(false);
+  const [showGpuTiming, setShowGpuTiming] = React.useState(false);
+  const [showSelectionOutline, setShowSelectionOutline] = React.useState(true);
+  const [pointShadowSamples, setPointShadowSamples] = React.useState<1 | 5>(5);
+  const [pointShadowSlots, setPointShadowSlots] = React.useState<PointShadowSlotCount>(2);
+  React.useLayoutEffect(() => {
+    mainView.pointShadowSlotCount = pointShadowSlots;
+  }, [mainView, pointShadowSlots]);
+  const [bypassPointShadowSampling, setBypassPointShadowSampling] = React.useState(false);
+  React.useLayoutEffect(() => {
+    mainView.pointShadowSamples = pointShadowSamples;
+    mainView.bypassPointShadowSampling = bypassPointShadowSampling;
+  }, [mainView, pointShadowSamples, bypassPointShadowSampling]);
+  const [gpuTiming, setGpuTiming] = React.useState<GpuTimingSample | null>();
+  const gpuTimingVisible = showGpuTiming && !graph;
+  React.useEffect(() => {
+    if (gpuTimingVisible) {
+      setGpuTiming(undefined);
+      return mainView.startGpuTiming(setGpuTiming);
+    }
+  }, [mainView, gpuTimingVisible]);
   const [showShadowCascades, setShowShadowCascades] = React.useState(false);
   const [fitShadowCascades, setFitShadowCascades] = React.useState(true);
   React.useLayoutEffect(() => {
@@ -48,9 +70,9 @@ const MainView: React.FC = observer(() => {
 
   const selectedRenderNode = scene?.selectedNode?.renderNode;
   React.useLayoutEffect(() => {
-    mainView.setOutlineMesh(graph ? null : selectedRenderNode ?? null);
+    mainView.setOutlineMesh(!graph && showSelectionOutline ? selectedRenderNode ?? null : null);
     return () => { mainView.setOutlineMesh(null); };
-  }, [mainView, graph, selectedRenderNode]);
+  }, [mainView, graph, selectedRenderNode, showSelectionOutline]);
 
   React.useLayoutEffect(() => {
     viewProjection.current = undefined;
@@ -180,6 +202,61 @@ const MainView: React.FC = observer(() => {
               </NavDropdown>
               <NavDropdown title="View">
                 <div className="dropdown-item">
+                  <label title={mainView.supportsGpuTiming ? undefined : 'WebGPU timestamp queries are unavailable'}>
+                    <input
+                      type="checkbox"
+                      checked={showGpuTiming}
+                      disabled={!mainView.supportsGpuTiming}
+                      onChange={(event) => setShowGpuTiming(event.target.checked)}
+                    />{' '}
+                    GPU Timing
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={showSelectionOutline}
+                      onChange={(event) => setShowSelectionOutline(event.currentTarget.checked)}
+                    />{' '}
+                    Selection Outline
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
+                    Point Shadow Slots{' '}
+                    <select
+                      value={pointShadowSlots}
+                      onChange={(event) => setPointShadowSlots(event.currentTarget.value === '4' ? 4 : 2)}
+                    >
+                      <option value={2}>2</option>
+                      <option value={4}>4</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
+                    Point Shadow Samples{' '}
+                    <select
+                      value={pointShadowSamples}
+                      onChange={(event) => setPointShadowSamples(event.currentTarget.value === '1' ? 1 : 5)}
+                    >
+                      <option value={1}>1</option>
+                      <option value={5}>5</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={bypassPointShadowSampling}
+                      onChange={(event) => setBypassPointShadowSampling(event.currentTarget.checked)}
+                    />{' '}
+                    Bypass Point Shadow Sampling
+                  </label>
+                </div>
+                <div className="dropdown-item">
                   <label>
                     <input
                       type="checkbox"
@@ -248,6 +325,44 @@ const MainView: React.FC = observer(() => {
             pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
           >
             {scene && <LightBillboards renderer={mainView} scene={scene} />}
+            {showGpuTiming && (
+              <aside className={styles.gpuTiming} aria-label="GPU timing">
+                {gpuTiming === undefined ? 'Waiting for GPU timing…' : gpuTiming === null ? 'GPU timing unavailable' : (
+                  <dl>
+                    <dt>Viewport</dt>
+                    <dd>{gpuTiming.viewportWidth} × {gpuTiming.viewportHeight} px</dd>
+                    <dt title="Viewport frames submitted per second">Viewport FPS</dt>
+                    <dd>{gpuTiming.cadence ? gpuTiming.cadence.fps.toFixed(1) : '—'}</dd>
+                    <dt title="Median and 95th-percentile intervals between viewport submissions">
+                      Frame interval (median / p95)
+                    </dt>
+                    <dd>{gpuTiming.cadence
+                      ? `${gpuTiming.cadence.medianIntervalMs.toFixed(1)} / ${gpuTiming.cadence.p95IntervalMs.toFixed(1)} ms`
+                      : '—'}</dd>
+                    <dt>GPU frame</dt>
+                    <dd>{gpuTiming.frameMs.toFixed(2)} ms</dd>
+                    {gpuTiming.lightingMs !== undefined && (
+                      <>
+                        <dt>Deferred lighting</dt>
+                        <dd>{gpuTiming.lightingMs.toFixed(2)} ms</dd>
+                      </>
+                    )}
+                    {gpuTiming.pointShadows.length === 0 && (
+                      <>
+                        <dt>Point shadows</dt>
+                        <dd>None</dd>
+                      </>
+                    )}
+                    {gpuTiming.pointShadows.map(({ name, rebuildMs }, index) => (
+                      <React.Fragment key={index}>
+                        <dt>{name} shadow</dt>
+                        <dd>{rebuildMs === undefined ? 'Cached' : `${rebuildMs.toFixed(2)} ms rebuild`}</dd>
+                      </React.Fragment>
+                    ))}
+                  </dl>
+                )}
+              </aside>
+            )}
             {showShadowCascades && (
               <ul className={styles.cascadeLegend} aria-label="Shadow cascade colors">
                 {[...shadowCascadeColors, outsideShadowRangeColor].map((color, index) => (

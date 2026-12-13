@@ -53,6 +53,12 @@ export default class PointShadowPass {
     this.layers = faces.map((_, index) => depthPass.createLayer(this.texture, index));
   }
 
+  destroy() {
+    this.texture.destroy();
+    for (const { matrixBuffer } of this.layers) matrixBuffer.destroy();
+    this.invalidate();
+  }
+
   invalidate() {
     this.cachedPosition = undefined;
     this.cachedDistance = undefined;
@@ -113,20 +119,29 @@ export default class PointShadowPass {
     }
   }
 
-  render(encoder: GPUCommandEncoder, casters: Casters, lightPosition: Vec3, distance: number) {
+  render(
+    encoder: GPUCommandEncoder,
+    casters: Casters,
+    lightPosition: Vec3,
+    distance: number,
+    recordTiming?: () => { first: GPURenderPassTimestampWrites; last: GPURenderPassTimestampWrites },
+  ) {
     if (this.matchesCache(casters, lightPosition, distance)) {
       return;
     }
     const projection = mat4.perspective(Math.PI / 2, 1, pointShadowNear, distance);
     // Cube face texture coordinates increase downwards, opposite to clip-space Y.
     projection[5] *= -1;
+    const timing = recordTiming?.();
     const viewProjection = new Float32Array(16);
     this.layers.forEach((layer, index) => {
       const { direction, up } = faces[index];
       const view = mat4.lookAt(lightPosition, vec3.add(lightPosition, direction), up);
       mat4.multiply(projection, view, viewProjection);
       gpu.device.queue.writeBuffer(layer.matrixBuffer, 0, viewProjection);
-      this.depthPass.renderLayer(encoder, layer, casters, `Point light shadow face ${index + 1}`);
+      const timestampWrites = index === 0 ? timing?.first
+        : index === this.layers.length - 1 ? timing?.last : undefined;
+      this.depthPass.renderLayer(encoder, layer, casters, `Point light shadow face ${index + 1}`, timestampWrites);
     });
     this.rememberCasters(casters, lightPosition, distance);
   }

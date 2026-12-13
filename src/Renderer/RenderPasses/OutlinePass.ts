@@ -15,10 +15,11 @@ class OutlinePass {
 
   applyOutlineBindGroup: GPUBindGroup
 
-  scratchTextureView: GPUTextureView
+  private readonly maskView: GPUTextureView;
 
-  constructor(scratchTextureView: GPUTextureView) {
-    this.scratchTextureView = scratchTextureView
+  constructor(private readonly mask: GPUTexture) {
+    mask.label = 'Selection outline mask';
+    this.maskView = mask.createView();
 
     const outlineModule = gpu.device.createShaderModule({
       label: 'Outline Pass',
@@ -55,7 +56,7 @@ class OutlinePass {
         },
         {
           binding: 1,
-          resource: this.scratchTextureView,
+          resource: this.maskView,
         },
       ],
     });
@@ -66,6 +67,10 @@ class OutlinePass {
     })
 
     this.applyOutlinePipeline = this.createApplyPipeline(outlineApplyModule, bindGroupLayout);
+  }
+
+  destroy() {
+    this.mask.destroy();
   }
 
   createOutlinePipeline(shaderModule: GPUShaderModule) {
@@ -161,12 +166,13 @@ class OutlinePass {
     frameBindGroup: GPUBindGroup,
     node: DrawableComponentInterface,
     commandEncoder: GPUCommandEncoder,
+    timestampWrites?: GPURenderPassTimestampWrites,
   ) {
     let passEncoder = commandEncoder.beginRenderPass({
       label: 'outline creation pass',
       colorAttachments: [
         {
-          view: this.scratchTextureView,
+          view: this.maskView,
           clearValue: { r: 0.0, g: 0.0, b: 0.0, a: 1.0 },
           loadOp: 'clear' as GPULoadOp,
           storeOp: 'store' as GPUStoreOp,
@@ -192,6 +198,7 @@ class OutlinePass {
     // Outline the image and apply to the destination.
     passEncoder = commandEncoder.beginRenderPass({
       label: 'outline apply pass',
+      timestampWrites,
       colorAttachments: [
         {
           view: destinationView,
