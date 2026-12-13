@@ -841,6 +841,21 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     for (const [key, value] of Object.entries({ lightType: 'spot', ...settings })) {
       assert.equal(reopenedLight[key], value);
     }
+
+    const coneGesture = {
+      componentType: 'Light', path: ['spotInnerAngle'], grouping: 'gesture',
+      defaultValue: SPOT_LIGHT_DEFAULTS.spotInnerAngle,
+      field: { get: () => light.spotInnerAngle, replace: (value) => { light.spotInnerAngle = value; } },
+    };
+    scene.setComponentProperty(node, coneGesture, 45);
+    await delay(300);
+    assert.equal((await saved()).spotInnerAngle, 42);
+    scene.setComponentProperty(node, coneGesture, 50);
+    scene.finishPropertyEdits();
+    await scene.pendingSaves;
+    assert.equal((await saved()).spotInnerAngle, 50);
+    await step('undo');
+    assertLive({ spotInnerAngle: 42, spotOuterAngle: 72, spotRange: 15 });
   } finally {
     await db.end();
   }
@@ -1909,6 +1924,30 @@ test('a dragged position saves as one edit after release and can be cancelled', 
     assert.deepEqual(live(), [2, 3, 4]);
     await scene.stepSceneHistory('undo');
     assert.deepEqual(await saved(), [0, 0, 0]);
+    assert.equal(scene.saveErrors.size, 0);
+
+    const initialRotation = Array.from(light.sceneObject.components.Transform.rotate.get());
+    const rotation = () => Array.from(light.sceneObject.components.Transform.rotate.get());
+    const readRotation = async () => (await db.query(
+      "select props from components where scene_object_id = $1 and type = 'Transform'", [light.sceneObject.id],
+    )).rows[0].props.rotate;
+    scene.setTransformRotation(light, [0.1, 0.2, 0.3]);
+    await delay(300);
+    assert.deepEqual(await readRotation(), initialRotation);
+    scene.setTransformRotation(light, [0.4, 0.5, 0.6]);
+    scene.finishTransformRotation(light);
+    await scene.pendingSaves;
+    assert.deepEqual(await readRotation(), [0.4, 0.5, 0.6]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(rotation(), initialRotation);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual(rotation(), [0.4, 0.5, 0.6]);
+    scene.setTransformRotation(light, [0.9, 1, 1.1]);
+    scene.finishTransformRotation(light, [0.4, 0.5, 0.6]);
+    await scene.pendingSaves;
+    assert.deepEqual(rotation(), [0.4, 0.5, 0.6]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(rotation(), initialRotation);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();

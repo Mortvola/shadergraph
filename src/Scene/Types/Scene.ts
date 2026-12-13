@@ -638,10 +638,22 @@ class Scene implements SceneInterface {
   }
 
   finishTransformPosition(node: SceneNode, restore?: [number, number, number]): void {
+    this.finishTransformVector(node, 'translate', restore);
+  }
+
+  setTransformRotation(node: SceneNode, rotation: [number, number, number]): void {
+    this.setTransformDraft(node, 'rotate', undefined, rotation);
+  }
+
+  finishTransformRotation(node: SceneNode, restore?: [number, number, number]): void {
+    this.finishTransformVector(node, 'rotate', restore);
+  }
+
+  private finishTransformVector(node: SceneNode, channel: TransformChannel, restore?: [number, number, number]) {
     const group = this.transformDraft?.group;
-    if (group?.node === node && group.axis === undefined) {
+    if (group?.node === node && group.channel === channel && group.axis === undefined) {
       if (restore) {
-        this.setTransformPosition(node, restore);
+        this.setTransformDraft(node, channel, undefined, restore);
       }
       this.transformGroup = undefined;
       this.flushTransformDraft();

@@ -101,6 +101,10 @@ export interface SceneInterface {
 
   finishTransformPosition(node: SceneNode, restore?: [number, number, number]): void;
 
+  setTransformRotation(node: SceneNode, rotation: [number, number, number]): void;
+
+  finishTransformRotation(node: SceneNode, restore?: [number, number, number]): void;
+
   finishPropertyEdits(): void;
 
   setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;
