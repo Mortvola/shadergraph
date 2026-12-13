@@ -27,6 +27,12 @@ const MainView: React.FC = observer(() => {
   const viewProjection = React.useRef<Mat4>();
   const meshDrag = useViewportDrag(scene, !graph);
 
+  const selectedRenderNode = scene?.selectedNode?.renderNode;
+  React.useLayoutEffect(() => {
+    mainView.setOutlineMesh(graph ? null : selectedRenderNode ?? null);
+    return () => { mainView.setOutlineMesh(null); };
+  }, [mainView, graph, selectedRenderNode]);
+
   React.useLayoutEffect(() => {
     viewProjection.current = undefined;
     if (scene && !graph) {

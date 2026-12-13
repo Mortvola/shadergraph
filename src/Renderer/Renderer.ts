@@ -7,7 +7,7 @@ import {
 } from 'webgpu-utils';
 import Camera from './Camera';
 import { degToRad } from './Math';
-import RenderNode, { isRenderNode } from './Drawables/SceneNodes/RenderNode';
+import RenderNode from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
@@ -24,6 +24,7 @@ import SceneGraph2D from './SceneGraph2d';
 import TransparentRenderPass2D from './RenderPasses/TransparentRenderPass2D';
 import OutlinePass from './RenderPasses/OutlinePass';
 import { isDrawableComponent } from './Drawables/SceneNodes/utils';
+import { DrawableType } from './Drawables/DrawableInterface';
 import Mesh from './Drawables/Mesh';
 import { plane } from './Drawables/Shapes/plane';
 import { circles } from './shaders/circles';
@@ -117,7 +118,7 @@ class Renderer implements RendererInterface {
 
   outlinePass: OutlinePass | null = null;
 
-  outlineMesh: DrawableComponentInterface | null = null;
+  private outlineNode: RenderNodeInterface | null = null;
 
   lights: Light[] = [];
 
@@ -572,8 +573,13 @@ class Renderer implements RendererInterface {
           this.bloomPass.render(canvasView, commandEncoder);
         }
 
-        if (this.outlinePass && this.outlineMesh) {
-          this.outlinePass.render(canvasView, this.frameBindGroup.bindGroup, this.outlineMesh, commandEncoder)
+        if (this.outlinePass && this.outlineNode?.sceneGraph === this.scene) {
+          for (const component of this.outlineNode.components) {
+            if (isDrawableComponent(component) && component.drawable.type === DrawableType.Mesh) {
+              this.outlinePass.render(canvasView, this.frameBindGroup.bindGroup, component, commandEncoder);
+              break;
+            }
+          }
         }
       }
 
@@ -588,27 +594,8 @@ class Renderer implements RendererInterface {
     }
   }
 
-  setOutlineMesh(sceneNode: RenderNodeInterface | null): boolean {
-    if (sceneNode === null) {
-      this.outlineMesh = null
-    }
-    else {
-      for (const node of sceneNode.nodes) {
-        if (isDrawableComponent(node)) {
-          this.outlineMesh = node
-          return true;
-        }
-        else if (isRenderNode(node)) {
-          const result = this.setOutlineMesh(node);
-
-          if (result) {
-            return true;
-          }
-        }
-      }
-    }
-
-    return false;
+  setOutlineMesh(node: RenderNodeInterface | null): void {
+    this.outlineNode = node;
   }
 
   updateDirection(direction: Vec4) {
