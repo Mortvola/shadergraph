@@ -111,6 +111,8 @@ class Renderer implements RendererInterface {
 
   directionalShadowDistance = 60;
 
+  fitShadowCascadesToView = true;
+
   unlitRenderPass: ForwardRenderPass | null = new ForwardRenderPass('Unlit Render Pass');
 
   transparentPass: ForwardRenderPass | null = new ForwardRenderPass('Transparent Render Pass');
@@ -552,6 +554,11 @@ class Renderer implements RendererInterface {
           shadows.render(
             commandEncoder, shadowCasters, projection, cameraToWorld, shadowDirection,
             this.camera.near, Math.min(this.camera.far, this.directionalShadowDistance),
+            this.fitShadowCascadesToView ? {
+              view: this.positionTextureView!,
+              width: this.context.canvas.width,
+              height: this.context.canvas.height,
+            } : undefined,
           );
         }
         this.decalPass!.render(this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup)

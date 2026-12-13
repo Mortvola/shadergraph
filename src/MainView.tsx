@@ -25,6 +25,10 @@ const MainView: React.FC = observer(() => {
 
   const [showDialog, setShowDialog] = React.useState(false);
   const [showShadowCascades, setShowShadowCascades] = React.useState(false);
+  const [fitShadowCascades, setFitShadowCascades] = React.useState(true);
+  React.useLayoutEffect(() => {
+    mainView.fitShadowCascadesToView = fitShadowCascades;
+  }, [mainView, fitShadowCascades]);
   React.useLayoutEffect(() => {
     mainView.showShadowCascades = showShadowCascades;
     return () => { mainView.showShadowCascades = false; };
@@ -193,6 +197,16 @@ const MainView: React.FC = observer(() => {
                       onChange={(event) => setShowShadowCascades(event.target.checked)}
                     />{' '}
                     Shadow Cascades
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={fitShadowCascades}
+                      onChange={(event) => setFitShadowCascades(event.target.checked)}
+                    />{' '}
+                    Fit Shadow Cascades to View
                   </label>
                 </div>
               </NavDropdown>

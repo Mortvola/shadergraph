@@ -1,16 +1,13 @@
 import type { Mat4, Vec3 } from 'wgpu-matrix';
 import { bindGroups } from '../BindGroups';
-import { fitDirectionalShadowCascades, shadowCascadeCount } from '../DirectionalShadowCascades';
+import { shadowCascadeCount } from '../DirectionalShadowCascades';
 import type Mesh from '../Drawables/Mesh';
 import type { ShadowInstanceRange } from './DeferredRenderPass';
 import { gpu } from '../Gpu';
 import { meshInstances } from '../shaders/meshInstances';
+import ShadowCascadeFitter, { shadowMatrixBytes, shadowUniformBytes } from './ShadowCascadeFitter';
 
 const resolution = 1024;
-const matrixFloats = 16;
-const matrixBytes = matrixFloats * Float32Array.BYTES_PER_ELEMENT;
-const uniformBytes = shadowCascadeCount * matrixBytes + 2 * 16;
-
 export type ShadowBindings = {
   buffer: GPUBuffer;
   view: GPUTextureView;
@@ -26,7 +23,7 @@ function createResources(size: number) {
   });
   const buffer = gpu.device.createBuffer({
     label: 'Directional shadow sampling uniforms',
-    size: uniformBytes,
+    size: shadowUniformBytes,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const sampler = gpu.device.createSampler({
@@ -52,7 +49,7 @@ export default class DirectionalShadowPass {
 
   private readonly pipeline: GPURenderPipeline;
   private readonly layers: { view: GPUTextureView; matrixBuffer: GPUBuffer; bindGroup: GPUBindGroup }[];
-  private readonly samplingData = new Float32Array(uniformBytes / Float32Array.BYTES_PER_ELEMENT);
+  private readonly fitter = new ShadowCascadeFitter();
 
   constructor() {
     const { texture, bindings } = createResources(resolution);
@@ -93,7 +90,7 @@ export default class DirectionalShadowPass {
 
     this.layers = Array.from({ length: shadowCascadeCount }, (_, cascade) => {
       const matrixBuffer = gpu.device.createBuffer({
-        size: matrixBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        size: shadowMatrixBytes, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
       return {
         view: texture.createView({ dimension: '2d', baseArrayLayer: cascade, arrayLayerCount: 1 }),
@@ -113,20 +110,17 @@ export default class DirectionalShadowPass {
     directionToLight: Vec3,
     near: number,
     far: number,
+    receivers?: { view: GPUTextureView; width: number; height: number },
   ) {
     if (far <= near || Math.hypot(directionToLight[0], directionToLight[1], directionToLight[2]) < 1e-6) {
-      this.samplingData.fill(0);
-      gpu.device.queue.writeBuffer(this.bindings.buffer, 0, this.samplingData);
+      encoder.clearBuffer(this.bindings.buffer);
       return;
     }
 
-    const { matrices, ends, blendStarts } = fitDirectionalShadowCascades(
-      projection, cameraToWorld, directionToLight, near, far, resolution,
-    );
+    this.fitter.fit(encoder, projection, cameraToWorld, directionToLight, near, far, resolution, receivers);
+    encoder.copyBufferToBuffer(this.fitter.output, 0, this.bindings.buffer, 0, shadowUniformBytes);
     this.layers.forEach(({ view, matrixBuffer, bindGroup }, cascade) => {
-      const matrix = matrices[cascade] as Float32Array<ArrayBuffer>;
-      this.samplingData.set(matrix, cascade * matrixFloats);
-      gpu.device.queue.writeBuffer(matrixBuffer, 0, matrix);
+      encoder.copyBufferToBuffer(this.fitter.output, cascade * shadowMatrixBytes, matrixBuffer, 0, shadowMatrixBytes);
 
       const pass = encoder.beginRenderPass({
         label: `Directional shadow cascade ${cascade + 1}`,
@@ -145,9 +139,5 @@ export default class DirectionalShadowPass {
       }
       pass.end();
     });
-
-    this.samplingData.set(ends, shadowCascadeCount * matrixFloats);
-    this.samplingData.set(blendStarts, shadowCascadeCount * matrixFloats + 4);
-    gpu.device.queue.writeBuffer(this.bindings.buffer, 0, this.samplingData);
   }
 }
