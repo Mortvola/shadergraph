@@ -6,6 +6,10 @@
     background-color: lightgray;
   }
 
+  &.inactive > div:nth-child(2) {
+    opacity: 0.6;
+  }
+
   &.prefab {
     color: blue
   }

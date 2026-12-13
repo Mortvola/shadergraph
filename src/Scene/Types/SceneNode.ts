@@ -36,7 +36,8 @@ class SceneNode {
   @observable
   accessor children: SceneNode[] = [];
 
-  parent?: SceneNode;
+  @observable.ref
+  accessor parent: SceneNode | undefined;
 
   get modifierNodeId(): number | undefined {
     if (this.parent?.modifierNode !== undefined) {
@@ -448,9 +449,19 @@ class SceneNode {
     }
   }
 
+  get enabledProperty() {
+    const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
+    return transform?.enabled;
+  }
+
+  get active(): boolean {
+    return (this.enabledProperty?.get() ?? true) && (this.parent?.active ?? true);
+  }
+
   transformChanged() {
     const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface
 
+    this.renderNode.enabled = transform?.enabled?.get() ?? true;
     if (transform) {
       vec3.copy(transform.translate.get(), this.renderNode.translate)
       this.renderNode.setFromAngles(

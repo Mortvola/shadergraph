@@ -3,9 +3,11 @@ import type { TransformPropsInterface } from '../Types';
 import type { TransformPropsDescriptor } from '../../Scene/Types/Types';
 import { removeUndefinedKeys } from './Types';
 import PropsBase from './PropsBase';
-import { PSVec3Type } from './Property';
+import { PSBoolean, PSVec3Type } from './Property';
 
 class TransformProps extends PropsBase implements TransformPropsInterface {
+  enabled: PSBoolean;
+
   translate: PSVec3Type
 
   rotate: PSVec3Type;
@@ -21,6 +23,8 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
     super()
 
     this.onChange = onChange
+
+    this.enabled = new PSBoolean(descriptor?.enabled, true);
 
     this.translate = new PSVec3Type(
       descriptor?.translate ? vec3n.create(...descriptor.translate) : undefined,
@@ -42,6 +46,8 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
   }
 
   applyModifications(descriptor: TransformPropsDescriptor, override: boolean) {
+    this.enabled.applyModifications(descriptor.enabled, override);
+
     if (descriptor.translate) {
       this.translate.applyModifications(descriptor.translate, override)
     }
@@ -61,6 +67,7 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
     const scaleDescriptor = this.scale.toDescriptor(overridesOnly);
 
     const descriptor = {
+      enabled: this.enabled.toDescriptor(overridesOnly),
       translate: translateDescriptor ? [...translateDescriptor] : undefined,
       rotate: rotateDescriptor ? [...rotateDescriptor] : undefined,
       scale: scaleDescriptor ? [...scaleDescriptor] : undefined,

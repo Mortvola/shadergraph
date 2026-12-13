@@ -20,6 +20,12 @@ class RenderNode implements RenderNodeInterface {
 
   parentNode: RenderNodeInterface | null = null;
 
+  enabled = true;
+
+  get active(): boolean {
+    return this.enabled && (this.parentNode?.active ?? true);
+  }
+
   components: Set<Component> = new Set();
 
   name = '';
@@ -137,6 +143,9 @@ class RenderNode implements RenderNodeInterface {
   }
 
   modelHitTest(origin: Vec4, ray: Vec4, filter?: (node: DrawableInterface) => boolean): HitTestResult | null {
+    if (!this.active) {
+      return null;
+    }
     let best: HitTestResult | null = null;
 
     for (const component of this.components) {

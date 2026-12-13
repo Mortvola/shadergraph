@@ -141,6 +141,9 @@ const SceneItem: React.FC<PropsType> = observer(({
   }
 
   let className = `${styles.item} ${selected ? styles.selected : ''}`;
+  if (!treeNode.active) {
+    className += ` ${styles.inactive}`;
+  }
   if (!treeNode.isTopLevel || treeNode.isModifierRoot) {
     className = `${className} ${styles.prefab}`
   }
@@ -179,7 +182,9 @@ const SceneItem: React.FC<PropsType> = observer(({
                 onFocus={handleFocus}
               />
             )
-            : `${treeNode.sceneObject.name.get()}`
+            : <span title={treeNode.parent?.active === false ? 'Inactive because a parent is disabled' : undefined}>
+                {treeNode.sceneObject.name.get()}
+              </span>
         }
         {
           showMenu

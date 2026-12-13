@@ -568,7 +568,7 @@ class Renderer implements RendererInterface {
           this.bloomPass.render(canvasView, commandEncoder);
         }
 
-        if (this.outlinePass && this.outlineNode?.sceneGraph === this.scene) {
+        if (this.outlinePass && this.outlineNode?.active && this.outlineNode.sceneGraph === this.scene) {
           for (const component of this.outlineNode.components) {
             if (isDrawableComponent(component) && component.drawable.type === DrawableType.Mesh) {
               this.outlinePass.render(canvasView, this.frameBindGroup.bindGroup, component, commandEncoder);

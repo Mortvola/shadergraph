@@ -71,8 +71,11 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
       components = new Set();
       addComponent(component) { this.components.add(component); }
       removeComponent(component) { this.components.delete(component); }
-      addNode() {}
-      removeNode() {}
+      enabled = true;
+      parentNode = null;
+      get active() { return this.enabled && (this.parentNode?.active ?? true); }
+      addNode(node) { node.parentNode = this; }
+      removeNode(node) { node.parentNode = null; }
       setFromAngles() {}
     },
   },
@@ -151,7 +154,7 @@ const lifetimeModules = {
 
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
-    const defaults = { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
+    const defaults = { enabled: true, translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
     const values = { ...defaults, ...components.get('Transform') };
     const transform = Object.fromEntries(Object.keys(values).map((channel) => [
       channel, { get: () => values[channel], override: false },
@@ -259,6 +262,7 @@ class HeadlessSceneObject {
         for (const [channel, axes] of Object.entries(reset ? { ...defaults, ...descriptor } : descriptor)) {
           values[channel] = axes;
           transform[channel].override = override;
+          if (channel === 'enabled') this.node?.transformChanged();
         }
       },
       applyModifications(modifications, override) {
@@ -1745,6 +1749,63 @@ test('a dragged position saves as one edit after release and can be cancelled', 
     assert.deepEqual(live(), [2, 3, 4]);
     await scene.stepSceneHistory('undo');
     assert.deepEqual(await saved(), [0, 0, 0]);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('node activation is inherited, persisted and replayable, including prefab overrides', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Activation');
+    const scene = await Scene.fromDescriptor(main);
+    const parent = await scene.addChild(undefined, 'Parent', scene.root);
+    const cube = await scene.addChild({ type: 'Cube', props: { toDescriptor: () => ({}) } }, 'Cube', parent);
+    const light = await scene.addChild({ type: 'Light', props: { toDescriptor: () => ({}) } }, 'Light', parent);
+    const setEnabled = (node, value) => scene.setComponentProperty(node, {
+      componentType: 'Transform', path: ['enabled'], grouping: 'discrete', defaultValue: true,
+      field: {
+        get: () => node.enabledProperty.get(),
+        replace: (enabled, override) => node.sceneObject.updateComponent('Transform', { enabled }, override),
+      },
+    }, value);
+    function check([p, c, l], active) {
+      assert.deepEqual([p.active, c.active, l.active], active);
+      assert.deepEqual([p.renderNode.active, c.renderNode.active, l.renderNode.active], active);
+    }
+    const nodes = [parent, cube, light];
+    check(nodes, [true, true, true]);
+    setEnabled(light, false);
+    setEnabled(parent, false);
+    await scene.pendingSaves;
+    check(nodes, [false, false, false]);
+    assert.equal(cube.enabledProperty.get(), true);
+    const reopened = await Scene.fromDescriptor(main);
+    const reopenedParent = reopened.root.children[0];
+    check([reopenedParent, ...reopenedParent.children], [false, false, false]);
+    await scene.stepSceneHistory('undo');
+    check(nodes, [true, true, false]);
+    await scene.stepSceneHistory('redo');
+    check(nodes, [false, false, false]);
+
+    const prefab = await createScene(db, 'Prefab');
+    await db.query("insert into components (scene_object_id, type, props) values ($1, 'Transform', '{}')", [prefab.objectId]);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const instance = scene.root.children.find((node) => node.sceneId === prefab.id);
+    instance.sceneObject.updateComponent('Transform', { enabled: false }, true);
+    await scene.saveOverride(instance, 'Transform', { enabled: false });
+    assert.equal(instance.active, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(instance.active, true);
+    await scene.stepSceneHistory('redo');
+    assert.equal(instance.active, false);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();

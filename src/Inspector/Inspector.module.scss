@@ -118,3 +118,14 @@
     justify-self: start;
   }
 }
+
+.nodeHeader,
+.nodeEnabled {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.nodeHeader {
+  flex-wrap: wrap;
+}

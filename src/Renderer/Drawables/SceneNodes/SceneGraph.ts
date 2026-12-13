@@ -121,7 +121,10 @@ class SceneGraph implements SceneGraphInterface {
 
     while (stack.length > 0) {
       const node = stack[0];
-      stack = stack .slice(1);
+      stack = stack.slice(1);
+      if (!node.active) {
+        continue;
+      }
 
       for (const component of Array.from(node.components)) {
         const c = component as DrawableComponent
@@ -149,20 +152,12 @@ class SceneGraph implements SceneGraphInterface {
     }
   }
 
-  getRangeCircles() : RangeCircle[] {
-    const circles: RangeCircle[] = [];
-
-    this.rangeCircles.forEach((c) => circles.push(c))
-
-    return circles
+  getRangeCircles(): RangeCircle[] {
+    return [...this.rangeCircles].filter((circle) => circle.renderNode?.active);
   }
 
-  getLights() : Light[] {
-    const lights: Light[] = [];
-
-    this.lights.forEach((c) => lights.push(c))
-
-    return lights
+  getLights(): Light[] {
+    return [...this.lights].filter((light) => light.renderNode?.active);
   }
 }
 

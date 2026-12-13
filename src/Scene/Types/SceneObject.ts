@@ -169,7 +169,7 @@ class SceneObject implements SceneObjectInterface {
             const descriptor = componentDescriptor as TransformPropsDescriptor;
             (component as TransformProps).applyModifications(
               reset
-                ? { translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1], ...descriptor }
+                ? { enabled: true, translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1], ...descriptor }
                 : descriptor,
               override,
             )

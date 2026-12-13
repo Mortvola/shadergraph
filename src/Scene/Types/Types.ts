@@ -247,6 +247,7 @@ type ComponentPropertyField<T extends ComponentPropertyValue> = {
 export type TransformChannel = 'translate' | 'rotate' | 'scale';
 
 export type TransformPropsDescriptor = {
+  enabled?: boolean;
   translate?: number[];
   rotate?: number[];
   scale?: number[];

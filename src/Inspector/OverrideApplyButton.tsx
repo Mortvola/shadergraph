@@ -6,14 +6,16 @@ import { type ComponentType } from '../Renderer/Types';
 type PropsType = {
   sceneNode: SceneNode,
   componentType: ComponentType,
+  propertyPath?: string,
 }
 
 const OverrideApplyButton: React.FC<PropsType> = ({
   sceneNode,
   componentType,
+  propertyPath,
 }) => {
   const targets = () => {
-    const targets = sceneNode.scene.getApplyTargets(sceneNode, componentType)
+    const targets = sceneNode.scene.getApplyTargets(sceneNode, componentType, propertyPath)
 
     return targets.map((target) => (
       <Dropdown.Item key={target.label} onClick={target.action}>

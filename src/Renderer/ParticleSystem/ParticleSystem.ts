@@ -132,6 +132,12 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   public async update(time: number, elapsedTime: number, camera: Camera): Promise<void> {
+    if (this.renderNode && !this.renderNode.active) {
+      if (this.initializationTime !== null) {
+        this.detachEmitter();
+      }
+      return;
+    }
     if (this.renderNode) {
       const emitterDuration = this.props.duration.get() * 1000.0
       if (emitterDuration === 0) {
@@ -561,6 +567,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   public detachEmitter(): void {
+    this.initializationTime = null;
     this.removeParticles();
     this.rootNode.detachSelf();
   }

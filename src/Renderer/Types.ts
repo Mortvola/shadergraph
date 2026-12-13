@@ -11,7 +11,7 @@ import type { MaterialItemInterface } from '../State/types';
 import type ParticleSystemProps from './ParticleSystem/ParticleSystemProps';
 import type LightProps from './Properties/LightProps';
 import type CubeProps from './Properties/CubeProps';
-import type { PSVec3Type } from './Properties/Property';
+import type { PSBoolean, PSVec3Type } from './Properties/Property';
 import type { ValueType } from './ShaderBuilder/GraphDescriptor';
 import type { TransformPropsDescriptor } from '../Scene/Types/Types';
 import type Camera from './Camera';
@@ -22,6 +22,8 @@ export interface RenderNodeInterface {
   nodes: RenderNodeInterface[];
 
   parentNode: RenderNodeInterface | null;
+
+  readonly active: boolean;
 
   components: Set<ComponentInterface>;
 
@@ -250,6 +252,7 @@ export interface LightInterface extends ComponentInterface {
 export type SceneObjectComponent = TransformProps | ParticleSystemProps | LightProps | CubeProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
+  enabled: PSBoolean;
   translate: PSVec3Type;
   rotate: PSVec3Type;
   scale: PSVec3Type;

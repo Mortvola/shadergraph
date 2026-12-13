@@ -20,7 +20,7 @@ export default function LightBillboards({ renderer, scene }: { renderer: Rendere
   React.useEffect(() => renderer.addFrameListener((viewProjection) => {
     projection.current = viewProjection;
     const next: Marker[] = [];
-    for (const light of renderer.scene.lights) {
+    for (const light of renderer.scene.getLights()) {
       const [x, y, z, w] = vec4.transformMat4(light.worldPosition, viewProjection);
       if (w > 0 && z >= 0 && z <= w && Math.abs(x) <= w && Math.abs(y) <= w) {
         let id = markerIds.current.get(light);
