@@ -286,7 +286,8 @@ class PipelineManager implements PipelineManagerInterface {
       }
     }
 
-    if (!shaderModule.settings.lit && bloom && drawableType !== DrawableType.Mesh2D) {
+    const hasBloomTarget = !shaderModule.settings.lit && bloom && drawableType !== DrawableType.Mesh2D;
+    if (hasBloomTarget) {
       targets.push({
         format: outputFormat,
       })
@@ -370,7 +371,8 @@ class PipelineManager implements PipelineManagerInterface {
     };
 
     const gpuPipeline = await gpu.device.createRenderPipelineAsync(pipelineDescriptor);
-    return new Pipeline(gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings);
+    const writesBloom = hasBloomTarget && channel === 'composited';
+    return new Pipeline(gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings, writesBloom);
   }
 }
 

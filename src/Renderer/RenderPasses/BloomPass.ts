@@ -2,6 +2,7 @@ import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import { bloomShader } from '../shaders/bloom';
 import BlurPass from './BlurPass';
+import type { GpuPassTimestampRange } from '../GpuTiming';
 
 export const createTexture = (context: GPUCanvasContext, format: GPUTextureFormat = outputFormat) => {
   return gpu.device.createTexture({
@@ -16,7 +17,10 @@ export const createTexture = (context: GPUCanvasContext, format: GPUTextureForma
 const label = 'post process';
 
 class BloomPass {
-  pipeline: GPURenderPipeline
+  private readonly pipeline: GPURenderPipeline;
+  private compositeWithoutBloom?: GPURenderPipeline;
+  private readonly shaderModule: GPUShaderModule;
+  private readonly bindGroupLayout: GPUBindGroupLayout;
 
   screenBindGroup: GPUBindGroup
 
@@ -80,24 +84,26 @@ class BloomPass {
       ],
     });
 
-    const shaderModule = gpu.device.createShaderModule({
+    this.bindGroupLayout = bindGroupLayout;
+    this.shaderModule = gpu.device.createShaderModule({
       label,
       code: bloomShader,
     })
 
-    this.pipeline = this.createPipeline(shaderModule, bindGroupLayout, true);
+    this.pipeline = this.createPipeline(true);
   }
 
-  createPipeline(shaderModule: GPUShaderModule, bindGroupLayout: GPUBindGroupLayout, _horizontal: boolean) {
+  private createPipeline(applyBloom: boolean) {
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
       label,
       vertex: {
-        module: shaderModule,
+        module: this.shaderModule,
         entryPoint: 'vs',
       },
       fragment: {
-        module: shaderModule,
+        module: this.shaderModule,
         entryPoint: 'fs',
+        constants: { applyBloom: applyBloom ? 1 : 0 },
         targets: [
           {
             format: outputFormat,
@@ -112,8 +118,8 @@ class BloomPass {
       layout: gpu.device.createPipelineLayout({
         label,
         bindGroupLayouts: [
-          bindGroupLayout,
-          bindGroupLayout,
+          this.bindGroupLayout,
+          this.bindGroupLayout,
         ],
       }),
     };
@@ -121,12 +127,23 @@ class BloomPass {
     return gpu.device.createRenderPipeline(pipelineDescriptor);
   }
 
-  render(view: GPUTextureView, commandEncoder: GPUCommandEncoder, timestampWrites?: GPURenderPassTimestampWrites) {
-    this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
-    this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
-    this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
-    this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
-    this.blurPass.render(this.bloomTextureView, this.bloomBindGroup, commandEncoder)
+  render(
+    view: GPUTextureView,
+    commandEncoder: GPUCommandEncoder,
+    hasBloomContributors: boolean,
+    blurTiming?: GpuPassTimestampRange,
+    timestampWrites?: GPURenderPassTimestampWrites,
+  ) {
+    if (hasBloomContributors) {
+      const iterations = 5;
+      for (let iteration = 0; iteration < iterations; iteration++) {
+        this.blurPass.render(
+          this.bloomTextureView, this.bloomBindGroup, commandEncoder,
+          iteration === 0 ? blurTiming?.first : undefined,
+          iteration === iterations - 1 ? blurTiming?.last : undefined,
+        );
+      }
+    }
 
     const passEncoder = commandEncoder.beginRenderPass({
       timestampWrites,
@@ -141,7 +158,7 @@ class BloomPass {
       ],
     });
 
-    passEncoder.setPipeline(this.pipeline);
+    passEncoder.setPipeline(hasBloomContributors ? this.pipeline : this.compositeWithoutBloom ??= this.createPipeline(false));
     passEncoder.setBindGroup(0, this.screenBindGroup);
     passEncoder.setBindGroup(1, this.bloomBindGroup);
     passEncoder.draw(3, 1);

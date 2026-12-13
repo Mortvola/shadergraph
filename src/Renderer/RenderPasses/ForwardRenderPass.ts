@@ -64,9 +64,10 @@ class ForwardRenderPass extends RenderPass {
 
     passEncoder.setBindGroup(0, frameBindGroup);
 
-    this.runPipelines(passEncoder)
+    const hasBloomContributors = this.runPipelines(passEncoder);
 
     passEncoder.end();
+    return hasBloomContributors;
   }
 }
 

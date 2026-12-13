@@ -89,9 +89,16 @@ class BlurPass {
     return gpu.device.createRenderPipeline(pipelineDescriptor);
   }
 
-  render(destinationView: GPUTextureView, destinationBindGroup: GPUBindGroup, commandEncoder: GPUCommandEncoder) {
+  render(
+    destinationView: GPUTextureView,
+    destinationBindGroup: GPUBindGroup,
+    commandEncoder: GPUCommandEncoder,
+    horizontalTiming?: GPURenderPassTimestampWrites,
+    verticalTiming?: GPURenderPassTimestampWrites,
+  ) {
     let passEncoder = commandEncoder.beginRenderPass({
       label: 'blur horizontal pass',
+      timestampWrites: horizontalTiming,
       colorAttachments: [
         {
           view: this.scratchTextureView,
@@ -109,7 +116,8 @@ class BlurPass {
     passEncoder.end();
 
     passEncoder = commandEncoder.beginRenderPass({
-      label: 'blue vertical pass',
+      label: 'blur vertical pass',
+      timestampWrites: verticalTiming,
       colorAttachments: [
         {
           view: destinationView,

@@ -103,6 +103,8 @@ class Renderer implements RendererInterface {
 
   context: GPUCanvasContext | null = null;
 
+  private hasViewportPixelSize = false;
+
   albedoTextureView: GPUTextureView | null = null;
 
   decalView: GPUTextureView | null = null;
@@ -251,10 +253,22 @@ class Renderer implements RendererInterface {
     this.scene2d.setCanvasDimensions(canvas.width, canvas.height);
   }
 
+  setViewportPixelSize(width: number, height: number) {
+    this.hasViewportPixelSize = true;
+    this.updateOrthographicProjection(width, height);
+  }
+
+  private updateOrthographicProjection(width: number, height: number) {
+    const halfWidth = Math.max(1, Math.round(width)) / 80;
+    const halfHeight = Math.max(1, Math.round(height)) / 80;
+    this.camera.orthographicTransform = mat4.ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -200, 200);
+  }
+
   clearCanvas(canvas: HTMLCanvasElement): void {
     if (this.context?.canvas === canvas) {
       this.context.unconfigure();
       this.context = null;
+      this.hasViewportPixelSize = false;
       this.outlinePass?.destroy();
       this.outlinePass = null;
     }
@@ -477,15 +491,9 @@ class Renderer implements RendererInterface {
         this.camera.far, // zFar
       );
 
-      this.camera.orthographicTransform = mat4.ortho(
-        -context.canvas.width / 80,
-        context.canvas.width / 80,
-        -context.canvas.height / 80,
-        context.canvas.height / 80,
-        // this.near, this.far,
-        -200,
-        200,
-      );
+      if (!this.hasViewportPixelSize) {
+        this.updateOrthographicProjection(context.canvas.width, context.canvas.height);
+      }
 
       this.renderedDimensions = [context.canvas.width, context.canvas.height];
     }
@@ -605,12 +613,12 @@ class Renderer implements RendererInterface {
         this.depthTextureView!,
         commandEncoder,
         this.frameBindGroup.bindGroup,
-        timedFrame?.frameStart,
+        timedFrame?.recordPass('Geometry'),
       );
 
       if (this.debugView) {
         this.decalPass!.render(
-          canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.frameEnd,
+          canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
         );
       }
       else {
@@ -635,7 +643,9 @@ class Renderer implements RendererInterface {
             }
           });
         }
-        this.decalPass!.render(this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup)
+        this.decalPass!.render(
+          this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
+        );
 
         this.combinePass!.render(
           this.screenTextureView!,
@@ -645,40 +655,47 @@ class Renderer implements RendererInterface {
           this.showShadowCascades,
           this.pointShadowSamples,
           this.bypassPointShadowSampling,
-          timedFrame?.recordLighting(),
+          timedFrame?.recordPass('Deferred lighting'),
         )
 
         const bloomView = this.bloomPass?.bloomTextureView
 
-        this.unlitRenderPass!.render(
+        const unlitBloom = this.unlitRenderPass!.render(
           this.screenTextureView!,
           bloomView!,
           false,
           this.depthTextureView!,
           commandEncoder,
           this.frameBindGroup.bindGroup,
-        )
+          timedFrame?.recordPass('Unlit'),
+        );
 
         const outlineComponent = this.outlineNode?.active && this.outlineNode.sceneGraph === this.scene
           ? [...this.outlineNode.components].find((component): component is typeof component & DrawableComponentInterface =>
             isDrawableComponent(component) && component.drawable.type === DrawableType.Mesh)
           : undefined;
-        const frameEnd = timedFrame?.frameEnd;
 
-        this.transparentPass!.render(
+        const transparentBloom = this.transparentPass!.render(
           this.screenTextureView!,
           bloomView!,
           true,
           this.depthTextureView!,
           commandEncoder,
           this.frameBindGroup.bindGroup,
-          this.bloomPass || outlineComponent ? undefined : frameEnd,
+          timedFrame?.recordPass('Transparent'),
         );
 
-        this.bloomPass?.render(canvasView, commandEncoder, outlineComponent ? undefined : frameEnd);
+        const hasBloomContributors = unlitBloom || transparentBloom;
+        this.bloomPass?.render(
+          canvasView, commandEncoder, hasBloomContributors,
+          hasBloomContributors ? timedFrame?.recordPassRange('Bloom blur') : undefined,
+          timedFrame?.recordPass('Final composite'),
+        );
         if (outlineComponent) {
           this.outlinePass ??= new OutlinePass(createTexture(this.context));
-          this.outlinePass.render(canvasView, this.frameBindGroup.bindGroup, outlineComponent, commandEncoder, frameEnd);
+          this.outlinePass.render(
+            canvasView, this.frameBindGroup.bindGroup, outlineComponent, commandEncoder, timedFrame?.recordPassRange('Selection outline'),
+          );
         }
       }
 

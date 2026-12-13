@@ -1,3 +1,13 @@
+const viewportPasses = [
+  'Geometry', 'Decals', 'Deferred lighting', 'Unlit', 'Transparent', 'Bloom blur', 'Final composite', 'Selection outline',
+] as const;
+type ViewportPass = (typeof viewportPasses)[number];
+
+export type GpuPassTimestampRange = {
+  first: GPURenderPassTimestampWrites;
+  last: GPURenderPassTimestampWrites;
+};
+
 type ViewportCadence = {
   fps: number;
   medianIntervalMs: number;
@@ -9,18 +19,17 @@ export type GpuTimingSample = {
   viewportWidth: number;
   viewportHeight: number;
   frameMs: number;
-  lightingMs: number | undefined;
+  passes: { name: ViewportPass; ms: number }[];
   pointShadows: { name: string; rebuildMs: number | undefined }[];
 };
 
 type TimestampRange = readonly [begin: number, end: number];
-const frameRange: TimestampRange = [0, 1];
 const sampleIntervalMs = 150;
 const cadenceWindowMs = 1_000;
 
 class GpuTimingFrame {
-  queryCount = 2;
-  lighting?: TimestampRange;
+  queryCount = 0;
+  private readonly passes: { name: ViewportPass; range: TimestampRange }[] = [];
   readonly pointShadows: { name: string; range?: TimestampRange }[] = [];
 
   constructor(
@@ -35,21 +44,22 @@ class GpuTimingFrame {
     return [begin, begin + 1];
   }
 
-  get frameStart(): GPURenderPassTimestampWrites {
-    return { querySet: this.querySet, beginningOfPassWriteIndex: frameRange[0] };
-  }
-
-  get frameEnd(): GPURenderPassTimestampWrites {
-    return { querySet: this.querySet, endOfPassWriteIndex: frameRange[1] };
-  }
-
-  recordLighting(): GPURenderPassTimestampWrites {
-    this.lighting = this.range();
+  private timestampRange([begin, end]: TimestampRange): GpuPassTimestampRange {
     return {
-      querySet: this.querySet,
-      beginningOfPassWriteIndex: this.lighting[0],
-      endOfPassWriteIndex: this.lighting[1],
+      first: { querySet: this.querySet, beginningOfPassWriteIndex: begin },
+      last: { querySet: this.querySet, endOfPassWriteIndex: end },
     };
+  }
+
+  recordPassRange(name: ViewportPass): GpuPassTimestampRange {
+    const range = this.range();
+    this.passes.push({ name, range });
+    return this.timestampRange(range);
+  }
+
+  recordPass(name: ViewportPass): GPURenderPassTimestampWrites {
+    const { first, last } = this.recordPassRange(name);
+    return { ...first, ...last };
   }
 
   recordPointShadow(name: string) {
@@ -58,11 +68,8 @@ class GpuTimingFrame {
 
     // Allocate timestamps only when the cubemap cache misses.
     return () => {
-      const [begin, end] = shadow.range = this.range();
-      return {
-        first: { querySet: this.querySet, beginningOfPassWriteIndex: begin },
-        last: { querySet: this.querySet, endOfPassWriteIndex: end },
-      };
+      shadow.range = this.range();
+      return this.timestampRange(shadow.range);
     };
   }
 
@@ -74,8 +81,8 @@ class GpuTimingFrame {
       cadence,
       viewportWidth: this.viewportWidth,
       viewportHeight: this.viewportHeight,
-      frameMs: milliseconds(frameRange),
-      lightingMs: this.lighting && milliseconds(this.lighting),
+      frameMs: milliseconds([0, this.queryCount - 1]),
+      passes: this.passes.map(({ name, range }) => ({ name, ms: milliseconds(range) })),
       pointShadows: this.pointShadows.map(({ name, range }) => ({
         name,
         rebuildMs: range && milliseconds(range),
@@ -98,7 +105,7 @@ export default class GpuTiming {
     pointShadowSlots: number,
     private readonly onSample: (sample: GpuTimingSample | null) => void,
   ) {
-    const count = 4 + 2 * pointShadowSlots;
+    const count = 2 * (viewportPasses.length + pointShadowSlots);
     const size = count * BigUint64Array.BYTES_PER_ELEMENT;
     this.queries = device.createQuerySet({ label: 'Viewport GPU timing', type: 'timestamp', count });
     this.resolveBuffer = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });

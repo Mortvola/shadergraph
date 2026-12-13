@@ -4,19 +4,39 @@ import type Renderer from './Renderer/Renderer';
 
 type PropsType = {
   renderer: Renderer,
+  renderScale?: number,
   children?: React.ReactNode,
   pointerHandlers?: Pick<React.DOMAttributes<HTMLCanvasElement>,
     'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>,
   onWheel?: (event: React.WheelEvent<HTMLDivElement>) => void,
 }
 
+function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, scale: number) {
+  const maxSize = gpu.device.limits.maxTextureDimension2D;
+  const nextWidth = Math.max(1, Math.min(Math.round(width * scale), maxSize));
+  const nextHeight = Math.max(1, Math.min(Math.round(height * scale), maxSize));
+  if (canvas.width !== nextWidth) canvas.width = nextWidth;
+  if (canvas.height !== nextHeight) canvas.height = nextHeight;
+}
+
 const Canvas3d: React.FC<PropsType> = ({
   renderer,
+  renderScale = 1,
   children,
   pointerHandlers,
   onWheel,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const viewportPixels = React.useRef<{ width: number; height: number }>();
+  const scaleRef = React.useRef(renderScale);
+
+  React.useLayoutEffect(() => {
+    scaleRef.current = renderScale;
+    if (canvasRef.current && viewportPixels.current) {
+      const { width, height } = viewportPixels.current;
+      resizeCanvas(canvasRef.current, width, height, renderScale);
+    }
+  }, [renderScale]);
 
   React.useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -24,16 +44,10 @@ const Canvas3d: React.FC<PropsType> = ({
       return;
     }
 
-    const maxSize = gpu.device.limits.maxTextureDimension2D;
     const resize = (width: number, height: number) => {
-      const nextWidth = Math.max(1, Math.min(Math.round(width), maxSize));
-      const nextHeight = Math.max(1, Math.min(Math.round(height), maxSize));
-      if (canvas.width !== nextWidth) {
-        canvas.width = nextWidth;
-      }
-      if (canvas.height !== nextHeight) {
-        canvas.height = nextHeight;
-      }
+      viewportPixels.current = { width, height };
+      renderer.setViewportPixelSize(width, height);
+      resizeCanvas(canvas, width, height, scaleRef.current);
     };
 
     const initialRect = canvas.getBoundingClientRect();

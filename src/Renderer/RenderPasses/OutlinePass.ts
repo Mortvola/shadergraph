@@ -5,6 +5,7 @@ import { outputFormat } from '../RenderSettings';
 import { outlineShader } from '../shaders/outline';
 import { outlineApplyShader } from '../shaders/outlineApply';
 import type { DrawableComponentInterface } from '../Types';
+import type { GpuPassTimestampRange } from '../GpuTiming';
 
 const label = 'outline pass';
 
@@ -166,10 +167,11 @@ class OutlinePass {
     frameBindGroup: GPUBindGroup,
     node: DrawableComponentInterface,
     commandEncoder: GPUCommandEncoder,
-    timestampWrites?: GPURenderPassTimestampWrites,
+    timing?: GpuPassTimestampRange,
   ) {
     let passEncoder = commandEncoder.beginRenderPass({
       label: 'outline creation pass',
+      timestampWrites: timing?.first,
       colorAttachments: [
         {
           view: this.maskView,
@@ -198,7 +200,7 @@ class OutlinePass {
     // Outline the image and apply to the destination.
     passEncoder = commandEncoder.beginRenderPass({
       label: 'outline apply pass',
-      timestampWrites,
+      timestampWrites: timing?.last,
       colorAttachments: [
         {
           view: destinationView,

@@ -15,6 +15,7 @@ class Pipeline implements PipelineInterface {
     vertexStageBindings: StageBindings | null,
     fragmentStageBindings: StageBindings | null,
     settings: ShaderModuleSettings,
+    readonly writesBloom = false,
   ) {
     this.pipeline = pipeline;
     this.vertexStageBindings = vertexStageBindings

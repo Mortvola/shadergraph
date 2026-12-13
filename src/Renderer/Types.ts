@@ -126,6 +126,7 @@ export interface DrawableComponentInterface {
 
 export interface PipelineInterface {
   pipeline: GPURenderPipeline;
+  readonly writesBloom: boolean;
 
   vertexStageBindings: StageBindings | null
 

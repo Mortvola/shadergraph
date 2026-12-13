@@ -27,6 +27,7 @@ const MainView: React.FC = observer(() => {
 
   const [showDialog, setShowDialog] = React.useState(false);
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
+  const [renderScale, setRenderScale] = React.useState(1);
   const [showSelectionOutline, setShowSelectionOutline] = React.useState(true);
   const [pointShadowSamples, setPointShadowSamples] = React.useState<1 | 5>(5);
   const [pointShadowSlots, setPointShadowSlots] = React.useState<PointShadowSlotCount>(2);
@@ -224,6 +225,19 @@ const MainView: React.FC = observer(() => {
                 </div>
                 <div className="dropdown-item">
                   <label>
+                    Render Scale{' '}
+                    <select
+                      value={renderScale}
+                      onChange={(event) => setRenderScale(Number(event.currentTarget.value))}
+                    >
+                      <option value={1}>100%</option>
+                      <option value={0.75}>75%</option>
+                      <option value={0.5}>50%</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
                     Point Shadow Slots{' '}
                     <select
                       value={pointShadowSlots}
@@ -321,6 +335,7 @@ const MainView: React.FC = observer(() => {
         {!graph && (
           <Canvas3d
             renderer={mainView}
+            renderScale={renderScale}
             onWheel={handleWheel}
             pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
           >
@@ -339,14 +354,14 @@ const MainView: React.FC = observer(() => {
                     <dd>{gpuTiming.cadence
                       ? `${gpuTiming.cadence.medianIntervalMs.toFixed(1)} / ${gpuTiming.cadence.p95IntervalMs.toFixed(1)} ms`
                       : '—'}</dd>
-                    <dt>GPU frame</dt>
+                    <dt title="Individual GPU pass timings may overlap">GPU frame</dt>
                     <dd>{gpuTiming.frameMs.toFixed(2)} ms</dd>
-                    {gpuTiming.lightingMs !== undefined && (
-                      <>
-                        <dt>Deferred lighting</dt>
-                        <dd>{gpuTiming.lightingMs.toFixed(2)} ms</dd>
-                      </>
-                    )}
+                    {gpuTiming.passes.map(({ name, ms }) => (
+                      <React.Fragment key={name}>
+                        <dt>{name}</dt>
+                        <dd>{ms.toFixed(2)} ms</dd>
+                      </React.Fragment>
+                    ))}
                     {gpuTiming.pointShadows.length === 0 && (
                       <>
                         <dt>Point shadows</dt>

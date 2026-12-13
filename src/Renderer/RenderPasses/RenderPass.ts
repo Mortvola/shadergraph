@@ -36,6 +36,7 @@ class RenderPass implements RenderPassInterface {
   }
 
   runPipelines(passEncoder: GPURenderPassEncoder) {
+    let hasBloomContributors = false;
     for (const pipelineEntry of this.pipelines) {
       passEncoder.setPipeline(pipelineEntry.pipeline.pipeline);
 
@@ -59,6 +60,7 @@ class RenderPass implements RenderPassInterface {
             passEncoder.setBindGroup(1, drawable.bindGroup);
 
             drawable.render(passEncoder);
+            hasBloomContributors ||= pipelineEntry.pipeline.writesBloom;
 
             drawable.numInstances = 0;
           }
@@ -67,6 +69,7 @@ class RenderPass implements RenderPassInterface {
     }
 
     this.pipelines = [];
+    return hasBloomContributors;
   }
 }
 
