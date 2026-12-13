@@ -25,10 +25,10 @@ function load(file, imports = {}) {
   return exports;
 }
 
-async function request(method, path, payload) {
+async function request(method, path, payload, headers = {}) {
   const response = await fetch(origin + path, {
     method,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
     body: payload === undefined ? undefined : JSON.stringify(payload),
   });
   const text = await response.text();
@@ -603,7 +603,18 @@ test('ordinary component property edits preserve grouping and share scene histor
       "insert into components(scene_object_id, type, props) values ($1, 'CustomEmitter', $2)",
       [objectId, JSON.stringify({ settings: { label: 'original', enabled: true } })],
     );
-    const customUrl = `/api/scene-objects/${objectId}/components/CustomEmitter/property`;
+    const customComponentUrl = `/api/scene-objects/${objectId}/components/CustomEmitter`;
+    const customProps = { settings: { label: 'original', enabled: true } };
+    await expectSuccess(request('PATCH', customComponentUrl, customProps, {
+      Cookie: 'component-test=synthetic',
+      'X-Component-Test': 'synthetic',
+    }));
+    const { rows: [{ props: savedCustomProps }] } = await db.query(
+      "select props from components where scene_object_id = $1 and type = 'CustomEmitter'",
+      [objectId],
+    );
+    assert.deepEqual(savedCustomProps, customProps);
+    const customUrl = `${customComponentUrl}/property`;
     const custom = await expectSuccess(request('PATCH', customUrl, {
       path: ['settings', 'label'], previous: { value: 'original' }, value: { value: null },
     }));
