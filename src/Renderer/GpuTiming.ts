@@ -21,6 +21,7 @@ export type GpuTimingSample = {
   frameMs: number;
   passes: { name: ViewportPass; ms: number }[];
   pointShadows: { name: string; rebuildMs: number | undefined }[];
+  spotShadow?: { name: string; rebuildMs: number | undefined };
 };
 
 type TimestampRange = readonly [begin: number, end: number];
@@ -31,6 +32,8 @@ class GpuTimingFrame {
   queryCount = 0;
   private readonly passes: { name: ViewportPass; range: TimestampRange }[] = [];
   readonly pointShadows: { name: string; range?: TimestampRange }[] = [];
+
+  private spotShadow?: { name: string; range?: TimestampRange };
 
   constructor(
     private readonly querySet: GPUQuerySet,
@@ -73,6 +76,16 @@ class GpuTimingFrame {
     };
   }
 
+  recordSpotShadow(name: string) {
+    const shadow: NonNullable<typeof this.spotShadow> = { name };
+    this.spotShadow = shadow;
+    return () => {
+      shadow.range = this.range();
+      const { first, last } = this.timestampRange(shadow.range);
+      return { ...first, ...last };
+    };
+  }
+
   read(timestamps: BigUint64Array, cadence: ViewportCadence | undefined): GpuTimingSample {
     const milliseconds = ([begin, end]: TimestampRange) =>
       Math.max(0, Number(timestamps[end] - timestamps[begin]) / 1_000_000);
@@ -83,6 +96,10 @@ class GpuTimingFrame {
       viewportHeight: this.viewportHeight,
       frameMs: milliseconds([0, this.queryCount - 1]),
       passes: this.passes.map(({ name, range }) => ({ name, ms: milliseconds(range) })),
+      spotShadow: this.spotShadow && {
+        name: this.spotShadow.name,
+        rebuildMs: this.spotShadow.range && milliseconds(this.spotShadow.range),
+      },
       pointShadows: this.pointShadows.map(({ name, range }) => ({
         name,
         rebuildMs: range && milliseconds(range),
@@ -105,7 +122,7 @@ export default class GpuTiming {
     pointShadowSlots: number,
     private readonly onSample: (sample: GpuTimingSample | null) => void,
   ) {
-    const count = 2 * (viewportPasses.length + pointShadowSlots);
+    const count = 2 * (viewportPasses.length + pointShadowSlots + 1);
     const size = count * BigUint64Array.BYTES_PER_ELEMENT;
     this.queries = device.createQuerySet({ label: 'Viewport GPU timing', type: 'timestamp', count });
     this.resolveBuffer = device.createBuffer({ size, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });

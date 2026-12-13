@@ -340,6 +340,13 @@ const MainView: React.FC = observer(() => {
                         <dd>None</dd>
                       </>
                     )}
+                    {gpuTiming.spotShadow && (
+                      <>
+                        <dt>{gpuTiming.spotShadow.name} spot shadow</dt>
+                        <dd>{gpuTiming.spotShadow.rebuildMs === undefined
+                          ? 'Cached' : `${gpuTiming.spotShadow.rebuildMs.toFixed(2)} ms rebuild`}</dd>
+                      </>
+                    )}
                     {gpuTiming.pointShadows.map(({ name, rebuildMs }, index) => (
                       <React.Fragment key={index}>
                         <dt>{name} shadow</dt>

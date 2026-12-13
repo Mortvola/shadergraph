@@ -855,7 +855,18 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     await scene.pendingSaves;
     assert.equal((await saved()).spotInnerAngle, 50);
     await step('undo');
-    assertLive({ spotInnerAngle: 42, spotOuterAngle: 72, spotRange: 15 });
+    assertLive({ spotInnerAngle: 42, spotOuterAngle: 72, spotRange: 15, spotCastShadows: false });
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['spotCastShadows'], grouping: 'discrete', defaultValue: false,
+      field: { get: () => light.spotCastShadows, replace: (value) => { light.spotCastShadows = value; } },
+    }, true);
+    await scene.pendingSaves;
+    assert.equal((await saved()).spotCastShadows, true);
+    await step('undo');
+    assertLive({ spotCastShadows: false, pointCastShadows: true, castShadows: false });
+    await step('redo');
+    assertLive({ spotCastShadows: true, pointCastShadows: true, castShadows: false });
+    assert.equal((await Scene.fromDescriptor(main)).root.children[0].sceneObject.components.Light.spotCastShadows, true);
   } finally {
     await db.end();
   }
@@ -879,7 +890,7 @@ test('spot light prefab overrides merge and replay without changing the source l
     await scene.instantiatePrefab(prefab.id, scene.root);
     const instance = scene.root.children.find((node) => node.sceneId === prefab.id);
     assert.ok(instance);
-    const edits = [{ lightType: 'spot' }, { spotRange: 17 }, { spotInnerAngle: 35, spotOuterAngle: 65 }];
+    const edits = [{ lightType: 'spot' }, { spotRange: 17 }, { spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true }];
     await Promise.all(edits.map((patch) => {
       instance.sceneObject.updateComponent('Light', patch, true);
       return scene.saveOverride(instance, 'Light', patch, true);
@@ -888,7 +899,7 @@ test('spot light prefab overrides merge and replay without changing the source l
       'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
       [main.id, instance.actualNodeId],
     )).rows[0]?.scene_object.Light;
-    const merged = { lightType: 'spot', spotRange: 17, spotInnerAngle: 35, spotOuterAngle: 65 };
+    const merged = { lightType: 'spot', spotRange: 17, spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true };
     assert.deepEqual(await readOverride(), merged);
     assert.deepEqual((await db.query(
       "select props from components where scene_object_id = $1 and type = 'Light'", [prefab.objectId],
@@ -896,6 +907,7 @@ test('spot light prefab overrides merge and replay without changing the source l
     await scene.stepSceneHistory('undo');
     assert.deepEqual(await readOverride(), { lightType: 'spot', spotRange: 17 });
     assert.equal(instance.sceneObject.components.Light.spotOuterAngle, SPOT_LIGHT_DEFAULTS.spotOuterAngle);
+    assert.equal(instance.sceneObject.components.Light.spotCastShadows, false);
     await scene.stepSceneHistory('redo');
     assert.deepEqual(await readOverride(), merged);
     const reopened = await Scene.fromDescriptor(main);

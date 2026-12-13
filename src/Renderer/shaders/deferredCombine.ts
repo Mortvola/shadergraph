@@ -29,6 +29,23 @@ struct DirectionalShadows {
 ${pointShadowMapBindings.map((binding, slot) =>
   `@group(1) @binding(${binding}) var pointShadowDepth${slot}: texture_depth_cube;`).join('\n')}
 
+@group(1) @binding(12) var spotShadowDepth: texture_depth_2d;
+@group(1) @binding(13) var<uniform> spotShadowMatrix: mat4x4f;
+
+fn spotVisibility(position: vec3f) -> f32 {
+  let worldPosition = inverseViewMatrix * vec4f(position, 1.0);
+  let clip = spotShadowMatrix * worldPosition;
+  if (clip.w <= 0.0) {
+    return 1.0;
+  }
+  let projected = clip.xyz / clip.w;
+  if (any(abs(projected.xy) > vec2f(1.0)) || projected.z < 0.0 || projected.z > 1.0) {
+    return 1.0;
+  }
+  let uv = projected.xy * vec2f(0.5, -0.5) + 0.5;
+  return textureSampleCompareLevel(spotShadowDepth, shadowSampler, uv, projected.z - 0.000002);
+}
+
 fn samplePointShadow(offset: vec3f, slot: i32, far: f32) -> f32 {
   let near = ${pointShadowNear}f;
   let axes = abs(offset);
@@ -223,7 +240,11 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
       cone = smoothstep(spotLight.outerCosine, spotLight.innerCosine, coneCosine);
     }
     let distanceFade = 1.0 - smoothstep(0.0, spotLight.range, distance);
-    let result = blinnPhong(viewDir, normal, lightDirection, spotLight.color.rgb, cone * distanceFade);
+    var visibility = 1.0;
+    if (i32(i) == lights.shadowSpotIndex) {
+      visibility = spotVisibility(position);
+    }
+    let result = blinnPhong(viewDir, normal, lightDirection, spotLight.color.rgb, cone * distanceFade * visibility);
     lighting.diffuse += result.diffuse;
     lighting.specular += result.specular;
   }

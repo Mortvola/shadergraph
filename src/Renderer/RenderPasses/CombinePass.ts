@@ -5,6 +5,7 @@ import type { ShadowBindings } from './DirectionalShadowPass';
 import { deferredCombine } from '../shaders/deferredCombine';
 import { pointShadowMapBindings } from '../PointShadowSettings';
 import { getDisabledPointShadowView } from './PointShadowPass';
+import type { SpotShadowBindings } from './SpotShadowPass';
 
 class CombinePass {
   private readonly lightingPipeline: GPURenderPipeline;
@@ -26,6 +27,7 @@ class CombinePass {
     decalView: GPUTextureView,
     shadows: ShadowBindings,
     pointShadowViews: readonly GPUTextureView[],
+    spotShadows: SpotShadowBindings,
   ) {
     const bindGroupLayout = gpu.device.createBindGroupLayout({
       label: 'Deferred Combine Pass',
@@ -61,6 +63,8 @@ class CombinePass {
         ...pointShadowMapBindings.map((binding): GPUBindGroupLayoutEntry => ({
           binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: 'cube' },
         })),
+        { binding: 12, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
+        { binding: 13, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
       ],
     });
 
@@ -76,6 +80,8 @@ class CombinePass {
       { binding: 5, resource: { buffer: shadows.buffer } },
       { binding: 6, resource: shadows.view },
       { binding: 7, resource: shadows.sampler },
+      { binding: 12, resource: spotShadows.view },
+      { binding: 13, resource: { buffer: spotShadows.matrixBuffer } },
     ];
     this.deferredCombineBindGroup = this.createBindGroup(pointShadowViews);
     this.lightingPipeline = this.createPipeline();

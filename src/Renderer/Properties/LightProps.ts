@@ -29,6 +29,8 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   pointShadowDistance = defaultPointShadowDistance;
 
+  spotCastShadows = false;
+
   spotRange = SPOT_LIGHT_DEFAULTS.spotRange;
 
   spotInnerAngle = SPOT_LIGHT_DEFAULTS.spotInnerAngle;
@@ -52,6 +54,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     if (isPointShadowDistance(descriptor?.pointShadowDistance)) {
       this.pointShadowDistance = descriptor.pointShadowDistance;
     }
+    this.spotCastShadows = descriptor?.spotCastShadows ?? false;
     this.applySpotSettings(descriptor, false);
     this.color = descriptor?.color ?? this.color;
     this.constant = descriptor?.constant ?? this.constant;
@@ -63,6 +66,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
       castShadows: observable,
       pointCastShadows: observable,
       pointShadowDistance: observable,
+      spotCastShadows: observable,
       spotRange: observable,
       spotInnerAngle: observable,
       spotOuterAngle: observable,
@@ -100,6 +104,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
       this.pointShadowDistance = isPointShadowDistance(descriptor.pointShadowDistance)
         ? descriptor.pointShadowDistance
         : reset ? defaultPointShadowDistance : this.pointShadowDistance;
+      this.spotCastShadows = descriptor.spotCastShadows ?? (reset ? false : this.spotCastShadows);
       this.applySpotSettings(descriptor, reset);
       this.color = descriptor.color ?? (reset ? [...LIGHT_DEFAULT_COLOR] : this.color);
       this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);
@@ -114,6 +119,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
       castShadows: this.castShadows,
       pointCastShadows: this.pointCastShadows,
       pointShadowDistance: this.pointShadowDistance,
+      ...(this.lightType === 'spot' || this.spotCastShadows ? { spotCastShadows: this.spotCastShadows } : {}),
       ...(this.lightType === 'spot' || this.spotRange !== SPOT_LIGHT_DEFAULTS.spotRange
         || this.spotInnerAngle !== SPOT_LIGHT_DEFAULTS.spotInnerAngle || this.spotOuterAngle !== SPOT_LIGHT_DEFAULTS.spotOuterAngle
         ? { spotRange: this.spotRange, spotInnerAngle: this.spotInnerAngle, spotOuterAngle: this.spotOuterAngle }

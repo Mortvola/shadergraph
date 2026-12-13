@@ -11,6 +11,7 @@ import RenderNode from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import DirectionalShadowPass, { getDisabledShadowBindings } from './RenderPasses/DirectionalShadowPass';
 import PointShadowPass from './RenderPasses/PointShadowPass';
+import SpotShadowPass, { getDisabledSpotShadowBindings, type SpotShadowLight } from './RenderPasses/SpotShadowPass';
 import { pointShadowMapBindings, type PointShadowSlotCount } from './PointShadowSettings';
 import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
@@ -133,6 +134,11 @@ class Renderer implements RendererInterface {
 
   private readonly directionalShadows?: DirectionalShadowPass;
   private readonly pointShadowDepthPass?: ShadowDepthPass;
+  private readonly spotShadows?: SpotShadowPass;
+
+  @observable.ref
+  private accessor spotShadowOwner: Light | undefined;
+
   private readonly pointShadows: PointShadowPass[] = [];
 
   pointShadowSlotCount: PointShadowSlotCount = 2;
@@ -181,6 +187,7 @@ class Renderer implements RendererInterface {
       const depthPass = new ShadowDepthPass();
       this.directionalShadows = new DirectionalShadowPass(depthPass);
       this.pointShadowDepthPass = depthPass;
+      this.spotShadows = new SpotShadowPass(depthPass);
       this.updatePointShadowPool();
       this.scene.addNode(floor);
     }
@@ -469,6 +476,7 @@ class Renderer implements RendererInterface {
         this.albedoTextureView, this.positionTextureView, this.scratchTextureView, this.decalView,
         this.directionalShadows?.bindings ?? getDisabledShadowBindings(),
         this.pointShadows.map((pass) => pass.view),
+        this.spotShadows?.bindings ?? getDisabledSpotShadowBindings(),
       );
 
       this.screenTextureView = createTexture(context).createView();
@@ -527,6 +535,16 @@ class Renderer implements RendererInterface {
       distance: Math.fround(light.props.pointShadowDistance),
     }));
 
+    this.assignSpotShadowSlot(spotLights);
+    const spotOwner = this.spotShadowOwner;
+    const spotShadowLight = spotOwner && {
+      name: spotOwner.renderNode?.name,
+      position: spotOwner.worldPosition,
+      directionToLight: spotOwner.directionToLight,
+      range: Math.fround(spotOwner.props.spotRange),
+      outerAngle: Math.fround(spotOwner.props.spotOuterAngle),
+    };
+
     lightsStructure.set({
       numDirectional: directionalLights.length,
       shadowDirectionalIndex,
@@ -545,6 +563,7 @@ class Renderer implements RendererInterface {
         shadowDistance: Math.fround(light.props.pointShadowDistance),
       })),
       numSpotLights: spotLights.length,
+      shadowSpotIndex: spotOwner ? spotLights.indexOf(spotOwner) : -1,
       spotLights: spotLights.map((light) => ({
         position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
         directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, inverseViewtransform)),
@@ -585,7 +604,7 @@ class Renderer implements RendererInterface {
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
-      this.submitRenderPasses(projection, cameraToWorld, shadowDirection, pointShadowLights);
+      this.submitRenderPasses(projection, cameraToWorld, shadowDirection, pointShadowLights, spotShadowLight);
 
       if (this.frameListeners.size) {
         const viewProjection = mat4.multiply(projection, inverseViewtransform);
@@ -603,6 +622,7 @@ class Renderer implements RendererInterface {
     cameraToWorld: Mat4,
     shadowDirection: Vec4 | undefined,
     pointShadowLights: readonly ({ name: string | undefined; position: Vec4; distance: number } | undefined)[],
+    spotShadowLight: SpotShadowLight | undefined,
   ) {
     if (this.context && this.frameBindGroup) {
       const commandEncoder = gpu.device.createCommandEncoder();
@@ -612,7 +632,8 @@ class Renderer implements RendererInterface {
       const timedFrame = timing?.beginFrame(canvasTexture.width, canvasTexture.height);
 
       const shadows = shadowDirection && this.directionalShadows;
-      const shadowCasters = shadows || pointShadowLights.some(Boolean) ? this.deferredRenderPass!.getShadowCasters() : undefined;
+      const shadowCasters = shadows || spotShadowLight || pointShadowLights.some(Boolean)
+        ? this.deferredRenderPass!.getShadowCasters() : undefined;
       this.deferredRenderPass!.render(
         this.albedoTextureView!,
         this.positionTextureView!,
@@ -649,6 +670,12 @@ class Renderer implements RendererInterface {
               );
             }
           });
+          if (spotShadowLight) {
+            this.spotShadows?.render(
+              commandEncoder, shadowCasters, spotShadowLight,
+              timedFrame?.recordSpotShadow(spotShadowLight.name || 'Spot light'),
+            );
+          }
         }
         this.decalPass!.render(
           this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
@@ -752,6 +779,28 @@ class Renderer implements RendererInterface {
     if (slots.length !== previous.length || slots.some((owner, index) => owner !== previous[index])) {
       runInAction(() => { this.pointShadowOwners = slots; });
     }
+  }
+
+  private assignSpotShadowSlot(spotLights: readonly Light[]) {
+    if (!this.spotShadows) return;
+
+    const eligible = spotLights.filter((light) => {
+      if (!light.props.spotCastShadows) return false;
+      const length = vec4.length(light.directionToLight);
+      return Number.isFinite(length) && length > 0;
+    });
+    const previous = this.spotShadowOwner;
+    if (previous && eligible.includes(previous)) return;
+
+    const owner = eligible[0];
+    if (owner !== previous) {
+      this.spotShadows.invalidate();
+      runInAction(() => { this.spotShadowOwner = owner; });
+    }
+  }
+
+  hasSpotShadowSlot(lightProps: LightPropsInterface): boolean {
+    return this.spotShadowOwner?.props === lightProps;
   }
 
   hasPointShadowSlot(lightProps: LightPropsInterface): boolean {

@@ -152,9 +152,11 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
     },
   ];
 
-  const shadowProperty = lightProps.lightType === 'point' ? 'pointCastShadows' : 'castShadows';
+  const shadowProperty = spotLight ? 'spotCastShadows'
+    : lightProps.lightType === 'point' ? 'pointCastShadows' : 'castShadows';
 
   const setCastShadows = (value: boolean) => {
+    if (spotLight && lightTypeLocked) return;
     if (tracked) {
       scene.setComponentProperty(sceneNode, {
         componentType: ComponentType.Light,
@@ -166,6 +168,9 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
           replace: (castShadows) => { lightProps[shadowProperty] = castShadows; },
         },
       }, value);
+    } else if (spotLight && modifier) {
+      runInAction(() => { lightProps.spotCastShadows = value; });
+      void scene.saveOverride(sceneNode, ComponentType.Light, { spotCastShadows: value }, true);
     } else {
       runInAction(() => {
         lightProps[shadowProperty] = value;
@@ -253,7 +258,20 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
           onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
         />
       </div>
-      {spotLight ? spotFields.map(({ property, label, title, value }) => (
+      <label className={styles.lightRow}>
+        <input
+          type="checkbox"
+          checked={lightProps[shadowProperty]}
+          disabled={spotLight ? lightTypeLocked : locked}
+          onChange={(event) => setCastShadows(event.target.checked)}
+        />
+        Cast Shadows
+      </label>
+      {spotLight && lightProps.spotCastShadows && sceneNode.active
+        && !mainView.hasSpotShadowSlot(lightProps) && (
+          <small role="status">Waiting for a spot shadow slot</small>
+        )}
+      {spotLight && spotFields.map(({ property, label, title, value }) => (
         <label key={property} className={styles.lightRow}>
           {label}
           <NumberInput
@@ -265,17 +283,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
             title={title}
           />
         </label>
-      )) : (
-        <label className={styles.lightRow}>
-          <input
-            type="checkbox"
-            checked={lightProps[shadowProperty]}
-            disabled={locked}
-            onChange={(event) => setCastShadows(event.target.checked)}
-          />
-          Cast Shadows
-        </label>
-      )}
+      ))}
       {lightProps.lightType === 'point' && lightProps.pointCastShadows && (
         <label className={styles.lightRow}>
           Shadow Distance

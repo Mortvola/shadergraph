@@ -34,6 +34,7 @@ struct Lights {
   numPointLights: u32,
   pointLights: array<PointLight, ${maxPointLights}>,
   numSpotLights: u32,
+  shadowSpotIndex: i32,
   spotLights: array<SpotLight, ${maxSpotLights}>,
 }
 `
