@@ -482,6 +482,9 @@ class Renderer implements RendererInterface {
 
     const shadowPointIndex = this.pointShadows ? pointLights.findIndex((light) => light.props.pointCastShadows) : -1;
     const shadowPointPosition = pointLights[shadowPointIndex]?.worldPosition;
+    if (!shadowPointPosition) {
+      this.pointShadows?.invalidate();
+    }
 
     lightsStructure.set({
       numDirectional: directionalLights.length,

@@ -29,11 +29,25 @@ export function getDisabledPointShadowView() {
   return disabledView ??= createCubeDepth(1).createView({ dimension: 'cube' });
 }
 
+type Casters = ReadonlyMap<Mesh, readonly ShadowInstanceRange[]>;
+
+type CachedMesh = {
+  vertexBuffer: GPUBuffer;
+  indexBuffer: GPUBuffer;
+  indexCount: number;
+  matrices: Float32Array;
+};
+
+const matrixSize = 16;
+
 export default class PointShadowPass {
   private readonly texture = createCubeDepth(512);
   readonly view = this.texture.createView({ dimension: 'cube' });
 
   private readonly layers: ReturnType<ShadowDepthPass['createLayer']>[];
+  private cachedPosition?: Vec3;
+  private cachedCasters = new Map<Mesh, CachedMesh>();
+
   private readonly projection = mat4.perspective(Math.PI / 2, 1, pointShadowNear, pointShadowFar);
 
   constructor(private readonly depthPass: ShadowDepthPass) {
@@ -42,7 +56,68 @@ export default class PointShadowPass {
     this.projection[5] *= -1;
   }
 
-  render(encoder: GPUCommandEncoder, casters: ReadonlyMap<Mesh, readonly ShadowInstanceRange[]>, lightPosition: Vec3) {
+  invalidate() {
+    this.cachedPosition = undefined;
+    this.cachedCasters.clear();
+  }
+
+  private matchesCache(casters: Casters, position: Vec3): boolean {
+    const cached = this.cachedPosition;
+    if (!cached || cached[0] !== position[0] || cached[1] !== position[1] || cached[2] !== position[2]
+      || this.cachedCasters.size !== casters.size) {
+      return false;
+    }
+
+    for (const [mesh, ranges] of casters) {
+      const entry = this.cachedCasters.get(mesh);
+      if (!entry || entry.vertexBuffer !== mesh.vertexBuffer || entry.indexBuffer !== mesh.indexBuffer
+        || entry.indexCount !== mesh.mesh.indexes.length) {
+        return false;
+      }
+
+      let offset = 0;
+      for (const { firstInstance, count } of ranges) {
+        const start = firstInstance * matrixSize;
+        const end = start + count * matrixSize;
+        for (let i = start; i < end; i++) {
+          if (mesh.modelMatrices[i] !== entry.matrices[offset++]) {
+            return false;
+          }
+        }
+      }
+      if (offset !== entry.matrices.length) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private rememberCasters(casters: Casters, lightPosition: Vec3) {
+    this.cachedPosition = vec3.create(lightPosition[0], lightPosition[1], lightPosition[2]);
+    this.cachedCasters.clear();
+
+    for (const [mesh, ranges] of casters) {
+      const matrices = new Float32Array(ranges.reduce((size, range) => size + range.count * matrixSize, 0));
+      let offset = 0;
+      for (const { firstInstance, count } of ranges) {
+        const start = firstInstance * matrixSize;
+        const length = count * matrixSize;
+        matrices.set(mesh.modelMatrices.subarray(start, start + length), offset);
+        offset += length;
+      }
+      this.cachedCasters.set(mesh, {
+        vertexBuffer: mesh.vertexBuffer,
+        indexBuffer: mesh.indexBuffer,
+        indexCount: mesh.mesh.indexes.length,
+        matrices,
+      });
+    }
+  }
+
+  render(encoder: GPUCommandEncoder, casters: Casters, lightPosition: Vec3) {
+    if (this.matchesCache(casters, lightPosition)) {
+      return;
+    }
     const viewProjection = new Float32Array(16);
     this.layers.forEach((layer, index) => {
       const { direction, up } = faces[index];
@@ -51,5 +126,6 @@ export default class PointShadowPass {
       gpu.device.queue.writeBuffer(layer.matrixBuffer, 0, viewProjection);
       this.depthPass.renderLayer(encoder, layer, casters, `Point light shadow face ${index + 1}`);
     });
+    this.rememberCasters(casters, lightPosition);
   }
 }
