@@ -7,6 +7,8 @@ import { deferredCombine } from '../shaders/deferredCombine';
 class CombinePass {
   private checkerboardPipeline?: GPURenderPipeline;
 
+  private cascadeDebugPipeline?: GPURenderPipeline;
+
   private readonly bindGroupLayout: GPUBindGroupLayout;
 
   deferredCombinePipeline: GPURenderPipeline
@@ -90,7 +92,7 @@ class CombinePass {
     this.deferredCombinePipeline = this.createPipeline();
   }
 
-  private createPipeline(checkerboard = false) {
+  private createPipeline(checkerboard = false, showShadowCascades = false) {
     const shaderModule = gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: deferredCombine,
@@ -105,7 +107,7 @@ class CombinePass {
       fragment: {
         module: shaderModule,
         entryPoint: 'fs',
-        constants: { showCheckerboard: checkerboard ? 1 : 0 },
+        constants: { showCheckerboard: checkerboard ? 1 : 0, showShadowCascades: showShadowCascades ? 1 : 0 },
         targets: [
           {
             format: outputFormat,
@@ -134,6 +136,7 @@ class CombinePass {
     commandEncoder: GPUCommandEncoder,
     frameBindGroup: GPUBindGroup,
     checkerboard = false,
+    showShadowCascades = false,
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
@@ -147,9 +150,11 @@ class CombinePass {
       ],
     });
 
-    const pipeline = checkerboard
-      ? this.checkerboardPipeline ??= this.createPipeline(true)
-      : this.deferredCombinePipeline;
+    const pipeline = showShadowCascades
+      ? this.cascadeDebugPipeline ??= this.createPipeline(false, true)
+      : checkerboard
+        ? this.checkerboardPipeline ??= this.createPipeline(true)
+        : this.deferredCombinePipeline;
     passEncoder.setPipeline(pipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
     passEncoder.setBindGroup(1, this.deferredCombineBindGroup);

@@ -1,6 +1,6 @@
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
-import { shadowCascadeCount } from '../DirectionalShadowCascades';
+import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from '../DirectionalShadowCascades';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
 export const deferredCombine = /*wgsl*/`
@@ -35,28 +35,51 @@ fn sampleCascade(worldPosition: vec4f, cascade: u32) -> f32 {
   return textureSampleCompareLevel(shadowDepth, shadowSampler, uv, cascade, projected.z - 0.0002);
 }
 
-fn directionalVisibility(position: vec3f) -> f32 {
-  let depth = -position.z;
-  if (depth <= 0.0 || depth > shadows.ends[${shadowCascadeCount - 1}]) {
-    return 1.0;
-  }
-  let worldPosition = inverseViewMatrix * vec4f(position, 1.0);
-  for (var cascade = 0u; cascade < ${shadowCascadeCount}u; cascade++) {
-    let end = shadows.ends[cascade];
-    if (depth <= end) {
-      let visibility = sampleCascade(worldPosition, cascade);
-      let blendStart = shadows.blendStarts[cascade];
-      if (depth < blendStart) {
-        return visibility;
+fn shadowCascadeAtDepth(depth: f32) -> u32 {
+  if (depth > 0.0) {
+    for (var cascade = 0u; cascade < ${shadowCascadeCount}u; cascade++) {
+      if (depth <= shadows.ends[cascade]) {
+        return cascade;
       }
-      var nextVisibility = 1.0;
-      if (cascade + 1u < ${shadowCascadeCount}u) {
-        nextVisibility = sampleCascade(worldPosition, cascade + 1u);
-      }
-      return mix(visibility, nextVisibility, smoothstep(blendStart, end, depth));
     }
   }
-  return 1.0;
+  return ${shadowCascadeCount}u;
+}
+
+fn cascadeBlend(cascade: u32, depth: f32) -> f32 {
+  return smoothstep(shadows.blendStarts[cascade], shadows.ends[cascade], depth);
+}
+
+fn directionalVisibility(position: vec3f) -> f32 {
+  let depth = -position.z;
+  let cascade = shadowCascadeAtDepth(depth);
+  if (cascade == ${shadowCascadeCount}u) {
+    return 1.0;
+  }
+
+  let worldPosition = inverseViewMatrix * vec4f(position, 1.0);
+  let visibility = sampleCascade(worldPosition, cascade);
+  let blend = cascadeBlend(cascade, depth);
+  if (blend <= 0.0) {
+    return visibility;
+  }
+  var nextVisibility = 1.0;
+  if (cascade + 1u < ${shadowCascadeCount}u) {
+    nextVisibility = sampleCascade(worldPosition, cascade + 1u);
+  }
+  return mix(visibility, nextVisibility, blend);
+}
+
+const cascadeColors = array(
+  ${[...shadowCascadeColors, outsideShadowRangeColor].map((rgb) => `vec3f(${rgb.join(', ')})`).join(',\n  ')}
+);
+
+fn shadowCascadeColor(depth: f32) -> vec3f {
+  let cascade = shadowCascadeAtDepth(depth);
+  if (lights.numDirectional == 0u || cascade == ${shadowCascadeCount}u) {
+    return cascadeColors[${shadowCascadeCount}u];
+  }
+  return mix(cascadeColors[cascade], cascadeColors[cascade + 1u], cascadeBlend(cascade, depth));
 }
 
 fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
@@ -120,6 +143,7 @@ fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
 }
 
 override showCheckerboard: bool = false;
+override showShadowCascades: bool = false;
 
 @fragment
 fn fs(vertexOut: VertexOut) -> @location(0) vec4f
@@ -133,6 +157,10 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
     let square = vec2u(vertexOut.position.xy) / 16u;
     let shade = select(0.20, 0.40, ((square.x + square.y) % 2u) == 0u);
     return vec4f(vec3f(shade), 1.0);
+  }
+
+  if (showShadowCascades && any(normalSample != vec3f(0.0))) {
+    return vec4f(shadowCascadeColor(-position.z), 1.0);
   }
 
   let normal = normalize(normalSample);

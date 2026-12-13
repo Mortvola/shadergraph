@@ -135,6 +135,8 @@ class Renderer implements RendererInterface {
 
   previewCheckerboard = false;
 
+  showShadowCascades = false;
+
   constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
@@ -559,6 +561,7 @@ class Renderer implements RendererInterface {
           commandEncoder,
           this.frameBindGroup.bindGroup,
           this.previewCheckerboard,
+          this.showShadowCascades,
         )
 
         const bloomView = this.bloomPass?.bloomTextureView

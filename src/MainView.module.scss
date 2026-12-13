@@ -61,3 +61,33 @@
 .main :global(.canvas-wrapper) > canvas {
   touch-action: none;
 }
+
+.cascadeLegend {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  max-width: calc(100% - 1rem);
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  background-color: #202020;
+  color: white;
+  font-size: 0.75rem;
+  list-style: none;
+  pointer-events: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  span {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+  }
+}

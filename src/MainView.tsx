@@ -2,6 +2,7 @@ import React from 'react';
 import styles from './MainView.module.scss';
 import Canvas3d from './Canvas3d';
 import LightBillboards from './Scene/LightBillboards';
+import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import useViewportDrag from './Scene/useViewportDrag';
 import { useStores } from './State/store';
 import Inspector from './Inspector/Inspector';
@@ -23,6 +24,12 @@ const MainView: React.FC = observer(() => {
   const { mainView, scene, project, graph } = store;
 
   const [showDialog, setShowDialog] = React.useState(false);
+  const [showShadowCascades, setShowShadowCascades] = React.useState(false);
+  React.useLayoutEffect(() => {
+    mainView.showShadowCascades = showShadowCascades;
+    return () => { mainView.showShadowCascades = false; };
+  }, [mainView, showShadowCascades]);
+
   const [floorCastShadows, setFloorCastShadows] = React.useState(
     () => localStorage.getItem('floorCastShadows') !== 'false',
   );
@@ -178,6 +185,16 @@ const MainView: React.FC = observer(() => {
                     Floor Casts Shadows
                   </label>
                 </div>
+                <div className="dropdown-item">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={showShadowCascades}
+                      onChange={(event) => setShowShadowCascades(event.target.checked)}
+                    />{' '}
+                    Shadow Cascades
+                  </label>
+                </div>
               </NavDropdown>
             </Nav>
             <div>
@@ -217,6 +234,16 @@ const MainView: React.FC = observer(() => {
             pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
           >
             {scene && <LightBillboards renderer={mainView} scene={scene} />}
+            {showShadowCascades && (
+              <ul className={styles.cascadeLegend} aria-label="Shadow cascade colors">
+                {[...shadowCascadeColors, outsideShadowRangeColor].map((color, index) => (
+                  <li key={index}>
+                    <span aria-hidden="true" style={{ backgroundColor: `color(display-p3 ${color.join(' ')})` }} />
+                    {index < shadowCascadeColors.length ? `Cascade ${index + 1}` : 'No cascade'}
+                  </li>
+                ))}
+              </ul>
+            )}
           </Canvas3d>
         )}
         <Scene className={styles.scene} scene={scene} />
