@@ -14,6 +14,7 @@ import NavDropdown from 'react-bootstrap/NavDropdown';
 import Modal from 'react-bootstrap/Modal';
 import OpenProjectDialog from './OpenProjectDialog';
 import { Button, Container } from 'react-bootstrap';
+import { mat4, vec4, type Mat4 } from 'wgpu-matrix';
 import { PauseIcon, PlayIcon, SkipBack } from 'lucide-react';
 
 const MainView: React.FC = observer(() => {
@@ -22,6 +23,46 @@ const MainView: React.FC = observer(() => {
 
   const [showDialog, setShowDialog] = React.useState(false);
   const dialogRequestedSwitch = React.useRef(false);
+  const viewProjection = React.useRef<Mat4>();
+
+  React.useLayoutEffect(() => {
+    viewProjection.current = undefined;
+    if (scene && !graph) {
+      return mainView.addFrameListener((matrix) => { viewProjection.current = matrix; });
+    }
+  }, [mainView, scene, graph]);
+
+  const handleViewportClick: React.MouseEventHandler<HTMLCanvasElement> = (event) => {
+    if (!scene?.root || !viewProjection.current || event.button !== 0) {
+      return;
+    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) {
+      return;
+    }
+    const x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+    const y = 1 - (event.clientY - bounds.top) / bounds.height * 2;
+    const inverse = mat4.inverse(viewProjection.current);
+    const near = vec4.transformMat4(vec4.create(x, y, 0, 1), inverse);
+    const far = vec4.transformMat4(vec4.create(x, y, 1, 1), inverse);
+    if (!near[3] || !far[3]) {
+      return;
+    }
+    const origin = vec4.divScalar(near, near[3]);
+    const ray = vec4.subtract(vec4.divScalar(far, far[3]), origin);
+    const hit = scene.root.renderNode.modelHitTest(origin, ray);
+    if (hit && hit.t <= 1) {
+      const pending = [scene.root];
+      for (let node = pending.pop(); node; node = pending.pop()) {
+        if (node.renderNode === hit.node) {
+          scene.setSelected(node);
+          return;
+        }
+        pending.push(...node.children);
+      }
+    }
+    scene.setSelected(null);
+  };
 
   React.useEffect(() => {
     if (!scene || graph || showDialog) {
@@ -137,7 +178,7 @@ const MainView: React.FC = observer(() => {
           </Container>
         </Navbar>
         {!graph && (
-          <Canvas3d renderer={mainView} onWheel={handleWheel}>
+          <Canvas3d renderer={mainView} onWheel={handleWheel} onClick={handleViewportClick}>
             {scene && <LightBillboards renderer={mainView} scene={scene} />}
           </Canvas3d>
         )}

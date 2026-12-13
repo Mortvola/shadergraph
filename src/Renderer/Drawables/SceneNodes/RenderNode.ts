@@ -8,6 +8,7 @@ import { getEulerAngles } from '../../Math';
 
 export type HitTestResult = {
   drawable: DrawableInterface,
+  node: RenderNode,
   t: number,
   point: Vec4,
 }
@@ -138,24 +139,20 @@ class RenderNode implements RenderNodeInterface {
   modelHitTest(origin: Vec4, ray: Vec4, filter?: (node: DrawableInterface) => boolean): HitTestResult | null {
     let best: HitTestResult | null = null;
 
-    for (const node of this.nodes) {
-      let result;
-      if (isDrawableComponent(node)) {
-        if (!filter || filter(node.drawable)) {
-          result = node.hitTest(origin, ray)
+    for (const component of this.components) {
+      if (isDrawableComponent(component) && (!filter || filter(component.drawable))) {
+        const hit = component.hitTest(origin, ray);
+        if (hit && (!best || hit.t < best.t)) {
+          best = { ...hit, node: this };
         }
       }
-      else if (isRenderNode(node)) {
-        result = node.modelHitTest(origin, ray, filter);
-      }
+    }
 
-      if (result) {
-        if (best === null || result.t < best.t) {
-          best = {
-            drawable: result.drawable,
-            t: result.t,
-            point: result.point,
-          }
+    for (const child of this.nodes) {
+      if (isRenderNode(child)) {
+        const hit = child.modelHitTest(origin, ray, filter);
+        if (hit && (!best || hit.t < best.t)) {
+          best = hit;
         }
       }
     }

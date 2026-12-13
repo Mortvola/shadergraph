@@ -26,7 +26,7 @@ export const intersectTriangle = (
 
   const det = vec3.dot(edge1, pvec);
 
-  if (det < epsilon) {
+  if (Math.abs(det) < epsilon) {
     return null;
   }
 

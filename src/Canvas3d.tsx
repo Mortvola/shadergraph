@@ -5,12 +5,14 @@ import type Renderer from './Renderer/Renderer';
 type PropsType = {
   renderer: Renderer,
   children?: React.ReactNode,
+  onClick?: React.MouseEventHandler<HTMLCanvasElement>,
   onWheel?: (event: React.WheelEvent<HTMLDivElement>) => void,
 }
 
 const Canvas3d: React.FC<PropsType> = ({
   renderer,
   children,
+  onClick,
   onWheel,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -60,7 +62,7 @@ const Canvas3d: React.FC<PropsType> = ({
 
   return (
     <div className="canvas-wrapper" onWheel={onWheel}>
-      <canvas ref={canvasRef} />
+      <canvas ref={canvasRef} onClick={onClick} />
       {children}
     </div>
   )

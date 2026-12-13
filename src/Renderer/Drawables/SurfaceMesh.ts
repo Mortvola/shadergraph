@@ -202,6 +202,7 @@ class SurfaceMesh {
   }
 
   hitTest(origin: Vec3, ray: Vec3) {
+    let nearest = Infinity;
     for (let i = 0; i < this.indexes.length; i += 3) {
       const index0 = this.indexes[i + 0] * vertexStride;
       const index1 = this.indexes[i + 1] * vertexStride;
@@ -227,14 +228,14 @@ class SurfaceMesh {
 
       const result = intersectTriangle(origin, ray, v0, v1, v2);
 
-      if (result) {
-        const intersection = vec4.add(origin, vec4.mulScalar(ray, result[0]))
-
-        return { point: intersection, t: result[0] };
+      if (result && result[0] >= 0 && result[0] < nearest) {
+        nearest = result[0];
       }
     }
 
-    return null;
+    return Number.isFinite(nearest)
+      ? { point: vec4.addScaled(origin, ray, nearest), t: nearest }
+      : null;
   }
 
   computeCentroid(): Vec4 {
