@@ -1,5 +1,6 @@
 import React from 'react';
 import { Lightbulb } from 'lucide-react';
+import { observer } from 'mobx-react-lite';
 import { vec4, type Mat4 } from 'wgpu-matrix';
 import type Renderer from '../Renderer/Renderer';
 import type Light from '../Renderer/Drawables/Light';
@@ -17,7 +18,9 @@ const spotHandleLabels = {
   outer: 'Drag outer cone radius',
   aim: 'Drag spot light direction',
 };
-export default function LightBillboards({ renderer, scene }: { renderer: Renderer; scene: SceneInterface }) {
+const LightBillboards = observer(function LightBillboards(
+  { renderer, scene }: { renderer: Renderer; scene: SceneInterface },
+) {
   const [markers, setMarkers] = React.useState<Marker[]>([]);
   const [spotGuide, setSpotGuide] = React.useState<SpotGuide>();
   const currentGuide = React.useRef<SpotGuide>();
@@ -30,6 +33,7 @@ export default function LightBillboards({ renderer, scene }: { renderer: Rendere
   const dragHandlers = () => currentHandle() ? spotDrag.pointerHandlers : pointerHandlers;
   const markerIds = React.useRef(new WeakMap<Light, number>());
   const nextMarkerId = React.useRef(0);
+  const selectedNode = scene.selectedNode?.renderNode;
 
   React.useEffect(() => renderer.addFrameListener((viewProjection) => {
     projection.current = viewProjection;
@@ -130,6 +134,7 @@ export default function LightBillboards({ renderer, scene }: { renderer: Rendere
           key={id}
           type="button"
           aria-label="Scene light"
+          aria-pressed={selectedNode !== undefined && light.renderNode === selectedNode}
           style={{ left: `${x}%`, top: `${y}%` }}
           onPointerDown={(event) => {
             const node = findNode(light);
@@ -148,4 +153,6 @@ export default function LightBillboards({ renderer, scene }: { renderer: Rendere
       ))}
     </div>
   );
-}
+});
+
+export default LightBillboards;
