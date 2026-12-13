@@ -26,9 +26,10 @@ struct DirectionalShadows {
 @group(1) @binding(5) var<uniform> shadows: DirectionalShadows;
 @group(1) @binding(6) var shadowDepth: texture_depth_2d_array;
 @group(1) @binding(7) var shadowSampler: sampler_comparison;
-@group(1) @binding(8) var pointShadowDepth: texture_depth_cube;
+@group(1) @binding(8) var pointShadowDepth0: texture_depth_cube;
+@group(1) @binding(9) var pointShadowDepth1: texture_depth_cube;
 
-fn pointVisibility(viewOffset: vec3f, distanceToLight: f32) -> f32 {
+fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32) -> f32 {
   let near = ${pointShadowNear}f;
   let far = ${pointShadowFar}f;
   if (distanceToLight >= far) {
@@ -43,7 +44,13 @@ fn pointVisibility(viewOffset: vec3f, distanceToLight: f32) -> f32 {
   }
 
   let projected = far / (far - near) * (1.0 - near / faceDepth);
-  let visibility = textureSampleCompareLevel(pointShadowDepth, shadowSampler, offset, projected - 0.000002);
+  let reference = projected - 0.000002;
+  var visibility: f32;
+  if (slot == 0) {
+    visibility = textureSampleCompareLevel(pointShadowDepth0, shadowSampler, offset, reference);
+  } else {
+    visibility = textureSampleCompareLevel(pointShadowDepth1, shadowSampler, offset, reference);
+  }
   return mix(visibility, 1.0, smoothstep(far * 0.9, far, distanceToLight));
 }
 
@@ -140,8 +147,8 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
       / (pointLight.attConstant + pointLight.attLinear * distance + pointLight.attQuadratic * distance * distance);
 
     var shadow = 1.0;
-    if (i32(i) == lights.shadowPointIndex) {
-      shadow = pointVisibility(offset, distance);
+    if (pointLight.shadowSlot >= 0) {
+      shadow = pointVisibility(offset, distance, pointLight.shadowSlot);
     }
     let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);
 

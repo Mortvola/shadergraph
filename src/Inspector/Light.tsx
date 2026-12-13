@@ -9,6 +9,7 @@ import { LIGHT_DEFAULT_ATTENUATION, LIGHT_DEFAULT_COLOR } from '../Renderer/Prop
 import type SceneNode from '../Scene/Types/SceneNode';
 import { observer } from 'mobx-react-lite';
 import { runInAction } from 'mobx';
+import { useStores } from '../State/store';
 
 type PropsType = {
   lightProps: LightPropsInterface,
@@ -19,6 +20,7 @@ type AttenuationField = keyof typeof LIGHT_DEFAULT_ATTENUATION;
 
 const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode }) => {
   const { scene } = sceneNode;
+  const { mainView } = useStores();
   const tracked = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
   const locked = tracked && scene.sceneHistoryPending;
   const colorDragging = React.useRef(false);
@@ -186,6 +188,10 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         />
         Cast Shadows
       </label>
+      {lightProps.lightType === 'point' && lightProps.pointCastShadows && sceneNode.active
+        && !mainView.hasPointShadowSlot(lightProps) && (
+          <small role="status">Waiting for a point shadow slot</small>
+        )}
       {lightProps.lightType === 'point' && (
         <>
           <div>Attenuation:</div>

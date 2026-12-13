@@ -13,6 +13,7 @@ struct PointLight {
   attConstant: f32,
   attLinear: f32,
   attQuadratic: f32,
+  shadowSlot: i32,
 }
 
 struct Lights {
@@ -20,7 +21,6 @@ struct Lights {
   shadowDirectionalIndex: i32,
   directional: array<DirectionalLight, ${maxDirectionalLights}>,
   numPointLights: u32,
-  shadowPointIndex: i32,
   pointLights: array<PointLight, ${maxPointLights}>,
 }
 `
