@@ -53,9 +53,9 @@ type TransformEdit = {
   kind: 'transform';
   objectId: number;
   channel: TransformChannel;
-  axis: 0 | 1 | 2;
-  before: number;
-  after: number;
+  axis: 0 | 1 | 2 | undefined;
+  before: number[];
+  after: number[];
 };
 
 type OverrideEditLocation = {
@@ -184,12 +184,12 @@ type TransformGroup = {
   node: SceneNode;
   modifier?: ModifierNode;
   channel: TransformChannel;
-  axis: 0 | 1 | 2;
+  axis: 0 | 1 | 2 | undefined;
 };
 
 type TransformDraft = {
   group: TransformGroup;
-  value: number;
+  values: number[];
 };
 
 class Scene implements SceneInterface {
@@ -630,7 +630,28 @@ class Scene implements SceneInterface {
   }
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void {
-    if (this.sceneHistoryPending || node.scene !== this || !Number.isFinite(value)) {
+    this.setTransformDraft(node, channel, axis, [value]);
+  }
+
+  setTransformPosition(node: SceneNode, position: [number, number, number]): void {
+    this.setTransformDraft(node, 'translate', undefined, position);
+  }
+
+  finishTransformPosition(node: SceneNode, restore?: [number, number, number]): void {
+    const group = this.transformDraft?.group;
+    if (group?.node === node && group.axis === undefined) {
+      if (restore) {
+        this.setTransformPosition(node, restore);
+      }
+      this.transformGroup = undefined;
+      this.flushTransformDraft();
+    }
+  }
+
+  private setTransformDraft(
+    node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2 | undefined, values: number[],
+  ): void {
+    if (this.sceneHistoryPending || node.scene !== this || !values.every(Number.isFinite)) {
       return;
     }
     const modifier = node.sceneObject.isTopLevel ? undefined : node.getTopLevelModifierNode()?.modifierNode;
@@ -638,7 +659,9 @@ class Scene implements SceneInterface {
       return;
     }
     const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
-    if (!transform || transform[channel].get()[axis] === value) {
+    const current = transform?.[channel].get();
+    const indices = axis === undefined ? [0, 1, 2] : [axis];
+    if (!current || indices.every((index, i) => current[index] === values[i])) {
       return;
     }
 
@@ -647,13 +670,15 @@ class Scene implements SceneInterface {
       this.transformGroup = { node, modifier, channel, axis };
     }
 
-    const draft = { group: this.transformGroup, value };
+    const draft = { group: this.transformGroup, values };
     this.latestTransformDrafts.set(this.transformKey(draft.group), draft);
     runInAction(() => { this.transformDraft = draft; });
-    this.applyTransformAxis(draft);
+    this.applyTransformDraft(draft);
 
     clearTimeout(this.transformTimer);
-    this.transformTimer = setTimeout(() => this.flushTransformDraft(), 250);
+    if (axis !== undefined) {
+      this.transformTimer = setTimeout(() => this.flushTransformDraft(), 250);
+    }
   }
 
   finishPropertyEdits(): void {
@@ -669,11 +694,13 @@ class Scene implements SceneInterface {
     return `${target}:${channel}:${axis}`;
   }
 
-  private applyTransformAxis({ group: { node, modifier, channel, axis }, value }: TransformDraft) {
+  private applyTransformDraft({ group: { node, modifier, channel, axis }, values }: TransformDraft) {
     const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
     if (transform) {
-      const axes = [...transform[channel].get()];
-      axes[axis] = value;
+      const axes = axis === undefined ? values : [...transform[channel].get()];
+      if (axis !== undefined) {
+        axes[axis] = values[0];
+      }
       node.sceneObject.updateComponent(ComponentType.Transform, { [channel]: axes }, modifier !== undefined);
     }
   }
@@ -685,7 +712,7 @@ class Scene implements SceneInterface {
       return;
     }
 
-    const { group, value } = draft;
+    const { group, values } = draft;
     const { node, channel, axis } = group;
     const objectId = node.sceneObject.id;
     const key = this.transformKey(group);
@@ -697,12 +724,12 @@ class Scene implements SceneInterface {
     let restorePreview = false;
     const save = this.saves.enqueue('transform-edit', 'Could not save the transform.', async () => {
       if (group.modifier) {
-        restorePreview = !await this.saveTransformOverrideAxis(node, group.modifier, channel, axis, value);
+        restorePreview = !await this.saveTransformOverride(node, group.modifier, channel, axis, values);
         return;
       }
-      const before = await this.persistTransformAxis(objectId, channel, axis, value);
-      if (before !== value) {
-        this.recordSceneEdit({ kind: 'transform', objectId, channel, axis, before, after: value }, 'Change ' + transformLabels[channel]);
+      const before = await this.persistTransform(objectId, channel, axis, values);
+      if (!comparer.structural(before, values)) {
+        this.recordSceneEdit({ kind: 'transform', objectId, channel, axis, before, after: values }, 'Change ' + transformLabels[channel]);
       }
     }, false);
     void save.then(() => {
@@ -712,7 +739,7 @@ class Scene implements SceneInterface {
           this.refreshSavedObject(objectId, ComponentType.Transform);
           for (const pending of this.latestTransformDrafts.values()) {
             if (pending.group.node.sceneObject.id === objectId) {
-              this.applyTransformAxis(pending);
+              this.applyTransformDraft(pending);
             }
           }
         }
@@ -886,7 +913,7 @@ class Scene implements SceneInterface {
         }
         const reverting = direction === 'undo';
         if (edit.kind === 'transform') {
-          await this.persistTransformAxis(
+          await this.persistTransform(
             edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
           );
         } else if (edit.kind === 'component-property') {
@@ -930,7 +957,9 @@ class Scene implements SceneInterface {
     }
   }
 
-  private async persistTransformAxis(objectId: number, channel: TransformChannel, axis: 0 | 1 | 2, value: number, expected?: number) {
+  private async persistTransform(
+    objectId: number, channel: TransformChannel, axis: 0 | 1 | 2 | undefined, values: number[], expected?: number[],
+  ) {
     const type = ComponentType.Transform;
     if (this.saves.unsaved.has(`base:${objectId}:${type}`)) {
       throw new Error('Resolve the unsaved transform changes first.');
@@ -941,12 +970,13 @@ class Scene implements SceneInterface {
       throw new Error('The scene object no longer has a transform.');
     }
     const axes = [0, 1, 2].map((index) => transform[channel]?.[index] ?? (channel === 'scale' ? 1 : 0));
-    const before = axes[axis];
-    if (expected !== undefined && before !== expected) {
+    const indices = axis === undefined ? [0, 1, 2] : [axis];
+    const before = indices.map((index) => axes[index]);
+    if (expected && !comparer.structural(before, expected)) {
       throw new Error('The saved transform has changed since this history step.');
     }
-    if (before !== value) {
-      axes[axis] = value;
+    if (!comparer.structural(before, values)) {
+      indices.forEach((index, i) => { axes[index] = values[i]; });
       await this.persistObjectComponent(objectId, type, { ...transform, [channel]: axes });
     }
     return before;
@@ -1285,8 +1315,8 @@ class Scene implements SceneInterface {
     return modifications;
   }
 
-  private async saveTransformOverrideAxis(
-    node: SceneNode, modifier: ModifierNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number,
+  private async saveTransformOverride(
+    node: SceneNode, modifier: ModifierNode, channel: TransformChannel, axis: 0 | 1 | 2 | undefined, values: number[],
   ) {
     const address = Scene.overrideAddress(node, modifier);
     const before = this.savedOverride(modifier, address.pathId, ComponentType.Transform) as TransformPropsDescriptor | null;
@@ -1305,10 +1335,11 @@ class Scene implements SceneInterface {
     const prior = before?.[channel] ?? inherited;
     const fallback = channel === 'scale' ? 1 : 0;
     const axes = [0, 1, 2].map((index) => prior?.[index] ?? fallback);
-    if (axes[axis] === value) {
+    const indices = axis === undefined ? [0, 1, 2] : [axis];
+    if (indices.every((index, i) => axes[index] === values[i])) {
       return false;
     }
-    axes[axis] = value;
+    indices.forEach((index, i) => { axes[index] = values[i]; });
     const edit: OverrideEdit = {
       kind: 'override', address, target: { nodeId: node.id, sceneId: node.sceneId },
       objectId: node.sceneObject.id, componentType: ComponentType.Transform, before, after: { ...before, [channel]: axes },

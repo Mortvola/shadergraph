@@ -138,7 +138,7 @@ const MainView: React.FC = observer(() => {
         </Navbar>
         {!graph && (
           <Canvas3d renderer={mainView} onWheel={handleWheel}>
-            {scene && <LightBillboards renderer={mainView} />}
+            {scene && <LightBillboards renderer={mainView} scene={scene} />}
           </Canvas3d>
         )}
         <Scene className={styles.scene} scene={scene} />

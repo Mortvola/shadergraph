@@ -97,6 +97,10 @@ export interface SceneInterface {
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void;
 
+  setTransformPosition(node: SceneNode, position: [number, number, number]): void;
+
+  finishTransformPosition(node: SceneNode, restore?: [number, number, number]): void;
+
   finishPropertyEdits(): void;
 
   setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;

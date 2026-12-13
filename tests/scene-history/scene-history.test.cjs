@@ -1694,3 +1694,45 @@ test('created cubes persist and return with the same node after undo and redo', 
     await db.end();
   }
 });
+
+test('a dragged position saves as one edit after release and can be cancelled', { timeout: 30_000 }, async () => {
+  const db = new Client({
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER,
+    database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const descriptor = await createScene(db, 'Light drag');
+    const scene = await Scene.fromDescriptor(descriptor);
+    const light = await scene.addChild({ type: 'Light', props: { toDescriptor: () => ({}) } }, 'Light', scene.root);
+    const saved = async () => (await db.query(
+      "select props from components where scene_object_id = $1 and type = 'Transform'", [light.sceneObject.id],
+    )).rows[0].props.translate;
+    const live = () => Array.from(light.sceneObject.components.Transform.translate.get());
+
+    scene.setTransformPosition(light, [1, 2, 3]);
+    await delay(300);
+    assert.deepEqual(await saved(), [0, 0, 0]);
+    assert.deepEqual(live(), [1, 2, 3]);
+    scene.setTransformPosition(light, [2, 3, 4]);
+    scene.finishTransformPosition(light);
+    await scene.pendingSaves;
+    assert.deepEqual(await saved(), [2, 3, 4]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await saved(), [0, 0, 0]);
+    assert.deepEqual(live(), [0, 0, 0]);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual(await saved(), [2, 3, 4]);
+    scene.setTransformPosition(light, [5, 6, 7]);
+    scene.finishTransformPosition(light, [2, 3, 4]);
+    await scene.pendingSaves;
+    assert.deepEqual(live(), [2, 3, 4]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await saved(), [0, 0, 0]);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});

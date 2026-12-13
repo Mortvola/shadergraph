@@ -44,6 +44,14 @@
   width: 24px;
   height: 24px;
   place-items: center;
+  padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+
+  &:active {
+    cursor: grabbing;
+  }
   transform: translate(-50%, -50%);
   border: 1px solid #ffdb77;
   border-radius: 50%;
