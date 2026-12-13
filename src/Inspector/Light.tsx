@@ -1,9 +1,10 @@
 import React from 'react';
 import ColorPicker from '../Color/ColorPicker';
 import NumberInput from './NumberInput';
+import styles from './Inspector.module.scss';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
-import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
+import { ComponentType, type LightPropsInterface, type LightType } from '../Renderer/Types';
 import { LIGHT_DEFAULT_ATTENUATION, LIGHT_DEFAULT_COLOR } from '../Renderer/Properties/LightProps';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { observer } from 'mobx-react-lite';
@@ -80,6 +81,25 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
   const presetRef = React.useRef<HTMLButtonElement>(null);
 
+  const handleTypeChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
+    const value = event.target.value as LightType;
+    setShowMenu(null);
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.Light,
+        path: ['lightType'],
+        grouping: 'discrete',
+        defaultValue: 'point',
+        field: { get: () => lightProps.lightType, replace: (type) => { lightProps.lightType = type; } },
+      }, value);
+    } else {
+      runInAction(() => {
+        lightProps.lightType = value;
+        lightProps.handleChange();
+      });
+    }
+  };
+
   const handlePresetClick = () => {
     if (!showMenu) {
       const element = presetRef.current;
@@ -118,54 +138,63 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
 
   return (
     <div>
-      <label>
-        Color:
-        <div>
-          <ColorPicker
-            value={lightProps.color}
-            onChange={handleColorChange}
-            onGestureStart={tracked ? beginColorGesture : undefined}
-            onGestureEnd={tracked ? endColorGesture : undefined}
-            onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
-          />
-        </div>
+      <label className={styles.lightRow}>
+        <span>Type:</span>
+        <select value={lightProps.lightType} onChange={handleTypeChange} disabled={locked}>
+          <option value="point">Point</option>
+          <option value="directional">Directional</option>
+        </select>
       </label>
-      Attenuation:
-      <div>
-        <label>
-          Constant:
-          <NumberInput
-            value={lightProps.constant}
-            onChange={(value) => changeAttenuation('constant', value)}
-            onEditEnd={finishEdit}
-            readOnly={locked}
-          />
-        </label>
-        <label>
-          Linear:
-          <NumberInput
-            value={lightProps.linear}
-            onChange={(value) => changeAttenuation('linear', value)}
-            onEditEnd={finishEdit}
-            readOnly={locked}
-          />
-        </label>
-        <label>
-          Quadratic:
-          <NumberInput
-            value={lightProps.quadratic}
-            onChange={(value) => changeAttenuation('quadratic', value)}
-            onEditEnd={finishEdit}
-            readOnly={locked}
-          />
-        </label>
-        <button type="button" ref={presetRef} onClick={handlePresetClick} disabled={locked}>Presets</button>
+      <div className={styles.lightRow}>
+        <span>Color:</span>
+        <ColorPicker
+          value={lightProps.color}
+          onChange={handleColorChange}
+          onGestureStart={tracked ? beginColorGesture : undefined}
+          onGestureEnd={tracked ? endColorGesture : undefined}
+          onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
+        />
       </div>
-      {
-        showMenu
-          ? <ContextMenu menuItems={menuItems} x={showMenu.x} y={showMenu.y} onClose={handleMenuClose} />
-          : null
-      }
+      {lightProps.lightType === 'point' && (
+        <>
+          <div>Attenuation:</div>
+          <div className={styles.lightAttenuation}>
+            <label>
+              Constant:
+              <NumberInput
+                value={lightProps.constant}
+                onChange={(value) => changeAttenuation('constant', value)}
+                onEditEnd={finishEdit}
+                readOnly={locked}
+              />
+            </label>
+            <label>
+              Linear:
+              <NumberInput
+                value={lightProps.linear}
+                onChange={(value) => changeAttenuation('linear', value)}
+                onEditEnd={finishEdit}
+                readOnly={locked}
+              />
+            </label>
+            <label>
+              Quadratic:
+              <NumberInput
+                value={lightProps.quadratic}
+                onChange={(value) => changeAttenuation('quadratic', value)}
+                onEditEnd={finishEdit}
+                readOnly={locked}
+              />
+            </label>
+            <button type="button" ref={presetRef} onClick={handlePresetClick} disabled={locked}>Presets</button>
+          </div>
+          {
+            showMenu
+              ? <ContextMenu menuItems={menuItems} x={showMenu.x} y={showMenu.y} onClose={handleMenuClose} />
+              : null
+          }
+        </>
+      )}
     </div>
   )
 });

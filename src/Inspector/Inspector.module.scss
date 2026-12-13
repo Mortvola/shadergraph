@@ -89,3 +89,32 @@
   column-gap: 0.25rem;
   width: max-content;
 }
+.lightRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+}
+
+.lightAttenuation {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.5rem;
+
+  > label {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 14ch;
+  }
+
+  > button {
+    justify-self: start;
+  }
+}

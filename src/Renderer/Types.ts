@@ -223,7 +223,10 @@ export type ModificationDescriptor = {
   props?: ComponentPropsDescriptor,
 }
 
+export type LightType = 'point' | 'directional';
+
 export type LightPropsDescriptor = {
+  lightType?: LightType,
   color: number[],
   constant: number,
   linear: number,
@@ -231,6 +234,7 @@ export type LightPropsDescriptor = {
 }
 
 export interface LightPropsInterface {
+  lightType: LightType,
   color: number[],
   constant: number,
   linear: number,

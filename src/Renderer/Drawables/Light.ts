@@ -21,6 +21,12 @@ class Light extends Component implements LightInterface {
     return vec4.create(0, 0, 0, 1);
   }
 
+  get directionToLight(): Vec4 {
+    // Rays travel along local -Z, so the lighting shader uses +Z toward the source.
+    const direction = vec4.create(0, 0, 1, 0);
+    return this.renderNode ? vec4.transformMat4(direction, this.renderNode.transform) : direction;
+  }
+
   computeCentroid(): Vec4 {
     return vec4.create(0, 0, 0, 1);
   }

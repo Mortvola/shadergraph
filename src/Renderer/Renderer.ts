@@ -12,7 +12,7 @@ import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface } from './Types';
-import { lights, maxPointLights } from './shaders/lights';
+import { lights, maxDirectionalLights, maxPointLights } from './shaders/lights';
 import { gpu } from './Gpu';
 import { bindGroups } from './BindGroups';
 import { CustomShaderPipelineError, pipelineManager } from './Pipelines/PipelineManager';
@@ -454,24 +454,19 @@ class Renderer implements RendererInterface {
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[3], 0, cameraPosition as Float32Array);
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[4], 0, this.aspectRatio as Float32Array);
 
-    const lights = this.scene.getLights().slice(0, maxPointLights)
+    const lights = this.scene.getLights();
+    const directionalLights = lights.filter((light) => light.props.lightType === 'directional').slice(0, maxDirectionalLights);
+    const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
 
-    // Update the light information
     lightsStructure.set({
-      numDirectional: 0,
-      directional: [{
-        direction: vec4.transformMat4(
-          vec4.create(1, 1, 1, 0),
-          inverseViewtransform,
-        ),
-        color: vec4.create(1, 1, 1, 1),
-      }],
-      numPointLights: lights.length,
-      pointLights: lights.map((light) => ({
-        position: vec4.transformMat4(
-          light.worldPosition,
-          inverseViewtransform,
-        ),
+      numDirectional: directionalLights.length,
+      directional: directionalLights.map((light) => ({
+        direction: vec4.transformMat4(light.directionToLight, inverseViewtransform),
+        color: light.props.color,
+      })),
+      numPointLights: pointLights.length,
+      pointLights: pointLights.map((light) => ({
+        position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
         color: light.props.color,
         attConstant: light.props.constant,
         attLinear: light.props.linear,

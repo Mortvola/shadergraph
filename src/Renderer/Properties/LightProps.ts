@@ -1,5 +1,5 @@
 import { makeObservable, observable, runInAction } from 'mobx';
-import type { LightPropsDescriptor, LightPropsInterface } from '../Types';
+import type { LightPropsDescriptor, LightPropsInterface, LightType } from '../Types';
 import PropsBase from './PropsBase';
 
 export const LIGHT_DEFAULT_COLOR = [1, 1, 1, 1] as const;
@@ -7,6 +7,8 @@ export const LIGHT_DEFAULT_COLOR = [1, 1, 1, 1] as const;
 export const LIGHT_DEFAULT_ATTENUATION = { constant: 1, linear: 0.09, quadratic: 0.032 } as const;
 
 class LightProps extends PropsBase implements LightPropsInterface {
+  lightType: LightType = 'point';
+
   color: number[] = [...LIGHT_DEFAULT_COLOR];
 
   constant: number = LIGHT_DEFAULT_ATTENUATION.constant;
@@ -18,12 +20,14 @@ class LightProps extends PropsBase implements LightPropsInterface {
   constructor(descriptor?: LightPropsDescriptor) {
     super()
 
+    this.lightType = descriptor?.lightType ?? this.lightType;
     this.color = descriptor?.color ?? this.color;
     this.constant = descriptor?.constant ?? this.constant;
     this.linear = descriptor?.linear ?? this.linear;
     this.quadratic = descriptor?.quadratic ?? this.quadratic;
 
     makeObservable(this, {
+      lightType: observable,
       color: observable,
       constant: observable,
       linear: observable,
@@ -41,6 +45,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   applyModifications(descriptor: Partial<LightPropsDescriptor>, reset: boolean) {
     runInAction(() => {
+      this.lightType = descriptor.lightType ?? (reset ? 'point' : this.lightType);
       this.color = descriptor.color ?? (reset ? [...LIGHT_DEFAULT_COLOR] : this.color);
       this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);
       this.linear = descriptor.linear ?? (reset ? LIGHT_DEFAULT_ATTENUATION.linear : this.linear);
@@ -50,6 +55,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   toDescriptor(): LightPropsDescriptor {
     return ({
+      lightType: this.lightType,
       color: this.color,
       constant: this.constant,
       linear: this.linear,
