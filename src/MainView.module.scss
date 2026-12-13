@@ -57,3 +57,7 @@
   border: unset;
   color: var(--bs-nav-link-color);
 }
+
+.main :global(.canvas-wrapper) > canvas {
+  touch-action: none;
+}

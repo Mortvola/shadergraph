@@ -2,6 +2,7 @@ import React from 'react';
 import styles from './MainView.module.scss';
 import Canvas3d from './Canvas3d';
 import LightBillboards from './Scene/LightBillboards';
+import useViewportDrag from './Scene/useViewportDrag';
 import { useStores } from './State/store';
 import Inspector from './Inspector/Inspector';
 import Project from './Project/Project';
@@ -24,6 +25,7 @@ const MainView: React.FC = observer(() => {
   const [showDialog, setShowDialog] = React.useState(false);
   const dialogRequestedSwitch = React.useRef(false);
   const viewProjection = React.useRef<Mat4>();
+  const meshDrag = useViewportDrag(scene, !graph);
 
   React.useLayoutEffect(() => {
     viewProjection.current = undefined;
@@ -32,8 +34,8 @@ const MainView: React.FC = observer(() => {
     }
   }, [mainView, scene, graph]);
 
-  const handleViewportClick: React.MouseEventHandler<HTMLCanvasElement> = (event) => {
-    if (!scene?.root || !viewProjection.current || event.button !== 0) {
+  const handleViewportPointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
+    if (!scene?.root || !viewProjection.current || event.button !== 0 || meshDrag.isDragging()) {
       return;
     }
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -56,6 +58,7 @@ const MainView: React.FC = observer(() => {
       for (let node = pending.pop(); node; node = pending.pop()) {
         if (node.renderNode === hit.node) {
           scene.setSelected(node);
+          meshDrag.startDrag(event, event.currentTarget, node, viewProjection.current, hit.point, 3);
           return;
         }
         pending.push(...node.children);
@@ -88,6 +91,10 @@ const MainView: React.FC = observer(() => {
   }, [scene, graph, showDialog]);
 
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
+    if (meshDrag.isDragging()) {
+      event.stopPropagation();
+      return;
+    }
     if (event.ctrlKey) {
       mainView?.camera.changeOffset(event.deltaY * 0.01);
     }
@@ -178,7 +185,11 @@ const MainView: React.FC = observer(() => {
           </Container>
         </Navbar>
         {!graph && (
-          <Canvas3d renderer={mainView} onWheel={handleWheel} onClick={handleViewportClick}>
+          <Canvas3d
+            renderer={mainView}
+            onWheel={handleWheel}
+            pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
+          >
             {scene && <LightBillboards renderer={mainView} scene={scene} />}
           </Canvas3d>
         )}
