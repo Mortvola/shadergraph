@@ -46,22 +46,26 @@ const SceneItem: React.FC<PropsType> = observer(({
     scene.draggingNode = null;
   }
 
+  const rowRef = React.useRef<HTMLDivElement>(null);
   const [editing, setEditing] = React.useState<boolean>(false);
   const [name, setName] = React.useState<string>(treeNode.sceneObject.name.get() ?? 'Unknown');
 
   const handleKeyDown: React.KeyboardEventHandler = (event) => {
-    if (event.code === 'Enter') {
-      if (scene.sceneHistoryPending) {
-        return;
-      }
+    if (event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node)) {
+      return;
+    }
+    if (event.key === 'Enter' && !scene.sceneHistoryPending) {
+      event.preventDefault();
       if (editing) {
         treeNode.changeName(name);
+        rowRef.current?.focus({ preventScroll: true });
+        setEditing(false);
       } else {
         setName(treeNode.sceneObject.name.get() ?? '');
+        setEditing(true);
       }
-      setEditing(!editing);
-    }
-    else if (event.code === 'Escape') {
+    } else if (event.key === 'Escape' && editing) {
+      rowRef.current?.focus({ preventScroll: true });
       setEditing(false);
     }
   }
@@ -144,6 +148,7 @@ const SceneItem: React.FC<PropsType> = observer(({
   return (
     <div
       className={className}
+      ref={rowRef}
       onClick={handleClick}
       draggable={draggable}
       onDragStart={handleDragStart}
