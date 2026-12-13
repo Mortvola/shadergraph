@@ -48,14 +48,13 @@ const Transform: React.FC<PropsType> = observer(({
       ] as const).map(([channel, label]) => (
         <Property
           key={channel}
-          className={styles.transform}
           label={label}
           property={transformProps[channel]}
           sceneNode={sceneNode}
           componentType={ComponentType.Transform}
           propertyPath={channel}
         >
-          <div>
+          <div className={styles.transform}>
             {([0, 1, 2] as const).map((axis) => {
               const value = transformProps[channel].get()[axis];
               return (

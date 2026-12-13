@@ -28,11 +28,14 @@
 }
 
 .transform {
-  padding: 0.25rem 0;
-
-  > div {
-    display: flex;
-    column-gap: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 0.25rem;
+  
+  > input {
+    width: 5.25rem;
+    max-width: 100%;
   }
 }
 
