@@ -45,28 +45,52 @@ fn samplePointShadow(offset: vec3f, slot: i32, far: f32) -> f32 {
   return textureSampleCompareLevel(pointShadowDepth1, shadowSampler, offset, reference);
 }
 
-fn pointVisibility(viewOffset: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
+fn samplePointShadowOnPlane(ray: vec3f, normal: vec3f, planeDistance: f32, slot: i32, far: f32) -> f32 {
+  let offset = ray * (planeDistance / dot(normal, ray));
+  return samplePointShadow(offset, slot, far);
+}
+
+fn pointVisibility(viewOffset: vec3f, viewNormal: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
   if (distanceToLight <= ${pointShadowNear}f || distanceToLight >= far) {
     return 1.0;
   }
 
-  let offset = (inverseViewMatrix * vec4f(viewOffset, 0.0)).xyz;
+  let receiver = (inverseViewMatrix * vec4f(viewOffset, 0.0)).xyz;
+  let normal = normalize((inverseViewMatrix * vec4f(viewNormal, 0.0)).xyz);
+  let facing = dot(normal, normalize(-receiver));
+  let axes = abs(receiver);
+  let faceDepth = max(axes.x, max(axes.y, axes.z));
+  let texelSize = 2.0 * faceDepth / f32(${pointShadowResolution});
+
+  // Move the receiver toward the lit side by at most one shadow texel.
+  // The offset is strongest at grazing angles, where depth varies across a texel.
+  let receiverBias = texelSize * (1.0 - clamp(facing, 0.0, 1.0));
+  let offset = receiver + normal * receiverBias;
   let direction = normalize(offset);
+  let incidence = abs(dot(normal, direction));
+  // Shrink the kernel near grazing angles, where a small ray offset can move
+  // its intersection far along the receiver plane.
+  let radius = (2.0 / f32(${pointShadowResolution})) * smoothstep(0.02, 0.1, incidence);
   let up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(direction.y) > 0.99);
   let tangent = normalize(cross(up, direction));
   let bitangent = cross(direction, tangent);
-  let radius = 2.0 / f32(${pointShadowResolution});
+  let center = samplePointShadow(offset, slot, far);
+  let fade = smoothstep(far * 0.9, far, distanceToLight);
+  if (radius == 0.0) {
+    return mix(center, 1.0, fade);
+  }
 
-  // Offset cubemap directions in world space so taps can cross face edges.
-  // Project each tap at the receiver's radial distance using its own face depth.
+  // Compare each cubemap tap at the depth where its ray reaches the receiver
+  // plane. A shared radial distance can put neighboring taps below the surface.
+  let planeDistance = dot(normal, offset);
   let visibility = (
-    samplePointShadow(offset, slot, far)
-    + samplePointShadow(normalize(direction + radius * tangent) * distanceToLight, slot, far)
-    + samplePointShadow(normalize(direction - radius * tangent) * distanceToLight, slot, far)
-    + samplePointShadow(normalize(direction + radius * bitangent) * distanceToLight, slot, far)
-    + samplePointShadow(normalize(direction - radius * bitangent) * distanceToLight, slot, far)
+    center
+    + samplePointShadowOnPlane(direction + radius * tangent, normal, planeDistance, slot, far)
+    + samplePointShadowOnPlane(direction - radius * tangent, normal, planeDistance, slot, far)
+    + samplePointShadowOnPlane(direction + radius * bitangent, normal, planeDistance, slot, far)
+    + samplePointShadowOnPlane(direction - radius * bitangent, normal, planeDistance, slot, far)
   ) * 0.2;
-  return mix(visibility, 1.0, smoothstep(far * 0.9, far, distanceToLight));
+  return mix(visibility, 1.0, fade);
 }
 
 fn sampleCascade(worldPosition: vec4f, cascade: u32) -> f32 {
@@ -163,7 +187,7 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
 
     var shadow = 1.0;
     if (pointLight.shadowSlot >= 0) {
-      shadow = pointVisibility(offset, distance, pointLight.shadowSlot, pointLight.shadowDistance);
+      shadow = pointVisibility(offset, normal, distance, pointLight.shadowSlot, pointLight.shadowDistance);
     }
     let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);
 
