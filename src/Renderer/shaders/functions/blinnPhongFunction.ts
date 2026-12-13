@@ -24,9 +24,11 @@ fn blinnPhong(
   }
   output.diffuse = NdotL * lightColor * attenuation;
 
-  var halfwayDir = normalize(viewDirection + lightDirection);
-  var NdotH = dot(normal, halfwayDir);
-  output.specular = specularStrength * pow(max(NdotH, 0), shininess) * lightColor * attenuation;
+  let halfway = viewDirection + lightDirection;
+  let halfwayDir = halfway * inverseSqrt(max(dot(halfway, halfway), 1e-8));
+  let NdotH = max(dot(normal, halfwayDir), 0.0);
+  // Weight specular by the incident cosine so grazing faces fade to zero instead of flickering.
+  output.specular = NdotL * specularStrength * pow(NdotH, shininess) * lightColor * attenuation;
 
   return output;
 }
