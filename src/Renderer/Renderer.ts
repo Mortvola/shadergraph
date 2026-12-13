@@ -10,6 +10,8 @@ import { degToRad } from './Math';
 import RenderNode from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import DirectionalShadowPass, { getDisabledShadowBindings } from './RenderPasses/DirectionalShadowPass';
+import PointShadowPass, { getDisabledPointShadowView } from './RenderPasses/PointShadowPass';
+import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface } from './Types';
@@ -108,6 +110,7 @@ class Renderer implements RendererInterface {
   combinePass: CombinePass | null = null;
 
   private readonly directionalShadows?: DirectionalShadowPass;
+  private readonly pointShadows?: PointShadowPass;
 
   directionalShadowDistance = 60;
 
@@ -147,7 +150,9 @@ class Renderer implements RendererInterface {
     this.aspectRatio[0] = 1.0;
 
     if (floor) {
-      this.directionalShadows = new DirectionalShadowPass();
+      const depthPass = new ShadowDepthPass();
+      this.directionalShadows = new DirectionalShadowPass(depthPass);
+      this.pointShadows = new PointShadowPass(depthPass);
       this.scene.addNode(floor);
     }
 
@@ -420,6 +425,7 @@ class Renderer implements RendererInterface {
       this.combinePass = new CombinePass(
         this.albedoTextureView, this.positionTextureView, this.scratchTextureView, this.decalView,
         this.directionalShadows?.bindings ?? getDisabledShadowBindings(),
+        this.pointShadows?.view ?? getDisabledPointShadowView(),
       );
 
       this.screenTextureView = createTexture(context).createView();
@@ -474,6 +480,9 @@ class Renderer implements RendererInterface {
     const shadowDirection = directionalLights[shadowDirectionalIndex]?.directionToLight;
     const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
 
+    const shadowPointIndex = this.pointShadows ? pointLights.findIndex((light) => light.props.pointCastShadows) : -1;
+    const shadowPointPosition = pointLights[shadowPointIndex]?.worldPosition;
+
     lightsStructure.set({
       numDirectional: directionalLights.length,
       shadowDirectionalIndex,
@@ -482,6 +491,7 @@ class Renderer implements RendererInterface {
         color: light.props.color,
       })),
       numPointLights: pointLights.length,
+      shadowPointIndex,
       pointLights: pointLights.map((light) => ({
         position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
         color: light.props.color,
@@ -520,7 +530,7 @@ class Renderer implements RendererInterface {
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
-      this.submitRenderPasses(projection, cameraToWorld, shadowDirection);
+      this.submitRenderPasses(projection, cameraToWorld, shadowDirection, shadowPointPosition);
 
       if (this.frameListeners.size) {
         const viewProjection = mat4.multiply(projection, inverseViewtransform);
@@ -533,14 +543,16 @@ class Renderer implements RendererInterface {
 
   // Note: do not place any awaits in the method as it can cause microtasks to execute
   // which can impact the rendering process.
-  private submitRenderPasses(projection: Mat4, cameraToWorld: Mat4, shadowDirection?: Vec4) {
+  private submitRenderPasses(
+    projection: Mat4, cameraToWorld: Mat4, shadowDirection?: Vec4, shadowPointPosition?: Vec4,
+  ) {
     if (this.context && this.frameBindGroup) {
       const commandEncoder = gpu.device.createCommandEncoder();
 
       const canvasView = this.context.getCurrentTexture().createView()
 
       const shadows = shadowDirection && this.directionalShadows;
-      const shadowCasters = shadows ? this.deferredRenderPass!.getShadowCasters() : undefined;
+      const shadowCasters = shadows || shadowPointPosition ? this.deferredRenderPass!.getShadowCasters() : undefined;
       this.deferredRenderPass!.render(
         this.albedoTextureView!,
         this.positionTextureView!,
@@ -564,6 +576,9 @@ class Renderer implements RendererInterface {
               height: this.context.canvas.height,
             } : undefined,
           );
+        }
+        if (shadowPointPosition && shadowCasters) {
+          this.pointShadows?.render(commandEncoder, shadowCasters, shadowPointPosition);
         }
         this.decalPass!.render(this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup)
 

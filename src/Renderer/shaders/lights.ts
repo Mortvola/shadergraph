@@ -20,6 +20,7 @@ struct Lights {
   shadowDirectionalIndex: i32,
   directional: array<DirectionalLight, ${maxDirectionalLights}>,
   numPointLights: u32,
+  shadowPointIndex: i32,
   pointLights: array<PointLight, ${maxPointLights}>,
 }
 `

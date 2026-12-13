@@ -11,6 +11,8 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   castShadows = true;
 
+  pointCastShadows = false;
+
   color: number[] = [...LIGHT_DEFAULT_COLOR];
 
   constant: number = LIGHT_DEFAULT_ATTENUATION.constant;
@@ -24,6 +26,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
     this.lightType = descriptor?.lightType ?? this.lightType;
     this.castShadows = descriptor?.castShadows ?? this.castShadows;
+    this.pointCastShadows = descriptor?.pointCastShadows ?? this.pointCastShadows;
     this.color = descriptor?.color ?? this.color;
     this.constant = descriptor?.constant ?? this.constant;
     this.linear = descriptor?.linear ?? this.linear;
@@ -32,6 +35,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     makeObservable(this, {
       lightType: observable,
       castShadows: observable,
+      pointCastShadows: observable,
       color: observable,
       constant: observable,
       linear: observable,
@@ -51,6 +55,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     runInAction(() => {
       this.lightType = descriptor.lightType ?? (reset ? 'point' : this.lightType);
       this.castShadows = descriptor.castShadows ?? (reset ? true : this.castShadows);
+      this.pointCastShadows = descriptor.pointCastShadows ?? (reset ? false : this.pointCastShadows);
       this.color = descriptor.color ?? (reset ? [...LIGHT_DEFAULT_COLOR] : this.color);
       this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);
       this.linear = descriptor.linear ?? (reset ? LIGHT_DEFAULT_ATTENUATION.linear : this.linear);
@@ -62,6 +67,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     return ({
       lightType: this.lightType,
       castShadows: this.castShadows,
+      pointCastShadows: this.pointCastShadows,
       color: this.color,
       constant: this.constant,
       linear: this.linear,

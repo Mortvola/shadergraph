@@ -232,6 +232,7 @@ export type LightType = 'point' | 'directional';
 export type LightPropsDescriptor = {
   lightType?: LightType,
   castShadows?: boolean,
+  pointCastShadows?: boolean,
   color: number[],
   constant: number,
   linear: number,
@@ -241,6 +242,7 @@ export type LightPropsDescriptor = {
 export interface LightPropsInterface {
   lightType: LightType,
   castShadows: boolean,
+  pointCastShadows: boolean,
   color: number[],
   constant: number,
   linear: number,

@@ -1,6 +1,7 @@
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
 import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from '../DirectionalShadowCascades';
+import { pointShadowFar, pointShadowNear } from '../PointShadowSettings';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
 export const deferredCombine = /*wgsl*/`
@@ -25,6 +26,26 @@ struct DirectionalShadows {
 @group(1) @binding(5) var<uniform> shadows: DirectionalShadows;
 @group(1) @binding(6) var shadowDepth: texture_depth_2d_array;
 @group(1) @binding(7) var shadowSampler: sampler_comparison;
+@group(1) @binding(8) var pointShadowDepth: texture_depth_cube;
+
+fn pointVisibility(viewOffset: vec3f, distanceToLight: f32) -> f32 {
+  let near = ${pointShadowNear}f;
+  let far = ${pointShadowFar}f;
+  if (distanceToLight >= far) {
+    return 1.0;
+  }
+
+  let offset = (inverseViewMatrix * vec4f(viewOffset, 0.0)).xyz;
+  let axes = abs(offset);
+  let faceDepth = max(axes.x, max(axes.y, axes.z));
+  if (faceDepth <= near) {
+    return 1.0;
+  }
+
+  let projected = far / (far - near) * (1.0 - near / faceDepth);
+  let visibility = textureSampleCompareLevel(pointShadowDepth, shadowSampler, offset, projected - 0.000002);
+  return mix(visibility, 1.0, smoothstep(far * 0.9, far, distanceToLight));
+}
 
 fn sampleCascade(worldPosition: vec4f, cascade: u32) -> f32 {
   let projected = shadows.matrices[cascade] * worldPosition;
@@ -110,16 +131,19 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
   }
 
   for (var i: u32 = 0; i < lights.numPointLights; i++) {
-    var pointLight = lights.pointLights[i];\
-
-    var lightColor = pointLight.color.rgb;
-    var lightDirection = normalize(pointLight.position.xyz - position);
-
-    var distance = distance(pointLight.position.xyz, position);
+    let pointLight = lights.pointLights[i];
+    let offset = position - pointLight.position.xyz;
+    let lightColor = pointLight.color.rgb;
+    let lightDirection = normalize(-offset);
+    let distance = length(offset);
     var attenuation = 1.0 
       / (pointLight.attConstant + pointLight.attLinear * distance + pointLight.attQuadratic * distance * distance);
 
-    var result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation);
+    var shadow = 1.0;
+    if (i32(i) == lights.shadowPointIndex) {
+      shadow = pointVisibility(offset, distance);
+    }
+    let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);
 
     lighting.diffuse += result.diffuse;
     lighting.specular += result.specular;

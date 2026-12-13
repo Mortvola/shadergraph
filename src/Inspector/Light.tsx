@@ -100,21 +100,23 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
     }
   };
 
+  const shadowProperty = lightProps.lightType === 'point' ? 'pointCastShadows' : 'castShadows';
+
   const setCastShadows = (value: boolean) => {
     if (tracked) {
       scene.setComponentProperty(sceneNode, {
         componentType: ComponentType.Light,
-        path: ['castShadows'],
+        path: [shadowProperty],
         grouping: 'discrete',
-        defaultValue: true,
+        defaultValue: shadowProperty === 'castShadows',
         field: {
-          get: () => lightProps.castShadows,
-          replace: (castShadows) => { lightProps.castShadows = castShadows; },
+          get: () => lightProps[shadowProperty],
+          replace: (castShadows) => { lightProps[shadowProperty] = castShadows; },
         },
       }, value);
     } else {
       runInAction(() => {
-        lightProps.castShadows = value;
+        lightProps[shadowProperty] = value;
         lightProps.handleChange();
       });
     }
@@ -175,17 +177,15 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
           onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
         />
       </div>
-      {lightProps.lightType === 'directional' && (
-        <label className={styles.lightRow}>
-          <input
-            type="checkbox"
-            checked={lightProps.castShadows}
-            disabled={locked}
-            onChange={(event) => setCastShadows(event.target.checked)}
-          />
-          Cast Shadows
-        </label>
-      )}
+      <label className={styles.lightRow}>
+        <input
+          type="checkbox"
+          checked={lightProps[shadowProperty]}
+          disabled={locked}
+          onChange={(event) => setCastShadows(event.target.checked)}
+        />
+        Cast Shadows
+      </label>
       {lightProps.lightType === 'point' && (
         <>
           <div>Attenuation:</div>

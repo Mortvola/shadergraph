@@ -766,6 +766,24 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     assert.equal((await saved()).castShadows, undefined);
     await step('redo');
     assertLive({ castShadows: false });
+
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['lightType'], grouping: 'discrete', defaultValue: 'point',
+      field: { get: () => light.lightType, replace: (value) => { light.lightType = value; } },
+    }, 'point');
+    await scene.pendingSaves;
+    assertLive({ pointCastShadows: false, castShadows: false, lightType: 'point' });
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['pointCastShadows'], grouping: 'discrete', defaultValue: false,
+      field: { get: () => light.pointCastShadows, replace: (value) => { light.pointCastShadows = value; } },
+    }, true);
+    await scene.pendingSaves;
+    assertLive({ pointCastShadows: true, castShadows: false });
+    assert.equal((await saved()).pointCastShadows, true);
+    await step('undo');
+    assertLive({ pointCastShadows: false, castShadows: false });
+    await step('redo');
+    assertLive({ pointCastShadows: true, castShadows: false });
   } finally {
     await db.end();
   }

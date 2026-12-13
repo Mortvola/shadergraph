@@ -21,6 +21,7 @@ class CombinePass {
     normalView: GPUTextureView,
     decalView: GPUTextureView,
     shadows: ShadowBindings,
+    pointShadowView: GPUTextureView,
   ) {
     const bindGroupLayout = gpu.device.createBindGroupLayout({
       label: 'Deferred Combine Pass',
@@ -53,6 +54,7 @@ class CombinePass {
         { binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
         { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
         { binding: 7, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } },
+        { binding: 8, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: 'cube' } },
       ],
     });
 
@@ -85,6 +87,7 @@ class CombinePass {
         { binding: 5, resource: { buffer: shadows.buffer } },
         { binding: 6, resource: shadows.view },
         { binding: 7, resource: shadows.sampler },
+        { binding: 8, resource: pointShadowView },
       ],
     });
 
