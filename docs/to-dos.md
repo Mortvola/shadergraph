@@ -20,9 +20,18 @@ The feature backlog is listed in priority order. The network investigation depen
 
 ## Unranked proposals
 
+- **Spot lights.** Add a cone-shaped light with configurable inner and outer angles, range, and shadow casting. Use the scene node’s transform to aim it.
+- **Light-emitting particles.** Let selected particles carry real-time point lights that illuminate nearby surfaces. Configure the fraction of particles that carry lights and cap the number of active lights per emitter.
 - **Reusable shader subgraphs.** Define a group of shader nodes with named, typed inputs and outputs, then use it as a node in other shader graphs. Start with shared subgraph assets and detect circular references.
 - Vertex-stage authoring for shader graphs, starting with mesh displacement and normals.
 - Port the Waves ocean simulation and water shader to WebGPU.
+
+## Renderer performance follow-up
+
+Safari 26.5.2 measurements used a fixed camera and a 2080 × 1412 viewport at 100% render scale.
+
+- **Point shadows.** Shadow Tests held about 60 viewport FPS with an 18 ms p95 submission interval for zero, two, and four casters. Median GPU frame time was 6.4 ms with zero casters, 6.4–6.6 ms with two cached casters, and 9.2–9.5 ms with four. Moving one light rebuilt only its cubemap (1.1 ms median, 1.8 ms p95), and the other three stayed cached. Keep two slots as the default and four as an opt-in.
+- **Bloom.** In Fountains, a temporary half-resolution blur lowered median GPU frame time from 6.6 ms to 5.6 ms. Both modes held about 60 viewport FPS with a 19 ms p95 submission interval. Revisit half-resolution bloom when a heavier glow scene shows a frame-pacing benefit.
 
 ## Completed
 

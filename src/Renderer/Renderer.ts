@@ -170,10 +170,6 @@ class Renderer implements RendererInterface {
 
   showShadowCascades = false;
 
-  pointShadowSamples: 1 | 5 = 5;
-
-  bypassPointShadowSampling = false;
-
   constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
@@ -653,8 +649,6 @@ class Renderer implements RendererInterface {
           this.frameBindGroup.bindGroup,
           this.previewCheckerboard,
           this.showShadowCascades,
-          this.pointShadowSamples,
-          this.bypassPointShadowSampling,
           timedFrame?.recordPass('Deferred lighting'),
         )
 

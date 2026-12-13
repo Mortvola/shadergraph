@@ -28,7 +28,6 @@ struct DirectionalShadows {
 @group(1) @binding(7) var shadowSampler: sampler_comparison;
 ${pointShadowMapBindings.map((binding, slot) =>
   `@group(1) @binding(${binding}) var pointShadowDepth${slot}: texture_depth_cube;`).join('\n')}
-@group(1) @binding(12) var<uniform> bypassPointShadowSampling: u32;
 
 fn samplePointShadow(offset: vec3f, slot: i32, far: f32) -> f32 {
   let near = ${pointShadowNear}f;
@@ -53,8 +52,6 @@ fn samplePointShadowOnPlane(ray: vec3f, normal: vec3f, planeDistance: f32, slot:
   return samplePointShadow(offset, slot, far);
 }
 
-override filterPointShadows: bool = true;
-
 fn pointVisibility(viewOffset: vec3f, viewNormal: vec3f, distanceToLight: f32, slot: i32, far: f32) -> f32 {
   if (distanceToLight <= ${pointShadowNear}f || distanceToLight >= far) {
     return 1.0;
@@ -73,9 +70,6 @@ fn pointVisibility(viewOffset: vec3f, viewNormal: vec3f, distanceToLight: f32, s
   let offset = receiver + normal * receiverBias;
   let center = samplePointShadow(offset, slot, far);
   let fade = smoothstep(far * 0.9, far, distanceToLight);
-  if (!filterPointShadows) {
-    return mix(center, 1.0, fade);
-  }
 
   let direction = normalize(offset);
   let incidence = abs(dot(normal, direction));
@@ -201,7 +195,7 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
       / (pointLight.attConstant + pointLight.attLinear * distance + pointLight.attQuadratic * distance * distance);
 
     var shadow = 1.0;
-    if (bypassPointShadowSampling == 0u && pointLight.shadowSlot >= 0) {
+    if (pointLight.shadowSlot >= 0) {
       shadow = pointVisibility(offset, normal, distance, pointLight.shadowSlot, pointLight.shadowDistance);
     }
     let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);

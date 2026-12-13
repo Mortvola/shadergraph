@@ -7,21 +7,15 @@ import { pointShadowMapBindings } from '../PointShadowSettings';
 import { getDisabledPointShadowView } from './PointShadowPass';
 
 class CombinePass {
-  private readonly lightingPipelines = new Map<string, GPURenderPipeline>();
+  private readonly lightingPipeline: GPURenderPipeline;
+
+  private checkerboardPipeline?: GPURenderPipeline;
 
   private cascadeDebugPipeline?: GPURenderPipeline;
 
   private readonly bindGroupLayout: GPUBindGroupLayout;
 
   private readonly bindGroupEntries: GPUBindGroupEntry[];
-
-  private readonly shadowSamplingOptions = gpu.device.createBuffer({
-    label: 'Point shadow sampling options',
-    size: Uint32Array.BYTES_PER_ELEMENT,
-    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
-
-  private bypassPointShadowSampling = false;
 
   deferredCombineBindGroup: GPUBindGroup
 
@@ -67,7 +61,6 @@ class CombinePass {
         ...pointShadowMapBindings.map((binding): GPUBindGroupLayoutEntry => ({
           binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: 'cube' },
         })),
-        { binding: 12, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
       ],
     });
 
@@ -83,10 +76,9 @@ class CombinePass {
       { binding: 5, resource: { buffer: shadows.buffer } },
       { binding: 6, resource: shadows.view },
       { binding: 7, resource: shadows.sampler },
-      { binding: 12, resource: { buffer: this.shadowSamplingOptions } },
     ];
     this.deferredCombineBindGroup = this.createBindGroup(pointShadowViews);
-    this.getLightingPipeline(false, 5);
+    this.lightingPipeline = this.createPipeline();
   }
 
   setPointShadowViews(views: readonly GPUTextureView[]) {
@@ -106,17 +98,7 @@ class CombinePass {
     });
   }
 
-  private getLightingPipeline(checkerboard: boolean, pointShadowSamples: 1 | 5) {
-    const key = `${checkerboard}:${pointShadowSamples}`;
-    let pipeline = this.lightingPipelines.get(key);
-    if (!pipeline) {
-      pipeline = this.createPipeline(checkerboard, false, pointShadowSamples);
-      this.lightingPipelines.set(key, pipeline);
-    }
-    return pipeline;
-  }
-
-  private createPipeline(checkerboard: boolean, showShadowCascades: boolean, pointShadowSamples: 1 | 5) {
+  private createPipeline(checkerboard = false, showShadowCascades = false) {
     const shaderModule = gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: deferredCombine,
@@ -134,7 +116,6 @@ class CombinePass {
         constants: {
           showCheckerboard: checkerboard ? 1 : 0,
           showShadowCascades: showShadowCascades ? 1 : 0,
-          filterPointShadows: pointShadowSamples === 5 ? 1 : 0,
         },
         targets: [
           {
@@ -165,16 +146,8 @@ class CombinePass {
     frameBindGroup: GPUBindGroup,
     checkerboard = false,
     showShadowCascades = false,
-    pointShadowSamples: 1 | 5 = 5,
-    bypassPointShadowSampling = false,
     timestampWrites?: GPURenderPassTimestampWrites,
   ) {
-    // Keep the same pipeline and bindings for both profiling measurements.
-    if (bypassPointShadowSampling !== this.bypassPointShadowSampling) {
-      this.bypassPointShadowSampling = bypassPointShadowSampling;
-      gpu.device.queue.writeBuffer(this.shadowSamplingOptions, 0, new Uint32Array([Number(bypassPointShadowSampling)]));
-    }
-
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
       timestampWrites,
@@ -189,8 +162,10 @@ class CombinePass {
     });
 
     const pipeline = showShadowCascades
-      ? this.cascadeDebugPipeline ??= this.createPipeline(false, true, 5)
-      : this.getLightingPipeline(checkerboard, pointShadowSamples);
+      ? this.cascadeDebugPipeline ??= this.createPipeline(false, true)
+      : checkerboard
+        ? this.checkerboardPipeline ??= this.createPipeline(true)
+        : this.lightingPipeline;
     passEncoder.setPipeline(pipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
     passEncoder.setBindGroup(1, this.deferredCombineBindGroup);

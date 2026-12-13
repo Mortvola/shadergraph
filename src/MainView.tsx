@@ -29,16 +29,10 @@ const MainView: React.FC = observer(() => {
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
   const [renderScale, setRenderScale] = React.useState(1);
   const [showSelectionOutline, setShowSelectionOutline] = React.useState(true);
-  const [pointShadowSamples, setPointShadowSamples] = React.useState<1 | 5>(5);
   const [pointShadowSlots, setPointShadowSlots] = React.useState<PointShadowSlotCount>(2);
   React.useLayoutEffect(() => {
     mainView.pointShadowSlotCount = pointShadowSlots;
   }, [mainView, pointShadowSlots]);
-  const [bypassPointShadowSampling, setBypassPointShadowSampling] = React.useState(false);
-  React.useLayoutEffect(() => {
-    mainView.pointShadowSamples = pointShadowSamples;
-    mainView.bypassPointShadowSampling = bypassPointShadowSampling;
-  }, [mainView, pointShadowSamples, bypassPointShadowSampling]);
   const [gpuTiming, setGpuTiming] = React.useState<GpuTimingSample | null>();
   const gpuTimingVisible = showGpuTiming && !graph;
   React.useEffect(() => {
@@ -246,28 +240,6 @@ const MainView: React.FC = observer(() => {
                       <option value={2}>2</option>
                       <option value={4}>4</option>
                     </select>
-                  </label>
-                </div>
-                <div className="dropdown-item">
-                  <label>
-                    Point Shadow Samples{' '}
-                    <select
-                      value={pointShadowSamples}
-                      onChange={(event) => setPointShadowSamples(event.currentTarget.value === '1' ? 1 : 5)}
-                    >
-                      <option value={1}>1</option>
-                      <option value={5}>5</option>
-                    </select>
-                  </label>
-                </div>
-                <div className="dropdown-item">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={bypassPointShadowSampling}
-                      onChange={(event) => setBypassPointShadowSampling(event.currentTarget.checked)}
-                    />{' '}
-                    Bypass Point Shadow Sampling
                   </label>
                 </div>
                 <div className="dropdown-item">
