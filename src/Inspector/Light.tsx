@@ -100,6 +100,26 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
     }
   };
 
+  const setCastShadows = (value: boolean) => {
+    if (tracked) {
+      scene.setComponentProperty(sceneNode, {
+        componentType: ComponentType.Light,
+        path: ['castShadows'],
+        grouping: 'discrete',
+        defaultValue: true,
+        field: {
+          get: () => lightProps.castShadows,
+          replace: (castShadows) => { lightProps.castShadows = castShadows; },
+        },
+      }, value);
+    } else {
+      runInAction(() => {
+        lightProps.castShadows = value;
+        lightProps.handleChange();
+      });
+    }
+  };
+
   const handlePresetClick = () => {
     if (!showMenu) {
       const element = presetRef.current;
@@ -155,6 +175,17 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
           onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
         />
       </div>
+      {lightProps.lightType === 'directional' && (
+        <label className={styles.lightRow}>
+          <input
+            type="checkbox"
+            checked={lightProps.castShadows}
+            disabled={locked}
+            onChange={(event) => setCastShadows(event.target.checked)}
+          />
+          Cast Shadows
+        </label>
+      )}
       {lightProps.lightType === 'point' && (
         <>
           <div>Attenuation:</div>

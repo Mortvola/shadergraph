@@ -76,7 +76,7 @@ const cascadeColors = array(
 
 fn shadowCascadeColor(depth: f32) -> vec3f {
   let cascade = shadowCascadeAtDepth(depth);
-  if (lights.numDirectional == 0u || cascade == ${shadowCascadeCount}u) {
+  if (lights.shadowDirectionalIndex < 0 || cascade == ${shadowCascadeCount}u) {
     return cascadeColors[${shadowCascadeCount}u];
   }
   return mix(cascadeColors[cascade], cascadeColors[cascade + 1u], cascadeBlend(cascade, depth));
@@ -100,7 +100,7 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
     var lightDirection = normalize(light.direction.xyz);
   
     var visibility = 1.0;
-    if (i == 0u) {
+    if (i32(i) == lights.shadowDirectionalIndex) {
       visibility = directionalVisibility(position);
     }
     var result = blinnPhong(viewDir, normal, lightDirection, lightColor, visibility);

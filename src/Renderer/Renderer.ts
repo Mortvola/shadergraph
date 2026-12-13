@@ -468,11 +468,15 @@ class Renderer implements RendererInterface {
 
     const lights = this.scene.getLights();
     const directionalLights = lights.filter((light) => light.props.lightType === 'directional').slice(0, maxDirectionalLights);
-    const shadowDirection = directionalLights[0]?.directionToLight;
+    const shadowDirectionalIndex = this.directionalShadows
+      ? directionalLights.findIndex((light) => light.props.castShadows)
+      : -1;
+    const shadowDirection = directionalLights[shadowDirectionalIndex]?.directionToLight;
     const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
 
     lightsStructure.set({
       numDirectional: directionalLights.length,
+      shadowDirectionalIndex,
       directional: directionalLights.map((light) => ({
         direction: vec4.transformMat4(light.directionToLight, inverseViewtransform),
         color: light.props.color,

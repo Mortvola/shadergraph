@@ -752,6 +752,20 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     assert.deepEqual(await saved(), { color: lastColor, ...nextPreset });
     await step('redo');
     assertLive({ lightType: 'directional', ...nextPreset });
+
+    assert.equal(light.castShadows, true);
+    scene.setComponentProperty(node, {
+      componentType: 'Light', path: ['castShadows'], grouping: 'discrete', defaultValue: true,
+      field: { get: () => light.castShadows, replace: (value) => { light.castShadows = value; } },
+    }, false);
+    await scene.pendingSaves;
+    assertLive({ castShadows: false, lightType: 'directional' });
+    assert.equal((await saved()).castShadows, false);
+    await step('undo');
+    assertLive({ castShadows: true, lightType: 'directional' });
+    assert.equal((await saved()).castShadows, undefined);
+    await step('redo');
+    assertLive({ castShadows: false });
   } finally {
     await db.end();
   }
