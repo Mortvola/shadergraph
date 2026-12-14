@@ -2022,3 +2022,18 @@ test('node activation is inherited, persisted and replayable, including prefab o
     await db.end();
   }
 });
+
+test('point shadow slots default to two and persist independently per project', async () => {
+  const first = await expectSuccess(request('POST', '/api/projects'));
+  const second = await expectSuccess(request('POST', '/api/projects'));
+  const firstPath = `/api/projects/${first.id}`;
+  const secondPath = `/api/projects/${second.id}`;
+
+  assert.equal((await expectSuccess(request('GET', firstPath))).pointShadowSlots, 2);
+  assert.equal((await request('PATCH', firstPath, { pointShadowSlots: 4 })).status, 204);
+  assert.equal((await expectSuccess(request('GET', firstPath))).pointShadowSlots, 4);
+  assert.equal((await expectSuccess(request('GET', secondPath))).pointShadowSlots, 2);
+
+  assert.equal((await request('PATCH', firstPath, { pointShadowSlots: 3 })).status, 400);
+  assert.equal((await expectSuccess(request('GET', firstPath))).pointShadowSlots, 4);
+});

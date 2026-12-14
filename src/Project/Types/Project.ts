@@ -14,6 +14,7 @@ import type { ProjectItemRecord } from '../../State/ProjectItemRecord';
 import type SceneNode from '../../Scene/Types/SceneNode';
 import SceneObjectProjectItem from './SceneObjectProjectItem';
 import ModelProjectItem from './ModelProjectItem';
+import { defaultPointShadowSlotCount, type PointShadowSlotCount } from '../../Renderer/PointShadowSettings';
 
 class Project implements ProjectInterface {
   @observable
@@ -22,8 +23,15 @@ class Project implements ProjectInterface {
   @observable
   accessor selectedItem: ProjectItemLike | null = null;
 
+  private id?: number;
+
+  @observable
+  accessor pointShadowSlots: PointShadowSlotCount = defaultPointShadowSlotCount;
+
   async open(projectId: number) {
-    const response = await Http.get<{ id: number, name: string, rootFolder: number }>(`/api/projects/${projectId}`);
+    const response = await Http.get<{
+      id: number; name: string; rootFolder: number; pointShadowSlots?: PointShadowSlotCount;
+    }>(`/api/projects/${projectId}`);
 
     if (!response.ok) {
       throw new Error('Could not load the project.');
@@ -32,7 +40,23 @@ class Project implements ProjectInterface {
     const body = await response.body();
     const root = new Folder(body.rootFolder, body.name, null, this);
     await this.loadFolder(root);
-    runInAction(() => { this.projectItems = root });
+    runInAction(() => {
+      this.id = body.id;
+      this.pointShadowSlots = body.pointShadowSlots === 4 ? 4 : defaultPointShadowSlotCount;
+      this.projectItems = root;
+    });
+  }
+
+  async savePointShadowSlots(slots: PointShadowSlotCount) {
+    if (this.id === undefined) throw new Error('Open a project before editing its settings.');
+
+    const response = await Http.patch<{ pointShadowSlots: PointShadowSlotCount }, void>(
+      `/api/projects/${this.id}`, { pointShadowSlots: slots },
+    );
+    if (!response.ok) {
+      throw new Error(await response.errorMessage('Could not save the project settings.'));
+    }
+    runInAction(() => { this.pointShadowSlots = slots; });
   }
 
   private async loadFolder(folder: FolderInterface) {

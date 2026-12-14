@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './MainView.module.scss';
 import Canvas3d from './Canvas3d';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
-import type { PointShadowSlotCount } from './Renderer/PointShadowSettings';
+import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
 import LightBillboards from './Scene/LightBillboards';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import useViewportDrag from './Scene/useViewportDrag';
@@ -26,10 +26,11 @@ const MainView: React.FC = observer(() => {
   const { mainView, scene, project, graph } = store;
 
   const [showDialog, setShowDialog] = React.useState(false);
+  const [settingsProject, setSettingsProject] = React.useState<typeof project>();
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
   const [renderScale, setRenderScale] = React.useState(1);
   const [showSelectionOutline, setShowSelectionOutline] = React.useState(true);
-  const [pointShadowSlots, setPointShadowSlots] = React.useState<PointShadowSlotCount>(2);
+  const pointShadowSlots = project.pointShadowSlots;
   React.useLayoutEffect(() => {
     mainView.pointShadowSlotCount = pointShadowSlots;
   }, [mainView, pointShadowSlots]);
@@ -187,6 +188,9 @@ const MainView: React.FC = observer(() => {
 
   return (
     <>
+      {settingsProject === project && (
+        <ProjectSettingsDialog project={project} onClose={() => setSettingsProject(undefined)} />
+      )}
       <div className={graph ? `${styles.main} ${styles.mainHidden}` : styles.main}>
         <Navbar className={styles.menubar}>
           <Container fluid>
@@ -194,6 +198,8 @@ const MainView: React.FC = observer(() => {
               <NavDropdown title="Project">
                 <NavDropdown.Item eventKey="New" onClick={handleNewClick}>New</NavDropdown.Item>
                 <NavDropdown.Item eventKey="Open" onClick={handleOpenClick}>Open</NavDropdown.Item>
+                <NavDropdown.Item eventKey="Settings" disabled={!project.projectItems || store.projectLoading}
+                  onClick={() => setSettingsProject(project)}>Settings…</NavDropdown.Item>
               </NavDropdown>
               <NavDropdown title="View">
                 <div className="dropdown-item">
@@ -227,18 +233,6 @@ const MainView: React.FC = observer(() => {
                       <option value={1}>100%</option>
                       <option value={0.75}>75%</option>
                       <option value={0.5}>50%</option>
-                    </select>
-                  </label>
-                </div>
-                <div className="dropdown-item">
-                  <label>
-                    Point Shadow Slots{' '}
-                    <select
-                      value={pointShadowSlots}
-                      onChange={(event) => setPointShadowSlots(event.currentTarget.value === '4' ? 4 : 2)}
-                    >
-                      <option value={2}>2</option>
-                      <option value={4}>4</option>
                     </select>
                   </label>
                 </div>

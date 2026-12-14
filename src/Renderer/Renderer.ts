@@ -12,7 +12,7 @@ import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
 import DirectionalShadowPass, { getDisabledShadowBindings } from './RenderPasses/DirectionalShadowPass';
 import PointShadowPass from './RenderPasses/PointShadowPass';
 import SpotShadowPass, { getDisabledSpotShadowBindings, type SpotShadowLight } from './RenderPasses/SpotShadowPass';
-import { pointShadowMapBindings, type PointShadowSlotCount } from './PointShadowSettings';
+import { defaultPointShadowSlotCount, pointShadowMapBindings, type PointShadowSlotCount } from './PointShadowSettings';
 import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
@@ -141,7 +141,7 @@ class Renderer implements RendererInterface {
 
   private readonly pointShadows: PointShadowPass[] = [];
 
-  pointShadowSlotCount: PointShadowSlotCount = 2;
+  pointShadowSlotCount: PointShadowSlotCount = defaultPointShadowSlotCount;
 
   @observable.ref
   private accessor pointShadowOwners: readonly (Light | undefined)[] = [];
