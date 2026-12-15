@@ -2,7 +2,10 @@ import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { ComponentType } from '../Renderer/Types';
-import { comparer, computed, makeObservable, observable, runInAction } from 'mobx';
+import { comparer, runInAction, toJS } from 'mobx';
+import PropsBase from '../Renderer/Properties/PropsBase';
+import { Property, PSNumber } from '../Renderer/Properties/Property';
+import { removeUndefinedKeys } from '../Renderer/Properties/Types';
 
 export type PlayerDescriptor = {
   machine?: Machine;
@@ -26,63 +29,75 @@ export type PositionPreview = {
 
 export type PlayerOverrides = Partial<Pick<PlayerDescriptor, 'clips' | 'autoplay' | 'speed'>>;
 
-function resolve(inherited: PlayerDescriptor, overrides: PlayerOverrides): PlayerDescriptor {
-  const settings = { ...inherited, ...overrides };
-  if (!settings.clips.some(entry => entry.alias === settings.autoplay)) settings.autoplay = null;
-  return settings;
-}
-
-// Inner placements form the inherited settings. Only the outer placement is
-// editable in this scene. Preview choices never enter either descriptor.
-export default class AnimationPlayer {
+export default class AnimationPlayer extends PropsBase {
+  readonly clips: Property<PlayerDescriptor['clips']>;
+  readonly autoplay: Property<string | null>;
+  readonly speed: PSNumber;
+  readonly machine: Property<Machine | undefined>;
   previewClipId?: number;
-  overrides: PlayerOverrides = {};
 
-  constructor(private inherited: PlayerDescriptor = { clips: [], autoplay: null, speed: 1 }) {
-    makeObservable<this, 'inherited'>(this, {
-      inherited: observable.ref, overrides: observable.ref, settings: computed,
-    });
+  constructor(descriptor?: PlayerDescriptor) {
+    super();
+    this.clips = new Property<PlayerDescriptor['clips']>(descriptor?.clips, []);
+    this.autoplay = new Property<string | null>(descriptor?.autoplay, null);
+    this.speed = new PSNumber(descriptor?.speed, 1);
+    this.machine = new Property<Machine | undefined>(descriptor?.machine, undefined);
   }
 
-  get settings() {
-    return this.hasOverrides ? resolve(this.inherited, this.overrides) : this.inherited;
+  // An instance can replace the clip list without overriding autoplay.
+  get effectiveAutoplay() {
+    const alias = this.autoplay.get();
+    return this.clips.get().some(entry => entry.alias === alias) ? alias : null;
   }
-
-  get hasOverrides() { return Object.keys(this.overrides).length > 0; }
 
   replace(settings: PlayerDescriptor) {
     runInAction(() => {
-      this.inherited = settings;
-      this.overrides = {};
+      this.clips.replace(settings.clips);
+      this.autoplay.replace(settings.autoplay);
+      this.speed.replace(settings.speed);
+      this.machine.replace(settings.machine);
       this.previewClipId = undefined;
     });
   }
 
   applyModifications(values: PlayerOverrides, local: boolean) {
-    if (!local) return this.replace(resolve(this.inherited, values));
     runInAction(() => {
-      if (!comparer.structural(values.clips, this.overrides.clips)) this.previewClipId = undefined;
-      this.overrides = values;
+      this.clips.applyModifications(values.clips, local);
+      this.autoplay.applyModifications(values.autoplay, local);
+      this.speed.applyModifications(values.speed, local);
+      if (values.clips !== undefined) this.previewClipId = undefined;
     });
   }
 
   setOverride<K extends keyof PlayerOverrides>(node: SceneNode, key: K, value?: PlayerOverrides[K]) {
     if (node.scene.sceneHistoryPending || !node.getTopLevelModifierNode()?.modifierNode) return;
-    const next = { ...this.overrides };
-    if (value === undefined || comparer.structural(value, this.inherited[key])) delete next[key];
-    else next[key] = value;
-    // Removing an assignment and its local autoplay choice is a single edit.
-    const clips = next.clips ?? this.inherited.clips;
-    if (next.autoplay && !clips.some(entry => entry.alias === next.autoplay)) delete next.autoplay;
-    if (comparer.structural(next, this.overrides)) return;
-    this.applyModifications(next, true);
-    return node.scene.saveOverride(node, ComponentType.AnimationPlayer, this.toDescriptor(true));
+    const field: Property<PlayerDescriptor[keyof PlayerOverrides]> = this[key];
+    const before = this.toDescriptor(true);
+    runInAction(() => {
+      field.replaceOverride(value);
+      if (key === 'clips') {
+        this.previewClipId = undefined;
+        // Remove an invalid local alias in the same scene history edit.
+        if (this.autoplay.override && this.autoplay.get() !== this.effectiveAutoplay) {
+          this.autoplay.replaceOverride();
+        }
+      }
+    });
+    const after = this.toDescriptor(true);
+    if (comparer.structural(before, after)) return;
+    return node.scene.saveOverride(node, ComponentType.AnimationPlayer, after);
   }
 
   toDescriptor(overridesOnly: false): PlayerDescriptor;
   toDescriptor(overridesOnly: true): PlayerOverrides | undefined;
   toDescriptor(overridesOnly: boolean): PlayerDescriptor | PlayerOverrides | undefined;
-  toDescriptor(overridesOnly: boolean) {
-    return overridesOnly ? (this.hasOverrides ? this.overrides : undefined) : this.settings;
+  toDescriptor(overridesOnly: boolean): PlayerDescriptor | PlayerOverrides | undefined {
+    // State machines belong to the definition. Preview state is session-only.
+    return removeUndefinedKeys({
+      clips: toJS(this.clips.toDescriptor(overridesOnly)),
+      speed: this.speed.toDescriptor(overridesOnly),
+      autoplay: overridesOnly ? this.autoplay.toDescriptor(true) : this.effectiveAutoplay,
+      machine: overridesOnly ? undefined : toJS(this.machine.toDescriptor(false)),
+    });
   }
 }

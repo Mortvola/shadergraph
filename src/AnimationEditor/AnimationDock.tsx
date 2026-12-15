@@ -204,7 +204,7 @@ const AnimationDock = observer(function AnimationDock({
 
   const library = project.clips;
   const clips = library.documents;
-  const assignments = player?.settings.clips ?? [];
+  const assignments = player?.clips.get() ?? [];
   const assigned = assignments[0]?.clipId;
   const [activeId, setActiveId] = useState(-1);
   const doc = library.find(activeId) ?? clips[0];
@@ -872,28 +872,20 @@ const AnimationDock = observer(function AnimationDock({
       void player.setOverride(node, 'clips', clips);
       return;
     }
-    const field = {
-      get: () => player.settings.clips,
-      replace: (value: typeof clips) => player.replace({ ...player.settings, clips: value }),
-    };
-    const { autoplay } = player.settings;
+    const autoplay = player.autoplay.get();
     if (autoplay && !clips.some(entry => entry.alias === autoplay)) {
       // The server validates the alias against the clip list on every write.
       node.scene.setComponentProperties<typeof clips | string | null>(node, ComponentType.AnimationPlayer, [
-        { path: ['clips'], defaultValue: [], value: clips, field: {
-          get: field.get, replace: next => field.replace(next as typeof clips),
-        } },
-        { path: ['autoplay'], defaultValue: null, value: null, field: {
-          get: () => player.settings.autoplay,
-          replace: next => player.replace({ ...player.settings, autoplay: next as string | null }),
-        } },
+        { path: ['clips'], defaultValue: [], value: clips, field: player.clips },
+        { path: ['autoplay'], defaultValue: null, value: null, field: player.autoplay },
       ]);
     } else {
       node.scene.setComponentProperty(node, {
-        componentType: ComponentType.AnimationPlayer, path: ['clips'], grouping: 'discrete', field, defaultValue: [],
+        componentType: ComponentType.AnimationPlayer, path: ['clips'], grouping: 'discrete',
+        field: player.clips, defaultValue: [],
       }, clips);
     }
-    field.replace(clips);
+    player.previewClipId = undefined;
   }
 
   async function create(copy: boolean) {

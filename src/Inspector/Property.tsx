@@ -8,7 +8,7 @@ import { type ComponentType } from '../Renderer/Types';
 
 type PropsType = {
   label: string,
-  property: Pick<PropertyBaseInterface, 'override'>,
+  property: PropertyBaseInterface,
   children?: React.ReactNode,
   onDragOver?: (event: React.DragEvent<HTMLLabelElement>) => void,
   onDrop?: (event: React.DragEvent<HTMLLabelElement>) => void,

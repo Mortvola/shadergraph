@@ -103,18 +103,20 @@ export default class Playback {
     for (const { node } of solo ? [solo] : descendants(this.root)) {
       const player = node.sceneObject.components.AnimationPlayer;
       if (!(player instanceof AnimationPlayer)) continue;
-      const { settings } = player;
+      const assignments = player.clips.get();
+      const graph = player.machine.get();
       const clips = new Map<number, Clip>();
-      const speed = solo ? 1 : settings.speed;
-      const machine = !solo && settings.machine?.enabled ? settings.machine : undefined;
-      const entries = machine ? [...machine.states, ...machine.layers] : settings.clips;
+      const speed = solo ? 1 : player.speed.get();
+      const machine = !solo && graph?.enabled ? graph : undefined;
+      const entries = machine ? [...machine.states, ...machine.layers] : assignments;
       if (solo) clips.set(0, { ...solo.clip, loop: false });
       else for (const entry of entries) {
         const clip = this.library.find(entry.clipId)?.clip;
         if (clip) clips.set(entry.clipId, clip);
         else missing++;
       }
-      const autoplay = settings.clips.find(entry => entry.alias === settings.autoplay);
+      const alias = player.autoplay.get();
+      const autoplay = assignments.find(entry => entry.alias === alias);
       const previous = solo ? undefined : old.get(player);
       const entry = machine?.states.find(state => state.id === machine.entry);
       const clipId = solo ? 0 : entry?.clipId ?? autoplay?.clipId ?? null;
@@ -228,15 +230,16 @@ export default class Playback {
     for (const { node } of descendants(this.root)) {
       const player = node.sceneObject.components.AnimationPlayer;
       if (!(player instanceof AnimationPlayer)) continue;
-      const { machine, clips } = player.settings;
+      const machine = player.machine.get();
+      const speed = player.speed.get();
       if (machine?.enabled) {
         const span = machineSpan(machine, id => this.library.find(id)?.clip.duration ?? 0);
-        duration = Math.max(duration, span / player.settings.speed);
+        duration = Math.max(duration, span / speed);
       }
-      const entries = machine?.enabled ? [...machine.states, ...machine.layers] : clips;
+      const entries = machine?.enabled ? [...machine.states, ...machine.layers] : player.clips.get();
       for (const entry of entries) {
         const clip = this.library.find(entry.clipId)?.clip;
-        if (clip) duration = Math.max(duration, clip.duration / player.settings.speed);
+        if (clip) duration = Math.max(duration, clip.duration / speed);
       }
     }
     return duration;
@@ -310,7 +313,7 @@ export default class Playback {
 
   setParameter(player: AnimationPlayer, name: string, value: number) {
     if (this.solo || !Number.isFinite(value)) return;
-    const parameter = player.settings.machine?.parameters.find(p => p.name === name);
+    const parameter = player.machine.get()?.parameters.find(p => p.name === name);
     const state = this.status(player);
     if (!state?.timeline || !parameter) return;
     state.timeline.set(state.elapsed, parameter.id, value);

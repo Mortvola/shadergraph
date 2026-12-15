@@ -1,18 +1,30 @@
-import { observable, runInAction } from 'mobx';
+import { comparer, observable, runInAction } from 'mobx';
 import { RenderAlignment, RenderMode, ShapeType, SpaceType } from '../ParticleSystem/Types';
 import PropertyBase from './PropertyBase';
 import { vec3n, type Vec3n } from 'wgpu-matrix';
 
-export class Property<T, D> extends PropertyBase {
+export class Property<T, D = T> extends PropertyBase {
   @observable protected accessor value: T;
 
+  private inherited?: { value: T };
+
+  private assign(value: T, override: boolean) {
+    if (override && !this.override) this.inherited = { value: this.value };
+    if (!override) this.inherited = undefined;
+    this.value = value;
+    this.override = override;
+  }
+
   set(value?: T, override = false) {
-    runInAction(() => {
-      if (value !== undefined) {
-        this.value = value;
-        this.override = override;
-      }
-    })
+    if (value !== undefined) runInAction(() => this.assign(value, override));
+  }
+
+  // For editors that persist a whole override record, returning to the
+  // inherited value should remove just this field from the record.
+  replaceOverride(value?: T) {
+    const inherited = this.inherited ? this.inherited.value : this.value;
+    const local = value !== undefined && !comparer.structural(value, inherited);
+    this.replace(local ? value : inherited, local);
   }
 
   applyModifications(value?: T, override = false) {
@@ -24,10 +36,7 @@ export class Property<T, D> extends PropertyBase {
   replace(value: T, override = false) {
     this.disableReaction();
     try {
-      runInAction(() => {
-        this.value = value;
-        this.override = override;
-      });
+      runInAction(() => this.assign(value, override));
     } finally {
       this.enableReaction();
     }

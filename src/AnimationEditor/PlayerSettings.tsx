@@ -20,38 +20,35 @@ export const PlayerProperty = observer(function PlayerProperty({ node, player, p
   Pick<Props, 'node' | 'player'> & { path: keyof typeof labels, children: React.ReactNode }) {
   return <div>
     <Property sceneNode={node} componentType={ComponentType.AnimationPlayer}
-      label={labels[path]} propertyPath={path} property={{ override: Object.hasOwn(player.overrides, path) }}>
+      label={labels[path]} propertyPath={path} property={player[path]}>
       {children}
     </Property>
   </div>;
 });
 
 export default observer(function PlayerSettings({ instance, assets, node, player, editable, playback, clipId }: Props) {
-  const { clips, autoplay, speed, machine } = player.settings;
+  const clips = player.clips.get();
+  const autoplay = player.effectiveAutoplay;
+  const speed = player.speed.get();
+  const machine = player.machine.get();
   const [editing, setEditing] = React.useState(false);
   function saveMachine(next?: Machine) {
     if (!editable || instance) return;
     node.scene.setComponentProperty<Machine | undefined>(node, {
       componentType: ComponentType.AnimationPlayer, path: ['machine'], grouping: 'discrete', defaultValue: undefined,
-      field: {
-        get: () => player.settings.machine,
-        replace: value => player.replace({ ...player.settings, machine: value }),
-      },
+      field: player.machine,
     }, next);
     setEditing(false);
   }
   function save(key: 'autoplay' | 'speed', value: number | string | null) {
-    if (!editable || player.settings[key] === value) return;
+    if (!editable || player[key].get() === value) return;
     if (instance) {
       void player.setOverride(node, key, value);
       return;
     }
     node.scene.setComponentProperty<number | string | null>(node, {
       componentType: ComponentType.AnimationPlayer, path: [key], grouping: 'discrete',
-      field: {
-        get: () => player.settings[key],
-        replace: next => player.replace({ ...player.settings, [key]: next }),
-      },
+      field: player[key],
       defaultValue: key === 'speed' ? 1 : null,
     }, value);
   }
@@ -64,7 +61,7 @@ export default observer(function PlayerSettings({ instance, assets, node, player
     {editing && editable && !instance && <MachineEditor selected={clipId} initial={machine} clips={assets}
       active={current?.pose?.state.id} save={saveMachine} close={() => setEditing(false)} />}
     {machine?.enabled && <small>Entry · {machine.states.find(state => state.id === machine.entry)?.name}</small>}
-    {(!machine?.enabled || Object.hasOwn(player.overrides, 'autoplay')) &&
+    {(!machine?.enabled || player.autoplay.override) &&
       <PlayerProperty node={node} player={player} path="autoplay">
         <select aria-label="Autoplay" value={autoplay ?? ''} disabled={!editable || !clips.length || machine?.enabled}
           onChange={e => save('autoplay', e.target.value || null)}>

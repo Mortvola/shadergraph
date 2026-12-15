@@ -174,6 +174,8 @@ Crossfades interpolate continuous channels linearly, including unwrapped rotatio
 
 ## Data contract
 
+[Animation Player](../src/Animation/AnimationPlayer.ts) uses the shared [property wrappers](../src/Renderer/Properties/Property.ts) for Inspector edits and playback. Speed uses `PSNumber`. Clips, nullable autoplay and the optional state machine use typed `Property` fields. The saved descriptor contains plain values. Instance descriptors include only overridden fields, with `autoplay: null` meaning Off and an omitted autoplay field meaning inherit.
+
 Use existing numeric resource IDs. Track and key IDs are persistent client-generated UUIDs so moving a key preserves selection and undo identity. These types describe the first wire format.
 
 ```ts

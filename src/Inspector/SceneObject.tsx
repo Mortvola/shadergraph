@@ -160,7 +160,8 @@ const SceneObject: React.FC<PropsType> = observer(({
       return [];
     }
     return [
-      { type: ComponentType.AnimationPlayer, name: 'Animation Player', create: () => new AnimationPlayer().settings },
+      { type: ComponentType.AnimationPlayer, name: 'Animation Player',
+        create: () => new AnimationPlayer().toDescriptor(false) },
       { type: ComponentType.Light, name: 'Light', create: () => new LightProps().toDescriptor() },
       {
         type: ComponentType.ParticleSystem, name: 'Particle System',
