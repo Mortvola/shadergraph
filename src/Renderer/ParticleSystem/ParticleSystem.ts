@@ -167,6 +167,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   get needsPlayback() {
     if (!this.renderNode?.active || this.preview?.particleEnabled?.[0] === 0) return false;
+    if (!this.runtime.emissionsEnabled) return this.particles.size > 0;
     return this.initializationTime === null || this.props.loop.get() || this.particles.size > 0
       || this.lastTime < this.startTime + this.props.duration.get() * 1000;
   }
@@ -218,7 +219,10 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         await this.updateParticle(particle, time, camera);
       }
 
-      if (
+      // Keep advancing lastTime while disabled so missed bursts and births aren't replayed.
+      if (!this.runtime.emissionsEnabled) {
+        this.emissionFraction = 0;
+      } else if (
         time >= this.startTime
         && (
           this.props.loop.get()

@@ -3,7 +3,7 @@ export default class ParticleRuntime {
   private rate: number;
   private variable = false;
 
-  constructor(rate: number) {
+  constructor(rate: number, public emissionsEnabled = true) {
     this.rate = rate;
   }
 

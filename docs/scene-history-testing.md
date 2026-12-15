@@ -26,6 +26,8 @@ The particle descriptor migration test also runs twice. It checks that speed dis
 
 The Emissions test replays Enabled and grouped Rate edits along with burst additions, edits, and deletion. It checks burst order and count values on restore and verifies that replay rejects a newer saved burst list.
 
+The emission simulation test disables a looping emitter and checks continuous births, bursts, animated rates, particle expiry and playback completion. The prefab test saves a disabled instance, verifies sibling independence, reopens the scene and exercises revert, undo and redo. Setter tests distinguish omitted override flags from explicit false flags for scalar, vector and color properties.
+
 The particle value test covers Lifetime type changes, separately grouped random bounds, and a Start Speed curve drag. It checks that intermediate curve previews stay local until the drag is committed and that replay preserves the other value field.
 
 The particle axis test verifies Separate Axes toggles, independently grouped X and Z edits, and a committed Start Rotation curve drag. Replay preserves Start Speed and Lifetime.

@@ -996,14 +996,17 @@ test('player definitions preserve assignments, machine snapshots, nullable autop
   assert.throws(() => player.decode({ clips: [...descriptor.clips, ...descriptor.clips] }), /unique/);
 });
 
-test('emission rate definition uses the live field path and preserves sparse descriptors', () => {
+test('emissions schema uses live field paths and preserves sparse descriptors', () => {
   const { particleProperties: particles } = componentDefinitions;
-  const [entry] = particles.entries;
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const entry = particles.entries.find(field => field.id === 'ParticleSystem.emissions.rate');
+  const disabled = { emissions: { enabled: false } };
+  assert.deepEqual(plain(particles.encodeOverrides(particles.decodeOverrides(disabled))), disabled);
+  assert.throws(() => particles.decode({ emissions: { enabled: 0 } }), /ParticleSystem.emissions.enabled/);
   assert.equal(entry.id, 'ParticleSystem.emissions.rate');
   assert.deepEqual([...entry.path], ['emissions', 'rate']);
   assert.ok(entry.animatable && entry.scriptReadable && entry.scriptWritable);
-  const plain = value => JSON.parse(JSON.stringify(value));
-  assert.deepEqual(plain(particles.decode()), { emissions: { rate: 2 } });
+  assert.deepEqual(plain(particles.decode()), { emissions: { enabled: true, rate: 2 } });
   assert.deepEqual(plain(particles.decodeOverrides({ emissions: {} })), {});
   const patch = { emissions: { rate: 0 } };
   assert.deepEqual(plain(particles.encodeOverrides(particles.decodeOverrides(patch))), patch);
@@ -1020,6 +1023,24 @@ test('emission rate definition uses the live field path and preserves sparse des
   assert.deepEqual(plain(emitter.toDescriptor(true)), patch);
   emitter.emissions.runtime.emissionRate = 30;
   assert.deepEqual(plain(emitter.toDescriptor(true)), patch);
+});
+
+test('particle setters preserve omitted override flags and clear explicit false flags', () => {
+  for (const [field, key, value] of [
+    [new psValue.default(), 'valueType', 'Random'],
+    [new PSValue3D(), 'style', 'Random'],
+    [new PSColor(), 'style', 'Random'],
+    [new PSColor(), 'color', [[0, 0, 0, 1], [1, 1, 1, 1]]],
+  ]) {
+    field[key] = { value, override: true };
+    assert.equal(field.override, true);
+    field[key] = { value };
+    assert.ok(field.toDescriptor(true));
+    field[key] = { value, override: false };
+    assert.equal(field.override, false);
+    assert.equal(field.toDescriptor(true), undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(field[key])), value);
+  }
 });
 
 test('descriptor snapshots stay independent of live property, light, particle and gradient edits', () => {
@@ -1503,8 +1524,10 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     assert.equal(emissions.rate.get(), 2);
     assert.equal(node.particleRuntime.emissionRate, 2);
     assert.equal(emissions.enabled.get(), false);
+    assert.equal(emissions.runtime.emissionsEnabled, false);
     await step('undo');
     assert.equal(emissions.enabled.get(), true);
+    assert.equal(emissions.runtime.emissionsEnabled, true);
 
     for (let i = 0; i < 7; i++) {
       await step('redo');
@@ -1514,6 +1537,7 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     assert.equal(emissions.rate.get(), 12);
     assert.equal(node.particleRuntime.emissionRate, 12);
     assert.equal(emissions.enabled.get(), false);
+    assert.equal(emissions.runtime.emissionsEnabled, false);
 
     const before = (await saved()).bursts;
     const newer = before.map((burst) => ({ ...burst, probability: 0.5 }));
@@ -2843,6 +2867,46 @@ test('nested material animation mixes alpha with a layer and preserves unkeyed i
   assert.deepEqual(base, [0.25, 0.5, 0.75, 1]);
 });
 
+test('disabled prefab emissions survive reload and revert independently of the rate', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const prefab = await createScene(db, 'Emitter');
+    const main = await createScene(db, 'Emissions override');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+      [prefab.objectId, JSON.stringify({ emissions: { rate: 5 } })]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children;
+    const emissions = node => node.sceneObject.components.ParticleSystem.emissions;
+    emissions(first).enabled.set(false, true);
+    await scene.pendingSaves;
+    assert.equal(first.particleRuntime.emissionsEnabled, false);
+    assert.equal(second.particleRuntime.emissionsEnabled, true);
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const instance = reopened.root.children.find(node => node.actualNodeId === first.actualNodeId);
+    const verify = enabled => {
+      assert.equal(instance.particleRuntime.emissionsEnabled, enabled);
+      assert.equal(instance.particleRuntime.emissionRate, 5);
+      assert.equal(emissions(instance).enabled.override, !enabled);
+    };
+    verify(false);
+    await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'emissions.enabled');
+    verify(true);
+    await reopened.stepSceneHistory('undo');
+    verify(false);
+    await reopened.stepSceneHistory('redo');
+    verify(true);
+    assert.deepEqual([...reopened.saveErrors.values()], []);
+  } finally {
+    await db.end();
+  }
+});
+
 test('nested prefab emission rates isolate live writes and restore authored values without disturbing redo', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -2993,6 +3057,45 @@ test('live emission writes and sampled tracks drive simulation without reading t
   assert.equal(runtime.emissionRate, 2);
   assert.throws(() => { runtime.emissionRate = Infinity; }, /Invalid emission rate/);
   assert.equal(runtime.emissionRate, 2);
+});
+
+test('disabled emissions skip bursts and continuous births while live particles age', async () => {
+  const props = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Emitter' }, new Map([
+    ['ParticleSystem', {
+      emissions: { enabled: false, rate: 2, bursts: [
+        { time: 0.25, count: { value: [2, 2] }, cycles: 3, interval: 0.5, probability: 1 },
+      ] },
+      lifetime: { value: [1, 1] }, shape: { enabled: false }, renderer: { enabled: false },
+    }],
+  ])).components.ParticleSystem;
+  const system = new ParticleSystem(props);
+  system.renderNode = { active: true, transform: require('wgpu-matrix').mat4.identity() };
+  const times = () => [...system.particles.values()].map(p => p.startTime);
+  const tick = time => system.update(time, 0, {});
+  props.emissions.enabled.get = () => { throw new Error('Read authored enabled flag during simulation'); };
+  await tick(0);
+  await tick(600);
+  assert.deepEqual(times(), []);
+  assert.equal(system.needsPlayback, false);
+  props.emissions.enabled.set(true, true);
+  await tick(800);
+  assert.deepEqual(times(), [750, 750]);
+  await tick(1000);
+  assert.deepEqual(times(), [750, 750, 1000]);
+  system.preview = { emissionRate: [4] };
+  await tick(1200);
+  props.emissions.enabled.replace(false);
+  await tick(1500);
+  assert.deepEqual(times(), [750, 750, 1000]);
+  assert.equal(system.needsPlayback, true);
+  await tick(2100);
+  assert.deepEqual(times(), []);
+  assert.equal(system.needsPlayback, false);
+  props.emissions.update({ enabled: true });
+  await tick(2200);
+  assert.deepEqual(times(), []);
+  await tick(2350);
+  assert.deepEqual(times(), [2350]);
 });
 
 test('particle replay reconstructs seeded sphere emissions, positions and velocities after a backward seek', async () => {

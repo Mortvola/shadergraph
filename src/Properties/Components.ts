@@ -54,13 +54,14 @@ export const playerProperties = defineComponent('AnimationPlayer', {
   machine: field(optional<Machine, Machine>(machine), undefined, { overridable: false }),
 });
 
-// Only the migrated field is projected here. Bursts and other modules keep their existing codecs.
+// Only the migrated fields are projected here. Bursts and other modules keep their existing codecs.
 export const particleProperties = defineComponent('ParticleSystem', {
   emissions: group({
+    enabled: field(flag, true),
     rate: field(numeric(0), 2, { animatable: true, scriptReadable: true, scriptWritable: true }),
   }),
 });
-export const emissionRate = particleProperties.fields.emissions.fields.rate;
+export const { enabled: emissionsEnabled, rate: emissionRate } = particleProperties.fields.emissions.fields;
 
 export function createPropertyRegistry() {
   const registry = new PropertyRegistry();

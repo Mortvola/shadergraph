@@ -1,15 +1,18 @@
 import { comparer } from 'mobx';
 import { v4 as uuidv4 } from 'uuid';
-import { emissionRate } from '../../Properties/Components';
+import { emissionRate, emissionsEnabled } from '../../Properties/Components';
 import ParticleRuntime from './ParticleRuntime';
-import { PSNumber } from '../Properties/Property';
+import { PSBoolean, PSNumber } from '../Properties/Property';
 import { removeUndefinedKeys } from '../Properties/Types';
 import PSModule from '../Properties/PSModule';
 import { type BurstDescriptor, type EmissionsDescriptor } from './Types';
 import { PSBursts, type Burst } from '../Properties/PSBursts';
 import PSValue from '../Properties/PSValue';
 
-export const EMISSIONS_DEFAULTS = { enabled: true, rate: emissionRate.defaultValue } as const;
+export const EMISSIONS_DEFAULTS = {
+  enabled: emissionsEnabled.defaultValue,
+  rate: emissionRate.defaultValue,
+} as const;
 
 function readRate(value: number) {
   // Historically, negative rates disabled continuous emission.
@@ -18,6 +21,17 @@ function readRate(value: number) {
 
 // Both ordinary edits and silent replacements (inheritance, undo, rollback)
 // pass through assign. Synchronize there without subscribing to runtime writes.
+class EmissionsEnabled extends PSBoolean {
+  constructor(private readonly runtime: ParticleRuntime, onChange?: () => void) {
+    super(runtime.emissionsEnabled, EMISSIONS_DEFAULTS.enabled, onChange);
+  }
+
+  protected override assign(value: boolean, override: boolean) {
+    super.assign(emissionsEnabled.codec.decode(value), override);
+    this.runtime.emissionsEnabled = value;
+  }
+}
+
 class EmissionRate extends PSNumber {
   constructor(private readonly runtime: ParticleRuntime, onChange?: () => void) {
     super(runtime.emissionRate, EMISSIONS_DEFAULTS.rate, onChange);
@@ -38,8 +52,12 @@ class Emissions extends PSModule {
   onBurstCountChange?: (grouping: 'typing' | 'discrete') => void;
 
   constructor(descriptor?: EmissionsDescriptor, onChange?: () => void) {
-    super(descriptor?.enabled, EMISSIONS_DEFAULTS.enabled, onChange);
-    this.runtime = new ParticleRuntime(readRate(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate));
+    const runtime = new ParticleRuntime(
+      readRate(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate),
+      emissionsEnabled.codec.decode(descriptor?.enabled ?? EMISSIONS_DEFAULTS.enabled),
+    );
+    super(new EmissionsEnabled(runtime, onChange));
+    this.runtime = runtime;
     this.rate = new EmissionRate(this.runtime, this.onChange);
     this.bursts = new PSBursts(descriptor?.bursts?.map((burst) => this.createBurst(burst)), undefined, this.onChange);
   }

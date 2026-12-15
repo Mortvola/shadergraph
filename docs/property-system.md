@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–3.2 complete. Milestone 3.3 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–3.3 complete. Milestone 4 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -31,7 +31,7 @@ if (emitter) emitter.emissionRate = 500
 
 ## Milestone 3 implementation
 
-[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Animation Player and the migrated particle emission rate. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
+[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Animation Player and the particle emission rate and enabled flag. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
 
 A project can register a user-defined component with the same API as built-in components.
 
@@ -81,6 +81,14 @@ Close editor sessions and run `node ace migration:run` in game-server before usi
 | `World,` | `World` | Removes the trailing comma from renderer alignment. |
 
 Rollback restores the old speed key and alignment spelling. Both corrected billboard names work in the preceding editor. Rollback cannot recover a discarded duplicate speed value.
+
+## Milestone 3.3 — Particle module flags
+
+`ParticleSystem.emissions.enabled` defaults to true. A saved false value disables continuous emission and bursts, even with an animated rate. Existing particles finish their lifetimes. Once the last particle expires, a disabled looping emitter no longer keeps playback running. The simulation advances the emitter clock and clears fractional emission while disabled, so enabling the module resumes from the current time without replaying missed births. Setting the rate to zero still allows bursts.
+
+The editor copies the resolved flag into a plain boolean on each emitter's runtime when loading, editing or restoring properties. The simulation reads that flag without traversing prefab inheritance or observing editor state. Existing descriptors require no migration for this change.
+
+Particle scalar type, vector style, color style and color setters preserve the current override state when the caller omits `override`. Passing `override: false` explicitly clears the flag and removes the field from sparse override serialization. A stored property value of `false` can itself be an active override.
 
 ## Ownership and data flow
 
@@ -164,7 +172,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 3. Define typed fields | Round-trip existing descriptors, including absent and nullable values. Register a sample user-defined field without adding component-specific editor logic. |
 | [x] | 3.1. Normalize particle rates | Migrate component and prefab rates to the same path. Verify repeatability, inheritance and edits back to the default. |
 | [x] | 3.2. Normalize particle descriptors | Migrate start speed, billboard modes and world alignment. Verify sparse overrides, persistence and history. |
-| [ ] | 3.3. Correct particle module flags | Verify Emissions enablement and consistent handling of explicit false overrides. |
+| [x] | 3.3. Correct particle module flags | Verify Emissions enablement and consistent handling of explicit false overrides. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |

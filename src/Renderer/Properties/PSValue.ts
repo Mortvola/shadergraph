@@ -18,7 +18,7 @@ class PSValue extends PropertyBase {
   set valueType(value: PropertyType<PSValueType>) {
     runInAction(() => {
       this._type = value.value;
-      if (value.override) {
+      if (value.override !== undefined) {
         this.override = value.override
       }
     })

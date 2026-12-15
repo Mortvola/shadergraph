@@ -36,7 +36,7 @@ class PSValue3D extends PropertyBase {
   set style(value: PropertyType<PSValueType>) {
     runInAction(() => {
       this._style = value.value;
-      if (value.override) {
+      if (value.override !== undefined) {
         this.override = value.override
       }
     })

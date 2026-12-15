@@ -13,11 +13,11 @@ class PSModule {
   }
 
   constructor(
-    enabled: boolean | undefined,
+    enabled: boolean | PSBoolean | undefined,
     defaultEnabled = false,
     onChange?: () => void,
   ) {
-    this.enabled = new PSBoolean(enabled, defaultEnabled, onChange)
+    this.enabled = enabled instanceof PSBoolean ? enabled : new PSBoolean(enabled, defaultEnabled, onChange)
   }
 
   protected setOnChange(onChange?: () => void) {

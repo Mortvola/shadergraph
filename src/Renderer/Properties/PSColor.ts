@@ -19,7 +19,7 @@ class PSColor extends PropertyBase {
   set style(value: PropertyType<PSColorType>) {
     runInAction(() => {
       this._type = value.value;
-      if (value.override) {
+      if (value.override !== undefined) {
         this.override = value.override
       }
     })
@@ -35,7 +35,7 @@ class PSColor extends PropertyBase {
   set color(value: PropertyType<ColorPair>) {
     runInAction(() => {
       this._color = value.value;
-      if (value.override) {
+      if (value.override !== undefined) {
         this.override = value.override
       }
     })
