@@ -1,5 +1,6 @@
 import React from 'react';
 import styles from './MainView.module.scss';
+import AnimationDock from './AnimationEditor/AnimationDock';
 import Canvas3d from './Canvas3d';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
@@ -25,6 +26,7 @@ const MainView: React.FC = observer(() => {
   const store = useStores();
   const { mainView, scene, project, graph } = store;
 
+  const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
   const [settingsProject, setSettingsProject] = React.useState<typeof project>();
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
@@ -202,6 +204,9 @@ const MainView: React.FC = observer(() => {
                   onClick={() => setSettingsProject(project)}>Settings…</NavDropdown.Item>
               </NavDropdown>
               <NavDropdown title="View">
+                <NavDropdown.Item active={animationOpen} onClick={() => setAnimationOpen(!animationOpen)}>
+                  Animation
+                </NavDropdown.Item>
                 <div className="dropdown-item">
                   <label title={mainView.supportsGpuTiming ? undefined : 'WebGPU timestamp queries are unavailable'}>
                     <input
@@ -298,7 +303,7 @@ const MainView: React.FC = observer(() => {
             </div>
           </Container>
         </Navbar>
-        {!graph && (
+        <AnimationDock open={animationOpen && !graph} close={() => setAnimationOpen(false)} viewport={!graph && (
           <Canvas3d
             renderer={mainView}
             renderScale={renderScale}
@@ -362,9 +367,10 @@ const MainView: React.FC = observer(() => {
               </ul>
             )}
           </Canvas3d>
-        )}
-        <Scene className={styles.scene} scene={scene} />
-        <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
+        )}>
+          <Scene className={styles.scene} scene={scene} />
+          <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
+        </AnimationDock>
         <Project className={styles.project} project={project} />
       </div>
       {graph && <ShaderEditor graph={graph} onHide={(discard) => store.closeShader(graph, discard)} />}

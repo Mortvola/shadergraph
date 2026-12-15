@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import React from 'react';
 import Modal from 'react-bootstrap/Modal';
 import type { MenuItemLike } from '../ContextMenu/types';
@@ -79,7 +80,9 @@ const ProjectToolbar: React.FC = () => {
 
   return (
     <div className={styles.toolbar}>
-      <button ref={ref} type="button" onClick={handleAddClick}>+</button>
+      <button ref={ref} type="button" aria-label="Add project item" title="Add project item" onClick={handleAddClick}>
+        <Plus size={15} aria-hidden="true" />
+      </button>
       <input
         ref={textureInputRef}
         type="file"

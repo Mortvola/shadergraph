@@ -9,11 +9,12 @@
 .layout {
   display: grid;
   grid-template-rows: max-content minmax(0,1fr);
-  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
   border-bottom: thin black solid;
 }
 
 .project {
+  overflow-y: auto;
   padding-left: 0.5rem;
 }
 
@@ -44,4 +45,24 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.toolbar {
+  display: flex;
+  gap: 3px;
+
+  > button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: #283549;
+
+    &:hover:enabled { background: white; border-color: #a0b0bf; }
+    &:disabled { opacity: .45; }
+  }
 }

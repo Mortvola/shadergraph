@@ -14,7 +14,6 @@ type PropsType = {
   onSelect: (item: ProjectItemLike) => void,
   onOpen?: (item: ProjectItemLike) => void,
   level: number,
-  children?: React.ReactNode,
 }
 
 const ProjectFolder: React.FC<PropsType> = observer(({
@@ -23,7 +22,6 @@ const ProjectFolder: React.FC<PropsType> = observer(({
   onSelect,
   onOpen,
   level,
-  children,
 }) => {
   const store = useStores();
 
@@ -150,9 +148,6 @@ const ProjectFolder: React.FC<PropsType> = observer(({
             selected={folder.id === project.selectedItem?.id}
             draggable
           />
-          {
-            children
-          }
         </div>
       </div>
 

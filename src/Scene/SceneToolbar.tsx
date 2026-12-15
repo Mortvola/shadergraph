@@ -1,6 +1,6 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
-import { Redo2, Undo2 } from 'lucide-react';
+import { Plus, Redo2, Undo2 } from 'lucide-react';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import styles from '../Project/Project.module.scss'
@@ -71,7 +71,9 @@ const SceneToolbar: React.FC<PropsType> = observer(({
 
   return (
     <div className={styles.toolbar}>
-      <button ref={ref} type="button" onClick={handleAddClick}>+</button>
+      <button ref={ref} type="button" aria-label="Add scene item" title="Add scene item" onClick={handleAddClick}>
+        <Plus size={15} aria-hidden="true" />
+      </button>
       <button
         type="button"
         aria-label={undoLabel}

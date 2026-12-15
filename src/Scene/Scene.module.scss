@@ -6,23 +6,16 @@
   border-bottom: thin black solid;
   display: grid;
   grid-template-rows: max-content minmax(0,1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .noScene {
   border-bottom: thin black solid;
 }
 
-.sceneTitle {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 0.25rem;
-  border-bottom: thin black solid;
-  padding: 0.25rem;
-}
-
 .sceneName {
-  max-width: 100%;
+  padding: 3px 7px;
+  border-bottom: 1px solid #dce1e6;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

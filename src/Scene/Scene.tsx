@@ -5,7 +5,8 @@ import type { SceneInterface } from './Types/Types';
 import SceneFolder from './SceneFolder';
 import styles from './Scene.module.scss'
 import type SceneNode from './Types/SceneNode';
-import { ChevronLeft } from 'lucide-react';
+import { PanelHeader } from '../Widgets/PanelTitle';
+import { Boxes, ChevronLeft } from 'lucide-react';
 
 type PropsType = {
   scene?: SceneInterface,
@@ -33,21 +34,25 @@ const Scene: React.FC<PropsType> = observer(({
     }
   }
 
+  const header = (
+    <PanelHeader icon={Boxes} name="Scene" itemName={scene?.name}>
+      {scene && <SceneToolbar scene={scene} />}
+    </PanelHeader>
+  );
+
   if (scene === undefined) {
     return (
-      <div className={`${styles.noScene} ${className ?? ''}`}>Select a scene to edit.</div>
+      <div className={`${styles.noScene} ${className ?? ''}`}>
+        {header}
+        <div className={styles.sceneName}>Select a scene to edit.</div>
+      </div>
     )
   }
 
   return (
     <div className={`${styles.scene} ${className ?? ''}`}>
       <div>
-        <div className={styles.sceneTitle}>
-          <span className={styles.sceneName} title={scene.name || undefined}>
-            {scene.name ? `Scene · ${scene.name}` : 'Scene'}
-          </span>
-          <SceneToolbar scene={scene} />
-        </div>
+        {header}
         {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}
         {
           // Display the "back" indicator if we are not at the top

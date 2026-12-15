@@ -1,4 +1,5 @@
 import React from 'react';
+import { PreviewPosition } from '../AnimationEditor/AnimationDock';
 import NumberInput from './NumberInput';
 import type TransformProps from '../Renderer/Properties/TransformProps';
 import styles from './Inspector.module.scss'
@@ -41,6 +42,7 @@ const Transform: React.FC<PropsType> = observer(({
 
   return (
     <div className={componentStyles.properties}>
+      <PreviewPosition />
       {([
         ['translate', 'Translate'],
         ['rotate', 'Rotate'],

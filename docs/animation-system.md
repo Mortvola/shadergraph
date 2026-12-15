@@ -1,0 +1,155 @@
+# Animation system design
+
+**Status** — Proposed for the editor and its sibling game-server repository. No runtime or database changes are included.
+
+An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
+
+## First release
+
+Use a component called **Animation Player** to play named project clips directly. One player can reference several clips and play one at a time. A clip contains typed tracks. The Dope Sheet and eventual curve editor share the same keys.
+
+The first milestone covers local translation on the player's own node, explicit Inspector keys, linear and stepped interpolation, playback, persistence, and undo. Use the existing [Create cube action](../src/Scene/SceneToolbar.tsx) and [cube drawable](../src/Scene/Types/SceneNode.ts). Support adding a player to an ordinary object or editing it in a prefab definition. Inherited players can preview independently. Defer per-instance library overrides, child targeting, automatic recording, blending, events, and simulation seeking.
+
+| Owner | Saved data | Session state |
+| --- | --- | --- |
+| Project clip | Duration, display rate, loop flag, tracks and keys | Shared draft, revision, clip undo stack |
+| Scene object's player component | Named clip references and playback defaults | None on the shared definition |
+| Expanded player instance | Existing scene and prefab data only | Resolved targets, active clip, local time, playback state |
+| Animation panel | None | Pinned player, selection, zoom, playhead, pending gesture |
+
+Editing a shared clip changes its motion for every user of that asset. Show the asset name and **Shared clip** in the panel. Offer **Make unique** by copying the clip and assigning the new ID to the editable player. If assignment fails, retain the copy in Project and leave the original binding intact. On an inherited player, link to its definition.
+
+## Authoring workflow
+
+1. Add Animation Player in the Inspector. Open the dockable Animation panel below the scene and pin the player while editing.
+2. Select **New clip**, choose a project folder, and name it **Slide**. Default to two seconds, 30 frames per second, looping off. Enter Preview at frame 0, paused.
+3. Click the Position diamond to key the current local XYZ values. Expand Position to key an individual axis.
+4. Move to frame 60, drag the cube to X = 10 using the viewport or Inspector, then key X. With X starting at zero, frame 30 now shows X = 5. Y and Z hold their first values.
+5. Play, pause, step, scrub, and stop. Stop exits Preview and clears the temporary pose. Reopen the clip to continue editing.
+
+The toolbar contains clip selection, preview, jump to start, step, play/pause, stop, time, snapping and loop. Below it, align a property tree with a scrollable time ruler and key rows. Group diamonds summarize the union of child key times. Dragging a group moves just the child keys at that time. Display an empty, outlined, or filled diamond for untracked, tracked, or keyed here, with corresponding accessible labels. Indicate partial groups separately.
+
+| Mode | Inspector and viewport edits | Persistence |
+| --- | --- | --- |
+| Scene editing | Existing scene operations | Existing scene history and saves |
+| Preview, paused | Stage local values on supported channels. A diamond commits them to the clip | Only explicit key edits save |
+| Preview, playing | Pause before beginning a property gesture | Playback alone saves nothing |
+| Record, later | Key changed channels at the playhead on gesture completion | One clip command per gesture |
+
+Show staged values distinctly. Discard unkeyed values on seek, play, clip change or stop, with a visible hint while staged. Escape cancels an active gesture. Disable unrelated scene edits during Preview and provide a clear exit. Stop and release bindings on unpin, scene close, player removal or hierarchy replacement. Ignore late async responses for a previous selection.
+
+## Data contract
+
+Use existing numeric resource IDs. Track and key IDs are persistent client-generated UUIDs so moving a key preserves selection and undo identity. These types describe the first wire format.
+
+```ts
+type PlayerProps = {
+  clips: { alias: string, clipId: number }[]
+  autoplay: string | null
+  speed: number
+}
+
+type ClipV1 = {
+  schemaVersion: 1
+  duration: number
+  frameRate: number
+  loop: boolean
+  tracks: PositionTrack[]
+}
+
+type PositionTrack = {
+  id: string
+  kind: 'property'
+  target: {
+    instancePath: number[]
+    nodeId: number | null
+    component: 'Transform'
+    property: 'translate'
+  }
+  channels: Partial<Record<'x' | 'y' | 'z', Key[]>>
+}
+
+type Key = {
+  id: string
+  time: number
+  value: number
+  interpolation: 'step' | 'linear'
+}
+```
+
+The folder item owns the display name. Aliases are local to the player, so renaming an asset leaves autoplay intact. Require unique nonempty aliases, a valid autoplay alias or null, and finite positive speed. Default player props are empty clips, null autoplay and speed 1. Autoplay applies when starting scene playback, never on opening a scene for editing.
+
+Use finite seconds and local scene units. Duration must be positive, frame rate a positive integer. Allow an empty clip. Omit empty channels and remove empty tracks. Reject duplicate IDs, duplicate target channels, unsupported schema versions or properties, nonfinite values, and keys outside the inclusive clip range. Require increasing times within each channel. Canonicalize edit times to microseconds after snapping, including the duration boundary. Keep playback time continuous. Frame rate changes affect display and snapping only.
+
+Inserting at an occupied time updates that key. Reject a drag that would collide with an unselected key or leave the clip. Keep the whole selection unchanged on failure. Reject shortening duration past the last key until the user moves or removes it.
+
+## Binding and prefab identity
+
+For the first milestone require `instancePath: []` and `nodeId: null`, meaning the player itself. This makes Slide portable without storing the original cube's ID. Map X, Y, Z to indices 0, 1, 2 of [Transform.translate](../src/Scene/Types/Types.ts) through a registry. Each registry entry defines valid channels, units, value checks, and how to read authored values and apply effective values. Never interpret a clip string as an arbitrary object setter.
+
+For descendant support, store the ordered modifier node IDs crossed below the player, then the target tree node ID in its owning definition. Resolve within the expanded player subtree. Exclude the outer placement of the player. Two placements of the same nested prefab then have distinct paths even when their leaf ID matches. Use names only for display. Keep [existing override path IDs](../src/Scene/Types/SceneNode.ts) confined to prefab storage. Their XOR calculation loses path ordering.
+
+Resolve once per instance and invalidate on hierarchy rebuild, component replacement or rebinding. Renaming and moves within the same instance boundary preserve IDs. When conversion, duplication or reparenting changes IDs or boundaries, use an explicit mapping if available. Otherwise keep the keys, mark the track unresolved and offer manual rebinding. Never silently match by name. Skip unresolved tracks while others play. For future overlapping players, report competing writers and leave the contested channel at its authored value until resolved.
+
+## Evaluation and rendering
+
+Keep the sampler independent of React, MobX, HTTP and WebGPU. Given a clip and local time it returns channel values. Hold the nearest endpoint outside a channel's keyed span. At an exact key use its value. Between keys use the left key's interpolation, either holding its value or interpolating linearly over the interval. Missing channels inherit the current authored pose. Sample absolute local values. To preserve a placement offset, animate a child beneath the placement root once child binding ships.
+
+1. Advance the transport from the browser frame timestamp. Separate wall time for camera controls and diagnostics from playback time.
+2. Map transport time to local clip time according to the playback mode. Explicit seeks sample immediately while paused and produce zero simulation delta. Step by one display frame. Clamp seeks to the inclusive range. Advancing playback wraps looping clips modulo duration. Nonlooping playback holds the end pose until Stop. Play from the end restarts at zero.
+3. Compose authored values including prefab overrides, sampled channels, then staged edits. Store overlays per expanded node and channel. Clear stale contributions when keys disappear or bindings change.
+4. Apply effective local transforms once per affected node before world matrices, particles, shadows and draw submission. Inspector, gizmos and rendering must read the same pose. On exit recompute from current authored values.
+5. Keep serialization, prefab comparison and scene history on authored values. Never call scene setters or mutate observable component fields to sample a frame.
+
+[Renderer.updateFrame](../src/Renderer/Renderer.ts) currently updates transforms before advancing [Clock](../src/Renderer/Clock.ts). Move evaluation ahead of transform propagation. Refactor [SceneNode.transformChanged](../src/Scene/Types/SceneNode.ts) to share the effective transform path. Route [Inspector edits](../src/Inspector/Transform.tsx) and [viewport drags](../src/Scene/useViewportDrag.ts) before they reach [scene persistence](../src/Scene/Types/Scene.ts). Finish pending scene edits before entering Preview.
+
+Use one transport for the active preview. A pinned solo preview samples just the selected player at clip time, independent of its scene speed. In scene playback each player tracks its own start time, pause offset and speed against the common transport. Main and panel controls address that transport while pinned. Preserve the previous scene playback state on entry and restore it on exit. Keep camera movement responsive while paused. Existing clock timestamps are milliseconds and deltas are seconds. Convert explicitly at the boundary. Reset previous-time bookkeeping on seek or restart and apply speed only once.
+
+Shader time currently uses raw frame time. When integrating shader previews, pass transport seconds to the main and inline views. Keep independently opened previews independent. Freeze particle simulation during clip authoring in milestone one and label it as such. Later seeking requires seeded randomness plus fixed-step replay or checkpoints. Never pass a negative seek delta to simulation.
+
+## Storage and API
+
+Follow the [project entry model](project-and-scene-elements.md). Add `animation-clip` to [ProjectItemType](../src/Project/Types/types.ts) and [server ItemType](../../game-server/app/Models/FolderItem.ts). Add a Lucid model and PostgreSQL migration for `animation_clips` with an integer primary key, project foreign key, JSONB descriptor, integer revision starting at 1 and timestamps. The [folder type migration](../../game-server/database/migrations/1732487084671_folder_item_types.ts) already drops the old check constraint. Verify it has run.
+
+Add these proposed routes under [the server API group](../../game-server/start/routes.ts). Validate payloads on both sides and require the destination folder to descend from the project's root folder.
+
+| Request | Behavior |
+| --- | --- |
+| POST /api/animation-clips | Accept projectId, parentId, name and descriptor. Create the clip and folder item in one transaction using FolderItem.addFolderItem. Return both records with 201. |
+| GET /api/animation-clips/:id | Return id, projectId, revision and descriptor. Return 404 for a missing clip. |
+| PATCH /api/animation-clips/:id | Accept expectedRevision and the complete descriptor. Atomically replace only at that revision, increment it and return the saved record. Return 409 for stale edits and 422 for invalid data. |
+
+Rename and move the folder entry through existing folder operations within the project. Guard generic folder deletion, including parent folders, against removing clips until reference-aware deletion is available. Removing a player or alias leaves the asset intact.
+
+Add `AnimationPlayer` to [ComponentType](../src/Renderer/Types.ts), scene descriptors, [SceneObject construction and updates](../src/Scene/Types/SceneObject.ts), Inspector dispatch and scene history. Store PlayerProps in [Component.props](../../game-server/app/Models/Component.ts). Use existing component presence and update operations in [SceneObjectsController](../../game-server/app/Controllers/Http/SceneObjectsController.ts). Validate player references against the owning project on writes. Save the alias list and autoplay together. Undoing player assignment removes the reference only. Clip creation and player assignment are separate operations. If the latter fails, show the created asset and allow retry without duplicating it.
+
+## History and recovery
+
+Maintain one draft and undo stack per clip ID in the open project. Route shortcuts by editing context through [MainView](../src/MainView.tsx). While editing animation, including a keyed Inspector field, undo targets the pinned clip. Preserve native text undo and the existing scene shortcuts outside that context. Label the next action and disable it when its target is unavailable.
+
+Commit one command per completed gesture, including multikey moves. Store affected keys before and after. Undo and redo resample the current time and enqueue a save. Selection, seeking and playback never enter history. Player settings belong to scene history.
+
+Serialize saves per clip. Coalesce pending snapshots, acknowledge only the submitted generation and update the revision before sending the next snapshot. Never replace a newer draft with an older response. On failure retain the dirty draft and expose Retry. On conflict pause writes and offer Reload with discard confirmation or Save as Copy. After an ambiguous timeout fetch the current revision and compare the submitted payload before retrying. Warn before closing a project with unsaved changes. A missing asset disables its entry and offers reassignment.
+
+## Delivery and verification
+
+| Order | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 1 | Pure sampler and transport | X keys 0 at 0 s and 10 at 2 s yield 5 at 1 s, or 0 for step. Exact end yields 10. Looping to 2.25 s yields 1.25. Repeated seeks agree at different render rates. |
+| 2 | In-memory player and overlay | Two cubes share Slide at different times. Pausing one leaves the other independent. Stop restores distinct original poses. No one-frame lag or drift after repeated seeks. |
+| 3 | Assets and component storage | Test transaction rollback, invalid channels, stale revisions, cross-project references, missing assets and failed assignment. Reopen a project and verify clip identity, player settings and keys. |
+| 4 | Panel, Inspector and history | Complete the cube workflow above. Moving three keys produces one undo action. Undo and redo survive a pending save. A canceled drag produces no save. |
+| 5 | Prefab and regression checks | Preview one of two instances, check the other stays at its authored pose, then stop. Neither gains an override. Save and reopen during a paused preview and verify authored transforms. Run the [scene history checks](scene-history-testing.md). |
+
+Instrument the network after initial loads. Play, pause, scrub and stop must issue zero mutation requests. A committed key edit updates only the clip. Compare serialized scene descriptors, override indicators and scene undo labels before and after preview. Test camera navigation while paused, switching scenes during a clip fetch, and deleting the final key from a sampled channel.
+
+## Subsequent work
+
+- Add scale and unwrapped Euler rotation. Store radians, display degrees and use the existing [render rotation order](../src/Renderer/Drawables/SceneNodes/RenderNode.ts). Test a full 720-degree turn.
+- Add automatic recording and a Curves tab over the same keys. Extend the schema with cubic slopes in value units per second. Reuse drawing and handle interaction from [CurveEditor](../src/Color/CurveEditor.tsx) without importing [PSCurve](../src/Renderer/Properties/PSCurve.ts)'s mandatory zero and one endpoints.
+- Add light, per-instance material and particle properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
+- Add event and nested playback tracks. Fire events once per crossed interval during forward playback, suppress them on seek, split loop crossings and reject cyclic clip references. Add an explicit mixer before supporting blends or a state graph.
+
+## Design references
+
+[Godot AnimationPlayer](https://docs.godotengine.org/en/stable/classes/class_animationplayer.html) and [track types](https://docs.godotengine.org/en/stable/tutorials/animation/animation_track_types.html) inform direct playback and track composition. Unity's [Animation Curves](https://docs.unity3d.com/6000.0/Documentation/Manual/animeditor-AnimationCurves.html) and [Preview and Record modes](https://docs.unity3d.com/6000.0/Documentation/Manual/animeditor-AnimatingAGameObject.html) inform the two editing views and explicit preview boundary.
