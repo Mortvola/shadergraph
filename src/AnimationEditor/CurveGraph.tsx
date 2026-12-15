@@ -19,11 +19,11 @@ export function frameValues(tracks: Curve[]): Bounds {
 }
 
 type Props = {
-  tracks: Curve[], duration: number, selection: KeySet, height: number,
+  labels: string[], tracks: Curve[], duration: number, selection: KeySet, height: number,
   x: (time: number) => number, y: (value: number) => number,
 };
 
-export default function CurveGraph({ tracks, duration, selection, height, x, y }: Props) {
+export default function CurveGraph({ labels, tracks, duration, selection, height, x, y }: Props) {
   const handles: React.ReactNode[] = [];
   const paths = tracks.map((curve, axis) => {
     if (!curve.length) return null;
@@ -35,7 +35,7 @@ export default function CurveGraph({ tracks, duration, selection, height, x, y }
       handles.push(<g key={key.id + side} stroke={colors[axis]}>
         <line x1={x(key.time)} y1={y(key.value)} x2={x(time)} y2={y(value)} />
         <circle className={s.handle} data-handle={side} data-id={key.id} cx={x(time)} cy={y(value)} r={5}
-          fill="white" strokeWidth={2}><title>{'XYZ'[axis]} {side} tangent</title></circle>
+          fill="white" strokeWidth={2}><title>{labels[axis]} {side} tangent</title></circle>
       </g>);
     }
     curve.forEach((key, i) => {

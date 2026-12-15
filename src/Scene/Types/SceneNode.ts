@@ -421,6 +421,7 @@ class SceneNode {
       .then((drawable) => {
         if (this.sceneObject.components[ComponentType.Cube] === props && !this.cubeDrawable) {
           drawable.castShadows = props.castShadows.get();
+          drawable.enabled = this.positionPreview?.components?.cubeEnabled?.[0] !== 0;
           this.cubeDrawable = drawable;
           this.renderNode.addComponent(drawable);
         }
@@ -459,22 +460,32 @@ class SceneNode {
   }
 
   get active(): boolean {
-    return (this.enabledProperty?.get() ?? true) && (this.parent?.active ?? true);
+    return (this.previewEnabled ?? this.enabledProperty?.get() ?? true) && (this.parent?.active ?? true);
   }
 
   // This overlay is local to one expanded instance. It bypasses observable
   // transform setters, which record history and persist scene or prefab edits.
+  @observable
+  private accessor previewEnabled: boolean | undefined;
+
   positionPreview?: PositionPreview;
 
   setPositionPreview(preview?: PositionPreview) {
     this.positionPreview = preview;
+    const values = preview?.components;
+    const enabled = values?.enabled?.[0];
+    const active = enabled === undefined ? undefined : !!enabled;
+    if (active !== this.previewEnabled) runInAction(() => { this.previewEnabled = active; });
+    this.light?.setPreview(values);
+    if (this.particleSystem) this.particleSystem.preview = values;
+    if (this.cubeDrawable) this.cubeDrawable.enabled = values?.cubeEnabled?.[0] !== 0;
     this.transformChanged();
   }
 
   transformChanged() {
     const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface
 
-    this.renderNode.enabled = transform?.enabled?.get() ?? true;
+    this.renderNode.enabled = this.previewEnabled ?? transform?.enabled?.get() ?? true;
     if (transform) {
       vec3.copy(this.positionPreview?.position ?? transform.translate.get(), this.renderNode.translate)
       const rotation = this.positionPreview?.rotation ?? transform.rotate.get()

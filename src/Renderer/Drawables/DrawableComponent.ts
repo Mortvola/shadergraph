@@ -18,6 +18,8 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
 
   instanceIndex = 0;
 
+  enabled = true;
+
   castShadows = true;
 
   private constructor(drawable: DrawableInterface, material: MaterialInterface) {
@@ -37,7 +39,7 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   }
 
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null {
-    if (this.renderNode) {
+    if (this.enabled && this.renderNode) {
       // Transform origin and ray into model space.
       const inverseTransform = mat4.inverse(this.renderNode.getTransform());
       const localVector = vec4.transformMat4(vector, inverseTransform);

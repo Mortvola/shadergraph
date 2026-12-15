@@ -1,6 +1,6 @@
 # Animation system design
 
-**Status** — Transform animation, descendant preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
+**Status** — Transform and component animation, descendant preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
@@ -48,6 +48,25 @@ The first milestone covers local translation on the player's own node, explicit 
 - Use **−** and **+** for time zoom, **Y−** and **Y+** for value zoom. Shift-drag empty space or drag with the middle mouse button to pan. Press **F** with the timeline focused to frame the active track.
 - Edit seconds and fps in the footer. Press Enter or leave the field to commit, or Escape to cancel. Changing fps preserves the timing of every key. Shortening the clip requires moving or deleting any keys beyond the new end first.
 
+### Milestone 6 · Component properties
+
+Choose **Add Property** to see available tracks for the player and its descendants. During Preview, the Inspector shows keyable controls for supported components. Use the diamond to record the current value or turn on Auto-key to record edits. Stop restores the authored fields and normal Inspector controls.
+
+| Target | Properties | Behavior |
+| --- | --- | --- |
+| Object | Active | Use the Inspector header checkbox. Disabling a parent also hides its descendants. |
+| Cube, light, particle system | Component active | Switches only that component. All activation keys use stepped interpolation. |
+| All lights | Color, intensity | Key HDR red, green and blue independently. Intensity multiplies RGB, defaults to 1 and preserves alpha. |
+| Spotlight | Range, inner angle, outer angle | Range starts at 0.1 scene units. Angles use degrees. The renderer limits the inner cone to the outer cone. |
+| Point light | Constant, linear and quadratic attenuation | Controls falloff with distance. |
+| Particle system | Emission rate, start speed, lifetime, gravity modifier | Rate is particles per second. Speed and lifetime affect new particles. Gravity affects live particles. |
+
+Speed, lifetime and gravity are available when configured as constants. Random ranges and particle curves retain their original behavior. Particle simulation runs on the renderer clock. Scrubbing changes the sampled parameters and does not reconstruct earlier particles. Switching off the emitter clears its particles.
+
+For a quick check, add a spotlight and an Animation Player. On frame 0, add **Light · Intensity** and set it to 0. Enable Auto-key, move to frame 30 and enter 2. With linear interpolation, frame 15 uses the light's original brightness. Stop and confirm the saved color is unchanged.
+
+The [property registry](../src/Animation/Clip.ts) defines component identity, channel labels, limits and interpolation constraints. [Bindings](../src/Animation/Bindings.ts) read supported values from each expanded instance. Scalars use the x slot, RGB uses x/y/z, and activation uses 0 or 1. A removed or incompatible component leaves a missing track that can be rebound. Extend the game server's animation validation alongside any new registry entry.
+
 The toolbar contains clip selection, preview, jump to start, step, play/pause, stop, time, snapping and loop. Below it, align a property tree with a scrollable time ruler and key rows. Group diamonds summarize the union of child key times. Dragging a group moves just the child keys at that time. Display an empty, outlined, or filled diamond for untracked, tracked, or keyed here, with corresponding accessible labels. Indicate partial groups separately.
 
 | Mode | Inspector and viewport edits | Persistence |
@@ -75,17 +94,17 @@ type ClipV1 = {
   duration: number
   frameRate: number
   loop: boolean
-  tracks: TransformTrack[]
+  tracks: PropertyTrack[]
 }
 
-type TransformTrack = {
+type PropertyTrack = {
   id: string
   kind: 'property'
   target: {
     instancePath: number[]
     nodeId: number | null
-    component: 'Transform'
-    property: 'translate' | 'rotate' | 'scale'
+    component: 'Transform' | 'Light' | 'Cube' | 'ParticleSystem'
+    property: keyof typeof registry
   }
   channels: Partial<Record<'x' | 'y' | 'z', Key[]>>
 }
@@ -168,7 +187,7 @@ Instrument the network after initial loads. Play, pause, scrub and stop must iss
 
 ## Subsequent work
 
-- Add light, per-instance material and particle properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
+- Add per-instance material properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
 - Add event and nested playback tracks. Fire events once per crossed interval during forward playback, suppress them on seek, split loop crossings and reject cyclic clip references. Add an explicit mixer before supporting blends or a state graph.
 
 ## Design references

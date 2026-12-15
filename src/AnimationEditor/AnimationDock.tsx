@@ -3,18 +3,19 @@ import { ChevronDown, ChevronRight, Circle, Copy, ClipboardPaste, Maximize, Diam
   Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
 import { computed } from 'mobx';
-import { descendants } from '../Animation/Bindings';
+import { descendants, readProperties, type Authored } from '../Animation/Bindings';
 import { degToRad, radToDeg } from '../Renderer/Math';
 import { observer } from 'mobx-react-lite';
 import AnimationPlayer, { type Position, type PositionPreview } from '../Animation/AnimationPlayer';
-import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
+import { ComponentType } from '../Renderer/Types';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { PanelTitle } from '../Widgets/PanelTitle';
 import NumberInput from '../Inspector/NumberInput';
 import type Project from '../Project/Types/Project';
 import {
   axes as channels, addressKey, createClip, sample, properties, rebindTrack, removeTrack, rootPosition, targetKey,
-  insertKey, keyTime, moveSelection, copySelection, pasteSelection, deleteSelection, applyPreset, setTangents,
+  registry, bind, constrain, insertKey, keyTime, moveSelection, copySelection, pasteSelection, deleteSelection,
+  applyPreset, setTangents,
   type CopiedKey, type Key, type TangentMode, type Side, type Preset,
   type Clip, type Curve, type Property, type Target,
 } from '../Animation/Clip';
@@ -23,8 +24,14 @@ import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
 import ClipTiming from './ClipTiming';
 import s from './AnimationDock.module.scss';
 
-const names = { translate: 'Position', rotate: 'Rotation', scale: 'Scale' };
-const axes = ['X', 'Y', 'Z'];
+function channelNames(property: Property) {
+  return channels.slice(0, registry[property].labels.length);
+}
+function propertyLabel(property: Property) {
+  const { label, component } = registry[property];
+  if (component === 'Transform' || registry[property].discrete) return label;
+  return (component === 'ParticleSystem' ? 'Particles' : component) + ' · ' + label;
+}
 const round = (value: number) => Number(value.toFixed(3));
 function idsAt(clip: Clip, target: Target, axis: number, time: number) {
   const track = clip.tracks.find(t => targetKey(t.target) === targetKey(target));
@@ -40,7 +47,7 @@ type Controls = {
   beginEdit: () => void,
   endEdit: () => void,
 };
-const Preview = React.createContext<Record<Property, Controls> | null>(null);
+const Preview = React.createContext<Partial<Record<Property, Controls>> | null>(null);
 const PlayerPanel = React.createContext<React.ReactNode>(null);
 
 export function PlayerInspector() {
@@ -54,8 +61,9 @@ export function useTransformPreview() {
 function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
   const tracks = controls.curves.filter((_, i) => axis === -1 || axis === i);
   const keyed = tracks.filter(curve => curve.some(key => key.time === controls.time)).length;
-  const title = 'Key preview ' + names[controls.property].toLowerCase() + ' '
-    + (axes[axis] ?? 'XYZ') + ' at frame ' + controls.frame;
+  const { label, labels } = registry[controls.property];
+  const title = 'Key preview ' + label.toLowerCase() + ' '
+    + (labels[axis] ?? labels.join('')) + ' at frame ' + controls.frame;
   return <button type="button" title={title} aria-label={title} onClick={() => controls.insert(axis)}
     style={{ color: keyed || tracks.some(t => t.length) ? '#155ea8' : '#747b82' }}>
     <Diamond size={13} fill={keyed === tracks.length ? 'currentColor' : keyed ? '#9bc6ec' : 'none'} />
@@ -63,13 +71,38 @@ function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
 }
 
 function Value({ axis, controls }: { axis: number, controls: Controls }) {
-  return <NumberInput ariaLabel={'Preview ' + names[controls.property].toLowerCase() + ' ' + axes[axis]}
+  const { label, labels, discrete } = registry[controls.property];
+  const name = 'Preview ' + label.toLowerCase() + (labels.length > 1 ? ' ' + labels[axis] : '');
+  if (discrete) return <input aria-label={name} type="checkbox" checked={!!controls.values[axis]}
+    onChange={e => controls.edit(axis, Number(e.target.checked))} />;
+  return <NumberInput ariaLabel={name}
     value={round(controls.values[axis])}
     onFocus={controls.beginEdit} onChange={value => controls.edit(axis, value)} onEditEnd={controls.endEdit} />;
 }
 
 export function TransformKeyButton({ controls }: { controls: Controls }) {
   return <span className={s.inspectorKey}><KeyButton controls={controls} axis={-1} /></span>;
+}
+
+export function ComponentFields({ component }: { component: ComponentType }) {
+  const preview = useContext(Preview);
+  if (!preview) return null;
+  return <div className={s.componentFields}>
+    {properties.map(property => {
+      const controls = preview[property];
+      const { label, labels } = registry[property];
+      if (!controls || registry[property].component !== component) return null;
+      return <React.Fragment key={property}>
+        <span>{label}</span>
+        <div>{labels.map((axis, i) => <label key={axis}>
+          {labels.length > 1 && <b style={{ color: colors[i] }}>{axis}</b>}
+          <Value controls={controls} axis={i} />
+        </label>)}</div>
+        <TransformKeyButton controls={controls} />
+      </React.Fragment>;
+    })}
+    {component === ComponentType.ParticleSystem && <small>Speed, lifetime and gravity require constant values.</small>}
+  </div>;
 }
 
 type Props = {
@@ -112,9 +145,9 @@ const AnimationDock = observer(function AnimationDock({
     const counts = new Map<string, number>();
     for (const { label } of entries) counts.set(label, (counts.get(label) ?? 0) + 1);
     return entries.flatMap(({ node, address, label }) => {
-      const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
+      const authored = readProperties(node.sceneObject.components);
       const name = counts.get(label) === 1 ? label : label + ' ' + addressKey(address);
-      return transform ? [{ node, address, label: name, transform }] : [];
+      return authored.translate ? [{ node, address, label: name, authored }] : [];
     });
   }), [node, open]).get();
   const byAddress = React.useMemo(() => new Map(bindings.map(b => [addressKey(b.address), b])), [bindings]);
@@ -135,7 +168,9 @@ const AnimationDock = observer(function AnimationDock({
   const [active, setActive] = useState<Target>(rootPosition);
   const index = React.useMemo(() => new Map(clip.tracks.map(t => [targetKey(t.target), t])), [clip]);
   const activeTrack = index.get(targetKey(active));
-  const tracks = React.useMemo(() => channels.map(axis => activeTrack?.channels[axis] ?? []), [activeTrack]);
+  const definition = registry[active.property];
+  const tracks = React.useMemo(() => channelNames(active.property).map(axis => activeTrack?.channels[axis] ?? []),
+    [activeTrack, active.property]);
   const all = React.useMemo(() => [...new Set(tracks.flat().map(k => k.time))].sort((a, b) => a - b), [tracks]);
   const [view, setView] = useState<Bounds>();
   const autoBounds = React.useMemo(() => frameValues(tracks), [tracks]);
@@ -301,7 +336,9 @@ const AnimationDock = observer(function AnimationDock({
   function paste() {
     if (!clipboard.length) return;
     const result = pasteSelection(clip, active, clipboard, at);
-    if (result.clip === clip) return setCreateError('Paste would overlap a key or exceed the clip duration.');
+    if (result.clip === clip) {
+      return setCreateError('Check the property type, value range, key overlap and clip duration before pasting.');
+    }
     setCreateError('');
     seek(at);
     change(result.clip);
@@ -325,11 +362,11 @@ const AnimationDock = observer(function AnimationDock({
     const id = targetKey(target);
     const cached = poses.get(id);
     if (cached) return cached;
-    const authored = byAddress.get(addressKey(target))?.transform[target.property].get();
+    const authored = byAddress.get(addressKey(target))?.authored[target.property];
     const track = index.get(id);
-    const values = channels.map((axis, i) => draft[id]?.[i]
+    const values = channels.map((axis, i) => constrain(target.property, draft[id]?.[i]
       ?? sample(track?.channels[axis] ?? [], playing ? time : at)
-      ?? authored?.[i] ?? (target.property === 'scale' ? 1 : 0)) as Position;
+      ?? authored?.[i] ?? registry[target.property].base)) as Position;
     poses.set(id, values);
     return values;
   }
@@ -338,13 +375,13 @@ const AnimationDock = observer(function AnimationDock({
     const id = targetKey(target);
     const { property } = target;
     const values = pose(target);
-    const curves = channels.map(axis => index.get(id)?.channels[axis] ?? []);
+    const curves = channelNames(property).map(axis => index.get(id)?.channels[axis] ?? []);
     function insert(axis: number, value?: number) {
       preview();
       const seconds = playing ? quantize(time) : at;
       setClock(transport.seek(clip, seconds));
       let next = clip;
-      channels.forEach((channel, i) => {
+      channelNames(property).forEach((channel, i) => {
         if (axis === -1 || axis === i) next = insertKey(next, channel, seconds, value ?? values[i], target);
       });
       change(next);
@@ -357,7 +394,7 @@ const AnimationDock = observer(function AnimationDock({
       beginEdit() { pause(); doc.begin(); },
       endEdit() { doc.finish(); },
       edit(axis, displayed) {
-        const value = property === 'rotate' ? degToRad(displayed) : displayed;
+        const value = property === 'rotate' ? degToRad(displayed) : constrain(property, displayed);
         if (record || curves[axis].some(key => key.time === at)) insert(axis, value);
         else {
           preview();
@@ -373,11 +410,9 @@ const AnimationDock = observer(function AnimationDock({
 
   const controls = controlsFor(active);
   const inspected = bound && bindings.find(b => b.node === selected);
-  const inspectorPreview = inspected ? {
-    translate: controlsFor({ ...rootPosition, ...inspected.address }),
-    rotate: controlsFor({ ...rootPosition, ...inspected.address, property: 'rotate' }),
-    scale: controlsFor({ ...rootPosition, ...inspected.address, property: 'scale' }),
-  } : null;
+  const inspectorPreview = inspected ? Object.fromEntries(properties
+    .filter(property => inspected.authored[property])
+    .map(property => [property, controlsFor(bind(inspected.address, property))])) : null;
 
   // Commit changed axes together on release. A canceled drag restores any
   // values that were already staged before the pointer went down.
@@ -421,9 +456,17 @@ const AnimationDock = observer(function AnimationDock({
 
   // Read authored values during the observer render so prefab override changes
   // are reflected on unkeyed axes, even while paused.
-  const overlays = bound ? bindings.map(({ address, node }) => {
+  const overlays = bound ? bindings.map(({ address, node, authored }) => {
     const target = { ...rootPosition, ...address };
+    const components: Authored = {};
+    for (const property of properties) {
+      if (!authored[property] || property === 'translate' || property === 'rotate' || property === 'scale') continue;
+      const dest = bind(address, property);
+      const id = targetKey(dest);
+      if (index.has(id) || draft[id]?.some(v => v !== undefined)) components[property] = pose(dest);
+    }
     return { node, preview: {
+      components: Object.keys(components).length ? components : undefined,
       position: pose(target),
       rotation: pose({ ...target, property: 'rotate' }),
       scale: pose({ ...target, property: 'scale' }),
@@ -510,7 +553,7 @@ const AnimationDock = observer(function AnimationDock({
     }
   }
 
-  const rows = expanded || curves ? [-1, 0, 1, 2] : [-1];
+  const rows = expanded || curves ? [-1, ...tracks.map((_, i) => i)] : [-1];
   const step = [1, 2, 5, 10, 15, 30].find(n => n * scale / fps >= 36) ?? Math.ceil(36 * fps / scale);
   const modes = new Set(chosen.map(key => key.interpolation));
   const tangentModes = new Set(chosen.map(key => key.tangent?.mode ?? 'auto'));
@@ -586,22 +629,25 @@ const AnimationDock = observer(function AnimationDock({
   }
 
   const available = React.useMemo(() => {
-    const options = bindings.length ? bindings : [{ address: { instancePath: [], nodeId: null }, label: 'Player' }];
-    return options.map(({ address, label }) => ({
-      label, address, targets: properties.map(property => ({ ...rootPosition, ...address, property }))
-        .filter(target => !index.has(targetKey(target))),
+    const options = bindings.length ? bindings : [{
+      address: { instancePath: [], nodeId: null }, label: 'Player', authored: undefined,
+    }];
+    return options.map(({ address, label, authored }) => ({
+      label, address, targets: properties.filter(property => !authored || authored[property])
+        .map(property => bind(address, property)).filter(target => !index.has(targetKey(target))),
     }));
   }, [bindings, index]);
   const canRebind = activeTrack && bindings.length &&
     available.some(group => group.targets.some(target => target.property === active.property));
   const staged = Object.values(draft).some(row => row.some(v => v !== undefined));
-  const missing = player && clip.tracks.filter(track => !byAddress.has(addressKey(track.target))).length;
+  const resolved = (t: Target) => byAddress.get(addressKey(t))?.authored[t.property];
+  const missing = player && clip.tracks.filter(track => !resolved(track.target)).length;
   const trackTargets = clip.tracks.map(t => t.target);
   if (!activeTrack) trackTargets.push(active);
   function trackLabel(target: Target) {
     const label = byAddress.get(addressKey(target))?.label ??
-      (target.nodeId === null ? 'Player' : 'Missing ' + addressKey(target));
-    return label + ' · ' + names[target.property];
+      (target.nodeId === null ? 'Player' : addressKey(target));
+    return (player && !resolved(target) ? 'Missing · ' : '') + label + ' · ' + propertyLabel(target.property);
   }
   function manageTrack(action: 'remove' | 'rebind', target?: Target) {
     pause();
@@ -730,9 +776,9 @@ const AnimationDock = observer(function AnimationDock({
             {rows.map(axis => <div key={axis}>
               {axis < 0 ? <button disabled={curves} onClick={() => setExpanded(!expanded)}>
                 {expanded || curves ? <ChevronDown /> : <ChevronRight />}
-                {names[active.property]}{active.property === 'rotate' && ' °'}
+                {definition.label}{active.property === 'rotate' && ' °'}
               </button> : <>
-                <b style={{ color: colors[axis] }}>{axes[axis]}</b>
+                <b style={{ color: colors[axis] }}>{definition.labels[axis]}</b>
                 <Value axis={axis} controls={controls} />
               </>}
               <KeyButton axis={axis} controls={controls} />
@@ -746,13 +792,13 @@ const AnimationDock = observer(function AnimationDock({
               {Array.from({ length: end / step + 1 }, (_, i) =>
                 <span key={i} className={s.tick} style={{ left: x(i * step / fps) }}>{i * step}</span>)}
               {curves && <CurveGraph tracks={tracks} duration={duration} selection={selection}
-                height={plotHeight} x={x} y={y} />}
+                labels={definition.labels} height={plotHeight} x={x} y={y} />}
               {rows.map(axis => {
                 if (curves && axis < 0) return null;
                 const marks = axis < 0 ? all.map(time => ({ id: time, time, value: 0 })) : tracks[axis];
                 return marks.map(key => <span hidden={curves && (y(key.value) < 30 || y(key.value) > plotHeight)}
                   key={axis + '/' + key.id} className={s.key}
-                  title={(axes[axis] ?? names[active.property]) + ' · Frame ' + round(key.time * fps)}
+                  title={(definition.labels[axis] ?? definition.label) + ' · Frame ' + round(key.time * fps)}
                   data-time={key.time} data-axis={axis}
                   style={{ left: x(key.time), top: curves ? y(key.value) : 69 + axis * 28,
                     background: (axis < 0 ? chosenTimes.has(key.time) : selection.has(String(key.id)))
@@ -763,7 +809,7 @@ const AnimationDock = observer(function AnimationDock({
           </div>
         </div>
         <footer>
-          <select aria-label="Add Property" value="" title="Add XYZ keys at the current frame"
+          <select aria-label="Add Property" value="" title="Key a property at the current frame"
             onChange={e => {
               const target = available.flatMap(group => group.targets).find(t => targetKey(t) === e.target.value);
               if (target) controlsFor(target).insert(-1);
@@ -771,7 +817,7 @@ const AnimationDock = observer(function AnimationDock({
             <option disabled value="">Add Property</option>
             {available.map(({ label, address, targets }) => targets.length > 0 &&
               <optgroup key={addressKey(address)} label={label}>
-                {targets.map(t => <option key={t.property} value={targetKey(t)}>{names[t.property]}</option>)}
+                {targets.map(t => <option key={t.property} value={targetKey(t)}>{propertyLabel(t.property)}</option>)}
               </optgroup>)}
           </select>
           {!!canRebind && <select aria-label="Rebind track" value=""
@@ -784,7 +830,7 @@ const AnimationDock = observer(function AnimationDock({
           {tool('Dope Sheet', 'Dope Sheet', () => setCurves(false), !curves)}
           {tool('Curves', 'Curves', () => setCurves(true), curves)}
           <select aria-label="Key interpolation" title="Interpolation from the selected key to the next"
-            disabled={!selection.size} value={modes.size === 1 ? [...modes][0] : ''}
+            disabled={!selection.size || definition.discrete} value={modes.size === 1 ? [...modes][0] : ''}
             onChange={e => {
               change(applyPreset(clip, active, selection, e.target.value as Preset));
               setView(undefined);

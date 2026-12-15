@@ -1,3 +1,4 @@
+import type { Authored } from './Bindings';
 import { makeObservable, observable, runInAction } from 'mobx';
 
 export type PlayerDescriptor = {
@@ -10,6 +11,7 @@ export type Position = [number, number, number];
 
 export type PositionPreview = {
   position: Position;
+  components?: Authored;
   rotation?: Position;
   scale?: Position;
   beginDrag: () => {

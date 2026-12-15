@@ -1,3 +1,4 @@
+import type { Authored } from '../../Animation/Bindings';
 import { mat4, vec3, vec4 } from 'wgpu-matrix'
 import type {
   ParticleSystemInterface} from '../Types';
@@ -13,6 +14,8 @@ import { RenderAlignment, RenderMode, SpaceType } from './Types';
 import type Camera from '../Camera';
 
 class ParticleSystem extends Component implements ParticleSystemInterface {
+  preview?: Authored;
+
   private props: ParticleSystemPropsInterface
 
   private particles: Map<number, Particle> = new Map();
@@ -22,6 +25,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   private startTime = 0;
 
   private lastTime = 0;
+
+  private emissionFraction = 0;
 
   private rootNode = new RenderNode();
 
@@ -132,7 +137,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   public async update(time: number, elapsedTime: number, camera: Camera): Promise<void> {
-    if (this.renderNode && !this.renderNode.active) {
+    if (this.renderNode && (!this.renderNode.active || this.preview?.particleEnabled?.[0] === 0)) {
       if (this.initializationTime !== null) {
         this.detachEmitter();
       }
@@ -165,6 +170,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       this.rootNode.computeTransform(this.rootNode.parentNode?.transform)
 
       if (this.initializationTime === null || this.initializationTime >= time) {
+        this.emissionFraction = 0;
         this.initializationTime = time;
         this.startTime = this.initializationTime + this.props.startDelay.get() * 1000.0;
         this.lastTime = this.startTime - this.props.duration.get() * 1000;
@@ -265,6 +271,25 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   private async emit(time: number, emitterDuration: number, camera: Camera) {
+    const animatedRate = this.preview?.emissionRate?.[0];
+    if (animatedRate !== undefined) {
+      // Integrate the current rate over this interval. Changing the rate must
+      // not retroactively reschedule emissions from the start of the loop.
+      const start = Math.max(this.lastTime, this.startTime);
+      const end = this.props.loop.get() ? time : Math.min(time, this.startTime + emitterDuration);
+      const elapsed = Math.max(0, end - start) / 1000;
+      const total = this.emissionFraction + elapsed * animatedRate;
+      this.emissionFraction = Number.isFinite(total) ? total % 1 : 0;
+      const initial = this.lastTime < this.startTime && animatedRate > 0 ? 1 : 0;
+      const count = Math.min(this.props.maxPoints.get() - this.particles.size, Math.floor(total) + initial);
+      for (let i = 0; i < count; i++) {
+        const birth = i < initial ? start : end - (count - i - 1 + this.emissionFraction) * 1000 / animatedRate;
+        await this.emitOne(birth, time, emitterDuration, camera);
+      }
+      return;
+    }
+
+    this.emissionFraction = 0;
     const rate = this.props.emissions.rate.get()
 
     if (rate > 0) {
@@ -306,11 +331,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
     const durationT = (elapsedSinceParticleStart % emitterDuration) / emitterDuration;
 
-    const particleLifetime = this.props.lifetime.getValue(durationT / 1000.0);
+    const particleLifetime = this.preview?.lifetime?.[0] ?? this.props.lifetime.getValue(durationT / 1000.0);
 
     // Make sure that the particle will still exist at the end of this time slice...
-    if (particleStartTime + particleLifetime * 1000 >= time) {
-      const startSpeed = this.props.startSpeed.getValue(durationT);
+    if (particleLifetime > 0 && particleStartTime + particleLifetime * 1000 >= time) {
+      const startSpeed = this.preview?.startSpeed?.[0] ?? this.props.startSpeed.getValue(durationT);
       const startSize = this.props.startSize.getValue(durationT);
       const startRotation = this.props.startRotation.getValue(durationT)
       const startColor = vec4.create(...this.props.startColor.getColor(durationT));
@@ -365,6 +390,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         particle.rotation[2] += angularVelocity[2] * elapsedSeconds
       }
 
+      const gravityModifier = this.preview?.gravityModifier?.[0] ?? this.props.gravityModifier.getValue(lifetimeT);
       const gravityVector = vec4.create(0, 1, 0, 0)
 
       // Transform the position into world space to allow for gravity effect
@@ -376,7 +402,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       vec4.addScaled(
         particle.velocity,
         gravityVector,
-        this.props.gravityModifier.getValue(lifetimeT) * gravity * elapsedSeconds,
+        gravityModifier * gravity * elapsedSeconds,
         particle.velocity,
       )
 

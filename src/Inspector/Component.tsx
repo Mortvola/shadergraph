@@ -1,6 +1,6 @@
 import React from 'react'
 import { ComponentType, type SceneObjectComponent } from '../Renderer/Types'
-import { PlayerInspector } from '../AnimationEditor/AnimationDock';
+import { ComponentFields, PlayerInspector, useTransformPreview } from '../AnimationEditor/AnimationDock';
 import Transform from './Transform'
 import ParticleSystem from './ParticleSystem/ParticleSystem'
 import LightComponent from './Light'
@@ -24,6 +24,12 @@ const Component: React.FC<PropsType> = ({
   component,
   sceneNode,
 }) => {
+  const preview = useTransformPreview();
+  if (preview && (componentType === ComponentType.Light || componentType === ComponentType.Cube
+    || componentType === ComponentType.ParticleSystem)) {
+    return <ComponentFields component={componentType} />;
+  }
+
   const renderComponent = () => {
     switch (componentType) {
       case ComponentType.AnimationPlayer:

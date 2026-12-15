@@ -1,3 +1,4 @@
+import type { Authored } from '../../Animation/Bindings';
 import type { Vec4 } from 'wgpu-matrix';
 import { vec4 } from 'wgpu-matrix';
 import Component from './Component';
@@ -5,12 +6,34 @@ import type { LightInterface, LightPropsInterface } from '../Types';
 import { ComponentType } from '../Types';
 
 class Light extends Component implements LightInterface {
-  props: LightPropsInterface;
+  private preview?: LightPropsInterface;
+  enabled = true;
 
-  constructor(props: LightPropsInterface) {
+  get props() {
+    return this.preview ?? this.source;
+  }
+
+  setPreview(values?: Authored) {
+    this.enabled = values?.lightEnabled?.[0] !== 0;
+    this.preview = undefined;
+    if (!values) return;
+    const source = this.source;
+    const intensity = values.intensity?.[0] ?? 1;
+    const color = source.color.map((v, i) => i < 3 ? (values.color?.[i] ?? v) * intensity : v);
+    const outer = values.spotOuterAngle?.[0] ?? source.spotOuterAngle;
+    this.preview = {
+      ...source, color,
+      spotRange: values.spotRange?.[0] ?? source.spotRange,
+      spotOuterAngle: outer,
+      spotInnerAngle: Math.min(outer, values.spotInnerAngle?.[0] ?? source.spotInnerAngle),
+      constant: values.constant?.[0] ?? source.constant,
+      linear: values.linear?.[0] ?? source.linear,
+      quadratic: values.quadratic?.[0] ?? source.quadratic,
+    };
+  }
+
+  constructor(private readonly source: LightPropsInterface) {
     super(ComponentType.Light)
-
-    this.props = props;
   }
 
   get worldPosition(): Vec4 {

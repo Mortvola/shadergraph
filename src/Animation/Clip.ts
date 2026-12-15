@@ -6,10 +6,54 @@ export type Tangent = { mode: 'linked', slope: number } | { mode: 'broken', inco
 export type Key = { id: string, time: number, value: number, interpolation: Interpolation, tangent?: Tangent };
 export type Curve = readonly Key[];
 
-export const properties = ['translate', 'rotate', 'scale'] as const;
-export type Property = typeof properties[number];
+type Component = 'Transform' | 'Light' | 'ParticleSystem' | 'Cube';
+const xyz = ['X', 'Y', 'Z'];
+const rgb = ['R', 'G', 'B'];
+const scalar = ['Value'];
+const boolean = ['On'];
+function spec(component: Component, label: string, labels = scalar, min = -Infinity, max = Infinity, base = 0) {
+  return { component, label, labels, min, max, base, discrete: labels === boolean };
+}
+function toggle(component: Component, label: string) {
+  return spec(component, label, boolean, 0, 1, 1);
+}
+
+// Scalar properties use the x slot. RGB shares the existing three curve slots.
+export const registry = {
+  translate: spec('Transform', 'Position', xyz),
+  rotate: spec('Transform', 'Rotation', xyz),
+  scale: spec('Transform', 'Scale', xyz, -Infinity, Infinity, 1),
+  enabled: toggle('Transform', 'Object active'),
+  cubeEnabled: toggle('Cube', 'Cube active'),
+  lightEnabled: toggle('Light', 'Light active'),
+  intensity: spec('Light', 'Intensity', scalar, 0, Infinity, 1),
+  color: spec('Light', 'Color', rgb, 0, Infinity, 1),
+  spotRange: spec('Light', 'Spot range', scalar, 0.1, Infinity, 10),
+  spotInnerAngle: spec('Light', 'Inner angle', scalar, 0, 179, 30),
+  spotOuterAngle: spec('Light', 'Outer angle', scalar, 1, 179, 60),
+  constant: spec('Light', 'Constant', scalar, 0, Infinity, 1),
+  linear: spec('Light', 'Linear', scalar, 0),
+  quadratic: spec('Light', 'Quadratic', scalar, 0),
+  particleEnabled: toggle('ParticleSystem', 'Particles active'),
+  emissionRate: spec('ParticleSystem', 'Emission rate', scalar, 0),
+  startSpeed: spec('ParticleSystem', 'Start speed'),
+  lifetime: spec('ParticleSystem', 'Lifetime', scalar, 0),
+  gravityModifier: spec('ParticleSystem', 'Gravity'),
+};
+export type Property = keyof typeof registry;
+export const properties = Object.keys(registry) as Property[];
 export type Address = { instancePath: readonly number[], nodeId: number | null };
-export type Target = Address & { component: 'Transform', property: Property };
+export type Target = Address & { component: Component, property: Property };
+
+export function bind(address: Address, property: Property): Target {
+  return { ...address, component: registry[property].component, property };
+}
+
+export function constrain(property: Property, value: number) {
+  const { min, max, discrete } = registry[property];
+  return discrete ? Number(value >= 0.5) : Math.max(min, Math.min(max, value));
+}
+
 export const rootPosition: Target = { instancePath: [], nodeId: null, component: 'Transform', property: 'translate' };
 
 export function addressKey({ instancePath, nodeId }: Address) {
@@ -17,10 +61,10 @@ export function addressKey({ instancePath, nodeId }: Address) {
 }
 
 export function targetKey(target: Target) {
-  return addressKey(target) + target.property;
+  return addressKey(target) + target.component + '.' + target.property;
 }
 
-export type TransformTrack = {
+export type PropertyTrack = {
   id: string;
   kind: 'property';
   target: Target;
@@ -32,7 +76,7 @@ export type Clip = {
   duration: number;
   frameRate: number;
   loop: boolean;
-  tracks: readonly TransformTrack[];
+  tracks: readonly PropertyTrack[];
 };
 
 export function createClip(duration = 2, frameRate = 30): Clip {
@@ -82,7 +126,7 @@ export function evaluate(clip: Clip, time: number, target = rootPosition) {
   if (track) {
     for (const axis of axes) {
       const value = sample(track.channels[axis] ?? [], time);
-      if (value !== undefined) result[axis] = value;
+      if (value !== undefined) result[axis] = constrain(target.property, value);
     }
   }
   return result;
@@ -95,21 +139,28 @@ export function removeTrack(clip: Clip, target: Target): Clip {
 
 export function rebindTrack(clip: Clip, from: Target, to: Target): Clip {
   const current = findTrack(clip, from);
-  if (!current || from.property !== to.property || findTrack(clip, to)) return clip;
+  if (!current || from.component !== to.component || from.property !== to.property || findTrack(clip, to)) {
+    return clip;
+  }
   return { ...clip, tracks: clip.tracks.map(track => track === current ? { ...track, target: to } : track) };
 }
 
 function edit(clip: Clip, target: Target, selected: readonly Axis[],
   update: (curve: Curve, axis: Axis) => Curve): Clip {
+  const definition = registry[target.property];
+  if (!definition || target.component !== definition.component) return clip;
   const track = findTrack(clip, target);
   const channels = { ...track?.channels };
   for (const axis of selected) {
     const curve = update(channels[axis] ?? [], axis);
+    if (curve.length && (axes.indexOf(axis) >= definition.labels.length ||
+      curve.some(key => key.value !== constrain(target.property, key.value) ||
+        (definition.discrete && (key.interpolation !== 'step' || key.tangent))))) return clip;
     if (curve.length) channels[axis] = curve;
     else delete channels[axis];
   }
   if (!Object.keys(channels).length) return removeTrack(clip, target);
-  const next: TransformTrack = { id: track?.id ?? crypto.randomUUID(), kind: 'property', channels, target };
+  const next: PropertyTrack = { id: track?.id ?? crypto.randomUUID(), kind: 'property', channels, target };
   return { ...clip, tracks: track ? clip.tracks.map(t => t === track ? next : t) : [...clip.tracks, next] };
 }
 
@@ -120,7 +171,8 @@ export function insertKey(clip: Clip, axis: Axis, seconds: number, value: number
     if (curve.some(key => key.time === time)) {
       return curve.map(key => key.time === time ? { ...key, value } : key);
     }
-    const key: Key = { id: crypto.randomUUID(), time, value, interpolation: 'linear' };
+    const key: Key = { id: crypto.randomUUID(), time, value,
+      interpolation: registry[target.property].discrete ? 'step' : 'linear' };
     return [...curve, key].sort((a, b) => a.time - b.time);
   });
 }
@@ -251,6 +303,7 @@ function shiftedTime(clip: Clip, time: number) {
 }
 
 export function moveSelection(clip: Clip, target: Target, ids: KeySet, delta: number, valueDelta = 0) {
+  if (registry[target.property].discrete) valueDelta = 0;
   if (!delta && !valueDelta) return clip;
   const entries = copySelection(clip, target, ids).map(({ axis, key }) => ({
     axis, key: { ...key, time: delta ? shiftedTime(clip, key.time + delta) : key.time,

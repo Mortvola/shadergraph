@@ -2111,6 +2111,68 @@ test('animation player presence persists but preview transforms stay on a single
   }
 });
 
+test('animated particle rate carries fractional emissions across changes and respects capacity', async () => {
+  const ParticleSystem = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
+    '../Drawables/Component': { default: class {} },
+    '../Drawables/SceneNodes/RenderNode': { default: class {} },
+    '../Types': rendererTypes,
+  }).default;
+  const system = new ParticleSystem({ loop: { get: () => true }, maxPoints: { get: () => 3 } });
+  const births = [];
+  system.emitOne = async time => {
+    births.push(time);
+    system.particles.set(time, {});
+  };
+  async function tick(time, rate) {
+    system.preview = { emissionRate: [rate] };
+    await system.emit(time, 1000, {});
+    system.lastTime = time;
+  }
+  await tick(250, 2);
+  await tick(500, 0);
+  assert.deepEqual(births, []);
+  await tick(750, 4);
+  assert.deepEqual(births, [625]);
+  await tick(1000, 6);
+  assert.equal(births.length, 3);
+  await tick(1200, 5000);
+  assert.equal(births.length, 3);
+});
+
+test('component preview affects only the local renderer and restores the authored light and hierarchy', () => {
+  function create(id) {
+    const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Spot' }, new Map([
+      ['Transform', {}], ['Light', { lightType: 'spot', color: [1, 2, 3, 0.7] }],
+    ]));
+    return new SceneNode.default(id, 1, object, {});
+  }
+  const first = create(1);
+  const child = create(2);
+  first.addNode(child);
+  const authored = first.sceneObject.components.Light;
+  const before = JSON.stringify(authored.toDescriptor());
+  const light = [...first.renderNode.components][0];
+  first.setPositionPreview({ position: [0, 0, 0], components: {
+    intensity: [2], color: [0.25, 0.5, 1], spotRange: [12], spotOuterAngle: [20], spotInnerAngle: [40],
+    lightEnabled: [0],
+  } });
+  assert.equal(light.enabled, false);
+  assert.equal(child.active, true);
+  assert.deepEqual([...light.props.color], [0.5, 1, 2, 0.7]);
+  assert.equal(light.props.spotRange, 12);
+  assert.equal(light.props.spotInnerAngle, 20);
+  assert.equal(light.props.lightType, 'spot');
+  first.setPositionPreview({ position: [0, 0, 0], components: { enabled: [0] } });
+  assert.equal(child.active, false);
+  assert.equal(child.renderNode.active, false);
+  assert.equal(first.enabledProperty.get(), true);
+  first.setPositionPreview();
+  assert.equal(child.active, true);
+  assert.equal(light.enabled, true);
+  assert.equal(light.props, authored);
+  assert.equal(JSON.stringify(authored.toDescriptor()), before);
+});
+
 test('project clips enforce revision, project ownership, player references and deletion', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -2165,7 +2227,25 @@ test('project clips enforce revision, project ownership, player references and d
       bad.channels.y[0].tangent = tangent;
       assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks: [bad] } })).status, 422);
     }
-    const tracks = [...descriptor.tracks, rotation, scale];
+    function componentTrack(component, property, value, axis = 'x', interpolation = 'linear') {
+      return {
+        id: property, kind: 'property', target: { ...rotation.target, component, property },
+        channels: { [axis]: [{ id: property + '-key', time: 0, value, interpolation }] },
+      };
+    }
+    for (const bad of [
+      componentTrack('Light', 'emissionRate', 3), componentTrack('Light', 'spotRange', 0),
+      componentTrack('Light', 'spotInnerAngle', 180), componentTrack('Light', 'intensity', 2, 'y'),
+      componentTrack('ParticleSystem', 'lifetime', -1), componentTrack('Transform', 'enabled', 1),
+      componentTrack('Cube', 'cubeEnabled', 0.5, 'x', 'step'),
+    ]) {
+      assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks: [bad] } })).status, 422);
+    }
+    const tracks = [...descriptor.tracks, rotation, scale,
+      componentTrack('Light', 'intensity', 2), componentTrack('Light', 'color', 0.25, 'z'),
+      componentTrack('Light', 'spotRange', 3), componentTrack('ParticleSystem', 'emissionRate', 10),
+      componentTrack('Transform', 'enabled', 1, 'x', 'step'), componentTrack('Cube', 'cubeEnabled', 0, 'x', 'step'),
+    ];
     const patch = { descriptor: { ...descriptor, loop: true, tracks }, expectedRevision: 1 };
     const saves = await Promise.all([request('PATCH', path, patch), request('PATCH', path, patch)]);
     assert.deepEqual(saves.map(r => r.status).sort(), [200, 409]);

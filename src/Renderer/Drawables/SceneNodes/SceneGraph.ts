@@ -129,7 +129,7 @@ class SceneGraph implements SceneGraphInterface {
       for (const component of Array.from(node.components)) {
         const c = component as DrawableComponent
 
-        if (c.type === ComponentType.Drawable) {
+        if (c.type === ComponentType.Drawable && c.enabled !== false) {
           c.instanceIndex = c.drawable.numInstances;
           c.drawable.addInstanceInfo(node.transform, node.inverseTransform, c.color);
 
@@ -157,7 +157,7 @@ class SceneGraph implements SceneGraphInterface {
   }
 
   getLights(): Light[] {
-    return [...this.lights].filter((light) => light.renderNode?.active);
+    return [...this.lights].filter((light) => light.enabled && light.renderNode?.active);
   }
 }
 
