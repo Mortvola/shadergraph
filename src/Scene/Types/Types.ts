@@ -109,6 +109,10 @@ export interface SceneInterface {
 
   setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;
 
+  beginPropertyEdit<T extends ComponentPropertyValue>(
+    node: SceneNode, target: ComponentPropertyTarget<T>,
+  ): PropertyEdit<T> | undefined;
+
   setComponentProperty<T extends ComponentPropertyValue>(
     node: SceneNode, options: ComponentPropertyOptions<T>, value: T,
   ): void;
@@ -234,8 +238,17 @@ export type SceneDescriptor = {
 
 export type ComponentPropertyValue = number | boolean | string | readonly unknown[] | Record<string, unknown> | null | undefined;
 
-export type ComponentPropertyOptions<T extends ComponentPropertyValue> = ComponentPropertyField<T> & {
+export type PropertyEdit<T> = {
+  preview(value: T): boolean;
+  commit(): void;
+  cancel(): void;
+};
+
+export type ComponentPropertyTarget<T extends ComponentPropertyValue> = ComponentPropertyField<T> & {
   componentType: ComponentType;
+};
+
+export type ComponentPropertyOptions<T extends ComponentPropertyValue> = ComponentPropertyTarget<T> & {
   grouping: 'typing' | 'gesture' | 'discrete';
   previewApplied?: boolean;
 };
@@ -243,8 +256,10 @@ export type ComponentPropertyOptions<T extends ComponentPropertyValue> = Compone
 export type ComponentPropertyInput<T extends ComponentPropertyValue> = ComponentPropertyField<T> & { value: T };
 
 type ComponentPropertyField<T extends ComponentPropertyValue> = {
+  owner?: object;
   path: readonly string[];
-  field: { get(): T; replace(value: T, override: boolean): void };
+  field: { get(): T; replace(value: T, override: boolean): void; readonly override?: boolean };
+  validate?: (value: T) => boolean;
   defaultValue: T;
 };
 

@@ -1,6 +1,5 @@
 import React from 'react';
 import { comparer } from 'mobx';
-import { emissionRate } from '../../Properties/Components';
 import { EMISSIONS_DEFAULTS, type default as Emissions } from '../../Renderer/ParticleSystem/Emissions';
 import { burstValidators } from '../../Renderer/ParticleSystem/Types';
 import { PSBursts, type Burst } from '../../Renderer/Properties/PSBursts';
@@ -37,7 +36,7 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
   const tracked = !isOverride && !sceneNode.modifierNode;
-  const locked = tracked && scene.sceneHistoryPending;
+  const locked = scene.sceneHistoryPending;
   // NumberInput restores the accepted value on blur for prefab edits too.
   const finishEdit = () => {
     if (tracked) scene.finishPropertyEdits();
@@ -77,18 +76,13 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
   }, [emissions, saveBursts, tracked]);
 
   const handleRateChange = (value: number) => {
-    if (!emissionRate.codec.accepts(value)) return;
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.ParticleSystem,
-        path: ['emissions', 'rate'],
-        grouping: 'typing',
-        defaultValue: EMISSIONS_DEFAULTS.rate,
-        field: emissions.rate,
-      }, value);
-    } else {
-      emissions.rate.set(value, isOverride);
-    }
+    scene.setComponentProperty(sceneNode, {
+      componentType: ComponentType.ParticleSystem,
+      path: ['emissions', 'rate'],
+      grouping: 'typing',
+      defaultValue: EMISSIONS_DEFAULTS.rate,
+      field: emissions.rate,
+    }, value);
   };
 
   const rows = emissions.bursts.get();
@@ -132,7 +126,7 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
         propertyPath="emissions.rate"
       >
         <NumberInput value={emissions.rate.get()} onChange={handleRateChange}
-          onEditEnd={finishEdit} readOnly={locked} />
+          onEditEnd={() => scene.finishPropertyEdits()} readOnly={locked} />
       </Property>
       <div className={styles.bursts}>
         <Property

@@ -8,7 +8,8 @@ import { type ComponentType } from '../Renderer/Types';
 
 type PropsType = {
   label: string,
-  property: PropertyBaseInterface,
+  htmlFor?: string,
+  property: Pick<PropertyBaseInterface, 'override'>,
   children?: React.ReactNode,
   onDragOver?: (event: React.DragEvent<HTMLLabelElement>) => void,
   onDrop?: (event: React.DragEvent<HTMLLabelElement>) => void,
@@ -20,6 +21,7 @@ type PropsType = {
 
 const Property: React.FC<PropsType> = observer(({
   label,
+  htmlFor,
   property,
   children,
   onDragOver,
@@ -34,6 +36,7 @@ const Property: React.FC<PropsType> = observer(({
   const applyOptions = () => sceneNode.scene.getApplyTargets(sceneNode, componentType, propertyPath)
 
   const handleOpenClick: React.MouseEventHandler<HTMLLabelElement> = (event) => {
+    if (htmlFor && !property.override) return;
     event.stopPropagation();
     event.preventDefault();
 
@@ -61,6 +64,7 @@ const Property: React.FC<PropsType> = observer(({
   return (
     <>
       <label
+        htmlFor={htmlFor}
         ref={ref}
         className={property.override ? styles.overriden : undefined}
         onDragOver={onDragOver}

@@ -58,8 +58,8 @@ const ColorPickerPopup: React.FC<PropsType> = ({
 
   const gestureHandlers = {
     onGestureStart,
-    onGestureEnd: () => {
-      onGestureEnd?.();
+    onGestureEnd: (cancelled?: boolean) => {
+      onGestureEnd?.(cancelled);
       if (useHistoryShortcuts) {
         popupRef.current?.focus({ preventScroll: true });
       }

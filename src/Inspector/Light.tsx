@@ -1,21 +1,21 @@
 import React from 'react';
 import ColorPicker from '../Color/ColorPicker';
 import NumberInput from './NumberInput';
+import Property from './Property';
 import styles from './Inspector.module.scss';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
-import { ComponentType, type LightPropsDescriptor, type LightPropsInterface, type LightType } from '../Renderer/Types';
+import { ComponentType, type LightPropsInterface, type LightType } from '../Renderer/Types';
 import {
-  LIGHT_DEFAULT_ATTENUATION, LIGHT_DEFAULT_COLOR, SPOT_LIGHT_DEFAULTS,
-  SPOT_MIN_RANGE, SPOT_MIN_OUTER_ANGLE, SPOT_MAX_ANGLE, isSpotLightSetting, type SpotLightSetting,
+  type LIGHT_DEFAULT_ATTENUATION,
+  SPOT_MIN_RANGE, SPOT_MIN_OUTER_ANGLE, SPOT_MAX_ANGLE, type SpotLightSetting,
 } from '../Renderer/Properties/LightProps';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { observer } from 'mobx-react-lite';
-import { runInAction } from 'mobx';
+import { lightTarget } from '../Properties/Editing';
+import type { PropertyEdit } from '../Scene/Types/Types';
 import { useStores } from '../State/store';
-import {
-  defaultPointShadowDistance, isPointShadowDistance, minPointShadowDistance,
-} from '../Renderer/PointShadowSettings';
+import { minPointShadowDistance } from '../Renderer/PointShadowSettings';
 
 type PropsType = {
   lightProps: LightPropsInterface,
@@ -30,84 +30,65 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
   const tracked = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
   const modifier = sceneNode.getTopLevelModifierNode()?.modifierNode;
   const locked = scene.sceneHistoryPending || (!tracked && !modifier);
+  const prefix = React.useId();
+  const overrides = !tracked && modifier
+    ? modifier.modifications.get(sceneNode.getPathId(modifier))?.sceneObject[ComponentType.Light]
+    : undefined;
+  const propertyLabel = (key: keyof LightPropsInterface, label: string) => (
+    <Property
+      label={label}
+      htmlFor={key === 'color' ? undefined : prefix + key}
+      property={{ override: typeof overrides === 'object' && Object.hasOwn(overrides, key) }}
+      sceneNode={sceneNode}
+      componentType={ComponentType.Light}
+      propertyPath={key}
+    />
+  );
   const spotLight = lightProps.lightType === 'spot';
   const innerAngle = Math.min(lightProps.spotInnerAngle, lightProps.spotOuterAngle);
-  const numberStart = React.useRef<number>();
-  const colorDragging = React.useRef(false);
-  const pendingColor = React.useRef<number[]>();
+  const numberPreview = React.useRef<PropertyEdit<number>>();
+  const colorEdit = React.useRef<PropertyEdit<number[]>>();
+  React.useEffect(() => () => {
+    numberPreview.current?.cancel();
+    numberPreview.current = undefined;
+    colorEdit.current?.cancel();
+    colorEdit.current = undefined;
+  }, [sceneNode]);
 
-  const saveOverride = (patch: Partial<LightPropsDescriptor>) => {
-    void scene.saveOverride(sceneNode, ComponentType.Light, patch, true);
-  };
-
-  // Preview inherited numeric edits locally and save one sparse patch on blur.
-  const numberEdit = (property: AttenuationField | SpotLightSetting | 'pointShadowDistance') => ({
-    onFocus: () => { numberStart.current = lightProps[property]; },
+  const numberEdit = (key: AttenuationField | SpotLightSetting | 'pointShadowDistance') => ({
+    id: prefix + key,
+    onEditCancel: tracked ? undefined : () => numberPreview.current?.cancel(),
+    onFocus: () => {
+      if (!locked && !tracked) numberPreview.current = scene.beginPropertyEdit(sceneNode, lightTarget(lightProps, key));
+    },
+    onChange: (value: number) => {
+      if (locked) return;
+      if (numberPreview.current) numberPreview.current.preview(value);
+      else scene.setComponentProperty(sceneNode, { ...lightTarget(lightProps, key), grouping: 'typing' }, value);
+    },
     onEditEnd: () => {
-      const start = numberStart.current;
-      numberStart.current = undefined;
-      if (tracked) {
-        scene.finishPropertyEdits();
-      } else if (modifier && start !== undefined && start !== lightProps[property]) {
-        saveOverride({ [property]: lightProps[property] });
-      }
+      if (numberPreview.current) numberPreview.current.commit();
+      else scene.finishPropertyEdits();
+      numberPreview.current = undefined;
     },
   });
 
-  const attenuationField = (property: AttenuationField) => ({
-    path: [property],
-    defaultValue: LIGHT_DEFAULT_ATTENUATION[property],
-    field: {
-      get: () => lightProps[property],
-      replace: (value: number) => { lightProps[property] = value; },
-    },
-  });
   const beginColorGesture = () => {
-    scene.finishPropertyEdits();
-    colorDragging.current = true;
+    if (!locked) colorEdit.current = scene.beginPropertyEdit(sceneNode, lightTarget(lightProps, 'color'));
   };
 
-  const endColorGesture = () => {
-    colorDragging.current = false;
-    if (pendingColor.current) {
-      saveOverride({ color: pendingColor.current });
-      pendingColor.current = undefined;
-    }
-    scene.finishPropertyEdits();
+  const endColorGesture = (cancelled = false) => {
+    const edit = colorEdit.current;
+    colorEdit.current = undefined;
+    if (cancelled) edit?.cancel();
+    else if (edit) edit.commit();
+    else scene.finishPropertyEdits();
   };
 
   const handleColorChange = (value: number[]) => {
-    if (locked) {
-      return;
-    }
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.Light,
-        path: ['color'],
-        grouping: colorDragging.current ? 'gesture' : 'typing',
-        defaultValue: [...LIGHT_DEFAULT_COLOR],
-        field: {
-          get: () => lightProps.color,
-          replace: (color: number[]) => { lightProps.color = [...color]; },
-        },
-      }, value);
-    } else {
-      const color = [...value];
-      runInAction(() => { lightProps.color = color; });
-      if (colorDragging.current) pendingColor.current = color;
-      else saveOverride({ color });
-    }
-  }
-
-  const changeAttenuation = (property: AttenuationField, value: number) => {
     if (locked) return;
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        ...attenuationField(property), componentType: ComponentType.Light, grouping: 'typing',
-      }, value);
-    } else {
-      runInAction(() => { lightProps[property] = value; });
-    }
+    if (colorEdit.current) colorEdit.current.preview(value);
+    else scene.setComponentProperty(sceneNode, { ...lightTarget(lightProps, 'color'), grouping: 'typing' }, value);
   };
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
@@ -118,40 +99,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
     if (locked || value === lightProps.lightType) return;
 
     setShowMenu(null);
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.Light,
-        path: ['lightType'],
-        grouping: 'discrete',
-        defaultValue: 'point',
-        field: { get: () => lightProps.lightType, replace: (type) => { lightProps.lightType = type; } },
-      }, value);
-    } else if (modifier) {
-      runInAction(() => { lightProps.lightType = value; });
-      saveOverride({ lightType: value });
-    }
-  };
-
-  const changeSpotSetting = (property: SpotLightSetting, value: number) => {
-    if (locked || !isSpotLightSetting(property, value)
-      || (property === 'spotInnerAngle' && value > lightProps.spotOuterAngle)
-      || (property === 'spotOuterAngle' && value < innerAngle)) {
-      return;
-    }
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.Light,
-        path: [property],
-        grouping: 'typing',
-        defaultValue: SPOT_LIGHT_DEFAULTS[property],
-        field: {
-          get: () => lightProps[property],
-          replace: (next: number) => { lightProps[property] = next; },
-        },
-      }, value);
-    } else if (modifier) {
-      runInAction(() => { lightProps[property] = value; });
-    }
+    scene.setComponentProperty(sceneNode, { ...lightTarget(lightProps, 'lightType'), grouping: 'discrete' }, value);
   };
 
   const spotFields: { property: SpotLightSetting; label: string; value: number; title: string }[] = [
@@ -174,41 +122,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
 
   const setCastShadows = (value: boolean) => {
     if (locked) return;
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.Light,
-        path: [shadowProperty],
-        grouping: 'discrete',
-        defaultValue: shadowProperty === 'castShadows',
-        field: {
-          get: () => lightProps[shadowProperty],
-          replace: (castShadows) => { lightProps[shadowProperty] = castShadows; },
-        },
-      }, value);
-    } else {
-      runInAction(() => { lightProps[shadowProperty] = value; });
-      saveOverride({ [shadowProperty]: value });
-    }
-  };
-
-  const changeShadowDistance = (value: number) => {
-    if (locked || !isPointShadowDistance(value)) {
-      return;
-    }
-    if (tracked) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.Light,
-        path: ['pointShadowDistance'],
-        grouping: 'typing',
-        defaultValue: defaultPointShadowDistance,
-        field: {
-          get: () => lightProps.pointShadowDistance,
-          replace: (distance) => { lightProps.pointShadowDistance = distance; },
-        },
-      }, value);
-    } else {
-      runInAction(() => { lightProps.pointShadowDistance = value; });
-    }
+    scene.setComponentProperty(sceneNode, { ...lightTarget(lightProps, shadowProperty), grouping: 'discrete' }, value);
   };
 
   const handlePresetClick = () => {
@@ -230,17 +144,11 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
   const setPreset = (index: number) => {
     if (locked) return;
     const [, constant, linear, quadratic] = attenuationPresets[index];
-    if (tracked) {
-      scene.setComponentProperties(sceneNode, ComponentType.Light, [
-        { ...attenuationField('constant'), value: constant },
-        { ...attenuationField('linear'), value: linear },
-        { ...attenuationField('quadratic'), value: quadratic },
-      ]);
-    } else {
-      const patch = { constant, linear, quadratic };
-      runInAction(() => { Object.assign(lightProps, patch); });
-      saveOverride(patch);
-    }
+    scene.setComponentProperties(sceneNode, ComponentType.Light, [
+      { ...lightTarget(lightProps, 'constant'), value: constant },
+      { ...lightTarget(lightProps, 'linear'), value: linear },
+      { ...lightTarget(lightProps, 'quadratic'), value: quadratic },
+    ]);
   };
 
   const menuItems = (): MenuItemLike[] => attenuationPresets.map(([distance], index) => ({
@@ -249,60 +157,59 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
 
   return (
     <div>
-      <label className={styles.lightRow}>
-        <span>Type:</span>
-        <select value={lightProps.lightType} onChange={handleTypeChange} disabled={locked}>
+      <div className={styles.lightRow}>
+        {propertyLabel('lightType', 'Type')}
+        <select id={prefix + 'lightType'} value={lightProps.lightType} onChange={handleTypeChange} disabled={locked}>
           <option value="point">Point</option>
           <option value="directional">Directional</option>
           <option value="spot">Spot</option>
         </select>
-      </label>
+      </div>
       <div className={styles.lightRow}>
-        <span>Color:</span>
+        {propertyLabel('color', 'Color')}
         <ColorPicker
           value={lightProps.color}
           onChange={handleColorChange}
           onGestureStart={beginColorGesture}
           onGestureEnd={endColorGesture}
-          onHistoryStep={tracked ? (direction) => { void scene.stepSceneHistory(direction); } : undefined}
+          onHistoryStep={(direction) => { void scene.stepSceneHistory(direction); }}
         />
       </div>
-      <label className={styles.lightRow}>
+      <div className={styles.lightRow}>
         <input
+          id={prefix + shadowProperty}
           type="checkbox"
           checked={lightProps[shadowProperty]}
           disabled={locked}
           onChange={(event) => setCastShadows(event.target.checked)}
         />
-        Cast Shadows
-      </label>
+        {propertyLabel(shadowProperty, 'Cast Shadows')}
+      </div>
       {spotLight && lightProps.spotCastShadows && sceneNode.active
         && !mainView.hasSpotShadowSlot(lightProps) && (
           <small role="status">Waiting for a spot shadow slot</small>
         )}
       {spotLight && spotFields.map(({ property, label, title, value }) => (
-        <label key={property} className={styles.lightRow}>
-          {label}
+        <div key={property} className={styles.lightRow}>
+          {propertyLabel(property, label)}
           <NumberInput
             value={value}
-            onChange={(next) => changeSpotSetting(property, next)}
             {...numberEdit(property)}
             readOnly={locked}
             title={title}
           />
-        </label>
+        </div>
       ))}
       {lightProps.lightType === 'point' && lightProps.pointCastShadows && (
-        <label className={styles.lightRow}>
-          Shadow Distance
+        <div className={styles.lightRow}>
+          {propertyLabel('pointShadowDistance', 'Shadow Distance')}
           <NumberInput
             value={lightProps.pointShadowDistance}
-            onChange={changeShadowDistance}
             {...numberEdit('pointShadowDistance')}
             readOnly={locked}
             title={`Maximum shadow distance in scene units (minimum ${minPointShadowDistance})`}
           />
-        </label>
+        </div>
       )}
       {lightProps.lightType === 'point' && lightProps.pointCastShadows && sceneNode.active
         && !mainView.hasPointShadowSlot(lightProps) && (
@@ -312,33 +219,12 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         <>
           <div>Attenuation:</div>
           <div className={styles.lightAttenuation}>
-            <label>
-              Constant:
-              <NumberInput
-                value={lightProps.constant}
-                onChange={(value) => changeAttenuation('constant', value)}
-                {...numberEdit('constant')}
-                readOnly={locked}
-              />
-            </label>
-            <label>
-              Linear:
-              <NumberInput
-                value={lightProps.linear}
-                onChange={(value) => changeAttenuation('linear', value)}
-                {...numberEdit('linear')}
-                readOnly={locked}
-              />
-            </label>
-            <label>
-              Quadratic:
-              <NumberInput
-                value={lightProps.quadratic}
-                onChange={(value) => changeAttenuation('quadratic', value)}
-                {...numberEdit('quadratic')}
-                readOnly={locked}
-              />
-            </label>
+            {(['constant', 'linear', 'quadratic'] as const).map(key => (
+              <div key={key}>
+                {propertyLabel(key, key[0].toUpperCase() + key.slice(1))}
+                <NumberInput value={lightProps[key]} {...numberEdit(key)} readOnly={locked} />
+              </div>
+            ))}
             <button type="button" ref={presetRef} onClick={handlePresetClick} disabled={locked}>Presets</button>
           </div>
           {

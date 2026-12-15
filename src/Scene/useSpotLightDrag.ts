@@ -2,7 +2,8 @@ import React from 'react';
 import { mat4, quat, vec3, vec4, type Mat4, type Vec4 } from 'wgpu-matrix';
 import type Light from '../Renderer/Drawables/Light';
 import { getEulerAngles, radToDeg } from '../Renderer/Math';
-import { SPOT_LIGHT_DEFAULTS, SPOT_MAX_ANGLE, SPOT_MIN_OUTER_ANGLE } from '../Renderer/Properties/LightProps';
+import { lightTarget } from '../Properties/Editing';
+import { SPOT_MAX_ANGLE, SPOT_MIN_OUTER_ANGLE } from '../Renderer/Properties/LightProps';
 import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
 import type { SpotHandle } from './spotLightGuide';
 import type SceneNode from './Types/SceneNode';
@@ -70,41 +71,23 @@ function angleAction(
   const min = property === 'spotInnerAngle' ? 0 : Math.max(SPOT_MIN_OUTER_ANGLE, innerAngle);
   const max = property === 'spotInnerAngle' ? props.spotOuterAngle : SPOT_MAX_ANGLE;
   const start = props[property];
-  const base = node.sceneObject.isTopLevel && !node.modifierNode;
-  const field = {
-    get: () => props[property],
-    replace: (value: number) => { props[property] = value; },
-  };
-
-  function setAngle(value: number) {
-    if (base) {
-      scene.setComponentProperty(node, {
-        componentType: ComponentType.Light, path: [property], grouping: 'gesture',
-        defaultValue: SPOT_LIGHT_DEFAULTS[property], field,
-      }, value);
-    } else {
-      node.sceneObject.updateComponent(ComponentType.Light, { [property]: value }, true);
-    }
-  }
+  const edit = scene.beginPropertyEdit(node, lightTarget(props, property));
+  if (!edit) return;
 
   return {
     move(point) {
       if (!point) {
-        setAngle(start);
+        edit.preview(start);
         return;
       }
 
       const offset = vec3.subtract(point, origin);
       const angle = 2 * radToDeg(Math.atan2(vec3.dot(offset, radial), vec3.dot(offset, direction)));
-      setAngle(Math.min(max, Math.max(min, Math.round(angle * 10) / 10)));
+      edit.preview(Math.min(max, Math.max(min, Math.round(angle * 10) / 10)));
     },
     finish(cancelled) {
-      if (cancelled) setAngle(start);
-      if (base) {
-        scene.finishPropertyEdits();
-      } else if (!cancelled && props[property] !== start) {
-        void scene.saveOverride(node, ComponentType.Light, { [property]: props[property] }, true);
-      }
+      if (cancelled) edit.cancel();
+      else edit.commit();
     },
   };
 }
@@ -115,7 +98,7 @@ export default function useSpotLightDrag(scene: SceneInterface) {
   React.useEffect(() => () => {
     const current = drag.current;
     drag.current = undefined;
-    if (current?.moved) current.action.finish(true);
+    if (current) current.action.finish(true);
   }, [scene]);
 
   function startDrag(
@@ -131,12 +114,12 @@ export default function useSpotLightDrag(scene: SceneInterface) {
     const origin = light.worldPosition;
     const direction = vec4.normalize(vec4.negate(light.directionToLight));
     if (!vec4.lengthSq(direction)) return;
+    scene.finishPropertyEdits();
     const action = handle.kind === 'aim'
       ? aimAction(scene, node, origin, direction)
       : angleAction(scene, node, light, handle, origin, direction);
     if (!action) return;
 
-    scene.finishPropertyEdits();
     drag.current = {
       pointerId: event.pointerId, x: event.clientX, y: event.clientY, width, height,
       clipToWorld, handle, light, action, moved: false,
@@ -171,7 +154,7 @@ export default function useSpotLightDrag(scene: SceneInterface) {
     if (!current || current.pointerId !== event.pointerId) return;
     if (!cancelled) moveDrag(event);
     drag.current = undefined;
-    if (current.moved) current.action.finish(cancelled);
+    current.action.finish(cancelled || !current.moved);
     event.stopPropagation();
   }
 

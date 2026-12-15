@@ -2,22 +2,26 @@ import React from 'react';
 import styles from './NumberInput.module.scss';
 
 type PropsType = {
+  id?: string,
   value: number,
   onChange?: (value: number) => void,
   onFocus?: () => void,
   onBlur?: () => void,
   onEditEnd?: () => void,
+  onEditCancel?: () => void,
   readOnly?: boolean,
   title?: string,
   ariaLabel?: string,
 }
 
 const NumberInput: React.FC<PropsType> = ({
+  id,
   value,
   onChange,
   onFocus,
   onBlur,
   onEditEnd,
+  onEditCancel,
   readOnly,
   title,
   ariaLabel,
@@ -43,6 +47,11 @@ const NumberInput: React.FC<PropsType> = ({
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
     event.stopPropagation();
+    if (onEditCancel && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      onEditCancel();
+      event.currentTarget.blur();
+    }
     if (onEditEnd && event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault();
       event.currentTarget.blur();
@@ -60,6 +69,7 @@ const NumberInput: React.FC<PropsType> = ({
 
   return (
     <input
+      id={id}
       type="text"
       aria-label={ariaLabel}
       className={styles.input}

@@ -27,7 +27,7 @@ const PSModule: React.FC<PropsType> = observer(({
 }) => {
   const isOverride = !sceneNode.sceneObject.isTopLevel;
 
-  const tracked = historyDefaultEnabled !== undefined && !isOverride && !sceneNode.modifierNode;
+  const tracked = historyDefaultEnabled !== undefined;
 
   const [open, setOpen] = React.useState<boolean>(false);
 

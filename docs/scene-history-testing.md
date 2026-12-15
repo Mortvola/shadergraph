@@ -47,3 +47,13 @@ The Collision test covers grouped Bounce and Dampen edits and a separate Enabled
 The over-lifetime test covers Enabled toggles, a size curve drag, separate rotation axes, a color gradient key, and a grouped speed edit. It verifies that disabling a module preserves its settings and that undo restores the original three-axis Size descriptor.
 
 The remaining particle controls test interleaves grouped Max Particles and Gravity Modifier edits with Space and Renderer Enabled changes. It verifies their replay order and preservation of the Renderer material and mesh assignments.
+
+## Property transactions
+
+The integration tests exercise previews, cancellation, invalid input, one-step history, explicit null values and nested prefab edits. They inject save failures to check that a newer preview survives and that cancelling it restores the confirmed value.
+
+### Manual checks
+
+1. Drag a Light color slider slowly, pausing for a second before release. Verify the scene previews the change. Release, undo once and redo once. Repeat with a spotlight cone handle.
+2. On a prefab instance, edit an inherited Light attenuation value. Press Escape and verify the original value returns without a blue label. Edit again and tab out. Click the blue label and revert the field.
+3. Place two instances of a particle prefab. On one, set the emission rate to zero and disable emission. Reload and verify both edits survived on that instance alone. Revert the rate and check that emission remains disabled.

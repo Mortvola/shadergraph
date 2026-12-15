@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–3.6 complete. Milestone 4 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–4 complete. Milestone 5 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -116,11 +116,11 @@ The migration is idempotent. Rollback keeps the normalized data because previous
 
 ## Milestone 3 findings
 
-The [particle simulation backlog](to-dos.md#particle-simulation) tracks burst count sampling and rounding, Speed Modifier behavior, random values over a particle’s lifetime, collision timing and sizing, and Box emission. Verify expected behavior before comparing seeded output and performance in milestone 7. Milestone 4 remains next.
+The [particle simulation backlog](to-dos.md#particle-simulation) tracks burst count sampling and rounding, Speed Modifier behavior, random values over a particle’s lifetime, collision timing and sizing, and Box emission. Verify expected behavior before comparing seeded output and performance in milestone 7.
 
 ### Architectural follow-ups
 
-The [migration milestones](#migration-milestones) already cover the remaining structural issues. Unify editing and persistence in 4 and centralize inheritance in 5. Complete typed field coverage and consistent validation in 6–7, including removing observable reads from particle loops in 7. Consolidate duplicate animation binding metadata in 8 and repeated Inspector controls in 9.
+The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Centralize inheritance in 5. Complete typed field coverage and consistent validation in 6–7, including removing observable reads from particle loops in 7. Consolidate duplicate animation binding metadata in 8 and repeated Inspector controls in 9.
 
 ## Ownership and data flow
 
@@ -138,19 +138,23 @@ Separate mutable storage across placements and across the authored/runtime bound
 
 ## Editing and persistence
 
-Build one authoring API on the existing [scene operations](../src/Scene/Types/Scene.ts). Keep the existing scene format, history grouping, persistence queue and failure recovery wherever possible. The following calls illustrate the intended interface.
+The [scene](../src/Scene/Types/Scene.ts) owns authoring transactions, history and the save queue. [Field adapters](../src/Properties/Editing.ts) identify the component, path, default and live value. Registered fields use their codecs to validate and copy values before preview or persistence.
 
 ```ts
-const edit = editor.properties.begin(target, Light.color)
-edit.preview(rgb)
-edit.commit() // One undoable edit for the whole gesture
+const edit = node.scene.beginPropertyEdit(node, lightTarget(lightProps, 'color'))
+// On each move
+edit?.preview(rgb)
+// On release
+edit?.commit()
 ```
 
-- Resolve the target placement and field, validate the value and capture an independent before-state. Preview updates the display without saving. Cancel restores the original state.
-- Commit records the actual change, updates affected instances and persists through the existing scene commands. A failed save must preserve newer edits and restore consistent authored and displayed values.
-- Use explicit apply and revert commands behind the existing blue label menu. Applying to an intermediate prefab must preserve unrelated overrides. Reverting removes the local field, allowing future parent changes through.
-- Preserve distinctions between missing, zero, false and explicit null. For example, missing autoplay inherits and null means Off. Decide and test whether setting a value equal to its parent pins that value before migrating each existing behavior.
-- MobX can refresh the Inspector. Only explicit authoring commands may initiate persistence. Recording a take writes through the animation editor's explicit recording workflow. Sampling a clip never records an edit.
+Call `edit?.cancel()` on interruption. Each scene supports one active preview. Starting another edit cancels it. Preview updates the display while preserving the original override flag. An invalid value returns false and leaves the last valid preview visible. Reading `scene.pendingSaves` never commits a preview. Cancel restores the captured value. Releasing at the starting value creates no history entry.
+
+A changed gesture queues one save and records one history entry on success. For immediate changes use `setComponentProperty`, or `setComponentProperties` for an atomic preset. Typing groups changes to the same field until blur or 250 ms of inactivity. If a save fails, the scene restores the last confirmed value unless a newer edit is visible. A newer preview stays visible and cancel returns to the confirmed value.
+
+Light controls, spotlight cone handles and particle emission rate and enablement use this API. The scene patches the base descriptor or the local override at the selected placement. Changing an overridden field to its parent's value keeps it pinned. Use the blue label menu to revert it or apply it to a prefab. The scene preserves sibling overrides and distinguishes absent fields from zero, false and explicit null. Animation Player retains its existing policy of removing equal overrides through its own setter. Other component adapters can migrate incrementally as inheritance and typed field coverage expand.
+
+MobX can refresh the Inspector. Only explicit authoring commands may initiate persistence. Recording a take writes through the animation editor's explicit recording workflow. Sampling a clip never records an edit.
 
 ## Runtime access and invalidation
 
@@ -208,7 +212,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 3.4. Correct burst scheduling and validation | Prevent non-advancing loops and verify delayed cycles, probability and deterministic replay. |
 | [x] | 3.5. Correct particle value sampling | Verify normalized Lifetime sampling and random interpolation between two curves for scalar and vector fields. |
 | [x] | 3.6. Normalize legacy particle descriptors | Migrate scalar values and negative rates, verify sparse overrides and correct naming inconsistencies. |
-| [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
+| [x] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |

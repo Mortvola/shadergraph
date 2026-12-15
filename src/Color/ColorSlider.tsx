@@ -3,7 +3,7 @@ import styles from './ColorPicker.module.scss';
 
 export type ColorGestureHandlers = {
   onGestureStart?: () => void,
-  onGestureEnd?: () => void,
+  onGestureEnd?: (cancelled?: boolean) => void,
 };
 
 type PropsType = ColorGestureHandlers & {
@@ -63,7 +63,7 @@ const ColorSlider: React.FC<PropsType> = ({
   const endGesture: React.PointerEventHandler<HTMLDivElement> = (event) => {
     if (activePointer.current === event.pointerId) {
       activePointer.current = undefined;
-      onGestureEnd?.();
+      onGestureEnd?.(event.type !== 'pointerup');
     }
   }
 

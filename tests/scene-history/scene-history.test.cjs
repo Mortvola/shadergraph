@@ -19,7 +19,7 @@ function load(file, imports = {}) {
   });
   const exports = {};
   vm.runInNewContext(outputText, {
-    exports, Error, setTimeout, clearTimeout,
+    exports, Error, TypeError, RangeError, setTimeout, clearTimeout,
     require: (id) => id === 'mobx' ? mobx : imports[id] ?? {},
   }, { filename: file });
   return exports;
@@ -339,7 +339,9 @@ class HeadlessSceneObject {
 }
 
 const store = {};
+const editing = load('src/Properties/Editing.ts', { './Components': componentDefinitions, '../Renderer/Types': rendererTypes });
 const sceneImports = {
+  '../../Properties/Editing': editing,
   '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
@@ -1090,8 +1092,11 @@ test('zero scale survives construction and rebuild and transform writes leave th
 // Exercise the Inspector callbacks with real scene objects and no browser or WebGPU context.
 function lightControls(sceneNode, showPresets = false) {
   const Inspector = load('src/Inspector/Light.tsx', {
+    '../Properties/Editing': editing,
     react: { default: {
       ...require('react'),
+      useEffect: () => {},
+      useId: () => 'light-test-',
       useRef: (current) => ({ current }),
       useState: (initial) => [showPresets ? { x: 0, y: 0 } : initial, () => {}],
     } },
@@ -1104,6 +1109,7 @@ function lightControls(sceneNode, showPresets = false) {
     './Inspector.module.scss': { default: {} },
     '../Color/ColorPicker': { default: 'color-picker' },
     './NumberInput': { default: 'number-input' },
+    './Property': { default: 'property-label' },
   }).default;
   const elements = [];
   function collect(element) {
@@ -1116,6 +1122,205 @@ function lightControls(sceneNode, showPresets = false) {
   collect(Inspector({ sceneNode, lightProps: sceneNode.sceneObject.components.Light }));
   return (type) => elements.filter((element) => element.type === type).map((element) => element.props);
 }
+
+test('property gestures isolate preview, cancellation, validation, commit and replay', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Property gestures');
+    const original = [1, 1, 1, 1];
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'Light',$2)",
+      [main.objectId, JSON.stringify({ color: original })]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    const node = scene.root;
+    const light = node.sceneObject.components.Light;
+    const saved = async () => (await db.query('select props from components where scene_object_id=$1',
+      [main.objectId])).rows[0].props;
+    const begin = () => scene.beginPropertyEdit(node, editing.lightTarget(light, 'color'));
+    const invalid = scene.beginPropertyEdit(node, editing.lightTarget(light, 'spotInnerAngle'));
+    assert.equal(invalid.preview(light.spotOuterAngle + 1), false);
+    invalid.commit();
+    let writes = 0;
+    const enqueue = scene.saves.enqueue;
+    scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    const edit = begin();
+    const first = [0.4, 0, 0.3, 1];
+    assert.equal(edit.preview(first), true);
+    first[0] = 1;
+    assert.equal(edit.preview([0, Infinity, 1, 1]), false);
+    assert.equal(edit.preview([1, 2]), false);
+    await delay(300);
+    await scene.pendingSaves;
+    assert.equal(writes, 0);
+    assert.deepEqual(await saved(), { color: original });
+    assert.deepEqual([...light.color], [0.4, 0, 0.3, 1]);
+    edit.cancel();
+    edit.commit();
+    assert.deepEqual([...light.color], original);
+    assert.equal(scene.canUndoScene, false);
+    const noop = begin();
+    noop.preview(first);
+    noop.preview(original);
+    noop.commit();
+    assert.equal(writes, 0);
+    const next = begin();
+    next.preview(first);
+    const color = [0, 0.2, 0.8, 1];
+    next.preview(color);
+    next.commit();
+    next.commit();
+    assert.equal(next.preview(first), false);
+    await scene.pendingSaves;
+    assert.equal(writes, 1);
+    assert.deepEqual(await saved(), { color });
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([...light.color], original);
+    assert.equal(scene.canUndoScene, false);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual([...light.color], color);
+    assert.deepEqual(await saved(), { color });
+  } finally {
+    await db.end();
+  }
+});
+
+test('failed property writes restore the confirmed value without overwriting a newer preview or commit', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Property failures');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+      [main.objectId, JSON.stringify({ emissions: { rate: 12 } })]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    const node = scene.root;
+    const field = node.sceneObject.components.ParticleSystem.emissions.rate;
+    const begin = () => scene.beginPropertyEdit(node, {
+      componentType: 'ParticleSystem', path: ['emissions', 'rate'], field, defaultValue: 2,
+    });
+    const check = rate => {
+      assert.equal(field.get(), rate);
+      assert.equal(node.particleRuntime.emissionRate, rate);
+    };
+    const persist = scene.persistComponentProperties.bind(scene);
+    let reject = true;
+    scene.persistComponentProperties = async (...args) => {
+      if (reject) {
+        reject = false;
+        throw new Error('Rejected test write');
+      }
+      return persist(...args);
+    };
+    const failed = begin();
+    assert.equal(failed.preview(-1), false);
+    failed.preview(7);
+    failed.commit();
+    await scene.pendingSaves;
+    check(12);
+    assert.match(scene.saveErrors.get('component-property-edit'), /Rejected test write/);
+    assert.equal(scene.canUndoScene, false);
+    for (const commit of [false, true]) {
+      reject = true;
+      const older = begin();
+      older.preview(8);
+      older.commit();
+      const newer = begin();
+      newer.preview(0);
+      if (commit) newer.commit();
+      await scene.pendingSaves;
+      check(0);
+      if (!commit) {
+        newer.cancel();
+        check(12);
+      }
+    }
+    assert.equal(scene.saveErrors.size, 0);
+    await scene.stepSceneHistory('undo');
+    check(12);
+    assert.equal(scene.canUndoScene, false);
+    await scene.stepSceneHistory('redo');
+    check(0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('prefab property edits merge nested fields, restore inherited flags on failure and isolate placements', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Property placements');
+    const prefab = await createScene(db, 'Emitter');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+      [prefab.objectId, JSON.stringify({ emissions: { rate: 12 } })]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [node, sibling] = scene.root.children;
+    const emissions = node.sceneObject.components.ParticleSystem.emissions;
+    const saved = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id=$1 and node_id=$2',
+      [main.id, node.actualNodeId],
+    )).rows[0]?.scene_object?.ParticleSystem;
+    const begin = () => scene.beginPropertyEdit(node, {
+      componentType: 'ParticleSystem', path: ['emissions', 'rate'], field: emissions.rate, defaultValue: 2,
+    });
+    const cancelled = begin();
+    cancelled.preview(0);
+    assert.equal(node.particleRuntime.emissionRate, 0);
+    assert.equal(emissions.rate.override, false);
+    assert.equal(sibling.particleRuntime.emissionRate, 12);
+    cancelled.cancel();
+    await scene.pendingSaves;
+    assert.equal(await saved(), undefined);
+    const original = scene.persistOverrideEdit;
+    scene.persistOverrideEdit = async () => { throw new Error('Rejected override'); };
+    const failed = begin();
+    failed.preview(9);
+    failed.commit();
+    await scene.pendingSaves;
+    assert.equal(emissions.rate.override, false);
+    assert.equal(node.particleRuntime.emissionRate, 12);
+    assert.equal(await saved(), undefined);
+    scene.persistOverrideEdit = original;
+    scene.setComponentProperty(node, {
+      componentType: 'ParticleSystem', path: ['emissions', 'enabled'], field: emissions.enabled,
+      defaultValue: true, grouping: 'discrete',
+    }, false);
+    const committed = begin();
+    committed.preview(3);
+    committed.preview(0);
+    committed.commit();
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+    assert.deepEqual(await saved(), { emissions: { enabled: false, rate: 0 } });
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await saved(), { emissions: { enabled: false } });
+    assert.equal(node.particleRuntime.emissionRate, 12);
+    assert.equal(emissions.rate.override, false);
+    await scene.stepSceneHistory('redo');
+    assert.equal(node.particleRuntime.emissionRate, 0);
+    assert.equal(emissions.rate.override, true);
+    const equal = begin();
+    equal.preview(12);
+    equal.commit();
+    await scene.pendingSaves;
+    assert.deepEqual(await saved(), { emissions: { enabled: false, rate: 12 } });
+    await scene.revertOverride(node, node.modifierNode, 'ParticleSystem', 'emissions.rate');
+    assert.deepEqual(await saved(), { emissions: { enabled: false } });
+    assert.equal(emissions.rate.override, false);
+  } finally {
+    await db.end();
+  }
+});
 
 test('inherited Light Inspector edits persist sparse fields and replay independently across placements', async () => {
   const db = new Client({
@@ -1137,9 +1342,16 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
       'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
       [main.id, first.actualNodeId],
     )).rows[0]?.scene_object ?? {};
+    assert.equal(scene.beginPropertyEdit(first, editing.lightTarget(other.sceneObject.components.Light, 'color')), undefined);
     const controls = lightControls(first);
     const [picker] = controls('color-picker');
     const color = [0.4, 0.3, 0.2, 1];
+    picker.onGestureStart();
+    picker.onChange([0, 0, 0, 1]);
+    picker.onGestureEnd(true);
+    await scene.pendingSaves;
+    assert.deepEqual(await read(), {});
+    assert.deepEqual([...first.sceneObject.components.Light.color], original.color);
     picker.onGestureStart();
     picker.onChange([0, 0, 0, 1]);
     picker.onChange(color);
@@ -1152,7 +1364,17 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     await scene.stepSceneHistory('redo');
     assert.deepEqual(await read(), { Light: { color } });
     controls('input')[0].onChange({ target: { checked: true } });
+    const labels = lightControls(first)('property-label');
+    assert.equal(labels.find(item => item.propertyPath === 'color').property.override, true);
+    assert.equal(labels.find(item => item.propertyPath === 'linear').property.override, false);
     const [distance, , linear] = lightControls(first)('number-input');
+    linear.onFocus();
+    linear.onChange(0.4);
+    linear.onEditCancel();
+    linear.onEditEnd();
+    await scene.pendingSaves;
+    assert.equal(first.sceneObject.components.Light.linear, original.linear);
+    assert.equal((await read()).Light.linear, undefined);
     for (const [input, value] of [[distance, 35], [linear, 0.2]]) {
       input.onFocus();
       input.onChange(1);
@@ -3714,6 +3936,18 @@ test('nested player overrides inherit independently, undo, reload and protect as
       assert.equal(response.status, 422);
     }
     await player(first).setOverride(first, 'autoplay', 'Walk');
+    const off = scene.beginPropertyEdit(first, {
+      componentType: 'AnimationPlayer', path: ['autoplay'], field: player(first).autoplay, defaultValue: null,
+    });
+    assert.equal(off.preview(null), true);
+    off.commit();
+    await scene.pendingSaves;
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { autoplay: null });
+    await scene.stepSceneHistory('undo');
+    assert.equal(player(first).effectiveAutoplay, 'Walk');
+    assert.equal(scene.beginPropertyEdit(first, {
+      componentType: 'AnimationPlayer', path: ['machine'], field: player(first).machine, defaultValue: undefined,
+    }), undefined);
     await player(first).setOverride(first, 'speed', 3);
     assert.deepEqual([...scene.saveErrors.values()], []);
     assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { speed: 3, autoplay: 'Walk' });
