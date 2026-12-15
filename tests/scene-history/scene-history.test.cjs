@@ -2144,7 +2144,11 @@ test('project clips enforce revision, project ownership, player references and d
     const rotation = {
       id: 'spin', kind: 'property',
       target: { nodeId: 42, instancePath: [8, 9], component: 'Transform', property: 'rotate' },
-      channels: { y: [{ id: 'turn', time: 2, value: 4 * Math.PI, interpolation: 'linear' }] },
+      channels: { y: [
+        { id: 'start', time: 0, value: 0, interpolation: 'cubic', tangent: { mode: 'linked', slope: 1 } },
+        { id: 'turn', time: 2, value: 4 * Math.PI, interpolation: 'linear',
+          tangent: { mode: 'broken', incoming: 2, outgoing: -1 } },
+      ] },
     };
     const scale = {
       id: 'size', kind: 'property', target: { ...rotation.target, property: 'scale' },
@@ -2154,6 +2158,12 @@ test('project clips enforce revision, project ownership, player references and d
       { ...scale.target, nodeId: null }, { ...scale.target, property: 'unknown' }]) {
       const tracks = [rotation, { ...scale, target: invalid }];
       assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks } })).status, 422);
+    }
+    for (const tangent of [null, { mode: 'linked' }, { mode: 'broken', incoming: 1, outgoing: '2' },
+      { mode: 'unknown', slope: 1 }]) {
+      const bad = structuredClone(rotation);
+      bad.channels.y[0].tangent = tangent;
+      assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks: [bad] } })).status, 422);
     }
     const tracks = [...descriptor.tracks, rotation, scale];
     const patch = { descriptor: { ...descriptor, loop: true, tracks }, expectedRevision: 1 };

@@ -44,7 +44,9 @@
     gap: 3px;
     align-items: center;
     padding: 4px 7px;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow: auto;
+    max-height: 88px;
     > * { flex: none; }
     strong { margin-right: 6px; }
     select { width: 104px; border: 1px solid #a5aeb9; border-radius: 3px; height: 24px; }
@@ -73,7 +75,7 @@
     b { padding-left: 17px; }
   }
 }
-.scroll { overflow-x: auto; min-height: 160px; background: #fafbfd; }
+.scroll { overflow-x: auto; overflow-y: hidden; min-height: 160px; background: #fafbfd; }
 .timeline {
   height: 100%;
   min-height: 145px;
@@ -82,7 +84,7 @@
   touch-action: none;
   background: linear-gradient(#dce2e9 28px, transparent 28px),
     repeating-linear-gradient(transparent 0 27px, #e4e8ec 27px 28px);
-  svg { position: absolute; pointer-events: none; }
+  svg { position: absolute; inset: 0; clip-path: inset(28px 0 0); pointer-events: none; }
 }
 .tick {
   position: absolute;
@@ -137,4 +139,18 @@
   white-space: normal;
   overflow: auto;
   button { flex: none; }
+}
+
+.handle {
+  pointer-events: all;
+  cursor: grab;
+  &:hover { fill: #ffdc94; }
+}
+
+.panel footer label {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  margin-left: 4px;
+  input { height: 24px; }
 }

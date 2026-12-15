@@ -39,6 +39,15 @@ The first milestone covers local translation on the player's own node, explicit 
 - Rotation fields use degrees. The clip stores unwrapped Euler angles in radians. To test two turns, key Y at 0° on frame 0 and 720° on frame 60. With linear interpolation the Inspector shows 360° on frame 30.
 - Use **Rebind to…** to move a track and its keys to another object with that property available. Missing targets keep their keys and are skipped during playback. **Remove track** deletes the selected property from the shared clip. Both operations support clip undo and redo.
 
+### Milestone 5 · Curve editing
+
+- In **Curves**, select a key and choose **Cubic** to shape the segment from that key to the next. **Ease in** starts slowly, **Ease out** ends slowly and **Ease in-out** does both. Presets set the two endpoint slopes for the selected segment. The menu then shows Cubic.
+- Select an endpoint to expose its circular tangent handles. **Automatic** follows neighboring keys, flattening at endpoints and extrema. Dragging an automatic handle switches to **Linked**, which keeps the slopes equal. **Broken** lets you adjust either side independently.
+- Shift-click, Cmd-click or Ctrl-click diamonds to toggle them. Cmd/Ctrl+A selects all keys on the displayed track. Drag horizontally to move the selection in time. In Curves, drag vertically to change values. Press Escape during a drag to cancel.
+- Cmd/Ctrl+C copies keys to the animation panel clipboard. Move the playhead, then use Cmd/Ctrl+V to paste onto the active track. The earliest copied key lands at the playhead. Spacing, axes, interpolation and manual slopes are preserved. A collision or out-of-range key rejects the whole paste. Delete or Backspace removes the selection.
+- Use **−** and **+** for time zoom, **Y−** and **Y+** for value zoom. Shift-drag empty space or drag with the middle mouse button to pan. Press **F** with the timeline focused to frame the active track.
+- Edit seconds and fps in the footer. Press Enter or leave the field to commit, or Escape to cancel. Changing fps preserves the timing of every key. Shortening the clip requires moving or deleting any keys beyond the new end first.
+
 The toolbar contains clip selection, preview, jump to start, step, play/pause, stop, time, snapping and loop. Below it, align a property tree with a scrollable time ruler and key rows. Group diamonds summarize the union of child key times. Dragging a group moves just the child keys at that time. Display an empty, outlined, or filled diamond for untracked, tracked, or keyed here, with corresponding accessible labels. Indicate partial groups separately.
 
 | Mode | Inspector and viewport edits | Persistence |
@@ -85,7 +94,8 @@ type Key = {
   id: string
   time: number
   value: number
-  interpolation: 'step' | 'linear'
+  interpolation: 'step' | 'linear' | 'cubic'
+  tangent?: { mode: 'linked', slope: number } | { mode: 'broken', incoming: number, outgoing: number }
 }
 ```
 
@@ -105,7 +115,7 @@ Resolve once per instance and invalidate on hierarchy rebuild, component replace
 
 ## Evaluation and rendering
 
-Keep the sampler independent of React, MobX, HTTP and WebGPU. Given a clip and local time it returns channel values. Hold the nearest endpoint outside a channel's keyed span. At an exact key use its value. Between keys use the left key's interpolation, either holding its value or interpolating linearly over the interval. Missing channels inherit the current authored pose. Sample absolute local values. To preserve a placement offset, animate a child beneath the placement root once child binding ships.
+Keep the sampler independent of React, MobX, HTTP and WebGPU. Given a clip and local time it returns channel values. Hold the nearest endpoint outside a channel's keyed span. At an exact key use its value. Between keys use the left key's interpolation, with stepped, linear or cubic segments. Cubic Bézier controls lie one third of the interval from each endpoint. Store slopes in local units per second. An omitted tangent selects automatic slopes. The graph and sampler share the same control values. Missing channels inherit the current authored pose. Sample absolute local values. To preserve a placement offset, animate a child beneath the placement root.
 
 1. Advance the transport from the browser frame timestamp. Separate wall time for camera controls and diagnostics from playback time.
 2. Map transport time to local clip time according to the playback mode. Explicit seeks sample immediately while paused and produce zero simulation delta. Step by one display frame. Clamp seeks to the inclusive range. Advancing playback wraps looping clips modulo duration. Nonlooping playback holds the end pose until Stop. Play from the end restarts at zero.
@@ -158,7 +168,6 @@ Instrument the network after initial loads. Play, pause, scrub and stop must iss
 
 ## Subsequent work
 
-- Extend the schema with cubic slopes in value units per second. Reuse drawing and handle interaction from [CurveEditor](../src/Color/CurveEditor.tsx) without importing [PSCurve](../src/Renderer/Properties/PSCurve.ts)'s mandatory zero and one endpoints.
 - Add light, per-instance material and particle properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
 - Add event and nested playback tracks. Fire events once per crossed interval during forward playback, suppress them on seek, split loop crossings and reject cyclic clip references. Add an explicit mixer before supporting blends or a state graph.
 
