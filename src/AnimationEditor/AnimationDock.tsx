@@ -781,7 +781,8 @@ const AnimationDock = observer(function AnimationDock({
         onClick={() => assign()}>Unassign</button>}
       {canAssign && !doc.temporary && doc.id !== assigned &&
         <button type="button" onClick={() => assign(doc.id)}>Assign clip</button>}
-      <PlayerSettings node={node!} player={player} editable={canAssign} playback={playback} clipId={doc.id} />
+      <PlayerSettings key={node!.id} node={node!} player={player} editable={canAssign} playback={playback}
+        clipId={doc.id} assets={clips.filter(item => !item.temporary)} />
       <small>
         {assigned ? 'Assigned · ' + assignments.map(a => library.find(a.clipId)?.name ?? 'Missing clip').join(', ')
           : 'No saved clip assigned'}

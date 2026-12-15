@@ -1,7 +1,9 @@
+import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
 import { makeObservable, observable, runInAction } from 'mobx';
 
 export type PlayerDescriptor = {
+  machine?: Machine;
   clips: { alias: string, clipId: number }[];
   autoplay: string | null;
   speed: number;

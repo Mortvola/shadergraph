@@ -4,17 +4,19 @@ import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
 import { descendants, readProperties, type Authored } from './Bindings';
-import { addressKey, axes, constrain, sample, type Clip, type PropertyTrack, type Property } from './Clip';
+import { addressKey, axes, constrain, registry, sample, type Clip, type PropertyTrack, type Property } from './Clip';
 import { activeClips, compileSequence, crossings, dispatchCrossing, type Sequence } from './Sequence';
+import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Machine';
 import { seededRandom, Simulation } from './Simulation';
 
 type PlayerCommand = {
-  restart?: boolean, speed: number, start: number, offset: number, playing: boolean, clipId: number | null,
+  timeline?: MachineTimeline, restart?: boolean, speed: number, start: number,
+  offset: number, playing: boolean, clipId: number | null,
 };
 type Source = {
-  sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], speed: number,
+  machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], speed: number,
 };
-type Binding = { source: Source, clip: Clip, track: PropertyTrack };
+type Binding = { source: Source, property: Property, tracks: Map<Clip, PropertyTrack> };
 type Destination = { authored: Authored, bindings: Binding[] };
 export type Solo = {
   node: SceneNode, clip: Clip, time: number, playing: boolean,
@@ -28,11 +30,32 @@ function stateAt(source: Source, time: number) {
     if (next.start > time) break;
     event = next;
   }
-  const clip = source.clips.get(event.clipId ?? -1);
-  if (!clip) return;
+  if (event.clipId === null) return;
   const elapsed = event.offset + (event.playing ? (time - event.start) * event.speed : 0);
-  const local = clip.loop ? elapsed % clip.duration : Math.min(clip.duration, elapsed);
-  return { clip, clipId: event.clipId, time: local, playing: event.playing && (clip.loop || local < clip.duration) };
+  const pose = event.timeline?.pose(elapsed);
+  const clipId = pose?.state.clipId ?? event.clipId;
+  const clip = source.clips.get(clipId);
+  if (!clip) return;
+  const local = localTime(clip, pose?.elapsed ?? elapsed);
+  return { clip, clipId, time: local, elapsed, pose, timeline: event.timeline,
+    playing: event.playing && (!!pose || clip.loop || local < clip.duration) };
+}
+
+function localTime(clip: Clip, time: number) {
+  return clip.loop ? time % clip.duration : Math.min(clip.duration, time);
+}
+
+function samplesAt(source: Source, time: number) {
+  const state = stateAt(source, time);
+  if (!state) return;
+  const parts: Part[] = state.pose?.parts ?? [{ clipId: state.clipId, time: state.time, weight: 1 }];
+  const layers = state.pose?.layers ?? [];
+  const samples = new Map<Part, Map<Clip, number[]>>();
+  for (const part of [...parts, ...layers]) {
+    const tree = source.sequences.get(part.clipId);
+    if (tree) samples.set(part, activeClips(tree, part.holdEnd ? tree.clip.duration : localTime(tree.clip, part.time)));
+  }
+  return { parts, layers, samples };
 }
 
 const ignoreDrag = () => ({ move() {}, finish() {} });
@@ -79,23 +102,28 @@ export default class Playback {
       const { settings } = player;
       const clips = new Map<number, Clip>();
       const speed = solo ? 1 : settings.speed;
+      const machine = !solo && settings.machine?.enabled ? settings.machine : undefined;
+      const entries = machine ? [...machine.states, ...machine.layers] : settings.clips;
       if (solo) clips.set(0, { ...solo.clip, loop: false });
-      else for (const entry of settings.clips) {
+      else for (const entry of entries) {
         const clip = this.library.find(entry.clipId)?.clip;
         if (clip) clips.set(entry.clipId, clip);
         else missing++;
       }
       const autoplay = settings.clips.find(entry => entry.alias === settings.autoplay);
       const previous = solo ? undefined : old.get(player);
-      const clipId = solo ? 0 : autoplay?.clipId ?? null;
-      const events: PlayerCommand[] = previous && previous.events[0].clipId === clipId
-        ? previous.events.slice() : [{ speed, start: 0, offset: 0, playing: true, clipId }];
-      if (previous && previous.speed !== speed && previous.events[0].clipId === clipId) {
+      const entry = machine?.states.find(state => state.id === machine.entry);
+      const clipId = solo ? 0 : entry?.clipId ?? autoplay?.clipId ?? null;
+      const reuse = previous && previous.machine === machine && previous.events[0].clipId === clipId;
+      const events: PlayerCommand[] = reuse ? previous.events.slice()
+        : [{ speed, start: 0, offset: 0, playing: true, clipId }];
+      if (reuse && previous.speed !== speed) {
         const start = untracked(() => this.time);
         const current = stateAt(previous, start);
         if (current) {
           while (events.length > 1 && events[events.length - 1].start >= start) events.pop();
-          events.push({ start, speed, offset: current.time, playing: current.playing, clipId: current.clipId });
+          events.push({ start, speed, offset: current.elapsed, playing: current.playing,
+            clipId: current.clipId, timeline: current.timeline });
         }
       }
       const sequences = new Map<number, Sequence>();
@@ -107,7 +135,19 @@ export default class Playback {
         missing += tree.missing;
         for (const item of tree.sequences.values()) reachable.add(item.clip);
       }
-      const source = { speed, events, clips, sequences };
+      if (machine) {
+        duration = Math.max(duration, machineSpan(machine, id => clips.get(id)?.duration ?? 0) / speed);
+        const rebuilt = new Map<MachineTimeline, MachineTimeline>();
+        for (let i = 0; i < events.length; i++) {
+          const event = events[i];
+          if (event.clipId === null) continue;
+          const prior = event.timeline;
+          const timeline = (prior && rebuilt.get(prior)) ?? new MachineTimeline(machine, clips, prior);
+          if (prior) rebuilt.set(prior, timeline);
+          events[i] = { ...event, timeline };
+        }
+      }
+      const source = { speed, events, clips, sequences, machine };
       sources.set(player, source);
       const nodes = new Map(descendants(node).map(child => [addressKey(child.address), child.node]));
       for (const clip of reachable) {
@@ -116,7 +156,13 @@ export default class Playback {
           if (!target) { missing++; continue; }
           const dest = targets.get(target) ?? { authored: readProperties(target.sceneObject.components), bindings: [] };
           if (!dest.authored[track.target.property]) { missing++; continue; }
-          dest.bindings.push({ source, clip, track });
+          const property = track.target.property;
+          let binding = dest.bindings.find(b => b.source === source && b.property === property);
+          if (!binding) {
+            binding = { source, property, tracks: new Map() };
+            dest.bindings.push(binding);
+          }
+          binding.tracks.set(clip, track);
           targets.set(target, dest);
         }
       }
@@ -172,7 +218,13 @@ export default class Playback {
     for (const { node } of descendants(this.root)) {
       const player = node.sceneObject.components.AnimationPlayer;
       if (!(player instanceof AnimationPlayer)) continue;
-      for (const entry of player.settings.clips) {
+      const { machine, clips } = player.settings;
+      if (machine?.enabled) {
+        const span = machineSpan(machine, id => this.library.find(id)?.clip.duration ?? 0);
+        duration = Math.max(duration, span / player.settings.speed);
+      }
+      const entries = machine?.enabled ? [...machine.states, ...machine.layers] : clips;
+      for (const entry of entries) {
         const clip = this.library.find(entry.clipId)?.clip;
         if (clip) duration = Math.max(duration, clip.duration / player.settings.speed);
       }
@@ -238,17 +290,38 @@ export default class Playback {
     return source && stateAt(source, this.time);
   }
 
+  setParameter(player: AnimationPlayer, name: string, value: number) {
+    if (this.solo || !Number.isFinite(value)) return;
+    const parameter = player.settings.machine?.parameters.find(p => p.name === name);
+    const state = this.status(player);
+    if (!state?.timeline || !parameter) return;
+    state.timeline.set(state.elapsed, parameter.id, value);
+    const destination = state.timeline.pose(state.elapsed);
+    if (!this.initial && this.playing && state.playing && destination.state.id !== state.pose?.state.id) {
+      const tree = this.sources.get(player)?.sequences.get(destination.state.clipId);
+      if (tree) for (const hit of crossings(tree, -1, 0)) {
+        runInAction(() => { this.lastEvent = hit.cue.name; });
+        dispatchCrossing({ ...hit, elapsed: state.elapsed }, player, false);
+      }
+    }
+    this.displayedTime = undefined;
+    this.simulation.invalidate();
+    this.apply(this.time);
+  }
+
   control(player: AnimationPlayer, command: 'play' | 'pause' | 'stop', clipId?: number) {
     if (this.solo) return;
     if (!this.active) this.play();
     const source = this.sources.get(player);
     if (!source) return;
     const current = stateAt(source, this.time);
-    const id = command === 'stop' ? null : clipId ?? current?.clipId ?? null;
-    const resume = current && id === current.clipId && current.time < current.clip.duration;
+    const id = command === 'stop' ? null : source.machine ? source.events[0].clipId : clipId ?? current?.clipId ?? null;
+    const resume = current && (source.machine || (id === current.clipId && current.time < current.clip.duration));
     const event = {
       restart: command === 'play' && !resume, speed: source.speed, start: this.time,
-      offset: resume ? current.time : 0, playing: command === 'play', clipId: id,
+      timeline: source.machine && id
+        ? current?.timeline ?? new MachineTimeline(source.machine, source.clips) : undefined,
+      offset: resume ? current.elapsed : 0, playing: command === 'play', clipId: id,
     };
     source.events = [...source.events.filter((e, i) => !i || e.start < this.time), event];
     if (event.restart && !this.initial) this.deliver(player, source, this.time, this.time, true);
@@ -263,12 +336,18 @@ export default class Playback {
     for (const [i, event] of source.events.entries()) {
       const next = source.events[i + 1]?.start ?? Infinity;
       if (!event.playing || event.start > to || next <= from || next === event.start) continue;
-      const sequence = source.sequences.get(event.clipId ?? -1);
-      if (!sequence?.hasEvents) continue;
+      if (event.clipId === null) continue;
       const includeStart = (start || event.start > from) && (i === 0 || event.restart || this.initial);
       const lower = includeStart ? -1 : event.offset + (Math.max(event.start, from) - event.start) * event.speed;
       const upper = event.offset + (Math.min(next, to) - event.start) * event.speed;
-      for (const hit of crossings(sequence, lower, upper)) {
+      const intervals = event.timeline?.intervals(lower, upper)
+        ?? [{ clipId: event.clipId, from: lower, to: upper, start: 0 }];
+      const hits = intervals.flatMap(range => {
+        const sequence = source.sequences.get(range.clipId);
+        return sequence?.hasEvents ? crossings(sequence, range.from, range.to, range.cutoff)
+          .map(hit => ({ ...hit, elapsed: hit.elapsed + range.start })) : [];
+      });
+      for (const hit of hits.sort((a, b) => a.elapsed - b.elapsed)) {
         runInAction(() => { this.lastEvent = hit.cue.name; });
         dispatchCrossing(hit, player, false);
       }
@@ -289,30 +368,36 @@ export default class Playback {
   }
 
   private apply(time: number, intermediate = false) {
-    const states = new Map([...this.sources.values()].map(source => {
-      const state = stateAt(source, time);
-      return [source, state && activeClips(source.sequences.get(state.clipId!)!, state.time)];
-    }));
+    const states = new Map([...this.sources.values()].map(source => [source, samplesAt(source, time)]));
     let conflicts = 0;
     for (const [node, { authored, bindings }] of this.targets) {
       const values: Partial<Record<Property, number[]>> = {};
       const written = new Set<string>();
-      for (const { source, clip, track } of bindings) {
-        const times = states.get(source)?.get(clip);
-        if (!times) continue;
-        const property = track.target.property;
+      for (const { source, property, tracks } of bindings) {
+        const state = states.get(source);
+        if (!state) continue;
         const base = authored[property]!;
-        const row = values[property] ??= [...base];
         axes.forEach((axis, i) => {
-          const curve = track.channels[axis];
-          if (!curve) return;
+          const result = mix(base[i], registry[property].discrete, state.parts, state.layers, part => {
+            let value: number | undefined;
+            for (const [clip, times] of state.samples.get(part) ?? []) {
+              const curve = tracks.get(clip)?.channels[axis];
+              if (!curve) continue;
+              if (value !== undefined || times.length > 1) {
+                conflicts++;
+                return base[i];
+              }
+              value = constrain(property, sample(curve, times[0])!);
+            }
+            return value;
+          });
+          if (result === undefined) return;
+          const row = values[property] ??= [...base];
           const id = property + axis;
-          if (times.length > 1 || written.has(id)) {
+          if (written.has(id)) {
             row[i] = base[i];
             conflicts++;
-          } else {
-            row[i] = constrain(property, sample(curve, times[0])!);
-          }
+          } else row[i] = constrain(property, result);
           written.add(id);
         });
       }

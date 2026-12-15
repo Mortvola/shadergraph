@@ -2115,6 +2115,7 @@ test('animation player presence persists but preview transforms stay on a single
 const delivered = [];
 const playbackModule = load('src/Animation/Playback.ts', {
   './AnimationPlayer': { default: AnimationPlayer },
+  './Machine': load('src/Animation/Machine.ts'),
   './Sequence': { ...load('src/Animation/Sequence.ts'), dispatchCrossing: hit => delivered.push(hit.cue.name) },
   './Clip': load('src/Animation/Clip.ts'),
   './Bindings': load('src/Animation/Bindings.ts'),
@@ -2205,6 +2206,61 @@ test('scene sequences sample nested clips on seek and dispatch only on playback'
   await frame(2100);
   assert.deepEqual(delivered, ['start', 'middle', 'start']);
   playback.stop();
+});
+
+test('machine playback blends layers, replays parameter changes and preserves the authored transform', async () => {
+  const machine = {
+    entry: 'a', enabled: true, states: [{ id: 'a', clipId: 1 }, { id: 'b', clipId: 2 }],
+    transitions: [{ from: 'a', to: 'b', fade: 1, condition: { parameter: 'p', op: '>', value: 0 } }],
+    parameters: [{ id: 'p', name: 'Run', value: 0 }], layers: [{ clipId: 3, weight: 0.25 }],
+  };
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Actor' }, new Map([
+    ['Transform', { translate: [42, 3, 4] }],
+    ['AnimationPlayer', { clips: [], autoplay: null, speed: 2, machine }],
+  ]));
+  const root = new SceneNode.default(1, 1, object, {});
+  const player = object.components.AnimationPlayer;
+  const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
+  const assets = [0, 0, 8, 16].map(value => ({ clip: { duration: 2, loop: false,
+    tracks: [{ target, channels: { x: [{ time: 0, value, interpolation: 'step' }] } }] } }));
+  delivered.length = 0;
+  assets[1].clip.loop = true;
+  assets[1].clip.sequence = [{ kind: 'event', time: 0, name: 'enter A' }, { kind: 'event', time: 2, name: 'exit A' }];
+  assets[2].clip.sequence = [{ kind: 'event', time: 0, name: 'enter B' }];
+  const playback = new playbackModule.default(root, { find: id => assets[id] });
+  const frame = ms => playback.frame(ms, { updateTransforms() {}, particleSystems: [] }, async () => {});
+  playback.play();
+  await frame(0);
+  assert.equal(root.renderNode.translate[0], 4);
+  await frame(500);
+  playback.setParameter(player, 'Run', 1);
+  await frame(750);
+  assert.equal(root.renderNode.translate[0], 7);
+  playback.control(player, 'pause');
+  await frame(1000);
+  assert.equal(root.renderNode.translate[0], 7);
+  playback.control(player, 'play');
+  await frame(1250);
+  assert.equal(root.renderNode.translate[0], 10);
+  playback.seek(0.25);
+  assert.equal(root.renderNode.translate[0], 4);
+  playback.seek(0.75);
+  assert.equal(root.renderNode.translate[0], 7);
+  assert.equal(player.settings.machine.parameters[0].value, 0);
+  assert.deepEqual(delivered, ['enter A', 'enter B']);
+  playback.stop();
+  delivered.length = 0;
+  player.replace({ ...player.settings, machine: {
+    ...machine, transitions: [{ from: 'a', to: 'b', fade: 1 }],
+  } });
+  assert.equal(playback.span, 2);
+  playback.play();
+  await frame(2000);
+  await frame(3250);
+  assert.equal(root.renderNode.translate[0], 7);
+  assert.deepEqual(delivered, ['enter A', 'exit A', 'enter B']);
+  playback.stop();
+  assert.equal(root.renderNode.translate[0], 42);
 });
 
 test('particle replay reconstructs seeded sphere emissions, positions and velocities after a backward seek', async () => {
@@ -2424,6 +2480,35 @@ test('project clips enforce revision, project ownership, player references and d
       { path: ['clips'], previous: { value: [] }, value: { value: clips } });
     assert.equal(foreign.status, 422);
     const { loaded, node, scene } = await makePlayer(a);
+    const machine = {
+      enabled: true, entry: 'a',
+      states: ['a', 'b'].map((id, i) => ({ id, name: id, clipId: clip.id, x: 10 + i * 200, y: 100 })),
+      parameters: [{ id: 'p', name: 'Speed', value: 0 }],
+      transitions: [{ from: 'a', to: 'b', fade: 0.5, condition: { parameter: 'p', op: '>', value: 1 } }],
+      layers: [{ clipId: clip.id, weight: 0.5 }],
+    };
+    const patchGraph = (target, value) => request('PATCH',
+      '/api/scene-objects/' + target.sceneObject.id + '/components/AnimationPlayer/property',
+      { path: ['machine'], previous: null, value: { value } });
+    assert.equal((await patchGraph(other.node, machine)).status, 422);
+    for (const invalid of [{ entry: 'bad' }, { parameters: [] }, { layers: [{ clipId: clip.id, weight: 2 }] },
+      { transitions: [{ from: 'a', to: 'missing', fade: 0 }] }]) {
+      assert.equal((await patchGraph(node, { ...machine, ...invalid })).status, 422);
+    }
+    loaded.setComponentProperty(node, {
+      componentType: 'AnimationPlayer', path: ['machine'], grouping: 'discrete', defaultValue: undefined,
+      field: { get: () => undefined, replace() {} },
+    }, machine);
+    await loaded.pendingSaves;
+    const readGraph = async () => (await Scene.fromDescriptor(scene)).root.children[0]
+      .sceneObject.components.AnimationPlayer.settings.machine;
+    assert.deepEqual(await readGraph(), machine);
+    assert.equal((await request('DELETE', folder)).status, 409);
+    await loaded.stepSceneHistory('undo');
+    assert.equal(await readGraph(), undefined);
+    await loaded.stepSceneHistory('redo');
+    assert.deepEqual(await readGraph(), machine);
+    await loaded.stepSceneHistory('undo');
     loaded.setComponentProperty(node, {
       componentType: 'AnimationPlayer', path: ['clips'], grouping: 'discrete', defaultValue: [],
       field: { get: () => [], replace() {} },

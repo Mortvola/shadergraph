@@ -1,6 +1,6 @@
 # Animation system design
 
-**Status** — Milestones 1–6, 8 and 9 are implemented across the editor and game-server repositories. Milestone 7 is deferred. Milestone 10 covers blending and state machines. For a new development database run `node ace migration:run` in game-server before starting the editor.
+**Status** — Milestones 1–6 and 8–10 are implemented across the editor and game-server repositories. Milestone 7, material and shader animation, is deferred. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
@@ -113,6 +113,30 @@ The detail also includes the originating player (when bound), clip ID, cue and e
 
 To verify, create a four-second parent and nest a two-second nonlooping Slide at 0 and 2 seconds. Add **Flash** at 1 second in Slide. Playing the parent should show two slides and fire at seconds 1 and 3. Scrub backward across 3 and check that the handler stays silent until forward playback crosses 3 again.
 
+### Milestone 10 · Blending and state machines
+
+**Try a crossfade**
+
+1. Add an Animation Player to a cube. Use **Save as copy** on the Slide and Bounce samples to make two project assets. Stop isolated clip preview.
+2. In the Animation Player Inspector open **State machine…**. Choose Slide as the entry state's clip and name the state Slide. Use **+ State** to add Bounce. Each state can reference any saved clip in the project. Drag cards to arrange the graph.
+3. Click Slide, then **Connect**, then Bounce. Leave **When** on **Clip ends** and set **Fade (s)** to 0.5. Keep **Run on scene play** checked, click **Save graph**, and press Play on the **Scene** toolbar.
+4. Slide reaches X = 10 at 2 seconds. At 2.25 seconds the state readout shows Bounce at 50% fade. Scrubbing back to the same time should reproduce the same pose. Stop the scene to restore the cube.
+
+**Parameters and conditions**
+
+Open **Parameters**, add a parameter named Run with default 0, then select the Slide card. Switch the outgoing transition's **When** to Run and choose `> 0`. Connect Bounce back to Slide with `Run <= 0`. Save, play the scene, enter 1 in the Inspector's Run field and press Enter. Set it back to 0 to return. The live values belong to that player session. From code, use `playback.setParameter(player, 'Run', 1)` during scene playback.
+
+- Solid arrows show automatic exits. A looping state with an automatic exit leaves after its first cycle. A nonlooping state with no exit holds its final pose. A fade lasts the specified number of player seconds. Zero switches immediately.
+- Dashed arrows use numeric comparisons. Conditions are checked at startup, on parameter changes and at automatic exits. The first matching condition in the outgoing list wins. During a fade, changes wait for the fade to finish. Each input batch can trigger one transition, so reciprocal links cannot spin at the same time.
+- The destination owns events when the transition begins. Outgoing end events are delivered once. Seeking and replaying simulation steps are silent. Seeking reuses recorded parameter changes. Editing a parameter in the past replaces later inputs in that run. Stopping the scene clears the session.
+- **Run on scene play** takes priority over Autoplay. Uncheck it to keep the graph and restore single-clip playback. The Animation panel's Play button continues to preview an individual clip. **Save graph** commits a scene history edit including the layout. **Cancel** discards the draft. Edit inherited graphs in the prefab definition.
+
+**Layers**
+
+In **Layers**, choose **+ Layer**, a clip and a weight from 0 to 1. Each layer runs from player time zero, independently of state changes. The mixer applies layers from top to bottom. A 0.25 weight moves each keyed channel one quarter of the way from the current result toward that layer. Zero mutes the layer and its events. Use the arrows to reorder layers.
+
+Crossfades interpolate continuous channels linearly, including unwrapped rotation axes. An axis keyed on only one side fades from or to its authored value. Activation switches at the midpoint. Layers leave unkeyed channels alone. Conflicting writes within one nested sequence or between independent players retain the existing conflict warning.
+
 ## Data contract
 
 Use existing numeric resource IDs. Track and key IDs are persistent client-generated UUIDs so moving a key preserves selection and undo identity. These types describe the first wire format.
@@ -122,6 +146,7 @@ type PlayerProps = {
   clips: { alias: string, clipId: number }[]
   autoplay: string | null
   speed: number
+  machine?: Machine
 }
 
 type ClipV1 = {
@@ -156,6 +181,8 @@ type Key = {
   tangent?: { mode: 'linked', slope: number } | { mode: 'broken', incoming: number, outgoing: number }
 }
 ```
+
+The optional [Machine](../src/Animation/Machine.ts) holds an entry state ID, enabled flag, positioned states, transitions, parameters and weighted layers. State and layer references use project clip IDs independently of the autoplay alias list. The server checks references, uniqueness, transition endpoints, conditions, weights and durations. Removing a graph releases its clip references.
 
 The folder item owns the display name. Aliases are local to the player, so renaming an asset leaves autoplay intact. Require unique nonempty aliases, a valid autoplay alias or null, and finite positive speed. Default player props are empty clips, null autoplay and speed 1. Autoplay applies when starting scene playback, never on opening a scene for editing.
 
@@ -227,7 +254,6 @@ Instrument the network after initial loads. Play, pause, scrub and stop must iss
 ## Subsequent work
 
 - **Milestone 7 · Material and shader animation (deferred)** — Synchronize shader time and add per-instance material properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
-- **Milestone 10 · Blending and state machines** — Add a mixer, crossfades, layers and weights, conditional transitions and a visual state machine editor.
 
 ## Design references
 

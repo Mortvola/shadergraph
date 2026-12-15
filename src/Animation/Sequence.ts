@@ -66,7 +66,7 @@ export type Crossing = { clipId: number, cue: EventCue, elapsed: number };
 
 // Use unwrapped playback times. A negative lower bound includes initial events.
 // Simulation and scrubbing only sample poses and never call this function.
-export function crossings(root: Sequence, from: number, to: number) {
+export function crossings(root: Sequence, from: number, to: number, cutoff = Infinity) {
   const hits: Crossing[] = [];
   function visit(sequence: Sequence, start: number, parentEnd: number) {
     const end = Math.min(to, parentEnd);
@@ -90,7 +90,7 @@ export function crossings(root: Sequence, from: number, to: number) {
       for (const child of sequence.children) visit(child.sequence, base + child.start, limit);
     }
   }
-  visit(root, 0, Infinity);
+  visit(root, 0, cutoff);
   return hits.sort((a, b) => a.elapsed - b.elapsed);
 }
 
