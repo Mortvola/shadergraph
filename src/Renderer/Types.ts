@@ -324,5 +324,6 @@ export type ParticleRecord = {
 }
 
 export interface MaterialManagerInterface {
+  refreshMaterial(id: number): void;
   saveItem(materialItem: MaterialItemInterface): Promise<void>
 }

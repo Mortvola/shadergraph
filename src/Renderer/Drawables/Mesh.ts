@@ -25,12 +25,21 @@ class Mesh extends Drawable {
     texcoord: number[],
     indices: number[],
     id: number,
+    source?: Mesh,
   ) {
     super(DrawableType.Mesh, id)
 
     this.name = 'Mesh';
 
     this.mesh = mesh;
+    if (source) {
+      this.vertexBuffer = source.vertexBuffer;
+      this.normalBuffer = source.normalBuffer;
+      this.texcoordBuffer = source.texcoordBuffer;
+      this.indexBuffer = source.indexBuffer;
+      this.indexFormat = source.indexFormat;
+      return;
+    }
 
     this.vertexBuffer = gpu.device.createBuffer({
       size: vertices.length * Float32Array.BYTES_PER_ELEMENT,
@@ -98,6 +107,11 @@ class Mesh extends Drawable {
         this.indexBuffer.unmap();
       }
     }
+  }
+
+  // Different materials need distinct instance batches, even with the same geometry.
+  separateBatch() {
+    return new Mesh(this.mesh, [], [], [], [], this.id, this);
   }
 
   static async create(mesh: SurfaceMesh, id: number): Promise<Mesh> {

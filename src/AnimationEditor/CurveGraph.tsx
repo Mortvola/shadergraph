@@ -2,7 +2,7 @@ import React from 'react';
 import { controlValues, type Curve, type KeySet, type Side } from '../Animation/Clip';
 import s from './AnimationDock.module.scss';
 
-export const colors = ['#be4140', '#208146', '#2769cc'];
+export const colors = ['#be4140', '#208146', '#2769cc', '#9848b5'];
 export type Bounds = { low: number, high: number };
 
 export function frameValues(tracks: Curve[]): Bounds {

@@ -1,7 +1,9 @@
+import type { Authored } from '../../Animation/Bindings';
+import type Material from '../Materials/Material';
 import type { Vec4} from 'wgpu-matrix';
 import { mat4, vec4 } from 'wgpu-matrix';
 import type DrawableInterface from './DrawableInterface';
-import type { DrawableComponentInterface, MaterialInterface } from '../Types';
+import type { DrawableComponentInterface } from '../Types';
 import { ComponentType } from '../Types';
 import type { MaterialDescriptor } from '../Materials/MaterialDescriptor';
 import { materialManager } from '../Materials/MaterialManager';
@@ -12,7 +14,17 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
 
   drawable: DrawableInterface;
 
-  material: MaterialInterface;
+  private shared: Material;
+  materialPose?: Authored;
+  emitter?: object;
+
+  set material(value: Material) {
+    this.shared = value;
+  }
+
+  get material(): Material {
+    return this.shared.instance(this.emitter ?? this, this.emitter ? 'ParticleSystem' : 'Cube', this.materialPose);
+  }
 
   color = new Float32Array(4);
 
@@ -22,10 +34,10 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
 
   castShadows = true;
 
-  private constructor(drawable: DrawableInterface, material: MaterialInterface) {
+  private constructor(drawable: DrawableInterface, material: Material) {
     super(ComponentType.Drawable);
     this.drawable = drawable;
-    this.material = material;
+    this.shared = material;
     this.color = material.color.slice();
   }
 

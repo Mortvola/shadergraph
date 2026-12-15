@@ -64,8 +64,10 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/ParticleSystem/ParticleSystem': { default: class { detachEmitter() {} } },
   '../../Renderer/Drawables/Light': Light,
-  '../../Renderer/Drawables/DrawableComponent': { default: { create: async (mesh) => ({ mesh }) } },
-  '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => mesh } },
+  '../../Renderer/Drawables/DrawableComponent': {
+    default: { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) },
+  },
+  '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
   'wgpu-matrix': require('wgpu-matrix'),
   '../../Renderer/Drawables/SceneNodes/RenderNode': {
@@ -199,7 +201,10 @@ class HeadlessSceneObject {
         ...(components.has('Transform') && { Transform: transform }),
         ...(components.has('ParticleSystem') && { ParticleSystem: makeParticle(components.get('ParticleSystem')) }),
         ...(components.has('Light') && { Light: new LightProps(components.get('Light')) }),
-        ...(components.has('Cube') && { Cube: { castShadows: makeProperty(components.get('Cube').castShadows ?? true) } }),
+        ...(components.has('Cube') && { Cube: {
+          castShadows: makeProperty(components.get('Cube').castShadows ?? true),
+          materialId: makeProperty(components.get('Cube').materialId),
+        } }),
       },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       removeComponent(type) { delete this.components[type]; },
@@ -268,6 +273,9 @@ class HeadlessSceneObject {
           return;
         }
         if (type === 'Cube') {
+          if (reset || Object.hasOwn(descriptor, 'materialId')) {
+            this.components.Cube.materialId.replace(descriptor.materialId);
+          }
           if (reset || descriptor.castShadows !== undefined) {
             this.components.Cube.castShadows.replace(descriptor.castShadows ?? true);
             this.node?.syncRenderComponent(type);
@@ -1904,6 +1912,25 @@ test('created cubes persist and return with the same node after undo and redo', 
     assert.equal([...live.renderNode.components][0].castShadows, true);
     await scene.stepSceneHistory('redo');
     assert.equal([...live.renderNode.components][0].castShadows, false);
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Cube material', 1, '[]') returning id",
+    );
+    scene.setComponentProperty(live, {
+      componentType: 'Cube', path: ['materialId'], grouping: 'discrete', defaultValue: undefined,
+      field: {
+        get: () => live.sceneObject.components.Cube.materialId.get(),
+        replace: value => live.sceneObject.updateComponent('Cube', { materialId: value }, false),
+      },
+    }, materialId);
+    await scene.pendingSaves;
+    const material = async () => (await Scene.fromDescriptor(descriptor)).root.children[0]
+      .sceneObject.components.Cube.materialId.get();
+    assert.equal(await material(), materialId);
+    await scene.stepSceneHistory('undo');
+    assert.equal(await material(), undefined);
+    await scene.stepSceneHistory('redo');
+    assert.equal(await material(), materialId);
+    assert.equal([...live.renderNode.components][0].material, materialId);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();
@@ -2263,6 +2290,43 @@ test('machine playback blends layers, replays parameter changes and preserves th
   assert.equal(root.renderNode.translate[0], 42);
 });
 
+test('nested material animation mixes alpha with a layer and preserves unkeyed instance values', () => {
+  const property = 'material:Cube:4:color:legacy_tint';
+  const machine = {
+    enabled: true, entry: 'a', states: [{ id: 'a', clipId: 1 }], transitions: [], parameters: [],
+    layers: [{ clipId: 3, weight: 0.5 }],
+  };
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Tint' }, new Map([
+    ['Transform', { translate: [1, 2, 3] }], ['Cube', {}],
+    ['AnimationPlayer', { clips: [], autoplay: null, speed: 1, machine }],
+  ]));
+  const root = new SceneNode.default(1, 1, object, {});
+  const base = [0.25, 0.5, 0.75, 1];
+  Object.defineProperty(root, 'animatedMaterials', { value: { [property]: base } });
+  const target = { component: 'Cube', property, nodeId: null, instancePath: [] };
+  const key = (time, value) => ({ time, value, interpolation: 'linear' });
+  const clips = {
+    1: { duration: 3, tracks: [], sequence: [{ kind: 'clip', time: 1, clipId: 2 }] },
+    2: { duration: 2, tracks: [{ target, channels: { w: [key(0, 0), key(2, 1)] } }] },
+    3: { duration: 3, tracks: [{ target, channels: { w: [key(0, 1)] } }] },
+  };
+  const playback = new playbackModule.default(root, { find: id => ({ clip: clips[id] }) });
+  assert.equal(playback.shaderTime, undefined);
+  playback.seek(2);
+  assert.equal(playback.shaderTime, 2);
+  assert.deepEqual([...root.positionPreview.components[property]], [0.25, 0.5, 0.75, 0.75]);
+  playback.seek(1);
+  assert.equal(root.positionPreview.components[property][3], 0.5);
+  playback.pin({ node: root, clip: clips[2], time: 0.125, overlays: [] });
+  assert.equal(playback.shaderTime, 0.125);
+  playback.pin();
+  assert.equal(playback.shaderTime, 1);
+  playback.stop();
+  assert.equal(playback.shaderTime, undefined);
+  assert.equal(root.positionPreview, undefined);
+  assert.deepEqual(base, [0.25, 0.5, 0.75, 1]);
+});
+
 test('particle replay reconstructs seeded sphere emissions, positions and velocities after a backward seek', async () => {
   const matrix = require('wgpu-matrix');
   const { Simulation, seededRandom } = load('src/Animation/Simulation.ts');
@@ -2449,10 +2513,16 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Light', 'spotInnerAngle', 180), componentTrack('Light', 'intensity', 2, 'y'),
       componentTrack('ParticleSystem', 'lifetime', -1), componentTrack('Transform', 'enabled', 1),
       componentTrack('Cube', 'cubeEnabled', 0.5, 'x', 'step'),
+      componentTrack('Cube', 'material:Cube:10:float:strength', 2, 'y'),
+      componentTrack('Cube', 'material:Cube:10:vec3f:offset', 1, 'w'),
+      componentTrack('Cube', 'material:ParticleSystem:10:color:tint', 1),
+      componentTrack('Cube', 'material:Cube:10:texture2D:albedo', 1),
     ]) {
       assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks: [bad] } })).status, 422);
     }
     const tracks = [...descriptor.tracks, rotation, scale,
+      componentTrack('Cube', 'material:Cube:10:color:tint', 0.25, 'w'),
+      componentTrack('ParticleSystem', 'material:ParticleSystem:10:vec2f:legacy_uv', -2, 'y'),
       componentTrack('Light', 'intensity', 2), componentTrack('Light', 'color', 0.25, 'z'),
       componentTrack('Light', 'spotRange', 3), componentTrack('ParticleSystem', 'emissionRate', 10),
       componentTrack('Transform', 'enabled', 1, 'x', 'step'), componentTrack('Cube', 'cubeEnabled', 0, 'x', 'step'),

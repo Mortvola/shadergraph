@@ -613,7 +613,7 @@ class Renderer implements RendererInterface {
 
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[6], 0, circlesStructure.arrayBuffer);
 
-    this.timeBuffer[0] = timestamp / 1000.0;
+    this.timeBuffer[0] = this.playback?.shaderTime ?? timestamp / 1000.0;
 
     gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[7], 0, this.timeBuffer);
 

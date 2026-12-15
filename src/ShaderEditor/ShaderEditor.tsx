@@ -191,7 +191,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
       }
 
       shaderManager.shaders.set(id, { id, ...snapshot });
-      materialManager.retryFailedShader(id);
+      materialManager.refreshShader(id);
       savedSnapshot.current = serialized;
       graph.changed = serializeShader(graph) !== serialized;
     } catch (error) {

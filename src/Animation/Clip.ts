@@ -1,4 +1,6 @@
-export const axes = ['x', 'y', 'z'] as const;
+import type { MaterialKey } from './Material';
+
+export const axes = ['x', 'y', 'z', 'w'] as const;
 export type Axis = typeof axes[number];
 export type Interpolation = 'linear' | 'step' | 'cubic';
 export type Preset = Interpolation | 'ease-in' | 'ease-out' | 'ease-in-out';
@@ -40,17 +42,24 @@ export const registry = {
   lifetime: spec('ParticleSystem', 'Lifetime', scalar, 0),
   gravityModifier: spec('ParticleSystem', 'Gravity'),
 };
-export type Property = keyof typeof registry;
+export type Property = keyof typeof registry | MaterialKey;
+export function propertySpec(property: Property) {
+  if (!property.startsWith('material:')) return registry[property as keyof typeof registry];
+  const [, slot, , type, id] = property.split(':');
+  const labels = type === 'color' ? ['R', 'G', 'B', 'A']
+    : type === 'vec4f' ? [...xyz, 'W'] : type === 'vec3f' ? xyz : type === 'vec2f' ? ['X', 'Y'] : scalar;
+  return spec(slot as Component, id, labels);
+}
 export const properties = Object.keys(registry) as Property[];
 export type Address = { instancePath: readonly number[], nodeId: number | null };
 export type Target = Address & { component: Component, property: Property };
 
 export function bind(address: Address, property: Property): Target {
-  return { ...address, component: registry[property].component, property };
+  return { ...address, component: propertySpec(property).component, property };
 }
 
 export function constrain(property: Property, value: number) {
-  const { min, max, discrete } = registry[property];
+  const { min, max, discrete } = propertySpec(property);
   return discrete ? Number(value >= 0.5) : Math.max(min, Math.min(max, value));
 }
 
@@ -153,7 +162,7 @@ export function rebindTrack(clip: Clip, from: Target, to: Target): Clip {
 
 function edit(clip: Clip, target: Target, selected: readonly Axis[],
   update: (curve: Curve, axis: Axis) => Curve): Clip {
-  const definition = registry[target.property];
+  const definition = propertySpec(target.property);
   if (!definition || target.component !== definition.component) return clip;
   const track = findTrack(clip, target);
   const channels = { ...track?.channels };
@@ -178,7 +187,7 @@ export function insertKey(clip: Clip, axis: Axis, seconds: number, value: number
       return curve.map(key => key.time === time ? { ...key, value } : key);
     }
     const key: Key = { id: crypto.randomUUID(), time, value,
-      interpolation: registry[target.property].discrete ? 'step' : 'linear' };
+      interpolation: propertySpec(target.property).discrete ? 'step' : 'linear' };
     return [...curve, key].sort((a, b) => a.time - b.time);
   });
 }
@@ -309,7 +318,7 @@ function shiftedTime(clip: Clip, time: number) {
 }
 
 export function moveSelection(clip: Clip, target: Target, ids: KeySet, delta: number, valueDelta = 0) {
-  if (registry[target.property].discrete) valueDelta = 0;
+  if (propertySpec(target.property).discrete) valueDelta = 0;
   if (!delta && !valueDelta) return clip;
   const entries = copySelection(clip, target, ids).map(({ axis, key }) => ({
     axis, key: { ...key, time: delta ? shiftedTime(clip, key.time + delta) : key.time,

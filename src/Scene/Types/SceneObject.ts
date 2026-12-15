@@ -187,7 +187,10 @@ class SceneObject implements SceneObjectInterface {
             break;
 
           case ComponentType.Cube: {
-            const { castShadows } = componentDescriptor as CubePropsDescriptor;
+            const { castShadows, materialId } = componentDescriptor as CubePropsDescriptor;
+            if (reset || Object.hasOwn(componentDescriptor as CubePropsDescriptor, 'materialId')) {
+              (component as CubeProps).materialId.replace(materialId, override);
+            }
             (component as CubeProps).castShadows.applyModifications(
               castShadows ?? (reset ? true : undefined), override,
             );

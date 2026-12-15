@@ -7,7 +7,7 @@ export type ShaderDescriptor = {
 
   color?: number[],
 
-  properties?: { name: string, dataType: DataType, value: ValueType }[],
+  properties?: { propertyId?: string, name: string, dataType: DataType, value: ValueType }[],
 
   graphDescriptor?: GraphDescriptor,
 }

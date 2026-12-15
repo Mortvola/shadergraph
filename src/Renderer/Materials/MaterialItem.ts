@@ -1,3 +1,4 @@
+import { fieldId, resolveFields } from '../../Animation/Material';
 import { observable, runInAction } from 'mobx';
 import type { MaterialItemInterface } from '../../State/types';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
@@ -13,7 +14,20 @@ class MaterialItem extends Entity implements MaterialItemInterface {
 
   private shaderRequest = 0;
 
-  shaderDescriptor?: ShaderDescriptor;
+  @observable.ref
+  accessor shaderDescriptor: ShaderDescriptor | undefined;
+
+  syncShader(shader: ShaderDescriptor) {
+    if (this.shaderDescriptor === shader) return;
+    const fields = resolveFields(shader, this.properties);
+    runInAction(() => {
+      this.shaderDescriptor = shader;
+      this.properties = fields.map(({ field, override }) => ({
+        propertyId: fieldId(field), name: field.name, builtin: false,
+        value: new Value(field.dataType, override?.value.value ?? field.value),
+      }));
+    });
+  }
 
   @observable.ref
   accessor properties: PropertyInterface[] = [];
@@ -35,7 +49,7 @@ class MaterialItem extends Entity implements MaterialItemInterface {
       this.id = descriptor.id;
       this.name = descriptor.name;
       this.shaderId = descriptor.shaderId;
-      this.properties = descriptor.properties;
+      this.properties = Array.isArray(descriptor.properties) ? descriptor.properties : [];
     }
 
     this.onChange = onChange;
@@ -66,13 +80,15 @@ class MaterialItem extends Entity implements MaterialItemInterface {
 
     runInAction(() => {
       this.shaderId = id;
+      this.shaderDescriptor = shaderRecord?.descriptor;
       this.properties = (shaderRecord?.descriptor.properties ?? []).map((p) => ({
-        name: p.name,
+        propertyId: fieldId(p), name: p.name,
         value: new Value(p.dataType, p.value),
         builtin: false,
       }));
     });
 
+    this.materialManager.refreshMaterial(this.id);
     await this.materialManager.saveItem(this);
   }
 }

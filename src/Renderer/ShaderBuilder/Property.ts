@@ -10,7 +10,7 @@ class Property implements PropertyInterface {
 
   builtin: boolean;
 
-  constructor(name: string, dataType: DataType, value: ValueType, builtin?: boolean) {
+  constructor(name: string, dataType: DataType, value: ValueType, builtin?: boolean, public propertyId?: string) {
     this.name = name;
     this.value = new Value(dataType, value);
     this.builtin = builtin ?? false;

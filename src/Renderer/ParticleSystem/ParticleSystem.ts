@@ -469,6 +469,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         particle.renderNode.addComponent(particle.drawable);
       }
 
+      particle.drawable.emitter = this;
+      particle.drawable.materialPose = this.preview;
       vec3.copy(particle.position, particle.renderNode.translate);
 
       let lifetimeColor = [1, 1, 1, 1];

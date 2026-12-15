@@ -133,6 +133,7 @@ export interface ValueInterface {
 }
 
 export interface PropertyInterface {
+  propertyId?: string;
   name: string;
 
   value: ValueInterface;

@@ -4,7 +4,9 @@ import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
 import { descendants, readProperties, type Authored } from './Bindings';
-import { addressKey, axes, constrain, registry, sample, type Clip, type PropertyTrack, type Property } from './Clip';
+import {
+  addressKey, axes, constrain, propertySpec, sample, type Clip, type PropertyTrack, type Property,
+} from './Clip';
 import { activeClips, compileSequence, crossings, dispatchCrossing, type Sequence } from './Sequence';
 import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Machine';
 import { seededRandom, Simulation } from './Simulation';
@@ -154,7 +156,9 @@ export default class Playback {
         for (const track of clip.tracks) {
           const target = nodes.get(addressKey(track.target));
           if (!target) { missing++; continue; }
-          const dest = targets.get(target) ?? { authored: readProperties(target.sceneObject.components), bindings: [] };
+          const dest = targets.get(target) ?? {
+            authored: readProperties(target.sceneObject.components, target.animatedMaterials), bindings: [],
+          };
           if (!dest.authored[track.target.property]) { missing++; continue; }
           const property = track.target.property;
           let binding = dest.bindings.find(b => b.source === source && b.property === property);
@@ -210,6 +214,10 @@ export default class Playback {
         this.duration = 0;
       });
     }
+  }
+
+  get shaderTime() {
+    return this.solo?.time ?? (this.active ? this.time : undefined);
   }
 
   get span() {
@@ -378,7 +386,7 @@ export default class Playback {
         if (!state) continue;
         const base = authored[property]!;
         axes.forEach((axis, i) => {
-          const result = mix(base[i], registry[property].discrete, state.parts, state.layers, part => {
+          const result = mix(base[i], propertySpec(property).discrete, state.parts, state.layers, part => {
             let value: number | undefined;
             for (const [clip, times] of state.samples.get(part) ?? []) {
               const curve = tracks.get(clip)?.channels[axis];

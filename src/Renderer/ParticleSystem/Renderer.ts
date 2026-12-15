@@ -1,6 +1,7 @@
 import PSModule from '../Properties/PSModule';
 import { RenderMode, type RendererDescriptor} from './Types';
 import type DrawableInterface from '../Drawables/DrawableInterface';
+import Mesh from '../Drawables/Mesh';
 import Billboard from '../Drawables/Billboard';
 import DrawableComponent from '../Drawables/DrawableComponent';
 import { removeUndefinedKeys } from '../Properties/Types';
@@ -123,7 +124,7 @@ class Renderer extends PSModule {
     if (!drawable) {
       throw new Error(`Model #${meshId} has no usable mesh.`);
     }
-    return drawable;
+    return drawable instanceof Mesh ? drawable.separateBatch() : drawable;
   }
 
   private getDrawableRequest(): DrawableRequest {

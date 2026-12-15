@@ -14,7 +14,7 @@ import NumberInput from '../Inspector/NumberInput';
 import type Project from '../Project/Types/Project';
 import {
   axes as channels, addressKey, createClip, sample, properties, rebindTrack, removeTrack, rootPosition, targetKey,
-  registry, bind, constrain, insertKey, keyTime, moveSelection, copySelection, pasteSelection, deleteSelection,
+  propertySpec, bind, constrain, insertKey, keyTime, moveSelection, copySelection, pasteSelection, deleteSelection,
   applyPreset, setTangents,
   type CopiedKey, type Key, type TangentMode, type Side, type Preset,
   type Clip, type Curve, type Property, type Target,
@@ -22,6 +22,8 @@ import {
 import { activeClips, compileSequence, crossings, dispatchCrossing } from '../Animation/Sequence';
 import { SequenceTools, label, cueStyle, replaceCue } from './SequenceEditor';
 import type { Cue } from '../Animation/Clip';
+import { fieldId } from '../Animation/Material';
+import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
 import PlayerSettings from './PlayerSettings';
@@ -29,12 +31,21 @@ import type Playback from '../Animation/Playback';
 import ClipTiming from './ClipTiming';
 import s from './AnimationDock.module.scss';
 
+function displaySpec(property: Property) {
+  const spec = propertySpec(property);
+  if (!property.startsWith('material:')) return spec;
+  const [, , shaderId, , id] = property.split(':');
+  const fields = shaderManager.shaders.get(Number(shaderId))?.descriptor.properties;
+  const label = fields?.find(field => fieldId(field) === id)?.name ?? id;
+  return { ...spec, label: 'Material · ' + label };
+}
+
 function channelNames(property: Property) {
-  return channels.slice(0, registry[property].labels.length);
+  return channels.slice(0, propertySpec(property).labels.length);
 }
 function propertyLabel(property: Property) {
-  const { label, component } = registry[property];
-  if (component === 'Transform' || registry[property].discrete) return label;
+  const { label, component } = displaySpec(property);
+  if (component === 'Transform' || displaySpec(property).discrete) return label;
   return (component === 'ParticleSystem' ? 'Particles' : component) + ' · ' + label;
 }
 const round = (value: number) => Number(value.toFixed(3));
@@ -67,7 +78,7 @@ export function useTransformPreview() {
 function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
   const tracks = controls.curves.filter((_, i) => axis === -1 || axis === i);
   const keyed = tracks.filter(curve => curve.some(key => key.time === controls.time)).length;
-  const { label, labels } = registry[controls.property];
+  const { label, labels } = displaySpec(controls.property);
   const title = 'Key preview ' + label.toLowerCase() + ' '
     + (labels[axis] ?? labels.join('')) + ' at frame ' + controls.frame;
   return <button type="button" title={title} aria-label={title} onClick={() => controls.insert(axis)}
@@ -77,7 +88,7 @@ function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
 }
 
 function Value({ axis, controls }: { axis: number, controls: Controls }) {
-  const { label, labels, discrete } = registry[controls.property];
+  const { label, labels, discrete } = displaySpec(controls.property);
   const name = 'Preview ' + label.toLowerCase() + (labels.length > 1 ? ' ' + labels[axis] : '');
   if (discrete) return <input aria-label={name} type="checkbox" disabled={controls.readOnly}
     checked={!!controls.values[axis]}
@@ -96,12 +107,12 @@ export function ComponentFields({ component }: { component: ComponentType }) {
   const preview = useContext(Preview);
   if (!preview) return null;
   return <div className={s.componentFields}>
-    {properties.map(property => {
+    {(Object.keys(preview) as Property[]).map(property => {
       const controls = preview[property];
-      const { label, labels } = registry[property];
-      if (!controls || registry[property].component !== component) return null;
+      const { label, labels } = displaySpec(property);
+      if (!controls || displaySpec(property).component !== component) return null;
       return <React.Fragment key={property}>
-        <span>{label}</span>
+        <span className={property.startsWith('material:') ? s.materialLabel : undefined}>{label}</span>
         <div>{labels.map((axis, i) => <label key={axis}>
           {labels.length > 1 && <b style={{ color: colors[i] }}>{axis}</b>}
           <Value controls={controls} axis={i} />
@@ -122,10 +133,13 @@ const SceneValues = observer(function SceneValues({ playback, node, children }: 
   const pose = !editing && node && playback?.active ? playback.pose(node) : undefined;
   const fields: Partial<Record<Property, Controls>> = {};
   if (pose && node) {
-    const values = { ...readProperties(node.sceneObject.components), ...pose.components, translate: pose.position };
+    const values: Authored = {
+      ...readProperties(node.sceneObject.components, node.animatedMaterials),
+      ...pose.components, translate: pose.position,
+    };
     if (pose.rotation) values.rotate = pose.rotation;
     if (pose.scale) values.scale = pose.scale;
-    for (const property of properties) {
+    for (const property of Object.keys(values) as Property[]) {
       const row = values[property];
       if (!row) continue;
       fields[property] = {
@@ -179,7 +193,7 @@ const AnimationDock = observer(function AnimationDock({
     const counts = new Map<string, number>();
     for (const { label } of entries) counts.set(label, (counts.get(label) ?? 0) + 1);
     return entries.flatMap(({ node, address, label }) => {
-      const authored = readProperties(node.sceneObject.components);
+      const authored = readProperties(node.sceneObject.components, node.animatedMaterials);
       const name = counts.get(label) === 1 ? label : label + ' ' + addressKey(address);
       return authored.translate ? [{ node, address, label: name, authored }] : [];
     });
@@ -213,7 +227,7 @@ const AnimationDock = observer(function AnimationDock({
   const [active, setActive] = useState<Target>(rootPosition);
   const index = React.useMemo(() => new Map(clip.tracks.map(t => [targetKey(t.target), t])), [clip]);
   const activeTrack = index.get(targetKey(active));
-  const definition = registry[active.property];
+  const definition = displaySpec(active.property);
   const tracks = React.useMemo(() => channelNames(active.property).map(axis => activeTrack?.channels[axis] ?? []),
     [activeTrack, active.property]);
   const all = React.useMemo(() => [...new Set(tracks.flat().map(k => k.time))].sort((a, b) => a - b), [tracks]);
@@ -428,15 +442,15 @@ const AnimationDock = observer(function AnimationDock({
       sampled.set(id, row);
     }
   }
-  const poses = new Map<string, Position>();
+  const poses = new Map<string, number[]>();
   function pose(target: Target) {
     const id = targetKey(target);
     const cached = poses.get(id);
     if (cached) return cached;
     const authored = byAddress.get(addressKey(target))?.authored[target.property];
-    const values = channels.map((axis, i) => constrain(target.property, draft[id]?.[i]
+    const values = channelNames(target.property).map((axis, i) => constrain(target.property, draft[id]?.[i]
       ?? (conflicts.has(id + axis) ? undefined : sampled.get(id)?.[i])
-      ?? authored?.[i] ?? registry[target.property].base)) as Position;
+      ?? authored?.[i] ?? propertySpec(target.property).base));
     poses.set(id, values);
     return values;
   }
@@ -480,8 +494,7 @@ const AnimationDock = observer(function AnimationDock({
 
   const controls = controlsFor(active);
   const inspected = bound && bindings.find(b => b.node === selected);
-  const inspectorPreview = inspected ? Object.fromEntries(properties
-    .filter(property => inspected.authored[property])
+  const inspectorPreview = inspected ? Object.fromEntries((Object.keys(inspected.authored) as Property[])
     .map(property => [property, controlsFor(bind(inspected.address, property))])) : null;
 
   // Commit changed axes together on release. A canceled drag restores any
@@ -529,7 +542,7 @@ const AnimationDock = observer(function AnimationDock({
   const overlays = bound ? bindings.map(({ address, node, authored }) => {
     const target = { ...rootPosition, ...address };
     const components: Authored = {};
-    for (const property of properties) {
+    for (const property of Object.keys(authored) as Property[]) {
       if (!authored[property] || property === 'translate' || property === 'rotate' || property === 'scale') continue;
       const dest = bind(address, property);
       const id = targetKey(dest);
@@ -537,9 +550,9 @@ const AnimationDock = observer(function AnimationDock({
     }
     return { node, preview: {
       components: Object.keys(components).length ? components : undefined,
-      position: pose(target),
-      rotation: pose({ ...target, property: 'rotate' }),
-      scale: pose({ ...target, property: 'scale' }),
+      position: pose(target) as Position,
+      rotation: pose({ ...target, property: 'rotate' }) as Position,
+      scale: pose({ ...target, property: 'scale' }) as Position,
       beginDrag: () => beginDrag(target),
     } };
   }) : [];
@@ -738,7 +751,7 @@ const AnimationDock = observer(function AnimationDock({
       address: { instancePath: [], nodeId: null }, label: 'Player', authored: undefined,
     }];
     return options.map(({ address, label, authored }) => ({
-      label, address, targets: properties.filter(property => !authored || authored[property])
+      label, address, targets: (authored ? Object.keys(authored) as Property[] : properties)
         .map(property => bind(address, property)).filter(target => !index.has(targetKey(target))),
     }));
   }, [bindings, index]);

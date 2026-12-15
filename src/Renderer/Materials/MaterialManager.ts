@@ -1,3 +1,4 @@
+import { materialValues, type Slot } from '../../Animation/Material';
 import { observable, runInAction } from 'mobx';
 import Http from '../../Http/src';
 import SaveQueue from '../../State/SaveQueue';
@@ -24,7 +25,43 @@ type FailedMaterial = {
 class MaterialManager implements MaterialManagerInterface {
   pendingMaterialItems: Map<number, Promise<MaterialItem | undefined>> = new Map();
 
-  materialItems: Map<number, MaterialItem> = new Map()
+  materialItems = observable.map<number, MaterialItem>(undefined, { deep: false });
+  private readonly variants = new Map<number, Map<string, {
+    drawableType: DrawableType, props: PropertyInterface[],
+  }>>();
+  private readonly requestedFields = new Set<number>();
+
+  animatedValues(slot: Slot, id?: number) {
+    if (!id) return;
+    const item = this.materialItems.get(id);
+    if (!item || (!item.shaderDescriptor && item.shaderId > 0)) {
+      // This read can run for every rendered frame while the asset is missing.
+      if (!this.requestedFields.has(id)) {
+        this.requestedFields.add(id);
+        void this.getItem(id).catch(error => console.error('Could not load animated material.', error));
+      }
+      return;
+    }
+    this.requestedFields.delete(id);
+    if (item.shaderDescriptor) return materialValues(slot, item.shaderId, item.shaderDescriptor, item.properties);
+  }
+
+  refreshMaterial(id: number) {
+    for (const { drawableType, props } of this.variants.get(id)?.values() ?? []) {
+      void this.get(id, drawableType, props, true).catch(error => console.error('Could not refresh material.', error));
+    }
+  }
+
+  refreshShader(shaderId: number) {
+    const shader = shaderManager.shaders.get(shaderId)?.descriptor;
+    if (!shader) return;
+    for (const item of this.materialItems.values()) {
+      if (item.shaderId !== shaderId) continue;
+      item.syncShader(shader);
+      this.refreshMaterial(item.id);
+    }
+    this.retryFailedShader(shaderId);
+  }
 
   materials: Map<string | number, Map<string, Material>> = new Map()
   private readonly failedMaterials = observable.map<string, FailedMaterial>(undefined, { deep: false });
@@ -60,7 +97,7 @@ class MaterialManager implements MaterialManagerInterface {
 
             const newMaterialItem = new MaterialItem(this, materialItemDescriptor);
 
-            this.materialItems.set(id, newMaterialItem)
+            runInAction(() => this.materialItems.set(id, newMaterialItem));
 
             return newMaterialItem
           }
@@ -69,16 +106,18 @@ class MaterialManager implements MaterialManagerInterface {
         this.pendingMaterialItems.set(id, pendingRequest)
       }
 
-      materialItem = await pendingRequest
-
-      this.pendingMaterialItems.delete(id)
+      try {
+        materialItem = await pendingRequest;
+      } finally {
+        this.pendingMaterialItems.delete(id);
+      }
     }
 
     if (materialItem) {
-      if (withShaderDescriptor) {
-        const shaderRecord = await shaderManager.getShader(materialItem.shaderId);
-
-        materialItem.shaderDescriptor = shaderRecord?.descriptor;
+      if (withShaderDescriptor && materialItem.shaderId > 0) {
+        const shaderId = materialItem.shaderId;
+        const shaderRecord = await shaderManager.getShader(shaderId);
+        if (shaderRecord && materialItem.shaderId === shaderId) materialItem.syncShader(shaderRecord.descriptor);
       }
 
       return materialItem;
@@ -89,9 +128,15 @@ class MaterialManager implements MaterialManagerInterface {
     id: MaterialDescriptor | number | undefined,
     drawableType: DrawableType,
     vertexProperties: PropertyInterface[],
+    refresh = false,
   ): Promise<Material> {
     const key = JSON.stringify(id);
     const subKey = JSON.stringify({ drawableType, vertexProperties });
+    if (typeof id === 'number') {
+      const variants = this.variants.get(id) ?? new Map();
+      variants.set(subKey, { drawableType, props: vertexProperties });
+      this.variants.set(id, variants);
+    }
     let variants = this.materials.get(key);
     if (!variants) {
       variants = new Map();
@@ -101,6 +146,10 @@ class MaterialManager implements MaterialManagerInterface {
     const requestKey = JSON.stringify([key, subKey]);
     const pending = this.pendingMaterials.get(requestKey);
     if (pending) {
+      if (refresh) {
+        await pending;
+        return this.get(id, drawableType, vertexProperties, true);
+      }
       return pending;
     }
 
@@ -110,7 +159,7 @@ class MaterialManager implements MaterialManagerInterface {
     const shaderId = typeof id === 'number' ? item?.shaderId : id?.shaderId;
     const cachedShader = shaderId === undefined ? undefined : shaderManager.shaders.get(shaderId)?.descriptor;
     const shader = typeof id === 'number' ? cachedShader : id?.shaderDescriptor ?? cachedShader;
-    if (existing && (!failure || (failure.shaderId === shaderId && failure.shader === shader))) {
+    if (!refresh && existing && (!failure || (failure.shaderId === shaderId && failure.shader === shader))) {
       if (!failure && existing.hasMissingTextures) {
         const descriptor = typeof id === 'number' ? item : id;
         await existing.updateTextures(descriptor?.properties);
@@ -125,6 +174,7 @@ class MaterialManager implements MaterialManagerInterface {
       const shader = shaderId !== undefined && shaderId >= 0 && (item || !descriptor?.shaderDescriptor)
         ? (await shaderManager.getShader(shaderId))?.descriptor
         : descriptor?.shaderDescriptor;
+      if (item && shader && item.shaderId === shaderId) item.syncShader(shader);
       const resolved = item ? { shaderId, shaderDescriptor: shader, properties: item.properties } : descriptor;
 
       let material: Material;

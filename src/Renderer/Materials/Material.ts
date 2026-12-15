@@ -1,3 +1,5 @@
+import { overrides, type Slot } from '../../Animation/Material';
+import type { Authored } from '../../Animation/Bindings';
 import { gpu } from '../Gpu';
 import { pipelineManager } from '../Pipelines/PipelineManager';
 import type { MaterialInterface, PipelineInterface, StageBindings } from '../Types';
@@ -30,6 +32,34 @@ class Material implements MaterialInterface {
   hasMissingTextures: boolean;
 
   private textureIds: number[];
+  private textures: (GPUTexture | undefined)[];
+  private shaderId?: number;
+  private shader?: ShaderDescriptor;
+  private defaults: Record<string, unknown> = {};
+  private instances = new WeakMap<object, { material: Material, pose?: Authored }>();
+
+  // A pipeline's structured view is shared scratch space. Always write the full
+  // material before the sampled fields, then upload into this owner's buffer.
+  instance(owner: object, slot: Slot, pose?: Authored): Material {
+    const bindings = this.fragBindings;
+    const view = bindings?.stageBindings.structuredView;
+    if (!pose || !this.shaderId || !this.shader || !bindings || !view) return this;
+    let cached = this.instances.get(owner);
+    if (cached?.pose === pose) return cached.material;
+    const values = overrides(slot, this.shaderId, this.shader, pose);
+    if (!values) return this;
+    if (!cached) {
+      const [uniformsBuffer, bindGroup] = this.createBindGroup(bindings.stageBindings, this.textures);
+      const material = Object.create(this) as Material;
+      material.fragBindings = { stageBindings: bindings.stageBindings, uniformsBuffer, bindGroup };
+      cached = { material };
+      this.instances.set(owner, cached);
+    }
+    view.set({ ...this.defaults, ...values });
+    gpu.device.queue.writeBuffer(cached.material.fragBindings!.uniformsBuffer!, 0, view.arrayBuffer);
+    cached.pose = pose;
+    return cached.material;
+  }
 
   private textureUpdate = 0;
 
@@ -42,6 +72,8 @@ class Material implements MaterialInterface {
     vertProperties?: PropertyInterface[],
   ) {
     this.pipeline = pipeline;
+    this.shader = shaderDescriptor ?? undefined;
+    this.textures = textures;
     this.textureIds = textureIds;
     this.hasMissingTextures = textures.includes(undefined);
 
@@ -88,6 +120,11 @@ class Material implements MaterialInterface {
   replaceFallback(material: Material): void {
     this.textureUpdate++;
     this.pipeline = material.pipeline;
+    this.shader = material.shader;
+    this.shaderId = material.shaderId;
+    this.textures = material.textures;
+    this.defaults = material.defaults;
+    this.instances = new WeakMap();
     this.color.set(material.color);
     this.decal = material.decal;
     this.vertBindings = material.vertBindings;
@@ -137,7 +174,7 @@ class Material implements MaterialInterface {
     const textureIds = Material.getTextureIds(pipeline.fragmentStageBindings, materialDescriptor?.properties);
     const textures = await Material.loadTextures(textureIds);
 
-    return new Material(
+    const material = new Material(
       shaderDescriptor ?? null,
       pipeline,
       textureIds,
@@ -145,6 +182,8 @@ class Material implements MaterialInterface {
       materialDescriptor?.properties,
       vertexProperties,
     );
+    material.shaderId = materialDescriptor?.shaderId;
+    return material;
   }
 
   private static getTextureIds(bindings?: StageBindings | null, properties?: PropertyInterface[]): number[] {
@@ -186,6 +225,8 @@ class Material implements MaterialInterface {
 
     const [, bindGroup] = this.createBindGroup(bindings.stageBindings, textures, bindings.uniformsBuffer);
     bindings.bindGroup = bindGroup;
+    this.textures = textures;
+    this.instances = new WeakMap();
     this.textureIds = ids;
     this.hasMissingTextures = textures.includes(undefined);
   }
@@ -276,7 +317,10 @@ class Material implements MaterialInterface {
         }
       }
 
-      bindings.stageBindings.structuredView.set(values);
+      if (stage === GPUShaderStage.FRAGMENT) {
+        Object.assign(this.defaults, values);
+        bindings.stageBindings.structuredView.set(this.defaults);
+      } else bindings.stageBindings.structuredView.set(values);
       gpu.device.queue.writeBuffer(bindings.uniformsBuffer, 0, bindings.stageBindings.structuredView.arrayBuffer);
     }
   }
@@ -297,7 +341,10 @@ class Material implements MaterialInterface {
 
       values[name] = value
 
-      bindings.stageBindings.structuredView.set(values);
+      if (stage === GPUShaderStage.FRAGMENT) {
+        Object.assign(this.defaults, values);
+        bindings.stageBindings.structuredView.set(this.defaults);
+      } else bindings.stageBindings.structuredView.set(values);
       gpu.device.queue.writeBuffer(bindings.uniformsBuffer, 0, bindings.stageBindings.structuredView.arrayBuffer);
     }
   }

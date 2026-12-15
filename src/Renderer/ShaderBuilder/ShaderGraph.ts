@@ -1,3 +1,4 @@
+import { fieldId } from '../../Animation/Material';
 import { DrawableType } from '../Drawables/DrawableInterface';
 import { gpu } from '../Gpu';
 import { bloom } from '../RenderSettings';
@@ -32,7 +33,7 @@ class ShaderGraph {
   constructor(shaderDescriptor?: ShaderDescriptor, editMode = false) {
     if (shaderDescriptor?.properties) {
       this.properties = shaderDescriptor.properties.map((p) => (
-        new Property(p.name, p.dataType, p.value)
+        new Property(p.name, p.dataType, p.value, false, fieldId(p))
       ))
     }
 
@@ -80,6 +81,7 @@ class ShaderGraph {
   createShaderDescriptor(includeConnectedDefaults = false): ShaderDescriptor {
     const shaderDescriptor: ShaderDescriptor = {
       properties: this.properties.map((p) => ({
+        propertyId: fieldId(p),
         name: p.name,
         dataType: p.value.dataType,
         value: p.value.value,

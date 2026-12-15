@@ -1,6 +1,6 @@
 # Animation system design
 
-**Status** — Milestones 1–6 and 8–10 are implemented across the editor and game-server repositories. Milestone 7, material and shader animation, is deferred. For a new development database run `node ace migration:run` in game-server before starting the editor.
+**Status** — All ten milestones are implemented across the editor and game-server repositories. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
@@ -66,6 +66,18 @@ Speed, lifetime and gravity are available when configured as constants. Random r
 For a quick check, add a spotlight and an Animation Player. On frame 0, add **Light · Intensity** and set it to 0. Enable Auto-key, move to frame 30 and enter 2. With linear interpolation, frame 15 uses the light's original brightness. Stop and confirm the saved color is unchanged.
 
 The [property registry](../src/Animation/Clip.ts) defines component identity, channel labels, limits and interpolation constraints. [Bindings](../src/Animation/Bindings.ts) read supported values from each expanded instance. Scalars use the x slot, RGB uses x/y/z, and activation uses 0 or 1. A removed or incompatible component leaves a missing track that can be rebound. Extend the game server's animation validation alongside any new registry entry.
+
+### Milestone 7 · Material and shader animation
+
+1. Create a shader with a **Color** property named `Tint`. Connect the property to the Display color input and save. Create a material using that shader and give it a red tint with alpha 1.
+2. Assign the same asset to two cubes using **Cube → Material**. You can also use the Material selector in a particle system's Renderer.
+3. Add an Animation Player to one cube. Click **Edit clip**, create a new clip and choose **Add Property → Cube · Material · Tint** at frame 0. This keys the current RGBA values.
+4. Turn on **Auto-key**. At frame 30, set R to 0 and B to 1 in the Inspector. Scrub to frame 15. With linear interpolation, the animated cube should have red and blue values of 0.5. The second cube stays red. Stop to restore both authored colors.
+5. Rename the existing shader property to `SurfaceTint`, save the shader and reopen the clip. The existing track should show the new name and keep its keys. Deleting and recreating a property creates a new identity.
+
+Exposed floats, two-, three- and four-component vectors and RGBA colors support individual channels, curve editing, nested clips and state machine mixing. Textures and samplers have no numeric tracks. A property must contribute to the shader output to affect the image. Alpha also depends on shader transparency settings.
+
+The [material binding](../src/Animation/Material.ts) combines the renderer slot, shader ID, data type and stable property ID with the existing node address. Legacy fields use a deterministic ID based on their original name until saved. New fields receive UUIDs. A different shader or incompatible field leaves a missing track. Each animated cube or particle emitter uses separate uniforms and shares the shader pipeline and textures. All particles from one emitter use its current values. Preview and playback leave the saved material unchanged.
 
 ### Milestone 8 · Runtime playback and synchronization
 
@@ -168,9 +180,9 @@ type PropertyTrack = {
     instancePath: number[]
     nodeId: number | null
     component: 'Transform' | 'Light' | 'Cube' | 'ParticleSystem'
-    property: keyof typeof registry
+    property: keyof typeof registry | MaterialKey
   }
-  channels: Partial<Record<'x' | 'y' | 'z', Key[]>>
+  channels: Partial<Record<'x' | 'y' | 'z' | 'w', Key[]>>
 }
 
 type Key = {
@@ -212,7 +224,7 @@ Keep the sampler independent of React, MobX, HTTP and WebGPU. Given a clip and l
 
 [Particle simulation](../src/Animation/Simulation.ts) runs at 60 fixed ticks per second during playback and preview. Emitters use independent seeded random streams. Forward seeks advance through the intervening poses. Backward seeks restart from zero. Long seeks process up to 120 ticks per render frame and show **Simulating…** while catching up. The renderer updates camera-facing particle geometry separately, without consuming simulation randomness. Stopping returns emitters to ordinary live simulation.
 
-Shader time remains on wall time. Material and shader animation are deferred to Milestone 7.
+The shader Time node uses the scene clock during scene playback and the clip playhead in isolated preview. Pause freezes it, and seeking sets it to the selected time. This uniform is shared across the viewport, so individual player speed affects keyed properties while Time follows the scene. Stopping both transports restores wall time.
 
 ## Storage and API
 
@@ -251,9 +263,9 @@ Serialize saves per clip. Coalesce pending snapshots, acknowledge only the submi
 
 Instrument the network after initial loads. Play, pause, scrub and stop must issue zero mutation requests. A committed key edit updates only the clip. Compare serialized scene descriptors, override indicators and scene undo labels before and after preview. Test camera navigation while paused, switching scenes during a clip fetch, and deleting the final key from a sampled channel.
 
-## Subsequent work
+## Remaining editor improvements
 
-- **Milestone 7 · Material and shader animation (deferred)** — Synchronize shader time and add per-instance material properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
+- Select, hide or isolate individual curves and improve key selection where curves overlap.
 
 ## Design references
 

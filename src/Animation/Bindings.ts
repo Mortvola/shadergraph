@@ -24,11 +24,11 @@ export type Authored = Partial<Record<Property, readonly number[]>>;
 
 // Read only supported fields. In particular, sampling a random particle range
 // here would consume randomness and replace the emitter's own distribution.
-export function readProperties(components: SceneObjectComponents): Authored {
+export function readProperties(components: SceneObjectComponents, materials?: Authored): Authored {
   const transform = components.Transform as TransformPropsInterface | undefined;
   const light = components.Light as LightPropsInterface | undefined;
   const particles = components.ParticleSystem as ParticleSystemPropsInterface | undefined;
-  const values: Authored = {};
+  const values: Authored = { ...materials };
   if (transform) {
     values.translate = Array.from(transform.translate.get());
     values.rotate = Array.from(transform.rotate.get());

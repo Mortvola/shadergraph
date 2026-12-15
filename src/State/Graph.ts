@@ -146,6 +146,7 @@ class Graph implements GraphInterface {
 
   addProperty(property: PropertyInterface): void {
     runInAction(() => {
+      property.propertyId ??= crypto.randomUUID();
       this.graph.properties.push(property);
       this.changed = true;
     })
