@@ -32,6 +32,14 @@ The first milestone covers local translation on the player's own node, explicit 
 4. Move to frame 60, drag the cube to X = 10 using the viewport or Inspector, then key X. With X starting at zero, frame 30 now shows X = 5. Y and Z hold their first values.
 5. Play, pause, step, scrub, and stop. Stop exits Preview and clears the temporary pose. Reopen the clip to continue editing.
 
+### Live recording
+
+1. Open a clip and position the playhead where you want to start. For a first test, set the duration to ten seconds. Choose **Record at** in the footer to use the clip frame rate or an independent sample rate. Leave **Reduce keys** checked to remove redundant samples.
+2. Press **Record** in the Dope Sheet or Curves toolbar. The red indicator shows when recording is active. Drag an object in the viewport to record local position. Edit rotation, scale, component values or exposed material parameters in the Inspector. Auto-key can stay off.
+3. Each edited channel holds its latest input until you change it again. Edits snap to the nearest recording frame relative to the start of the take. If several edits land on one frame, the last value wins. A sample just before the first change preserves the incoming pose. Recording replaces keys on that channel from its first recorded sample through the end of the take. Other channels continue playing.
+4. Press **Finish recording** to write the keys and pause, or **Discard take** to return to the starting time without writing keys. Recording ends automatically at the clip end, including on looping clips. Closing the panel or switching clips finishes the take.
+5. Scrub the Dope Sheet to review the result. One animation undo restores the entire clip. Saved clips autosave once per completed take. Use **Save as copy** to keep a recording made on a temporary sample.
+
 ### Milestone 4 · Transform tracks
 
 - **Add Property** lists the player and its descendants. Choose Position, Rotation or Scale to key the current local XYZ values. All resolved tracks play together.

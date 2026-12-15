@@ -265,3 +265,10 @@
   &[data-kind=node] { background: #b6c6d74d; }
   &[data-current=true] { background: #8fc2f333; }
 }
+
+.panel {
+  .record { color: #ae2032; font-weight: 600; }
+  .record[aria-pressed=true], .record[aria-pressed=true]:hover { background: #b12133; color: white; border-color: #921628; }
+  .tools .live { color: #b12133; }
+  footer input[type=checkbox] { width: auto; vertical-align: middle; }
+}

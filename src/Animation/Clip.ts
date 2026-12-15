@@ -381,3 +381,74 @@ export function setClipTiming(clip: Clip, duration: number, frameRate: number) {
   }
   return { ...clip, duration, frameRate };
 }
+
+export type RecordedEdit = { target: Target, axis: Axis, time: number, before: number, value: number };
+export type Take = { start: number, time: number, fps: number, reduce: boolean, edits: RecordedEdit[] };
+
+// Buffer input events while playing. Build the curves once, so playback and
+// particle simulation never restart in response to the recorder's own writes.
+export function recordTake(clip: Clip, take: Take) {
+  const { fps, start, reduce } = take;
+  if (!Number.isSafeInteger(fps) || fps < 1) throw new RangeError('Invalid recording rate');
+  const end = keyTime(clip, take.time);
+  const groups = new Map<string, RecordedEdit[]>();
+  for (const edit of take.edits) {
+    const id = targetKey(edit.target) + '/' + edit.axis;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(edit);
+  }
+  let result = clip;
+  for (const edits of groups.values()) {
+    const { target, axis, before } = edits[0];
+    const discrete = propertySpec(target.property).discrete;
+    const frameOf = (time: number) => Math.max(0, Math.round((time - start) * fps));
+    const seconds = (frame: number) => Math.min(end, keyTime(clip, start + frame / fps));
+    const changes = new Map(edits.map(e => [frameOf(e.time), constrain(target.property, e.value)]));
+    const first = frameOf(edits[0].time);
+    const last = Math.ceil((end - start) * fps);
+    result = edit(result, target, [axis], curve => {
+      const from = seconds(first);
+      const keys = curve.filter(k => k.time < from);
+      // Preserve the incoming pose until the sample before the first edit.
+      const anchor = seconds(first - 1);
+      if (anchor < from && (!keys.length || keys[keys.length - 1].time < anchor)) {
+        keys.push({ id: crypto.randomUUID(), time: anchor, value: sample(curve, anchor) ?? before,
+          interpolation: discrete ? 'step' : 'linear' });
+      }
+      const samples: Key[] = [];
+      let value = before;
+      // In a held interval only its endpoints can survive reduction.
+      function* frames() {
+        if (!reduce) {
+          for (let frame = first; frame <= last; frame++) yield frame;
+          return;
+        }
+        let previous = first;
+        for (const frame of changes.keys()) {
+          if (frame > previous + 1) yield frame - 1;
+          yield frame;
+          previous = frame;
+        }
+        if (last > previous) yield last;
+      }
+      for (const frame of frames()) {
+        value = changes.get(frame) ?? value;
+        const time = seconds(frame);
+        const b = samples[samples.length - 1];
+        const a = samples[samples.length - 2];
+        if (b?.time === time) {
+          b.value = value;
+          continue;
+        }
+        if (reduce && a && b) {
+          const redundant = discrete ? a.value === b.value
+            : (b.value - a.value) * (time - a.time) === (value - a.value) * (b.time - a.time);
+          if (redundant) samples.pop();
+        }
+        samples.push({ id: crypto.randomUUID(), time, value, interpolation: discrete ? 'step' : 'linear' });
+      }
+      return keys.concat(samples, curve.filter(k => k.time > end));
+    });
+  }
+  return result;
+}

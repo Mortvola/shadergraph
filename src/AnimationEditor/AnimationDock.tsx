@@ -15,7 +15,7 @@ import type Project from '../Project/Types/Project';
 import {
   axes as channels, addressKey, createClip, sample, properties, rebindTrack, removeTrack, rootPosition, targetKey,
   propertySpec, bind, constrain, insertKey, keyTime, moveSelection, copyTracks, pasteTracks, deleteSelection,
-  applyPreset, setTangents, editSelection, selectedTracks,
+  applyPreset, setTangents, editSelection, selectedTracks, recordTake, type Take,
   type CopiedTrack, type Key, type TangentMode, type Side, type Preset,
   type Clip, type Curve, type Property, type Target,
 } from '../Animation/Clip';
@@ -259,7 +259,11 @@ const AnimationDock = observer(function AnimationDock({
   const at = keyTime(clip, time);
   const frame = playing ? Math.floor(time * fps) : round(time * fps);
   const [height, setHeight] = useState(285);
-  const [record, setRecord] = useState(false);
+  const [autoKey, setAutoKey] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [rate, setRate] = useState(0);
+  const [reduce, setReduce] = useState(true);
+  const take = useRef<Omit<Take, 'time'> & { document: typeof doc, started: number }>();
   const [snap, setSnap] = useState(true);
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const sheet = !curves && !sequencing;
@@ -309,8 +313,28 @@ const AnimationDock = observer(function AnimationDock({
   const scale = (Math.max(140, width) * zoom - 36) / duration;
   const x = (seconds: number) => 18 + seconds * scale;
   const quantize = (seconds: number) => keyTime(clip, snap ? Math.round(seconds * fps) / fps : seconds);
-  const pause = () => setClock(current => current.playing && snap
-    ? transport.seek(clip, quantize(current.time)) : transport.pause(current));
+  function recordingTime(session: NonNullable<typeof take.current>) {
+    return Math.min(session.document.clip.duration, session.start + (performance.now() - session.started) / 1000);
+  }
+
+  function finishTake(cancel = false) {
+    const current = take.current;
+    if (!current) return;
+    take.current = undefined;
+    const stopTime = cancel ? current.start : recordingTime(current);
+    if (!cancel) {
+      current.document.change(recordTake(current.document.clip, { ...current, time: stopTime }));
+    }
+    setRecording(false);
+    setDraft({});
+    setClock(transport.seek(current.document.clip, stopTime));
+  }
+
+  function pause() {
+    if (take.current) return finishTake();
+    setClock(current => current.playing && snap
+      ? transport.seek(clip, quantize(current.time)) : transport.pause(current));
+  }
 
   // Selection changes release the previous player before the next paint.
   React.useLayoutEffect(() => {
@@ -332,12 +356,12 @@ const AnimationDock = observer(function AnimationDock({
     stop();
     setActive(doc.clip.tracks[0]?.target ?? rootPosition);
     setCollapsed(new Set(doc.clip.tracks.length > 1 ? doc.clip.tracks.map(t => targetKey(t.target)) : []));
-    return () => { doc.finish(); };
+    return () => { finishTake(); doc.finish(); };
   }, [doc]);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (library.dirty) {
+      if (library.dirty || take.current?.edits.length) {
         event.preventDefault();
         event.returnValue = true;
       }
@@ -391,24 +415,28 @@ const AnimationDock = observer(function AnimationDock({
   React.useLayoutEffect(() => { previewTree.current = tree; }, [tree]);
   useEffect(() => {
     if (!playing || !open) return;
-    const start = performance.now();
+    const session = take.current;
+    const source = session ? { ...clip, loop: false } : clip;
+    const start = session?.started ?? performance.now();
     let previous = origin.current.time === 0 ? -1 : origin.current.time;
     let request: number;
     function tick(now: number) {
       const elapsed = Math.max(0, (now - start) / 1000);
-      const next = transport.advance(clip, origin.current, elapsed);
+      if (session !== take.current) return;
+      const next = transport.advance(source, origin.current, elapsed);
       const until = origin.current.time + elapsed;
-      for (const hit of crossings(previewTree.current.root, previous, until)) {
+      for (const hit of crossings(previewTree.current.root, previous, until, session ? duration : Infinity)) {
         setLastEvent(hit.cue.name);
         dispatchCrossing(hit, player, true);
       }
       previous = until;
       setClock(next);
       if (next.playing) request = requestAnimationFrame(tick);
+      else if (session) finishTake();
     }
     request = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(request);
-  }, [playing, open, clip]);
+  }, [playing, open, clip, recording]);
 
   function preview() {
     if (player && !bound) {
@@ -417,7 +445,23 @@ const AnimationDock = observer(function AnimationDock({
     }
   }
 
+  function startTake() {
+    if (drag.current || take.current) return;
+    doc.finish();
+    preview();
+    origin.current = transport.play(clip, clock);
+    const start = origin.current.time;
+    take.current = {
+      document: doc, started: performance.now(), start, fps: rate || fps, reduce, edits: [],
+    };
+    setRecording(true);
+    setDraft({});
+    select(new Set());
+    setClock(origin.current);
+  }
+
   function stop() {
+    finishTake();
     createRequest.current++;
     setCreating(false);
     doc.finish();
@@ -427,7 +471,7 @@ const AnimationDock = observer(function AnimationDock({
     setClock(transport.stopped);
     setDraft({});
     select(new Set());
-    setRecord(false);
+    setAutoKey(false);
   }
 
   function choose(next: number) {
@@ -437,6 +481,7 @@ const AnimationDock = observer(function AnimationDock({
   }
 
   function seek(seconds: number) {
+    finishTake();
     preview();
     setDraft({});
     select(new Set());
@@ -528,12 +573,30 @@ const AnimationDock = observer(function AnimationDock({
     return values;
   }
 
+  function capture(target: Target, axis: number, before: number, value: number) {
+    const session = take.current;
+    if (!session || !Number.isFinite(value)) return;
+    session.edits.push({ target, axis: channels[axis], before, value, time: recordingTime(session) });
+    const id = targetKey(target);
+    setDraft(previous => {
+      const row = [...(previous[id] ?? [])];
+      row[axis] = value;
+      return { ...previous, [id]: row };
+    });
+  }
+
   function controlsFor(target: Target): Controls {
     const id = targetKey(target);
     const { property } = target;
     const values = pose(target);
     const curves = channelNames(property).map(axis => index.get(id)?.channels[axis] ?? []);
     function insert(axis: number, value?: number) {
+      if (take.current) {
+        channelNames(property).forEach((channel, i) => {
+          if (axis < 0 || axis === i) capture(target, i, values[i], value ?? values[i]);
+        });
+        return;
+      }
       preview();
       const seconds = playing ? quantize(time) : at;
       setClock(transport.seek(clip, seconds));
@@ -549,11 +612,12 @@ const AnimationDock = observer(function AnimationDock({
     }
     return {
       property, values: property === 'rotate' ? values.map(radToDeg) : values, curves, time: at, frame, insert,
-      beginEdit() { pause(); doc.begin(); },
-      endEdit() { doc.finish(); },
+      beginEdit() { if (!take.current) { pause(); doc.begin(); } },
+      endEdit() { if (!take.current) doc.finish(); },
       edit(axis, displayed) {
         const value = property === 'rotate' ? degToRad(displayed) : constrain(property, displayed);
-        if (record || curves[axis].some(key => key.time === at)) insert(axis, value);
+        if (take.current) return capture(target, axis, values[axis], value);
+        if (autoKey || curves[axis].some(key => key.time === at)) insert(axis, value);
         else {
           preview();
           pause();
@@ -575,8 +639,27 @@ const AnimationDock = observer(function AnimationDock({
   // values that were already staged before the pointer went down.
   const previewSession = useRef(0);
   function beginDrag(target: Target): ReturnType<PositionPreview['beginDrag']> {
-    pause();
     const values = pose(target);
+    const live = take.current;
+    if (live) {
+      const checkpoint = live.edits.length;
+      let previous = values;
+      return {
+        move(position) {
+          if (take.current !== live) return;
+          position.forEach((value, i) => {
+            if (value !== previous[i]) capture(target, i, previous[i], value);
+          });
+          previous = [...position];
+        },
+        finish(cancelled) {
+          if (take.current !== live || !cancelled) return;
+          live.edits.length = checkpoint;
+          setDraft(draft);
+        },
+      };
+    }
+    pause();
     const id = targetKey(target);
     const session = previewSession.current;
     let last: Position | undefined;
@@ -590,7 +673,7 @@ const AnimationDock = observer(function AnimationDock({
         if (session !== previewSession.current || !last) return;
         if (cancelled) return setDraft(draft);
         focusTrack(target);
-        if (record) {
+        if (autoKey) {
           let next = clip;
           const seconds = playing ? quantize(time) : at;
           last.forEach((v, i) => {
@@ -688,7 +771,7 @@ const AnimationDock = observer(function AnimationDock({
   }
 
   function startPointer(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.button > 1 || drag.current) return;
+    if (take.current || e.button > 1 || drag.current) return;
     e.preventDefault();
     e.currentTarget.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -921,6 +1004,11 @@ const AnimationDock = observer(function AnimationDock({
       <div className={s.viewport}>{viewport}</div>
       {open && <section className={s.panel} aria-label="Animation editor" style={{ height }}
         onKeyDown={event => {
+          if (recording) {
+            if (event.key === 'Escape') finishTake(true);
+            if (!(event.target as HTMLElement).closest('input')) event.stopPropagation();
+            return;
+          }
           if (drag.current && event.key !== 'Escape') {
             event.preventDefault();
             event.stopPropagation();
@@ -969,15 +1057,27 @@ const AnimationDock = observer(function AnimationDock({
           <select aria-label="Animation clip" value={doc.id} onChange={selectClip}>
             {clipOptions}
           </select>
+          {!recording && <>
           {tool('New clip', <Plus />, () => void create(false), undefined, creating || !project.projectItems)}
           {tool('Save as copy', <Copy />, () => void create(true), undefined, creating || !project.projectItems)}
           {tool('Undo animation edit', <Undo2 />, () => history(false), undefined, !doc.canUndo)}
           {tool('Redo animation edit', <Redo2 />, () => history(true), undefined, !doc.canRedo)}
           {player && tool('Preview on selected object', 'Preview', bound ? stop : preview, bound)}
           {tool('Auto-key preview values', <Circle fill="#c93942" color="#c93942" />, () => {
-            if (!record) preview();
-            setRecord(!record);
-          }, record)}
+            if (!autoKey) preview();
+            setAutoKey(!autoKey);
+          }, autoKey)}</>}
+          {!sequencing && <button className={s.record} aria-pressed={recording}
+            title={recording ? 'Finish recording' : 'Record live edits from the playhead to the end'}
+            onClick={() => recording ? finishTake() : startTake()}>
+            {recording ? <Square fill="currentColor" /> : <Circle fill="currentColor" />}
+            {recording ? 'Finish recording' : 'Record'}
+          </button>}
+          {recording ? <>
+            <strong className={s.live} role="status">● Recording · {rate || fps} fps</strong>
+            <output>{time.toFixed(2)} / {duration} s</output>
+            <button onClick={() => finishTake(true)}>Discard take</button>
+          </> : <>
           {tool('First frame', <SkipBack />, () => seek(0))}
           {tool('Previous frame', <StepBack />, () => seek(transport.stepFrame(clip, time, -1).time))}
           {tool(playing ? 'Pause' : 'Play', playing ? <Pause /> : <Play />, play)}
@@ -994,6 +1094,7 @@ const AnimationDock = observer(function AnimationDock({
           {!sequencing && <>{tool('Copy selected keys', <Copy />, copy, undefined, !selection.size)}
           {tool('Paste keys at playhead', <ClipboardPaste />, paste, undefined, !clipboard.length)}
           {tool('Delete selected keys', <Trash2 />, remove, undefined, !selection.size)}</>}
+          </>}
           {tool('Zoom out', <Minus />, () => setZoom(zoom / 2), undefined, zoom === 1)}
           {tool('Zoom in', <Plus />, () => setZoom(zoom * 2), undefined, zoom === 8)}
           {!sequencing && curves && tool('Zoom values out', 'Y−', () => zoomValues(2))}
@@ -1012,7 +1113,8 @@ const AnimationDock = observer(function AnimationDock({
             </div>)}
           </div> : <div className={s.labels}>
             <div>
-              <select aria-label="Animation track" title={trackLabel(active)} value={targetKey(active)}
+              <select disabled={recording} aria-label="Animation track" title={trackLabel(active)}
+                value={targetKey(active)}
                 onChange={e => focusTrack(trackTargets[e.target.selectedIndex])}>
                 {trackTargets.map(t => <option key={targetKey(t)} value={targetKey(t)}>
                   {trackLabel(t)}{!index.has(targetKey(t)) && ' (unkeyed)'}
@@ -1022,7 +1124,7 @@ const AnimationDock = observer(function AnimationDock({
                 ? tool('Expand all tracks', <ChevronsUpDown />, () => setCollapsed(new Set()))
                 : tool('Collapse all channels', <ChevronsDownUp />,
                   () => setCollapsed(new Set(trackTargets.map(targetKey)))))}
-              {tool('Remove track', <Minus />, () => manageTrack('remove'), undefined, !activeTrack)}
+              {tool('Remove track', <Minus />, () => manageTrack('remove'), undefined, recording || !activeTrack)}
             </div>
             {sheet ? rows.map(row => {
               const { id, target, axis, kind } = row;
@@ -1116,7 +1218,8 @@ const AnimationDock = observer(function AnimationDock({
           </div>
         </div>
         <footer>
-          {sequencing ? <SequenceTools doc={doc} library={library} at={at} selected={selectedCue}
+          {recording ? <span>Edited channels are held until recording ends. Keys appear when you finish.</span>
+            : sequencing ? <SequenceTools doc={doc} library={library} at={at} selected={selectedCue}
             choose={chooseCue} error={setCreateError} commit={next => { pause(); change(next); }} /> : <>
           <select aria-label="Add Property" value="" title="Key a property at the current frame"
             onChange={e => {
@@ -1169,14 +1272,25 @@ const AnimationDock = observer(function AnimationDock({
           {lastEvent && <span role="status">Event · {lastEvent}</span>}
           {!!tree.missing && <span role="alert">Missing or circular nested clip</span>}
           {!!conflicts.size && <span role="status">{conflicts.size} conflicting channels held at authored values</span>}
-          <ClipTiming clip={clip} error={setCreateError} commit={next => {
+          {!sequencing && !recording && <>
+            <label>Record at <select aria-label="Recording frame rate" value={rate}
+              onChange={e => setRate(Number(e.target.value))}>
+              <option value={0}>Clip fps ({fps})</option>
+              {[10, 15, 24, 30, 48, 60, 120].map(n => <option key={n} value={n}>{n} fps</option>)}
+            </select></label>
+            <label title="Remove redundant samples while preserving the recorded motion">
+              <input type="checkbox" checked={reduce} onChange={e => setReduce(e.target.checked)} />Reduce keys
+            </label>
+          </>}
+          {!recording && <ClipTiming clip={clip} error={setCreateError} commit={next => {
             setCreateError('');
             setClock(transport.seek(next, time));
             change(next);
-          }} />
+          }} />}
           {chosen.length > 1 && <span>{chosen.length} selected</span>}
-          <strong>{record ? 'Auto-key' : staged ? 'Unkeyed pose'
-            : doc.temporary ? 'Sample' : doc.error ? 'Unsaved' : doc.dirty ? 'Saving…' : 'Shared clip · Saved'}</strong>
+          {!recording && <strong>{autoKey ? 'Auto-key' : staged ? 'Unkeyed pose'
+            : doc.temporary ? 'Sample' : doc.error ? 'Unsaved'
+            : doc.dirty ? 'Saving…' : 'Shared clip · Saved'}</strong>}
           {!!missing && <span role="status">{missing} missing target{missing === 1 ? '' : 's'}</span>}
           <span>{player ? (bound ? 'Previewing ' : 'Ready · ') + node?.sceneObject.name.get()
             : 'Select an object with Animation Player to preview in 3D'}</span>
