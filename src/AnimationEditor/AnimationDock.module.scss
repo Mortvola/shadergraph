@@ -57,7 +57,7 @@
     span { color: #505d6a; }
   }
 }
-.body { display: grid; grid-template-columns: 158px minmax(0,1fr); overflow-y: auto; }
+.body { display: grid; grid-template-columns: 188px minmax(0,1fr); overflow-y: auto; }
 .labels {
   background: #f4f6f8;
   border-right: 1px solid #aab2bc;
@@ -69,6 +69,7 @@
     align-items: center;
     justify-content: space-between;
     &:first-child { background: #dce2e9; }
+    select { min-width: 0; flex: 1; height: 23px; text-overflow: ellipsis; }
     b { padding-left: 17px; }
   }
 }

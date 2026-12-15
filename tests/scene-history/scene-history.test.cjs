@@ -71,6 +71,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Drawables/SceneNodes/RenderNode': {
     default: class {
       translate = new Float32Array(3);
+      scale = new Float32Array([1, 1, 1]);
       components = new Set();
       addComponent(component) { this.components.add(component); }
       removeComponent(component) { this.components.delete(component); }
@@ -79,7 +80,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
       get active() { return this.enabled && (this.parentNode?.active ?? true); }
       addNode(node) { node.parentNode = this; }
       removeNode(node) { node.parentNode = null; }
-      setFromAngles() {}
+      setFromAngles(...angles) { this.angles = angles; }
     },
   },
 });
@@ -2046,7 +2047,7 @@ test('point shadow slots default to two and persist independently per project', 
   assert.equal((await expectSuccess(request('GET', firstPath))).pointShadowSlots, 4);
 });
 
-test('animation player presence persists but preview positions stay on a single expanded instance', async () => {
+test('animation player presence persists but preview transforms stay on a single expanded instance', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
     user: process.env.DB_USER, database: process.env.DB_DATABASE,
@@ -2079,12 +2080,22 @@ test('animation player presence persists but preview positions stay on a single 
     )).rows;
     const before = await saved();
     const original = [...first.renderNode.translate];
-    first.setPositionPreview({ position: [4, 5, 6] });
+    const angles = [...first.renderNode.angles];
+    const scale = [...first.renderNode.scale];
+    first.setPositionPreview({ position: [4, 5, 6], rotation: [0, 4 * Math.PI, 0], scale: [1, 2, 3] });
     first.transformChanged();
     assert.deepEqual([...first.renderNode.translate], [4, 5, 6]);
     assert.deepEqual([...first.sceneObject.components.Transform.translate.get()], original);
     assert.deepEqual([...second.renderNode.translate], original);
+    assert.deepEqual(first.renderNode.angles, [0, 4 * Math.PI, 0]);
+    assert.deepEqual([...first.renderNode.scale], [1, 2, 3]);
+    assert.deepEqual(second.renderNode.angles, angles);
+    assert.deepEqual([...second.renderNode.scale], scale);
+    assert.deepEqual([...first.sceneObject.components.Transform.rotate.get()], angles);
+    assert.deepEqual([...first.sceneObject.components.Transform.scale.get()], scale);
     first.setPositionPreview();
+    assert.deepEqual(first.renderNode.angles, angles);
+    assert.deepEqual([...first.renderNode.scale], scale);
     assert.deepEqual([...first.renderNode.translate], original);
     await scene.pendingSaves;
     assert.equal(scene.undoSceneLabel, label);
@@ -2130,10 +2141,27 @@ test('project clips enforce revision, project ownership, player references and d
     assert.deepEqual(await list(a), [{ ...clip, name: 'Slide' }]);
     await expectSuccess(request('PATCH', folder, { name: 'Renamed' }));
     assert.equal((await list(a))[0].name, 'Renamed');
-    const patch = { descriptor: { ...descriptor, loop: true }, expectedRevision: 1 };
+    const rotation = {
+      id: 'spin', kind: 'property',
+      target: { nodeId: 42, instancePath: [8, 9], component: 'Transform', property: 'rotate' },
+      channels: { y: [{ id: 'turn', time: 2, value: 4 * Math.PI, interpolation: 'linear' }] },
+    };
+    const scale = {
+      id: 'size', kind: 'property', target: { ...rotation.target, property: 'scale' },
+      channels: { z: [{ id: 'stretch', time: 1, value: 3, interpolation: 'step' }] },
+    };
+    for (const invalid of [rotation.target, { ...scale.target, instancePath: ['8'] },
+      { ...scale.target, nodeId: null }, { ...scale.target, property: 'unknown' }]) {
+      const tracks = [rotation, { ...scale, target: invalid }];
+      assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks } })).status, 422);
+    }
+    const tracks = [...descriptor.tracks, rotation, scale];
+    const patch = { descriptor: { ...descriptor, loop: true, tracks }, expectedRevision: 1 };
     const saves = await Promise.all([request('PATCH', path, patch), request('PATCH', path, patch)]);
     assert.deepEqual(saves.map(r => r.status).sort(), [200, 409]);
-    assert.equal((await expectSuccess(request('GET', path))).revision, 2);
+    const reopenedClip = await expectSuccess(request('GET', path));
+    assert.equal(reopenedClip.revision, 2);
+    assert.deepEqual(reopenedClip.descriptor, patch.descriptor);
 
     async function makePlayer(project) {
       const scene = await createScene(db, 'Player scene');

@@ -10,6 +10,8 @@ export type Position = [number, number, number];
 
 export type PositionPreview = {
   position: Position;
+  rotation?: Position;
+  scale?: Position;
   beginDrag: () => {
     move: (position: Position) => void;
     finish: (cancelled: boolean) => void;

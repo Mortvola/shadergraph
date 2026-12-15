@@ -1,14 +1,14 @@
 # Animation system design
 
-**Status** — Position playback, preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
+**Status** — Transform animation, descendant preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
 ## First release
 
-Use a component called **Animation Player** to play named project clips directly. One player can reference several clips and play one at a time. A clip contains typed tracks. The Dope Sheet and eventual curve editor share the same keys.
+Use a component called **Animation Player** to play named project clips directly. One player can reference several clips and play one at a time. A clip contains typed tracks. The Dope Sheet and Curves view share the same keys.
 
-The first milestone covers local translation on the player's own node, explicit Inspector keys, linear and stepped interpolation, playback, persistence, and undo. Use the existing [Create cube action](../src/Scene/SceneToolbar.tsx) and [cube drawable](../src/Scene/Types/SceneNode.ts). Support adding a player to an ordinary object or editing it in a prefab definition. Inherited players can preview independently. Defer per-instance library overrides, child targeting, blending, events, and simulation seeking.
+The first milestone covers local translation on the player's own node, explicit Inspector keys, linear and stepped interpolation, playback, persistence, and undo. Use the existing [Create cube action](../src/Scene/SceneToolbar.tsx) and [cube drawable](../src/Scene/Types/SceneNode.ts). Support adding a player to an ordinary object or editing it in a prefab definition. Inherited players can preview independently. Defer per-instance library overrides, blending, events, and simulation seeking.
 
 | Owner | Saved data | Session state |
 | --- | --- | --- |
@@ -26,11 +26,18 @@ The first milestone covers local translation on the player's own node, explicit 
 
 ## Authoring workflow
 
-1. Add Animation Player in the Inspector and click **Edit clip**. The panel follows selection. Changing objects ends the current preview.
+1. Add Animation Player in the Inspector and click **Edit clip**. During preview, selecting a descendant keeps the player active. Selecting outside its subtree ends the preview.
 2. Select **New clip** and enter a name. The editor creates a two-second clip at 30 frames per second in the current project folder and assigns it to the editable player.
 3. Click the Position diamond to key the current local XYZ values. Expand Position to key an individual axis.
 4. Move to frame 60, drag the cube to X = 10 using the viewport or Inspector, then key X. With X starting at zero, frame 30 now shows X = 5. Y and Z hold their first values.
 5. Play, pause, step, scrub, and stop. Stop exits Preview and clears the temporary pose. Reopen the clip to continue editing.
+
+### Milestone 4 · Transform tracks
+
+- **Add Property** lists the player and its descendants. Choose Position, Rotation or Scale to key the current local XYZ values. The track menu above the axes switches the Dope Sheet and Curves between properties. All resolved tracks play together.
+- To animate one axis, enable **Auto-key** and edit just that field in the Inspector. Alternatively, stage a value in Preview and click its axis diamond in the panel. The Inspector diamond keys the entire row. Unkeyed axes follow authored values, including prefab overrides.
+- Rotation fields use degrees. The clip stores unwrapped Euler angles in radians. To test two turns, key Y at 0° on frame 0 and 720° on frame 60. With linear interpolation the Inspector shows 360° on frame 30.
+- Use **Rebind to…** to move a track and its keys to another object with that property available. Missing targets keep their keys and are skipped during playback. **Remove track** deletes the selected property from the shared clip. Both operations support clip undo and redo.
 
 The toolbar contains clip selection, preview, jump to start, step, play/pause, stop, time, snapping and loop. Below it, align a property tree with a scrollable time ruler and key rows. Group diamonds summarize the union of child key times. Dragging a group moves just the child keys at that time. Display an empty, outlined, or filled diamond for untracked, tracked, or keyed here, with corresponding accessible labels. Indicate partial groups separately.
 
@@ -59,17 +66,17 @@ type ClipV1 = {
   duration: number
   frameRate: number
   loop: boolean
-  tracks: PositionTrack[]
+  tracks: TransformTrack[]
 }
 
-type PositionTrack = {
+type TransformTrack = {
   id: string
   kind: 'property'
   target: {
     instancePath: number[]
     nodeId: number | null
     component: 'Transform'
-    property: 'translate'
+    property: 'translate' | 'rotate' | 'scale'
   }
   channels: Partial<Record<'x' | 'y' | 'z', Key[]>>
 }
@@ -84,15 +91,15 @@ type Key = {
 
 The folder item owns the display name. Aliases are local to the player, so renaming an asset leaves autoplay intact. Require unique nonempty aliases, a valid autoplay alias or null, and finite positive speed. Default player props are empty clips, null autoplay and speed 1. Autoplay applies when starting scene playback, never on opening a scene for editing.
 
-Use finite seconds and local scene units. Duration must be positive, frame rate a positive integer. Allow an empty clip. Omit empty channels and remove empty tracks. Reject duplicate IDs, duplicate target channels, unsupported schema versions or properties, nonfinite values, and keys outside the inclusive clip range. Require increasing times within each channel. Canonicalize edit times to microseconds after snapping, including the duration boundary. Keep playback time continuous. Frame rate changes affect display and snapping only.
+Use finite seconds and local scene units. Duration must be positive, frame rate a positive integer. Allow an empty clip. Omit empty channels and remove empty tracks. Reject duplicate IDs, duplicate object and property pairs, unsupported schema versions or properties, nonfinite values, and keys outside the inclusive clip range. Require increasing times within each channel. Canonicalize edit times to microseconds after snapping, including the duration boundary. Keep playback time continuous. Frame rate changes affect display and snapping only.
 
 Inserting at an occupied time updates that key. Reject a drag that would collide with an unselected key or leave the clip. Keep the whole selection unchanged on failure. Reject shortening duration past the last key until the user moves or removes it.
 
 ## Binding and prefab identity
 
-For the first milestone require `instancePath: []` and `nodeId: null`, meaning the player itself. This makes Slide portable without storing the original cube's ID. Map X, Y, Z to indices 0, 1, 2 of [Transform.translate](../src/Scene/Types/Types.ts) through a registry. Each registry entry defines valid channels, units, value checks, and how to read authored values and apply effective values. Never interpret a clip string as an arbitrary object setter.
+Use `instancePath: []` and `nodeId: null` for the player itself. This makes Slide portable without storing the original cube's ID. The [clip model](../src/Animation/Clip.ts) supports local translation, rotation and scale with independent X, Y and Z channels. Rotation follows the [renderer's Euler order](../src/Renderer/Drawables/SceneNodes/RenderNode.ts).
 
-For descendant support, store the ordered modifier node IDs crossed below the player, then the target tree node ID in its owning definition. Resolve within the expanded player subtree. Exclude the outer placement of the player. Two placements of the same nested prefab then have distinct paths even when their leaf ID matches. Use names only for display. Keep [existing override path IDs](../src/Scene/Types/SceneNode.ts) confined to prefab storage. Their XOR calculation loses path ordering.
+For descendants, store the ordered modifier node IDs crossed below the player, then the target tree node ID in its owning definition. Resolve within the expanded player subtree. Exclude the outer placement of the player. Two placements of the same nested prefab then have distinct paths even when their leaf ID matches. Use names only for display. Keep [existing override path IDs](../src/Scene/Types/SceneNode.ts) confined to prefab storage. Their XOR calculation loses path ordering.
 
 Resolve once per instance and invalidate on hierarchy rebuild, component replacement or rebinding. Renaming and moves within the same instance boundary preserve IDs. When conversion, duplication or reparenting changes IDs or boundaries, use an explicit mapping if available. Otherwise keep the keys, mark the track unresolved and offer manual rebinding. Never silently match by name. Skip unresolved tracks while others play. For future overlapping players, report competing writers and leave the contested channel at its authored value until resolved.
 
@@ -151,8 +158,7 @@ Instrument the network after initial loads. Play, pause, scrub and stop must iss
 
 ## Subsequent work
 
-- Add scale and unwrapped Euler rotation. Store radians, display degrees and use the existing [render rotation order](../src/Renderer/Drawables/SceneNodes/RenderNode.ts). Test a full 720-degree turn.
-- Add automatic recording and a Curves tab over the same keys. Extend the schema with cubic slopes in value units per second. Reuse drawing and handle interaction from [CurveEditor](../src/Color/CurveEditor.tsx) without importing [PSCurve](../src/Renderer/Properties/PSCurve.ts)'s mandatory zero and one endpoints.
+- Extend the schema with cubic slopes in value units per second. Reuse drawing and handle interaction from [CurveEditor](../src/Color/CurveEditor.tsx) without importing [PSCurve](../src/Renderer/Properties/PSCurve.ts)'s mandatory zero and one endpoints.
 - Add light, per-instance material and particle properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
 - Add event and nested playback tracks. Fire events once per crossed interval during forward playback, suppress them on seek, split loop crossings and reject cyclic clip references. Add an explicit mixer before supporting blends or a state graph.
 

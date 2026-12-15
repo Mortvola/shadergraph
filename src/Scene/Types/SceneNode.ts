@@ -468,8 +468,7 @@ class SceneNode {
 
   setPositionPreview(preview?: PositionPreview) {
     this.positionPreview = preview;
-    const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
-    if (transform) vec3.copy(preview?.position ?? transform.translate.get(), this.renderNode.translate);
+    this.transformChanged();
   }
 
   transformChanged() {
@@ -478,12 +477,9 @@ class SceneNode {
     this.renderNode.enabled = transform?.enabled?.get() ?? true;
     if (transform) {
       vec3.copy(this.positionPreview?.position ?? transform.translate.get(), this.renderNode.translate)
-      this.renderNode.setFromAngles(
-        transform.rotate.get()[0],
-        transform.rotate.get()[1],
-        transform.rotate.get()[2],
-      )
-      vec3.copy(transform.scale.get(), this.renderNode.scale)
+      const rotation = this.positionPreview?.rotation ?? transform.rotate.get()
+      this.renderNode.setFromAngles(rotation[0], rotation[1], rotation[2])
+      vec3.copy(this.positionPreview?.scale ?? transform.scale.get(), this.renderNode.scale)
     }
   }
 

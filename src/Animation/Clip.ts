@@ -4,10 +4,24 @@ export type Interpolation = 'linear' | 'step';
 export type Key = { id: string, time: number, value: number, interpolation: Interpolation };
 export type Curve = readonly Key[];
 
-export type PositionTrack = {
+export const properties = ['translate', 'rotate', 'scale'] as const;
+export type Property = typeof properties[number];
+export type Address = { instancePath: readonly number[], nodeId: number | null };
+export type Target = Address & { component: 'Transform', property: Property };
+export const rootPosition: Target = { instancePath: [], nodeId: null, component: 'Transform', property: 'translate' };
+
+export function addressKey({ instancePath, nodeId }: Address) {
+  return JSON.stringify([instancePath, nodeId]);
+}
+
+export function targetKey(target: Target) {
+  return addressKey(target) + target.property;
+}
+
+export type TransformTrack = {
   id: string;
   kind: 'property';
-  target: { instancePath: [], nodeId: null, component: 'Transform', property: 'translate' };
+  target: Target;
   channels: Partial<Record<Axis, Curve>>;
 };
 
@@ -16,7 +30,7 @@ export type Clip = {
   duration: number;
   frameRate: number;
   loop: boolean;
-  tracks: readonly PositionTrack[];
+  tracks: readonly TransformTrack[];
 };
 
 export function createClip(duration = 2, frameRate = 30): Clip {
@@ -48,11 +62,15 @@ export function sample(curve: Curve, time: number): number | undefined {
   return left.value + (right.value - left.value) * (time - left.time) / (right.time - left.time);
 }
 
-// V1 has a single possible binding, the player's local translation.
-// Leave unkeyed axes absent so a future scene binding can supply the authored pose.
-export function evaluate(clip: Clip, time: number) {
+export function findTrack(clip: Clip, target: Target) {
+  const id = targetKey(target);
+  return clip.tracks.find(track => targetKey(track.target) === id);
+}
+
+export function evaluate(clip: Clip, time: number, target = rootPosition) {
   const result: Partial<Record<Axis, number>> = {};
-  for (const track of clip.tracks) {
+  const track = findTrack(clip, target);
+  if (track) {
     for (const axis of axes) {
       const value = sample(track.channels[axis] ?? [], time);
       if (value !== undefined) result[axis] = value;
@@ -61,25 +79,35 @@ export function evaluate(clip: Clip, time: number) {
   return result;
 }
 
-function edit(clip: Clip, selected: readonly Axis[], update: (curve: Curve, axis: Axis) => Curve): Clip {
-  const track = clip.tracks[0];
+export function removeTrack(clip: Clip, target: Target): Clip {
+  const current = findTrack(clip, target);
+  return current ? { ...clip, tracks: clip.tracks.filter(track => track !== current) } : clip;
+}
+
+export function rebindTrack(clip: Clip, from: Target, to: Target): Clip {
+  const current = findTrack(clip, from);
+  if (!current || from.property !== to.property || findTrack(clip, to)) return clip;
+  return { ...clip, tracks: clip.tracks.map(track => track === current ? { ...track, target: to } : track) };
+}
+
+function edit(clip: Clip, target: Target, selected: readonly Axis[],
+  update: (curve: Curve, axis: Axis) => Curve): Clip {
+  const track = findTrack(clip, target);
   const channels = { ...track?.channels };
   for (const axis of selected) {
     const curve = update(channels[axis] ?? [], axis);
     if (curve.length) channels[axis] = curve;
     else delete channels[axis];
   }
-  if (!Object.keys(channels).length) return { ...clip, tracks: [] };
-  return { ...clip, tracks: [{
-    id: track?.id ?? crypto.randomUUID(), kind: 'property', channels,
-    target: { instancePath: [], nodeId: null, component: 'Transform', property: 'translate' },
-  }] };
+  if (!Object.keys(channels).length) return removeTrack(clip, target);
+  const next: TransformTrack = { id: track?.id ?? crypto.randomUUID(), kind: 'property', channels, target };
+  return { ...clip, tracks: track ? clip.tracks.map(t => t === track ? next : t) : [...clip.tracks, next] };
 }
 
-export function insertKey(clip: Clip, axis: Axis, seconds: number, value: number) {
+export function insertKey(clip: Clip, axis: Axis, seconds: number, value: number, target = rootPosition) {
   if (!Number.isFinite(value)) throw new RangeError('Invalid key value');
   const time = keyTime(clip, seconds);
-  return edit(clip, [axis], curve => {
+  return edit(clip, target, [axis], curve => {
     if (curve.some(key => key.time === time)) {
       return curve.map(key => key.time === time ? { ...key, value } : key);
     }
@@ -88,22 +116,25 @@ export function insertKey(clip: Clip, axis: Axis, seconds: number, value: number
   });
 }
 
-export function setInterpolation(clip: Clip, selected: readonly Axis[], time: number, interpolation: Interpolation) {
-  return edit(clip, selected, curve => curve.map(key => key.time === time ? { ...key, interpolation } : key));
+export function setInterpolation(clip: Clip, selected: readonly Axis[], time: number,
+  interpolation: Interpolation, target = rootPosition) {
+  return edit(clip, target, selected, curve => curve.map(key => key.time === time ? { ...key, interpolation } : key));
 }
 
-export function removeKeys(clip: Clip, selected: readonly Axis[], time: number) {
-  return edit(clip, selected, curve => curve.filter(key => key.time !== time));
+export function removeKeys(clip: Clip, selected: readonly Axis[], time: number, target = rootPosition) {
+  return edit(clip, target, selected, curve => curve.filter(key => key.time !== time));
 }
 
-export function moveKeys(clip: Clip, selected: readonly Axis[], from: number, seconds: number) {
+export function moveKeys(clip: Clip, selected: readonly Axis[], from: number, seconds: number, target = rootPosition) {
   if (seconds < 0 || seconds > clip.duration) return clip;
   const to = keyTime(clip, seconds);
   if (from === to) return clip;
-  const affected = selected.filter(axis => clip.tracks[0]?.channels[axis]?.some(key => key.time === from));
-  if (!affected.length || affected.some(axis => clip.tracks[0].channels[axis]?.some(key => key.time === to))) {
+  const track = findTrack(clip, target);
+  if (!track) return clip;
+  const affected = selected.filter(axis => track.channels[axis]?.some(key => key.time === from));
+  if (!affected.length || affected.some(axis => track.channels[axis]?.some(key => key.time === to))) {
     return clip;
   }
-  return edit(clip, affected, curve => curve.map(key => key.time === from ? { ...key, time: to } : key)
+  return edit(clip, target, affected, curve => curve.map(key => key.time === from ? { ...key, time: to } : key)
     .sort((a, b) => a.time - b.time));
 }

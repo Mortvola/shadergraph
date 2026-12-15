@@ -1,5 +1,5 @@
 import React from 'react';
-import { PositionKeyButton, usePositionPreview } from '../AnimationEditor/AnimationDock';
+import { TransformKeyButton, useTransformPreview } from '../AnimationEditor/AnimationDock';
 import NumberInput from './NumberInput';
 import type TransformProps from '../Renderer/Properties/TransformProps';
 import styles from './Inspector.module.scss'
@@ -21,7 +21,7 @@ const Transform: React.FC<PropsType> = observer(({
   transformProps,
   sceneNode,
 }) => {
-  const preview = usePositionPreview();
+  const previews = useTransformPreview();
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
   const trackTransform = isOverride
@@ -47,42 +47,45 @@ const Transform: React.FC<PropsType> = observer(({
         ['translate', 'Translate'],
         ['rotate', 'Rotate'],
         ['scale', 'Scale'],
-      ] as const).map(([channel, label]) => (
-        <Property
-          key={channel}
-          label={label}
-          property={transformProps[channel]}
-          sceneNode={sceneNode}
-          componentType={ComponentType.Transform}
-          propertyPath={channel}
-        >
-          <div className={styles.transform} data-preview={preview && channel === 'translate' || undefined}>
-            {([0, 1, 2] as const).map((axis) => {
-              const value = transformProps[channel].get()[axis];
-              return (
-                <NumberInput
-                  key={axis}
-                  {...(preview && channel === 'translate' ? {
-                    value: Number(preview.values[axis].toFixed(3)),
-                    title: 'Animation preview. Edits affect the clip only.',
-                    onFocus: preview.beginEdit,
-                    onChange: (next: number) => preview.edit(axis, next),
-                    onEditEnd: preview.endEdit,
-                  } : {
-                    value: channel === 'rotate' ? radToDeg(value) : value,
-                    readOnly: !!preview || readOnly,
-                    title: trackTransform ? 'Edits save after a pause. Each saved change can be undone.' : undefined,
-                    onChange: (next: number) => changeAxis(channel, axis, next),
-                    onEditEnd: trackTransform ? () => scene.finishPropertyEdits() : undefined,
-                  })}
-                  ariaLabel={label + ' ' + 'XYZ'[axis]}
-                />
-              );
-            })}
-            {preview && channel === 'translate' && <PositionKeyButton controls={preview} />}
-          </div>
-        </Property>
-      ))}
+      ] as const).map(([channel, label]) => {
+        const preview = previews?.[channel];
+        return (
+          <Property
+            key={channel}
+            label={label}
+            property={transformProps[channel]}
+            sceneNode={sceneNode}
+            componentType={ComponentType.Transform}
+            propertyPath={channel}
+          >
+            <div className={styles.transform} data-preview={!!preview || undefined}>
+              {([0, 1, 2] as const).map((axis) => {
+                const value = transformProps[channel].get()[axis];
+                return (
+                  <NumberInput
+                    key={axis}
+                    {...(preview ? {
+                      value: Number(preview.values[axis].toFixed(3)),
+                      title: 'Animation preview. Edits affect the clip only.',
+                      onFocus: preview.beginEdit,
+                      onChange: (next: number) => preview.edit(axis, next),
+                      onEditEnd: preview.endEdit,
+                    } : {
+                      value: channel === 'rotate' ? radToDeg(value) : value,
+                      readOnly,
+                      title: trackTransform ? 'Edits save after a pause. Each saved change can be undone.' : undefined,
+                      onChange: (next: number) => changeAxis(channel, axis, next),
+                      onEditEnd: trackTransform ? () => scene.finishPropertyEdits() : undefined,
+                    })}
+                    ariaLabel={label + ' ' + 'XYZ'[axis]}
+                  />
+                );
+              })}
+              {preview && <TransformKeyButton controls={preview} />}
+            </div>
+          </Property>
+        );
+      })}
     </div>
   );
 
