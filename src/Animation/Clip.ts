@@ -71,7 +71,13 @@ export type PropertyTrack = {
   channels: Partial<Record<Axis, Curve>>;
 };
 
+export type Cue = { id: string, time: number } & (
+  | { kind: 'marker' | 'event', name: string }
+  | { kind: 'clip', clipId: number }
+);
+
 export type Clip = {
+  sequence?: readonly Cue[];
   schemaVersion: 1;
   duration: number;
   frameRate: number;
@@ -323,6 +329,9 @@ export function pasteSelection(clip: Clip, target: Target, entries: CopiedKey[],
 
 export function setClipTiming(clip: Clip, duration: number, frameRate: number) {
   createClip(duration, frameRate);
+  if (clip.sequence?.some(cue => cue.time > duration)) {
+    throw new RangeError('Move or delete sequence items beyond the new duration first.');
+  }
   if (clip.tracks.some(track => axes.some(axis => track.channels[axis]?.some(key => key.time > duration)))) {
     throw new RangeError('Move or delete keys beyond the new duration first.');
   }

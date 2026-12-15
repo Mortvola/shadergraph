@@ -19,6 +19,9 @@ import {
   type CopiedKey, type Key, type TangentMode, type Side, type Preset,
   type Clip, type Curve, type Property, type Target,
 } from '../Animation/Clip';
+import { activeClips, compileSequence, crossings, dispatchCrossing } from '../Animation/Sequence';
+import { SequenceTools, label, cueStyle, replaceCue } from './SequenceEditor';
+import type { Cue } from '../Animation/Clip';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
 import PlayerSettings from './PlayerSettings';
@@ -145,6 +148,7 @@ type Props = {
   children: React.ReactNode;
 };
 type Drag = { kind: 'seek' } | { kind: 'pan', left: number, x: number, y: number, bounds: Bounds }
+  | { kind: 'cue', cue: Cue, clip: Clip, x: number }
   | { kind: 'key', autoFrame: boolean, ids: Set<string>, time: number, clip: Clip, x: number, y: number }
   | { kind: 'handle', autoFrame: boolean, key: Key, side: Side, clip: Clip };
 
@@ -189,6 +193,17 @@ const AnimationDock = observer(function AnimationDock({
   const [activeId, setActiveId] = useState(-1);
   const doc = library.find(activeId) ?? clips[0];
   const { clip } = doc;
+  const [sequencing, setSequencing] = useState(false);
+  const [cueId, setCueId] = useState('');
+  const [lastEvent, setLastEvent] = useState('');
+  const cues = clip.sequence ?? [];
+  const selectedCue = cues.find(cue => cue.id === cueId);
+  const tree = React.useMemo(() => computed(() =>
+    compileSequence(doc.id, doc.clip, id => library.find(id)?.clip)), [doc, library]).get();
+  function chooseCue(cue: Cue) {
+    setCueId(cue.id);
+    seek(cue.time);
+  }
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const canAssign = !!node?.sceneObject.isTopLevel && !node.modifierNode && !node.scene.sceneHistoryPending;
@@ -290,12 +305,22 @@ const AnimationDock = observer(function AnimationDock({
   }, [playheadX, width, open]);
 
   const origin = useRef(transport.stopped);
+  const previewTree = useRef(tree);
+  React.useLayoutEffect(() => { previewTree.current = tree; }, [tree]);
   useEffect(() => {
     if (!playing || !open) return;
     const start = performance.now();
+    let previous = origin.current.time === 0 ? -1 : origin.current.time;
     let request: number;
     function tick(now: number) {
-      const next = transport.advance(clip, origin.current, (now - start) / 1000);
+      const elapsed = Math.max(0, (now - start) / 1000);
+      const next = transport.advance(clip, origin.current, elapsed);
+      const until = origin.current.time + elapsed;
+      for (const hit of crossings(previewTree.current.root, previous, until)) {
+        setLastEvent(hit.cue.name);
+        dispatchCrossing(hit, player, true);
+      }
+      previous = until;
       setClock(next);
       if (next.playing) request = requestAnimationFrame(tick);
     }
@@ -316,6 +341,7 @@ const AnimationDock = observer(function AnimationDock({
     doc.finish();
     drag.current = undefined;
     setPreviewing(undefined);
+    setLastEvent('');
     setClock(transport.stopped);
     setDraft({});
     select(new Set());
@@ -387,15 +413,29 @@ const AnimationDock = observer(function AnimationDock({
     if (scroll.current) scroll.current.scrollLeft = 0;
   }
 
+  const sampled = new Map<string, (number | undefined)[]>();
+  const conflicts = new Set<string>();
+  for (const [source, times] of activeClips(tree.root, playing ? time : at)) {
+    for (const track of source.tracks) {
+      const id = targetKey(track.target);
+      const row = sampled.get(id) ?? [];
+      channels.forEach((axis, i) => {
+        const curve = track.channels[axis];
+        if (!curve) return;
+        if (row[i] !== undefined || times.length > 1) conflicts.add(id + axis);
+        row[i] = sample(curve, times[0]);
+      });
+      sampled.set(id, row);
+    }
+  }
   const poses = new Map<string, Position>();
   function pose(target: Target) {
     const id = targetKey(target);
     const cached = poses.get(id);
     if (cached) return cached;
     const authored = byAddress.get(addressKey(target))?.authored[target.property];
-    const track = index.get(id);
     const values = channels.map((axis, i) => constrain(target.property, draft[id]?.[i]
-      ?? sample(track?.channels[axis] ?? [], playing ? time : at)
+      ?? (conflicts.has(id + axis) ? undefined : sampled.get(id)?.[i])
       ?? authored?.[i] ?? registry[target.property].base)) as Position;
     poses.set(id, values);
     return values;
@@ -493,7 +533,7 @@ const AnimationDock = observer(function AnimationDock({
       if (!authored[property] || property === 'translate' || property === 'rotate' || property === 'scale') continue;
       const dest = bind(address, property);
       const id = targetKey(dest);
-      if (index.has(id) || draft[id]?.some(v => v !== undefined)) components[property] = pose(dest);
+      if (sampled.has(id) || draft[id]?.some(v => v !== undefined)) components[property] = pose(dest);
     }
     return { node, preview: {
       components: Object.keys(components).length ? components : undefined,
@@ -521,6 +561,11 @@ const AnimationDock = observer(function AnimationDock({
       if (curves) setView({ low: action.bounds.low + delta, high: action.bounds.high + delta });
     } else if (action.kind === 'seek') {
       seek(quantize((event.clientX - rect.left - 18) / scale));
+    } else if (action.kind === 'cue') {
+      const dx = event.clientX - action.x;
+      const time = Math.abs(dx) < 3 ? action.cue.time : quantize(action.cue.time + dx / scale);
+      change(time === action.cue.time ? action.clip : replaceCue(action.clip, { ...action.cue, time }));
+      setClock(transport.seek(clip, time));
     } else if (action.kind === 'handle') {
       const { key, side } = action;
       const dx = event.clientX - rect.left - x(key.time);
@@ -540,6 +585,10 @@ const AnimationDock = observer(function AnimationDock({
 
   function finishDrag(cancel = false) {
     const action = drag.current;
+    if (action?.kind === 'cue') {
+      doc.finish(cancel);
+      if (cancel) seek(action.cue.time);
+    }
     if (action?.kind === 'key' || action?.kind === 'handle') {
       if (action.autoFrame) setView(undefined);
       doc.finish(cancel);
@@ -554,6 +603,14 @@ const AnimationDock = observer(function AnimationDock({
     e.currentTarget.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
     const element = e.target as Element;
+    const hit = element.closest<HTMLElement>('[data-cue]');
+    const cue = hit && cues.find(item => item.id === hit.dataset.cue);
+    if (cue) {
+      chooseCue(cue);
+      doc.begin();
+      drag.current = { kind: 'cue', cue, clip, x: e.clientX };
+      return;
+    }
     const mark = element.closest<HTMLElement>('[data-time]');
     const handle = element.closest<SVGCircleElement>('[data-handle]');
     if (e.button === 1 || (e.shiftKey && !mark && !handle)) {
@@ -756,6 +813,11 @@ const AnimationDock = observer(function AnimationDock({
           const command = event.metaKey || event.ctrlKey;
           const key = event.key.toLowerCase();
           if (key === 'escape') finishDrag(true);
+          else if (sequencing) {
+            if (!selectedCue || (key !== 'delete' && key !== 'backspace')) return;
+            pause();
+            change({ ...clip, sequence: cues.filter(c => c !== selectedCue) });
+          }
           else if (command && key === 'c') copy();
           else if (command && key === 'v') paste();
           else if (command && key === 'a') {
@@ -801,18 +863,28 @@ const AnimationDock = observer(function AnimationDock({
           }, loop)}
           <output>{frame} / {round(end)} f</output>
           {tool('Snap to frames', <Magnet />, () => { seek(Math.round(frame) / fps); setSnap(!snap); }, snap)}
-          {tool('Copy selected keys', <Copy />, copy, undefined, !selection.size)}
+          {tool('Edit events, markers and nested clips', 'Sequence' + (cues.length ? ' (' + cues.length + ')' : ''),
+            () => { select(new Set()); setSequencing(!sequencing); }, sequencing)}
+          {!sequencing && <>{tool('Copy selected keys', <Copy />, copy, undefined, !selection.size)}
           {tool('Paste keys at playhead', <ClipboardPaste />, paste, undefined, !clipboard.length)}
-          {tool('Delete selected keys', <Trash2 />, remove, undefined, !selection.size)}
+          {tool('Delete selected keys', <Trash2 />, remove, undefined, !selection.size)}</>}
           {tool('Zoom out', <Minus />, () => setZoom(zoom / 2), undefined, zoom === 1)}
           {tool('Zoom in', <Plus />, () => setZoom(zoom * 2), undefined, zoom === 8)}
-          {curves && tool('Zoom values out', 'Y−', () => zoomValues(2))}
-          {curves && tool('Zoom values in', 'Y+', () => zoomValues(0.5))}
+          {!sequencing && curves && tool('Zoom values out', 'Y−', () => zoomValues(2))}
+          {!sequencing && curves && tool('Zoom values in', 'Y+', () => zoomValues(0.5))}
           {tool('Frame all keys (F)', <Maximize />, frameAll)}
           {tool('Close animation', <X />, close)}
         </div>
         <div className={s.body}>
-          <div className={s.labels}>
+          {sequencing ? <div className={s.labels}>
+            <div>Sequence</div>
+            {!cues.length && <div>Add items below</div>}
+            {cues.map(cue => <div key={cue.id}>
+              <button className={s.cueLabel} aria-pressed={cue === selectedCue} onClick={() => chooseCue(cue)}>
+                {cue.kind} · {label(cue, library)}
+              </button>
+            </div>)}
+          </div> : <div className={s.labels}>
             <div>
               <select aria-label="Animation track" title={trackLabel(active)} value={targetKey(active)}
                 onChange={e => focusTrack(trackTargets[e.target.selectedIndex])}>
@@ -832,7 +904,7 @@ const AnimationDock = observer(function AnimationDock({
               </>}
               <KeyButton axis={axis} controls={controls} />
             </div>)}
-          </div>
+          </div>}
           <div className={s.scroll} ref={scroll}>
             <div className={s.timeline} style={{ width: x(duration) + 18 }} tabIndex={0}
               title="Shift-click keys to select several. Shift-drag empty space to pan. F frames all keys."
@@ -840,7 +912,12 @@ const AnimationDock = observer(function AnimationDock({
               onPointerCancel={() => finishDrag(true)} onLostPointerCapture={() => finishDrag()}>
               {Array.from({ length: end / step + 1 }, (_, i) =>
                 <span key={i} className={s.tick} style={{ left: x(i * step / fps) }}>{i * step}</span>)}
-              {curves && <CurveGraph tracks={tracks} duration={duration} selection={selection}
+              {sequencing ? cues.map((cue, i) => <button key={cue.id}
+                {...cueStyle(cue, library, duration, x, i)} aria-pressed={cue === selectedCue}
+                aria-label={cue.kind + ' ' + label(cue, library)}
+                onClick={e => { if (!e.detail) chooseCue(cue); }}>
+                {cue.kind === 'clip' ? label(cue, library) : ''}
+              </button>) : <>{curves && <CurveGraph tracks={tracks} duration={duration} selection={selection}
                 labels={definition.labels} height={plotHeight} x={x} y={y} />}
               {rows.map(axis => {
                 if (curves && axis < 0) return null;
@@ -853,11 +930,14 @@ const AnimationDock = observer(function AnimationDock({
                     background: (axis < 0 ? chosenTimes.has(key.time) : selection.has(String(key.id)))
                       ? '#ffb727' : colors[axis] ?? '#354963' }} />);
               })}
+              </>}
               <div className={s.head} style={{ left: playheadX }} />
             </div>
           </div>
         </div>
         <footer>
+          {sequencing ? <SequenceTools doc={doc} library={library} at={at} selected={selectedCue}
+            choose={chooseCue} error={setCreateError} commit={next => { pause(); change(next); }} /> : <>
           <select aria-label="Add Property" value="" title="Key a property at the current frame"
             onChange={e => {
               const target = available.flatMap(group => group.targets).find(t => targetKey(t) === e.target.value);
@@ -900,6 +980,10 @@ const AnimationDock = observer(function AnimationDock({
             <option value="linked">Linked</option>
             <option value="broken">Broken</option>
           </select>}
+          </>}
+          {lastEvent && <span role="status">Event · {lastEvent}</span>}
+          {!!tree.missing && <span role="alert">Missing or circular nested clip</span>}
+          {!!conflicts.size && <span role="status">{conflicts.size} conflicting channels held at authored values</span>}
           <ClipTiming clip={clip} error={setCreateError} commit={next => {
             setCreateError('');
             setClock(transport.seek(next, time));

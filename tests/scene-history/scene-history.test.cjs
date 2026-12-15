@@ -2112,8 +2112,10 @@ test('animation player presence persists but preview transforms stay on a single
   }
 });
 
+const delivered = [];
 const playbackModule = load('src/Animation/Playback.ts', {
   './AnimationPlayer': { default: AnimationPlayer },
+  './Sequence': { ...load('src/Animation/Sequence.ts'), dispatchCrossing: hit => delivered.push(hit.cue.name) },
   './Clip': load('src/Animation/Clip.ts'),
   './Bindings': load('src/Animation/Bindings.ts'),
   './Simulation': load('src/Animation/Simulation.ts'),
@@ -2170,6 +2172,39 @@ test('shared clips play independently on a common clock, with local pause, seek,
   assert.deepEqual([...child.renderNode.translate], [42, 5, 4]);
   playback.stop();
   assert.deepEqual([...child.renderNode.translate], [42, 3, 4]);
+});
+
+test('scene sequences sample nested clips on seek and dispatch only on playback', async () => {
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
+    ['Transform', { translate: [42, 3, 4] }],
+    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'show' }], autoplay: 'show', speed: 2 }],
+  ]));
+  const root = new SceneNode.default(1, 1, object, {});
+  const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
+  const x = [{ time: 0, value: 0, interpolation: 'linear' }, { time: 1, value: 10, interpolation: 'linear' }];
+  const clips = {
+    1: { duration: 2, loop: true, tracks: [], sequence: [
+      { kind: 'event', time: 0, name: 'start' }, { kind: 'clip', time: 0.5, clipId: 2 },
+    ] },
+    2: { duration: 1, loop: false, tracks: [{ target, channels: { x } }],
+      sequence: [{ kind: 'event', time: 0.5, name: 'middle' }] },
+  };
+  const playback = new playbackModule.default(root, { find: id => ({ clip: clips[id] }) });
+  const frame = ms => playback.frame(ms, { updateTransforms() {}, particleSystems: [] }, async () => {});
+  playback.play();
+  await frame(0);
+  await frame(500);
+  assert.equal(root.renderNode.translate[0], 5);
+  await frame(1000);
+  assert.equal(root.renderNode.translate[0], 42);
+  assert.deepEqual(delivered, ['start', 'middle', 'start']);
+  playback.seek(0.5);
+  assert.equal(root.renderNode.translate[0], 5);
+  playback.play();
+  await frame(2000);
+  await frame(2100);
+  assert.deepEqual(delivered, ['start', 'middle', 'start']);
+  playback.stop();
 });
 
 test('particle replay reconstructs seeded sphere emissions, positions and velocities after a backward seek', async () => {
@@ -2301,6 +2336,26 @@ test('project clips enforce revision, project ownership, player references and d
     const list = async (project) => expectSuccess(request('GET', '/api/projects/' + project.id + '/animation-clips'));
     assert.deepEqual(await list(b), []);
     assert.deepEqual(await list(a), [{ ...clip, name: 'Slide' }]);
+    const sequence = [
+      { kind: 'marker', time: 0, id: 'm', name: 'Intro' },
+      { kind: 'event', time: 1, id: 'e', name: 'Fire' },
+      { kind: 'clip', time: 0, id: 'c', clipId: clip.id },
+    ];
+    const parent = { ...payload, name: 'Parent', descriptor: { ...descriptor, sequence } };
+    assert.equal((await post({ ...parent, projectId: b.id, parentId: b.rootFolder })).status, 422);
+    for (const bad of [{ ...sequence[1], time: 3 }, { ...sequence[1], name: '' }, { ...sequence[0], id: 'first' }]) {
+      assert.equal((await post({ ...parent, descriptor: { ...descriptor, sequence: [bad] } })).status, 422);
+    }
+    const saved = await expectSuccess(post(parent));
+    assert.deepEqual(saved.clip.descriptor.sequence, sequence);
+    assert.equal((await request('DELETE', path)).status, 409);
+    for (const clipId of [clip.id, saved.clip.id]) {
+      const result = await request('PATCH', path, {
+        expectedRevision: 1, descriptor: { ...descriptor, sequence: [{ ...sequence[2], clipId }] },
+      });
+      assert.equal(result.status, 422);
+    }
+    await expectSuccess(request('DELETE', '/api/animation-clips/' + saved.clip.id));
     await expectSuccess(request('PATCH', folder, { name: 'Renamed' }));
     assert.equal((await list(a))[0].name, 'Renamed');
     const rotation = {

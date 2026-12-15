@@ -196,3 +196,31 @@
   span { font-size: 12px; }
 }
 .player input[type=number] { width: 64px; }
+
+.panel .cue {
+  position: absolute;
+  height: 22px;
+  padding: 0;
+  transform: translateX(-50%);
+  background: #158477;
+  cursor: ew-resize;
+  &[data-kind=event] { background: #a05b11; }
+  &[data-kind=clip] {
+    transform: none;
+    background: #416bac;
+    color: white;
+    overflow: hidden;
+  }
+  &[aria-pressed=true], &:hover:enabled {
+    outline: 2px solid #27384d;
+    outline-offset: 1px;
+    color: #27384d;
+  }
+}
+.labels .cueLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  text-align: left;
+  width: 100%;
+}

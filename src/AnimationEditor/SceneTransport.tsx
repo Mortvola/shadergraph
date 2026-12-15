@@ -36,6 +36,7 @@ export default observer(function SceneTransport({ playback }: { playback: Playba
       {[0.125, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].map(rate =>
         <option value={rate} key={rate}>{rate}×</option>)}
     </select>}
+    {!solo && playback.lastEvent && <span role="status">Event · {playback.lastEvent}</span>}
     {playback.catchingUp && <span role="status">Simulating…</span>}
     {playback.warning && <span role="status">{playback.warning}</span>}
   </div>;

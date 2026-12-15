@@ -1,6 +1,6 @@
 # Animation system design
 
-**Status** — Scene playback, deterministic particle replay, transform and component animation, descendant preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
+**Status** — Milestones 1–6, 8 and 9 are implemented across the editor and game-server repositories. Milestone 7 is deferred. Milestone 10 covers blending and state machines. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
@@ -19,7 +19,7 @@ The first milestone covers local translation on the player's own node, explicit 
 
 ## Managing clips
 
-- In **Project**, choose **+ → Create animation clip** in the destination folder. Double-click a clip to open it. Use Enter to rename it or the context menu to duplicate or delete it. Remove all player references before deleting a clip.
+- In **Project**, choose **+ → Create animation clip** in the destination folder. Double-click a clip to open it. Use Enter to rename it or the context menu to duplicate or delete it. Remove all player and sequence references before deleting a clip.
 - **Bounce** and **Slide** are temporary examples. Use **Save as copy** in the Animation toolbar to turn the current motion into a project asset. On an editable player this replaces the current reference with the new copy. Other players keep the original.
 - Selecting a saved clip on an editable player assigns it and puts it first in the player's list. A check mark identifies assigned clips. **Unassign** removes the first reference. Edit a prefab's assignments in its definition. Each expanded instance can preview the shared clip independently.
 - Key edits autosave to the shared clip. Animation undo and redo operate on the current clip, with up to 100 edits per clip in this session. Scene undo and redo cover player assignments. **Retry** checks the saved revision. If someone else changed the clip, use **Reload** to discard local edits or **Save as copy** to preserve them separately.
@@ -88,6 +88,31 @@ The toolbar contains clip selection, preview, jump to start, step, play/pause, s
 
 Show staged values distinctly. Discard unkeyed values on seek, play, clip change or stop, with a visible hint while staged. Escape cancels an active gesture. Disable unrelated scene edits during Preview and provide a clear exit. Stop and release bindings on unpin, scene close, player removal or hierarchy replacement. Ignore late async responses for a previous selection.
 
+### Milestone 9 · Animation events and sequencing
+
+Open a clip in **Animation** and toggle **Sequence**. Move the playhead to the desired start time, then choose **+ Marker**, **+ Event** or **+ Nest clip**. Each item gets a row. Click its label to seek, drag it to retime, or scrub and choose **Move to playhead**. Named items support **Rename**. **Remove**, Delete and Backspace remove the selection. Changes share the clip's undo stack and autosave. Toggle **Sequence** again to return to property editing.
+
+- Markers are navigation points. Events dispatch a named browser event and show the latest name in the transport or clip panel.
+- A nested clip uses the same player and hierarchy as its parent. Its start time offsets its tracks and events. A nonlooping child releases its channels at its end so adjacent clips can hand off. If both end together, the final pose is visible at the parent's exact endpoint. A looping child repeats until the parent ends. All children restart on a parent loop.
+- Different channels can run together. Simultaneous writes to the same channel hold its authored value and show a warning. Only the parent needs to be assigned to the player. The editor and server reject circular references. The server also rejects missing and cross-project assets.
+- Forward playback delivers each event once as its time is crossed, including every loop crossed in a single frame. Playback from the beginning includes time zero. Pausing, stepping, scrubbing and particle reconstruction do not dispatch events. Preview events carry a flag so listeners can skip side effects.
+
+Register actions in application code. For example, this handler runs a callback for a scene event named **Flash** and returns a cleanup function.
+
+```ts
+function onFlash(flash: () => void) {
+  const handler = ({ detail }: WindowEventMap['animation-event']) => {
+    if (!detail.preview && detail.name === 'Flash') flash();
+  };
+  window.addEventListener('animation-event', handler);
+  return () => window.removeEventListener('animation-event', handler);
+}
+```
+
+The detail also includes the originating player (when bound), clip ID, cue and elapsed time in the root clip's playback interval. See [Sequence.ts](../src/Animation/Sequence.ts).
+
+To verify, create a four-second parent and nest a two-second nonlooping Slide at 0 and 2 seconds. Add **Flash** at 1 second in Slide. Playing the parent should show two slides and fire at seconds 1 and 3. Scrub backward across 3 and check that the handler stays silent until forward playback crosses 3 again.
+
 ## Data contract
 
 Use existing numeric resource IDs. Track and key IDs are persistent client-generated UUIDs so moving a key preserves selection and undo identity. These types describe the first wire format.
@@ -105,6 +130,10 @@ type ClipV1 = {
   frameRate: number
   loop: boolean
   tracks: PropertyTrack[]
+  sequence?: Array<{ id: string, time: number } & (
+    | { kind: 'marker' | 'event', name: string }
+    | { kind: 'clip', clipId: number }
+  )>
 }
 
 type PropertyTrack = {
@@ -197,8 +226,8 @@ Instrument the network after initial loads. Play, pause, scrub and stop must iss
 
 ## Subsequent work
 
-- Add per-instance material properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
-- Add event and nested playback tracks. Fire events once per crossed interval during forward playback, suppress them on seek, split loop crossings and reject cyclic clip references. Add an explicit mixer before supporting blends or a state graph.
+- **Milestone 7 · Material and shader animation (deferred)** — Synchronize shader time and add per-instance material properties through the registry. Preserve shader property identity through renames and keep shared material assets unchanged.
+- **Milestone 10 · Blending and state machines** — Add a mixer, crossfades, layers and weights, conditional transitions and a visual state machine editor.
 
 ## Design references
 
