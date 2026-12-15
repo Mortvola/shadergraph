@@ -303,7 +303,8 @@ const MainView: React.FC = observer(() => {
             </div>
           </Container>
         </Navbar>
-        <AnimationDock open={animationOpen && !graph} close={() => setAnimationOpen(false)} viewport={!graph && (
+        <AnimationDock open={animationOpen && !graph} node={scene?.selectedNode}
+          show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
           <Canvas3d
             renderer={mainView}
             renderScale={renderScale}
@@ -323,7 +324,8 @@ const MainView: React.FC = observer(() => {
                       Frame interval (median / p95)
                     </dt>
                     <dd>{gpuTiming.cadence
-                      ? `${gpuTiming.cadence.medianIntervalMs.toFixed(1)} / ${gpuTiming.cadence.p95IntervalMs.toFixed(1)} ms`
+                      ? `${gpuTiming.cadence.medianIntervalMs.toFixed(1)} / ` +
+                        `${gpuTiming.cadence.p95IntervalMs.toFixed(1)} ms`
                       : '—'}</dd>
                     <dt title="Individual GPU pass timings may overlap">GPU frame</dt>
                     <dd>{gpuTiming.frameMs.toFixed(2)} ms</dd>

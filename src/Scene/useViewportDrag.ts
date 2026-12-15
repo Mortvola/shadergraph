@@ -1,6 +1,7 @@
 import React from 'react';
 import { mat4, vec4, type Mat4, type Vec4 } from 'wgpu-matrix';
 import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
+import type { PositionPreview } from '../Animation/AnimationPlayer';
 import type SceneNode from './Types/SceneNode';
 import type { SceneInterface } from './Types/Types';
 
@@ -18,6 +19,7 @@ type Drag = {
   localAnchor: Vec4;
   moved: boolean;
   threshold: number;
+  preview?: ReturnType<PositionPreview['beginDrag']>;
 };
 
 export default function useViewportDrag(scene: SceneInterface | undefined, enabled = true) {
@@ -26,7 +28,8 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
   React.useEffect(() => () => {
     const current = drag.current;
     drag.current = undefined;
-    if (current) {
+    if (current?.preview) current.preview.finish(true);
+    else if (current) {
       scene?.finishTransformPosition(current.node, current.start);
     }
   }, [scene, enabled]);
@@ -58,9 +61,11 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
       return;
     }
 
-    const [x, y, z] = transform.translate.get();
-    scene.finishPropertyEdits();
+    const [x, y, z] = node.positionPreview?.position ?? transform.translate.get();
+    const preview = node.positionPreview?.beginDrag();
+    if (!preview) scene.finishPropertyEdits();
     drag.current = {
+      preview,
       pointerId: event.pointerId,
       node,
       x: event.clientX,
@@ -90,8 +95,12 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
       return;
     }
     current.moved = true;
+    const update = (position: Position) => {
+      if (current.preview) current.preview.move(position);
+      else scene.setTransformPosition(current.node, position);
+    };
     if (!dx && !dy) {
-      scene.setTransformPosition(current.node, current.start);
+      update(current.start);
       return;
     }
 
@@ -101,7 +110,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     const [localX, localY, localZ, localW] = vec4.transformMat4(clip, current.clipToLocal);
     const [startX, startY, startZ] = current.start;
     const [anchorX, anchorY, anchorZ] = current.localAnchor;
-    scene.setTransformPosition(current.node, [
+    update([
       startX + localX / localW - anchorX,
       startY + localY / localW - anchorY,
       startZ + localZ / localW - anchorZ,
@@ -117,7 +126,8 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
       moveDrag(event);
     }
     drag.current = undefined;
-    scene?.finishTransformPosition(current.node, cancelled ? current.start : undefined);
+    if (current.preview) current.preview.finish(cancelled);
+    else scene?.finishTransformPosition(current.node, cancelled ? current.start : undefined);
     event.stopPropagation();
   }
 

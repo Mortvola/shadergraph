@@ -1,5 +1,6 @@
 import React from 'react'
 import { ComponentType, type SceneObjectComponent } from '../Renderer/Types'
+import { PlayerInspector } from '../AnimationEditor/AnimationDock';
 import Transform from './Transform'
 import ParticleSystem from './ParticleSystem/ParticleSystem'
 import LightComponent from './Light'
@@ -21,12 +22,13 @@ type PropsType = {
 const Component: React.FC<PropsType> = ({
   componentType,
   component,
-  className,
-  style,
   sceneNode,
 }) => {
   const renderComponent = () => {
     switch (componentType) {
+      case ComponentType.AnimationPlayer:
+        return <PlayerInspector />;
+
       case ComponentType.Transform:
         return <Transform transformProps={(component as TransformProps)} sceneNode={sceneNode} />
 

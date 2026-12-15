@@ -10,6 +10,7 @@ import {
   type SceneObjectModifications,
   type SceneObjectComponents,
 } from './Types';
+import AnimationPlayer, { type PlayerDescriptor } from '../../Animation/AnimationPlayer';
 import TransformProps from '../../Renderer/Properties/TransformProps';
 import type SceneNode from './SceneNode';
 import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
@@ -113,6 +114,10 @@ class SceneObject implements SceneObjectInterface {
         break;
       }
 
+      case ComponentType.AnimationPlayer:
+        this.components[componentType] = new AnimationPlayer(descriptor as PlayerDescriptor);
+        break;
+
       case ComponentType.Cube:
         this.components[componentType] = new CubeProps(descriptor as CubePropsDescriptor);
         break;
@@ -177,9 +182,15 @@ class SceneObject implements SceneObjectInterface {
             break;
           }
 
+          case ComponentType.AnimationPlayer:
+            (component as AnimationPlayer).settings = componentDescriptor as PlayerDescriptor;
+            break;
+
           case ComponentType.Cube: {
             const { castShadows } = componentDescriptor as CubePropsDescriptor;
-            (component as CubeProps).castShadows.applyModifications(castShadows ?? (reset ? true : undefined), override);
+            (component as CubeProps).castShadows.applyModifications(
+              castShadows ?? (reset ? true : undefined), override,
+            );
             this.node?.syncRenderComponent(componentType);
             break;
           }

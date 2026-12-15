@@ -1,6 +1,10 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Circle, Diamond, Film, Magnet, Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
+import { observer } from 'mobx-react-lite';
+import AnimationPlayer, { type Position, type PositionPreview } from '../Animation/AnimationPlayer';
+import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
+import type SceneNode from '../Scene/Types/SceneNode';
 import { PanelTitle } from '../Widgets/PanelTitle';
 import NumberInput from '../Inspector/NumberInput';
 import { examples } from './demo';
@@ -34,6 +38,15 @@ type Controls = {
   pause: () => void,
 };
 const Preview = React.createContext<Controls | null>(null);
+const PlayerPanel = React.createContext<React.ReactNode>(null);
+
+export function PlayerInspector() {
+  return <>{useContext(PlayerPanel)}</>;
+}
+
+export function usePositionPreview() {
+  return useContext(Preview);
+}
 
 function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
   const tracks = controls.curves.filter((_, i) => axis === -1 || axis === i);
@@ -50,25 +63,31 @@ function Value({ axis, controls }: { axis: number, controls: Controls }) {
     onFocus={controls.pause} onChange={value => controls.edit(axis, value)} onEditEnd={controls.pause} />;
 }
 
-// Keep the actual scene fields and their persistence callbacks separate.
-export function PreviewPosition() {
-  const controls = useContext(Preview);
-  if (!controls) return null;
-  return <>
-    <span className={s.label}>Preview XYZ</span>
-    <div className={s.inspector}>
-      {axes.map((name, axis) => <Value key={name} axis={axis} controls={controls} />)}
-      <KeyButton controls={controls} axis={-1} />
-    </div>
-  </>;
+export function PositionKeyButton({ controls }: { controls: Controls }) {
+  return <span className={s.inspectorKey}><KeyButton controls={controls} axis={-1} /></span>;
 }
 
-type Props = { open: boolean, close: () => void, viewport: React.ReactNode, children: React.ReactNode };
+type Props = {
+  open: boolean;
+  show: () => void;
+  close: () => void;
+  node?: SceneNode | null;
+  viewport: React.ReactNode;
+  children: React.ReactNode;
+};
 type Selection = { axis: number, time: number };
 type Drag = { kind: 'seek' } | { kind: 'pan', left: number, x: number }
   | { kind: 'key', key: Selection, clip: Clip, x: number };
 
-export default function AnimationDock({ open, close, viewport, children }: Props) {
+const AnimationDock = observer(function AnimationDock({ open, show, close, node, viewport, children }: Props) {
+  const components = node?.sceneObject.components;
+  const transform = components?.[ComponentType.Transform] as TransformPropsInterface | undefined;
+  const component = components?.[ComponentType.AnimationPlayer];
+  const player = component instanceof AnimationPlayer && transform ? component : undefined;
+  const [previewing, setPreviewing] = useState<AnimationPlayer>();
+  const bound = open && player !== undefined && player === previewing;
+  const authored = player ? transform?.translate.get() : undefined;
+
   const [clips, setClips] = useState(examples);
   const [index, setIndex] = useState(0);
   const { clip } = clips[index];
@@ -99,20 +118,22 @@ export default function AnimationDock({ open, close, viewport, children }: Props
   const drag = useRef<Drag>();
   const scroll = useRef<HTMLDivElement>(null);
   const pose = evaluate(clip, playing ? time : at);
-  const values = channels.map((axis, i) => draft[i] ?? pose[axis] ?? 0);
+  const values = channels.map((axis, i) => draft[i] ?? pose[axis] ?? authored?.[i] ?? 0) as Position;
   const scale = (Math.max(140, width) * zoom - 36) / duration;
   const x = (seconds: number) => 18 + seconds * scale;
   const quantize = (seconds: number) => keyTime(clip, snap ? Math.round(seconds * fps) / fps : seconds);
   const pause = () => setClock(current => current.playing && snap
     ? transport.seek(clip, quantize(current.time)) : transport.pause(current));
 
-  useEffect(() => {
+  // Selection changes release the previous player before the next paint.
+  React.useLayoutEffect(() => {
+    stop();
+    setIndex(player?.clipIndex ?? 0);
+  }, [node, player, transform, node?.scene.root]);
+
+  React.useLayoutEffect(() => {
     if (!open) {
-      setClock(transport.stopped);
-      select(undefined);
-      setRecord(false);
-      setDraft([]);
-      drag.current = undefined;
+      stop();
       return;
     }
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
@@ -144,7 +165,30 @@ export default function AnimationDock({ open, close, viewport, children }: Props
     return () => cancelAnimationFrame(request);
   }, [playing, open, clip]);
 
+  function preview() {
+    if (player && !bound) {
+      node?.scene.finishPropertyEdits();
+      setPreviewing(player);
+    }
+  }
+
+  function stop() {
+    drag.current = undefined;
+    setPreviewing(undefined);
+    setClock(transport.stopped);
+    setDraft([]);
+    select(undefined);
+    setRecord(false);
+  }
+
+  function choose(next: number) {
+    stop();
+    setIndex(next);
+    if (player) player.clipIndex = next;
+  }
+
   function seek(seconds: number) {
+    preview();
     setDraft([]);
     select(undefined);
     setClock(transport.seek(clip, seconds));
@@ -152,6 +196,7 @@ export default function AnimationDock({ open, close, viewport, children }: Props
 
   function play() {
     if (playing) return pause();
+    preview();
     origin.current = transport.play(clip, clock);
     setDraft([]);
     select(undefined);
@@ -163,6 +208,7 @@ export default function AnimationDock({ open, close, viewport, children }: Props
   }
 
   function insert(axis: number, value?: number) {
+    preview();
     const target = playing ? quantize(time) : at;
     setClock(transport.seek(clip, target));
     let next = clip;
@@ -181,14 +227,58 @@ export default function AnimationDock({ open, close, viewport, children }: Props
   }
 
   const controls: Controls = { values, curves: tracks, time: at, frame, insert, pause, edit(axis, value) {
-    pause();
     if (record || tracks[axis].some(key => key.time === at)) insert(axis, value);
     else {
+      preview();
+      pause();
       const staged = [...draft];
       staged[axis] = value;
       setDraft(staged);
     }
   } };
+
+  // Capture one gesture against the starting pose. Pointer moves stage values
+  // only. Auto-key commits the changed channels together on release.
+  const beginDrag: PositionPreview['beginDrag'] = () => {
+    pause();
+    let last: Position | undefined;
+    const session = previewSession.current;
+    const current = () => session === previewSession.current;
+    return {
+      move(position) {
+        if (!current()) return;
+        last = position;
+        setDraft(position.map((v, i) => v === values[i] ? draft[i] : v));
+      },
+      finish(cancelled) {
+        if (!current() || !last) return;
+        if (cancelled) {
+          setDraft(draft);
+        } else if (record) {
+          let next = clip;
+          const target = playing ? quantize(time) : at;
+          last.forEach((v, i) => {
+            if (v !== values[i]) next = insertKey(next, channels[i], target, v);
+          });
+          change(next);
+          setDraft(last.map((v, i) => v === values[i] ? draft[i] : undefined));
+          select({ axis: -1, time: target });
+        }
+      },
+    };
+  };
+  // Invalidate captured drags if their player is stopped or detached.
+  const previewSession = useRef(0);
+  React.useLayoutEffect(() => {
+    if (bound && node) return () => {
+      previewSession.current++;
+      node.setPositionPreview();
+    };
+  }, [bound, node]);
+
+  React.useLayoutEffect(() => {
+    if (bound && node) node.setPositionPreview({ position: values, beginDrag });
+  });
 
   function pointer(event: React.PointerEvent<HTMLDivElement>) {
     const action = drag.current;
@@ -220,7 +310,18 @@ export default function AnimationDock({ open, close, viewport, children }: Props
     </button>;
   }
 
-  return <Preview.Provider value={open ? controls : null}>
+  const clipOptions = clips.map((item, i) => <option key={i} value={i}>{item.name}</option>);
+  const inspector = player ? (
+    <div className={s.player}>
+      <select aria-label="Player clip" value={index} onChange={e => choose(+e.target.value)}>{clipOptions}</select>
+      <button type="button" onClick={() => { show(); play(); }}>{playing ? 'Pause' : 'Play'}</button>
+      <button type="button" onClick={stop} disabled={!bound}>Stop</button>
+      <button type="button" onClick={() => { show(); preview(); }}>Edit clip</button>
+      <small>Clips and selection are temporary.</small>
+    </div>
+  ) : 'A Transform is required.';
+
+  return <PlayerPanel.Provider value={inspector}><Preview.Provider value={bound ? controls : null}>
     <div className={s.workspace}>
       <div className={s.viewport}>{viewport}</div>
       {open && <section className={s.panel} aria-label="Animation editor" style={{ height }}
@@ -239,22 +340,25 @@ export default function AnimationDock({ open, close, viewport, children }: Props
           }} />
         <div className={s.tools}>
           <PanelTitle icon={Film} name="Animation" />
-          <select aria-label="Animation clip" value={index} onChange={e => { seek(0); setIndex(+e.target.value); }}>
-            {clips.map((item, i) => <option key={i} value={i}>{item.name}</option>)}
+          <select aria-label="Animation clip" value={index} onChange={e => choose(+e.target.value)}>
+            {clipOptions}
           </select>
           {tool('New clip', <Plus />, () => {
             const name = window.prompt('Name this temporary clip', 'Clip ' + (clips.length + 1))?.trim();
             if (!name) return;
-            seek(0);
             setClips([...clips, { name, clip: createClip() }]);
-            setIndex(clips.length);
+            choose(clips.length);
           })}
-          {tool('Auto-key preview values', <Circle fill="#c93942" color="#c93942" />, () => setRecord(!record), record)}
+          {player && tool('Preview on selected object', 'Preview', bound ? stop : preview, bound)}
+          {tool('Auto-key preview values', <Circle fill="#c93942" color="#c93942" />, () => {
+            if (!record) preview();
+            setRecord(!record);
+          }, record)}
           {tool('First frame', <SkipBack />, () => seek(0))}
           {tool('Previous frame', <StepBack />, () => seek(transport.stepFrame(clip, time, -1).time))}
           {tool(playing ? 'Pause' : 'Play', playing ? <Pause /> : <Play />, play)}
           {tool('Next frame', <StepForward />, () => seek(transport.stepFrame(clip, time, 1).time))}
-          {tool('Stop', <Square />, () => { seek(0); setRecord(false); })}
+          {tool('Stop', <Square />, stop)}
           {tool('Loop', <Repeat />, () => {
             pause();
             change({ ...clip, loop: !loop });
@@ -343,11 +447,14 @@ export default function AnimationDock({ open, close, viewport, children }: Props
             <option value="linear">Linear</option>
             <option value="step">Step</option>
           </select>
-          <strong>{record ? 'Auto-key' : draft.some(v => v !== undefined) ? 'Unkeyed pose' : 'Preview only'}</strong>
-          <span>Temporary data · Shift-drag to pan</span>
+          <strong>{record ? 'Auto-key' : draft.some(v => v !== undefined) ? 'Unkeyed pose' : 'Session only'}</strong>
+          <span>{player ? (bound ? 'Previewing ' : 'Ready · ') + node?.sceneObject.name.get()
+            : 'Select an object with Animation Player to preview in 3D'}</span>
         </footer>
       </section>}
     </div>
     {children}
-  </Preview.Provider>;
-}
+  </Preview.Provider></PlayerPanel.Provider>;
+});
+
+export default AnimationDock;

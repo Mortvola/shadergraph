@@ -10,6 +10,8 @@ import type { ParticleSystemPropsDescriptor } from './ParticleSystem/Types';
 import type { MaterialItemInterface } from '../State/types';
 import type ParticleSystemProps from './ParticleSystem/ParticleSystemProps';
 import type LightProps from './Properties/LightProps';
+import type AnimationPlayer from '../Animation/AnimationPlayer';
+import type { PlayerDescriptor } from '../Animation/AnimationPlayer';
 import type CubeProps from './Properties/CubeProps';
 import type { PSBoolean, PSVec3Type } from './Properties/Property';
 import type { ValueType } from './ShaderBuilder/GraphDescriptor';
@@ -197,6 +199,7 @@ export enum ComponentType {
   RangeCircle = 'RangeCircle',
   ParticleSystem = 'ParticleSystem',
   Mesh = 'Mesh',
+  AnimationPlayer = 'AnimationPlayer',
   Cube = 'Cube',
   Decal = 'Decal',
 }
@@ -212,6 +215,7 @@ export interface ComponentInterface {
 }
 
 export type ComponentPropsDescriptor =
+  PlayerDescriptor |
   LightPropsDescriptor |
   ParticleSystemPropsDescriptor |
   DecalPropsDescriptor |
@@ -266,7 +270,7 @@ export interface LightInterface extends ComponentInterface {
   props: LightPropsInterface;
 }
 
-export type SceneObjectComponent = TransformProps | ParticleSystemProps | LightProps | CubeProps
+export type SceneObjectComponent = AnimationPlayer | TransformProps | ParticleSystemProps | LightProps | CubeProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
   enabled: PSBoolean;

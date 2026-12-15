@@ -8,6 +8,7 @@ import GameObject2D from './GameObject2d';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ParticleSystemProps from '../Renderer/ParticleSystem/ParticleSystemProps';
+import AnimationPlayer from '../Animation/AnimationPlayer';
 import LightProps from '../Renderer/Properties/LightProps';
 import PopupButton from './PopupButton';
 import Overrides from './Overrides';
@@ -113,6 +114,9 @@ const SceneObject: React.FC<PropsType> = observer(({
 
   const componentTypeName = (type: ComponentType) => {
     switch (type) {
+      case ComponentType.AnimationPlayer:
+        return 'Animation Player';
+
       case ComponentType.Mesh:
         return 'Model';
 
@@ -156,8 +160,12 @@ const SceneObject: React.FC<PropsType> = observer(({
       return [];
     }
     return [
+      { type: ComponentType.AnimationPlayer, name: 'Animation Player', create: () => new AnimationPlayer().settings },
       { type: ComponentType.Light, name: 'Light', create: () => new LightProps().toDescriptor() },
-      { type: ComponentType.ParticleSystem, name: 'Particle System', create: () => new ParticleSystemProps().toDescriptor(false) },
+      {
+        type: ComponentType.ParticleSystem, name: 'Particle System',
+        create: () => new ParticleSystemProps().toDescriptor(false),
+      },
     ].filter(({ type }) => !sceneObject.components[type]).map(({ type, name, create }) => ({
       name,
       action: async () => {
@@ -206,7 +214,8 @@ const SceneObject: React.FC<PropsType> = observer(({
               type="button"
               ref={buttonRef}
               disabled={componentEditPending || (
-                !!sceneObject.components[ComponentType.Light] && !!sceneObject.components[ComponentType.ParticleSystem]
+                !!sceneObject.components[ComponentType.AnimationPlayer] && !!sceneObject.components[ComponentType.Light]
+                && !!sceneObject.components[ComponentType.ParticleSystem]
               )}
               onClick={handleAddClick}
             >

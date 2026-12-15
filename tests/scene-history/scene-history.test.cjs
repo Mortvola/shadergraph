@@ -49,8 +49,10 @@ async function expectSuccess(pending) {
 
 const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'put'].map((method) =>
   [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
+const AnimationPlayer = load('src/Animation/AnimationPlayer.ts').default;
 const rendererTypes = {
-  ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube' },
+  ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
+    AnimationPlayer: 'AnimationPlayer' },
 };
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
@@ -65,9 +67,10 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Drawables/DrawableComponent': { default: { create: async (mesh) => ({ mesh }) } },
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => mesh } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
-  'wgpu-matrix': { vec3: { copy() {} } },
+  'wgpu-matrix': require('wgpu-matrix'),
   '../../Renderer/Drawables/SceneNodes/RenderNode': {
     default: class {
+      translate = new Float32Array(3);
       components = new Set();
       addComponent(component) { this.components.add(component); }
       removeComponent(component) { this.components.delete(component); }
@@ -190,6 +193,7 @@ class HeadlessSceneObject {
       id,
       name: { get: () => liveName },
       components: {
+        ...(components.has('AnimationPlayer') && { AnimationPlayer: new AnimationPlayer(components.get('AnimationPlayer')) }),
         ...(components.has('Transform') && { Transform: transform }),
         ...(components.has('ParticleSystem') && { ParticleSystem: makeParticle(components.get('ParticleSystem')) }),
         ...(components.has('Light') && { Light: new LightProps(components.get('Light')) }),
@@ -198,6 +202,10 @@ class HeadlessSceneObject {
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       removeComponent(type) { delete this.components[type]; },
       updateComponent(type, descriptor, override, reset) {
+        if (reset && type === 'AnimationPlayer') {
+          this.components.AnimationPlayer = new AnimationPlayer(descriptor);
+          return;
+        }
         if (reset && type === 'Light' && !this.components.Light) {
           this.components.Light = new LightProps(descriptor);
           return;
@@ -2036,4 +2044,58 @@ test('point shadow slots default to two and persist independently per project', 
 
   assert.equal((await request('PATCH', firstPath, { pointShadowSlots: 3 })).status, 400);
   assert.equal((await expectSuccess(request('GET', firstPath))).pointShadowSlots, 4);
+});
+
+test('animation player presence persists but preview positions stay on a single expanded instance', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const prefab = await createScene(db, 'Animated cube');
+    const definition = await Scene.fromDescriptor(prefab);
+    const cube = await definition.addChild({ type: 'Cube', props: { toDescriptor: () => ({}) } }, 'Cube', definition.root);
+    const props = new AnimationPlayer().toDescriptor(false);
+    await definition.setComponentPresence(cube, 'AnimationPlayer', props);
+    assert.equal(definition.undoSceneLabel, 'Undo Add Animation Player');
+    await definition.stepSceneHistory('undo');
+    assert.equal(cube.sceneObject.components.AnimationPlayer, undefined);
+    await definition.stepSceneHistory('redo');
+    assert.ok(cube.sceneObject.components.AnimationPlayer);
+    const main = await createScene(db, 'Preview');
+    const scene = await Scene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children.map(instance => instance.children[0]);
+    const player = first.sceneObject.components.AnimationPlayer;
+    assert.ok(player);
+    player.clipIndex = 1;
+    assert.equal(second.sceneObject.components.AnimationPlayer.clipIndex, 0);
+    assert.equal(player.toDescriptor(true), undefined);
+    const label = scene.undoSceneLabel;
+    const saved = async () => (await db.query(
+      'select type, props from components where scene_object_id = $1 order by type', [cube.sceneObject.id],
+    )).rows;
+    const before = await saved();
+    const original = [...first.renderNode.translate];
+    first.setPositionPreview({ position: [4, 5, 6] });
+    first.transformChanged();
+    assert.deepEqual([...first.renderNode.translate], [4, 5, 6]);
+    assert.deepEqual([...first.sceneObject.components.Transform.translate.get()], original);
+    assert.deepEqual([...second.renderNode.translate], original);
+    first.setPositionPreview();
+    assert.deepEqual([...first.renderNode.translate], original);
+    await scene.pendingSaves;
+    assert.equal(scene.undoSceneLabel, label);
+    assert.equal(scene.hasUnsavedEdits, false);
+    assert.deepEqual(await saved(), before);
+    assert.equal((await db.query('select * from node_modifications where scene_id = $1', [main.id])).rowCount, 0);
+    await definition.setComponentPresence(cube, 'AnimationPlayer', null);
+    assert.equal(cube.sceneObject.components.AnimationPlayer, undefined);
+    await definition.stepSceneHistory('undo');
+    assert.ok((await Scene.fromDescriptor(prefab)).root.children[0].sceneObject.components.AnimationPlayer);
+  } finally {
+    await db.end();
+  }
 });

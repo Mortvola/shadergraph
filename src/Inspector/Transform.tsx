@@ -1,5 +1,5 @@
 import React from 'react';
-import { PreviewPosition } from '../AnimationEditor/AnimationDock';
+import { PositionKeyButton, usePositionPreview } from '../AnimationEditor/AnimationDock';
 import NumberInput from './NumberInput';
 import type TransformProps from '../Renderer/Properties/TransformProps';
 import styles from './Inspector.module.scss'
@@ -21,6 +21,7 @@ const Transform: React.FC<PropsType> = observer(({
   transformProps,
   sceneNode,
 }) => {
+  const preview = usePositionPreview();
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
   const trackTransform = isOverride
@@ -42,7 +43,6 @@ const Transform: React.FC<PropsType> = observer(({
 
   return (
     <div className={componentStyles.properties}>
-      <PreviewPosition />
       {([
         ['translate', 'Translate'],
         ['rotate', 'Rotate'],
@@ -56,22 +56,30 @@ const Transform: React.FC<PropsType> = observer(({
           componentType={ComponentType.Transform}
           propertyPath={channel}
         >
-          <div className={styles.transform}>
+          <div className={styles.transform} data-preview={preview && channel === 'translate' || undefined}>
             {([0, 1, 2] as const).map((axis) => {
               const value = transformProps[channel].get()[axis];
               return (
                 <NumberInput
                   key={axis}
-                  value={channel === 'rotate' ? radToDeg(value) : value}
-                  readOnly={readOnly}
-                  title={trackTransform
-                    ? 'Edits save after a pause. Each saved change can be undone.'
-                    : undefined}
-                  onChange={(value) => changeAxis(channel, axis, value)}
-                  onEditEnd={trackTransform ? () => scene.finishPropertyEdits() : undefined}
+                  {...(preview && channel === 'translate' ? {
+                    value: Number(preview.values[axis].toFixed(3)),
+                    title: 'Animation preview. Edits affect the clip only.',
+                    onFocus: preview.pause,
+                    onChange: (next: number) => preview.edit(axis, next),
+                    onEditEnd: preview.pause,
+                  } : {
+                    value: channel === 'rotate' ? radToDeg(value) : value,
+                    readOnly: !!preview || readOnly,
+                    title: trackTransform ? 'Edits save after a pause. Each saved change can be undone.' : undefined,
+                    onChange: (next: number) => changeAxis(channel, axis, next),
+                    onEditEnd: trackTransform ? () => scene.finishPropertyEdits() : undefined,
+                  })}
+                  ariaLabel={label + ' ' + 'XYZ'[axis]}
                 />
               );
             })}
+            {preview && channel === 'translate' && <PositionKeyButton controls={preview} />}
           </div>
         </Property>
       ))}

@@ -1,4 +1,5 @@
 import { computed, observable, runInAction } from 'mobx';
+import type { PositionPreview } from '../../Animation/AnimationPlayer';
 import RenderNode from '../../Renderer/Drawables/SceneNodes/RenderNode';
 import {
   type SceneObjectInterface, type SceneInterface, type SceneItemType,
@@ -461,12 +462,22 @@ class SceneNode {
     return (this.enabledProperty?.get() ?? true) && (this.parent?.active ?? true);
   }
 
+  // This overlay is local to one expanded instance. It bypasses observable
+  // transform setters, which record history and persist scene or prefab edits.
+  positionPreview?: PositionPreview;
+
+  setPositionPreview(preview?: PositionPreview) {
+    this.positionPreview = preview;
+    const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
+    if (transform) vec3.copy(preview?.position ?? transform.translate.get(), this.renderNode.translate);
+  }
+
   transformChanged() {
     const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface
 
     this.renderNode.enabled = transform?.enabled?.get() ?? true;
     if (transform) {
-      vec3.copy(transform.translate.get(), this.renderNode.translate)
+      vec3.copy(this.positionPreview?.position ?? transform.translate.get(), this.renderNode.translate)
       this.renderNode.setFromAngles(
         transform.rotate.get()[0],
         transform.rotate.get()[1],

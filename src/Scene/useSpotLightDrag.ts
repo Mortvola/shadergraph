@@ -123,7 +123,7 @@ export default function useSpotLightDrag(scene: SceneInterface) {
     handle: SpotHandle, viewProjection: Mat4,
   ) {
     const canEdit = (node.sceneObject.isTopLevel && !node.modifierNode) || node.getTopLevelModifierNode()?.modifierNode;
-    if (event.button !== 0 || drag.current || scene.sceneHistoryPending || !canEdit) return;
+    if (event.button !== 0 || drag.current || scene.sceneHistoryPending || node.positionPreview || !canEdit) return;
     const { width, height } = overlay.getBoundingClientRect();
     const clipToWorld = mat4.inverse(viewProjection);
     if (!width || !height || !clipToWorld.every(Number.isFinite)) return;
