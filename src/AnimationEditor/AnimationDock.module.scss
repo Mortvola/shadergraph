@@ -229,3 +229,39 @@
   text-align: left;
   width: 100%;
 }
+
+.body.sheet {
+  grid-template-columns: min(236px, 42%) minmax(0, 1fr);
+  overflow: auto;
+  .scroll { overflow: visible; }
+  .labels {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    > div:first-child { position: sticky; top: 0; z-index: 1; }
+    [data-kind=node] { background: #e2e8ef; font-weight: 600; }
+    [data-kind=property] { padding-left: 19px; }
+    [data-kind=channel] { padding-left: 50px; gap: 10px; }
+    .rowName {
+      flex: 1;
+      min-width: 0;
+      justify-content: flex-start;
+      span { overflow: hidden; text-overflow: ellipsis; }
+    }
+  }
+  .timeline { min-height: 100%; height: auto; background-color: #fafbfd; }
+  .head { top: 0; }
+}
+.ruler {
+  height: 28px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #dce2e9;
+}
+.lane {
+  position: relative;
+  height: 28px;
+  &[data-kind=node] { background: #b6c6d74d; }
+  &[data-current=true] { background: #8fc2f333; }
+}

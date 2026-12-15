@@ -327,13 +327,48 @@ export function moveSelection(clip: Clip, target: Target, ids: KeySet, delta: nu
   return place(clip, target, entries, ids);
 }
 
-export function pasteSelection(clip: Clip, target: Target, entries: CopiedKey[], time: number) {
-  const first = Math.min(...entries.map(entry => entry.key.time));
+export function pasteSelection(clip: Clip, target: Target, entries: CopiedKey[], time: number,
+  first = Math.min(...entries.map(entry => entry.key.time))) {
   const copies = entries.map(({ axis, key }) => ({ axis, key: {
     ...key, id: crypto.randomUUID(), time: shiftedTime(clip, time + key.time - first),
   } }));
   const next = place(clip, target, copies, new Set());
   return { clip: next, ids: new Set(next === clip ? [] : copies.map(entry => entry.key.id)) };
+}
+
+export function selectedTracks(clip: Clip, ids: KeySet) {
+  if (!ids.size) return [];
+  return clip.tracks.filter(track => axes.some(axis => track.channels[axis]?.some(key => ids.has(key.id))));
+}
+
+// A rejected edit on one track must roll back the whole gesture.
+export function editSelection(clip: Clip, ids: KeySet, update: (current: Clip, target: Target) => Clip) {
+  let result = clip;
+  for (const { target } of selectedTracks(clip, ids)) {
+    const next = update(result, target);
+    if (next === result) return clip;
+    result = next;
+  }
+  return result;
+}
+
+export type CopiedTrack = { target: Target, entries: CopiedKey[] };
+
+export function copyTracks(clip: Clip, ids: KeySet): CopiedTrack[] {
+  return selectedTracks(clip, ids).map(({ target }) => ({ target, entries: copySelection(clip, target, ids) }));
+}
+
+export function pasteTracks(clip: Clip, active: Target, groups: CopiedTrack[], time: number) {
+  const first = Math.min(...groups.flatMap(group => group.entries.map(entry => entry.key.time)));
+  let result = clip;
+  const ids = new Set<string>();
+  for (const { target, entries } of groups) {
+    const pasted = pasteSelection(result, groups.length === 1 ? active : target, entries, time, first);
+    if (pasted.clip === result) return { clip, ids: new Set<string>() };
+    result = pasted.clip;
+    pasted.ids.forEach(id => ids.add(id));
+  }
+  return { clip: result, ids };
 }
 
 export function setClipTiming(clip: Clip, duration: number, frameRate: number) {

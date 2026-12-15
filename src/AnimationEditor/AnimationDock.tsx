@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Circle, Copy, Eye, EyeOff, ClipboardPaste, Maximize, Diamond, Film, Redo2, Undo2,
-  Magnet, Minus, Pause, Play, Plus,
+import { ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, Circle, Copy, Eye, EyeOff, ClipboardPaste, Maximize,
+  Diamond, Film, Redo2, Undo2, Magnet, Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
 import { computed } from 'mobx';
 import { descendants, readProperties, type Authored } from '../Animation/Bindings';
@@ -14,9 +14,9 @@ import NumberInput from '../Inspector/NumberInput';
 import type Project from '../Project/Types/Project';
 import {
   axes as channels, addressKey, createClip, sample, properties, rebindTrack, removeTrack, rootPosition, targetKey,
-  propertySpec, bind, constrain, insertKey, keyTime, moveSelection, copySelection, pasteSelection, deleteSelection,
-  applyPreset, setTangents,
-  type CopiedKey, type Key, type TangentMode, type Side, type Preset,
+  propertySpec, bind, constrain, insertKey, keyTime, moveSelection, copyTracks, pasteTracks, deleteSelection,
+  applyPreset, setTangents, editSelection, selectedTracks,
+  type CopiedTrack, type Key, type TangentMode, type Side, type Preset,
   type Clip, type Curve, type Property, type Target,
 } from '../Animation/Clip';
 import { activeClips, compileSequence, crossings, dispatchCrossing } from '../Animation/Sequence';
@@ -28,6 +28,7 @@ import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
 import PlayerSettings from './PlayerSettings';
 import type Playback from '../Animation/Playback';
+import { sheetRows } from './DopeSheet';
 import ClipTiming from './ClipTiming';
 import s from './AnimationDock.module.scss';
 
@@ -231,7 +232,7 @@ const AnimationDock = observer(function AnimationDock({
   const definition = displaySpec(active.property);
   const tracks = React.useMemo(() => channelNames(active.property).map(axis => activeTrack?.channels[axis] ?? []),
     [activeTrack, active.property]);
-  const all = React.useMemo(() => [...new Set(tracks.flat().map(k => k.time))].sort((a, b) => a - b), [tracks]);
+
   const [view, setView] = useState<Bounds>();
   const [curves, setCurves] = useState(false);
   const [hidden, setHidden] = useState(new Set<number>());
@@ -260,15 +261,23 @@ const AnimationDock = observer(function AnimationDock({
   const [height, setHeight] = useState(285);
   const [record, setRecord] = useState(false);
   const [snap, setSnap] = useState(true);
-  const [expanded, setExpanded] = useState(true);
+  const [collapsed, setCollapsed] = useState(new Set<string>());
+  const sheet = !curves && !sequencing;
+  const rows = React.useMemo(() => sheet ? sheetRows(clip, active, collapsed) : [], [sheet, clip, active, collapsed]);
+  function toggleRow(id: string) {
+    const next = new Set(collapsed);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setCollapsed(next);
+  }
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(600);
   const [draft, setDraft] = useState<Record<string, (number | undefined)[]>>({});
   const [rawSelection, select] = useState(new Set<string>());
   const selection = React.useMemo(() => {
-    if (!curves || (!hidden.size && solo === undefined)) return rawSelection;
+    if (!curves) return rawSelection;
     return new Set(visible.flat().filter(key => rawSelection.has(key.id)).map(key => key.id));
-  }, [rawSelection, curves, hidden, solo, visible]);
+  }, [rawSelection, curves, visible]);
 
   function showChannels(mask: Set<number>, isolated?: number, highlight?: number) {
     select(new Set());
@@ -288,11 +297,15 @@ const AnimationDock = observer(function AnimationDock({
       setFocus(focus === axis ? undefined : axis);
     }
   }
-  const [clipboard, setClipboard] = useState<CopiedKey[]>([]);
-  const chosen = tracks.flat().filter(key => selection.has(key.id));
-  const chosenTimes = new Set(chosen.map(key => key.time));
+  const [clipboard, setClipboard] = useState<CopiedTrack[]>([]);
+  const selectedProperties = React.useMemo(() => selectedTracks(clip, selection), [clip, selection]);
+  const selectedCurves = selectedProperties.flatMap(track => Object.values(track.channels));
+  const chosen = selectedCurves.flat().filter(key => selection.has(key.id));
+  const discrete = selectedProperties.some(track => propertySpec(track.target.property).discrete);
   const drag = useRef<Drag>();
-  const scroll = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const scroll = sheet ? body : viewportRef;
   const scale = (Math.max(140, width) * zoom - 36) / duration;
   const x = (seconds: number) => 18 + seconds * scale;
   const quantize = (seconds: number) => keyTime(clip, snap ? Math.round(seconds * fps) / fps : seconds);
@@ -318,6 +331,7 @@ const AnimationDock = observer(function AnimationDock({
   React.useLayoutEffect(() => {
     stop();
     setActive(doc.clip.tracks[0]?.target ?? rootPosition);
+    setCollapsed(new Set(doc.clip.tracks.length > 1 ? doc.clip.tracks.map(t => targetKey(t.target)) : []));
     return () => { doc.finish(); };
   }, [doc]);
 
@@ -341,19 +355,36 @@ const AnimationDock = observer(function AnimationDock({
       setWidth(entry.contentRect.width);
       setPlotHeight(Math.max(145, entry.contentRect.height));
     });
-    observer.observe(scroll.current!);
+    observer.observe(viewportRef.current!);
     return () => observer.disconnect();
   }, [open]);
+
+  React.useLayoutEffect(() => {
+    if (body.current) {
+      body.current.scrollTop = 0;
+      body.current.scrollLeft = 0;
+    }
+    if (viewportRef.current) viewportRef.current.scrollLeft = 0;
+  }, [sheet, doc]);
+
+  React.useLayoutEffect(() => {
+    if (!sheet || !open || drag.current) return;
+    const panel = body.current;
+    const row = panel?.querySelector<HTMLElement>('[data-active-track]');
+    if (!panel || !row) return;
+    const top = row.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    if (top < 28 || top + 28 > panel.clientHeight) panel.scrollTop += top - 56;
+  }, [sheet, open, doc, targetKey(active)]);
 
   // Follow the playhead on transport changes without fighting manual panning.
   const playheadX = x(time);
   React.useLayoutEffect(() => {
     const view = scroll.current;
     if (!view || drag.current) return;
-    if (playheadX < view.scrollLeft + 12 || playheadX > view.scrollLeft + view.clientWidth - 12) {
-      view.scrollLeft = playheadX - view.clientWidth / 2;
+    if (playheadX < view.scrollLeft + 12 || playheadX > view.scrollLeft + width - 12) {
+      view.scrollLeft = playheadX - width / 2;
     }
-  }, [playheadX, width, open]);
+  }, [playheadX, width, open, sheet]);
 
   const origin = useRef(transport.stopped);
   const previewTree = useRef(tree);
@@ -426,26 +457,28 @@ const AnimationDock = observer(function AnimationDock({
   }
 
   function focusTrack(target: Target) {
+    if (collapsed.has(addressKey(target))) toggleRow(addressKey(target));
     setActive(target);
     select(new Set());
   }
 
   function remove() {
     if (!selection.size) return;
-    change(deleteSelection(clip, active, selection));
+    change(editSelection(clip, selection, (next, target) => deleteSelection(next, target, selection)));
     select(new Set());
   }
 
   function copy() {
-    if (selection.size) setClipboard(copySelection(clip, active, selection));
+    if (selection.size) setClipboard(copyTracks(clip, selection));
   }
 
   function paste() {
     if (!clipboard.length) return;
-    if (curves && clipboard.some(key => isHidden(channels.indexOf(key.axis)))) {
+    if (curves && clipboard.length > 1) return setCreateError('Use the Dope Sheet to paste multiple tracks.');
+    if (curves && clipboard[0].entries.some(key => isHidden(channels.indexOf(key.axis)))) {
       return setCreateError('Show the copied channels before pasting.');
     }
-    const result = pasteSelection(clip, active, clipboard, at);
+    const result = pasteTracks(clip, active, clipboard, at);
     if (result.clip === clip) {
       return setCreateError('Check the property type, value range, key overlap and clip duration before pasting.');
     }
@@ -511,6 +544,7 @@ const AnimationDock = observer(function AnimationDock({
       change(next);
       setDraft({ ...draft, [id]: draft[id]?.map((v, i) => axis === -1 || axis === i ? undefined : v) ?? [] });
       setActive(target);
+      if (collapsed.has(addressKey(target))) toggleRow(addressKey(target));
       select(idsAt(next, target, axis, seconds));
     }
     return {
@@ -631,7 +665,8 @@ const AnimationDock = observer(function AnimationDock({
       if (Math.abs(dx) >= 3 || Math.abs(dy) >= 3) action.cycle = undefined;
       const seconds = Math.abs(dx) < 3 ? action.time : quantize(action.time + dx / scale);
       const valueDelta = curves && Math.abs(dy) >= 3 ? -dy * units : 0;
-      const next = moveSelection(action.clip, active, action.ids, seconds - action.time, valueDelta);
+      const next = editSelection(action.clip, action.ids, (current, target) =>
+        moveSelection(current, target, action.ids, seconds - action.time, valueDelta));
       change(next);
       setClock(transport.seek(clip, next === action.clip ? action.time : seconds));
     }
@@ -691,7 +726,9 @@ const AnimationDock = observer(function AnimationDock({
       const pick = index < 0 ? mark : toggle ? next : stack[index];
       const axis = Number(pick.dataset.axis);
       const time = Number(pick.dataset.time);
-      const hits = idsAt(clip, active, axis, time);
+      const row = rows[Number(pick.dataset.row)];
+      const hits = row ? new Set(row.marks.get(time)!.map(key => key.id)) : idsAt(clip, active, axis, time);
+      if (row) setActive(row.target);
       if (curves) setFocus(axis);
       // Defer cycling until release so dragging always moves the selected key.
       const cycle = index >= 0 && stack.length > 1 && !toggle ? () => {
@@ -722,11 +759,11 @@ const AnimationDock = observer(function AnimationDock({
     }
   }
 
-  const rows = expanded || curves ? [-1, ...tracks.map((_, i) => i)] : [-1];
+
   const step = [1, 2, 5, 10, 15, 30].find(n => n * scale / fps >= 36) ?? Math.ceil(36 * fps / scale);
   const modes = new Set(chosen.map(key => key.interpolation));
   const tangentModes = new Set(chosen.map(key => key.tangent?.mode ?? 'auto'));
-  const hasCubic = tracks.some(curve => curve.some((key, i) => selection.has(key.id)
+  const hasCubic = !discrete && selectedCurves.some(curve => curve.some((key, i) => selection.has(key.id)
     && (key.interpolation === 'cubic' || curve[i - 1]?.interpolation === 'cubic')));
 
   function tool(label: string, icon: React.ReactNode, click: () => void, active?: boolean, disabled = false) {
@@ -827,10 +864,19 @@ const AnimationDock = observer(function AnimationDock({
   const missing = player && clip.tracks.filter(track => !resolved(track.target)).length;
   const trackTargets = clip.tracks.map(t => t.target);
   if (!activeTrack) trackTargets.push(active);
+  function nodeLabel(target: Target) {
+    return byAddress.get(addressKey(target))?.label ??
+      (target.nodeId === null ? 'Player' : 'Node ' + [...target.instancePath, target.nodeId].join(' / '));
+  }
   function trackLabel(target: Target) {
-    const label = byAddress.get(addressKey(target))?.label ??
-      (target.nodeId === null ? 'Player' : addressKey(target));
-    return (player && !resolved(target) ? 'Missing · ' : '') + label + ' · ' + propertyLabel(target.property);
+    return (player && !resolved(target) ? 'Missing · ' : '') + nodeLabel(target)
+      + ' · ' + propertyLabel(target.property);
+  }
+  function rowLabel(row: typeof rows[number]) {
+    if (row.kind === 'node') return nodeLabel(row.target);
+    if (row.kind === 'channel') return displaySpec(row.target.property).labels[row.axis];
+    return (player && !resolved(row.target) ? 'Missing · ' : '') + propertyLabel(row.target.property)
+      + (row.target.property === 'rotate' ? ' °' : '');
   }
   function manageTrack(action: 'remove' | 'rebind', target?: Target) {
     pause();
@@ -901,7 +947,8 @@ const AnimationDock = observer(function AnimationDock({
           else if (command && key === 'v') paste();
           else if (command && key === 'a') {
             pause();
-            select(new Set(visible.flat().map(key => key.id)));
+            const curvesToSelect = sheet ? clip.tracks.flatMap(track => Object.values(track.channels)) : visible;
+            select(new Set(curvesToSelect.flat().map(key => key.id)));
           }
           else if (key === 'delete' || key === 'backspace') remove();
           else if (key === 'f' && !command) frameAll();
@@ -954,7 +1001,7 @@ const AnimationDock = observer(function AnimationDock({
           {tool('Frame all keys (F)', <Maximize />, frameAll)}
           {tool('Close animation', <X />, close)}
         </div>
-        <div className={s.body}>
+        <div ref={body} className={sheet ? s.body + ' ' + s.sheet : s.body}>
           {sequencing ? <div className={s.labels}>
             <div>Sequence</div>
             {!cues.length && <div>Add items below</div>}
@@ -971,15 +1018,39 @@ const AnimationDock = observer(function AnimationDock({
                   {trackLabel(t)}{!index.has(targetKey(t)) && ' (unkeyed)'}
                 </option>)}
               </select>
+              {sheet && (collapsed.size
+                ? tool('Expand all tracks', <ChevronsUpDown />, () => setCollapsed(new Set()))
+                : tool('Collapse all channels', <ChevronsDownUp />,
+                  () => setCollapsed(new Set(trackTargets.map(targetKey)))))}
               {tool('Remove track', <Minus />, () => manageTrack('remove'), undefined, !activeTrack)}
             </div>
-            {rows.map(axis => <div key={axis} className={curves && focus === axis ? s.focused : undefined}>
-              {axis < 0 ? <button title={curves ? 'Show all curves' : undefined}
-                onClick={() => curves ? showChannels(new Set()) : setExpanded(!expanded)}>
-                {curves ? <Eye /> : expanded ? <ChevronDown /> : <ChevronRight />}
-                {definition.label}{active.property === 'rotate' && ' °'}
-              </button> : <>
-                {curves ? <>
+            {sheet ? rows.map(row => {
+              const { id, target, axis, kind } = row;
+              const selected = targetKey(target) === targetKey(active);
+              const values = controlsFor(target);
+              const name = rowLabel(row);
+              return <div key={id} data-kind={kind} data-active-track={kind === 'property' && selected || undefined}
+                className={selected && kind !== 'node' ? s.focused : undefined}>
+                {kind !== 'channel' && <button aria-expanded={!collapsed.has(id)}
+                  title={(collapsed.has(id) ? 'Expand ' : 'Collapse ') + name} onClick={() => toggleRow(id)}>
+                  {collapsed.has(id) ? <ChevronRight /> : <ChevronDown />}
+                </button>}
+                <button className={s.rowName} style={{ color: colors[axis] }}
+                  title={kind === 'node' ? name : trackLabel(target)}
+                  onClick={() => kind === 'node' ? toggleRow(id) : focusTrack(target)}>
+                  <span>{name}</span>
+                </button>
+                {kind === 'channel' && <Value axis={axis} controls={values} />}
+                {kind !== 'node' && <KeyButton axis={axis} controls={values} />}
+              </div>;
+            }) : <>
+              <div>
+                <button title="Show all curves" onClick={() => showChannels(new Set())}>
+                  <Eye />{definition.label}{active.property === 'rotate' && ' °'}
+                </button>
+                <KeyButton axis={-1} controls={controls} />
+              </div>
+              {tracks.map((_, axis) => <div key={axis} className={focus === axis ? s.focused : undefined}>
                   <button title={'Select ' + definition.labels[axis] + ' curve'} aria-pressed={focus === axis}
                     style={{ color: colors[axis] }} onClick={() => focusCurve(axis)}>{definition.labels[axis]}</button>
                   {tool((isHidden(axis) ? 'Show ' : 'Hide ') + definition.labels[axis] + ' curve',
@@ -993,39 +1064,52 @@ const AnimationDock = observer(function AnimationDock({
                     const next = solo === axis ? undefined : axis;
                     showChannels(hidden, next, next);
                   }, solo === axis)}
-                </> : <b style={{ color: colors[axis] }}>{definition.labels[axis]}</b>}
-                <Value axis={axis} controls={controls} />
-              </>}
-              <KeyButton axis={axis} controls={controls} />
-            </div>)}
+                  <Value axis={axis} controls={controls} />
+                  <KeyButton axis={axis} controls={controls} />
+              </div>)}
+            </>}
           </div>}
-          <div className={s.scroll} ref={scroll}>
+          <div className={s.scroll} ref={viewportRef}>
             <div className={s.timeline} style={{ width: x(duration) + 18 }} tabIndex={0}
               title="Shift-click keys to select several. Shift-drag empty space to pan. F frames all keys."
               onPointerDown={startPointer} onPointerMove={pointer}
               onPointerCancel={() => finishDrag(true)} onLostPointerCapture={() => finishDrag()}>
               {Array.from({ length: end / step + 1 }, (_, i) =>
-                <span key={i} className={s.tick} style={{ left: x(i * step / fps) }}>{i * step}</span>)}
+                <span key={i} className={s.tick} style={{ left: x(i * step / fps) }}>{!sheet && i * step}</span>)}
+              {sheet && <div className={s.ruler}>
+                {Array.from({ length: end / step + 1 }, (_, i) =>
+                  <span key={i} className={s.tick} style={{ left: x(i * step / fps) }}>{i * step}</span>)}
+                <div className={s.head} style={{ left: playheadX }} />
+              </div>}
               {sequencing ? cues.map((cue, i) => <button key={cue.id}
                 {...cueStyle(cue, library, duration, x, i)} aria-pressed={cue === selectedCue}
                 aria-label={cue.kind + ' ' + label(cue, library)}
                 onClick={e => { if (!e.detail) chooseCue(cue); }}>
                 {cue.kind === 'clip' ? label(cue, library) : ''}
-              </button>) : <>{curves && <CurveGraph focus={focus} tracks={visible} duration={duration}
-                selection={selection} labels={definition.labels} height={plotHeight} x={x} y={y} />}
-              {rows.map(axis => {
-                if (curves && axis < 0) return null;
-                const marks = axis < 0 ? all.map(time => ({ id: time, time, value: 0 })) : visible[axis];
-                return marks.map(key => <span hidden={curves && (y(key.value) < 30 || y(key.value) > plotHeight)}
-                  key={axis + '/' + key.id} className={s.key}
-                  title={(definition.labels[axis] ?? definition.label) + ' · Frame ' + round(key.time * fps)
-                    + (curves ? ' · Click again to cycle overlapping keys' : '')}
-                  data-time={key.time} data-axis={axis} data-key-id={key.id}
-                  style={{ zIndex: curves && focus === axis ? 1 : undefined,
-                    left: x(key.time), top: curves ? y(key.value) : 69 + axis * 28,
-                    background: (axis < 0 ? chosenTimes.has(key.time) : selection.has(String(key.id)))
-                      ? '#ffb727' : colors[axis] ?? '#354963' }} />);
-              })}
+              </button>) : sheet ? rows.map((row, i) =>
+                <div className={s.lane} key={row.id} data-kind={row.kind}
+                  data-current={row.kind === 'property' && targetKey(row.target) === targetKey(active)}>
+                  {[...row.marks].map(([seconds, keys]) => {
+                    const count = keys.filter(key => selection.has(key.id)).length;
+                    const color = colors[row.axis] ?? '#354963';
+                    return <span key={seconds} className={s.key}
+                      title={rowLabel(row) + ' · Frame ' + round(seconds * fps) + ' · '
+                        + keys.length + (keys.length === 1 ? ' key' : ' keys')}
+                      data-time={seconds} data-row={i} data-axis={row.axis}
+                      style={{ left: x(seconds), top: '50%', background: !count ? color : count === keys.length
+                        ? '#ffb727' : 'linear-gradient(90deg, #ffb727 50%, ' + color + ' 50%)' }} />;
+                  })}
+                </div>) : <>
+                <CurveGraph focus={focus} tracks={visible} duration={duration}
+                  selection={selection} labels={definition.labels} height={plotHeight} x={x} y={y} />
+                {visible.map((track, axis) => track.map(key =>
+                  <span hidden={y(key.value) < 30 || y(key.value) > plotHeight}
+                    key={key.id} className={s.key}
+                    title={definition.labels[axis] + ' · Frame ' + round(key.time * fps)
+                      + ' · Click again to cycle overlapping keys'}
+                    data-time={key.time} data-axis={axis} data-key-id={key.id}
+                    style={{ zIndex: focus === axis ? 1 : undefined, left: x(key.time), top: y(key.value),
+                      background: selection.has(key.id) ? '#ffb727' : colors[axis] }} />))}
               </>}
               <div className={s.head} style={{ left: playheadX }} />
             </div>
@@ -1053,11 +1137,15 @@ const AnimationDock = observer(function AnimationDock({
               .map(t => <option key={addressKey(address)} value={targetKey(t)}>{label}</option>))}
           </select>}
           {tool('Dope Sheet', 'Dope Sheet', () => { select(selection); setCurves(false); }, !curves)}
-          {tool('Curves', 'Curves', () => setCurves(true), curves)}
+          {tool('Curves', 'Curves', () => {
+            select(new Set(visible.flat().filter(key => selection.has(key.id)).map(key => key.id)));
+            setCurves(true);
+          }, curves)}
           <select aria-label="Key interpolation" title="Interpolation from the selected key to the next"
-            disabled={!selection.size || definition.discrete} value={modes.size === 1 ? [...modes][0] : ''}
+            disabled={!selection.size || discrete} value={modes.size === 1 ? [...modes][0] : ''}
             onChange={e => {
-              change(applyPreset(clip, active, selection, e.target.value as Preset));
+              change(editSelection(clip, selection, (next, target) =>
+                applyPreset(next, target, selection, e.target.value as Preset)));
               setView(undefined);
             }}>
             <option value="" disabled>{selection.size ? 'Mixed' : 'Select key'}</option>
@@ -1070,7 +1158,8 @@ const AnimationDock = observer(function AnimationDock({
           </select>
           {hasCubic && <select aria-label="Tangent mode"
             value={tangentModes.size === 1 ? [...tangentModes][0] : ''}
-            onChange={e => change(setTangents(clip, active, selection, e.target.value as TangentMode))}>
+            onChange={e => change(editSelection(clip, selection, (next, target) =>
+              setTangents(next, target, selection, e.target.value as TangentMode)))}>
             <option value="" disabled>Mixed</option>
             <option value="auto">Automatic</option>
             <option value="linked">Linked</option>
