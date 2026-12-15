@@ -28,6 +28,13 @@ The feature backlog is listed in priority order. The network investigation depen
 
 ## Particle simulation
 
+Investigate these behaviors in [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) before the [milestone 7 performance work](property-system.md#migration-milestones). Use seeded replay to capture the expected results once the behavior is agreed.
+
+- [ ] **P1. Sample burst count curves at the scheduled time.** `burst` passes zero to `count.getValue` for every cycle. Verify that a rising curve produces different counts early and late in the same period, including when one update spans both bursts. Check that the curve restarts on the next loop.
+- [ ] **P1. Verify Speed Modifier behavior.** `updateParticle` multiplies the current velocity every step, so a constant 0.5 halves it repeatedly. Define whether the control scales speed or applies damping. With gravity and collisions disabled, compare velocities at the same elapsed time using different step sizes. Cover constant and animated values.
+- [ ] **P2. Define fractional burst counts.** The loop emits three particles for a count of 2.1 when capacity permits. Choose an explicit rounding rule and test fractional, zero and integer counts from constants, curves and random ranges. Verify that the particle limit still holds.
+- [ ] **P2. Check random values over a particle’s lifetime.** Repeated sampling can introduce jitter in size, rotation and speed. Decide which properties should keep a per-particle random factor as their curves evolve. Check successive frames, variation between particles and reproducibility after seeking backward.
+- [ ] **P2. Verify collision timing and motion after impact.** `collided` estimates the remaining step from the distance traveled before contact. Test a known mid-step impact against a plane and compare the final position and velocity with a step split at the exact impact time. Include grazing contact and a particle already touching the plane.
 - [ ] **P2. Implement Box emission.** The [shape selector](../src/Inspector/ParticleSystem/Shapes/ShapeTypeSelector.tsx) offers Box, but [Shape](../src/Renderer/ParticleSystem/Shapes/Shape.ts) falls through to a zero position and direction. Verify sampled positions lie within the box, directions follow the chosen emission behavior and seeded replay is repeatable.
 - [ ] **P2. Account for all three size axes in particle collisions.** [ParticleSystem.collided](../src/Renderer/ParticleSystem/ParticleSystem.ts) uses only half the starting X size as the collision radius. Define how nonuniform sizes affect contact and test particles elongated along each axis alongside a uniformly sized particle.
 

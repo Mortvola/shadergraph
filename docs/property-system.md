@@ -116,7 +116,7 @@ The migration is idempotent. Rollback keeps the normalized data because previous
 
 ## Milestone 3 findings
 
-The [particle simulation backlog](to-dos.md#particle-simulation) tracks Box emission and collision sizing separately.
+The [particle simulation backlog](to-dos.md#particle-simulation) tracks burst count sampling and rounding, Speed Modifier behavior, random values over a particle’s lifetime, collision timing and sizing, and Box emission. Verify expected behavior before comparing seeded output and performance in milestone 7. Milestone 4 remains next.
 
 ### Architectural follow-ups
 
