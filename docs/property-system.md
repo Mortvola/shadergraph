@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–3.5 complete.** Descriptor cleanup (3.6) is next among the [milestone 3 findings](#milestone-3-findings). The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–3.6 complete. Milestone 4 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -56,7 +56,7 @@ const tracks = rotator.entries.filter(entry => entry.animatable)
 - `decode` fills missing defaults. `encode` writes complete stored values, excluding transient fields. `decodeOverrides` and `encodeOverrides` operate on explicit sparse patches. They omit undefined fields and empty groups, retain explicit falsy values and reject definition-only fields. The caller chooses override membership. These methods do not compare values with parents.
 - Use `ValuesOf` and `OverridesOf` for authored values, and `DescriptorOf` and `OverrideDescriptorOf` for stored data. A custom `codec` supplies a decoder and encoder. Both must validate their input and return independent mutable data. See the [custom duration test](../tests/properties/schema.test.mjs) for a stored number converted to an authored object.
 - The schema rejects unknown fields. Only pass the migrated portion of a component to a partial definition. Field codecs check local constraints. Cross-field rules such as matching autoplay aliases, valid state transitions and ordered cone angles still belong to the component editor and server.
-- Light uses shared defaults and cone bounds. Animation Player derives its descriptor and override types, defaults and speed validation from the definition. Their existing component writers retain compatibility with saved scenes. The particle serializer uses the rate codec directly and preserves the other modules. Historical negative rates are read as zero to preserve disabled continuous emission. New negative edits are rejected.
+- Light uses shared defaults and cone bounds. Animation Player derives its descriptor and override types, defaults and speed validation from the definition. Their existing component writers retain compatibility with saved scenes. The particle serializer uses the rate codec directly and preserves the other modules. The 3.6 migration converts historical negative rates to zero. The editor rejects negative rates on load and edit.
 - Discovery and conversion happen on the authoring side. Simulation continues to read the live number directly. No schema lookups, wrappers or observers were added to the frame loop.
 
 Run `npm run test:properties` for compiler checks and standalone codec tests. Run `npm run test:scene-history` for actual component descriptor round trips and scene persistence, and `npm run check:properties` for the browser budgets.
@@ -104,15 +104,19 @@ Probability applies to the whole burst on each cycle. Zero always skips and one 
 
 Choose **Random between two curves** in the Inspector and open **A** or **B** to edit each curve. Both use the same output range. The [sampler](../src/Renderer/Properties/PSValue.ts) evaluates both curves at the same time, interpolates between the results using one random draw and maps that result into the range. Shared axes reuse one sample. With **3D** enabled, X, Y and Z each have a curve pair, range and independent draw. The existing `RandomCurve` descriptor stores both curves, so no migration is required.
 
+## Milestone 3.6 — Descriptor cleanup
+
+Close editor sessions and run `node ace migration:run` in game-server before opening existing projects or restored backups. Migration `1732487084678_normalize_particle_values` runs after the nested rate and renderer migrations. It updates ParticleSystem components and sparse prefab overrides. Absent fields stay absent so instances continue inheriting them.
+
+- `startSize`, `startRotation`, `lifetimeSize.size` and `lifetimeRotation.angularVelocity` use the same [three-axis descriptor](../src/Renderer/ParticleSystem/Types.ts). A legacy scalar becomes a shared vector with its value pair, curves and range copied to each axis. The distribution type stays on the vector. Existing axis data takes precedence. Missing axis mode defaults to shared and missing type defaults to constant.
+- Negative numeric `emissions.rate` values become explicit zeroes. Bursts and module settings stay intact. Reverting an instance's zero override restores the inherited rate.
+- [Lifetime Size](../src/Renderer/ParticleSystem/LifetimeSize.ts) and [PSValue3D](../src/Renderer/Properties/PSValue3D.ts) now read the same format. The enum member and persisted spelling are both `RandomCurve`.
+
+The migration is idempotent. Rollback keeps the normalized data because previous editors support it and the original scalar form and negative values cannot be reconstructed reliably.
+
 ## Milestone 3 findings
 
-The following work remains open. The [particle simulation backlog](to-dos.md#particle-simulation) tracks Box emission and collision sizing separately.
-
-### 3.6 — Descriptor cleanup
-
-- [PSValue3D](../src/Renderer/Properties/PSValue3D.ts) still accepts a single legacy `value` pair. [Lifetime Size](../src/Renderer/ParticleSystem/LIfetimeSize.ts) separately expands scalar descriptors. Inventory both formats and migrate components and sparse prefab overrides to the three-axis format. Preserve curves, ranges and existing axis data. Verify a second migration writes no rows before removing compatibility code.
-- [Emissions](../src/Renderer/ParticleSystem/Emissions.ts) reads historical negative rates as zero while new edits reject them. Normalize stored negatives to zero, preserve bursts and absent fields, and verify inheritance after reopening.
-- Correct `RandomeCurve`, `separateAces` and the capitalization of `LIfetimeSize.ts`. Preserve the stored string `RandomCurve` and verify imports on a case-sensitive filesystem.
+The [particle simulation backlog](to-dos.md#particle-simulation) tracks Box emission and collision sizing separately.
 
 ### Architectural follow-ups
 
@@ -203,7 +207,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 3.3. Correct particle module flags | Verify Emissions enablement and consistent handling of explicit false overrides. |
 | [x] | 3.4. Correct burst scheduling and validation | Prevent non-advancing loops and verify delayed cycles, probability and deterministic replay. |
 | [x] | 3.5. Correct particle value sampling | Verify normalized Lifetime sampling and random interpolation between two curves for scalar and vector fields. |
-| [ ] | 3.6. Normalize legacy particle descriptors | Migrate scalar values and negative rates, verify sparse overrides and correct naming inconsistencies. |
+| [x] | 3.6. Normalize legacy particle descriptors | Migrate scalar values and negative rates, verify sparse overrides and correct naming inconsistencies. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |

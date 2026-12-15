@@ -44,7 +44,7 @@ export enum PSValueType {
   Constant = 'Constant',
   Random = 'Random',
   Curve = 'Curve',
-  RandomeCurve = 'RandomCurve',
+  RandomCurve = 'RandomCurve',
 }
 
 export enum PSColorType {
@@ -103,22 +103,12 @@ export const PARTICLE_VALUE_3D_DEFAULT: PSValue3DDescriptor = {
   values: [{ value: [1, 1] }, { value: [1, 1] }, { value: [1, 1] }],
 };
 
-export const isPSValue3DDescriptor = (r: unknown): r is PSValue3DDescriptor => (
-  (r as PSValue3DDescriptor)?.separateAxes !== undefined
-)
-
-export const isPSValue = (r: unknown): r is PSValueDescriptor => (
-  (r as PSValueDescriptor)?.type !== undefined
-  && (r as PSValueDescriptor)?.value !== undefined
-  && (r as PSValueDescriptor)?.curve !== undefined
-);
-
 export type LifetimeColorDescriptor = PSModuleDescriptor & {
   color?: PSColorDescriptor,
 }
 
 export type LifetimeSizeDescriptor = PSModuleDescriptor & {
-  size?: PSValueDescriptor | PSValue3DDescriptor,
+  size?: PSValue3DDescriptor,
 }
 
 export type LifetimeRotationDescriptor = PSModuleDescriptor & {

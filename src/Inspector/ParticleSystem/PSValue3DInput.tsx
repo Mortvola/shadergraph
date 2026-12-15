@@ -108,12 +108,12 @@ const PSValue3DInput: React.FC<PropsType> = observer(({ value, sceneNode, histor
           />
         );
       case PSValueType.Curve:
-      case PSValueType.RandomeCurve:
+      case PSValueType.RandomCurve:
         return (
           <CurveEditor
             axis={value.separateAxes ? axisLabels[axis] : undefined}
             value={field.curve[0]}
-            secondCurve={value.style === PSValueType.RandomeCurve ? field.curve[1] : undefined}
+            secondCurve={value.style === PSValueType.RandomCurve ? field.curve[1] : undefined}
             isOverride={isOverride}
             range={field.curveRange}
             onRangeChange={(range) => changeCurveRange(axis, range)}

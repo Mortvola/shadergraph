@@ -50,7 +50,7 @@ const PSValueTypeSelector: React.FC<PropsType> = observer(({
           renderItem(value, PSValueType.Curve, 'Curve')
         }
         {
-          renderItem(value, PSValueType.RandomeCurve, 'Random between two curves')
+          renderItem(value, PSValueType.RandomCurve, 'Random between two curves')
         }
       </Dropdown.Menu>
     </Dropdown>

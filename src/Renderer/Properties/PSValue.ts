@@ -157,7 +157,7 @@ export function sampleParticleValue(
       return lerp(field.value[0], field.value[1], random());
 
     case PSValueType.Curve:
-    case PSValueType.RandomeCurve: {
+    case PSValueType.RandomCurve: {
       const a = field.curve[0].getValue(t) ?? 1;
       const sample = type === PSValueType.Curve ? a : lerp(a, field.curve[1].getValue(t) ?? 1, random());
       return lerp(field.curveRange[0], field.curveRange[1], sample);

@@ -189,7 +189,7 @@ const lifetimeImports = {
   './Types': particleTypes,
 };
 const lifetimeModules = {
-  lifetimeSize: load('src/Renderer/ParticleSystem/LIfetimeSize.ts', lifetimeImports).default,
+  lifetimeSize: load('src/Renderer/ParticleSystem/LifetimeSize.ts', lifetimeImports).default,
   lifetimeRotation: load('src/Renderer/ParticleSystem/LifetimeRotation.ts', lifetimeImports).default,
   lifetimeColor: load('src/Renderer/ParticleSystem/LifetimeColor.ts', lifetimeImports).default,
   lifetimeVelocity: load('src/Renderer/ParticleSystem/LifetimeVelocity.ts', lifetimeImports).default,
@@ -369,7 +369,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
     './Renderer': load('src/Renderer/ParticleSystem/Renderer.ts', {
       ...lifetimeImports, '../Properties/Property': properties,
     }),
-    './LIfetimeSize': { default: lifetimeModules.lifetimeSize },
+    './LifetimeSize': { default: lifetimeModules.lifetimeSize },
     './LifetimeRotation': { default: lifetimeModules.lifetimeRotation },
     './LifetimeColor': { default: lifetimeModules.lifetimeColor },
     './LifetimeVelocity': { default: lifetimeModules.lifetimeVelocity },
@@ -1020,7 +1020,9 @@ test('emissions schema uses live field paths and preserves sparse descriptors', 
   const emitter = make({ emissions: { rate: 13 }, duration: 4 });
   assert.equal(emitter.toDescriptor(false).emissions.rate, 13);
   assert.equal(emitter.toDescriptor(false).duration, 4);
-  assert.equal(make({ emissions: { rate: -1 } }).emissions.runtime.emissionRate, 0);
+  assert.throws(() => make({ emissions: { rate: -1 } }), /Expected number/);
+  assert.throws(() => emitter.emissions.update({ rate: -1 }, true), /Expected number/);
+  assert.equal(emitter.emissions.runtime.emissionRate, 13);
   emitter.emissions.rate.set(0, true);
   assert.deepEqual(plain(emitter.toDescriptor(true)), patch);
   emitter.emissions.runtime.emissionRate = 30;
@@ -1378,6 +1380,86 @@ test('particle descriptor migration preserves speed distributions and sparse ren
     assert.deepEqual(await read(first), expected);
     await reopened.stepSceneHistory('redo');
     assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: { renderer } });
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle value migration preserves curves, existing axes and sparse inheritance', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Particle values');
+    const prefab = await createScene(db, 'Particle source');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem','{}')", [prefab.objectId]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children;
+    await scene.saveOverride(first, 'name', 'Custom');
+    await scene.saveOverride(second, 'ParticleSystem', { lifetimeSize: { enabled: false } });
+    const axis = { value: [2, 7], curve: [particleCurve(0, 1), particleCurve(1, 0)], curveRange: [2, 10] };
+    const scalar = { type: 'RandomCurve', ...axis };
+    const expanded = { separateAxes: false, type: 'RandomCurve', values: [axis, axis, axis] };
+    const axes = { type: 'Constant', values: [{ value: [1, 1] }, { value: [2, 2] }, { value: [3, 3] }] };
+    const rotation = { ...axes, separateAxes: true };
+    const pair = { value: [4, 4] };
+    const repeated = { separateAxes: false, type: 'Constant', values: [pair, pair, pair] };
+    const bursts = [{ time: 1, count: pair, cycles: 1, interval: 1, probability: 1 }];
+    const base = {
+      startSize: scalar, startRotation: axes, lifetimeSize: { enabled: true, size: pair },
+      lifetimeRotation: { angularVelocity: rotation }, emissions: { rate: 12, bursts }, startSpeed: scalar,
+    };
+    const local = {
+      startRotation: pair, lifetimeSize: { size: scalar }, lifetimeRotation: { angularVelocity: scalar },
+      emissions: { rate: -2 },
+    };
+    // Seed old JSON directly, before any editor attempts to read it.
+    await db.query("update components set props=$2 where scene_object_id=$1 and type='ParticleSystem'",
+      [prefab.objectId, JSON.stringify(base)]);
+    const negative = { emissions: { enabled: false, rate: -0.1, bursts }, startSize: rotation };
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2),($1,'Light',$2)",
+      [main.objectId, JSON.stringify(negative)]);
+    await db.query('update node_modifications set scene_object=$3 where scene_id=$1 and node_id=$2',
+      [main.id, first.actualNodeId, JSON.stringify({ name: 'Custom', ParticleSystem: local })]);
+    const component = async (id, type = 'ParticleSystem') => (await db.query(
+      'select props from components where scene_object_id=$1 and type=$2', [id, type],
+    )).rows[0].props;
+    const read = async node => (await db.query(
+      'select scene_object from node_modifications where scene_id=$1 and node_id=$2', [main.id, node.actualNodeId],
+    )).rows[0].scene_object;
+
+    await replayMigration(db, '1732487084678_normalize_particle_values');
+    assert.deepEqual(await component(prefab.objectId), {
+      ...base, startSize: expanded, startRotation: { ...axes, separateAxes: false },
+      lifetimeSize: { enabled: true, size: repeated },
+    });
+    assert.deepEqual(await component(main.objectId), { ...negative, emissions: { enabled: false, rate: 0, bursts } });
+    assert.deepEqual(await component(main.objectId, 'Light'), negative);
+    const overrides = {
+      startRotation: repeated, lifetimeSize: { size: expanded }, lifetimeRotation: { angularVelocity: expanded },
+    };
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: { ...overrides, emissions: { rate: 0 } } });
+    assert.deepEqual(await read(second), { ParticleSystem: { lifetimeSize: { enabled: false } } });
+
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const instance = reopened.root.children.find(node => node.actualNodeId === first.actualNodeId);
+    const props = instance.sceneObject.components.ParticleSystem;
+    assert.deepEqual([...props.startSize.getValue(0, () => 0.25)], [4, 4, 4]);
+    assert.deepEqual([...props.lifetimeSize.size.getValue(0, () => 0.75)], [8, 8, 8]);
+    assert.equal(instance.particleRuntime.emissionRate, 0);
+    await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'emissions.rate');
+    assert.equal(instance.particleRuntime.emissionRate, 12);
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: overrides });
+    await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'lifetimeSize.size');
+    assert.deepEqual([...props.lifetimeSize.size.getValue(0)], [4, 4, 4]);
+    await reopened.stepSceneHistory('undo');
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: overrides });
+    await reopened.stepSceneHistory('redo');
+    assert.deepEqual([...props.lifetimeSize.size.getValue(0)], [4, 4, 4]);
   } finally {
     await db.end();
   }
@@ -1994,7 +2076,10 @@ test('over-lifetime history preserves curves, colors, axes, and values when togg
   try {
     const main = await createScene(db, 'Over-lifetime history scene');
     const scene = await Scene.fromDescriptor(main);
-    const baseSize = { type: particleTypes.PSValueType.Curve, value: [2, 2] }; // Legacy scalar size.
+    const baseSize = {
+      type: particleTypes.PSValueType.Curve, separateAxes: false,
+      values: [{ value: [2, 2] }, { value: [2, 2] }, { value: [2, 2] }],
+    };
     const node = await scene.addChild({
       type: 'ParticleSystem', props: { toDescriptor: () => ({ lifetimeSize: { size: baseSize }, duration: 5 }) },
     }, 'Emitter', scene.root);

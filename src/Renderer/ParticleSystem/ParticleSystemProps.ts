@@ -3,7 +3,7 @@ import { removeUndefinedKeys } from '../Properties/Types';
 import PropsBase from '../Properties/PropsBase';
 import Collision from './Collision';
 import LifetimeColor from './LifetimeColor';
-import LifetimeSize from './LIfetimeSize';
+import LifetimeSize from './LifetimeSize';
 import LifetimeVelocity from './LifetimeVelocity';
 import PSColor from '../Properties/PSColor';
 import PSValue from '../Properties/PSValue';

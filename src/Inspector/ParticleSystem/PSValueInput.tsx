@@ -98,11 +98,11 @@ const PSValueInput: React.FC<PropsType> = observer(({
                 )
 
               case PSValueType.Curve:
-              case PSValueType.RandomeCurve:
+              case PSValueType.RandomCurve:
                 return (
                   <CurveEditor
                     value={value.curve[0]}
-                    secondCurve={value.valueType === PSValueType.RandomeCurve ? value.curve[1] : undefined}
+                    secondCurve={value.valueType === PSValueType.RandomCurve ? value.curve[1] : undefined}
                     isOverride={isOverride}
                     range={value.curveRange}
                     onRangeChange={handleRangeChange}

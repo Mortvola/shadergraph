@@ -14,11 +14,6 @@ export const EMISSIONS_DEFAULTS = {
   rate: emissionRate.defaultValue,
 } as const;
 
-function readRate(value: number) {
-  // Historically, negative rates disabled continuous emission.
-  return emissionRate.codec.decode(value < 0 ? 0 : value);
-}
-
 // Both ordinary edits and silent replacements (inheritance, undo, rollback)
 // pass through assign. Synchronize there without subscribing to runtime writes.
 class EmissionsEnabled extends PSBoolean {
@@ -53,7 +48,7 @@ class Emissions extends PSModule {
 
   constructor(descriptor?: EmissionsDescriptor, onChange?: () => void) {
     const runtime = new ParticleRuntime(
-      readRate(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate),
+      emissionRate.codec.decode(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate),
       emissionsEnabled.codec.decode(descriptor?.enabled ?? EMISSIONS_DEFAULTS.enabled),
     );
     super(new EmissionsEnabled(runtime, onChange));
@@ -97,7 +92,7 @@ class Emissions extends PSModule {
   update(descriptor?: EmissionsDescriptor, override = false, reset = false) {
     if (descriptor) {
       this.enabled.applyModifications(descriptor.enabled, override);
-      if (descriptor.rate !== undefined) this.rate.applyModifications(readRate(descriptor.rate), override);
+      if (descriptor.rate !== undefined) this.rate.applyModifications(descriptor.rate, override);
     }
     if (descriptor?.bursts || reset) {
       this.replaceBursts(descriptor?.bursts ?? [], override);

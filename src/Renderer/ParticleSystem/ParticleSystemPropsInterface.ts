@@ -6,7 +6,7 @@ import type Collision from './Collision';
 import type Emissions from './Emissions';
 import type LifetimeColor from './LifetimeColor';
 import type LifetimeRotation from './LifetimeRotation';
-import type LifetimeSize from './LIfetimeSize';
+import type LifetimeSize from './LifetimeSize';
 import type LifetimeVelocity from './LifetimeVelocity';
 import type Renderer from './Renderer';
 import type Shape from './Shapes/Shape';

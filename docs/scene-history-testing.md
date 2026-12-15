@@ -24,6 +24,8 @@ The particle rate migration test runs the game-server migration SQL twice agains
 
 The particle descriptor migration test also runs twice. It checks that speed distributions survive the rename, existing `startSpeed` values win, and billboard and alignment corrections preserve sparse overrides. It reopens the scene and verifies inheritance, undo and redo after reverting an instance's speed.
 
+The particle value migration test expands scalar pairs and curve distributions across axes, retains existing axis data, and normalizes negative rates without changing bursts. It verifies sparse overrides and zero writes on a second pass. After reopening, it checks inherited rates, curve sampling, revert, undo and redo.
+
 The Emissions test replays Enabled and grouped Rate edits along with burst additions, edits, and deletion. It checks burst order and count values on restore and verifies that replay rejects a newer saved burst list.
 
 Burst simulation tests check delayed and repeating cycles, exact ticks, period boundaries, updates spanning multiple periods, invalid rows, intervals below clock precision and particle capacity. A seeded replay test checks that probability applies once per burst and a backward seek reproduces the same births.
@@ -42,6 +44,6 @@ The Shape test covers the Enabled toggle, type changes, and grouped parameters. 
 
 The Collision test covers grouped Bounce and Dampen edits and a separate Enabled toggle. It checks that disabling the module preserves its parameters and that replay leaves Duration unchanged.
 
-The over-lifetime test covers Enabled toggles, a size curve drag, separate rotation axes, a color gradient key, and a grouped speed edit. It verifies that disabling a module preserves its settings and that undo restores an older scalar Size descriptor.
+The over-lifetime test covers Enabled toggles, a size curve drag, separate rotation axes, a color gradient key, and a grouped speed edit. It verifies that disabling a module preserves its settings and that undo restores the original three-axis Size descriptor.
 
 The remaining particle controls test interleaves grouped Max Particles and Gravity Modifier edits with Space and Renderer Enabled changes. It verifies their replay order and preservation of the Renderer material and mesh assignments.

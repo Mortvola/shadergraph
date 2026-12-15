@@ -60,7 +60,7 @@ class PSValue3D extends PropertyBase {
 
     this.reactOnChange(() => ({
       override: this.override,
-      separateAces: this._separateAxes,
+      separateAxes: this._separateAxes,
       style: this._style,
       values: this.values.map((v) => v.observables()),
     }))
@@ -84,23 +84,15 @@ class PSValue3D extends PropertyBase {
     }
   }
 
-  applyDescriptor(descriptor: PSValue3DDescriptor & { value?: [number, number] }) {
+  applyDescriptor(descriptor: PSValue3DDescriptor) {
     this.separateAxes = { value: descriptor.separateAxes };
     this.style = { value: descriptor.type ?? PSValueType.Constant };
 
-    if (descriptor.values !== undefined) {
-      this.values = [
-        this.applyValueDescriptor(descriptor.values[0]),
-        this.applyValueDescriptor(descriptor.values[1]),
-        this.applyValueDescriptor(descriptor.values[2]),
-      ]
-    }
-    else if (descriptor.value !== undefined) {
-      // TODO: This is here to support older descriptors. Remove when no longer needed
-      this.values[0].value = { value: [...descriptor.value] }
-      this.values[1].value = { value: [...descriptor.value] }
-      this.values[2].value = { value: [...descriptor.value] }
-    }
+    this.values = [
+      this.applyValueDescriptor(descriptor.values[0]),
+      this.applyValueDescriptor(descriptor.values[1]),
+      this.applyValueDescriptor(descriptor.values[2]),
+    ]
   }
 
   applyValueDescriptor(descriptor: PSValueDescriptor): PSValue2 {

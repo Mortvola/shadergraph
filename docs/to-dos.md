@@ -28,8 +28,6 @@ The feature backlog is listed in priority order. The network investigation depen
 
 ## Particle simulation
 
-The [property roadmap](property-system.md#milestone-3-findings) tracks descriptor cleanup (3.6).
-
 - [ ] **P2. Implement Box emission.** The [shape selector](../src/Inspector/ParticleSystem/Shapes/ShapeTypeSelector.tsx) offers Box, but [Shape](../src/Renderer/ParticleSystem/Shapes/Shape.ts) falls through to a zero position and direction. Verify sampled positions lie within the box, directions follow the chosen emission behavior and seeded replay is repeatable.
 - [ ] **P2. Account for all three size axes in particle collisions.** [ParticleSystem.collided](../src/Renderer/ParticleSystem/ParticleSystem.ts) uses only half the starting X size as the collision radius. Define how nonuniform sizes affect contact and test particles elongated along each axis alongside a uniformly sized particle.
 
@@ -42,6 +40,7 @@ Safari 26.5.2 measurements used a fixed camera and a 2080 × 1412 viewport at 10
 
 ## Completed
 
+- [x] **Normalize particle values.** [Milestone 3.6](property-system.md#milestone-36--descriptor-cleanup) migrates scalar descriptors and negative rates in components and prefab overrides.
 - [x] **P1. Correct particle curve sampling.** [Milestone 3.5](property-system.md#milestone-35--particle-value-correctness) fixes Lifetime timing and supports editing and sampling two curves for scalar and vector properties.
 - [x] **P1. Correct particle burst scheduling.** [Milestone 3.4](property-system.md#milestone-34--burst-correctness) guards against invalid intervals and handles delayed cycles, loop boundaries and seeded probability.
 - [x] **P1. Await particle burst emissions.** Burst emissions start concurrently and settle before a failure is reported. (`8d2456a`)
