@@ -68,15 +68,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
     );
     this.loop = new PSBoolean(descriptor?.loop, PARTICLE_SYSTEM_DEFAULTS.loop, this.handleChange);
 
-    // Handle retrieving the rate over time from the old location
-    // TODO: Remove when no longer needed.
-    const emissionsDescriptor = { ...descriptor?.emissions }
-
-    if (emissionsDescriptor.rate === undefined) {
-      emissionsDescriptor.rate = descriptor?.rate
-    }
-
-    this.emissions = new Emissions(emissionsDescriptor, this.handleChange)
+    this.emissions = new Emissions(descriptor?.emissions, this.handleChange);
 
     this.maxPoints = new PSNumber(
       descriptor?.maxPoints, PARTICLE_SYSTEM_DEFAULTS.maxPoints, this.handleChange,

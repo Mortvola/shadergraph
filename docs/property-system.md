@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1 and 2 complete. Milestone 3 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–3.1 complete. Milestone 4 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -28,6 +28,46 @@ if (emitter) emitter.emissionRate = 500
 - [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) reads the live number once per emission step. Authored rates keep their fixed schedule. Animation and script writes use the existing variable-rate calculation, accumulating fractional emissions over each interval. Script writes must be finite and nonnegative. Zero stops continuous emission without removing existing particles.
 - [Playback](../src/Animation/Playback.ts) restores authored rates across the scene when starting, replaying a finished scene or stopping. Pause and resume preserve live writes. The last write wins until the next sample. Releasing an emission track restores the latest authored rate, discarding earlier script writes. Previews of unrelated fields leave a script-controlled rate alone.
 - The existing Inspector remains an authoring interface. The isolated write API is available to engine code and tests. A script host, play-mode Inspector routing and replay of script commands during backward seeks remain future work.
+
+## Milestone 3 implementation
+
+[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Animation Player and the migrated particle emission rate. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
+
+A project can register a user-defined component with the same API as built-in components.
+
+```ts
+import { createPropertyRegistry } from './Properties/Components'
+import { defineComponent, field, flag, numeric, vector3, type ValuesOf } from './Properties/Schema'
+
+const registry = createPropertyRegistry()
+const rotator = registry.register(defineComponent('Rotator', {
+  speed: field(numeric(0), 90, { animatable: true, scriptReadable: true, scriptWritable: true }),
+  clockwise: field(flag, true),
+  axis: field(vector3, [0, 1, 0]),
+}))
+
+const values: ValuesOf<typeof rotator> = rotator.decode({ speed: 0 })
+const snapshot = rotator.encode(values)
+const patch = rotator.encodeOverrides({ clockwise: false })
+const tracks = rotator.entries.filter(entry => entry.animatable)
+```
+
+- Definitions, nested groups and discovery entries are frozen. Mutable defaults and snapshots are independent copies. Use `group` for individually overridable nested fields and `record` for a value replaced as a unit.
+- `decode` fills missing defaults. `encode` writes complete stored values, excluding transient fields. `decodeOverrides` and `encodeOverrides` operate on explicit sparse patches. They omit undefined fields and empty groups, retain explicit falsy values and reject definition-only fields. The caller chooses override membership. These methods do not compare values with parents.
+- Use `ValuesOf` and `OverridesOf` for authored values, and `DescriptorOf` and `OverrideDescriptorOf` for stored data. A custom `codec` supplies a decoder and encoder. Both must validate their input and return independent mutable data. See the [custom duration test](../tests/properties/schema.test.mjs) for a stored number converted to an authored object.
+- The schema rejects unknown fields. Only pass the migrated portion of a component to a partial definition. Field codecs check local constraints. Cross-field rules such as matching autoplay aliases, valid state transitions and ordered cone angles still belong to the component editor and server.
+- Light uses shared defaults and cone bounds. Animation Player derives its descriptor and override types, defaults and speed validation from the definition. Their existing component writers retain compatibility with saved scenes. The particle serializer uses the rate codec directly and preserves the other modules. Historical negative rates are read as zero to preserve disabled continuous emission. New negative edits are rejected.
+- Discovery and conversion happen on the authoring side. Simulation continues to read the live number directly. No schema lookups, wrappers or observers were added to the frame loop.
+
+Run `npm run test:properties` for compiler checks and standalone codec tests. Run `npm run test:scene-history` for actual component descriptor round trips and scene persistence, and `npm run check:properties` for the browser budgets.
+
+## Milestone 3.1 — Normalize stored particle emission rates
+
+**Deployment order** — Close editor sessions and run `node ace migration:run` in the game-server repository before opening existing projects with this editor. The editor now reads and writes only `emissions.rate`. Run the same migrations after restoring a pre-migration database backup.
+
+The server migration `1732487084676_normalize_particle_emission_rates` moves the old root-level `rate` on ParticleSystem components and sparse prefab overrides into `emissions.rate`. Existing nested keys win, including an explicit zero. Bursts, module enablement, other components and unrelated override fields stay intact. Rows without a root rate are untouched. Malformed emissions values other than objects or null are skipped to avoid overwriting their contents.
+
+The migration is idempotent. Rolling back leaves the nested format in place because the previous editor can read it and the original location cannot be reconstructed reliably. The [scene history suite](scene-history-testing.md) exercises the migration against PostgreSQL, including edits back to the default rate.
 
 ## Ownership and data flow
 
@@ -108,7 +148,8 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | --- | --- | --- |
 | [x] | 1. Establish correctness and performance baselines | Record the workloads below. Reproduce and fix inherited Light persistence. Cover descriptor aliasing and establish consistent zero-scale handling. |
 | [x] | 2. Separate authored and runtime state | Demonstrate the two-placement example with a small runtime fixture. Verify isolation, restoration and zero persistence or history changes. |
-| [ ] | 3. Define typed fields | Round-trip existing descriptors, including absent and nullable values. Register a sample user-defined field without adding component-specific editor logic. |
+| [x] | 3. Define typed fields | Round-trip existing descriptors, including absent and nullable values. Register a sample user-defined field without adding component-specific editor logic. |
+| [x] | 3.1. Normalize particle rates | Migrate component and prefab rates to the same path. Verify repeatability, inheritance and edits back to the default. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |

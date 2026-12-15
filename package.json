@@ -41,7 +41,8 @@
     "madge": "clear && madge -c ./src/index.tsx",
     "knip": "clear && knip",
     "bench:properties": "node tests/performance/run.mjs",
-    "check:properties": "node tests/performance/check.mjs"
+    "check:properties": "node tests/performance/check.mjs",
+    "test:properties": "tsc -p tests/properties && node --test tests/properties/*.test.mjs"
   },
   "madge": {
     "detectiveOptions": {

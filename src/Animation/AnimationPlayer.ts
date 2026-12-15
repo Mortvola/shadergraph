@@ -6,13 +6,10 @@ import { comparer, runInAction } from 'mobx';
 import PropsBase from '../Renderer/Properties/PropsBase';
 import { Property, PSNumber } from '../Renderer/Properties/Property';
 import { removeUndefinedKeys } from '../Renderer/Properties/Types';
+import { playerProperties } from '../Properties/Components';
+import type { DescriptorOf, OverridesOf } from '../Properties/Schema';
 
-export type PlayerDescriptor = {
-  machine?: Machine;
-  clips: { alias: string, clipId: number }[];
-  autoplay: string | null;
-  speed: number;
-};
+export type PlayerDescriptor = DescriptorOf<typeof playerProperties>;
 
 export type Position = [number, number, number];
 
@@ -27,7 +24,7 @@ export type PositionPreview = {
   };
 };
 
-export type PlayerOverrides = Partial<Pick<PlayerDescriptor, 'clips' | 'autoplay' | 'speed'>>;
+export type PlayerOverrides = OverridesOf<typeof playerProperties>;
 
 export default class AnimationPlayer extends PropsBase {
   readonly clips: Property<PlayerDescriptor['clips']>;
@@ -38,9 +35,10 @@ export default class AnimationPlayer extends PropsBase {
 
   constructor(descriptor?: PlayerDescriptor) {
     super();
-    this.clips = new Property<PlayerDescriptor['clips']>(descriptor?.clips, []);
-    this.autoplay = new Property<string | null>(descriptor?.autoplay, null);
-    this.speed = new PSNumber(descriptor?.speed, 1);
+    const fields = playerProperties.fields;
+    this.clips = new Property<PlayerDescriptor['clips']>(descriptor?.clips, fields.clips.defaultValue);
+    this.autoplay = new Property<string | null>(descriptor?.autoplay, fields.autoplay.defaultValue);
+    this.speed = new PSNumber(descriptor?.speed, fields.speed.defaultValue);
     this.machine = new Property<Machine | undefined>(descriptor?.machine, undefined);
   }
 

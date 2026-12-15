@@ -189,7 +189,6 @@ export type ParticleSystemPropsDescriptor = {
   startDelay?: number,
   loop?: boolean,
   maxPoints?: number,
-  rate?: number,
 
   emissions?: EmissionsDescriptor,
 

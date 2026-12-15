@@ -106,7 +106,12 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
 
 const propertyTypes = load('src/Renderer/Properties/Types.ts');
 const propsBase = load('src/Renderer/Properties/PropsBase.ts', { './Types': propertyTypes });
+const componentDefinitions = load('src/Properties/Components.ts', {
+  './Schema': load('src/Properties/Schema.ts'),
+  '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
+});
 const lightModule = load('src/Renderer/Properties/LightProps.ts', {
+  '../../Properties/Components': componentDefinitions,
   '../PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
   './PropsBase': propsBase,
 });
@@ -117,6 +122,7 @@ const properties = load('src/Renderer/Properties/Property.ts', {
   '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase, 'wgpu-matrix': require('wgpu-matrix'),
 });
 const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
+  '../Properties/Components': componentDefinitions,
   '../Renderer/Types': rendererTypes,
   '../Renderer/Properties/Types': propertyTypes,
   '../Renderer/Properties/Property': properties,
@@ -137,6 +143,7 @@ const { default: PSValue3D } = load('src/Renderer/Properties/PSValue3D.ts', {
   './PSValue2': load('src/Renderer/Properties/PSValue2.ts', { './PSCurve': psCurve }),
 });
 const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', {
+  '../../Properties/Components': componentDefinitions,
   '../Properties/Property': properties,
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
@@ -945,6 +952,76 @@ test('light numeric edits group and an attenuation preset replays atomically', {
   }
 });
 
+test('registered light definitions read production descriptors and preserve sparse settings', () => {
+  const { lightProperties: light, createPropertyRegistry } = componentDefinitions;
+  const registry = createPropertyRegistry();
+  assert.equal(registry.find('Light'), light);
+  assert.ok(Object.isFrozen(light.fields.lightType.codec.options));
+  const plain = value => JSON.parse(JSON.stringify(value));
+  for (const lightType of ['point', 'directional', 'spot']) {
+    const saved = new LightProps({ lightType, color: [2, 0, 0, 1], castShadows: false }).toDescriptor();
+    const values = light.decode(saved);
+    const snapshot = light.encode(values);
+    values.color[0] = 0;
+    assert.deepEqual(plain(new LightProps(snapshot).toDescriptor()), plain(saved));
+    assert.equal(snapshot.color[0], 2);
+  }
+  const patch = { spotInnerAngle: 0, spotCastShadows: false };
+  assert.deepEqual(plain(light.encodeOverrides(light.decodeOverrides(patch))), patch);
+  assert.throws(() => light.decode({ lightType: 'area' }), /Light.lightType/);
+  assert.throws(() => light.decode({ color: [1, 2] }), /Light.color/);
+  assert.throws(() => light.decode({ spotOuterAngle: 180 }), /Light.spotOuterAngle/);
+});
+
+test('player definitions preserve assignments, machine snapshots, nullable autoplay and missing overrides', () => {
+  const { playerProperties: player } = componentDefinitions;
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const machine = {
+    enabled: true, entry: 'idle', states: [{ id: 'idle', name: 'Idle', clipId: 7, x: 10, y: 20 }],
+    parameters: [], transitions: [], layers: [{ clipId: 7, weight: 0.3 }],
+  };
+  const descriptor = { clips: [{ alias: 'Idle', clipId: 7 }], autoplay: 'Idle', speed: 2, machine };
+  const values = player.decode(new AnimationPlayer(descriptor).toDescriptor(false));
+  const saved = player.encode(values);
+  values.clips[0].alias = 'Changed';
+  values.machine.states[0].x = 99;
+  assert.deepEqual(plain(saved), descriptor);
+  assert.deepEqual(plain(player.encode(player.decode())), { clips: [], speed: 1, autoplay: null });
+  for (const patch of [{}, { autoplay: null }, { autoplay: 'Idle' }, { clips: [] }]) {
+    assert.deepEqual(plain(player.encodeOverrides(player.decodeOverrides(patch))), patch);
+  }
+  assert.throws(() => player.decodeOverrides({ machine }), /Cannot override AnimationPlayer.machine/);
+  assert.throws(() => player.decode({ speed: 0 }), /AnimationPlayer.speed/);
+  assert.throws(() => player.decode({ clips: [{ alias: 'Idle', clipId: -1 }] }), /AnimationPlayer.clips/);
+  assert.throws(() => player.decode({ clips: [...descriptor.clips, ...descriptor.clips] }), /unique/);
+});
+
+test('emission rate definition uses the live field path and preserves sparse descriptors', () => {
+  const { particleProperties: particles } = componentDefinitions;
+  const [entry] = particles.entries;
+  assert.equal(entry.id, 'ParticleSystem.emissions.rate');
+  assert.deepEqual([...entry.path], ['emissions', 'rate']);
+  assert.ok(entry.animatable && entry.scriptReadable && entry.scriptWritable);
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(particles.decode()), { emissions: { rate: 2 } });
+  assert.deepEqual(plain(particles.decodeOverrides({ emissions: {} })), {});
+  const patch = { emissions: { rate: 0 } };
+  assert.deepEqual(plain(particles.encodeOverrides(particles.decodeOverrides(patch))), patch);
+  assert.throws(() => particles.decode(patch.emissions), /Unknown property/);
+  assert.throws(() => particles.decode({ emissions: { rate: -1 } }), /ParticleSystem.emissions.rate/);
+  const make = descriptor => sceneObjectModule.default.fromDescriptor(
+    { id: 1, name: 'Emitter', components: ['ParticleSystem'] }, new Map([['ParticleSystem', descriptor]]),
+  ).components.ParticleSystem;
+  const emitter = make({ emissions: { rate: 13 }, duration: 4 });
+  assert.equal(emitter.toDescriptor(false).emissions.rate, 13);
+  assert.equal(emitter.toDescriptor(false).duration, 4);
+  assert.equal(make({ emissions: { rate: -1 } }).emissions.runtime.emissionRate, 0);
+  emitter.emissions.rate.set(0, true);
+  assert.deepEqual(plain(emitter.toDescriptor(true)), patch);
+  emitter.emissions.runtime.emissionRate = 30;
+  assert.deepEqual(plain(emitter.toDescriptor(true)), patch);
+});
+
 test('descriptor snapshots stay independent of live property, light, particle and gradient edits', () => {
   const property = new properties.Property([{ values: [1] }], []);
   const light = new LightProps();
@@ -1202,6 +1279,84 @@ test('particle renderer mode, mesh, and alignment replay independently of materi
     await verify('Mesh', meshId, 'Local');
     await step('redo');
     await verify('Horizontal Billboard', meshId, 'Local');
+  } finally {
+    await db.end();
+  }
+});
+
+test('particle rate migration preserves settings, prefab inheritance and history when editing back to default', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Rate migration');
+    const prefab = await createScene(db, 'Legacy emitter');
+    const settings = { enabled: false, bursts: [{ time: 1, count: { value: [5, 5] }, cycles: 1, probability: 1 }] };
+    const add = async (id, props, type = 'ParticleSystem') => {
+      const { rows } = await db.query(
+        'insert into components(scene_object_id,type,props) values ($1,$2,$3) returning id',
+        [id, type, JSON.stringify(props)],
+      );
+      return async () => (await db.query('select props from components where id=$1', [rows[0].id])).rows[0].props;
+    };
+    const base = await add(prefab.objectId, { rate: 20, duration: 4, emissions: settings });
+    const conflict = await add(main.objectId, { rate: 9, emissions: { rate: 0, enabled: false } });
+    const unrelated = await add((await createScene(db, 'Unrelated')).objectId, { rate: 7 }, 'Light');
+    const zero = await add((await createScene(db, 'Zero')).objectId, { rate: 0 });
+    const untouched = await add((await createScene(db, 'Current')).objectId, { emissions: { rate: 15 } });
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children;
+    await scene.saveOverride(first, 'name', 'Custom');
+    await scene.saveOverride(first, 'ParticleSystem', { rate: 0, emissions: { enabled: true } });
+    await scene.saveOverride(second, 'ParticleSystem', { rate: 1, emissions: { rate: 35 } });
+    const read = async node => (await db.query(
+      'select scene_object from node_modifications where scene_id=$1 and node_id=$2',
+      [main.id, node.actualNodeId],
+    )).rows[0].scene_object;
+
+    // The temporary cluster has already run all migrations. Replay this migration's
+    // actual statements over legacy fixtures without modifying Lucid's schema history.
+    const statements = [];
+    const Migration = load(join(serverRepo, 'database/migrations/1732487084676_normalize_particle_emission_rates.ts'), {
+      '@adonisjs/lucid/schema': { BaseSchema: class { schema = { raw: sql => statements.push(sql) }; } },
+    }).default;
+    await new Migration().up();
+    for (const sql of statements) await db.query(sql);
+    for (const sql of statements) assert.equal((await db.query(sql)).rowCount, 0);
+    const expected = rate => ({ duration: 4, emissions: { ...settings, rate } });
+    assert.deepEqual(await base(), expected(20));
+    assert.deepEqual(await conflict(), { emissions: { rate: 0, enabled: false } });
+    assert.deepEqual(await zero(), { emissions: { rate: 0 } });
+    assert.deepEqual(await untouched(), { emissions: { rate: 15 } });
+    assert.deepEqual(await unrelated(), { rate: 7 });
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: { emissions: { enabled: true, rate: 0 } } });
+    assert.deepEqual(await read(second), { ParticleSystem: { emissions: { rate: 35 } } });
+
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const instance = reopened.root.children.find(node => node.actualNodeId === first.actualNodeId);
+    assert.equal(instance.particleRuntime.emissionRate, 0);
+    await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'emissions.rate');
+    assert.equal(instance.particleRuntime.emissionRate, 20);
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: { emissions: { enabled: true } } });
+
+    const editor = await PropertyScene.fromDescriptor(prefab);
+    const field = editor.root.sceneObject.components.ParticleSystem.emissions.rate;
+    editor.setComponentProperty(editor.root, {
+      componentType: 'ParticleSystem', path: ['emissions', 'rate'], grouping: 'typing', field, defaultValue: 2,
+    }, 2);
+    await editor.pendingSaves;
+    assert.deepEqual(await base(), expected(2));
+    await editor.stepSceneHistory('undo');
+    assert.deepEqual(await base(), expected(20));
+    await editor.stepSceneHistory('redo');
+    assert.deepEqual(await base(), expected(2));
+    const final = await PropertyScene.fromDescriptor(main);
+    const live = node => final.root.children.find(child => child.actualNodeId === node.actualNodeId).particleRuntime;
+    assert.deepEqual([live(first).emissionRate, live(second).emissionRate], [2, 35]);
   } finally {
     await db.end();
   }
@@ -2713,7 +2868,7 @@ test('emission tracks share the live rate and release to the latest authored val
   }, new Map([
     ['Transform', {}],
     ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'burn' }], autoplay: 'burn', speed: 1 }],
-    ['ParticleSystem', { rate: 10 }],
+    ['ParticleSystem', { emissions: { rate: 10 } }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const runtime = node.particleRuntime;

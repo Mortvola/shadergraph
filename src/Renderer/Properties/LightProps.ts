@@ -2,34 +2,38 @@ import { makeObservable, observable, runInAction } from 'mobx';
 import type { LightPropsDescriptor, LightPropsInterface, LightType } from '../Types';
 import PropsBase from './PropsBase';
 import { defaultPointShadowDistance, isPointShadowDistance } from '../PointShadowSettings';
+import { lightProperties } from '../../Properties/Components';
 
-export const LIGHT_DEFAULT_COLOR = [1, 1, 1, 1] as const;
-
-export const LIGHT_DEFAULT_ATTENUATION = { constant: 1, linear: 0.09, quadratic: 0.032 } as const;
-
-export const SPOT_LIGHT_DEFAULTS = { spotRange: 10, spotInnerAngle: 30, spotOuterAngle: 60 };
+const fields = lightProperties.fields;
+export const LIGHT_DEFAULT_COLOR = Object.freeze(fields.color.defaultValue);
+export const LIGHT_DEFAULT_ATTENUATION = Object.freeze({
+  constant: fields.constant.defaultValue, linear: fields.linear.defaultValue, quadratic: fields.quadratic.defaultValue,
+});
+export const SPOT_LIGHT_DEFAULTS = Object.freeze({
+  spotRange: fields.spotRange.defaultValue,
+  spotInnerAngle: fields.spotInnerAngle.defaultValue,
+  spotOuterAngle: fields.spotOuterAngle.defaultValue,
+});
 export type SpotLightSetting = keyof typeof SPOT_LIGHT_DEFAULTS;
 
-export const SPOT_MIN_RANGE = 0.1;
-export const SPOT_MIN_OUTER_ANGLE = 1;
-export const SPOT_MAX_ANGLE = 179;
+export const SPOT_MIN_RANGE = fields.spotRange.codec.min;
+export const SPOT_MIN_OUTER_ANGLE = fields.spotOuterAngle.codec.min;
+export const SPOT_MAX_ANGLE = fields.spotOuterAngle.codec.max;
 
 export function isSpotLightSetting(property: SpotLightSetting, value: unknown): value is number {
-  if (typeof value !== 'number' || !Number.isFinite(Math.fround(value))) return false;
-  if (property === 'spotRange') return value >= SPOT_MIN_RANGE;
-  return value >= (property === 'spotInnerAngle' ? 0 : SPOT_MIN_OUTER_ANGLE) && value <= SPOT_MAX_ANGLE;
+  return fields[property].codec.accepts(value);
 }
 
 class LightProps extends PropsBase implements LightPropsInterface {
-  lightType: LightType = 'point';
+  lightType: LightType = fields.lightType.defaultValue;
 
-  castShadows = true;
+  castShadows = fields.castShadows.defaultValue;
 
-  pointCastShadows = false;
+  pointCastShadows = fields.pointCastShadows.defaultValue;
 
   pointShadowDistance = defaultPointShadowDistance;
 
-  spotCastShadows = false;
+  spotCastShadows = fields.spotCastShadows.defaultValue;
 
   spotRange = SPOT_LIGHT_DEFAULTS.spotRange;
 
@@ -54,7 +58,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     if (isPointShadowDistance(descriptor?.pointShadowDistance)) {
       this.pointShadowDistance = descriptor.pointShadowDistance;
     }
-    this.spotCastShadows = descriptor?.spotCastShadows ?? false;
+    this.spotCastShadows = descriptor?.spotCastShadows ?? this.spotCastShadows;
     this.applySpotSettings(descriptor, false);
     this.color = descriptor?.color ?? this.color;
     this.constant = descriptor?.constant ?? this.constant;
@@ -90,13 +94,15 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   applyModifications(descriptor: Partial<LightPropsDescriptor>, reset: boolean) {
     runInAction(() => {
-      this.lightType = descriptor.lightType ?? (reset ? 'point' : this.lightType);
-      this.castShadows = descriptor.castShadows ?? (reset ? true : this.castShadows);
-      this.pointCastShadows = descriptor.pointCastShadows ?? (reset ? false : this.pointCastShadows);
+      this.lightType = descriptor.lightType ?? (reset ? fields.lightType.defaultValue : this.lightType);
+      this.castShadows = descriptor.castShadows ?? (reset ? fields.castShadows.defaultValue : this.castShadows);
+      this.pointCastShadows = descriptor.pointCastShadows
+        ?? (reset ? fields.pointCastShadows.defaultValue : this.pointCastShadows);
       this.pointShadowDistance = isPointShadowDistance(descriptor.pointShadowDistance)
         ? descriptor.pointShadowDistance
         : reset ? defaultPointShadowDistance : this.pointShadowDistance;
-      this.spotCastShadows = descriptor.spotCastShadows ?? (reset ? false : this.spotCastShadows);
+      this.spotCastShadows = descriptor.spotCastShadows
+        ?? (reset ? fields.spotCastShadows.defaultValue : this.spotCastShadows);
       this.applySpotSettings(descriptor, reset);
       this.color = descriptor.color ?? (reset ? [...LIGHT_DEFAULT_COLOR] : this.color);
       this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);

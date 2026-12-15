@@ -6,6 +6,7 @@ import type Playback from '../Animation/Playback';
 import type SceneNode from '../Scene/Types/SceneNode';
 import MachineEditor from './MachineEditor';
 import type { Machine } from '../Animation/Machine';
+import { playerProperties } from '../Properties/Components';
 import { ComponentType } from '../Renderer/Types';
 
 type Props = {
@@ -49,7 +50,7 @@ export default observer(function PlayerSettings({ instance, assets, node, player
     node.scene.setComponentProperty<number | string | null>(node, {
       componentType: ComponentType.AnimationPlayer, path: [key], grouping: 'discrete',
       field: player[key],
-      defaultValue: key === 'speed' ? 1 : null,
+      defaultValue: playerProperties.fields[key].defaultValue,
     }, value);
   }
   const current = playback?.active && !playback.solo ? playback.status(player) : undefined;
@@ -77,7 +78,7 @@ export default observer(function PlayerSettings({ instance, assets, node, player
         }}
         onBlur={e => {
           const next = e.currentTarget.valueAsNumber;
-          if (Number.isFinite(next) && next > 0) save('speed', next);
+          if (playerProperties.fields.speed.codec.accepts(next)) save('speed', next);
           else e.currentTarget.value = String(speed);
         }} />×</span>
     </PlayerProperty>

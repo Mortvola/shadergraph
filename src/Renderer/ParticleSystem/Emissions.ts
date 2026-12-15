@@ -1,5 +1,6 @@
 import { comparer } from 'mobx';
 import { v4 as uuidv4 } from 'uuid';
+import { emissionRate } from '../../Properties/Components';
 import ParticleRuntime from './ParticleRuntime';
 import { PSNumber } from '../Properties/Property';
 import { removeUndefinedKeys } from '../Properties/Types';
@@ -8,7 +9,12 @@ import { type BurstDescriptor, type EmissionsDescriptor } from './Types';
 import { PSBursts, type Burst } from '../Properties/PSBursts';
 import PSValue from '../Properties/PSValue';
 
-export const EMISSIONS_DEFAULTS = { enabled: true, rate: 2 } as const;
+export const EMISSIONS_DEFAULTS = { enabled: true, rate: emissionRate.defaultValue } as const;
+
+function readRate(value: number) {
+  // Historically, negative rates disabled continuous emission.
+  return emissionRate.codec.decode(value < 0 ? 0 : value);
+}
 
 // Both ordinary edits and silent replacements (inheritance, undo, rollback)
 // pass through assign. Synchronize there without subscribing to runtime writes.
@@ -18,7 +24,7 @@ class EmissionRate extends PSNumber {
   }
 
   protected override assign(value: number, override: boolean) {
-    super.assign(value, override);
+    super.assign(emissionRate.codec.decode(value), override);
     this.runtime.reset(value);
   }
 }
@@ -33,7 +39,7 @@ class Emissions extends PSModule {
 
   constructor(descriptor?: EmissionsDescriptor, onChange?: () => void) {
     super(descriptor?.enabled, EMISSIONS_DEFAULTS.enabled, onChange);
-    this.runtime = new ParticleRuntime(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate);
+    this.runtime = new ParticleRuntime(readRate(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate));
     this.rate = new EmissionRate(this.runtime, this.onChange);
     this.bursts = new PSBursts(descriptor?.bursts?.map((burst) => this.createBurst(burst)), undefined, this.onChange);
   }
@@ -73,7 +79,7 @@ class Emissions extends PSModule {
   update(descriptor?: EmissionsDescriptor, override = false, reset = false) {
     if (descriptor) {
       this.enabled.applyModifications(descriptor.enabled, override);
-      this.rate.applyModifications(descriptor.rate, override);
+      if (descriptor.rate !== undefined) this.rate.applyModifications(readRate(descriptor.rate), override);
     }
     if (descriptor?.bursts || reset) {
       this.replaceBursts(descriptor?.bursts ?? [], override);
@@ -81,9 +87,10 @@ class Emissions extends PSModule {
   }
 
   toDescriptor(overridesOnly: boolean): EmissionsDescriptor | undefined {
+    const rate = this.rate.toDescriptor(overridesOnly);
     return removeUndefinedKeys({
       enabled: this.enabled.toDescriptor(overridesOnly),
-      rate: this.rate.toDescriptor(overridesOnly),
+      rate: rate === undefined ? undefined : emissionRate.codec.encode(rate),
       bursts: this.bursts.toDescriptor(overridesOnly),
     });
   }

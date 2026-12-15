@@ -1,5 +1,6 @@
 import React from 'react';
 import { comparer } from 'mobx';
+import { emissionRate } from '../../Properties/Components';
 import { EMISSIONS_DEFAULTS, type default as Emissions } from '../../Renderer/ParticleSystem/Emissions';
 import { PSBursts, type Burst } from '../../Renderer/Properties/PSBursts';
 import NumberInput from '../NumberInput';
@@ -65,6 +66,7 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
   }, [emissions, saveBursts, tracked]);
 
   const handleRateChange = (value: number) => {
+    if (!emissionRate.codec.accepts(value)) return;
     if (tracked) {
       scene.setComponentProperty(sceneNode, {
         componentType: ComponentType.ParticleSystem,
@@ -114,7 +116,8 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
         componentType={ComponentType.ParticleSystem}
         propertyPath="emissions.rate"
       >
-        <NumberInput value={emissions.rate.get()} onChange={handleRateChange} onEditEnd={finishEdit} readOnly={locked} />
+        <NumberInput value={emissions.rate.get()} onChange={handleRateChange}
+          onEditEnd={finishEdit} readOnly={locked} />
       </Property>
       <div className={styles.bursts}>
         <Property
