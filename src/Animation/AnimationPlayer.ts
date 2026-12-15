@@ -2,7 +2,7 @@ import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { ComponentType } from '../Renderer/Types';
-import { comparer, runInAction, toJS } from 'mobx';
+import { comparer, runInAction } from 'mobx';
 import PropsBase from '../Renderer/Properties/PropsBase';
 import { Property, PSNumber } from '../Renderer/Properties/Property';
 import { removeUndefinedKeys } from '../Renderer/Properties/Types';
@@ -94,10 +94,10 @@ export default class AnimationPlayer extends PropsBase {
   toDescriptor(overridesOnly: boolean): PlayerDescriptor | PlayerOverrides | undefined {
     // State machines belong to the definition. Preview state is session-only.
     return removeUndefinedKeys({
-      clips: toJS(this.clips.toDescriptor(overridesOnly)),
+      clips: this.clips.toDescriptor(overridesOnly),
       speed: this.speed.toDescriptor(overridesOnly),
       autoplay: overridesOnly ? this.autoplay.toDescriptor(true) : this.effectiveAutoplay,
-      machine: overridesOnly ? undefined : toJS(this.machine.toDescriptor(false)),
+      machine: overridesOnly ? undefined : this.machine.toDescriptor(false),
     });
   }
 }

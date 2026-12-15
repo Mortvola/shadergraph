@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Proposed.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestone 1 in progress.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -105,10 +105,8 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 
 ## First milestone and performance checks
 
-Start with the real [Light Inspector](../src/Inspector/Light.tsx) and [SceneObject](../src/Scene/Types/SceneObject.ts) wiring. An in-memory probe of an inherited color edit submitted a name write instead of a Light override. Assert that only the edited Light field is saved, then reload, undo and revert. Include a sibling instance and a later parent change to catch accidental full-component overrides.
+**Correctness checks implemented.** Run `npm run test:scene-history` using the [scene history test setup](scene-history-testing.md). The [Light Inspector](../src/Inspector/Light.tsx) regression exercises real [SceneObject](../src/Scene/Types/SceneObject.ts) wiring and a temporary database. It checks sparse edits, sibling isolation, grouped history, parent changes, reopening and revert. Additional tests cover independent descriptor snapshots and preservation of explicit zero scale during construction and rebuild. Omitted scale defaults to one on all axes.
 
-Add regression tests for mutable [property descriptors](../src/Renderer/Properties/Property.ts) and zero scale on initial load versus inheritance rebuild. Extend the [scene history tests](scene-history-testing.md) with real component wiring so test doubles cannot hide routing errors.
-
-Measure production builds on the same browser, hardware, scene, seed and camera path. Warm up first, repeat runs and record variability. Suggested starting workloads are a static scene, deeply nested prefab instances, 10,000 active particles, many simultaneous animation tracks and a burst of repeated script-like writes. Track initialization time and retained memory separately from steady-state CPU frame time, median and 95th percentile, allocations and garbage collection.
+**Performance baselines remain open.** Measure production builds on the same browser, hardware, scene, seed and camera path. Warm up first, repeat runs and record variability. Suggested starting workloads are a static scene, deeply nested prefab instances, 10,000 active particles, many simultaneous animation tracks and a burst of repeated script-like writes. Track initialization time and retained memory separately from steady-state CPU frame time, median and 95th percentile, allocations and garbage collection.
 
 Instrument persistence calls, history changes, inheritance resolutions, binding lookups and GPU uploads. Require zero authoring side effects during play, zero inheritance walks in frame loops and zero allocations for ordinary scalar reads. Compare against direct field access and the existing implementation. Set numerical regression budgets from measured baselines before migration. No performance results are claimed yet.

@@ -83,17 +83,8 @@ class SceneObject implements SceneObjectInterface {
           descriptor as TransformPropsDescriptor,
         );
 
-        // Fix any scale values that are zero.
-        for (let i = 0; i < props.scale.get().length; i += 1) {
-          if (props.scale.get()[i] === 0) {
-            props.scale.get()[i] = 1;
-          }
-        }
-
         props.onChange = () => {
-          console.log('transform changed')
-          this.transformChanged()
-
+          this.node?.transformChanged()
           this.saveComponent(componentType, props)
         }
 
@@ -123,19 +114,7 @@ class SceneObject implements SceneObjectInterface {
         break;
 
       case ComponentType.Light: {
-        const propsDescriptor = descriptor as LightPropsDescriptor;
-
-        const props = new LightProps(propsDescriptor);
-        props.onChange = () => {
-          if (this.isTopLevel) {
-            void this.saveComponent(componentType, props);
-          } else {
-            void this.onChange();
-          }
-        };
-
-        this.components[componentType] = props
-
+        this.components[componentType] = new LightProps(descriptor as LightPropsDescriptor);
         break;
       }
     }
@@ -246,12 +225,6 @@ class SceneObject implements SceneObjectInterface {
 
   removeComponent(componentType: ComponentType) {
     runInAction(() => { delete this.components[componentType]; });
-  }
-
-  transformChanged = () => {
-    this.node?.transformChanged()
-
-    this.onChange();
   }
 
   isPrefabInstanceRoot(): boolean {

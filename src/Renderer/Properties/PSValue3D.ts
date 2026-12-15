@@ -142,9 +142,9 @@ class PSValue3D extends PropertyBase {
 
   toValueDescriptor(value: PSValue2): PSValueDescriptor {
     return ({
-      value: value.value,
+      value: [...value.value],
       curve: [value.curve[0].toDescriptor(), value.curve[1].toDescriptor()],
-      curveRange: value.curveRange,
+      curveRange: [...value.curveRange],
     })
   }
 

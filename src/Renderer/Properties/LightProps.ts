@@ -77,14 +77,6 @@ class LightProps extends PropsBase implements LightPropsInterface {
     })
   }
 
-  onChange?: () => void;
-
-  handleChange = () => {
-    if (this.onChange) {
-      this.onChange()
-    }
-  }
-
   private applySpotSettings(descriptor: Partial<LightPropsDescriptor> | undefined, reset: boolean) {
     for (const property of ['spotRange', 'spotInnerAngle', 'spotOuterAngle'] as const) {
       const value = descriptor?.[property];
@@ -121,10 +113,11 @@ class LightProps extends PropsBase implements LightPropsInterface {
       pointShadowDistance: this.pointShadowDistance,
       ...(this.lightType === 'spot' || this.spotCastShadows ? { spotCastShadows: this.spotCastShadows } : {}),
       ...(this.lightType === 'spot' || this.spotRange !== SPOT_LIGHT_DEFAULTS.spotRange
-        || this.spotInnerAngle !== SPOT_LIGHT_DEFAULTS.spotInnerAngle || this.spotOuterAngle !== SPOT_LIGHT_DEFAULTS.spotOuterAngle
+        || this.spotInnerAngle !== SPOT_LIGHT_DEFAULTS.spotInnerAngle
+        || this.spotOuterAngle !== SPOT_LIGHT_DEFAULTS.spotOuterAngle
         ? { spotRange: this.spotRange, spotInnerAngle: this.spotInnerAngle, spotOuterAngle: this.spotOuterAngle }
         : {}),
-      color: this.color,
+      color: [...this.color],
       constant: this.constant,
       linear: this.linear,
       quadratic: this.quadratic,

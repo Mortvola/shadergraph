@@ -262,8 +262,6 @@ export interface LightPropsInterface {
   constant: number,
   linear: number,
   quadratic: number,
-
-  handleChange: () => void,
 }
 
 export interface LightInterface extends ComponentInterface {

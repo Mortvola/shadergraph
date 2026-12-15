@@ -133,9 +133,9 @@ class PSValue extends PropertyBase {
     if (!overridesOnly || this.override) {
       return ({
         type: this.valueType,
-        value: this.value,
+        value: [...this.value],
         curve: [this.curve[0].toDescriptor(), this.curve[1].toDescriptor()],
-        curveRange: this.curveRange,
+        curveRange: [...this.curveRange],
       })
     }
   }

@@ -15,7 +15,7 @@ const { Client } = createRequire(join(serverRepo, 'package.json'))('pg');
 // Load the production history and tree classes without starting the WebGPU renderer.
 function load(file, imports = {}) {
   const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
   const exports = {};
   vm.runInNewContext(outputText, {
@@ -86,17 +86,19 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   },
 });
 
-const { default: LightProps, LIGHT_DEFAULT_ATTENUATION, SPOT_LIGHT_DEFAULTS } = load('src/Renderer/Properties/LightProps.ts', {
+const propertyTypes = load('src/Renderer/Properties/Types.ts');
+const propsBase = load('src/Renderer/Properties/PropsBase.ts', { './Types': propertyTypes });
+const lightModule = load('src/Renderer/Properties/LightProps.ts', {
   '../PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
-  './PropsBase': { default: class {} },
+  './PropsBase': propsBase,
 });
 
+const { default: LightProps, LIGHT_DEFAULT_ATTENUATION, SPOT_LIGHT_DEFAULTS } = lightModule;
 const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
 const propertyBase = load('src/Renderer/Properties/PropertyBase.ts');
 const properties = load('src/Renderer/Properties/Property.ts', {
-  '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase,
+  '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase, 'wgpu-matrix': require('wgpu-matrix'),
 });
-const propertyTypes = load('src/Renderer/Properties/Types.ts');
 const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
   '../Renderer/Types': rendererTypes,
   '../Renderer/Properties/Types': propertyTypes,
@@ -310,7 +312,7 @@ class HeadlessSceneObject {
 }
 
 const store = {};
-const Scene = load('src/Scene/Types/Scene.ts', {
+const sceneImports = {
   '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
@@ -326,7 +328,17 @@ const Scene = load('src/Scene/Types/Scene.ts', {
   },
   './Types': { isTreeNodeDescriptor: (row) => row?.sceneObjectId !== undefined },
   './ModifierNode': load('src/Scene/Types/ModifierNode.ts'),
-}).default;
+};
+const Scene = load('src/Scene/Types/Scene.ts', sceneImports).default;
+const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
+  '../../Renderer/Types': rendererTypes,
+  '../../Renderer/Properties/Property': properties,
+  '../../Renderer/Properties/LightProps': lightModule,
+  '../../Renderer/Properties/TransformProps': load('src/Renderer/Properties/TransformProps.ts', {
+    './Property': properties, './Types': propertyTypes, './PropsBase': propsBase, 'wgpu-matrix': require('wgpu-matrix'),
+  }),
+});
+const PropertyScene = load('src/Scene/Types/Scene.ts', { ...sceneImports, './SceneObject': sceneObjectModule }).default;
 
 async function createScene(db, name) {
   const { rows: [{ id }] } = await db.query('insert into scenes(name) values ($1) returning id', [name]);
@@ -894,6 +906,147 @@ test('light numeric edits group and an attenuation preset replays atomically', {
     await step('redo');
     assertLive({ spotCastShadows: true, pointCastShadows: true, castShadows: false });
     assert.equal((await Scene.fromDescriptor(main)).root.children[0].sceneObject.components.Light.spotCastShadows, true);
+  } finally {
+    await db.end();
+  }
+});
+
+test('descriptor snapshots stay independent of live property, light, particle and gradient edits', () => {
+  const property = new properties.Property([{ values: [1] }], []);
+  const light = new LightProps();
+  const scalar = new psValue.default();
+  const axis = new PSValue3D();
+  const color = new PSColor();
+  const snapshots = [property, light, scalar, axis, color].map((field) => field.toDescriptor(false));
+  const original = JSON.stringify(snapshots);
+  mobx.runInAction(() => {
+    property.get()[0].values[0] = 7;
+    light.color[0] = 0;
+    for (const field of [scalar, axis.values[0]]) {
+      field.value[0] = 8;
+      field.curveRange[1] = 9;
+    }
+    color.gradients[0].alphaKeys[0].position = 0.1;
+    color.gradients[0].colorKeys[0].value[0] = 0;
+  });
+  assert.equal(JSON.stringify(snapshots), original);
+});
+
+test('zero scale survives construction and rebuild and transform writes leave the name alone', () => {
+  const descriptor = { scale: [0, 2, 0] };
+  const object = sceneObjectModule.default.fromDescriptor(
+    { id: 1, name: 'Scaled', components: ['Transform'] }, new Map([['Transform', descriptor]]),
+  );
+  const transform = object.components.Transform;
+  assert.deepEqual([...transform.scale.get()], descriptor.scale);
+  object.updateComponent('Transform', {}, false, true);
+  assert.deepEqual([...transform.scale.get()], [1, 1, 1]);
+  object.updateComponent('Transform', descriptor, false, true);
+  assert.deepEqual([...transform.toDescriptor(false).scale], descriptor.scale);
+  const writes = [];
+  object.node = { sceneId: 2, transformChanged() {}, scene: {
+    root: { sceneId: 1 }, saveOverride: (_, key, value) => writes.push([key, value]),
+  } };
+  transform.scale.set([0, 3, 0], true);
+  assert.deepEqual(JSON.parse(JSON.stringify(writes)), [['Transform', { scale: [0, 3, 0] }]]);
+});
+
+// Exercise the Inspector callbacks with real scene objects and no browser or WebGPU context.
+function lightControls(sceneNode, showPresets = false) {
+  const Inspector = load('src/Inspector/Light.tsx', {
+    react: { default: {
+      ...require('react'),
+      useRef: (current) => ({ current }),
+      useState: (initial) => [showPresets ? { x: 0, y: 0 } : initial, () => {}],
+    } },
+    '../ContextMenu/ContextMenu': { default: 'preset-menu' },
+    'mobx-react-lite': { observer: (component) => component },
+    '../State/store': { useStores: () => ({ mainView: { hasPointShadowSlot: () => true } }) },
+    '../Renderer/Properties/LightProps': lightModule,
+    '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
+    '../Renderer/Types': rendererTypes,
+    './Inspector.module.scss': { default: {} },
+    '../Color/ColorPicker': { default: 'color-picker' },
+    './NumberInput': { default: 'number-input' },
+  }).default;
+  const elements = [];
+  function collect(element) {
+    if (Array.isArray(element)) element.forEach(collect);
+    else if (element?.props) {
+      elements.push(element);
+      collect(element.props.children);
+    }
+  }
+  collect(Inspector({ sceneNode, lightProps: sceneNode.sceneObject.components.Light }));
+  return (type) => elements.filter((element) => element.type === type).map((element) => element.props);
+}
+
+test('inherited Light Inspector edits persist sparse fields and replay independently across placements', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Light edits');
+    const prefab = await createScene(db, 'Lamp');
+    const original = { color: [1, 1, 1, 1], ...LIGHT_DEFAULT_ATTENUATION };
+    await db.query("insert into components(scene_object_id, type, props) values ($1, 'Light', $2)",
+      [prefab.objectId, JSON.stringify(original)]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, other] = scene.root.children;
+    const read = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
+      [main.id, first.actualNodeId],
+    )).rows[0]?.scene_object ?? {};
+    const controls = lightControls(first);
+    const [picker] = controls('color-picker');
+    const color = [0.4, 0.3, 0.2, 1];
+    picker.onGestureStart();
+    picker.onChange([0, 0, 0, 1]);
+    picker.onChange(color);
+    picker.onGestureEnd();
+    await scene.pendingSaves;
+    assert.deepEqual(await read(), { Light: { color } });
+    assert.deepEqual([...other.sceneObject.components.Light.color], original.color);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([...first.sceneObject.components.Light.color], original.color);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual(await read(), { Light: { color } });
+    controls('input')[0].onChange({ target: { checked: true } });
+    const [distance, , linear] = lightControls(first)('number-input');
+    for (const [input, value] of [[distance, 35], [linear, 0.2]]) {
+      input.onFocus();
+      input.onChange(1);
+      input.onChange(value);
+      input.onEditEnd();
+    }
+    await scene.pendingSaves;
+    assert.deepEqual(await read(), { Light: { color, pointCastShadows: true, pointShadowDistance: 35, linear: 0.2 } });
+    await scene.stepSceneHistory('undo');
+    assert.equal(first.sceneObject.components.Light.linear, original.linear);
+    await scene.stepSceneHistory('redo');
+    const [menu] = lightControls(first, true)('preset-menu');
+    menu.menuItems().find((item) => item.name === '100').action();
+    await scene.pendingSaves;
+    assert.deepEqual((await read()).Light, {
+      color, pointCastShadows: true, pointShadowDistance: 35, constant: 1, linear: 0.045, quadratic: 0.0075,
+    });
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await read(), { Light: { color, pointCastShadows: true, pointShadowDistance: 35, linear: 0.2 } });
+    await db.query("update components set props = $1 where scene_object_id = $2 and type = 'Light'",
+      [JSON.stringify({ ...original, quadratic: 0.5 }), prefab.objectId]);
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const instance = reopened.root.children.find((node) => node.actualNodeId === first.actualNodeId);
+    const light = instance.sceneObject.components.Light;
+    assert.deepEqual([...light.color], color);
+    assert.equal(light.quadratic, 0.5);
+    assert.equal(light.linear, 0.2);
+    await reopened.revertOverride(instance, instance.getTopLevelModifierNode().modifierNode, 'Light', 'color');
+    assert.deepEqual([...light.color], original.color);
+    assert.deepEqual(await read(), { Light: { pointCastShadows: true, pointShadowDistance: 35, linear: 0.2 } });
   } finally {
     await db.end();
   }

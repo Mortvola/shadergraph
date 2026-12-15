@@ -55,8 +55,8 @@ class Gradient {
 
   toDescriptor(): GradientDescriptor {
     return ({
-      alphaKeys: this.alphaKeys.slice(),
-      colorKeys: this.colorKeys.slice(),
+      alphaKeys: this.alphaKeys.map((key) => ({ ...key })),
+      colorKeys: this.colorKeys.map((key) => ({ ...key, value: [...key.value] })),
     })
   }
 

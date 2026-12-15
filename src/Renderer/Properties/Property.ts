@@ -1,4 +1,4 @@
-import { comparer, observable, runInAction } from 'mobx';
+import { comparer, observable, runInAction, toJS } from 'mobx';
 import { RenderAlignment, RenderMode, ShapeType, SpaceType } from '../ParticleSystem/Types';
 import PropertyBase from './PropertyBase';
 import { vec3n, type Vec3n } from 'wgpu-matrix';
@@ -62,7 +62,7 @@ export class Property<T, D = T> extends PropertyBase {
   toDescriptor(overridesOnly: boolean): D | undefined {
     // Only output the descriptor if this a base property or if this is an override
     if (!overridesOnly || this.override) {
-      return (this.value as unknown) as D
+      return toJS(this.value) as unknown as D
     }
   }
 }
