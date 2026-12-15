@@ -39,7 +39,8 @@
     "watch": "tsc --noEmit --watch",
     "eslint": "clear && eslint .",
     "madge": "clear && madge -c ./src/index.tsx",
-    "knip": "clear && knip"
+    "knip": "clear && knip",
+    "bench:properties": "node tests/performance/run.mjs"
   },
   "madge": {
     "detectiveOptions": {
