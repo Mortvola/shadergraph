@@ -124,6 +124,21 @@ export class MachineTimeline {
     return lo;
   }
 
+  // A conditional exit can still respond to live parameter changes.
+  endTime(time: number) {
+    const visit = this.visits[this.index(time)];
+    if (this.machine.transitions.some(edge => edge.from === visit.state.id)) return Infinity;
+    const duration = (id: number) => {
+      const clip = this.clips.get(id);
+      return clip?.loop ? Infinity : clip?.duration ?? 0;
+    };
+    let end = visit.start + Math.max(visit.fade, duration(visit.state.clipId));
+    for (const layer of this.machine.layers) {
+      if (layer.weight > 0) end = Math.max(end, duration(layer.clipId));
+    }
+    return end;
+  }
+
   pose(time: number) {
     const i = this.index(time);
     const visit = this.visits[i];

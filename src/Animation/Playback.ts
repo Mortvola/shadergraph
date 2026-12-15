@@ -40,7 +40,8 @@ function stateAt(source: Source, time: number) {
   if (!clip) return;
   const local = localTime(clip, pose?.elapsed ?? elapsed);
   return { clip, clipId, time: local, elapsed, pose, timeline: event.timeline,
-    playing: event.playing && (!!pose || clip.loop || local < clip.duration) };
+    playing: event.playing && (event.timeline ? elapsed < event.timeline.endTime(elapsed)
+      : clip.loop || local < clip.duration) };
 }
 
 function localTime(clip: Clip, time: number) {
@@ -76,6 +77,7 @@ export default class Playback {
   catchingUp = false;
   solo?: Solo;
   private previous?: number;
+  private finished = false;
   private sources = new Map<AnimationPlayer, Source>();
   private revision = observable.box(0);
   private targets = new Map<SceneNode, Destination>();
@@ -246,6 +248,12 @@ export default class Playback {
 
   play() {
     const starting = !this.active;
+    if (this.finished) {
+      this.finished = false;
+      this.initial = true;
+      this.simulation.invalidate();
+      runInAction(() => { this.time = 0; });
+    }
     this.previous = undefined;
     runInAction(() => { this.active = true; this.playing = true; });
     if (starting) {
@@ -262,6 +270,7 @@ export default class Playback {
 
   seek(time: number) {
     if (!Number.isFinite(time)) return;
+    this.finished = false;
     if (!this.active) this.play();
     this.initial = false;
     this.pause();
@@ -270,6 +279,7 @@ export default class Playback {
   }
 
   stop() {
+    this.finished = false;
     this.dispose?.();
     this.dispose = undefined;
     this.release();
@@ -324,14 +334,16 @@ export default class Playback {
     if (!source) return;
     const current = stateAt(source, this.time);
     const id = command === 'stop' ? null : source.machine ? source.events[0].clipId : clipId ?? current?.clipId ?? null;
-    const resume = current && (source.machine || (id === current.clipId && current.time < current.clip.duration));
+    const resume = current && (current.timeline ? current.elapsed < current.timeline.endTime(current.elapsed)
+      : id === current.clipId && current.time < current.clip.duration);
     const event = {
       restart: command === 'play' && !resume, speed: source.speed, start: this.time,
       timeline: source.machine && id
-        ? current?.timeline ?? new MachineTimeline(source.machine, source.clips) : undefined,
+        ? (resume && current.timeline) || new MachineTimeline(source.machine, source.clips) : undefined,
       offset: resume ? current.elapsed : 0, playing: command === 'play', clipId: id,
     };
     source.events = [...source.events.filter((e, i) => !i || e.start < this.time), event];
+    this.finished = false;
     if (event.restart && !this.initial) this.deliver(player, source, this.time, this.time, true);
     this.displayedTime = undefined;
     this.simulation.invalidate();
@@ -432,18 +444,39 @@ export default class Playback {
     });
   }
 
+  private sceneEnd(time: number) {
+    let end: number | undefined;
+    for (const source of this.sources.values()) {
+      // After seeking backwards, the last recorded command may still be ahead.
+      const event = source.events[source.events.length - 1];
+      if (event.start > time) return Infinity;
+      if (event.clipId === null) continue;
+      if (!event.playing) return Infinity;
+      const clip = source.clips.get(event.clipId);
+      if (!clip) continue;
+      const elapsed = event.offset + (time - event.start) * event.speed;
+      const duration = event.timeline?.endTime(elapsed) ?? (clip.loop ? Infinity : clip.duration);
+      end = Math.max(end ?? 0, event.start + Math.max(0, duration - event.offset) / event.speed);
+    }
+    return end;
+  }
+
   async frame(now: number, scene: SceneGraph, update: (ms: number, delta: number) => Promise<void>) {
     const solo = this.solo;
+    const emitters = [...scene.particleSystems];
     if (!solo && this.playing && !this.catchingUp) {
       const from = this.time;
       const elapsed = Math.max(0, now - (this.previous ?? now)) / 1000;
-      runInAction(() => { this.time += elapsed * this.rate; });
+      const target = from + elapsed * this.rate;
+      const end = this.sceneEnd(target);
+      const next = end === undefined || emitters.some(ps => ps.needsPlayback)
+        ? target : Math.max(from, Math.min(target, end));
+      runInAction(() => { this.time = next; });
       for (const [player, source] of this.sources) this.deliver(player, source, from, this.time, this.initial);
       this.initial = false;
     }
     this.previous = now;
     const time = solo?.time ?? this.time;
-    const emitters = [...scene.particleSystems];
     if (this.emitters.length !== emitters.length || emitters.some((ps, i) => ps !== this.emitters[i])) {
       this.emitters = emitters;
       this.simulation.invalidate();
@@ -460,7 +493,16 @@ export default class Playback {
     if (this.solo) {
       this.release();
       for (const entry of this.solo.overlays) entry.node.setPositionPreview(entry.preview);
-    } else this.apply(this.time);
+    } else {
+      this.apply(this.time);
+      if (ready && this.playing && !solo && time === this.time && !emitters.some(ps => ps.needsPlayback)) {
+        const end = this.sceneEnd(time);
+        if (end !== undefined && time >= end) {
+          this.finished = true;
+          this.pause();
+        }
+      }
+    }
     scene.updateTransforms();
   }
 }

@@ -146,6 +146,12 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     return false;
   }
 
+  get needsPlayback() {
+    if (!this.renderNode?.active || this.preview?.particleEnabled?.[0] === 0) return false;
+    return this.initializationTime === null || this.props.loop.get() || this.particles.size > 0
+      || this.lastTime < this.startTime + this.props.duration.get() * 1000;
+  }
+
   public async update(time: number, elapsedTime: number, camera: Camera): Promise<void> {
     if (this.renderNode && (!this.renderNode.active || this.preview?.particleEnabled?.[0] === 0)) {
       if (this.initializationTime !== null) {

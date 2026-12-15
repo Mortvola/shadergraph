@@ -41,9 +41,11 @@ The first milestone covers local translation on the player's own node, explicit 
 
 ### Milestone 5 · Curve editing
 
+- Click a curve or its channel label to highlight it. Use the eye to hide a channel and **S** to isolate it. Press **S** again to restore the previous visibility, or click the property name to show all curves. Visibility affects editing and framing only. All channels still play.
+- Click a stack of diamonds repeatedly to cycle through overlapping keys. Dragging moves the current selection. Highlight a channel first to bring its keys to the front.
 - In **Curves**, select a key and choose **Cubic** to shape the segment from that key to the next. **Ease in** starts slowly, **Ease out** ends slowly and **Ease in-out** does both. Presets set the two endpoint slopes for the selected segment. The menu then shows Cubic.
 - Select an endpoint to expose its circular tangent handles. **Automatic** follows neighboring keys, flattening at endpoints and extrema. Dragging an automatic handle switches to **Linked**, which keeps the slopes equal. **Broken** lets you adjust either side independently.
-- Shift-click, Cmd-click or Ctrl-click diamonds to toggle them. Cmd/Ctrl+A selects all keys on the displayed track. Drag horizontally to move the selection in time. In Curves, drag vertically to change values. Press Escape during a drag to cancel.
+- Shift-click, Cmd-click or Ctrl-click diamonds to toggle them. Cmd/Ctrl+A selects all visible channels’ keys. Drag horizontally to move the selection in time. In Curves, drag vertically to change values. Press Escape during a drag to cancel.
 - Cmd/Ctrl+C copies keys to the animation panel clipboard. Move the playhead, then use Cmd/Ctrl+V to paste onto the active track. The earliest copied key lands at the playhead. Spacing, axes, interpolation and manual slopes are preserved. A collision or out-of-range key rejects the whole paste. Delete or Backspace removes the selection.
 - Use **−** and **+** for time zoom, **Y−** and **Y+** for value zoom. Shift-drag empty space or drag with the middle mouse button to pan. Press **F** with the timeline focused to frame the active track.
 - Edit seconds and fps in the footer. Press Enter or leave the field to commit, or Escape to cancel. Changing fps preserves the timing of every key. Shortening the clip requires moving or deleting any keys beyond the new end first.
@@ -86,6 +88,8 @@ The [material binding](../src/Animation/Material.ts) combines the renderer slot,
 3. Use **Play in scene**, **Pause player** or **Stop player** in the Inspector for individual players. These session commands are remembered at their scene times for replay. Each expanded prefab instance has independent playback state. A nonlooping clip holds its last pose.
 4. Use **Edit clip** or the Animation panel for isolated authoring. The main transport switches to **Clip** and follows the clip frame rate. Stop clip preview to return to the previous scene time and play state. Scene playback shows sampled values read-only in the Inspector.
 5. **Stop scene** releases the overlays and clears session commands. Autoplay and player speed are scene properties with scene undo and redo. Removing an assigned autoplay clip clears its alias in the same edit.
+
+Scene playback pauses on the final pose when all playing clips and terminal states finish and any particles have expired. Press Play again to replay from zero. Loops, possible state transitions and individually paused players keep the scene clock available. Scenes without an active player can still run shader time.
 
 To check synchronization, give two cubes the same two-second Slide copy. Set autoplay on both, with speeds of 1× and 2×. At scene time 0.5 s they should show X values of 2.5 and 5. Pause just the second player, advance the scene and check that the first continues. Stop the scene to restore both authored poses.
 
@@ -262,10 +266,6 @@ Serialize saves per clip. Coalesce pending snapshots, acknowledge only the submi
 | 5 | Prefab and regression checks | Preview one of two instances, check the other stays at its authored pose, then stop. Neither gains an override. Save and reopen during a paused preview and verify authored transforms. Run the [scene history checks](scene-history-testing.md). |
 
 Instrument the network after initial loads. Play, pause, scrub and stop must issue zero mutation requests. A committed key edit updates only the clip. Compare serialized scene descriptors, override indicators and scene undo labels before and after preview. Test camera navigation while paused, switching scenes during a clip fetch, and deleting the final key from a sampled channel.
-
-## Remaining editor improvements
-
-- Select, hide or isolate individual curves and improve key selection where curves overlap.
 
 ## Design references
 

@@ -2202,6 +2202,51 @@ test('shared clips play independently on a common clock, with local pause, seek,
   assert.deepEqual([...child.renderNode.translate], [42, 3, 4]);
 });
 
+test('finite scene playback holds the last pose, replays and waits for live particles', async () => {
+  function create(id, speed, autoplay) {
+    const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Actor' }, new Map([
+      ['Transform', { translate: [42, 3, 4] }],
+      ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'show' }], autoplay, speed }],
+    ]));
+    return new SceneNode.default(id, 1, object, {});
+  }
+  const root = create(1, 2, 'show');
+  const child = create(2, 1, 'show');
+  root.addNode(child);
+  root.addNode(create(3, 0.5, null));
+  const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
+  const x = [{ time: 0, value: 0, interpolation: 'linear' }, { time: 2, value: 10, interpolation: 'linear' }];
+  const clip = { duration: 2, loop: false, tracks: [{ target, channels: { x } }],
+    sequence: [{ kind: 'event', time: 2, name: 'done' }] };
+  const playback = new playbackModule.default(root, { find: () => ({ clip }) });
+  const scene = { updateTransforms() {}, particleSystems: [] };
+  const frame = ms => playback.frame(ms, scene, async () => {});
+  delivered.length = 0;
+  playback.setRate(2);
+  playback.play();
+  await frame(0);
+  await frame(600);
+  assert.equal(playback.playing, true);
+  await frame(1150);
+  await frame(1500);
+  assert.deepEqual([playback.time, playback.playing, playback.active], [2, false, true]);
+  assert.equal(child.renderNode.translate[0], 10);
+  assert.deepEqual(delivered, ['done', 'done']);
+  playback.play();
+  await frame(2000);
+  assert.equal(child.renderNode.translate[0], 0);
+  const emitter = { resetSimulation() {}, needsPlayback: true };
+  scene.particleSystems.push(emitter);
+  await frame(3000);
+  assert.equal(playback.playing, true);
+  emitter.needsPlayback = false;
+  await frame(3500);
+  assert.equal(playback.playing, false);
+  playback.stop();
+  assert.equal(child.renderNode.translate[0], 42);
+  delivered.length = 0;
+});
+
 test('scene sequences sample nested clips on seek and dispatch only on playback', async () => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
     ['Transform', { translate: [42, 3, 4] }],
@@ -2286,6 +2331,8 @@ test('machine playback blends layers, replays parameter changes and preserves th
   await frame(3250);
   assert.equal(root.renderNode.translate[0], 7);
   assert.deepEqual(delivered, ['enter A', 'exit A', 'enter B']);
+  await frame(4250);
+  assert.deepEqual([playback.time, playback.playing], [2, false]);
   playback.stop();
   assert.equal(root.renderNode.translate[0], 42);
 });
@@ -2364,6 +2411,9 @@ test('particle replay reconstructs seeded sphere emissions, positions and veloci
   await snapshot(0.2);
   await snapshot(0.75);
   assert.deepEqual(await snapshot(1), forward);
+  assert.equal(emitter.needsPlayback, true);
+  emitter.preview = { particleEnabled: [0] };
+  assert.equal(emitter.needsPlayback, false);
 });
 
 test('animated particle rate carries fractional emissions across changes and respects capacity', async () => {

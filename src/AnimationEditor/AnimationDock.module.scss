@@ -73,6 +73,8 @@
     &:first-child { background: #dce2e9; }
     select { min-width: 0; flex: 1; height: 23px; text-overflow: ellipsis; }
     b { padding-left: 17px; }
+    &.focused { background: #deedfc; }
+    button { padding: 2px 3px; }
   }
 }
 .scroll { overflow-x: auto; overflow-y: hidden; min-height: 160px; background: #fafbfd; }

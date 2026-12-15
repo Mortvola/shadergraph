@@ -19,11 +19,11 @@ export function frameValues(tracks: Curve[]): Bounds {
 }
 
 type Props = {
-  labels: string[], tracks: Curve[], duration: number, selection: KeySet, height: number,
+  focus?: number, labels: string[], tracks: Curve[], duration: number, selection: KeySet, height: number,
   x: (time: number) => number, y: (value: number) => number,
 };
 
-export default function CurveGraph({ labels, tracks, duration, selection, height, x, y }: Props) {
+export default function CurveGraph({ focus, labels, tracks, duration, selection, height, x, y }: Props) {
   const handles: React.ReactNode[] = [];
   const paths = tracks.map((curve, axis) => {
     if (!curve.length) return null;
@@ -52,7 +52,15 @@ export default function CurveGraph({ labels, tracks, duration, selection, height
       }
       path += point(key.time, key.value);
     });
-    return <path key={axis} d={path + ' H' + x(duration)} stroke={colors[axis]} fill="none" strokeWidth={2} />;
+    path += ' H' + x(duration);
+    return <g key={axis} fill="none">
+      <path d={path} stroke={colors[axis]} strokeWidth={focus === axis ? 3 : 2}
+        opacity={focus === undefined || focus === axis ? 1 : 0.4} />
+      <path data-curve={axis} d={path} stroke="transparent" strokeWidth={10} pointerEvents="stroke" cursor="pointer">
+        <title>{labels[axis]} curve</title>
+      </path>
+    </g>;
   });
+  if (focus !== undefined) paths.push(...paths.splice(focus, 1));
   return <svg width={x(duration) + 18} height={height}>{paths}{handles}</svg>;
 }
