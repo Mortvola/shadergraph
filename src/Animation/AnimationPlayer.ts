@@ -1,3 +1,5 @@
+import { makeObservable, observable, runInAction } from 'mobx';
+
 export type PlayerDescriptor = {
   clips: { alias: string, clipId: number }[];
   autoplay: string | null;
@@ -17,10 +19,19 @@ export type PositionPreview = {
 // Each expanded scene object owns its player. Session clip choices and preview
 // gestures must never be included in a scene descriptor or prefab override.
 export default class AnimationPlayer {
-  clipIndex = 0;
+  previewClipId?: number;
   readonly hasOverrides = false;
 
-  constructor(public settings: PlayerDescriptor = { clips: [], autoplay: null, speed: 1 }) {}
+  constructor(public settings: PlayerDescriptor = { clips: [], autoplay: null, speed: 1 }) {
+    makeObservable(this, { settings: observable.ref });
+  }
+
+  replace(settings: PlayerDescriptor) {
+    runInAction(() => {
+      this.settings = settings;
+      this.previewClipId = undefined;
+    });
+  }
 
   toDescriptor(overridesOnly: boolean) {
     return overridesOnly ? undefined : this.settings;

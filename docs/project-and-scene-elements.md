@@ -11,6 +11,7 @@ A project has a root folder. Each entry in the Project panel is backed by a fold
 | Folder | `folder` | Contains project entries, including other folders. The folder item itself supplies the folder identity. |
 | Scene | `scene` | Points to a scene record. Open it to edit the hierarchy rooted at that scene's `rootNodeId`. |
 | Prefab | `tree-node` | Points to the scene record that holds a reusable hierarchy. Drag it into a scene to place an instance under a scene node. |
+| Animation clip | `animation-clip` | Stores keyframes and playback settings shared by Animation Players. See [Managing clips](animation-system.md#managing-clips). |
 | Shader | `shader` | Holds an editable shader graph descriptor used by materials. |
 | Material | `material` | Points to a shader and supplies values for its properties, which can include texture references. |
 | Model | `model` | Holds imported geometry, such as an FBX model. A component can reference a model, for example when a particle renderer uses a mesh. |

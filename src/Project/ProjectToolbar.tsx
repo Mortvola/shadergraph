@@ -50,6 +50,7 @@ const ProjectToolbar: React.FC = () => {
         inputElement.click();
       }
     } },
+    { name: 'Create animation clip', action: () => { store.project.addNewItem(ProjectItemType.AnimationClip) } },
     { name: 'Create material', action: () => { store.project.addNewItem(ProjectItemType.Material) } },
     { name: 'Create shader', action: () => { store.project.addNewItem(ProjectItemType.Shader) } },
     { name: 'Create scene', action: () => { store.project.addNewItem(ProjectItemType.Scene) } },

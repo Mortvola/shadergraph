@@ -26,6 +26,7 @@ export enum ProjectItemType {
   Particle = 'particle',
   Model = 'model',
   Shader = 'shader',
+  AnimationClip = 'animation-clip',
   Texture = 'texture',
   Material = 'material',
   SceneObject = 'object',

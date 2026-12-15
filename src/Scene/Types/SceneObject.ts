@@ -183,7 +183,7 @@ class SceneObject implements SceneObjectInterface {
           }
 
           case ComponentType.AnimationPlayer:
-            (component as AnimationPlayer).settings = componentDescriptor as PlayerDescriptor;
+            (component as AnimationPlayer).replace(componentDescriptor as PlayerDescriptor);
             break;
 
           case ComponentType.Cube: {

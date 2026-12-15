@@ -179,6 +179,7 @@ class Store implements StoreInterface {
     });
 
     try {
+      if (!await this.project.clips.canLeave() || !isCurrent()) return false;
       const approved = confirmBeforeCreate ? await this.approveSceneDeparture(isCurrent) : undefined;
       if (approved === null) {
         return false;
@@ -283,6 +284,11 @@ class Store implements StoreInterface {
   }
 
   async openItem(item: ProjectItemLike, project: ProjectInterface = this.project) {
+    if (project === this.project && item.type === ProjectItemType.AnimationClip && item.itemId !== null) {
+      this.itemRequest++;
+      this.project.clips.open(item.itemId);
+      return;
+    }
     if (project !== this.project || (!isSceneItem(item) && !isShaderItem(item))) {
       return;
     }

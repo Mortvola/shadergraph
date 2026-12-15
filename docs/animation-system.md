@@ -1,6 +1,6 @@
 # Animation system design
 
-**Status** — Proposed for the editor and its sibling game-server repository. No runtime or database changes are included.
+**Status** — Position playback, preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
@@ -8,7 +8,7 @@ An artist should be able to select a cube, key its local position twice, scrub t
 
 Use a component called **Animation Player** to play named project clips directly. One player can reference several clips and play one at a time. A clip contains typed tracks. The Dope Sheet and eventual curve editor share the same keys.
 
-The first milestone covers local translation on the player's own node, explicit Inspector keys, linear and stepped interpolation, playback, persistence, and undo. Use the existing [Create cube action](../src/Scene/SceneToolbar.tsx) and [cube drawable](../src/Scene/Types/SceneNode.ts). Support adding a player to an ordinary object or editing it in a prefab definition. Inherited players can preview independently. Defer per-instance library overrides, child targeting, automatic recording, blending, events, and simulation seeking.
+The first milestone covers local translation on the player's own node, explicit Inspector keys, linear and stepped interpolation, playback, persistence, and undo. Use the existing [Create cube action](../src/Scene/SceneToolbar.tsx) and [cube drawable](../src/Scene/Types/SceneNode.ts). Support adding a player to an ordinary object or editing it in a prefab definition. Inherited players can preview independently. Defer per-instance library overrides, child targeting, blending, events, and simulation seeking.
 
 | Owner | Saved data | Session state |
 | --- | --- | --- |
@@ -17,12 +17,17 @@ The first milestone covers local translation on the player's own node, explicit 
 | Expanded player instance | Existing scene and prefab data only | Resolved targets, active clip, local time, playback state |
 | Animation panel | None | Pinned player, selection, zoom, playhead, pending gesture |
 
-Editing a shared clip changes its motion for every user of that asset. Show the asset name and **Shared clip** in the panel. Offer **Make unique** by copying the clip and assigning the new ID to the editable player. If assignment fails, retain the copy in Project and leave the original binding intact. On an inherited player, link to its definition.
+## Managing clips
+
+- In **Project**, choose **+ → Create animation clip** in the destination folder. Double-click a clip to open it. Use Enter to rename it or the context menu to duplicate or delete it. Remove all player references before deleting a clip.
+- **Bounce** and **Slide** are temporary examples. Use **Save as copy** in the Animation toolbar to turn the current motion into a project asset. On an editable player this replaces the current reference with the new copy. Other players keep the original.
+- Selecting a saved clip on an editable player assigns it and puts it first in the player's list. A check mark identifies assigned clips. **Unassign** removes the first reference. Edit a prefab's assignments in its definition. Each expanded instance can preview the shared clip independently.
+- Key edits autosave to the shared clip. Animation undo and redo operate on the current clip, with up to 100 edits per clip in this session. Scene undo and redo cover player assignments. **Retry** checks the saved revision. If someone else changed the clip, use **Reload** to discard local edits or **Save as copy** to preserve them separately.
 
 ## Authoring workflow
 
-1. Add Animation Player in the Inspector. Open the dockable Animation panel below the scene and pin the player while editing.
-2. Select **New clip**, choose a project folder, and name it **Slide**. Default to two seconds, 30 frames per second, looping off. Enter Preview at frame 0, paused.
+1. Add Animation Player in the Inspector and click **Edit clip**. The panel follows selection. Changing objects ends the current preview.
+2. Select **New clip** and enter a name. The editor creates a two-second clip at 30 frames per second in the current project folder and assigns it to the editable player.
 3. Click the Position diamond to key the current local XYZ values. Expand Position to key an individual axis.
 4. Move to frame 60, drag the cube to X = 10 using the viewport or Inspector, then key X. With X starting at zero, frame 30 now shows X = 5. Y and Z hold their first values.
 5. Play, pause, step, scrub, and stop. Stop exits Preview and clears the temporary pose. Reopen the clip to continue editing.
@@ -32,9 +37,9 @@ The toolbar contains clip selection, preview, jump to start, step, play/pause, s
 | Mode | Inspector and viewport edits | Persistence |
 | --- | --- | --- |
 | Scene editing | Existing scene operations | Existing scene history and saves |
-| Preview, paused | Stage local values on supported channels. A diamond commits them to the clip | Only explicit key edits save |
+| Preview, paused | Stage local values on supported channels. A diamond commits them to the clip | Existing keys update immediately. Use a diamond to add a key |
 | Preview, playing | Pause before beginning a property gesture | Playback alone saves nothing |
-| Record, later | Key changed channels at the playhead on gesture completion | One clip command per gesture |
+| Auto-key | Key changed channels at the playhead on gesture completion | One clip command per gesture |
 
 Show staged values distinctly. Discard unkeyed values on seek, play, clip change or stop, with a visible hint while staged. Escape cancels an active gesture. Disable unrelated scene edits during Preview and provide a clear exit. Stop and release bindings on unpin, scene close, player removal or hierarchy replacement. Ignore late async responses for a previous selection.
 
@@ -111,15 +116,16 @@ Shader time currently uses raw frame time. When integrating shader previews, pas
 
 Follow the [project entry model](project-and-scene-elements.md). Add `animation-clip` to [ProjectItemType](../src/Project/Types/types.ts) and [server ItemType](../../game-server/app/Models/FolderItem.ts). Add a Lucid model and PostgreSQL migration for `animation_clips` with an integer primary key, project foreign key, JSONB descriptor, integer revision starting at 1 and timestamps. The [folder type migration](../../game-server/database/migrations/1732487084671_folder_item_types.ts) already drops the old check constraint. Verify it has run.
 
-Add these proposed routes under [the server API group](../../game-server/start/routes.ts). Validate payloads on both sides and require the destination folder to descend from the project's root folder.
+The clip API uses [the server API group](../../game-server/start/routes.ts). Validate payloads on both sides and require the destination folder to descend from the project's root folder.
 
 | Request | Behavior |
 | --- | --- |
+| GET /api/projects/:projectId/animation-clips | Load all clips and their folder names across the project. |
 | POST /api/animation-clips | Accept projectId, parentId, name and descriptor. Create the clip and folder item in one transaction using FolderItem.addFolderItem. Return both records with 201. |
 | GET /api/animation-clips/:id | Return id, projectId, revision and descriptor. Return 404 for a missing clip. |
 | PATCH /api/animation-clips/:id | Accept expectedRevision and the complete descriptor. Atomically replace only at that revision, increment it and return the saved record. Return 409 for stale edits and 422 for invalid data. |
 
-Rename and move the folder entry through existing folder operations within the project. Guard generic folder deletion, including parent folders, against removing clips until reference-aware deletion is available. Removing a player or alias leaves the asset intact.
+Rename and move the folder entry through existing folder operations within the project. Both folder-item deletion and `DELETE /api/animation-clips/:id` check asset references and reject deletion of a referenced clip with 409. Removing a player or alias leaves the asset intact.
 
 Add `AnimationPlayer` to [ComponentType](../src/Renderer/Types.ts), scene descriptors, [SceneObject construction and updates](../src/Scene/Types/SceneObject.ts), Inspector dispatch and scene history. Store PlayerProps in [Component.props](../../game-server/app/Models/Component.ts). Use existing component presence and update operations in [SceneObjectsController](../../game-server/app/Controllers/Http/SceneObjectsController.ts). Validate player references against the owning project on writes. Save the alias list and autoplay together. Undoing player assignment removes the reference only. Clip creation and player assignment are separate operations. If the latter fails, show the created asset and allow retry without duplicating it.
 

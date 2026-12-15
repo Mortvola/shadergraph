@@ -7,7 +7,7 @@ import { useStores } from '../State/store';
 import { observer } from 'mobx-react-lite';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
-import { Box, Boxes } from 'lucide-react';
+import { Box, Boxes, Film } from 'lucide-react';
 
 type PropsType = {
   item: ProjectItemLike,
@@ -120,7 +120,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
 
   const [showMenu, setShowMenu] = React.useState<{ x: number, y: number } | null>(null);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
-  const [materialError, setMaterialError] = React.useState<string | null>(null);
+  const [assetError, setAssetError] = React.useState<string | null>(null);
 
   const menuItems = React.useCallback((): MenuItemLike[] => {
     const items: MenuItemLike[] = [];
@@ -132,6 +132,24 @@ const ProjectItem: React.FC<PropsType> = observer(({
           item.delete().catch((error: unknown) => {
             setDeleteError(error instanceof Error ? error.message : 'Could not delete the project item.');
           });
+        },
+      });
+    }
+
+    if (item.type === ProjectItemType.AnimationClip) {
+      items.push({
+        name: 'Duplicate clip',
+        action: async () => {
+          const project = store.project;
+          try {
+            const doc = project.clips.find(item.itemId!);
+            if (!doc || !item.parent) throw new Error('Could not find the animation clip.');
+            const copy = await project.createAnimation(item.name + ' Copy', doc.clip, item.parent);
+            await store.selectItem(copy, project);
+            await store.openItem(copy, project);
+          } catch (error) {
+            setAssetError(error instanceof Error ? error.message : 'Could not duplicate clip.');
+          }
         },
       });
     }
@@ -160,7 +178,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
             }
           }
           catch (error) {
-            setMaterialError(error instanceof Error ? error.message : 'Could not create the material.');
+            setAssetError(error instanceof Error ? error.message : 'Could not create the material.');
           }
         },
       })
@@ -188,6 +206,9 @@ const ProjectItem: React.FC<PropsType> = observer(({
 
   const renderIcon = () => {
     switch (item.type) {
+      case ProjectItemType.AnimationClip:
+        return <Film size={14} />;
+
       case ProjectItemType.TreeNode:
         return <Box fill="#07F" size="14" />;
 
@@ -251,11 +272,11 @@ const ProjectItem: React.FC<PropsType> = observer(({
         </Modal.Header>
         <Modal.Body>{deleteError}</Modal.Body>
       </Modal>
-      <Modal show={materialError !== null} onHide={() => setMaterialError(null)} aria-label="Material creation failed">
+      <Modal show={assetError !== null} onHide={() => setAssetError(null)} aria-label="Asset creation failed">
         <Modal.Header closeButton>
-          <Modal.Title>Material creation failed</Modal.Title>
+          <Modal.Title>Asset creation failed</Modal.Title>
         </Modal.Header>
-        <Modal.Body>{materialError}</Modal.Body>
+        <Modal.Body>{assetError}</Modal.Body>
       </Modal>
     </div>
   )

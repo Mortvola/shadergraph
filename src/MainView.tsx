@@ -303,7 +303,7 @@ const MainView: React.FC = observer(() => {
             </div>
           </Container>
         </Navbar>
-        <AnimationDock open={animationOpen && !graph} node={scene?.selectedNode}
+        <AnimationDock project={project} open={animationOpen && !graph} node={scene?.selectedNode}
           show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
           <Canvas3d
             renderer={mainView}

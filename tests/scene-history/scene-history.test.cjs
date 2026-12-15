@@ -2070,8 +2070,8 @@ test('animation player presence persists but preview positions stay on a single 
     const [first, second] = scene.root.children.map(instance => instance.children[0]);
     const player = first.sceneObject.components.AnimationPlayer;
     assert.ok(player);
-    player.clipIndex = 1;
-    assert.equal(second.sceneObject.components.AnimationPlayer.clipIndex, 0);
+    player.previewClipId = -2;
+    assert.equal(second.sceneObject.components.AnimationPlayer.previewClipId, undefined);
     assert.equal(player.toDescriptor(true), undefined);
     const label = scene.undoSceneLabel;
     const saved = async () => (await db.query(
@@ -2095,6 +2095,93 @@ test('animation player presence persists but preview positions stay on a single 
     assert.equal(cube.sceneObject.components.AnimationPlayer, undefined);
     await definition.stepSceneHistory('undo');
     assert.ok((await Scene.fromDescriptor(prefab)).root.children[0].sceneObject.components.AnimationPlayer);
+  } finally {
+    await db.end();
+  }
+});
+
+test('project clips enforce revision, project ownership, player references and deletion', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const a = await expectSuccess(request('POST', '/api/projects'));
+    const b = await expectSuccess(request('POST', '/api/projects'));
+    const descriptor = { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [{
+      id: 'position', kind: 'property',
+      target: { nodeId: null, instancePath: [], component: 'Transform', property: 'translate' },
+      channels: { x: [{ id: 'first', time: 0, value: 4, interpolation: 'step' }] },
+    }] };
+    const payload = { name: 'Slide', parentId: a.rootFolder, projectId: a.id, descriptor };
+    const post = (body) => request('POST', '/api/animation-clips', body);
+    assert.equal((await post({ ...payload, projectId: b.id })).status, 422);
+    assert.equal((await post({ ...payload, descriptor: { ...descriptor, duration: 0 } })).status, 422);
+    const malformed = structuredClone(payload);
+    malformed.descriptor.tracks[0].channels.x.push({ id: 'overlap', time: 0, value: 2, interpolation: 'linear' });
+    assert.equal((await post(malformed)).status, 422);
+    const { clip, item } = await expectSuccess(post(payload));
+    assert.equal(clip.revision, 1);
+    const path = '/api/animation-clips/' + clip.id;
+    const folder = '/api/folders/' + item.id;
+    const list = async (project) => expectSuccess(request('GET', '/api/projects/' + project.id + '/animation-clips'));
+    assert.deepEqual(await list(b), []);
+    assert.deepEqual(await list(a), [{ ...clip, name: 'Slide' }]);
+    await expectSuccess(request('PATCH', folder, { name: 'Renamed' }));
+    assert.equal((await list(a))[0].name, 'Renamed');
+    const patch = { descriptor: { ...descriptor, loop: true }, expectedRevision: 1 };
+    const saves = await Promise.all([request('PATCH', path, patch), request('PATCH', path, patch)]);
+    assert.deepEqual(saves.map(r => r.status).sort(), [200, 409]);
+    assert.equal((await expectSuccess(request('GET', path))).revision, 2);
+
+    async function makePlayer(project) {
+      const scene = await createScene(db, 'Player scene');
+      await db.query("insert into folder_items(name,type,item_id,parent_id) values ('Player scene','scene',$1,$2)",
+        [scene.id, project.rootFolder]);
+      const loaded = await Scene.fromDescriptor(scene);
+      const node = await loaded.addChild(undefined, 'Player', loaded.root);
+      await loaded.setComponentPresence(node, 'AnimationPlayer', new AnimationPlayer().toDescriptor(false));
+      return { loaded, node, scene };
+    }
+    const clips = [{ alias: 'default', clipId: clip.id }];
+    const other = await makePlayer(b);
+    const foreign = await request('PATCH',
+      '/api/scene-objects/' + other.node.sceneObject.id + '/components/AnimationPlayer/property',
+      { path: ['clips'], previous: { value: [] }, value: { value: clips } });
+    assert.equal(foreign.status, 422);
+    const { loaded, node, scene } = await makePlayer(a);
+    loaded.setComponentProperty(node, {
+      componentType: 'AnimationPlayer', path: ['clips'], grouping: 'discrete', defaultValue: [],
+      field: { get: () => [], replace() {} },
+    }, clips);
+    await loaded.pendingSaves;
+    assert.equal(loaded.saveErrors.size, 0);
+    const read = async () => (await Scene.fromDescriptor(scene)).root.children[0].sceneObject.components.AnimationPlayer;
+    assert.deepEqual((await read()).settings.clips, clips);
+    assert.equal((await request('DELETE', folder)).status, 409);
+    await loaded.stepSceneHistory('undo');
+    assert.deepEqual((await read()).settings.clips, []);
+    await loaded.stepSceneHistory('redo');
+    assert.deepEqual((await read()).settings.clips, clips);
+    await loaded.stepSceneHistory('undo');
+    // A shared clip on a prefab definition is still in use after the ordinary player lets go.
+    const definition = await makePlayer(a);
+    await db.query("update folder_items set type = 'tree-node' where type = 'scene' and item_id = $1",
+      [definition.scene.id]);
+    const property = '/api/scene-objects/' + definition.node.sceneObject.id + '/components/AnimationPlayer/property';
+    await expectSuccess(request('PATCH', property,
+      { path: ['clips'], previous: { value: [] }, value: { value: clips } }));
+    await loaded.instantiatePrefab(definition.scene.id, loaded.root);
+    const reopened = await Scene.fromDescriptor(scene);
+    const inherited = reopened.root.children.find(child => child.sceneId === definition.scene.id).children[0];
+    assert.deepEqual(inherited.sceneObject.components.AnimationPlayer.settings.clips, clips);
+    assert.equal((await request('DELETE', path)).status, 409);
+    await expectSuccess(request('PATCH', property,
+      { path: ['clips'], previous: { value: clips }, value: { value: [] } }));
+    await expectSuccess(request('DELETE', folder));
+    assert.deepEqual(await list(a), []);
+    assert.equal((await request('GET', path)).status, 404);
   } finally {
     await db.end();
   }

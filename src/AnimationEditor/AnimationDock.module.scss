@@ -125,3 +125,15 @@
   select { max-width: 130px; }
   small { flex-basis: 100%; }
 }
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #902b14;
+  background: #fff2e4;
+  padding: 4px 8px;
+  white-space: normal;
+  overflow: auto;
+  button { flex: none; }
+}

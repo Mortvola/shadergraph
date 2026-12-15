@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Circle, Diamond, Film, Magnet, Minus, Pause, Play, Plus,
+import { ChevronDown, ChevronRight, Circle, Copy, Diamond, Film, Redo2, Undo2, Magnet, Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import AnimationPlayer, { type Position, type PositionPreview } from '../Animation/AnimationPlayer';
@@ -7,7 +7,7 @@ import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { PanelTitle } from '../Widgets/PanelTitle';
 import NumberInput from '../Inspector/NumberInput';
-import { examples } from './demo';
+import type Project from '../Project/Types/Project';
 import {
   axes as channels, createClip, evaluate, insertKey, keyTime, moveKeys, removeKeys, setInterpolation,
   type Clip, type Curve, type Interpolation,
@@ -35,7 +35,8 @@ type Controls = {
   values: number[], curves: Curve[], time: number, frame: number,
   edit: (axis: number, value: number) => void,
   insert: (axis: number) => void,
-  pause: () => void,
+  beginEdit: () => void,
+  endEdit: () => void,
 };
 const Preview = React.createContext<Controls | null>(null);
 const PlayerPanel = React.createContext<React.ReactNode>(null);
@@ -60,7 +61,7 @@ function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
 
 function Value({ axis, controls }: { axis: number, controls: Controls }) {
   return <NumberInput ariaLabel={'Preview position ' + axes[axis]} value={round(controls.values[axis])}
-    onFocus={controls.pause} onChange={value => controls.edit(axis, value)} onEditEnd={controls.pause} />;
+    onFocus={controls.beginEdit} onChange={value => controls.edit(axis, value)} onEditEnd={controls.endEdit} />;
 }
 
 export function PositionKeyButton({ controls }: { controls: Controls }) {
@@ -68,6 +69,7 @@ export function PositionKeyButton({ controls }: { controls: Controls }) {
 }
 
 type Props = {
+  project: Project;
   open: boolean;
   show: () => void;
   close: () => void;
@@ -79,7 +81,7 @@ type Selection = { axis: number, time: number };
 type Drag = { kind: 'seek' } | { kind: 'pan', left: number, x: number }
   | { kind: 'key', key: Selection, clip: Clip, x: number };
 
-const AnimationDock = observer(function AnimationDock({ open, show, close, node, viewport, children }: Props) {
+const AnimationDock = observer(function AnimationDock({ project, open, show, close, node, viewport, children }: Props) {
   const components = node?.sceneObject.components;
   const transform = components?.[ComponentType.Transform] as TransformPropsInterface | undefined;
   const component = components?.[ComponentType.AnimationPlayer];
@@ -88,9 +90,17 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
   const bound = open && player !== undefined && player === previewing;
   const authored = player ? transform?.translate.get() : undefined;
 
-  const [clips, setClips] = useState(examples);
-  const [index, setIndex] = useState(0);
-  const { clip } = clips[index];
+  const library = project.clips;
+  const clips = library.documents;
+  const assignments = player?.settings.clips ?? [];
+  const assigned = assignments[0]?.clipId;
+  const [activeId, setActiveId] = useState(-1);
+  const doc = library.find(activeId) ?? clips[0];
+  const { clip } = doc;
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const canAssign = !!node?.sceneObject.isTopLevel && !node.modifierNode && !node.scene.sceneHistoryPending;
+  const createRequest = useRef(0);
   const { duration, frameRate: fps, loop } = clip;
   const end = duration * fps;
   const tracks = React.useMemo(() => channels.map(axis => clip.tracks[0]?.channels[axis] ?? []), [clip]);
@@ -128,8 +138,33 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
   // Selection changes release the previous player before the next paint.
   React.useLayoutEffect(() => {
     stop();
-    setIndex(player?.clipIndex ?? 0);
-  }, [node, player, transform, node?.scene.root]);
+    setActiveId(player?.previewClipId ?? assigned ?? -1);
+    setCreateError('');
+  }, [node, player, transform, node?.scene.root, library, assigned]);
+
+  React.useLayoutEffect(() => {
+    if (library.request) {
+      stop();
+      setActiveId(library.request.id);
+      show();
+    }
+  }, [library.request]);
+
+  React.useLayoutEffect(() => {
+    stop();
+    return () => { doc.finish(); };
+  }, [doc]);
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (library.dirty) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [library]);
 
   React.useLayoutEffect(() => {
     if (!open) {
@@ -173,6 +208,9 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
   }
 
   function stop() {
+    createRequest.current++;
+    setCreating(false);
+    doc.finish();
     drag.current = undefined;
     setPreviewing(undefined);
     setClock(transport.stopped);
@@ -183,8 +221,8 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
 
   function choose(next: number) {
     stop();
-    setIndex(next);
-    if (player) player.clipIndex = next;
+    setActiveId(next);
+    if (player) player.previewClipId = next;
   }
 
   function seek(seconds: number) {
@@ -204,7 +242,7 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
   }
 
   function change(next: Clip) {
-    setClips(previous => previous.map((item, i) => i === index ? { ...item, clip: next } : item));
+    doc.change(next);
   }
 
   function insert(axis: number, value?: number) {
@@ -226,16 +264,21 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
     select(undefined);
   }
 
-  const controls: Controls = { values, curves: tracks, time: at, frame, insert, pause, edit(axis, value) {
-    if (record || tracks[axis].some(key => key.time === at)) insert(axis, value);
-    else {
-      preview();
-      pause();
-      const staged = [...draft];
-      staged[axis] = value;
-      setDraft(staged);
-    }
-  } };
+  const controls: Controls = {
+    values, curves: tracks, time: at, frame, insert,
+    beginEdit() { pause(); doc.begin(); },
+    endEdit() { doc.finish(); },
+    edit(axis, value) {
+      if (record || tracks[axis].some(key => key.time === at)) insert(axis, value);
+      else {
+        preview();
+        pause();
+        const staged = [...draft];
+        staged[axis] = value;
+        setDraft(staged);
+      }
+    },
+  };
 
   // Capture one gesture against the starting pose. Pointer moves stage values
   // only. Auto-key commits the changed channels together on release.
@@ -310,14 +353,84 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
     </button>;
   }
 
-  const clipOptions = clips.map((item, i) => <option key={i} value={i}>{item.name}</option>);
+  function assign(id?: number, replace = false) {
+    if (!node || !player || !canAssign || node.scene.sceneHistoryPending || id === assigned) return;
+    // Keep the preferred clip first. Reopening a scene restores the same choice.
+    const clips = id ? assignments.filter(entry => entry.clipId !== id && !(replace && entry.clipId === doc.id))
+      : assignments.slice(1);
+    if (id) {
+      const existing = assignments.find(entry => entry.clipId === id);
+      const name = library.find(id)?.name ?? 'Clip';
+      let alias = name;
+      for (let n = 2; clips.some(entry => entry.alias === alias); n++) alias = name + ' ' + n;
+      clips.unshift(existing ?? { alias, clipId: id });
+    }
+    const field = {
+      get: () => player.settings.clips,
+      replace: (value: typeof clips) => player.replace({ ...player.settings, clips: value }),
+    };
+    node.scene.setComponentProperty(node, {
+      componentType: ComponentType.AnimationPlayer, path: ['clips'], grouping: 'discrete', field, defaultValue: [],
+    }, clips);
+    field.replace(clips);
+  }
+
+  async function create(copy: boolean) {
+    const name = window.prompt(copy ? 'Save animation as a copy' : 'New animation clip',
+      copy ? doc.name + ' Copy' : 'New clip')?.trim();
+    if (!name) return;
+    const request = ++createRequest.current;
+    setCreating(true);
+    setCreateError('');
+    try {
+      const snapshot = doc.clip;
+      const entry = await project.createAnimation(name, copy ? snapshot : createClip());
+      if (copy && doc.error && doc.clip === snapshot) void doc.recover(true);
+      if (request !== createRequest.current || !entry.itemId) return;
+      choose(entry.itemId);
+      if (player && canAssign) assign(entry.itemId, copy);
+    } catch (error) {
+      if (request === createRequest.current) {
+        setCreateError(error instanceof Error ? error.message : 'Could not create clip.');
+      }
+    } finally {
+      if (request === createRequest.current) setCreating(false);
+    }
+  }
+
+  function history(redo: boolean) {
+    pause();
+    select(undefined);
+    setDraft([]);
+    doc.history(redo);
+  }
+
+  function selectClip(event: React.ChangeEvent<HTMLSelectElement>) {
+    const id = Number(event.target.value);
+    choose(id);
+    if (id > 0 && canAssign) assign(id);
+  }
+
+  const clipOptions = clips.map(item => <option key={item.id} value={item.id}>
+    {item.name}{item.temporary ? ' (sample)' : assignments.some(a => a.clipId === item.id) ? ' ✓' : ''}
+    {item.error ? ' ⚠' : ''}
+  </option>);
   const inspector = player ? (
     <div className={s.player}>
-      <select aria-label="Player clip" value={index} onChange={e => choose(+e.target.value)}>{clipOptions}</select>
+      <select aria-label="Player clip" value={doc.id} onChange={selectClip}>{clipOptions}</select>
       <button type="button" onClick={() => { show(); play(); }}>{playing ? 'Pause' : 'Play'}</button>
       <button type="button" onClick={stop} disabled={!bound}>Stop</button>
       <button type="button" onClick={() => { show(); preview(); }}>Edit clip</button>
-      <small>Clips and selection are temporary.</small>
+      {canAssign && assigned && <button type="button" title="Remove the preferred clip from this player"
+        onClick={() => assign()}>Unassign</button>}
+      {canAssign && !doc.temporary && doc.id !== assigned &&
+        <button type="button" onClick={() => assign(doc.id)}>Assign clip</button>}
+      <small>
+        {assigned ? 'Assigned · ' + assignments.map(a => library.find(a.clipId)?.name ?? 'Missing clip').join(', ')
+          : 'No saved clip assigned'}
+        {!canAssign && ' · Edit assignments in the prefab definition'}
+        {doc.temporary && ' · Sample edits are temporary'}
+      </small>
     </div>
   ) : 'A Transform is required.';
 
@@ -326,7 +439,14 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
       <div className={s.viewport}>{viewport}</div>
       {open && <section className={s.panel} aria-label="Animation editor" style={{ height }}
         onKeyDown={event => {
-          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') event.stopPropagation();
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+            event.stopPropagation();
+            if (!(event.target as HTMLElement).closest('input')) {
+              event.preventDefault();
+              history(event.shiftKey);
+            }
+            return;
+          }
           if ((event.target as HTMLElement).closest('input, select')) return;
           if (event.key === 'Delete' || event.key === 'Backspace') remove();
         }}>
@@ -340,15 +460,13 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
           }} />
         <div className={s.tools}>
           <PanelTitle icon={Film} name="Animation" />
-          <select aria-label="Animation clip" value={index} onChange={e => choose(+e.target.value)}>
+          <select aria-label="Animation clip" value={doc.id} onChange={selectClip}>
             {clipOptions}
           </select>
-          {tool('New clip', <Plus />, () => {
-            const name = window.prompt('Name this temporary clip', 'Clip ' + (clips.length + 1))?.trim();
-            if (!name) return;
-            setClips([...clips, { name, clip: createClip() }]);
-            choose(clips.length);
-          })}
+          {tool('New clip', <Plus />, () => void create(false), undefined, creating || !project.projectItems)}
+          {tool('Save as copy', <Copy />, () => void create(true), undefined, creating || !project.projectItems)}
+          {tool('Undo animation edit', <Undo2 />, () => history(false), undefined, !doc.canUndo)}
+          {tool('Redo animation edit', <Redo2 />, () => history(true), undefined, !doc.canRedo)}
           {player && tool('Preview on selected object', 'Preview', bound ? stop : preview, bound)}
           {tool('Auto-key preview values', <Circle fill="#c93942" color="#c93942" />, () => {
             if (!record) preview();
@@ -397,6 +515,7 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
                   const key = { axis: Number(mark.dataset.axis), time: Number(mark.dataset.time) };
                   seek(key.time);
                   select(key);
+                  doc.begin();
                   drag.current = { kind: 'key', key, clip, x: e.clientX };
                 } else {
                   drag.current = { kind: 'seek' };
@@ -407,11 +526,14 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
               onPointerCancel={() => {
                 const action = drag.current;
                 if (action?.kind === 'key') {
-                  change(action.clip);
+                  doc.finish(true);
                   seek(action.key.time);
                 }
               }}
-              onLostPointerCapture={() => { drag.current = undefined; }}>
+              onLostPointerCapture={() => {
+                if (drag.current?.kind === 'key') doc.finish();
+                drag.current = undefined;
+              }}>
               {Array.from({ length: end / step + 1 }, (_, i) =>
                 <span key={i} className={s.tick} style={{ left: x(i * step / fps) }}>{i * step}</span>)}
               {curves && <svg width={x(duration) + 18} height={145}>
@@ -447,10 +569,28 @@ const AnimationDock = observer(function AnimationDock({ open, show, close, node,
             <option value="linear">Linear</option>
             <option value="step">Step</option>
           </select>
-          <strong>{record ? 'Auto-key' : draft.some(v => v !== undefined) ? 'Unkeyed pose' : 'Session only'}</strong>
+          <strong>{record ? 'Auto-key' : draft.some(v => v !== undefined) ? 'Unkeyed pose'
+            : doc.temporary ? 'Sample' : doc.error ? 'Unsaved' : doc.dirty ? 'Saving…' : 'Shared clip · Saved'}</strong>
           <span>{player ? (bound ? 'Previewing ' : 'Ready · ') + node?.sceneObject.name.get()
             : 'Select an object with Animation Player to preview in 3D'}</span>
         </footer>
+        {(library.loadError || createError || doc.error) && <div role="alert" className={s.error}>
+          {library.loadError && <>
+            {library.loadError} <button onClick={() => void project.loadClips()}>Retry load</button>
+          </>}
+          {createError && <>{createError} <button onClick={() => setCreateError('')}>Dismiss</button></>}
+          {doc.error && <>
+            {doc.error}
+            <button disabled={doc.saving} onClick={() => void doc.recover(false)}>Retry</button>
+            <button disabled={doc.saving} onClick={() => {
+              if (window.confirm('Discard local changes and reload the saved clip?')) {
+                stop();
+                void doc.recover(true);
+              }
+            }}>Reload</button>
+            <button disabled={creating} onClick={() => void create(true)}>Save as copy</button>
+          </>}
+        </div>}
       </section>}
     </div>
     {children}

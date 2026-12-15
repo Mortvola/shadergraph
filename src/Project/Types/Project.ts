@@ -1,6 +1,10 @@
 import { observable, runInAction } from 'mobx';
 import Http from '../../Http/src';
 import type { GameObject2DInterface } from '../../State/types';
+import { createClip, type Clip } from '../../Animation/Clip';
+import ClipLibrary from '../../AnimationEditor/ClipLibrary';
+import type { ClipRecord } from '../../AnimationEditor/ClipDocument';
+import ClipProjectItem from './ClipProjectItem';
 import Folder from './Folder';
 import ProjectItem from './ProjectItem';
 import type { FolderInterface, ProjectInterface, ProjectItemLike} from './types';
@@ -24,6 +28,24 @@ class Project implements ProjectInterface {
   accessor selectedItem: ProjectItemLike | null = null;
 
   private id?: number;
+  readonly clips = new ClipLibrary();
+
+  async loadClips() {
+    if (this.id !== undefined) await this.clips.load(this.id);
+  }
+
+  async createAnimation(name: string, descriptor: Clip, folder = this.getNewItemParent()) {
+    if (!this.id) throw new Error('Open a project before creating a clip.');
+    const response = await Http.post<unknown, { item: ProjectItemRecord, clip: ClipRecord }>('/api/animation-clips', {
+      name, descriptor, parentId: folder.id, projectId: this.id,
+    });
+    if (!response.ok) throw new Error(await response.errorMessage('Could not create animation clip.'));
+    const { item, clip } = await response.body();
+    this.clips.register(clip, item.name);
+    const entry = this.constructProjectItem(item, folder);
+    folder.addItem(entry);
+    return entry;
+  }
 
   @observable
   accessor pointShadowSlots: PointShadowSlotCount = defaultPointShadowSlotCount;
@@ -39,7 +61,7 @@ class Project implements ProjectInterface {
 
     const body = await response.body();
     const root = new Folder(body.rootFolder, body.name, null, this);
-    await this.loadFolder(root);
+    await Promise.all([this.loadFolder(root), this.clips.load(body.id)]);
     runInAction(() => {
       this.id = body.id;
       this.pointShadowSlots = body.pointShadowSlots === 4 ? 4 : defaultPointShadowSlotCount;
@@ -249,6 +271,7 @@ class Project implements ProjectInterface {
       parentId = null;
     }
 
+    if (type === ProjectItemType.AnimationClip) return this.createAnimation(name, createClip(), folder);
     let url: string | undefined = undefined;
 
     switch (type) {
@@ -296,6 +319,9 @@ class Project implements ProjectInterface {
 
   private constructProjectItem(rec: ProjectItemRecord, folder: FolderInterface): ProjectItemLike {
     switch (rec.type) {
+      case ProjectItemType.AnimationClip:
+        return new ClipProjectItem(rec.id, rec.name, folder, rec.itemId!, this.clips);
+
       case ProjectItemType.Folder:
         return new Folder(rec.id, rec.name, folder, this)
 
