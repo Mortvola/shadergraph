@@ -213,7 +213,7 @@ class HeadlessSceneObject {
       space: makeProperty(descriptor.space ?? particleTypes.PARTICLE_SYSTEM_DEFAULTS.space),
       emissions: new Emissions(descriptor.emissions),
       lifetime: new psValue.default(descriptor.lifetime, particleTypes.PARTICLE_VALUE_DEFAULTS.lifetime),
-      startVelocity: new psValue.default(descriptor.startVelocity, particleTypes.PARTICLE_VALUE_DEFAULTS.startVelocity),
+      startSpeed: new psValue.default(descriptor.startSpeed, particleTypes.PARTICLE_VALUE_DEFAULTS.startSpeed),
       gravityModifier: new psValue.default(descriptor.gravityModifier, particleTypes.PARTICLE_VALUE_DEFAULTS.gravityModifier),
       startSize: new PSValue3D(descriptor.startSize),
       startRotation: new PSValue3D(descriptor.startRotation),
@@ -273,7 +273,7 @@ class HeadlessSceneObject {
               particle[key].replace(descriptor[key] ?? fallback);
             }
           }
-          for (const key of ['lifetime', 'startVelocity', 'gravityModifier']) {
+          for (const key of ['lifetime', 'startSpeed', 'gravityModifier']) {
             if (reset || descriptor[key]) {
               particle[key].update(descriptor[key] ?? particleTypes.PARTICLE_VALUE_DEFAULTS[key], override);
             }
@@ -1284,6 +1284,82 @@ test('particle renderer mode, mesh, and alignment replay independently of materi
   }
 });
 
+// Replay the actual SQL over legacy fixtures in the migrated temporary cluster
+// without changing Lucid's schema history. A second pass must write no rows.
+async function replayMigration(db, name) {
+  const statements = [];
+  const Migration = load(join(serverRepo, 'database/migrations', name + '.ts'), {
+    '@adonisjs/lucid/schema': { BaseSchema: class { schema = { raw: sql => statements.push(sql) }; } },
+  }).default;
+  await new Migration().up();
+  for (const sql of statements) await db.query(sql);
+  for (const sql of statements) assert.equal((await db.query(sql)).rowCount, 0);
+}
+
+test('particle descriptor migration preserves speed distributions and sparse renderer overrides', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Descriptor migration');
+    const prefab = await createScene(db, 'Legacy billboard');
+    const baseSpeed = { type: 'Random', value: [2, 8] };
+    const customSpeed = { type: 'Random', value: [0, 3] };
+    const legacy = { startVelocity: baseSpeed, renderer: { mode: 'Streteched Billboard', renderAlignment: 'World,' } };
+    const conflict = { startVelocity: baseSpeed, startSpeed: customSpeed, renderer: { mode: 'FlatBillboard' } };
+    await db.query(
+      `insert into components(scene_object_id,type,props) values
+        ($1,'ParticleSystem',$3), ($2,'ParticleSystem',$4), ($2,'Light',$3)`,
+      [prefab.objectId, main.objectId, JSON.stringify(legacy), JSON.stringify(conflict)],
+    );
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children;
+    await scene.saveOverride(first, 'name', 'Custom');
+    await scene.saveOverride(first, 'ParticleSystem', {
+      startVelocity: customSpeed, renderer: { mode: 'FlatBillboard', renderAlignment: 'World,' },
+    });
+    await scene.saveOverride(second, 'ParticleSystem', { renderer: { mode: 'Streteched Billboard' } });
+    const read = async node => (await db.query(
+      'select scene_object from node_modifications where scene_id=$1 and node_id=$2',
+      [main.id, node.actualNodeId],
+    )).rows[0].scene_object;
+
+    await replayMigration(db, '1732487084677_normalize_particle_descriptors');
+    const component = async (id, type = 'ParticleSystem') => (await db.query(
+      'select props from components where scene_object_id=$1 and type=$2', [id, type],
+    )).rows[0].props;
+    assert.deepEqual(await component(prefab.objectId), {
+      startSpeed: baseSpeed, renderer: { mode: 'Stretched Billboard', renderAlignment: 'World' },
+    });
+    assert.deepEqual(await component(main.objectId), { startSpeed: customSpeed, renderer: { mode: 'Horizontal Billboard' } });
+    assert.deepEqual(await component(main.objectId, 'Light'), legacy);
+    const renderer = { mode: 'Horizontal Billboard', renderAlignment: 'World' };
+    const expected = { name: 'Custom', ParticleSystem: { startSpeed: customSpeed, renderer } };
+    assert.deepEqual(await read(first), expected);
+    assert.deepEqual(await read(second), { ParticleSystem: { renderer: { mode: 'Stretched Billboard' } } });
+
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const instance = reopened.root.children.find(node => node.actualNodeId === first.actualNodeId);
+    const props = instance.sceneObject.components.ParticleSystem;
+    assert.equal(props.renderer.mode.get(), particleTypes.RenderMode.HorizontalBillboard);
+    assert.equal(props.renderer.renderAlignment.get(), particleTypes.RenderAlignment.World);
+    assert.deepEqual([...props.startSpeed.value], customSpeed.value);
+    await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'startSpeed');
+    assert.deepEqual([...props.startSpeed.value], baseSpeed.value);
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: { renderer } });
+    await reopened.stepSceneHistory('undo');
+    assert.deepEqual(await read(first), expected);
+    await reopened.stepSceneHistory('redo');
+    assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: { renderer } });
+  } finally {
+    await db.end();
+  }
+});
+
 test('particle rate migration preserves settings, prefab inheritance and history when editing back to default', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -1318,15 +1394,7 @@ test('particle rate migration preserves settings, prefab inheritance and history
       [main.id, node.actualNodeId],
     )).rows[0].scene_object;
 
-    // The temporary cluster has already run all migrations. Replay this migration's
-    // actual statements over legacy fixtures without modifying Lucid's schema history.
-    const statements = [];
-    const Migration = load(join(serverRepo, 'database/migrations/1732487084676_normalize_particle_emission_rates.ts'), {
-      '@adonisjs/lucid/schema': { BaseSchema: class { schema = { raw: sql => statements.push(sql) }; } },
-    }).default;
-    await new Migration().up();
-    for (const sql of statements) await db.query(sql);
-    for (const sql of statements) assert.equal((await db.query(sql)).rowCount, 0);
+    await replayMigration(db, '1732487084676_normalize_particle_emission_rates');
     const expected = rate => ({ duration: 4, emissions: { ...settings, rate } });
     assert.deepEqual(await base(), expected(20));
     assert.deepEqual(await conflict(), { emissions: { rate: 0, enabled: false } });
@@ -1475,11 +1543,11 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     const node = await scene.addChild({
       type: 'ParticleSystem', props: { toDescriptor: () => ({ loop: false }) },
     }, 'Emitter', scene.root);
-    const { lifetime, startVelocity } = node.sceneObject.components.ParticleSystem;
+    const { lifetime, startSpeed } = node.sceneObject.components.ParticleSystem;
     const { Constant, Random, Curve } = particleTypes.PSValueType;
 
     function edit(property, changes, grouping = 'discrete', previewApplied = false) {
-      const field = property === 'lifetime' ? lifetime : startVelocity;
+      const field = property === 'lifetime' ? lifetime : startSpeed;
       const read = () => field.toDescriptor(false);
       scene.setComponentProperty(node, {
         componentType: 'ParticleSystem', path: [property], grouping, previewApplied,
@@ -1519,23 +1587,23 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     await step('redo');
     await step('redo');
 
-    edit('startVelocity', { type: Curve });
+    edit('startSpeed', { type: Curve });
     await scene.pendingSaves;
-    const point = startVelocity.curve[0].points[0];
-    startVelocity.curve[0].updatePoint(0, { ...point, y: 0.5 }, false, false);
+    const point = startSpeed.curve[0].points[0];
+    startSpeed.curve[0].updatePoint(0, { ...point, y: 0.5 }, false, false);
     await delay(300);
-    assert.equal((await saved()).startVelocity.curve[0].points[0].y, 1);
-    startVelocity.curve[0].updatePoint(0, { ...point, y: 0.25 }, false, false);
-    edit('startVelocity', {}, 'discrete', true);
+    assert.equal((await saved()).startSpeed.curve[0].points[0].y, 1);
+    startSpeed.curve[0].updatePoint(0, { ...point, y: 0.25 }, false, false);
+    edit('startSpeed', {}, 'discrete', true);
     await scene.pendingSaves;
-    assert.equal((await saved()).startVelocity.curve[0].points[0].y, 0.25);
+    assert.equal((await saved()).startSpeed.curve[0].points[0].y, 0.25);
     await step('undo');
-    assert.equal(startVelocity.curve[0].points[0].y, 1);
-    assert.equal(startVelocity.valueType, Curve);
+    assert.equal(startSpeed.curve[0].points[0].y, 1);
+    assert.equal(startSpeed.valueType, Curve);
     assert.deepEqual(Array.from(lifetime.value), [12, 24]);
     await step('redo');
-    assert.equal(startVelocity.curve[0].points[0].y, 0.25);
-    assert.equal((await saved()).startVelocity.curve[0].points[0].y, 0.25);
+    assert.equal(startSpeed.curve[0].points[0].y, 0.25);
+    assert.equal((await saved()).startSpeed.curve[0].points[0].y, 0.25);
   } finally {
     await db.end();
   }
@@ -1553,7 +1621,7 @@ test('particle size and rotation history restores axis mode, individual axes, an
     const main = await createScene(db, 'Particle axis history scene');
     const scene = await Scene.fromDescriptor(main);
     const initial = {
-      lifetime: { value: [3, 4] }, startVelocity: { type: 'Random', value: [2, 8] },
+      lifetime: { value: [3, 4] }, startSpeed: { type: 'Random', value: [2, 8] },
       startSize: { separateAxes: false, type: 'Constant', values: [{ value: [2, 2] }, { value: [4, 4] }, { value: [6, 6] }] },
     };
     const node = await scene.addChild({
@@ -1579,7 +1647,7 @@ test('particle size and rotation history restores axis mode, individual axes, an
         "select props from components where scene_object_id = $1 and type = 'ParticleSystem'", [node.sceneObject.id],
       );
       assert.deepEqual(props.lifetime, initial.lifetime);
-      assert.deepEqual(props.startVelocity, initial.startVelocity);
+      assert.deepEqual(props.startSpeed, initial.startSpeed);
       return props;
     }
     async function step(direction) {
@@ -2933,7 +3001,6 @@ test('particle replay reconstructs seeded sphere emissions, positions and veloci
   const props = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Emitter' }, new Map([
     ['ParticleSystem', { shape: { type: 'Sphere' }, collision: { enabled: false } }],
   ])).components.ParticleSystem;
-  props.startSpeed = props.startVelocity;
   const emitter = new ParticleSystem(props);
   emitter.renderNode = { active: true, transform: matrix.mat4.identity() };
   const simulation = new Simulation();

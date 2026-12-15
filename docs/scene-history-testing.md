@@ -22,6 +22,8 @@ The particle renderer test covers Render Mode, Mesh, and Render Alignment as sep
 
 The particle rate migration test runs the game-server migration SQL twice against legacy component and prefab data in the temporary cluster. It checks nested precedence, zero, preservation of unrelated fields and bursts, and zero writes on the second pass. It then reverts an instance override, edits the source rate back to the default, and verifies undo, redo and reopened instances.
 
+The particle descriptor migration test also runs twice. It checks that speed distributions survive the rename, existing `startSpeed` values win, and billboard and alignment corrections preserve sparse overrides. It reopens the scene and verifies inheritance, undo and redo after reverting an instance's speed.
+
 The Emissions test replays Enabled and grouped Rate edits along with burst additions, edits, and deletion. It checks burst order and count values on restore and verifies that replay rejects a newer saved burst list.
 
 The particle value test covers Lifetime type changes, separately grouped random bounds, and a Start Speed curve drag. It checks that intermediate curve previews stay local until the drag is committed and that replay preserves the other value field.

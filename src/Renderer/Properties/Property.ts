@@ -112,11 +112,7 @@ export class PSRenderMode extends Property<RenderMode, RenderMode> {
     defaultValue = RenderMode.Billboard,
     onChange?: () => void,
   ) {
-    super(
-      value as string === 'Streteched Billboard' ? RenderMode.StretchedBillboard : value,
-      defaultValue,
-      onChange,
-    )
+    super(value, defaultValue, onChange)
   }
 }
 

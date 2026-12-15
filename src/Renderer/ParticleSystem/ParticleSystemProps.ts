@@ -82,7 +82,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
 
     this.shape = new Shape(descriptor?.shape, this.handleChange);
     this.startSpeed = new PSValue(
-      descriptor?.startVelocity, PARTICLE_VALUE_DEFAULTS.startVelocity, this.handleChange,
+      descriptor?.startSpeed, PARTICLE_VALUE_DEFAULTS.startSpeed, this.handleChange,
     );
 
     this.startSize = new PSValue3D(
@@ -144,7 +144,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
   this.maxPoints.applyModifications(descriptor.maxPoints, override)
   this.lifetime.update(descriptor.lifetime, override)
   this.shape.update(descriptor.shape, override)
-  this.startSpeed.update(descriptor.startVelocity, override)
+  this.startSpeed.update(descriptor.startSpeed, override)
   this.startSize.update(descriptor.startSize, override)
   this.startRotation.update(descriptor.startRotation, override)
   this.startColor.update(descriptor.startColor, override)
@@ -174,7 +174,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
       maxPoints: this.maxPoints.toDescriptor(overridesOnly),
       shape: this.shape.toDescriptor(overridesOnly),
       lifetime: this.lifetime.toDescriptor(overridesOnly),
-      startVelocity: this.startSpeed.toDescriptor(overridesOnly),
+      startSpeed: this.startSpeed.toDescriptor(overridesOnly),
       startSize: this.startSize.toDescriptor(overridesOnly),
       startRotation: this.startRotation.toDescriptor(overridesOnly),
       startColor: this.startColor.toDescriptor(overridesOnly),

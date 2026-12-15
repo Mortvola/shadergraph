@@ -143,9 +143,9 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           property={particleSystemProps.startSpeed}
           sceneNode={sceneNode}
           componentType={ComponentType.ParticleSystem}
-          propertyPath="startVelocity"
+          propertyPath="startSpeed"
         >
-          <PSValueInput value={particleSystemProps.startSpeed} historyPath={['startVelocity']} sceneNode={sceneNode} />
+          <PSValueInput value={particleSystemProps.startSpeed} historyPath={['startSpeed']} sceneNode={sceneNode} />
         </Property>
         <Property
           label="Start Size"

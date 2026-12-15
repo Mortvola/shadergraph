@@ -13,7 +13,7 @@ export enum RenderMode {
 export enum RenderAlignment {
   View = 'View',
   Local = 'Local',
-  World = 'World,',
+  World = 'World',
 }
 
 export type RendererDescriptor = PSModuleDescriptor & {
@@ -85,9 +85,9 @@ export type PSValueDescriptor = {
   curveRange?: [number, number],
 }
 
-export const PARTICLE_VALUE_DEFAULTS: Record<'lifetime' | 'startVelocity' | 'gravityModifier', PSValueDescriptor> = {
+export const PARTICLE_VALUE_DEFAULTS: Record<'lifetime' | 'startSpeed' | 'gravityModifier', PSValueDescriptor> = {
   lifetime: { type: PSValueType.Constant, value: [5, 5] },
-  startVelocity: {},
+  startSpeed: {},
   gravityModifier: { type: PSValueType.Constant, value: [0, 0] },
 };
 
@@ -196,7 +196,7 @@ export type ParticleSystemPropsDescriptor = {
 
   shape?: ShapeDescriptor,
 
-  startVelocity?: PSValueDescriptor,
+  startSpeed?: PSValueDescriptor,
 
   startSize?: PSValue3DDescriptor,
 

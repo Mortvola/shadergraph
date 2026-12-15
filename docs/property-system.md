@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–3.1 complete. Milestone 4 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–3.2 complete. Milestone 3.3 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -68,6 +68,19 @@ Run `npm run test:properties` for compiler checks and standalone codec tests. Ru
 The server migration `1732487084676_normalize_particle_emission_rates` moves the old root-level `rate` on ParticleSystem components and sparse prefab overrides into `emissions.rate`. Existing nested keys win, including an explicit zero. Bursts, module enablement, other components and unrelated override fields stay intact. Rows without a root rate are untouched. Malformed emissions values other than objects or null are skipped to avoid overwriting their contents.
 
 The migration is idempotent. Rolling back leaves the nested format in place because the previous editor can read it and the original location cannot be reconstructed reliably. The [scene history suite](scene-history-testing.md) exercises the migration against PostgreSQL, including edits back to the default rate.
+
+## Milestone 3.2 — Normalize particle speed and renderer settings
+
+Close editor sessions and run `node ace migration:run` in game-server before using this editor with existing data or a restored backup. Migration `1732487084677_normalize_particle_descriptors` updates ParticleSystem components and sparse prefab overrides. The editor uses the migrated names directly.
+
+| Legacy field or value | Current field or value | Reason |
+| --- | --- | --- |
+| `startVelocity` | `startSpeed` | Matches the Inspector, runtime and animation bindings. The entire distribution moves together. An existing `startSpeed` wins. |
+| `Streteched Billboard` | `Stretched Billboard` | Corrects the stored spelling. |
+| `FlatBillboard` | `Horizontal Billboard` | The original mode used horizontal geometry before the rename in `24ff0bc`. |
+| `World,` | `World` | Removes the trailing comma from renderer alignment. |
+
+Rollback restores the old speed key and alignment spelling. Both corrected billboard names work in the preceding editor. Rollback cannot recover a discarded duplicate speed value.
 
 ## Ownership and data flow
 
@@ -150,6 +163,8 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 2. Separate authored and runtime state | Demonstrate the two-placement example with a small runtime fixture. Verify isolation, restoration and zero persistence or history changes. |
 | [x] | 3. Define typed fields | Round-trip existing descriptors, including absent and nullable values. Register a sample user-defined field without adding component-specific editor logic. |
 | [x] | 3.1. Normalize particle rates | Migrate component and prefab rates to the same path. Verify repeatability, inheritance and edits back to the default. |
+| [x] | 3.2. Normalize particle descriptors | Migrate start speed, billboard modes and world alignment. Verify sparse overrides, persistence and history. |
+| [ ] | 3.3. Correct particle module flags | Verify Emissions enablement and consistent handling of explicit false overrides. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
