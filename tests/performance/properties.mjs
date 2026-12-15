@@ -3,6 +3,7 @@ import { PSNumber } from '../../src/Renderer/Properties/Property';
 import Scene from '../../src/Scene/Types/Scene';
 import SceneGraph from '../../src/Renderer/Drawables/SceneNodes/SceneGraph';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
+import ParticleRuntime from '../../src/Renderer/ParticleSystem/ParticleRuntime';
 import ParticleSystem from '../../src/Renderer/ParticleSystem/ParticleSystem';
 import ParticleSystemProps from '../../src/Renderer/ParticleSystem/ParticleSystemProps';
 import Playback from '../../src/Animation/Playback';
@@ -85,6 +86,15 @@ function reads(wrapped) {
 const workloads = {
   plain: () => reads(false),
   property: () => reads(true),
+  runtime() {
+    const fields = Array.from({ length: 1024 }, (_, i) => new ParticleRuntime(i));
+    return () => {
+      let sum = 0;
+      for (let i = 0; i < 1048576; i++) sum += fields[i & 1023].emissionRate;
+      check(sum === 536346624, 'Runtime read checksum');
+      return sum;
+    };
+  },
   instantiate() {
     const data = prefabs();
     let roots;

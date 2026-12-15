@@ -9,7 +9,7 @@ export const budgets = {
   gcMs: [0.50, 2],
 };
 
-const workloads = ['plain', 'property', 'instantiate', 'staticScene', 'animation', 'script', 'particles'];
+const workloads = ['plain', 'property', 'runtime', 'instantiate', 'staticScene', 'animation', 'script', 'particles'];
 const environment = ['product', 'jsVersion', 'platform', 'release', 'arch', 'cpu'];
 
 export function checkEnvironment(reference, report) {
@@ -74,7 +74,10 @@ export function summarize(reports) {
   return summary;
 }
 
-export function compare(reference, current) {
+export function compare(baseline, current) {
+  // The new runtime accessor must meet the direct-field budget, including
+  // when checking against a pre-migration baseline without a runtime row.
+  const reference = { ...baseline, results: { ...baseline.results, runtime: baseline.results.plain } };
   checkEnvironment(reference, current);
   validate(reference);
   validate(current);

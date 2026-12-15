@@ -7,6 +7,7 @@ import { compare, summarize } from './budgets.mjs';
 // Keep test timings independent of the reference machine and future baseline updates.
 function reference() {
   const report = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8'));
+  report.results.runtime = { ...report.results.plain };
   for (const row of Object.values(report.results)) {
     Object.assign(row, { medianMs: 1, p95Ms: 2, setupMs: 10, retainedBytes: 1000000,
       allocatedBytesPerStep: 0, collections: 5, gcMs: 1 });
@@ -79,4 +80,15 @@ test('relative timing and memory allowances apply beyond the noise floors', () =
   assert.deepEqual(compare(base, candidate), []);
   Object.assign(candidate.results.property, { medianMs: 12.1, p95Ms: 19, allocatedBytesPerStep: 115001 });
   assert.deepEqual(compare(base, candidate).map(row => row.metric), ['medianMs', 'p95Ms', 'allocatedBytesPerStep']);
+});
+
+test('runtime reads must meet the plain field budget even with the original baseline', () => {
+  const baseline = reference();
+  delete baseline.results.runtime;
+  const candidate = reference();
+  assert.deepEqual(compare(baseline, candidate), []);
+  candidate.results.runtime.medianMs = 1.5;
+  assert.deepEqual(compare(baseline, candidate).map(row => row.name), ['runtime']);
+  delete candidate.results.runtime;
+  assert.throws(() => compare(baseline, candidate), /workload count/);
 });

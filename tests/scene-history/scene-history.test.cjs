@@ -58,10 +58,28 @@ const Light = load('src/Renderer/Drawables/Light.ts', {
   '../Types': rendererTypes,
   'wgpu-matrix': require('wgpu-matrix'),
 });
+const matrix = require('wgpu-matrix');
+const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
+const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
+  'wgpu-matrix': matrix,
+  '../Math': { gravity: -9.81 },
+  '../Drawables/Component': { default: class {} },
+  '../Drawables/SceneNodes/RenderNode': { default: class {
+    transform = matrix.mat4.identity();
+    inverseTransform = matrix.mat4.identity();
+    translate = matrix.vec3.create();
+    computeTransform() {}
+    detachSelf() {}
+  } },
+  '../Types': rendererTypes,
+  './Types': particleTypes,
+  './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
+});
+const ParticleSystem = particleSystemModule.default;
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
-  '../../Renderer/ParticleSystem/ParticleSystem': { default: class { detachEmitter() {} } },
+  '../../Renderer/ParticleSystem/ParticleSystem': particleSystemModule,
   '../../Renderer/Drawables/Light': Light,
   '../../Renderer/Drawables/DrawableComponent': {
     default: { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) },
@@ -94,7 +112,6 @@ const lightModule = load('src/Renderer/Properties/LightProps.ts', {
 });
 
 const { default: LightProps, LIGHT_DEFAULT_ATTENUATION, SPOT_LIGHT_DEFAULTS } = lightModule;
-const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
 const propertyBase = load('src/Renderer/Properties/PropertyBase.ts');
 const properties = load('src/Renderer/Properties/Property.ts', {
   '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase, 'wgpu-matrix': require('wgpu-matrix'),
@@ -123,6 +140,7 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
   '../Properties/Property': properties,
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
+  './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts'),
   '../Properties/PSValue': psValue,
   '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
   uuid: require('uuid'),
@@ -331,6 +349,22 @@ const sceneImports = {
 };
 const Scene = load('src/Scene/Types/Scene.ts', sceneImports).default;
 const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
+  '../../Animation/AnimationPlayer': { default: AnimationPlayer },
+  '../../Renderer/ParticleSystem/ParticleSystemProps': load('src/Renderer/ParticleSystem/ParticleSystemProps.ts', {
+    ...lifetimeImports,
+    '../Properties/PropsBase': propsBase,
+    '../Properties/Property': properties,
+    './Collision': { default: Collision },
+    './Emissions': { default: Emissions },
+    './Shapes/Shape': { default: Shape },
+    './Renderer': load('src/Renderer/ParticleSystem/Renderer.ts', {
+      ...lifetimeImports, '../Properties/Property': properties,
+    }),
+    './LIfetimeSize': { default: lifetimeModules.lifetimeSize },
+    './LifetimeRotation': { default: lifetimeModules.lifetimeRotation },
+    './LifetimeColor': { default: lifetimeModules.lifetimeColor },
+    './LifetimeVelocity': { default: lifetimeModules.lifetimeVelocity },
+  }),
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/Properties/Property': properties,
   '../../Renderer/Properties/LightProps': lightModule,
@@ -1244,6 +1278,7 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     assert.equal(rows().length, 0);
     await step('undo');
     assert.equal(emissions.rate.get(), 2);
+    assert.equal(node.particleRuntime.emissionRate, 2);
     assert.equal(emissions.enabled.get(), false);
     await step('undo');
     assert.equal(emissions.enabled.get(), true);
@@ -1254,6 +1289,7 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     assert.deepEqual((await saved()).bursts.map(({ time }) => time), [12]);
     assert.equal(rows()[0].count.value[0], 32);
     assert.equal(emissions.rate.get(), 12);
+    assert.equal(node.particleRuntime.emissionRate, 12);
     assert.equal(emissions.enabled.get(), false);
 
     const before = (await saved()).bursts;
@@ -2584,24 +2620,161 @@ test('nested material animation mixes alpha with a layer and preserves unkeyed i
   assert.deepEqual(base, [0.25, 0.5, 0.75, 1]);
 });
 
+test('nested prefab emission rates isolate live writes and restore authored values without disturbing redo', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const base = await createScene(db, 'Emitter');
+    const prefab = await createScene(db, 'Fire');
+    const main = await createScene(db, 'World');
+    const descriptor = { emissions: { rate: 100 } };
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+      [base.objectId, JSON.stringify(descriptor)]);
+    const rate = node => node.sceneObject.components.ParticleSystem.emissions.rate;
+    const group = await PropertyScene.fromDescriptor(prefab);
+    await group.instantiatePrefab(base.id, group.root);
+    rate(group.root.children[0]).set(200, true);
+    await group.pendingSaves;
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children.map(node => node.children[0]);
+    const a = first.particleRuntime;
+    const b = second.particleRuntime;
+    assert.notEqual(a, b);
+    assert.equal(mobx.isObservable(a), false);
+    assert.deepEqual([a.emissionRate, b.emissionRate], [200, 200]);
+    rate(first).set(300, true);
+    await scene.pendingSaves;
+    rate(first).set(400, true);
+    await scene.pendingSaves;
+    await scene.stepSceneHistory('undo');
+    assert.equal(a.emissionRate, 300);
+    assert.ok(scene.canRedoScene);
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const saved = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id in ($1,$2) order by scene_id,node_id,path_id',
+      [main.id, prefab.id],
+    )).rows;
+    const stored = await saved();
+    const playback = new playbackModule.default(scene.root, {});
+    const enqueue = scene.saves.enqueue;
+    let writes = 0;
+    scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    a.emissionRate = 0;
+    playback.play();
+    assert.equal(a.emissionRate, 300);
+    a.emissionRate = 500;
+    playback.pause();
+    playback.play();
+    assert.deepEqual([a.emissionRate, b.emissionRate], [500, 200]);
+    assert.deepEqual([rate(first).get(), rate(second).get()], [300, 200]);
+    assert.deepEqual([rate(first).override, rate(second).override], [true, false]);
+    playback.stop();
+    assert.deepEqual([a.emissionRate, b.emissionRate], [300, 200]);
+    await scene.pendingSaves;
+    scene.saves.enqueue = enqueue;
+    assert.equal(writes, 0);
+    assert.equal(history(), before);
+    assert.deepEqual(await saved(), stored);
+    await scene.stepSceneHistory('redo');
+    assert.equal(a.emissionRate, 400);
+    await scene.stepSceneHistory('undo');
+    await scene.revertOverride(first, first.getTopLevelModifierNode().modifierNode, 'ParticleSystem', 'emissions.rate');
+    assert.deepEqual([a.emissionRate, b.emissionRate], [200, 200]);
+    rate(first).set(250, true);
+    await scene.pendingSaves;
+    const apply = scene.getApplyTargets(first, 'ParticleSystem', 'emissions.rate')
+      .find(item => item.label === 'Apply as override in Fire');
+    assert.ok(apply);
+    apply.action();
+    await scene.pendingSaves;
+    await delay(0);
+    assert.deepEqual([a.emissionRate, b.emissionRate], [250, 250]);
+    await scene.stepSceneHistory('undo'); // Apply
+    await scene.stepSceneHistory('undo'); // Temporary 250 override
+    await scene.stepSceneHistory('undo'); // Revert
+    assert.deepEqual([a.emissionRate, b.emissionRate], [300, 200]);
+    assert.deepEqual((await db.query("select props from components where scene_object_id=$1 and type='ParticleSystem'",
+      [base.objectId])).rows[0].props, descriptor);
+    assert.deepEqual([...scene.saveErrors.values()], []);
+  } finally {
+    await db.end();
+  }
+});
+
+test('emission tracks share the live rate and release to the latest authored value', () => {
+  const object = sceneObjectModule.default.fromDescriptor({
+    id: 1, name: 'Emitter', components: ['Transform', 'AnimationPlayer', 'ParticleSystem'],
+  }, new Map([
+    ['Transform', {}],
+    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'burn' }], autoplay: 'burn', speed: 1 }],
+    ['ParticleSystem', { rate: 10 }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const runtime = node.particleRuntime;
+  const props = object.components.ParticleSystem;
+  const target = { component: 'ParticleSystem', property: 'emissionRate', nodeId: null, instancePath: [] };
+  const x = [{ time: 0, value: 0, interpolation: 'linear' }, { time: 1, value: 100, interpolation: 'linear' }];
+  const clip = { duration: 1, loop: false, tracks: [{ target, channels: { x } }] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  assert.equal(runtime.emissionRate, 10);
+  playback.seek(0);
+  assert.equal(runtime.emissionRate, 0);
+  playback.seek(0.5);
+  assert.equal(runtime.emissionRate, 50);
+  runtime.emissionRate = 500;
+  assert.equal(runtime.emissionRate, 500);
+  assert.equal(props.toDescriptor(false).emissions.rate, 10);
+  playback.seek(0.75);
+  assert.equal(runtime.emissionRate, 75);
+  props.emissions.rate.replace(20, false);
+  playback.seek(0.25);
+  assert.equal(runtime.emissionRate, 25);
+  playback.stop();
+  assert.equal(runtime.emissionRate, 20);
+  runtime.emissionRate = 30;
+  node.setPositionPreview({ components: { gravityModifier: [1] } });
+  node.setPositionPreview();
+  assert.equal(runtime.emissionRate, 30);
+  node.setPositionPreview({ components: { emissionRate: [40] } });
+  node.setPositionPreview();
+  assert.equal(runtime.emissionRate, 20);
+});
+
+test('live emission writes and sampled tracks drive simulation without reading the authored wrapper', async () => {
+  const emissions = new Emissions({ rate: 2 });
+  const system = new ParticleSystem({ emissions, loop: { get: () => true }, maxPoints: { get: () => 100 } });
+  const runtime = system.runtime;
+  const births = [];
+  system.emitOne = async time => births.push(time);
+  const read = emissions.rate.get;
+  emissions.rate.get = () => { throw new Error('Read authored rate during simulation'); };
+  await system.emit(500, 1000, {});
+  assert.deepEqual(births, [500]);
+  system.lastTime = 500;
+  runtime.emissionRate = 4;
+  await system.emit(750, 1000, {});
+  assert.deepEqual(births, [500, 750]);
+  system.lastTime = 750;
+  system.preview = { emissionRate: [8] };
+  assert.equal(runtime.emissionRate, 8);
+  await system.emit(1000, 1000, {});
+  assert.deepEqual(births, [500, 750, 875, 1000]);
+  emissions.rate.get = read;
+  system.preview = undefined;
+  assert.equal(runtime.emissionRate, 2);
+  assert.throws(() => { runtime.emissionRate = Infinity; }, /Invalid emission rate/);
+  assert.equal(runtime.emissionRate, 2);
+});
+
 test('particle replay reconstructs seeded sphere emissions, positions and velocities after a backward seek', async () => {
   const matrix = require('wgpu-matrix');
   const { Simulation, seededRandom } = load('src/Animation/Simulation.ts');
-  const ParticleSystem = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
-    'wgpu-matrix': matrix,
-    '../Math': { gravity: -9.81 },
-    '../Drawables/Component': { default: class {} },
-    '../Drawables/SceneNodes/RenderNode': { default: class {
-      transform = matrix.mat4.identity();
-      inverseTransform = matrix.mat4.identity();
-      translate = matrix.vec3.create();
-      computeTransform() {}
-      detachSelf() {}
-    } },
-    '../Types': rendererTypes,
-    './Types': particleTypes,
-    './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
-  }).default;
   const props = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Emitter' }, new Map([
     ['ParticleSystem', { shape: { type: 'Sphere' }, collision: { enabled: false } }],
   ])).components.ParticleSystem;
@@ -2627,12 +2800,7 @@ test('particle replay reconstructs seeded sphere emissions, positions and veloci
 });
 
 test('animated particle rate carries fractional emissions across changes and respects capacity', async () => {
-  const ParticleSystem = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
-    '../Drawables/Component': { default: class {} },
-    '../Drawables/SceneNodes/RenderNode': { default: class {} },
-    '../Types': rendererTypes,
-  }).default;
-  const system = new ParticleSystem({ loop: { get: () => true }, maxPoints: { get: () => 3 } });
+  const system = new ParticleSystem({ emissions: new Emissions(), loop: { get: () => true }, maxPoints: { get: () => 3 } });
   const births = [];
   system.emitOne = async time => {
     births.push(time);

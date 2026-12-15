@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestone 1 complete. Milestone 2 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1 and 2 complete. Milestone 3 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -13,7 +13,21 @@ A particle prefab emits 100 particles per second. A derived prefab sets the rate
 3. Stop play. The first emitter returns to 300. Its override, the prefab assets and the editor's history are unchanged.
 4. In edit mode, click the blue **Emission Rate** label and revert the override. The emitter now uses 200. Changing the derived prefab to 250 updates both placements. Undoing those two edits restores the original 300 and 200.
 
-Use this scenario as an integration test across authoring, play, inheritance and history. A test harness can stand in for a script before a language is selected.
+The [scene history suite](../tests/scene-history/scene-history.test.cjs) exercises this scenario against PostgreSQL. It uses a temporary 250 override and applies it to the intermediate prefab, so restoring the starting values takes three undo steps in that test. The test writes directly to the runtime API in place of a script host.
+
+## Milestone 2 implementation
+
+Each expanded emitter has its own [ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts). Only **Emission Rate** has migrated. Access the live value from a scene node after resolving the target once.
+
+```ts
+const emitter = node.particleRuntime
+if (emitter) emitter.emissionRate = 500
+```
+
+- [Emissions](../src/Renderer/ParticleSystem/Emissions.ts) initializes the live rate from the resolved descriptor. Both authored edits and silent replacements update that same instance, including inheritance rebuilds, revert, undo and redo. Serialization reads the authored field. The runtime has no imports, MobX observers or persistence callbacks.
+- [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) reads the live number once per emission step. Authored rates keep their fixed schedule. Animation and script writes use the existing variable-rate calculation, accumulating fractional emissions over each interval. Script writes must be finite and nonnegative. Zero stops continuous emission without removing existing particles.
+- [Playback](../src/Animation/Playback.ts) restores authored rates across the scene when starting, replaying a finished scene or stopping. Pause and resume preserve live writes. The last write wins until the next sample. Releasing an emission track restores the latest authored rate, discarding earlier script writes. Previews of unrelated fields leave a script-controlled rate alone.
+- The existing Inspector remains an authoring interface. The isolated write API is available to engine code and tests. A script host, play-mode Inspector routing and replay of script commands during backward seeks remain future work.
 
 ## Ownership and data flow
 
@@ -93,7 +107,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | Done | Milestone | Completion check |
 | --- | --- | --- |
 | [x] | 1. Establish correctness and performance baselines | Record the workloads below. Reproduce and fix inherited Light persistence. Cover descriptor aliasing and establish consistent zero-scale handling. |
-| [ ] | 2. Separate authored and runtime state | Demonstrate the two-placement example with a small runtime fixture. Verify isolation, restoration and zero persistence or history changes. |
+| [x] | 2. Separate authored and runtime state | Demonstrate the two-placement example with a small runtime fixture. Verify isolation, restoration and zero persistence or history changes. |
 | [ ] | 3. Define typed fields | Round-trip existing descriptors, including absent and nullable values. Register a sample user-defined field without adding component-specific editor logic. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |

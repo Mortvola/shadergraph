@@ -251,6 +251,7 @@ export default class Playback {
 
   play() {
     const starting = !this.active;
+    if (starting || this.finished) this.root.resetRuntime();
     if (this.finished) {
       this.finished = false;
       this.initial = true;
@@ -286,6 +287,7 @@ export default class Playback {
     this.dispose?.();
     this.dispose = undefined;
     this.release();
+    if (this.active) this.root.resetRuntime();
     this.emitters = [];
     this.sources.clear();
     this.targets.clear();

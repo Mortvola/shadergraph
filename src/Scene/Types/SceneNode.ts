@@ -104,6 +104,16 @@ class SceneNode {
 
   private particleSystem?: ParticleSystem;
 
+  // Expose only live values to runtime consumers.
+  get particleRuntime(): Pick<ParticleSystem['runtime'], 'emissionRate'> | undefined {
+    return this.particleSystem?.runtime;
+  }
+
+  resetRuntime() {
+    this.particleSystem?.resetRuntime();
+    for (const child of this.children) child.resetRuntime();
+  }
+
   private cubeDrawable?: DrawableComponent;
   private cubeMaterialId?: number;
   private cubeRequest = 0;

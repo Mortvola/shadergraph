@@ -17,6 +17,7 @@ The [runner](../tests/performance/run.mjs) builds an in-memory production bundle
 | --- | --- |
 | plain | Sum 1,048,576 direct numeric field reads across 1,024 objects. |
 | property | Repeat the same loop and checksum using 1,024 MobX-backed `PSNumber.get()` fields outside a reaction. |
+| runtime | Repeat the plain loop using 1,024 live `ParticleRuntime.emissionRate` accessors. This workload was added in milestone 2. |
 | instantiate | Populate a fresh scene cache from prepared descriptors and expand 64 placements through four prefab levels with inherited scale and placement-specific translation. Each placement has 16 nodes, for 1,024 expanded nodes. |
 | staticScene | Update world transforms for an unchanged 2,048-node tree with eight children per branch. |
 | animation | Advance one looping player by a 60 Hz tick, sample 512 bound linear translation tracks and update the 513-node hierarchy. |
@@ -57,6 +58,10 @@ Heap is the difference in used JavaScript heap after forced collection before se
 
 Allocation estimates include the full measured workload and harness. In particular, investigate the traversal and matrix work in [SceneGraph.updateTransforms](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) before attributing static-scene allocations to properties. Use allocation call stacks to establish causes before optimizing.
 
+## Milestone 2 verification
+
+The three-launch check on the M1 above passed all eight workloads without changing the stored baseline. In the same run, 1,048,576 reads took 0.9 ms for plain fields, 1.1 ms for the live emission rate and 18.9 ms for the authored property wrapper (medians). The runtime workload had a 1.2 ms p95 and no sampled allocations or traced GC events. These measurements apply to the isolated read loop. The 10,000-particle simulation measured 3.1 ms median and 3.4 ms p95. The emitter reads its rate once per emission step, so the loop result does not imply a proportional simulation speedup.
+
 ## Regression checks
 
 Run `npm run check:properties` before and after a migration. This launches three fresh Chrome sessions in sequence. Each runs the full suite above. For each metric the check takes the middle of the three results, including the middle of the three p95 values. A single unusually slow launch cannot fail a timing budget. The command prints the measurements and exits with a nonzero status for a failed workload, invalid comparison or exceeded limit. A regression report includes the workload, metric, reference, actual value and limit.
@@ -72,7 +77,9 @@ Capture requires a new file. Keep the same workload definitions, browser, hardwa
 
 ### Acceptance criteria
 
-All seven workloads must complete all three batches of 30 measured steps on every launch. Each batch checksum must match across launches and against the reference. The save, history, inheritance and binding guards described above must pass on every run. Timing improvements cannot offset a changed result or a failure in another metric.
+All eight workloads must complete all three batches of 30 measured steps on every launch. Each batch checksum must match across launches and against the reference. The save, history, inheritance and binding guards described above must pass on every run. Timing improvements cannot offset a changed result or a failure in another metric.
+
+The runtime accessor must meet the **plain** reference values and checksums. This also works with the original seven-workload reference. A new capture includes runtime measurements for inspection, but the check always uses the direct-field limits for this workload.
 
 The [budget calculation](../tests/performance/budgets.mjs) allows an increase equal to the larger of the two allowances below. A measurement at the limit passes. Absolute allowances account for timer resolution and sampling noise on small measurements.
 

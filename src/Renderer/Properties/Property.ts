@@ -8,7 +8,7 @@ export class Property<T, D = T> extends PropertyBase {
 
   private inherited?: { value: T };
 
-  private assign(value: T, override: boolean) {
+  protected assign(value: T, override: boolean) {
     if (override && !this.override) this.inherited = { value: this.value };
     if (!override) this.inherited = undefined;
     this.value = value;
