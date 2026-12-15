@@ -125,6 +125,7 @@ const { default: PSColor } = load('src/Renderer/Properties/PSColor.ts', {
 });
 
 const shapeImports = {
+  'wgpu-matrix': require('wgpu-matrix'),
   '../Types': particleTypes,
   '../../Properties/Property': properties,
   '../../Properties/Types': load('src/Renderer/Properties/Types.ts'),
@@ -2111,6 +2112,105 @@ test('animation player presence persists but preview transforms stay on a single
   }
 });
 
+const playbackModule = load('src/Animation/Playback.ts', {
+  './AnimationPlayer': { default: AnimationPlayer },
+  './Clip': load('src/Animation/Clip.ts'),
+  './Bindings': load('src/Animation/Bindings.ts'),
+  './Simulation': load('src/Animation/Simulation.ts'),
+});
+
+test('shared clips play independently on a common clock, with local pause, seek, conflict and stop', async () => {
+  function create(id, speed, autoplay) {
+    const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Player' }, new Map([
+      ['Transform', { translate: [42, 3, 4] }],
+      ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'slide' }], autoplay, speed }],
+    ]));
+    return new SceneNode.default(id, 1, object, {});
+  }
+  const root = create(1, 1, 'slide');
+  const child = create(2, 2, 'slide');
+  const manual = create(3, 1, null);
+  root.addNode(child);
+  root.addNode(manual);
+  const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
+  const x = [{ time: 0, value: 0, interpolation: 'linear' }, { time: 2, value: 10, interpolation: 'linear' }];
+  const clip = { duration: 2, loop: true, tracks: [{ target, channels: { x } }] };
+  const playback = new playbackModule.default(root, { find: () => ({ clip }) });
+  const scene = { updateTransforms() {}, particleSystems: new Set() };
+  const frame = ms => playback.frame(ms, scene, async () => {});
+  const player = child.sceneObject.components.AnimationPlayer;
+  const pos = node => node.renderNode.translate[0];
+  assert.equal(pos(root), 42);
+  playback.play();
+  await frame(1000);
+  await frame(1500);
+  assert.deepEqual([pos(root), pos(child), pos(manual)], [2.5, 5, 42]);
+  playback.control(player, 'pause');
+  playback.control(manual.sceneObject.components.AnimationPlayer, 'play', 1);
+  playback.setRate(0.5);
+  await frame(2500);
+  assert.deepEqual([pos(root), pos(child), pos(manual)], [5, 5, 2.5]);
+  playback.control(player, 'play');
+  await frame(3500);
+  assert.equal(pos(child), 0);
+  playback.pause();
+  await frame(12000);
+  assert.equal(playback.time, 1.5);
+  playback.seek(0.25);
+  assert.deepEqual([pos(root), pos(child), pos(manual)], [1.25, 2.5, 42]);
+  playback.seek(1.25);
+  assert.equal(pos(child), 7.5);
+  playback.control(player, 'stop');
+  assert.equal(pos(child), 42);
+  playback.stop();
+  assert.deepEqual([pos(root), pos(child), pos(manual)], [42, 42, 42]);
+  clip.tracks.push({ target: { ...target, nodeId: 2 }, channels: { x, y: x } });
+  playback.seek(1);
+  assert.match(playback.warning, /conflicting/);
+  assert.deepEqual([...child.renderNode.translate], [42, 5, 4]);
+  playback.stop();
+  assert.deepEqual([...child.renderNode.translate], [42, 3, 4]);
+});
+
+test('particle replay reconstructs seeded sphere emissions, positions and velocities after a backward seek', async () => {
+  const matrix = require('wgpu-matrix');
+  const { Simulation, seededRandom } = load('src/Animation/Simulation.ts');
+  const ParticleSystem = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
+    'wgpu-matrix': matrix,
+    '../Math': { gravity: -9.81 },
+    '../Drawables/Component': { default: class {} },
+    '../Drawables/SceneNodes/RenderNode': { default: class {
+      transform = matrix.mat4.identity();
+      inverseTransform = matrix.mat4.identity();
+      translate = matrix.vec3.create();
+      computeTransform() {}
+      detachSelf() {}
+    } },
+    '../Types': rendererTypes,
+    './Types': particleTypes,
+    './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
+  }).default;
+  const props = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Emitter' }, new Map([
+    ['ParticleSystem', { shape: { type: 'Sphere' }, collision: { enabled: false } }],
+  ])).components.ParticleSystem;
+  props.startSpeed = props.startVelocity;
+  const emitter = new ParticleSystem(props);
+  emitter.renderNode = { active: true, transform: matrix.mat4.identity() };
+  const simulation = new Simulation();
+  async function snapshot(time) {
+    await simulation.advance(time, () => emitter.resetSimulation(seededRandom(3)), async (seconds, delta) => {
+      emitter.preview = { emissionRate: [4 + seconds * 6], gravityModifier: [seconds] };
+      await emitter.update(seconds * 1000, delta, {});
+    });
+    return [...emitter.particles.values()].map(p => [p.startTime, ...p.position, ...p.velocity]);
+  }
+  const forward = await snapshot(1);
+  assert.ok(forward.length > 3 && forward.flat().every(Number.isFinite));
+  await snapshot(0.2);
+  await snapshot(0.75);
+  assert.deepEqual(await snapshot(1), forward);
+});
+
 test('animated particle rate carries fractional emissions across changes and respects capacity', async () => {
   const ParticleSystem = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
     '../Drawables/Component': { default: class {} },
@@ -2277,6 +2377,23 @@ test('project clips enforce revision, project ownership, player references and d
     assert.equal(loaded.saveErrors.size, 0);
     const read = async () => (await Scene.fromDescriptor(scene)).root.children[0].sceneObject.components.AnimationPlayer;
     assert.deepEqual((await read()).settings.clips, clips);
+    const setting = (key, value, defaultValue) => ({
+      path: [key], value, defaultValue, field: { get: () => defaultValue, replace() {} },
+    });
+    loaded.setComponentProperties(node, 'AnimationPlayer', [
+      setting('autoplay', 'default', null), setting('speed', 1.5, 1),
+    ]);
+    await loaded.pendingSaves;
+    assert.deepEqual((await read()).settings, { clips, speed: 1.5, autoplay: 'default' });
+    loaded.setComponentProperties(node, 'AnimationPlayer', [
+      setting('autoplay', null, 'default'), setting('clips', [], clips),
+    ]);
+    await loaded.pendingSaves;
+    assert.deepEqual((await read()).settings, { clips: [], speed: 1.5, autoplay: null });
+    await loaded.stepSceneHistory('undo');
+    assert.deepEqual((await read()).settings, { clips, speed: 1.5, autoplay: 'default' });
+    await loaded.stepSceneHistory('undo');
+    assert.deepEqual((await read()).settings, { clips, speed: 1, autoplay: null });
     assert.equal((await request('DELETE', folder)).status, 409);
     await loaded.stepSceneHistory('undo');
     assert.deepEqual((await read()).settings.clips, []);

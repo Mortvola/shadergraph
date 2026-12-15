@@ -148,27 +148,27 @@ class PSValue3D extends PropertyBase {
     })
   }
 
-  getValue(t: number): [number, number, number] {
+  getValue(t: number, random = Math.random): [number, number, number] {
     if (this.separateAxes) {
       return [
-        this.getAxisValue(this.values[0], this.style, t),
-        this.getAxisValue(this.values[1], this.style, t),
-        this.getAxisValue(this.values[2], this.style, t),
+        this.getAxisValue(this.values[0], this.style, t, random),
+        this.getAxisValue(this.values[1], this.style, t, random),
+        this.getAxisValue(this.values[2], this.style, t, random),
       ]
     }
 
-    const v = this.getAxisValue(this.values[0], this.style, t)
+    const v = this.getAxisValue(this.values[0], this.style, t, random)
 
     return [v, v, v]
   }
 
-  getAxisValue(value: PSValue2, style: PSValueType, t: number) {
+  getAxisValue(value: PSValue2, style: PSValueType, t: number, random = Math.random) {
     switch (style) {
       case PSValueType.Constant:
         return value.value[0];
 
       case PSValueType.Random:
-        return lerp(value.value[0], value.value[1], Math.random());
+        return lerp(value.value[0], value.value[1], random());
 
       case PSValueType.Curve: {
         const v = value.curve[0].getValue(t) ?? 1;

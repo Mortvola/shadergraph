@@ -26,12 +26,12 @@ class Cone {
     return removeUndefinedKeys(descriptor)
   }
 
-  getPositionAndDirection(): [Vec4, Vec4] {
+  getPositionAndDirection(random = Math.random): [Vec4, Vec4] {
     const origin = vec4.create(0, 0, 0, 1)
 
-    // const offset = Math.random() * this.originRadius;
+    // const offset = random() * this.originRadius;
     const offset = this.originRadius.get();
-    const rotate = degToRad(Math.random() * 360);
+    const rotate = degToRad(random() * 360);
 
     let transform = mat4.identity()
     mat4.rotateY(transform, rotate, transform)

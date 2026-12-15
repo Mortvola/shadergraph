@@ -66,7 +66,8 @@ const Transform: React.FC<PropsType> = observer(({
                     key={axis}
                     {...(preview ? {
                       value: Number(preview.values[axis].toFixed(3)),
-                      title: 'Animation preview. Edits affect the clip only.',
+                      readOnly: preview.readOnly,
+                      title: preview.readOnly ? 'Scene playback' : 'Animation preview. Edits affect the clip only.',
                       onFocus: preview.beginEdit,
                       onChange: (next: number) => preview.edit(axis, next),
                       onEditEnd: preview.endEdit,

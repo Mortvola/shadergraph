@@ -1,0 +1,330 @@
+import { autorun, makeObservable, observable, runInAction, untracked } from 'mobx';
+import type SceneNode from '../Scene/Types/SceneNode';
+import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
+import type ClipLibrary from '../AnimationEditor/ClipLibrary';
+import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
+import { descendants, readProperties, type Authored } from './Bindings';
+import { addressKey, axes, constrain, sample, type Clip, type PropertyTrack, type Property } from './Clip';
+import { seededRandom, Simulation } from './Simulation';
+
+type Event = { speed: number, start: number, offset: number, playing: boolean, clipId: number | null };
+type Source = { clips: Map<number, Clip>, events: Event[], speed: number };
+type Binding = { source: Source, clip: Clip, track: PropertyTrack };
+type Destination = { authored: Authored, bindings: Binding[] };
+export type Solo = {
+  node: SceneNode, clip: Clip, time: number, playing: boolean,
+  seek: (time: number) => void, toggle: () => void, stop: () => void,
+  overlays: { node: SceneNode, preview: PositionPreview }[],
+};
+
+function stateAt(source: Source, time: number) {
+  let event = source.events[0];
+  for (const next of source.events) {
+    if (next.start > time) break;
+    event = next;
+  }
+  const clip = source.clips.get(event.clipId ?? -1);
+  if (!clip) return;
+  const elapsed = event.offset + (event.playing ? (time - event.start) * event.speed : 0);
+  const local = clip.loop ? elapsed % clip.duration : Math.min(clip.duration, elapsed);
+  return { clip, clipId: event.clipId, time: local, playing: event.playing && (clip.loop || local < clip.duration) };
+}
+
+const ignoreDrag = () => ({ move() {}, finish() {} });
+
+// Resolve the expanded tree once per binding change. No scene fields or
+// component descriptors are used as playback state.
+export default class Playback {
+  active = false;
+  playing = false;
+  time = 0;
+  rate = 1;
+  duration = 0;
+  warning = '';
+  catchingUp = false;
+  solo?: Solo;
+  private previous?: number;
+  private sources = new Map<AnimationPlayer, Source>();
+  private revision = observable.box(0);
+  private targets = new Map<SceneNode, Destination>();
+  private simulation = new Simulation();
+  private dispose?: () => void;
+  private overlays = new Map<SceneNode, PositionPreview>();
+  private emitters: unknown[] = [];
+  private displayedTime?: number;
+
+  constructor(private root: SceneNode, private library: ClipLibrary) {
+    makeObservable(this, {
+      active: observable, playing: observable, time: observable, rate: observable,
+      duration: observable, warning: observable, catchingUp: observable, solo: observable.ref,
+    });
+  }
+
+  private rebuild(solo?: Solo) {
+    const old = this.sources;
+    const sources = new Map<AnimationPlayer, Source>();
+    const targets = new Map<SceneNode, Destination>();
+    let duration = 0;
+    let missing = 0;
+    for (const { node } of solo ? [solo] : descendants(this.root)) {
+      const player = node.sceneObject.components.AnimationPlayer;
+      if (!(player instanceof AnimationPlayer)) continue;
+      const { settings } = player;
+      const clips = new Map<number, Clip>();
+      const speed = solo ? 1 : settings.speed;
+      if (solo) clips.set(0, { ...solo.clip, loop: false });
+      else for (const entry of settings.clips) {
+        const clip = this.library.find(entry.clipId)?.clip;
+        if (clip) clips.set(entry.clipId, clip);
+        else missing++;
+      }
+      const autoplay = settings.clips.find(entry => entry.alias === settings.autoplay);
+      const previous = solo ? undefined : old.get(player);
+      const clipId = solo ? 0 : autoplay?.clipId ?? null;
+      const events: Event[] = previous && previous.events[0].clipId === clipId
+        ? previous.events.slice() : [{ speed, start: 0, offset: 0, playing: true, clipId }];
+      if (previous && previous.speed !== speed && previous.events[0].clipId === clipId) {
+        const start = untracked(() => this.time);
+        const current = stateAt(previous, start);
+        if (current) {
+          while (events.length > 1 && events[events.length - 1].start >= start) events.pop();
+          events.push({ start, speed, offset: current.time, playing: current.playing, clipId: current.clipId });
+        }
+      }
+      const source = { speed, events, clips };
+      sources.set(player, source);
+      const nodes = new Map(descendants(node).map(child => [addressKey(child.address), child.node]));
+      for (const clip of clips.values()) {
+        duration = Math.max(duration, clip.duration / speed);
+        for (const track of clip.tracks) {
+          const target = nodes.get(addressKey(track.target));
+          if (!target) { missing++; continue; }
+          const dest = targets.get(target) ?? { authored: readProperties(target.sceneObject.components), bindings: [] };
+          if (!dest.authored[track.target.property]) { missing++; continue; }
+          dest.bindings.push({ source, clip, track });
+          targets.set(target, dest);
+        }
+      }
+    }
+    untracked(() => this.release());
+    this.targets = targets;
+    this.sources = sources;
+    this.notify();
+    this.simulation.invalidate();
+    this.missing = missing;
+    runInAction(() => {
+      this.duration = duration;
+      this.warning = missing ? missing + ' missing clips or targets' : '';
+    });
+  }
+
+  private missing = 0;
+  private savedSources?: Map<AnimationPlayer, Source>;
+
+  private watch() {
+    this.dispose?.();
+    this.dispose = undefined;
+    this.release();
+    this.previous = undefined;
+    this.simulation.invalidate();
+    const solo = this.solo;
+    if (this.active || solo) this.dispose = autorun(() => this.rebuild(solo));
+  }
+
+  pin(solo?: Solo) {
+    const previous = this.solo;
+    if (previous === solo) return;
+    const changed = previous?.node !== solo?.node || previous?.clip !== solo?.clip;
+    if (!previous && solo) this.savedSources = this.sources;
+    if (previous && !solo) {
+      this.sources = this.savedSources ?? new Map();
+      this.savedSources = undefined;
+    }
+    runInAction(() => { this.solo = solo; });
+    if (changed) {
+      this.watch();
+      if (!solo && !this.active) runInAction(() => {
+        this.warning = '';
+        this.catchingUp = false;
+        this.duration = 0;
+      });
+    }
+  }
+
+  get span() {
+    if (this.active) return this.duration;
+    let duration = 0;
+    for (const { node } of descendants(this.root)) {
+      const player = node.sceneObject.components.AnimationPlayer;
+      if (!(player instanceof AnimationPlayer)) continue;
+      for (const entry of player.settings.clips) {
+        const clip = this.library.find(entry.clipId)?.clip;
+        if (clip) duration = Math.max(duration, clip.duration / player.settings.speed);
+      }
+    }
+    return duration;
+  }
+
+  setRate(rate: number) {
+    if (Number.isFinite(rate) && rate > 0) runInAction(() => { this.rate = rate; });
+  }
+
+  play() {
+    const starting = !this.active;
+    this.previous = undefined;
+    runInAction(() => { this.active = true; this.playing = true; });
+    if (starting) {
+      this.root.scene.finishPropertyEdits?.();
+      this.watch();
+    }
+  }
+
+  pause() {
+    runInAction(() => { this.playing = false; });
+    this.previous = undefined;
+  }
+
+  seek(time: number) {
+    if (!Number.isFinite(time)) return;
+    if (!this.active) this.play();
+    this.pause();
+    runInAction(() => { this.time = Math.max(0, time); });
+    this.apply(this.time);
+  }
+
+  stop() {
+    this.dispose?.();
+    this.dispose = undefined;
+    this.release();
+    this.emitters = [];
+    this.sources.clear();
+    this.targets.clear();
+    this.savedSources = undefined;
+    this.previous = undefined;
+    this.simulation.invalidate();
+    runInAction(() => {
+      this.active = this.playing = this.catchingUp = false;
+      this.time = this.duration = 0;
+      this.warning = '';
+      this.solo = undefined;
+    });
+  }
+
+  private notify() {
+    runInAction(() => this.revision.set(this.revision.get() + 1));
+  }
+
+  status(player: AnimationPlayer) {
+    this.revision.get();
+    const source = this.sources.get(player);
+    return source && stateAt(source, this.time);
+  }
+
+  control(player: AnimationPlayer, command: 'play' | 'pause' | 'stop', clipId?: number) {
+    if (this.solo) return;
+    if (!this.active) this.play();
+    const source = this.sources.get(player);
+    if (!source) return;
+    const current = stateAt(source, this.time);
+    const id = command === 'stop' ? null : clipId ?? current?.clipId ?? null;
+    const resume = current && id === current.clipId && current.time < current.clip.duration;
+    const event = {
+      speed: source.speed, start: this.time, offset: resume ? current.time : 0, playing: command === 'play', clipId: id,
+    };
+    source.events = [...source.events.filter((e, i) => !i || e.start < this.time), event];
+    this.displayedTime = undefined;
+    this.simulation.invalidate();
+    if (command === 'play' && !this.playing) this.play();
+    this.apply(this.time);
+  }
+
+  private release() {
+    this.displayedTime = undefined;
+    for (const [node, value] of this.overlays) {
+      if (node.positionPreview === value) node.setPositionPreview();
+    }
+    this.overlays.clear();
+  }
+
+  pose(node: SceneNode) {
+    this.revision.get();
+    return this.overlays.get(node);
+  }
+
+  private apply(time: number, intermediate = false) {
+    const states = new Map([...this.sources.values()].map(source => [source, stateAt(source, time)]));
+    let conflicts = 0;
+    for (const [node, { authored, bindings }] of this.targets) {
+      const values: Partial<Record<Property, number[]>> = {};
+      const written = new Set<string>();
+      for (const { source, clip, track } of bindings) {
+        const state = states.get(source);
+        if (state?.clip !== clip) continue;
+        const property = track.target.property;
+        const base = authored[property]!;
+        const row = values[property] ??= [...base];
+        axes.forEach((axis, i) => {
+          const curve = track.channels[axis];
+          if (!curve) return;
+          const id = property + axis;
+          if (written.has(id)) {
+            row[i] = base[i];
+            conflicts++;
+          } else {
+            row[i] = constrain(property, sample(curve, state.time)!);
+            written.add(id);
+          }
+        });
+      }
+      if (!written.size) {
+        if (this.overlays.has(node)) node.setPositionPreview();
+        this.overlays.delete(node);
+        continue;
+      }
+      const { translate, rotate, scale, ...components } = values;
+      const overlay = {
+        position: (translate ?? authored.translate) as Position,
+        rotation: rotate as Position | undefined, scale: scale as Position | undefined,
+        components, beginDrag: ignoreDrag,
+      };
+      this.overlays.set(node, overlay);
+      node.setPositionPreview(overlay);
+    }
+    if (intermediate) return;
+    if (this.displayedTime !== time) this.notify();
+    this.displayedTime = time;
+    runInAction(() => {
+      this.warning = conflicts ? conflicts + ' conflicting channels held at authored values'
+        : this.missing ? this.missing + ' missing clips or targets' : '';
+    });
+  }
+
+  async frame(now: number, scene: SceneGraph, update: (ms: number, delta: number) => Promise<void>) {
+    const solo = this.solo;
+    if (!solo && this.playing && !this.catchingUp && this.previous !== undefined) {
+      const elapsed = Math.max(0, now - this.previous) / 1000;
+      runInAction(() => { this.time += elapsed * this.rate; });
+    }
+    this.previous = now;
+    const time = solo?.time ?? this.time;
+    const emitters = [...scene.particleSystems];
+    if (this.emitters.length !== emitters.length || emitters.some((ps, i) => ps !== this.emitters[i])) {
+      this.emitters = emitters;
+      this.simulation.invalidate();
+    }
+    const ready = !emitters.length || await this.simulation.advance(time, () => {
+      emitters.forEach((ps, i) => ps.resetSimulation(seededRandom(i + 1)));
+    }, async (seconds, delta) => {
+      this.apply(seconds, true);
+      scene.updateTransforms();
+      await update(seconds * 1000, delta);
+    });
+    if (!this.active && !this.solo) return;
+    runInAction(() => { this.catchingUp = !ready; });
+    if (this.solo) {
+      this.release();
+      for (const entry of this.solo.overlays) entry.node.setPositionPreview(entry.preview);
+    } else this.apply(this.time);
+    scene.updateTransforms();
+  }
+}

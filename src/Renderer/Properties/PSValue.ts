@@ -140,13 +140,13 @@ class PSValue extends PropertyBase {
     }
   }
 
-  getValue(t: number) {
+  getValue(t: number, random = Math.random) {
     switch (this.valueType) {
       case PSValueType.Constant:
         return this.value[0];
 
       case PSValueType.Random:
-        return lerp(this.value[0], this.value[1], Math.random());
+        return lerp(this.value[0], this.value[1], random());
 
       case PSValueType.Curve: {
         const v = this.curve[0].getValue(t) ?? 1;

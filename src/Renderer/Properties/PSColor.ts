@@ -118,13 +118,13 @@ class PSColor extends PropertyBase {
     }
   }
 
-  getColor(t: number): number[] {
+  getColor(t: number, random = Math.random): number[] {
     switch (this.style) {
       case PSColorType.Constant:
         return this.color[0];
 
       case PSColorType.Random: {
-        const r = Math.random();
+        const r = random();
 
         return lerp(this.color[0], this.color[1], r)
       }
@@ -136,7 +136,7 @@ class PSColor extends PropertyBase {
         const color1 = this.gradients[0].getColor(t);
         const color2 = this.gradients[1].getColor(t);
 
-        const r = Math.random();
+        const r = random();
 
         return lerp(color1, color2, r)
       }

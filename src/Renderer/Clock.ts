@@ -90,6 +90,8 @@ class Clock {
 
   restart() {
     runInAction(() => {
+      this.previousTimestamp = null;
+      this.elapsedTime = 0;
       this.timestamp = 0;
       this.systemStartTime = null;
       this.systemTime = null;

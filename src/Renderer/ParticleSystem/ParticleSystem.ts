@@ -16,6 +16,16 @@ import type Camera from '../Camera';
 class ParticleSystem extends Component implements ParticleSystemInterface {
   preview?: Authored;
 
+  private random = Math.random;
+  private fixed = false;
+
+  resetSimulation(random = Math.random) {
+    this.detachEmitter();
+    this.random = random;
+    this.fixed = random !== Math.random;
+    this.emissionFraction = 0;
+  }
+
   private props: ParticleSystemPropsInterface
 
   private particles: Map<number, Particle> = new Map();
@@ -244,7 +254,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         endEmitTime = Math.min(endEmitTime, time)
 
         while (emitTime < endEmitTime) {
-          const numParticles = Math.min(burst.count.getValue(0), maxParticles - this.particles.size)
+          const numParticles = Math.min(burst.count.getValue(0, this.random), maxParticles - this.particles.size)
           for (let i = 0; i < numParticles; i += 1) {
             emissions.push(this.emitOne(emitTime, time, emitterDuration, camera));
           }
@@ -331,15 +341,16 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
     const durationT = (elapsedSinceParticleStart % emitterDuration) / emitterDuration;
 
-    const particleLifetime = this.preview?.lifetime?.[0] ?? this.props.lifetime.getValue(durationT / 1000.0);
+    const particleLifetime = this.preview?.lifetime?.[0]
+      ?? this.props.lifetime.getValue(durationT / 1000.0, this.random);
 
     // Make sure that the particle will still exist at the end of this time slice...
     if (particleLifetime > 0 && particleStartTime + particleLifetime * 1000 >= time) {
-      const startSpeed = this.preview?.startSpeed?.[0] ?? this.props.startSpeed.getValue(durationT);
-      const startSize = this.props.startSize.getValue(durationT);
-      const startRotation = this.props.startRotation.getValue(durationT)
-      const startColor = vec4.create(...this.props.startColor.getColor(durationT));
-      const [position, direction] = this.props.shape.getPositionAndDirection();
+      const startSpeed = this.preview?.startSpeed?.[0] ?? this.props.startSpeed.getValue(durationT, this.random);
+      const startSize = this.props.startSize.getValue(durationT, this.random);
+      const startRotation = this.props.startRotation.getValue(durationT, this.random)
+      const startColor = vec4.create(...this.props.startColor.getColor(durationT, this.random));
+      const [position, direction] = this.props.shape.getPositionAndDirection(this.random);
 
       const particle = new Particle(
         position,
@@ -383,14 +394,15 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       const elapsedSeconds = (time - particle.lastUpdateTime) / 1000.0;
 
       if (this.props.lifetimeRotation.enabled.get()) {
-        const angularVelocity = this.props.lifetimeRotation.angularVelocity.getValue(lifetimeT)
+        const angularVelocity = this.props.lifetimeRotation.angularVelocity.getValue(lifetimeT, this.random)
 
         particle.rotation[0] += angularVelocity[0] * elapsedSeconds
         particle.rotation[1] += angularVelocity[1] * elapsedSeconds
         particle.rotation[2] += angularVelocity[2] * elapsedSeconds
       }
 
-      const gravityModifier = this.preview?.gravityModifier?.[0] ?? this.props.gravityModifier.getValue(lifetimeT);
+      const gravityModifier = this.preview?.gravityModifier?.[0]
+        ?? this.props.gravityModifier.getValue(lifetimeT, this.random);
       const gravityVector = vec4.create(0, 1, 0, 0)
 
       // Transform the position into world space to allow for gravity effect
@@ -409,7 +421,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       if (this.props.lifetimeVelocity.enabled.get()) {
         particle.velocity = vec4.scale(
           particle.velocity,
-          this.props.lifetimeVelocity.speedModifier.getValue(lifetimeT),
+          this.props.lifetimeVelocity.speedModifier.getValue(lifetimeT, this.random),
         );
       }
 
@@ -427,13 +439,22 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       // Transform position back into local space.
       vec4.transformMat4(particle.position, this.rootNode.inverseTransform, particle.position)
 
-      await this.renderParticle(particle, lifetimeT, camera);
+      if (!this.fixed) await this.renderParticle(particle, lifetimeT, camera);
 
       particle.lastUpdateTime = time;
     }
   }
 
-  private async renderParticle(particle: Particle, lifetimeT: number, camera: Camera) {
+  // Rebuild billboard matrices after the final scene pose, including paused
+  // camera movement. Rendering must never consume simulation randomness.
+  async present(camera: Camera, random: () => number) {
+    for (const particle of this.particles.values()) {
+      const age = (particle.lastUpdateTime - particle.startTime) / (particle.lifetime * 1000);
+      await this.renderParticle(particle, age, camera, random);
+    }
+  }
+
+  private async renderParticle(particle: Particle, lifetimeT: number, camera: Camera, random = this.random) {
     if (this.props.renderer.enabled.get() && this.renderNode) {
       if (particle.renderNode === null) {
         particle.renderNode = new RenderNode();
@@ -453,7 +474,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       let lifetimeColor = [1, 1, 1, 1];
 
       if (this.props.lifetimeColor.enabled.get()) {
-        lifetimeColor = this.props.lifetimeColor.color.getColor(lifetimeT);
+        lifetimeColor = this.props.lifetimeColor.color.getColor(lifetimeT, random);
       }
 
       particle.drawable.color[0] = lifetimeColor[0] * particle.startColor[0];
@@ -465,8 +486,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       // then add it ot the particle system's root node and update the node's transforms.
       if (particle.renderNode.parentNode === null) {
         this.rootNode?.addNode(particle.renderNode);
-        particle.renderNode.computeTransform(this.rootNode.transform)
       }
+      particle.renderNode.computeTransform(this.rootNode.transform)
 
       const cameraPosition = vec4.create(
         camera.viewTransform[3 * 4 + 0],
@@ -577,7 +598,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       const scale = particle.startSize.slice();
 
       if (this.props.lifetimeSize.enabled.get()) {
-        const lifetimeSize = this.props.lifetimeSize.size.getValue(lifetimeT);
+        const lifetimeSize = this.props.lifetimeSize.size.getValue(lifetimeT, random);
 
         scale[0] *= lifetimeSize[0]
         scale[1] *= lifetimeSize[1]

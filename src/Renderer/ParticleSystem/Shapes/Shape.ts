@@ -57,17 +57,17 @@ class Shape extends PSModule {
     return removeUndefinedKeys(descriptor)
   }
 
-  getPositionAndDirection(): [Vec4, Vec4] {
+  getPositionAndDirection(random = Math.random): [Vec4, Vec4] {
     if (this.enabled.get()) {
       switch (this.type.get()) {
         case ShapeType.Sphere:
-          return this.sphere.getPositionAndDirection();
+          return this.sphere.getPositionAndDirection(random);
 
         case ShapeType.Cone:
-          return this.cone.getPositionAndDirection();
+          return this.cone.getPositionAndDirection(random);
 
         case ShapeType.Hemisphere:
-          return this.hemisphere.getPositionAndDirection();
+          return this.hemisphere.getPositionAndDirection(random);
       }
     }
 

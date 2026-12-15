@@ -21,6 +21,8 @@ import {
 } from '../Animation/Clip';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
+import PlayerSettings from './PlayerSettings';
+import type Playback from '../Animation/Playback';
 import ClipTiming from './ClipTiming';
 import s from './AnimationDock.module.scss';
 
@@ -40,6 +42,7 @@ function idsAt(clip: Clip, target: Target, axis: number, time: number) {
 }
 
 type Controls = {
+  readOnly?: boolean,
   property: Property,
   values: number[], curves: Curve[], time: number, frame: number,
   edit: (axis: number, value: number) => void,
@@ -73,14 +76,16 @@ function KeyButton({ axis, controls }: { axis: number, controls: Controls }) {
 function Value({ axis, controls }: { axis: number, controls: Controls }) {
   const { label, labels, discrete } = registry[controls.property];
   const name = 'Preview ' + label.toLowerCase() + (labels.length > 1 ? ' ' + labels[axis] : '');
-  if (discrete) return <input aria-label={name} type="checkbox" checked={!!controls.values[axis]}
+  if (discrete) return <input aria-label={name} type="checkbox" disabled={controls.readOnly}
+    checked={!!controls.values[axis]}
     onChange={e => controls.edit(axis, Number(e.target.checked))} />;
-  return <NumberInput ariaLabel={name}
+  return <NumberInput ariaLabel={name} readOnly={controls.readOnly}
     value={round(controls.values[axis])}
     onFocus={controls.beginEdit} onChange={value => controls.edit(axis, value)} onEditEnd={controls.endEdit} />;
 }
 
 export function TransformKeyButton({ controls }: { controls: Controls }) {
+  if (controls.readOnly) return <span />;
   return <span className={s.inspectorKey}><KeyButton controls={controls} axis={-1} /></span>;
 }
 
@@ -105,7 +110,32 @@ export function ComponentFields({ component }: { component: ComponentType }) {
   </div>;
 }
 
+// Keep the scene Inspector read-only on animated nodes. Only the pinned
+// clip authoring context may send edits to the clip document.
+const SceneValues = observer(function SceneValues({ playback, node, children }: {
+  playback?: Playback, node?: SceneNode | null, children: React.ReactNode,
+}) {
+  const editing = useContext(Preview);
+  const pose = !editing && node && playback?.active ? playback.pose(node) : undefined;
+  const fields: Partial<Record<Property, Controls>> = {};
+  if (pose && node) {
+    const values = { ...readProperties(node.sceneObject.components), ...pose.components, translate: pose.position };
+    if (pose.rotation) values.rotate = pose.rotation;
+    if (pose.scale) values.scale = pose.scale;
+    for (const property of properties) {
+      const row = values[property];
+      if (!row) continue;
+      fields[property] = {
+        property, readOnly: true, values: property === 'rotate' ? row.map(radToDeg) : [...row],
+        curves: [], time: 0, frame: 0, edit() {}, insert() {}, beginEdit() {}, endEdit() {},
+      };
+    }
+  }
+  return <Preview.Provider value={pose ? fields : editing}>{children}</Preview.Provider>;
+});
+
 type Props = {
+  playback?: Playback;
   project: Project;
   open: boolean;
   show: () => void;
@@ -131,7 +161,7 @@ function owner(selected: SceneNode | null | undefined, previewing?: AnimationPla
 }
 
 const AnimationDock = observer(function AnimationDock({
-  project, open, show, close, node: selected, viewport, children,
+  playback, project, open, show, close, node: selected, viewport, children,
 }: Props) {
   const [previewing, setPreviewing] = useState<AnimationPlayer>();
   const node = owner(selected, previewing);
@@ -474,6 +504,10 @@ const AnimationDock = observer(function AnimationDock({
     } };
   }) : [];
   React.useLayoutEffect(() => {
+    if (bound && playback) return () => playback.pin(undefined);
+  }, [bound, playback]);
+  React.useLayoutEffect(() => {
+    if (node && bound) playback?.pin({ node, clip, time, playing, seek, toggle: play, stop, overlays });
     overlays.forEach(entry => entry.node.setPositionPreview(entry.preview));
   });
 
@@ -582,9 +616,23 @@ const AnimationDock = observer(function AnimationDock({
       get: () => player.settings.clips,
       replace: (value: typeof clips) => player.replace({ ...player.settings, clips: value }),
     };
-    node.scene.setComponentProperty(node, {
-      componentType: ComponentType.AnimationPlayer, path: ['clips'], grouping: 'discrete', field, defaultValue: [],
-    }, clips);
+    const { autoplay } = player.settings;
+    if (autoplay && !clips.some(entry => entry.alias === autoplay)) {
+      // The server validates the alias against the clip list on every write.
+      node.scene.setComponentProperties<typeof clips | string | null>(node, ComponentType.AnimationPlayer, [
+        { path: ['clips'], defaultValue: [], value: clips, field: {
+          get: field.get, replace: next => field.replace(next as typeof clips),
+        } },
+        { path: ['autoplay'], defaultValue: null, value: null, field: {
+          get: () => player.settings.autoplay,
+          replace: next => player.replace({ ...player.settings, autoplay: next as string | null }),
+        } },
+      ]);
+    } else {
+      node.scene.setComponentProperty(node, {
+        componentType: ComponentType.AnimationPlayer, path: ['clips'], grouping: 'discrete', field, defaultValue: [],
+      }, clips);
+    }
     field.replace(clips);
   }
 
@@ -676,6 +724,7 @@ const AnimationDock = observer(function AnimationDock({
         onClick={() => assign()}>Unassign</button>}
       {canAssign && !doc.temporary && doc.id !== assigned &&
         <button type="button" onClick={() => assign(doc.id)}>Assign clip</button>}
+      <PlayerSettings node={node!} player={player} editable={canAssign} playback={playback} clipId={doc.id} />
       <small>
         {assigned ? 'Assigned · ' + assignments.map(a => library.find(a.clipId)?.name ?? 'Missing clip').join(', ')
           : 'No saved clip assigned'}
@@ -882,7 +931,7 @@ const AnimationDock = observer(function AnimationDock({
         </div>}
       </section>}
     </div>
-    {children}
+    <SceneValues playback={playback} node={selected}>{children}</SceneValues>
   </Preview.Provider></PlayerPanel.Provider>;
 });
 

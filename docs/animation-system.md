@@ -1,6 +1,6 @@
 # Animation system design
 
-**Status** — Transform and component animation, descendant preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
+**Status** — Scene playback, deterministic particle replay, transform and component animation, descendant preview and clip persistence are implemented across the editor and game-server repositories. The design below also describes future work. For a new development database run `node ace migration:run` in game-server before starting the editor.
 
 An artist should be able to select a cube, key its local position twice, scrub the motion, and reuse the resulting clip on another cube. Stopping preview must reveal each cube's own saved pose. Playing or scrubbing must produce zero scene writes, prefab overrides, or undo entries.
 
@@ -61,11 +61,21 @@ Choose **Add Property** to see available tracks for the player and its descendan
 | Point light | Constant, linear and quadratic attenuation | Controls falloff with distance. |
 | Particle system | Emission rate, start speed, lifetime, gravity modifier | Rate is particles per second. Speed and lifetime affect new particles. Gravity affects live particles. |
 
-Speed, lifetime and gravity are available when configured as constants. Random ranges and particle curves retain their original behavior. Particle simulation runs on the renderer clock. Scrubbing changes the sampled parameters and does not reconstruct earlier particles. Switching off the emitter clears its particles.
+Speed, lifetime and gravity are available when configured as constants. Random ranges and particle curves retain their original behavior. During scene playback and clip preview, scrubbing reconstructs the particle state at the selected time. Switching off the emitter clears its particles.
 
 For a quick check, add a spotlight and an Animation Player. On frame 0, add **Light · Intensity** and set it to 0. Enable Auto-key, move to frame 30 and enter 2. With linear interpolation, frame 15 uses the light's original brightness. Stop and confirm the saved color is unchanged.
 
 The [property registry](../src/Animation/Clip.ts) defines component identity, channel labels, limits and interpolation constraints. [Bindings](../src/Animation/Bindings.ts) read supported values from each expanded instance. Scalars use the x slot, RGB uses x/y/z, and activation uses 0 or 1. A removed or incompatible component leaves a missing track that can be rebound. Extend the game server's animation validation alongside any new registry entry.
+
+### Milestone 8 · Runtime playback and synchronization
+
+1. Assign a saved clip to an Animation Player. Choose its alias under **Autoplay** and set **Speed** to a positive multiplier. Autoplay defaults to Off. Opening a scene leaves the players idle.
+2. In the main **Scene** toolbar, press Play. Use the slider to seek, the step buttons to advance or rewind by 1/60 second and the speed menu to change the scene rate. A player at 2× in a scene at 0.5× advances one clip second per real second.
+3. Use **Play in scene**, **Pause player** or **Stop player** in the Inspector for individual players. These session commands are remembered at their scene times for replay. Each expanded prefab instance has independent playback state. A nonlooping clip holds its last pose.
+4. Use **Edit clip** or the Animation panel for isolated authoring. The main transport switches to **Clip** and follows the clip frame rate. Stop clip preview to return to the previous scene time and play state. Scene playback shows sampled values read-only in the Inspector.
+5. **Stop scene** releases the overlays and clears session commands. Autoplay and player speed are scene properties with scene undo and redo. Removing an assigned autoplay clip clears its alias in the same edit.
+
+To check synchronization, give two cubes the same two-second Slide copy. Set autoplay on both, with speeds of 1× and 2×. At scene time 0.5 s they should show X values of 2.5 and 5. Pause just the second player, advance the scene and check that the first continues. Stop the scene to restore both authored poses.
 
 The toolbar contains clip selection, preview, jump to start, step, play/pause, stop, time, snapping and loop. Below it, align a property tree with a scrollable time ruler and key rows. Group diamonds summarize the union of child key times. Dragging a group moves just the child keys at that time. Display an empty, outlined, or filled diamond for untracked, tracked, or keyed here, with corresponding accessible labels. Indicate partial groups separately.
 
@@ -130,7 +140,7 @@ Use `instancePath: []` and `nodeId: null` for the player itself. This makes Slid
 
 For descendants, store the ordered modifier node IDs crossed below the player, then the target tree node ID in its owning definition. Resolve within the expanded player subtree. Exclude the outer placement of the player. Two placements of the same nested prefab then have distinct paths even when their leaf ID matches. Use names only for display. Keep [existing override path IDs](../src/Scene/Types/SceneNode.ts) confined to prefab storage. Their XOR calculation loses path ordering.
 
-Resolve once per instance and invalidate on hierarchy rebuild, component replacement or rebinding. Renaming and moves within the same instance boundary preserve IDs. When conversion, duplication or reparenting changes IDs or boundaries, use an explicit mapping if available. Otherwise keep the keys, mark the track unresolved and offer manual rebinding. Never silently match by name. Skip unresolved tracks while others play. For future overlapping players, report competing writers and leave the contested channel at its authored value until resolved.
+Resolve once per instance and invalidate on hierarchy rebuild, component replacement or rebinding. Renaming and moves within the same instance boundary preserve IDs. When conversion, duplication or reparenting changes IDs or boundaries, use an explicit mapping if available. Otherwise keep the keys, mark the track unresolved and offer manual rebinding. Never silently match by name. Skip unresolved tracks while others play. Overlapping players report competing writers and leave contested channels at their authored values. Other channels continue to play.
 
 ## Evaluation and rendering
 
@@ -142,11 +152,11 @@ Keep the sampler independent of React, MobX, HTTP and WebGPU. Given a clip and l
 4. Apply effective local transforms once per affected node before world matrices, particles, shadows and draw submission. Inspector, gizmos and rendering must read the same pose. On exit recompute from current authored values.
 5. Keep serialization, prefab comparison and scene history on authored values. Never call scene setters or mutate observable component fields to sample a frame.
 
-[Renderer.updateFrame](../src/Renderer/Renderer.ts) currently updates transforms before advancing [Clock](../src/Renderer/Clock.ts). Move evaluation ahead of transform propagation. Refactor [SceneNode.transformChanged](../src/Scene/Types/SceneNode.ts) to share the effective transform path. Route [Inspector edits](../src/Inspector/Transform.tsx) and [viewport drags](../src/Scene/useViewportDrag.ts) before they reach [scene persistence](../src/Scene/Types/Scene.ts). Finish pending scene edits before entering Preview.
+[Renderer.updateFrame](../src/Renderer/Renderer.ts) gives the [scene transport](../src/Animation/Playback.ts) a wall timestamp in milliseconds. Playback uses seconds internally. Each player keeps its own local time and speed. The renderer samples animation before propagating world transforms. Camera controls always use wall time.
 
-Use one transport for the active preview. A pinned solo preview samples just the selected player at clip time, independent of its scene speed. In scene playback each player tracks its own start time, pause offset and speed against the common transport. Main and panel controls address that transport while pinned. Preserve the previous scene playback state on entry and restore it on exit. Keep camera movement responsive while paused. Existing clock timestamps are milliseconds and deltas are seconds. Convert explicitly at the boundary. Reset previous-time bookkeeping on seek or restart and apply speed only once.
+[Particle simulation](../src/Animation/Simulation.ts) runs at 60 fixed ticks per second during playback and preview. Emitters use independent seeded random streams. Forward seeks advance through the intervening poses. Backward seeks restart from zero. Long seeks process up to 120 ticks per render frame and show **Simulating…** while catching up. The renderer updates camera-facing particle geometry separately, without consuming simulation randomness. Stopping returns emitters to ordinary live simulation.
 
-Shader time currently uses raw frame time. When integrating shader previews, pass transport seconds to the main and inline views. Keep independently opened previews independent. Freeze particle simulation during clip authoring in milestone one and label it as such. Later seeking requires seeded randomness plus fixed-step replay or checkpoints. Never pass a negative seek delta to simulation.
+Shader time remains on wall time. Material and shader animation are deferred to Milestone 7.
 
 ## Storage and API
 

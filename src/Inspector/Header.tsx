@@ -60,7 +60,7 @@ const Header: React.FC<PropsType> = observer(({
             type="checkbox"
             aria-label="Enabled"
             checked={preview ? !!preview.values[0] : enabled.get()}
-            disabled={!preview && (scene.sceneHistoryPending || (!base && !modifier))}
+            disabled={preview ? preview.readOnly : scene.sceneHistoryPending || (!base && !modifier)}
             onChange={e => preview ? preview.edit(0, Number(e.target.checked)) : setEnabled(e.target.checked)}
           />
           {preview && <TransformKeyButton controls={preview} />}

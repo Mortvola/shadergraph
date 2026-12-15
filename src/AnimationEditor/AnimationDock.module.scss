@@ -174,3 +174,25 @@
   }
   small { grid-column: 1 / -1; }
 }
+
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  button {
+    display: flex;
+    padding: 3px;
+    border: 0;
+    background: transparent;
+    border-radius: 3px;
+    &:hover { background: #ffffff80; }
+    svg { width: 18px; height: 18px; }
+  }
+  input { width: clamp(64px, 10vw, 170px); }
+  output { min-width: 58px; text-align: center; }
+  span { font-size: 12px; }
+}
+.player input[type=number] { width: 64px; }

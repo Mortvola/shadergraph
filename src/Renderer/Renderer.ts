@@ -1,3 +1,6 @@
+import type Playback from '../Animation/Playback';
+import { seededRandom } from '../Animation/Simulation';
+import type ParticleSystem from './ParticleSystem/ParticleSystem';
 
 import type { Mat4, Vec4 } from 'wgpu-matrix';
 import { mat4, quat, vec4 } from 'wgpu-matrix';
@@ -66,6 +69,9 @@ class Renderer implements RendererInterface {
   render = true;
 
   clock = new Clock();
+  playback?: Playback;
+  private previousFrame?: number;
+  private synchronized = false;
 
   startFpsTime: number | null = null;
 
@@ -370,7 +376,9 @@ class Renderer implements RendererInterface {
 
   updateFrame = async (timestamp: number) => {
     if (this.render && (this.context || this.renderWithoutCanvas)) {
-      if (timestamp !== this.clock.previousTimestamp) {
+      if (timestamp !== this.previousFrame) {
+        const wallDelta = (timestamp - (this.previousFrame ?? timestamp)) / 1000;
+        this.previousFrame = timestamp;
         if (this.startFpsTime === null) {
           this.startFpsTime = timestamp;
         }
@@ -388,29 +396,21 @@ class Renderer implements RendererInterface {
           this.startFpsTime = timestamp;
         }
 
-        this.scene.updateTransforms()
-
-        this.clock.update(timestamp)
-
-        this.camera.updatePosition(this.clock.elapsedTime, this.clock.timestamp);
-
-        await Promise.all(Array.from(this.scene.particleSystems).map(
-          async (ps) => {
-            try {
-              await ps.update(this.clock.timestamp, this.clock.elapsedTime, this.camera);
-              this.particlePipelineErrors.delete(ps);
-            }
-            catch (error) {
-              if (!(error instanceof CustomShaderPipelineError)) {
-                throw error;
-              }
-              if (!this.particlePipelineErrors.has(ps)) {
-                this.particlePipelineErrors.add(ps);
-                console.error('Could not render a particle system because its pipeline failed.', error);
-              }
-            }
-          },
-        ))
+        this.clock.update(timestamp);
+        this.camera.updatePosition(Math.min(0.1, wallDelta), timestamp);
+        const playback = this.playback;
+        if (playback && (playback.active || playback.solo)) {
+          this.synchronized = true;
+          await playback.frame(timestamp, this.scene, (ms, dt) => this.updateParticles(ms, dt));
+          await this.forParticles((ps, index) => ps.present(this.camera, seededRandom(index + 1)));
+        } else {
+          if (this.synchronized) {
+            for (const ps of this.scene.particleSystems) ps.resetSimulation();
+            this.synchronized = false;
+          }
+          this.scene.updateTransforms();
+          await this.updateParticles(this.clock.timestamp, this.clock.elapsedTime);
+        }
 
         if (this.context) {
           await this.drawScene(timestamp);
@@ -423,6 +423,25 @@ class Renderer implements RendererInterface {
       this.started = false;
     }
   };
+
+  private updateParticles(ms: number, delta: number) {
+    return this.forParticles(ps => ps.update(ms, delta, this.camera));
+  }
+
+  private async forParticles(update: (ps: ParticleSystem, i: number) => Promise<void>) {
+    await Promise.all(Array.from(this.scene.particleSystems, async (ps, index) => {
+      try {
+        await update(ps, index);
+        this.particlePipelineErrors.delete(ps);
+      } catch (error) {
+        if (!(error instanceof CustomShaderPipelineError)) throw error;
+        if (!this.particlePipelineErrors.has(ps)) {
+          this.particlePipelineErrors.add(ps);
+          console.error('Could not render a particle system because its pipeline failed.', error);
+        }
+      }
+    }));
+  }
 
   started = false;
 
