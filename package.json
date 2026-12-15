@@ -40,7 +40,8 @@
     "eslint": "clear && eslint .",
     "madge": "clear && madge -c ./src/index.tsx",
     "knip": "clear && knip",
-    "bench:properties": "node tests/performance/run.mjs"
+    "bench:properties": "node tests/performance/run.mjs",
+    "check:properties": "node tests/performance/check.mjs"
   },
   "madge": {
     "detectiveOptions": {

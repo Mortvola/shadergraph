@@ -56,3 +56,40 @@ Heap is the difference in used JavaScript heap after forced collection before se
 | particles | 5.97 | 3,675.6 | 73 | 4.27 |
 
 Allocation estimates include the full measured workload and harness. In particular, investigate the traversal and matrix work in [SceneGraph.updateTransforms](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) before attributing static-scene allocations to properties. Use allocation call stacks to establish causes before optimizing.
+
+## Regression checks
+
+Run `npm run check:properties` before and after a migration. This launches three fresh Chrome sessions in sequence. Each runs the full suite above. For each metric the check takes the middle of the three results, including the middle of the three p95 values. A single unusually slow launch cannot fail a timing budget. The command prints the measurements and exits with a nonzero status for a failed workload, invalid comparison or exceeded limit. A regression report includes the workload, metric, reference, actual value and limit.
+
+The [reference file](../tests/performance/baseline.json) uses the M1 environment above. The runner checks CPU model, architecture, OS and release, browser build and V8 version. To compare on a different machine or after an update, capture a local reference **before** changing the editor, then use that same file after the change.
+
+```sh
+npm run check:properties -- --capture /tmp/editor-before.json
+npm run check:properties -- --baseline /tmp/editor-before.json
+```
+
+Capture requires a new file. Keep the same workload definitions, browser, hardware and power settings throughout a comparison. Investigate unexpected results by repeating both revisions under similar conditions. Review reference changes separately from the optimization being evaluated.
+
+### Acceptance criteria
+
+All seven workloads must complete all three batches of 30 measured steps on every launch. Each batch checksum must match across launches and against the reference. The save, history, inheritance and binding guards described above must pass on every run. Timing improvements cannot offset a changed result or a failure in another metric.
+
+The [budget calculation](../tests/performance/budgets.mjs) allows an increase equal to the larger of the two allowances below. A measurement at the limit passes. Absolute allowances account for timer resolution and sampling noise on small measurements.
+
+| Metric | Relative allowance | Minimum allowance |
+| --- | ---: | ---: |
+| Median step time | 20% | 0.4 ms |
+| p95 step time | 25% | 0.5 ms |
+| Setup time | 40% | 2 ms |
+| Retained JavaScript heap | 10% | 64 KiB |
+| Sampled allocation per step | 15% | 4 KiB |
+| GC events per 20 steps | 30% | 3 events |
+| Total GC time per 20 steps | 50% | 2 ms |
+
+For example, the 10,000-particle reference has a 3.7 ms median and 4.0 ms p95. The corresponding limits are 4.44 ms and 5.0 ms. These are per-workload regression limits. End-to-end frame rate also depends on rendering and other work.
+
+**Calibration.** The single launch documented above illustrates the raw benchmark. For the checked reference, we measured three groups of three browser launches on unchanged editor code. The first group provided memory, collection counts and checksums. For elapsed times, including GC, we used the median of the three group medians. Across groups, prefab creation medians ranged from 29.9 to 38.1 ms, animation from 1.1 to 1.5 ms and script fixture setup from 36.9 to 50.6 ms. Initial tighter limits flagged unchanged code. The allowances are engineering choices based on this observed variation. Setup and GC get more latitude because each launch measures them only once per workload.
+
+Keep ordinary scalar reads allocation-free. The sampling allowance accounts for the harness and profiler. Review hot paths and investigate allocation stacks if sampling detects a repeatable increase. Verify GPU invalidation and uploads in a rendered test when introducing runtime setters.
+
+Run `node --test tests/performance/budgets.test.mjs` to exercise the comparison logic without launching Chrome.

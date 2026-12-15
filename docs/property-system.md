@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestone 1 in progress.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestone 1 complete. Milestone 2 is next.** The ten milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -92,7 +92,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 
 | Done | Milestone | Completion check |
 | --- | --- | --- |
-| [ ] | 1. Establish correctness and performance baselines | Record the workloads below. Reproduce and fix inherited Light persistence. Cover descriptor aliasing and establish consistent zero-scale handling. |
+| [x] | 1. Establish correctness and performance baselines | Record the workloads below. Reproduce and fix inherited Light persistence. Cover descriptor aliasing and establish consistent zero-scale handling. |
 | [ ] | 2. Separate authored and runtime state | Demonstrate the two-placement example with a small runtime fixture. Verify isolation, restoration and zero persistence or history changes. |
 | [ ] | 3. Define typed fields | Round-trip existing descriptors, including absent and nullable values. Register a sample user-defined field without adding component-specific editor logic. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
@@ -109,4 +109,4 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 
 **CPU and memory baselines recorded.** Run `npm run bench:properties` to measure direct and wrapped reads, nested prefab creation, static transforms, playback, script-like writes and seeded simulation with 10,000 particles. See [property benchmarks](property-benchmarks.md) for the workloads, measured variability, retained heap, allocation sampling and garbage collection.
 
-**Acceptance criteria remain open.** Set numerical regression budgets from repeated measurements before migration. Require zero authoring side effects during play, zero inheritance walks in frame loops and zero allocations for ordinary scalar reads. Sampling alone cannot prove zero allocations. Verify GPU uploads separately in a rendered workload when testing runtime invalidation.
+**Acceptance criteria established.** Run `npm run check:properties` for the [regression checks and numerical budgets](property-benchmarks.md#regression-checks). Require stable workload outputs, zero authoring side effects during play, zero inheritance walks in frame loops and zero allocations for ordinary scalar reads. Sampling alone cannot prove zero allocations. Verify GPU uploads separately in a rendered workload when testing runtime invalidation.

@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { URL } from 'node:url';
+import { compare, summarize } from './budgets.mjs';
+
+// Keep test timings independent of the reference machine and future baseline updates.
+function reference() {
+  const report = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8'));
+  for (const row of Object.values(report.results)) {
+    Object.assign(row, { medianMs: 1, p95Ms: 2, setupMs: 10, retainedBytes: 1000000,
+      allocatedBytesPerStep: 0, collections: 5, gcMs: 1 });
+  }
+  return report;
+}
+
+function launch() {
+  const report = reference();
+  for (const row of Object.values(report.results)) {
+    row.runs = row.checksums.map(checksum => ({ checksum, times: Array(30).fill(row.medianMs) }));
+  }
+  return report;
+}
+
+test('a single noisy browser launch cannot fail a metric, two regressions do', () => {
+  const slow = launch();
+  slow.results.particles.medianMs = 5;
+  slow.results.particles.p95Ms = 6;
+  assert.deepEqual(compare(reference(), summarize([slow, launch(), launch()])), []);
+  const failures = compare(reference(), summarize([slow, launch(), slow]));
+  assert.deepEqual(failures.map(row => row.metric), ['medianMs', 'p95Ms']);
+});
+
+test('limits include the boundary, apply absolute floors and accept improvements', () => {
+  const candidate = reference();
+  candidate.results.plain.medianMs = 1.4;
+  candidate.results.plain.p95Ms = 2.5;
+  candidate.results.property.medianMs = 0.5;
+  candidate.results.property.allocatedBytesPerStep = 4096;
+  assert.deepEqual(compare(reference(), candidate), []);
+  candidate.results.plain.medianMs = 1.5;
+  candidate.results.property.allocatedBytesPerStep++;
+  assert.deepEqual(compare(reference(), candidate).map(row => row.metric), ['medianMs', 'allocatedBytesPerStep']);
+});
+
+test('report every exceeded limit including setup, retained memory and GC', () => {
+  const candidate = reference();
+  Object.assign(candidate.results.staticScene, { setupMs: 150, retainedBytes: 30000000, collections: 200, gcMs: 20 });
+  assert.deepEqual(compare(reference(), candidate).map(row => row.metric),
+    ['setupMs', 'retainedBytes', 'collections', 'gcMs']);
+});
+
+test('incompatible environments and changed outputs invalidate comparisons', () => {
+  const candidate = reference();
+  candidate.product = 'Other browser';
+  assert.throws(() => compare(reference(), candidate), /Incompatible product/);
+  const changed = launch();
+  changed.results.animation.runs[0].checksum++;
+  assert.throws(() => summarize([launch(), changed, launch()]), /Changed animation output/);
+  assert.throws(() => compare(reference(), summarize([changed, changed, changed])), /Changed animation output/);
+});
+
+test('missing workloads, invalid metrics and incomplete timing batches cannot pass', () => {
+  const partial = launch();
+  partial.results.script.runs[0].times.pop();
+  assert.throws(() => summarize([launch(), launch(), partial]), /Incomplete script samples/);
+  const candidate = reference();
+  candidate.results.staticScene.gcMs = NaN;
+  assert.throws(() => compare(reference(), candidate), /Invalid staticScene.gcMs/);
+  delete candidate.results.script;
+  assert.throws(() => compare(reference(), candidate), /workload count/);
+});
+
+test('relative timing and memory allowances apply beyond the noise floors', () => {
+  const base = reference();
+  const candidate = reference();
+  Object.assign(base.results.property, { medianMs: 10, p95Ms: 15, allocatedBytesPerStep: 100000 });
+  Object.assign(candidate.results.property, { medianMs: 12, p95Ms: 18.75, allocatedBytesPerStep: 115000 });
+  assert.deepEqual(compare(base, candidate), []);
+  Object.assign(candidate.results.property, { medianMs: 12.1, p95Ms: 19, allocatedBytesPerStep: 115001 });
+  assert.deepEqual(compare(base, candidate).map(row => row.metric), ['medianMs', 'p95Ms', 'allocatedBytesPerStep']);
+});
