@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–3.4 complete.** Particle value correctness (3.5) is next among the [milestone 3 findings](#milestone-3-findings). The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–3.5 complete.** Descriptor cleanup (3.6) is next among the [milestone 3 findings](#milestone-3-findings). The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -98,14 +98,15 @@ Time is relative to each emitter period. A burst with time 2 and one cycle fires
 
 Probability applies to the whole burst on each cycle. Zero always skips and one always fires without consuming a random draw. Intermediate probabilities use the emitter's seeded random stream during replay. Particle capacity still applies. To prevent stalls, the scheduler stops when successive times become indistinguishable and checks at most 100,000 cycle candidates per row per update. It skips excess events for that update.
 
+## Milestone 3.5 — Particle value correctness
+
+[ParticleSystem.emitOne](../src/Renderer/ParticleSystem/ParticleSystem.ts) samples Lifetime at the normalized birth time within the emitter period. For example, a particle born one second into a two-second period samples the midpoint of the curve. Start delay shifts the period, and looping starts the curve over.
+
+Choose **Random between two curves** in the Inspector and open **A** or **B** to edit each curve. Both use the same output range. The [sampler](../src/Renderer/Properties/PSValue.ts) evaluates both curves at the same time, interpolates between the results using one random draw and maps that result into the range. Shared axes reuse one sample. With **3D** enabled, X, Y and Z each have a curve pair, range and independent draw. The existing `RandomCurve` descriptor stores both curves, so no migration is required.
+
 ## Milestone 3 findings
 
 The following work remains open. The [particle simulation backlog](to-dos.md#particle-simulation) tracks Box emission and collision sizing separately.
-
-### 3.5 — Particle value correctness
-
-- [ParticleSystem.emitOne](../src/Renderer/ParticleSystem/ParticleSystem.ts) divides normalized emitter time by 1,000 a second time for Lifetime. Verify a particle born halfway through a period samples the lifetime curve at 0.5, including after looping.
-- The [value selector](../src/Inspector/ParticleSystem/PSValueTypeSelector.tsx) offers “Random between two curves” but [PSValue](../src/Renderer/Properties/PSValue.ts) and [PSValue3D](../src/Renderer/Properties/PSValue3D.ts) fall back to 1. Verify both curves can be edited, saved and sampled with seeded randomness for scalar, shared-axis and separate-axis values.
 
 ### 3.6 — Descriptor cleanup
 
@@ -201,7 +202,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 3.2. Normalize particle descriptors | Migrate start speed, billboard modes and world alignment. Verify sparse overrides, persistence and history. |
 | [x] | 3.3. Correct particle module flags | Verify Emissions enablement and consistent handling of explicit false overrides. |
 | [x] | 3.4. Correct burst scheduling and validation | Prevent non-advancing loops and verify delayed cycles, probability and deterministic replay. |
-| [ ] | 3.5. Correct particle value sampling | Verify normalized Lifetime sampling and random interpolation between two curves for scalar and vector fields. |
+| [x] | 3.5. Correct particle value sampling | Verify normalized Lifetime sampling and random interpolation between two curves for scalar and vector fields. |
 | [ ] | 3.6. Normalize legacy particle descriptors | Migrate scalar values and negative rates, verify sparse overrides and correct naming inconsistencies. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |

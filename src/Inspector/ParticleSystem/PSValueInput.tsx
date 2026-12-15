@@ -35,7 +35,9 @@ const PSValueInput: React.FC<PropsType> = observer(({
   const locked = readOnly || (tracked && scene.sceneHistoryPending);
   const finishEdit = tracked ? () => scene.finishPropertyEdits() : onEditEnd;
 
-  const saveDescriptor = (changes: Partial<PSValueDescriptor>, grouping: 'typing' | 'discrete', previewApplied = false) => {
+  const saveDescriptor = (
+    changes: Partial<PSValueDescriptor>, grouping: 'typing' | 'discrete', previewApplied = false,
+  ) => {
     if (historyPath === undefined) {
       return;
     }
@@ -96,9 +98,11 @@ const PSValueInput: React.FC<PropsType> = observer(({
                 )
 
               case PSValueType.Curve:
+              case PSValueType.RandomeCurve:
                 return (
                   <CurveEditor
                     value={value.curve[0]}
+                    secondCurve={value.valueType === PSValueType.RandomeCurve ? value.curve[1] : undefined}
                     isOverride={isOverride}
                     range={value.curveRange}
                     onRangeChange={handleRangeChange}

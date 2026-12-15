@@ -141,20 +141,29 @@ class PSValue extends PropertyBase {
   }
 
   getValue(t: number, random = Math.random) {
-    switch (this.valueType) {
-      case PSValueType.Constant:
-        return this.value[0];
+    return sampleParticleValue(this, this.valueType, t, random);
+  }
+}
 
-      case PSValueType.Random:
-        return lerp(this.value[0], this.value[1], random());
+// A scalar and each vector axis store the same distribution.
+export function sampleParticleValue(
+  field: Pick<PSValue, 'value' | 'curve' | 'curveRange'>, type: PSValueType, t: number, random: () => number,
+): number {
+  switch (type) {
+    case PSValueType.Constant:
+      return field.value[0];
 
-      case PSValueType.Curve: {
-        const v = this.curve[0].getValue(t) ?? 1;
-        return lerp(this.curveRange[0], this.curveRange[1], v);
-      }
+    case PSValueType.Random:
+      return lerp(field.value[0], field.value[1], random());
+
+    case PSValueType.Curve:
+    case PSValueType.RandomeCurve: {
+      const a = field.curve[0].getValue(t) ?? 1;
+      const sample = type === PSValueType.Curve ? a : lerp(a, field.curve[1].getValue(t) ?? 1, random());
+      return lerp(field.curveRange[0], field.curveRange[1], sample);
     }
-
-    return 1;
+    default:
+      return 1;
   }
 }
 

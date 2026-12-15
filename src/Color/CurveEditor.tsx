@@ -6,6 +6,8 @@ import type PSCurve from '../Renderer/Properties/PSCurve';
 
 type PropsType = {
   value: PSCurve,
+  secondCurve?: PSCurve,
+  axis?: string,
   isOverride: boolean,
   disabled?: boolean,
   range?: [number, number],
@@ -16,6 +18,8 @@ type PropsType = {
 
 const CurveEditor: React.FC<PropsType> = observer(({
   value,
+  secondCurve,
+  axis,
   isOverride,
   disabled,
   range,
@@ -23,58 +27,47 @@ const CurveEditor: React.FC<PropsType> = observer(({
   onRangeEditEnd,
   onCurveCommit,
 }) => {
-  const [anchor, setAnchor] = React.useState<HTMLDivElement | null>(null);
-  const ref = React.useRef<HTMLDivElement>(null);
-  // const [colorGradient, setColorGradient] = React.useState<string>('')
+  const [active, setActive] = React.useState<{ anchor: HTMLButtonElement, index: 0 | 1 }>();
+  const selected = active?.index === 1 ? secondCurve : value;
 
-  // React.useEffect(() => {
-  //   const gradients = getGradientCss(value.colorKeys, value.alphaKeys)
-  //   setColorGradient(gradients)
-  // }, [value.alphaKeys, value.colorKeys])
-
-  const handleOpenClick: React.MouseEventHandler = (event) => {
-    event.stopPropagation();
-    event.preventDefault();
-
-    const element = ref.current;
-
-    if (element && !disabled) {
-      setAnchor(element);
-    }
-  }
-
-  const handleClose = () => {
-    setAnchor(null);
-  }
+  const trigger = (index: 0 | 1) => {
+    const name = index === 0 ? 'A' : 'B';
+    const label = [axis, 'Curve', secondCurve && name].filter(Boolean).join(' ');
+    return (
+      <button
+        type="button"
+        title={secondCurve ? label + ' (shared range)' : label}
+        aria-label={label}
+        disabled={disabled}
+        onClick={(event) => {
+          event.stopPropagation();
+          setActive({ anchor: event.currentTarget, index });
+        }}
+      >
+        {secondCurve ? name : 'Curve'}
+      </button>
+    );
+  };
 
   return (
-    <>
-      <div
-        ref={ref}
-        className={styles.sample}
-        onClick={handleOpenClick}
-      >
-        <div />
-      </div>
-      {
-        anchor
-          ? (
-            <CurveEditorPopup
-              value={value}
-              isOverride={isOverride}
-              range={range}
-              onRangeChange={onRangeChange}
-              onRangeEditEnd={onRangeEditEnd}
-              onCurveCommit={onCurveCommit}
-              disabled={disabled}
-              onClose={handleClose}
-              anchor={anchor}
-            />
-          )
-          : null
-      }
-    </>
-  )
-})
+    <div className={styles.sample}>
+      {trigger(0)}
+      {secondCurve && trigger(1)}
+      {active && selected && (
+        <CurveEditorPopup
+          value={selected}
+          isOverride={isOverride}
+          range={range}
+          onRangeChange={onRangeChange}
+          onRangeEditEnd={onRangeEditEnd}
+          onCurveCommit={onCurveCommit}
+          disabled={disabled}
+          onClose={() => setActive(undefined)}
+          anchor={active.anchor}
+        />
+      )}
+    </div>
+  );
+});
 
 export default CurveEditor;

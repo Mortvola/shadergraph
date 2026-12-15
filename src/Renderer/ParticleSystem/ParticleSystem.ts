@@ -362,7 +362,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     const durationT = (elapsedSinceParticleStart % emitterDuration) / emitterDuration;
 
     const particleLifetime = this.preview?.lifetime?.[0]
-      ?? this.props.lifetime.getValue(durationT / 1000.0, this.random);
+      ?? this.props.lifetime.getValue(durationT, this.random);
 
     // Make sure that the particle will still exist at the end of this time slice...
     if (particleLifetime > 0 && particleStartTime + particleLifetime * 1000 >= time) {

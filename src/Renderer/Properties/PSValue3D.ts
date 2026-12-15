@@ -1,5 +1,5 @@
 import { observable, runInAction } from 'mobx';
-import { lerp } from '../Math';
+import { sampleParticleValue } from './PSValue';
 import { PSValueType, type PSValueDescriptor, type PSValue3DDescriptor } from '../ParticleSystem/Types';
 import PropertyBase from './PropertyBase';
 import PSCurve from './PSCurve';
@@ -151,32 +151,15 @@ class PSValue3D extends PropertyBase {
   getValue(t: number, random = Math.random): [number, number, number] {
     if (this.separateAxes) {
       return [
-        this.getAxisValue(this.values[0], this.style, t, random),
-        this.getAxisValue(this.values[1], this.style, t, random),
-        this.getAxisValue(this.values[2], this.style, t, random),
+        sampleParticleValue(this.values[0], this.style, t, random),
+        sampleParticleValue(this.values[1], this.style, t, random),
+        sampleParticleValue(this.values[2], this.style, t, random),
       ]
     }
 
-    const v = this.getAxisValue(this.values[0], this.style, t, random)
+    const v = sampleParticleValue(this.values[0], this.style, t, random)
 
     return [v, v, v]
-  }
-
-  getAxisValue(value: PSValue2, style: PSValueType, t: number, random = Math.random) {
-    switch (style) {
-      case PSValueType.Constant:
-        return value.value[0];
-
-      case PSValueType.Random:
-        return lerp(value.value[0], value.value[1], random());
-
-      case PSValueType.Curve: {
-        const v = value.curve[0].getValue(t) ?? 1;
-        return lerp(value.curveRange[0], value.curveRange[1], v);
-      }
-    }
-
-    return 1;
   }
 }
 

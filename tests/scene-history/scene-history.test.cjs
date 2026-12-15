@@ -131,12 +131,14 @@ const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
 const moduleProps = load('src/Renderer/Properties/PSModule.ts', { './Property': properties });
 const { PSBursts } = load('src/Renderer/Properties/PSBursts.ts', { './Property': properties });
 const psValue = load('src/Renderer/Properties/PSValue.ts', {
+  '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
   '../ParticleSystem/Types': particleTypes,
   './PropertyBase': propertyBase,
   './PSCurve': load('src/Renderer/Properties/PSCurve.ts'),
 });
 const psCurve = load('src/Renderer/Properties/PSCurve.ts');
 const { default: PSValue3D } = load('src/Renderer/Properties/PSValue3D.ts', {
+  './PSValue': psValue,
   '../ParticleSystem/Types': particleTypes,
   './PropertyBase': propertyBase,
   './PSCurve': psCurve,
@@ -1628,6 +1630,19 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     await step('redo');
     assert.equal(startSpeed.curve[0].points[0].y, 0.25);
     assert.equal((await saved()).startSpeed.curve[0].points[0].y, 0.25);
+
+    edit('startSpeed', { type: 'RandomCurve', curveRange: [2, 10] });
+    await scene.pendingSaves;
+    const second = startSpeed.curve[1];
+    second.updatePoint(0, { ...second.points[0], y: 0.75 }, false, false);
+    edit('startSpeed', {}, 'discrete', true);
+    await scene.pendingSaves;
+    await step('undo');
+    assert.equal(startSpeed.getValue(0, () => 1), 10);
+    await step('redo');
+    const reopened = new psValue.default((await saved()).startSpeed);
+    assert.equal(reopened.getValue(0, () => 0), 4);
+    assert.equal(reopened.getValue(0, () => 1), 8);
   } finally {
     await db.end();
   }
@@ -1718,6 +1733,18 @@ test('particle size and rotation history restores axis mode, individual axes, an
     assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
     await step('redo');
     assert.equal(startRotation.values[2].curve[0].points[0].y, 0.3);
+
+    edit('startRotation', { type: 'RandomCurve' });
+    await scene.pendingSaves;
+    const second = startRotation.values[2].curve[1];
+    second.updatePoint(0, { ...second.points[0], y: 0.7 }, false, false);
+    edit('startRotation', {}, 'discrete', true);
+    await scene.pendingSaves;
+    await step('undo');
+    assert.equal(startRotation.values[2].curve[1].points[0].y, 1);
+    await step('redo');
+    const reopened = new PSValue3D((await saved()).startRotation);
+    assert.deepEqual([...reopened.getValue(0, () => 0.5)], [1, 1, 0.5]);
   } finally {
     await db.end();
   }
@@ -3077,6 +3104,63 @@ function burstEmitter(rows, settings = {}) {
     births: () => [...emitter.particles.values()].map(p => p.startTime).sort((a, b) => a - b),
   };
 }
+
+function particleCurve(start, end) {
+  return { points: [{ x: 0, y: start }, { x: 1, y: end }] };
+}
+
+test('Lifetime samples normalized birth time after start delay and on each loop', async () => {
+  const { emitter, tick } = burstEmitter([{ time: 1 }], {
+    duration: 2, startDelay: 0.25, loop: true,
+    lifetime: { type: 'Curve', curve: [particleCurve(0, 1)], curveRange: [2, 10] },
+  });
+  await tick(0);
+  await tick(3500);
+  assert.deepEqual([...emitter.particles.values()].map(p => [p.startTime, p.lifetime]), [[1250, 6], [3250, 6]]);
+});
+
+test('random curve interpolation samples both curves and respects shared and separate axes', () => {
+  const { seededRandom } = load('src/Animation/Simulation.ts');
+  const axis = { curve: [particleCurve(0, 0.5), particleCurve(1, 0.5)], curveRange: [2, 10] };
+  const scalar = new psValue.default({ type: 'RandomCurve', ...axis });
+  const random = seededRandom(7);
+  const expected = seededRandom(7);
+  assert.equal(scalar.getValue(0.5, random), 4 + 4 * expected());
+  assert.equal(scalar.getValue(1, random), 6);
+  expected();
+  const vector = new PSValue3D({
+    type: 'RandomCurve', separateAxes: false,
+    values: [axis, { ...axis, curveRange: [0, 8] }, { ...axis, curveRange: [10, 2] }],
+  });
+  const shared = 4 + 4 * expected();
+  assert.deepEqual([...vector.getValue(0.5, random)], [shared, shared, shared]);
+  vector.separateAxes = { value: true };
+  assert.deepEqual([...vector.getValue(0.5, random)], [4 + 4 * expected(), 2 + 4 * expected(), 8 - 4 * expected()]);
+  assert.equal(random(), expected());
+});
+
+test('random Lifetime and start size reproduce seeded values after seeking backward', async () => {
+  const { Simulation, seededRandom } = load('src/Animation/Simulation.ts');
+  const axis = { curve: [particleCurve(0, 0), particleCurve(1, 1)], curveRange: [2, 10] };
+  const { emitter, tick } = burstEmitter([{ cycles: 3, interval: 0.5 }], {
+    lifetime: { type: 'RandomCurve', ...axis },
+    startSize: { type: 'RandomCurve', separateAxes: true, values: [axis, axis, axis] },
+  });
+  const simulation = new Simulation();
+  async function snapshot(time) {
+    await simulation.advance(time, () => emitter.resetSimulation(seededRandom(12)), t => tick(t * 1000));
+    return [...emitter.particles.values()].map(p => [p.lifetime, ...p.startSize]);
+  }
+  const random = seededRandom(12);
+  const forward = await snapshot(1);
+  assert.equal(forward.length, 3);
+  // Cubic evaluation of a flat curve can differ from its ideal value by a few ulps.
+  for (const row of forward) {
+    for (const value of row) assert.ok(Math.abs(value - (2 + 8 * random())) < 1e-12);
+  }
+  await snapshot(0.25);
+  assert.deepEqual(await snapshot(1), forward);
+});
 
 test('burst cycles start at the delayed time and include each scheduled tick exactly once', async () => {
   const { tick, births } = burstEmitter([{ time: 2 }, { time: 1.5, cycles: 3, interval: 1 }]);

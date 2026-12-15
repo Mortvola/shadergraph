@@ -32,6 +32,8 @@ The emission simulation test disables a looping emitter and checks continuous bi
 
 The particle value test covers Lifetime type changes, separately grouped random bounds, and a Start Speed curve drag. It checks that intermediate curve previews stay local until the drag is committed and that replay preserves the other value field.
 
+The scalar and axis tests edit the second curve in **Random between two curves**, undo and redo the drag, then reconstruct the value from the saved descriptor. Simulation tests check Lifetime at the midpoint of successive emitter periods after a start delay, shared and separate axis sampling, reversed ranges and exact seeded replay after a backward seek.
+
 The particle axis test verifies Separate Axes toggles, independently grouped X and Z edits, and a committed Start Rotation curve drag. Replay preserves Start Speed and Lifetime.
 
 The Start Color test replays gradient key movement, color changes, deletion, and opacity edits. It verifies that a paused drag stays one step and that Start Size, Start Rotation, and Material retain their saved values.
