@@ -10,7 +10,7 @@ import {
   type SceneObjectModifications,
   type SceneObjectComponents,
 } from './Types';
-import AnimationPlayer, { type PlayerDescriptor } from '../../Animation/AnimationPlayer';
+import AnimationPlayer, { type PlayerDescriptor, type PlayerOverrides } from '../../Animation/AnimationPlayer';
 import TransformProps from '../../Renderer/Properties/TransformProps';
 import type SceneNode from './SceneNode';
 import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
@@ -183,7 +183,8 @@ class SceneObject implements SceneObjectInterface {
           }
 
           case ComponentType.AnimationPlayer:
-            (component as AnimationPlayer).replace(componentDescriptor as PlayerDescriptor);
+            if (reset) (component as AnimationPlayer).replace(componentDescriptor as PlayerDescriptor);
+            else (component as AnimationPlayer).applyModifications(componentDescriptor as PlayerOverrides, override);
             break;
 
           case ComponentType.Cube: {

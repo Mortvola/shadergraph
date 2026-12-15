@@ -8,7 +8,7 @@ import { type ComponentType } from '../Renderer/Types';
 
 type PropsType = {
   label: string,
-  property: PropertyBaseInterface,
+  property: Pick<PropertyBaseInterface, 'override'>,
   children?: React.ReactNode,
   onDragOver?: (event: React.DragEvent<HTMLLabelElement>) => void,
   onDrop?: (event: React.DragEvent<HTMLLabelElement>) => void,
@@ -24,7 +24,6 @@ const Property: React.FC<PropsType> = observer(({
   children,
   onDragOver,
   onDrop,
-  className,
   sceneNode,
   componentType,
   propertyPath,

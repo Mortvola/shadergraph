@@ -26,7 +26,7 @@ import { fieldId } from '../Animation/Material';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
-import PlayerSettings from './PlayerSettings';
+import PlayerSettings, { PlayerProperty } from './PlayerSettings';
 import type Playback from '../Animation/Playback';
 import { sheetRows } from './DopeSheet';
 import ClipTiming from './ClipTiming';
@@ -222,7 +222,8 @@ const AnimationDock = observer(function AnimationDock({
   }
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
-  const canAssign = !!node?.sceneObject.isTopLevel && !node.modifierNode && !node.scene.sceneHistoryPending;
+  const instance = !!node && (!node.sceneObject.isTopLevel || !!node.modifierNode);
+  const canAssign = !!node && !node.scene.sceneHistoryPending && (!instance || !!node.getTopLevelModifierNode());
   const createRequest = useRef(0);
   const { duration, frameRate: fps, loop } = clip;
   const end = duration * fps;
@@ -867,6 +868,10 @@ const AnimationDock = observer(function AnimationDock({
       for (let n = 2; clips.some(entry => entry.alias === alias); n++) alias = name + ' ' + n;
       clips.unshift(existing ?? { alias, clipId: id });
     }
+    if (instance) {
+      void player.setOverride(node, 'clips', clips);
+      return;
+    }
     const field = {
       get: () => player.settings.clips,
       replace: (value: typeof clips) => player.replace({ ...player.settings, clips: value }),
@@ -980,7 +985,9 @@ const AnimationDock = observer(function AnimationDock({
   </option>);
   const inspector = selected !== node && bound ? 'Previewing parent animation. Stop to edit this player.' : player ? (
     <div className={s.player}>
-      <select aria-label="Player clip" value={doc.id} onChange={selectClip}>{clipOptions}</select>
+      <PlayerProperty node={node!} player={player} path="clips">
+        <select aria-label="Player clip" value={doc.id} onChange={selectClip}>{clipOptions}</select>
+      </PlayerProperty>
       <button type="button" onClick={() => { show(); play(); }}>{playing ? 'Pause' : 'Play'}</button>
       <button type="button" onClick={stop} disabled={!bound}>Stop</button>
       <button type="button" onClick={() => { show(); preview(); }}>Edit clip</button>
@@ -988,12 +995,11 @@ const AnimationDock = observer(function AnimationDock({
         onClick={() => assign()}>Unassign</button>}
       {canAssign && !doc.temporary && doc.id !== assigned &&
         <button type="button" onClick={() => assign(doc.id)}>Assign clip</button>}
-      <PlayerSettings key={node!.id} node={node!} player={player} editable={canAssign} playback={playback}
-        clipId={doc.id} assets={clips.filter(item => !item.temporary)} />
+      <PlayerSettings key={node!.id} node={node!} player={player} instance={instance} editable={canAssign}
+        playback={playback} clipId={doc.id} assets={clips.filter(item => !item.temporary)} />
       <small>
         {assigned ? 'Assigned · ' + assignments.map(a => library.find(a.clipId)?.name ?? 'Missing clip').join(', ')
           : 'No saved clip assigned'}
-        {!canAssign && ' · Edit assignments in the prefab definition'}
         {doc.temporary && ' · Sample edits are temporary'}
       </small>
     </div>

@@ -21,8 +21,17 @@ The first milestone covers local translation on the player's own node, explicit 
 
 - In **Project**, choose **+ → Create animation clip** in the destination folder. Double-click a clip to open it. Use Enter to rename it or the context menu to duplicate or delete it. Remove all player and sequence references before deleting a clip.
 - **Bounce** and **Slide** are temporary examples. Use **Save as copy** in the Animation toolbar to turn the current motion into a project asset. On an editable player this replaces the current reference with the new copy. Other players keep the original.
-- Selecting a saved clip on an editable player assigns it and puts it first in the player's list. A check mark identifies assigned clips. **Unassign** removes the first reference. Edit a prefab's assignments in its definition. Each expanded instance can preview the shared clip independently.
+- Selecting a saved clip on an editable player assigns it and puts it first in the player's list. A check mark identifies assigned clips. **Unassign** removes the first reference. Each expanded instance can preview the shared clip independently.
 - Key edits autosave to the shared clip. Animation undo and redo operate on the current clip, with up to 100 edits per clip in this session. Scene undo and redo cover player assignments. **Retry** checks the saved revision. If someone else changed the clip, use **Reload** to discard local edits or **Save as copy** to preserve them separately.
+
+### Prefab player overrides
+
+- Select a prefab instance or a player inside a nested prefab. In **Animation Player**, select a saved clip to assign it, then choose **Autoplay** to play it when the scene starts. **Speed** changes that player's rate. Selecting a temporary sample only previews it.
+- Clip assignments, autoplay and speed inherit independently. Changing the clip list overrides the full list for that placement. Choosing **Off** overrides inherited autoplay. An alias missing from the effective list falls back to Off. State machines remain shared and take priority when enabled.
+- Overridden **Clips**, **Autoplay** and **Speed** labels turn blue and underlined. Click a blue label and choose **Revert Override** to inherit that setting again, **Apply to** to update the underlying prefab, or **Apply as override in** to update an intermediate prefab. Use scene undo and redo for these changes.
+- If the destination does not have the autoplay alias, apply **Clips** there first. Applying or reverting a clip list also clears an autoplay choice that the new list no longer supports.
+- Override settings belong to the placement. Editing keys still changes the shared clip. To give one instance its own motion, use **Save as copy** and edit the copy.
+- To verify, place the same prefab twice. Set one instance to autoplay Walk at 2× and the other to Idle at 1×. Play the scene, reopen it and check both settings. Revert speed on the first and verify its autoplay choice remains.
 
 ## Authoring workflow
 

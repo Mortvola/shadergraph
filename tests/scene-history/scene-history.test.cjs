@@ -49,11 +49,11 @@ async function expectSuccess(pending) {
 
 const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'put'].map((method) =>
   [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
-const AnimationPlayer = load('src/Animation/AnimationPlayer.ts').default;
 const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
     AnimationPlayer: 'AnimationPlayer' },
 };
+const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', { '../Renderer/Types': rendererTypes }).default;
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
   '../Types': rendererTypes,
@@ -209,8 +209,11 @@ class HeadlessSceneObject {
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       removeComponent(type) { delete this.components[type]; },
       updateComponent(type, descriptor, override, reset) {
-        if (reset && type === 'AnimationPlayer') {
-          this.components.AnimationPlayer = new AnimationPlayer(descriptor);
+        if (type === 'AnimationPlayer') {
+          const player = this.components.AnimationPlayer;
+          if (reset && !player) this.components.AnimationPlayer = new AnimationPlayer(descriptor);
+          else if (reset) player.replace(descriptor);
+          else player?.applyModifications(descriptor, override);
           return;
         }
         if (reset && type === 'Light' && !this.components.Light) {
@@ -2677,6 +2680,144 @@ test('project clips enforce revision, project ownership, player references and d
     await expectSuccess(request('DELETE', folder));
     assert.deepEqual(await list(a), []);
     assert.equal((await request('GET', path)).status, 404);
+  } finally {
+    await db.end();
+  }
+});
+
+test('nested player overrides inherit independently, undo, reload and protect assigned clips', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const project = await expectSuccess(request('POST', '/api/projects'));
+    const foreign = await expectSuccess(request('POST', '/api/projects'));
+    async function asset(owner) {
+      const { clip } = await expectSuccess(request('POST', '/api/animation-clips', {
+        name: 'Walk', parentId: owner.rootFolder, projectId: owner.id,
+        descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
+      }));
+      return clip.id;
+    }
+    const clipId = await asset(project);
+    const other = await asset(foreign);
+    const leaf = await createScene(db, 'Actor');
+    const outer = await createScene(db, 'Group');
+    const main = await createScene(db, 'World');
+    for (const scene of [leaf, outer, main]) {
+      await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
+        [scene.name, scene === main ? 'scene' : 'tree-node', scene.id, project.rootFolder]);
+    }
+    const base = { clips: [], speed: 1, autoplay: null };
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'AnimationPlayer',$2)",
+      [leaf.objectId, JSON.stringify(base)]);
+    const group = await Scene.fromDescriptor(outer);
+    await group.instantiatePrefab(leaf.id, group.root);
+    const inner = group.root.children[0];
+    const player = node => node.sceneObject.components.AnimationPlayer;
+    async function menu(node, property, label) {
+      const actions = node.scene.getApplyTargets(node, 'AnimationPlayer', property);
+      const option = actions.find(item => item.label === label);
+      assert.ok(option, actions.map(item => item.label).join(', '));
+      option.action();
+      await node.scene.pendingSaves;
+      await delay(0);
+      assert.deepEqual([...node.scene.saveErrors.values()], []);
+    }
+    const clips = [{ alias: 'Walk', clipId }];
+    await player(inner).setOverride(inner, 'clips', clips);
+    await player(inner).setOverride(inner, 'speed', 2);
+    assert.deepEqual([...group.saveErrors.values()], []);
+    const scene = await Scene.fromDescriptor(main);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    const [first, second] = scene.root.children.map(node => node.children[0]);
+    const read = async () => {
+      const reopened = await Scene.fromDescriptor(main);
+      const root = reopened.root.children.find(node => node.actualNodeId === scene.root.children[0].actualNodeId);
+      return player(root.children[0]);
+    };
+    assert.equal(player(first).hasOverrides, false);
+    assert.equal(player(first).settings.speed, 2);
+    assert.deepEqual(player(first).settings.clips, clips);
+    const modifier = first.getTopLevelModifierNode().modifierNode;
+    for (const value of [{ speed: 0 }, { clips: [{ alias: 'Bad', clipId: other }] }, { autoplay: 'Missing' }]) {
+      const response = await request('PUT', '/api/node-modifications', {
+        sceneId: main.id, modifierNodeId: modifier.id, pathId: first.getPathId(modifier),
+        change: { key: 'AnimationPlayer', previous: null, value, target: { nodeId: first.id, sceneId: first.sceneId } },
+      });
+      assert.equal(response.status, 422);
+    }
+    await player(first).setOverride(first, 'autoplay', 'Walk');
+    await player(first).setOverride(first, 'speed', 3);
+    assert.deepEqual([...scene.saveErrors.values()], []);
+    assert.deepEqual(mobx.toJS((await read()).overrides), { speed: 3, autoplay: 'Walk' });
+    assert.equal(player(second).settings.speed, 2);
+    assert.equal(player(second).settings.autoplay, null);
+    await scene.stepSceneHistory('undo');
+    assert.equal(player(first).settings.speed, 2);
+    assert.equal(player(first).settings.autoplay, 'Walk');
+    await scene.stepSceneHistory('redo');
+    assert.equal(player(first).settings.speed, 3);
+    await menu(first, 'speed', 'Apply as override in Group');
+    assert.equal(player(second).settings.speed, 3);
+    assert.equal(player(first).overrides.speed, undefined);
+    assert.equal((await read()).settings.speed, 3);
+    await scene.stepSceneHistory('undo');
+    assert.equal(player(first).overrides.speed, 3);
+    assert.equal(player(second).settings.speed, 2);
+    await menu(first, 'speed', 'Revert Override');
+    assert.equal((await read()).settings.speed, 2);
+    await player(first).setOverride(first, 'clips', []);
+    assert.equal((await read()).settings.autoplay, null);
+    assert.deepEqual((await read()).settings.clips, []);
+    await scene.stepSceneHistory('undo');
+    assert.equal((await read()).settings.autoplay, 'Walk');
+    await menu(first, 'autoplay', 'Revert Override');
+    assert.equal((await read()).hasOverrides, false);
+    const local = [{ alias: 'Run', clipId }];
+    await player(first).setOverride(first, 'clips', local);
+    await player(first).setOverride(first, 'autoplay', 'Run');
+    await menu(first, 'clips', 'Revert Override');
+    assert.equal((await read()).hasOverrides, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(player(first).settings.autoplay, 'Run');
+    await menu(first, 'clips', 'Apply as override in Group');
+    assert.deepEqual(player(second).settings.clips, local);
+    await menu(first, 'autoplay', 'Apply as override in Group');
+    assert.equal(player(second).settings.autoplay, 'Run');
+    await scene.stepSceneHistory('undo');
+    await scene.stepSceneHistory('undo');
+    await menu(first, 'clips', 'Revert Override');
+    await player(inner).setOverride(inner, 'autoplay', 'Walk');
+    const updated = await Scene.fromDescriptor(main);
+    const [one, two] = updated.root.children.map(node => node.children[0]);
+    assert.equal(player(one).settings.autoplay, 'Walk');
+    await player(one).setOverride(one, 'autoplay', null);
+    assert.equal(player(two).settings.autoplay, 'Walk');
+    const refreshed = await Scene.fromDescriptor(main);
+    const muted = refreshed.root.children.find(node => node.actualNodeId === updated.root.children[0].actualNodeId);
+    assert.equal(player(muted.children[0]).settings.autoplay, null);
+    assert.equal(player(muted.children[0]).hasOverrides, true);
+    await player(one).setOverride(one, 'autoplay');
+    assert.equal(player(one).settings.autoplay, 'Walk');
+    assert.equal((await request('DELETE', '/api/animation-clips/' + clipId)).status, 409);
+    await menu(inner, 'clips', 'Apply to Actor');
+    await menu(inner, 'autoplay', 'Apply to Actor');
+    const definition = async () => player((await Scene.fromDescriptor(leaf)).root).settings;
+    assert.deepEqual((await definition()).clips, clips);
+    assert.equal((await definition()).autoplay, 'Walk');
+    await player(inner).setOverride(inner, 'clips', []);
+    await menu(inner, 'clips', 'Apply to Actor');
+    assert.equal((await definition()).autoplay, null);
+    await group.stepSceneHistory('undo');
+    assert.equal((await definition()).autoplay, 'Walk');
+    await group.stepSceneHistory('redo');
+    assert.deepEqual((await read()).settings.clips, []);
+    assert.deepEqual((await Scene.fromDescriptor(leaf)).root.sceneObject.components.AnimationPlayer.settings, base);
+    await expectSuccess(request('DELETE', '/api/animation-clips/' + clipId));
   } finally {
     await db.end();
   }

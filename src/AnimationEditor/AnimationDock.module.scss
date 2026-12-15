@@ -127,6 +127,7 @@
   padding-block: 6px;
   font-size: 13px;
 
+  > div { display: flex; align-items: center; gap: 4px; }
   select { max-width: 130px; }
   small { flex-basis: 100%; }
 }
