@@ -3059,6 +3059,100 @@ test('live emission writes and sampled tracks drive simulation without reading t
   assert.equal(runtime.emissionRate, 2);
 });
 
+function burstEmitter(rows, settings = {}) {
+  const bursts = rows.map(row => ({
+    time: 0, count: { value: [1, 1] }, cycles: 1, interval: 1, probability: 1, ...row,
+  }));
+  const props = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Burst emitter' }, new Map([
+    ['ParticleSystem', {
+      duration: 5, loop: false, emissions: { rate: 0, bursts },
+      lifetime: { value: [30, 30] }, shape: { enabled: false }, renderer: { enabled: false }, ...settings,
+    }],
+  ])).components.ParticleSystem;
+  const emitter = new ParticleSystem(props);
+  emitter.renderNode = { active: true, transform: matrix.mat4.identity() };
+  return {
+    emitter,
+    tick: time => emitter.update(time, 0, {}),
+    births: () => [...emitter.particles.values()].map(p => p.startTime).sort((a, b) => a - b),
+  };
+}
+
+test('burst cycles start at the delayed time and include each scheduled tick exactly once', async () => {
+  const { tick, births } = burstEmitter([{ time: 2 }, { time: 1.5, cycles: 3, interval: 1 }]);
+  await tick(0);
+  await tick(1499);
+  assert.deepEqual(births(), []);
+  await tick(1500);
+  await tick(1500);
+  assert.deepEqual(births(), [1500]);
+  await tick(2000);
+  assert.deepEqual(births(), [1500, 2000]);
+  await tick(8000);
+  assert.deepEqual(births(), [1500, 2000, 2500, 3500]);
+});
+
+test('zero cycles repeat within each period and restart at loop boundaries', async () => {
+  const { tick, births } = burstEmitter([
+    { time: 0, cycles: 0, interval: 0.5 }, { time: 1 }, { time: 0.75, cycles: 3, interval: 0.25 },
+  ], { duration: 1, startDelay: 0.25, loop: true });
+  await tick(0);
+  await tick(249);
+  assert.deepEqual(births(), []);
+  await tick(250);
+  await tick(1250);
+  assert.deepEqual(births(), [250, 750, 1000, 1250]);
+  await tick(3500);
+  assert.deepEqual(births(), [250, 750, 1000, 1250, 1750, 2000, 2250, 2750, 3000, 3250]);
+});
+
+test('invalid burst fields are rejected by the Inspector rules and skipped alongside valid rows', async () => {
+  const invalid = {
+    time: [-1, Infinity, NaN], cycles: [-1, 0.5, Infinity, NaN],
+    interval: [0, -1, Infinity, NaN], probability: [-0.1, 1.1, Infinity, NaN],
+  };
+  const rows = [];
+  for (const [key, values] of Object.entries(invalid)) {
+    for (const value of values) {
+      assert.equal(particleTypes.burstValidators[key](value), false);
+      rows.push({ [key]: value });
+    }
+  }
+  const { tick, births } = burstEmitter([...rows, { time: 0.5, interval: undefined }]);
+  await tick(0);
+  await tick(1500);
+  assert.deepEqual(births(), [500]);
+});
+
+test('extreme burst intervals cannot stall later rows or exceed particle capacity', async () => {
+  const { tick, births } = burstEmitter([
+    { time: 0.1, interval: Number.MIN_VALUE, cycles: 0 },
+    { time: 0.2, interval: 0.1, cycles: 0 },
+  ], { maxPoints: 3 });
+  await tick(0);
+  await tick(1000);
+  assert.deepEqual(births(), [100, 200, 300]);
+});
+
+test('burst probability is sampled once per cycle and replayed after a backward seek', async () => {
+  const { Simulation, seededRandom } = load('src/Animation/Simulation.ts');
+  const { emitter, tick, births } = burstEmitter([
+    { time: 0, probability: 0 }, { time: 0, probability: 1 },
+    { time: 0.1, cycles: 10, interval: 0.1, probability: 0.5, count: { value: [2, 2] } },
+  ]);
+  const simulation = new Simulation();
+  const random = seededRandom(17);
+  const expected = [0];
+  for (let i = 1; i <= 10; i++) if (random() < 0.5) expected.push(i * 100, i * 100);
+  const seek = async seconds => {
+    await simulation.advance(seconds, () => emitter.resetSimulation(seededRandom(17)), t => tick(t * 1000));
+    return births();
+  };
+  assert.deepEqual(await seek(1), expected);
+  await seek(0.3);
+  assert.deepEqual(await seek(1), expected);
+});
+
 test('disabled emissions skip bursts and continuous births while live particles age', async () => {
   const props = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Emitter' }, new Map([
     ['ParticleSystem', {

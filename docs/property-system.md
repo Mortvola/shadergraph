@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–3.3 complete.** The [proposed follow-ups](#milestone-3-findings) start with burst safety in 3.4, ahead of milestone 4. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–3.4 complete.** Particle value correctness (3.5) is next among the [milestone 3 findings](#milestone-3-findings). The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -90,17 +90,17 @@ The editor copies the resolved flag into a plain boolean on each emitter's runti
 
 Particle scalar type, vector style, color style and color setters preserve the current override state when the caller omits `override`. Passing `override: false` explicitly clears the flag and removes the field from sparse override serialization. A stored property value of `false` can itself be an active override.
 
+## Milestone 3.4 — Burst correctness
+
+The [Inspector](../src/Inspector/ParticleSystem/PSEmissions.tsx) and [simulation](../src/Renderer/ParticleSystem/ParticleSystem.ts) use [shared validators](../src/Renderer/ParticleSystem/Types.ts). Time must be finite and nonnegative, interval finite and positive, cycles a nonnegative safe integer and probability between 0 and 1 inclusive. An invalid edit returns to the last accepted value on blur. Invalid saved rows are skipped independently and remain editable. An omitted interval still defaults to one second.
+
+Time is relative to each emitter period. A burst with time 2 and one cycle fires at two seconds, even when the interval is shorter than the delay. Zero cycles repeats until the end of the period. An event on the period boundary belongs to the next period. Updates include the current tick and exclude the previous tick, so time-zero events fire immediately and repeated updates do not duplicate them.
+
+Probability applies to the whole burst on each cycle. Zero always skips and one always fires without consuming a random draw. Intermediate probabilities use the emitter's seeded random stream during replay. Particle capacity still applies. To prevent stalls, the scheduler stops when successive times become indistinguishable and checks at most 100,000 cycle candidates per row per update. It skips excess events for that update.
+
 ## Milestone 3 findings
 
 The following work remains open. The [particle simulation backlog](to-dos.md#particle-simulation) tracks Box emission and collision sizing separately.
-
-### 3.4 — Burst correctness
-
-**Highest priority.** A negative interval can make the loop in [ParticleSystem.burst](../src/Renderer/ParticleSystem/ParticleSystem.ts) step backward indefinitely and freeze the editor.
-
-- Validate finite positive intervals, nonnegative integer cycle counts and probabilities in the range 0–1. Share constraints with the [Inspector](../src/Inspector/ParticleSystem/PSEmissions.tsx) and guard simulation against invalid saved values. Verify zero and negative intervals cannot hang playback.
-- The cycle cutoff currently ignores the first burst's delay. With a five-second emitter, a two-second delay, one cycle and a one-second interval, expect one burst at two seconds. Also test multiple cycles, zero cycles (repeat until the period ends), loop boundaries and updates spanning several bursts.
-- The editor persists probability but the simulation ignores it. Check that zero never fires, one always fires and intermediate values replay consistently with the same seed, including after a backward seek.
 
 ### 3.5 — Particle value correctness
 
@@ -200,7 +200,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 3.1. Normalize particle rates | Migrate component and prefab rates to the same path. Verify repeatability, inheritance and edits back to the default. |
 | [x] | 3.2. Normalize particle descriptors | Migrate start speed, billboard modes and world alignment. Verify sparse overrides, persistence and history. |
 | [x] | 3.3. Correct particle module flags | Verify Emissions enablement and consistent handling of explicit false overrides. |
-| [ ] | 3.4. Correct burst scheduling and validation | Prevent non-advancing loops and verify delayed cycles, probability and deterministic replay. |
+| [x] | 3.4. Correct burst scheduling and validation | Prevent non-advancing loops and verify delayed cycles, probability and deterministic replay. |
 | [ ] | 3.5. Correct particle value sampling | Verify normalized Lifetime sampling and random interpolation between two curves for scalar and vector fields. |
 | [ ] | 3.6. Normalize legacy particle descriptors | Migrate scalar values and negative rates, verify sparse overrides and correct naming inconsistencies. |
 | [ ] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |

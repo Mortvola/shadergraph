@@ -134,6 +134,14 @@ export type CollisionDescriptor = PSModuleDescriptor & {
   dampen?: number,
 }
 
+// Shared by the Inspector and simulation. Older scenes can contain invalid rows.
+export const burstValidators = {
+  time: (value: number) => Number.isFinite(value) && value >= 0,
+  cycles: (value: number) => Number.isSafeInteger(value) && value >= 0,
+  interval: (value: number) => Number.isFinite(value) && value > 0,
+  probability: (value: number) => Number.isFinite(value) && value >= 0 && value <= 1,
+} as const;
+
 export type BurstDescriptor = {
   time: number,
   count: PSValueDescriptor | undefined,

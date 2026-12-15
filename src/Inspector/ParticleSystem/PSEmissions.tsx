@@ -2,6 +2,7 @@ import React from 'react';
 import { comparer } from 'mobx';
 import { emissionRate } from '../../Properties/Components';
 import { EMISSIONS_DEFAULTS, type default as Emissions } from '../../Renderer/ParticleSystem/Emissions';
+import { burstValidators } from '../../Renderer/ParticleSystem/Types';
 import { PSBursts, type Burst } from '../../Renderer/Properties/PSBursts';
 import NumberInput from '../NumberInput';
 import Property from '../Property';
@@ -25,12 +26,22 @@ const burstFields = [
   ['probability', 'Probability'],
 ] as const;
 
+const burstHints = {
+  time: 'Seconds from the start of each period (zero or greater)',
+  cycles: 'Whole number of bursts (zero repeats until the period ends)',
+  interval: 'Seconds between bursts (greater than zero)',
+  probability: 'Chance per burst (0 to 1)',
+};
+
 const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => {
   const { scene } = sceneNode;
   const isOverride = !sceneNode.sceneObject.isTopLevel;
   const tracked = !isOverride && !sceneNode.modifierNode;
   const locked = tracked && scene.sceneHistoryPending;
-  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
+  // NumberInput restores the accepted value on blur for prefab edits too.
+  const finishEdit = () => {
+    if (tracked) scene.finishPropertyEdits();
+  };
   const [activeKey, setActiveKey] = React.useState<string>();
 
   const saveBursts = React.useCallback((rows: Burst[], grouping: 'typing' | 'discrete', previewApplied = false) => {
@@ -96,10 +107,14 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
       <NumberInput
         ariaLabel={label}
         value={burst[property]}
-        onChange={(value) => saveBursts(
-          emissions.bursts.get().map((row) => row.key === burst.key ? { ...row, [property]: value } : row),
-          'typing',
-        )}
+        title={burstHints[property]}
+        onChange={(value) => {
+          if (!burstValidators[property](value)) return;
+          saveBursts(
+            emissions.bursts.get().map((row) => row.key === burst.key ? { ...row, [property]: value } : row),
+            'typing',
+          );
+        }}
         onFocus={() => setActiveKey(burst.key)}
         onEditEnd={finishEdit}
         readOnly={locked}

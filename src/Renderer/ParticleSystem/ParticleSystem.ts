@@ -11,8 +11,11 @@ import Particle from './Particle';
 import RenderNode from '../Drawables/SceneNodes/RenderNode';
 import Component from '../Drawables/Component';
 import type { ParticleSystemPropsInterface } from './ParticleSystemPropsInterface';
-import { RenderAlignment, RenderMode, SpaceType } from './Types';
+import { burstValidators, RenderAlignment, RenderMode, SpaceType } from './Types';
 import type Camera from '../Camera';
+
+// Bound catch-up work for very dense schedules after a long frame.
+const maxBurstStepsPerRow = 100_000;
 
 class ParticleSystem extends Component implements ParticleSystemInterface {
   readonly runtime: ParticleRuntime;
@@ -181,8 +184,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     }
     if (this.renderNode) {
       const emitterDuration = this.props.duration.get() * 1000.0
-      if (emitterDuration === 0) {
-        throw new Error('duration is zero')
+      if (!Number.isFinite(emitterDuration) || emitterDuration <= 0) {
+        throw new Error('Particle duration must be finite and positive')
       }
 
       if (this.rootNode.parentNode === null) {
@@ -205,7 +208,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       this.rootNode.computeTransform(this.rootNode.parentNode?.transform)
 
-      if (this.initializationTime === null || this.initializationTime >= time) {
+      if (this.initializationTime === null || this.lastTime > time) {
         this.emissionFraction = 0;
         this.initializationTime = time;
         this.startTime = this.initializationTime + this.props.startDelay.get() * 1000.0;
@@ -243,60 +246,49 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   private async burst(time: number, emitterDuration: number, camera: Camera) {
+    const bursts = this.props.emissions.bursts.get();
+    if (!bursts.length || time <= this.lastTime) return;
+
     const maxParticles = this.props.maxPoints.get();
+    if (this.particles.size >= maxParticles) return;
     const emissions: Promise<void>[] = [];
+    const loop = this.props.loop.get();
+    const firstPeriod = Math.max(0, Math.floor((this.lastTime - this.startTime) / emitterDuration));
+    rows: for (const burst of bursts) {
+      const { time: delay, interval, cycles, probability } = burst;
+      if (!burstValidators.time(delay) || !burstValidators.interval(interval)
+        || !burstValidators.cycles(cycles) || !burstValidators.probability(probability)
+        || probability === 0 || delay * 1000 >= emitterDuration) continue;
 
-    for (const burst of this.props.emissions.bursts.get()) {
-      let lastTime = this.lastTime
-      if (lastTime < this.startTime) {
-        lastTime = this.startTime
-      }
+      const spacing = interval * 1000;
+      const cycleLimit = cycles || Infinity;
+      let remaining = maxBurstStepsPerRow;
+      // Visit (lastTime, time]. A period owns its start and excludes its end.
+      // Index from the first delayed burst to avoid drift and skipped final cycles.
+      for (let period = firstPeriod; remaining > 0 && (loop || period === 0); period++) {
+        const start = this.startTime + period * emitterDuration;
+        const first = start + delay * 1000;
+        if (first > time) break;
+        const end = this.startTime + (period + 1) * emitterDuration;
+        if (end <= start) break;
+        const firstCycle = Math.max(0, Math.floor((this.lastTime - first) / spacing));
+        let previousBirth = -Infinity;
+        for (let cycle = firstCycle; cycle < cycleLimit && remaining > 0; cycle++) {
+          remaining--;
+          const birth = cycle === 0 ? first : first + cycle * spacing;
+          // Positive intervals can still round to the same timestamp.
+          if (birth <= previousBirth || birth >= end || birth > time) break;
+          previousBirth = birth;
+          if (birth <= this.lastTime) continue;
+          if (probability < 1 && this.random() >= probability) continue;
 
-      let periodStartTime = Math.max((
-        Math.floor((lastTime - this.startTime) / emitterDuration)
-      ) * emitterDuration + this.startTime, this.startTime)
-
-      const interval = burst.interval * 1000
-
-      // Iterate through each period for the current burst entry
-      // until the current time is reached
-      // Going into this loop, lastTime may be mid period but
-      // each subsequent iteration lastTime will equal periodStartTime
-      while (periodStartTime < time) {
-        // Compute the first burst time within this period
-        const firstBurstTime = periodStartTime + burst.time * 1000
-
-        let emitTime = Math.max(
-          Math.ceil((lastTime - firstBurstTime) / interval) * interval + firstBurstTime,
-          firstBurstTime,
-        )
-
-        // Compute the end emit time.
-        // If the number of cycles is not infinite (it is non-zero) then use the
-        // number of cycles and interval length to compute the end emit time.
-        let endEmitTime = periodStartTime + emitterDuration;
-        if (burst.cycles !== 0) {
-          endEmitTime = periodStartTime + Math.min(burst.cycles * interval, emitterDuration);
-        }
-
-        // We cannot go beyond the current time
-        endEmitTime = Math.min(endEmitTime, time)
-
-        while (emitTime < endEmitTime) {
-          const numParticles = Math.min(burst.count.getValue(0, this.random), maxParticles - this.particles.size)
-          for (let i = 0; i < numParticles; i += 1) {
-            emissions.push(this.emitOne(emitTime, time, emitterDuration, camera));
+          const count = Math.min(burst.count.getValue(0, this.random), maxParticles - this.particles.size);
+          for (let i = 0; i < count; i++) {
+            emissions.push(this.emitOne(birth, time, emitterDuration, camera));
           }
-
-          emitTime += interval
+          // emitOne inserts live particles before awaiting drawable setup.
+          if (this.particles.size >= maxParticles) break rows;
         }
-
-        if (!this.props.loop.get()) {
-          break;
-        }
-
-        periodStartTime += emitterDuration
-        lastTime = periodStartTime
       }
     }
 
