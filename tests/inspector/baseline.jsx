@@ -9,6 +9,7 @@ import Playback from '../../src/Animation/Playback';
 import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
 import { verifyTransform } from './transform.mjs';
 import { verifyFocusedUndo } from './focused-undo.jsx';
+import { verifyParticleGestures } from './particle-gestures.mjs';
 import { verifyParticles } from './particles.jsx';
 import { verifyComponents } from './components.jsx';
 import { verifyBindings } from './bindings.jsx';
@@ -123,7 +124,7 @@ window.verifyInspector = async () => {
   await verifyFocusedUndo({ clips, check, settle, type, finish });
   return { sceneWrites, clipWrites, focusedUndo: 'passed',
     particles: 'passed', light: 'passed', components: 'passed', transform: 'passed',
-    bindings: await verifyBindings() };
+    bindings: await verifyBindings(), particleSnapshotsPerDrag: await verifyParticleGestures(check) };
 };
 
 async function verifyLight(scene, writes, field) {

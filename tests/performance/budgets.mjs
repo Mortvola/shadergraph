@@ -10,6 +10,7 @@ export const budgets = {
 };
 
 export const animationWorkloads = ['denseTracks', 'partialChannels', 'layerBlend', 'shaderParameters', 'materialSwap'];
+export const particleEditWorkloads = ['emissionRate', 'lifetimeCurve', 'sizeCurve', 'gradientKey', 'burstCurve'];
 export const particleWorkloads = ['burstBirths', 'lifetimeMotion', 'groundImpacts', 'billboardPose', 'billboardDraw'];
 const propertyWorkloads = [
   'plain', 'property', 'runtime', 'instantiate', 'staticScene', 'animation', 'script', 'particles',

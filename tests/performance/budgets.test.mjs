@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { URL } from 'node:url';
-import { animationWorkloads, compare, particleWorkloads, summarize } from './budgets.mjs';
+import { animationWorkloads, compare, particleEditWorkloads, particleWorkloads, summarize } from './budgets.mjs';
 
 // Keep test timings independent of the reference machine and future baseline updates.
 function reference() {
@@ -117,4 +117,19 @@ test('animation checks require complete playback, material output and allocation
   assert.throws(() => compare(baseline, candidate, animationWorkloads), /Changed shaderParameters output/);
   delete candidate.results.partialChannels;
   assert.throws(() => compare(baseline, candidate, animationWorkloads), /workload count/);
+});
+
+test('particle editing checks enforce gesture coverage, sampler outputs and allocation limits', () => {
+  const baseline = JSON.parse(readFileSync(new URL('./particle-edits-baseline.json', import.meta.url), 'utf8'));
+  const candidate = JSON.parse(JSON.stringify(baseline));
+  const check = () => compare(baseline, candidate, particleEditWorkloads);
+  assert.deepEqual(check(), []);
+  candidate.results.gradientKey.allocatedBytesPerStep *= 2;
+  candidate.results.lifetimeCurve.p95Ms += 1;
+  assert.deepEqual(check().map(row => [row.name, row.metric]),
+    [['lifetimeCurve', 'p95Ms'], ['gradientKey', 'allocatedBytesPerStep']]);
+  candidate.results.sizeCurve.checksums[0]++;
+  assert.throws(check, /Changed sizeCurve output/);
+  delete candidate.results.burstCurve;
+  assert.throws(check, /workload count/);
 });

@@ -3,13 +3,16 @@ import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
-import { animationWorkloads, checkEnvironment, compare, particleWorkloads, summarize } from './budgets.mjs';
+import {
+  animationWorkloads, checkEnvironment, compare, particleEditWorkloads, particleWorkloads, summarize,
+} from './budgets.mjs';
 
 const args = process.argv.slice(2);
-const flag = ['--animation', '--particles'].includes(args[0]) ? args.shift() : undefined;
+const flag = ['--animation', '--particles', '--particle-edits'].includes(args[0]) ? args.shift() : undefined;
 const suite = flag?.slice(2) ?? 'properties';
 const { workloads, reference } = {
   properties: { reference: './baseline.json' },
+  'particle-edits': { workloads: particleEditWorkloads, reference: './particle-edits-baseline.json' },
   particles: { workloads: particleWorkloads, reference: './particle-baseline.json' },
   animation: { workloads: animationWorkloads, reference: './animation-baseline.json' },
 }[suite];

@@ -457,3 +457,21 @@ The additional 10.0 comparison flagged allocation estimates in two animation wor
 | Partial channels | 35,865.97 | 23,773.2 | 27,942.4 | 38,542.2 |
 
 For diagnosis, I repeated the animation harness on both revisions with the sampling interval reduced from 16,384 to 512 bytes. Each revision used three browser launches and the same 20 allocation steps per workload. Shader parameters measured 25,485 bytes per step on the control and 23,807.6 on 10.1. Partial channels measured 31,043.8 and 29,392.6 respectively. All five workloads passed the paired comparison at this interval. The finer samples did not reproduce an allocation increase. Keep the standard sampling settings, limits and recorded misses for the final verification.
+
+## Milestone 10.2.0 — Particle authoring baseline
+
+Run `npm run bench:particle-edits` for one browser launch or `npm run check:particle-edits` for three launches against the [saved reference](../tests/performance/particle-edits-baseline.json). The reference was captured on December 16, 2026 on an Apple M1 with Chrome 159.0.8154.59. A separate three-launch check passed all five workloads with the existing budgets.
+
+Each workload opens one Inspector field gesture on a nested prefab instance. Each step applies a preview and samples the resulting runtime value. The curve cases edit the second curve of a random pair. The gradient case moves an opacity key on the second gradient. The fixture uses stubbed HTTP. Setup includes scene loading and opening the gesture. Preview timings exclude setup, DOM events, painting, cancellation and persistence.
+
+After 12 warmup steps, each launch measures three runs of 30 batches of eight previews. Median and p95 describe batch times divided by eight. Output checksums include every preview. The harness checks placement isolation and pending edits after each batch. Retained heap includes the warmed fixture. GC tracing and allocation sampling each use 20 individual steps in separate passes, including verification. The table reports medians across launches.
+
+| Gesture | Median ms | p95 ms | Setup ms | Retained MiB | Allocated KiB/step | GCs | GC ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Emission rate | 0.1750 | 0.2250 | 12.6 | 1.35 | 89.8 | 1 | 0.212 |
+| Lifetime curve | 0.2125 | 0.2500 | 5.9 | 0.97 | 95.3 | 1 | 0.172 |
+| Size Y curve | 0.2375 | 0.2750 | 5.7 | 0.93 | 123.3 | 1 | 0.170 |
+| Gradient opacity key | 0.2125 | 0.2500 | 6.2 | 0.93 | 99.2 | 2 | 0.365 |
+| Second burst count curve | 0.2250 | 0.2625 | 5.2 | 0.95 | 110.5 | 1 | 0.200 |
+
+Use `npm run test:inspector` to inspect `particleSnapshotsPerDrag`. Each gesture produced 32 whole-component descriptor calls in 32 updates before cleanup. Compare counts alongside the raw timings and sampled allocations. The shared timing allowances exceed these short preview times, so a passing budget alone can miss smaller slowdowns.

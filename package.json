@@ -45,6 +45,8 @@
     "knip": "clear && knip",
     "bench:animation": "node tests/performance/run.mjs --animation",
     "check:animation": "node tests/performance/check.mjs --animation",
+    "bench:particle-edits": "node tests/performance/run.mjs --particle-edits",
+    "check:particle-edits": "node tests/performance/check.mjs --particle-edits",
     "bench:particles": "node tests/performance/run.mjs --particles",
     "check:particles": "node tests/performance/check.mjs --particles",
     "bench:properties": "node tests/performance/run.mjs",

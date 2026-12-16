@@ -1790,7 +1790,13 @@ for (const inherited of [false, true]) {
       assert.equal(whole.mock.callCount(), 0);
     });
 
-  test(`mixed particle saves isolate previews and rejected edits on ${inherited ? 'instances' : 'definitions'}`, async () => {
+  for (const legacy of [true, false]) particleSaveFailures(inherited, legacy);
+}
+
+function particleSaveFailures(inherited, legacy) {
+  const route = legacy ? 'mixed' : 'field-only';
+  const scope = inherited ? 'instances' : 'definitions';
+  test(`${route} particle saves isolate previews and rejected edits on ${scope}`, { timeout: 15000 }, async t => {
     const db = new Client({
       host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
       user: process.env.DB_USER, database: process.env.DB_DATABASE,
@@ -1810,7 +1816,21 @@ for (const inherited of [false, true]) {
       const { emissions } = node.sceneObject.components.ParticleSystem;
       const target = { componentType: 'ParticleSystem', path: ['emissions', 'rate'], field: emissions.rate, defaultValue: 2 };
       const setRate = value => scene.setComponentProperty(node, { ...target, grouping: 'typing' }, value);
-      const bursts = count => emissions.bursts.set(Array.from({ length: count }, () => emissions.createBurst()), inherited);
+      const whole = t.mock.method(scene, 'queueDescriptor');
+      const burstField = {
+        get: () => emissions.bursts.toDescriptor(false),
+        get override() { return emissions.bursts.override; },
+        replace: (rows, override) => emissions.replaceBursts(rows, override),
+      };
+      const bursts = count => {
+        const rows = Array.from({ length: count }, () => emissions.createBurst());
+        if (legacy) return emissions.bursts.set(rows, inherited);
+        scene.setComponentProperty(node, {
+          componentType: 'ParticleSystem', path: ['emissions', 'bursts'], field: burstField, grouping: 'discrete',
+        }, PSBursts.describe(rows));
+      };
+      const burstWriter = inherited ? 'persistOverrideEdit'
+        : legacy ? 'persistObjectComponent' : 'persistComponentProperties';
       const saved = async () => {
         const loaded = await PropertyScene.fromDescriptor(world);
         const current = inherited ? loaded.root.children.find(n => n.actualNodeId === node.actualNodeId) : loaded.root;
@@ -1837,15 +1857,17 @@ for (const inherited of [false, true]) {
       bursts(3);
       await scene.pendingSaves;
       assert.deepEqual(await saved(), [0, inherited, 3], 'a preview must never enter a descriptor save');
-      assert.equal(node.particleRuntime.emissionRate, 42);
+      // Starting another explicit field edit cancels the open preview.
+      // A legacy callback can run independently while that preview is active.
+      assert.equal(node.particleRuntime.emissionRate, legacy ? 42 : 0);
       edit.cancel();
       assert.equal(node.particleRuntime.emissionRate, 0);
 
-      const failLegacy = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistObjectComponent');
+      const failBursts = delayFailure(scene, burstWriter);
       bursts(4);
-      await failLegacy.ready;
+      await failBursts.ready;
       setRate(7);
-      failLegacy.reject();
+      failBursts.reject();
       await scene.pendingSaves;
       assert.equal(scene.hasUnsavedEdits, false);
       assert.equal(emissions.bursts.get().length, 3);
@@ -1855,8 +1877,7 @@ for (const inherited of [false, true]) {
       assert.deepEqual(await saved(), [0, inherited, 3]);
       await scene.stepSceneHistory('redo');
       assert.deepEqual(await saved(), [7, inherited, 3]);
-      const legacyMethod = inherited ? 'persistOverrideEdit' : 'persistObjectComponent';
-      const rejectBursts = delayFailure(scene, legacyMethod);
+      const rejectBursts = delayFailure(scene, burstWriter);
       bursts(4);
       await rejectBursts.ready;
       const preview = scene.beginPropertyEdit(node, target);
@@ -1872,22 +1893,35 @@ for (const inherited of [false, true]) {
       setRate(10);
       void scene.pendingSaves;
       await rejectOlder.ready;
-      emissions.rate.set(11, inherited);
+      if (legacy) emissions.rate.set(11, inherited);
+      else setRate(11);
       rejectOlder.reject();
       await scene.pendingSaves;
       assert.deepEqual(await saved(), [11, inherited, 3], 'a later edit to the same field wins');
       assert.equal(node.particleRuntime.emissionRate, 11);
 
-      const rejectFirst = delayFailure(scene, legacyMethod);
+      const rejectFirst = delayFailure(scene, burstWriter);
       bursts(5);
       await rejectFirst.ready;
-      emissions.enabled.set(false, inherited);
+      if (legacy) emissions.enabled.set(false, inherited);
+      else scene.setComponentProperty(node, {
+        componentType: 'ParticleSystem', path: ['emissions', 'enabled'], field: emissions.enabled, grouping: 'discrete',
+      }, false);
       rejectFirst.reject();
       await scene.pendingSaves;
       assert.equal(emissions.enabled.get(), false);
       assert.equal(emissions.bursts.get().length, 3);
       assert.deepEqual(await saved(), [11, inherited, 3]);
-      if (inherited) assert.equal(scene.root.children[1].particleRuntime.emissionRate, 12);
+      assert.equal(whole.mock.callCount() > 0, legacy, 'Unexpected component descriptor write path');
+      const reloaded = await PropertyScene.fromDescriptor(world);
+      const local = inherited ? reloaded.root.children.find(n => n.actualNodeId === node.actualNodeId) : reloaded.root;
+      assert.equal(local.particleRuntime.emissionsEnabled, false);
+      assert.equal(local.sceneObject.components.ParticleSystem.emissions.enabled.override, inherited);
+      if (inherited) {
+        const sibling = reloaded.root.children.find(n => n.actualNodeId !== node.actualNodeId);
+        assert.equal(sibling.particleRuntime.emissionRate, 12);
+        assert.equal(sibling.particleRuntime.emissionsEnabled, true);
+      }
     } finally {
       await db.end();
     }

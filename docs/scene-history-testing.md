@@ -94,7 +94,7 @@ The PostgreSQL suite holds a save in progress, queues another edit, then rejects
 
 For a manual check, place two instances of an emitter with a rate of 12. Slow the network in browser developer tools. On one instance, enter a rate of zero and immediately add a burst. After both saves finish, undo the burst and verify the zero rate remains. Redo and check that the burst returns. Reopen the scene and verify only the edited placement has zero emission and the extra burst.
 
-For deterministic failure testing, run `npm run test:scene-history`. The mixed particle tests reject individual writes while allowing subsequent requests to reach the server. Blocking every request would also prevent the second edit from saving.
+For deterministic failure testing, run `npm run test:scene-history`. The particle tests run once with legacy callbacks alongside field edits and once with field edits alone. The field-only cases check that no whole component save is queued. Both variants reject individual writes while allowing subsequent requests to reach the server. Blocking every request would also prevent the second edit from saving.
 
 ## Nested inheritance and propagation
 

@@ -1,0 +1,80 @@
+{
+  "results": {
+    "emissionRate": {
+      "checksums": [
+        10386000000,
+        9774000000,
+        9918000000
+      ],
+      "medianMs": 0.175,
+      "p95Ms": 0.225,
+      "setupMs": 12.6,
+      "retainedBytes": 1413964,
+      "allocatedBytesPerStep": 91904.2,
+      "collections": 1,
+      "gcMs": 0.212
+    },
+    "lifetimeCurve": {
+      "checksums": [
+        124781250,
+        115218750,
+        117468750
+      ],
+      "medianMs": 0.2125,
+      "p95Ms": 0.25,
+      "setupMs": 5.9,
+      "retainedBytes": 1015216,
+      "allocatedBytesPerStep": 97545.6,
+      "collections": 1,
+      "gcMs": 0.172
+    },
+    "sizeCurve": {
+      "checksums": [
+        124781250,
+        115218750,
+        117468750
+      ],
+      "medianMs": 0.2375,
+      "p95Ms": 0.275,
+      "setupMs": 5.7,
+      "retainedBytes": 971792,
+      "allocatedBytesPerStep": 126262.8,
+      "collections": 1,
+      "gcMs": 0.17
+    },
+    "gradientKey": {
+      "checksums": [
+        63954775,
+        66834013,
+        66500113
+      ],
+      "medianMs": 0.2125,
+      "p95Ms": 0.25,
+      "setupMs": 6.2,
+      "retainedBytes": 973412,
+      "allocatedBytesPerStep": 101553.4,
+      "collections": 2,
+      "gcMs": 0.365
+    },
+    "burstCurve": {
+      "checksums": [
+        7986000000,
+        7374000000,
+        7518000000
+      ],
+      "medianMs": 0.225,
+      "p95Ms": 0.2625,
+      "setupMs": 5.2,
+      "retainedBytes": 999680,
+      "allocatedBytesPerStep": 113101.6,
+      "collections": 1,
+      "gcMs": 0.2
+    }
+  },
+  "product": "Chrome/159.0.8154.59",
+  "jsVersion": "15.9.128.52",
+  "platform": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M1"
+}
