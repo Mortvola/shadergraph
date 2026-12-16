@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.3.1 complete. Milestone 10.3.2 (Animation Player assignment migration) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.3.2 complete. Milestone 10.3.3 (rename consolidation) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -560,7 +560,7 @@ The [component field declarations](../src/Inspector/Fields/ComponentFields.ts) s
 - [Cube](../src/Inspector/Cube.tsx) keeps material errors visible and uses a shared checkbox for shadows. Selecting Default lit clears a definition's material ID. On a placement it stores zero to override an inherited material. Revert restores inheritance.
 - The [object header](../src/Inspector/Header.tsx) edits the local Transform enabled flag through a node-aware adapter so the live hierarchy updates immediately. A disabled ancestor leaves that local flag intact. During preview, edits and keys go to the clip. Scene playback shows the sampled value read-only.
 - [Animation Player settings](../src/AnimationEditor/PlayerSettings.tsx) use the shared bindings for Speed, Autoplay and the definition-only state machine. Speed keeps its positive-number validation and commits on blur or Enter. Escape restores the previous value. Autoplay displays the effective alias and stores explicit Off as null. Live machine parameters still go directly to playback.
-- [Clip assignment](../src/AnimationEditor/AnimationDock.tsx) keeps preview selection separate from saved assignments. Removing a definition's autoplay clip updates Clips and Autoplay in one batch. On placements, the existing player override operation removes an invalid local alias in the same edit as the clip list. Preserve this dependency when auditing whole-component writes in milestone 10.
+- [Clip assignment](../src/AnimationEditor/AnimationDock.tsx) keeps preview selection separate from saved assignments. Removing a definition's autoplay clip updates Clips and Autoplay in one batch. On placements, the same field batch removes an invalid local alias alongside the clip list.
 
 Run `npm run test:inspector` for the [mounted component checks](../tests/inspector/components.jsx). They use in-memory persistence and substitute mesh and material loading. The [scene history suite](scene-history-testing.md) exercises the control callbacks with PostgreSQL, including nested player overrides. Run `npm run test:rendering` separately for WebGPU output.
 
@@ -775,7 +775,7 @@ This completes particle persistence cleanup. The next persistence work covers ob
 
 The [persistence checks](scene-history-testing.md#animation-player-assignments-and-renames) exercise the current save paths before consolidation. They cover failed clip edits from the mounted Animation Dock, persisted assignments on nested players, both orderings of a rejected write and a newer edit, and definition and placement renames. The tests distinguish confirmed storage from optimistic values.
 
-On a placement, removing a clip that invalidates a local autoplay alias removes the alias override in the same undo step. The inherited alias becomes effective if the new list contains it. Explicit Off persists as a local null even when an inherited alias is available. A valid local alias survives changes to the list. Preserve these three outcomes when adding removal to field batches. Keep definition clip changes and dependent autoplay updates atomic.
+On a placement, removing a clip that invalidates a local autoplay alias removes the alias override in the same undo step. The inherited alias becomes effective if the new list contains it. Explicit Off persists as a local null even when an inherited alias is available. A valid local alias survives changes to the list.
 
 Definition renames trim input and wait for confirmation. Placement renames update the label immediately. A rejected placement rename leaves an unsaved draft until a successful edit. These are observed behaviors for review in 10.3.3. See the [queue audit](property-cleanup.md#failure-ordering) before removing shared recovery logic.
 
@@ -787,7 +787,15 @@ The scene validates the batch before cancelling a preview or staging writes. Rem
 
 The save queue applies the batch to the last confirmed local descriptor and prunes empty groups. Removing the final field clears the component override. The existing placement endpoint receives one change with the expected previous value. One Undo restores the batch, including override membership. A failed save rebases newer previews and retains newer queued edits. No extra work runs during playback or rendering.
 
-[Regression coverage](scene-history-testing.md#atomic-field-override-removal) exercises this API directly. The Animation Dock continues to use its existing assignment path until 10.3.2.
+[Regression coverage](scene-history-testing.md#atomic-field-override-removal) exercises this API directly.
+
+## Milestone 10.3.2 — Animation Player assignment migration
+
+The [Animation Dock](../src/AnimationEditor/AnimationDock.tsx) orders the assignments and chooses unique aliases. [assignPlayerClips](../src/Inspector/Fields/ComponentFields.ts) submits one discrete field batch for both definitions and placements. The editor clears the preview selection when the live clip list changes. Repeating the current assignment preserves the preview and history.
+
+When a selected alias disappears, a definition sets Autoplay to null and a placement removes its local selection to restore inheritance. An unavailable inherited alias remains inherited and playback treats it as Off until it becomes available again. Valid selections and explicit Off survive clip changes.
+
+The editor no longer calls the descriptor queue for clip assignments. The [assignment tests](scene-history-testing.md#animation-player-assignments-and-renames) verify single-step Undo, sparse overrides and recovery when either a clip or speed edit fails. Playback and rendering are unchanged.
 
 ## Remaining technical debt
 
@@ -889,7 +897,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.2.4. Verify particle integration | [Verify persistence, preview, replay and reset](#milestone-1024--particle-integration-verification) and compare editing and simulation against their baselines. |
 | [x] | 10.3.0. Establish persistence coverage | [Verify clip assignment, dependent overrides, renames and rejected saves](#milestone-1030--persistence-regression-baseline). |
 | [x] | 10.3.1. Support atomic override removal | [Restore inheritance in a field batch](#milestone-1031--atomic-field-override-removal) while preserving explicit null and single-step history. |
-| [ ] | 10.3.2. Migrate Animation Player assignments | Save clips and dependent autoplay changes through field transactions. Preserve preview invalidation and failure recovery. |
+| [x] | 10.3.2. Migrate Animation Player assignments | [Save clips and dependent autoplay changes](#milestone-1032--animation-player-assignment-migration) through field transactions. Preserve preview invalidation and failure recovery. |
 | [ ] | 10.3.3. Consolidate renames | Make name edits explicit. Verify definition and placement history, conflict checks and retry behavior. |
 | [ ] | 10.3.4. Retire obsolete descriptor paths | Migrate remaining test callers. Remove unused queue branches and keep recovery needed by field and transform edits. |
 | [ ] | 10.3.5. Verify persistence integration | Recheck mounted controls, database storage, conflicts, history and performance against existing references. |

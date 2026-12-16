@@ -1,8 +1,6 @@
 import type { MaterialMasks } from '../Renderer/Materials/MaterialRuntime';
 import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
-import type SceneNode from '../Scene/Types/SceneNode';
-import { ComponentType } from '../Renderer/Types';
 import PlayerRuntime from './PlayerRuntime';
 import { runInAction, toJS } from 'mobx';
 import PropsBase from '../Renderer/Properties/PropsBase';
@@ -131,23 +129,6 @@ export default class AnimationPlayer extends PropsBase {
       const field: Property<PlayerDescriptor[keyof PlayerOverrides]> = this[path];
       field.refreshInherited(value as PlayerDescriptor[keyof PlayerOverrides]);
     }
-  }
-
-  setOverride<K extends keyof PlayerOverrides>(node: SceneNode, key: K, value?: PlayerOverrides[K]) {
-    if (node.scene.sceneHistoryPending || !node.getTopLevelModifierNode()?.modifierNode) return;
-    const field: Property<PlayerDescriptor[keyof PlayerOverrides]> = this[key];
-    const changed = runInAction(() => {
-      if (!field.replaceOverride(value)) return false;
-      if (key === 'clips') {
-        this.previewClipId = undefined;
-        // Remove an invalid local alias in the same scene history edit.
-        if (this.autoplay.override && this.autoplay.get() !== this.effectiveAutoplay) {
-          this.autoplay.replaceOverride();
-        }
-      }
-      return true;
-    });
-    if (changed) return node.scene.saveOverride(node, ComponentType.AnimationPlayer, this.toDescriptor(true));
   }
 
   toDescriptor(overridesOnly: false): PlayerDescriptor;

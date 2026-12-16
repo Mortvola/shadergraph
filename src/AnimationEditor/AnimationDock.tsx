@@ -29,8 +29,7 @@ import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
 import PlayerSettings, { PlayerClipSelector } from './PlayerSettings';
-import { batchChange } from '../Inspector/Fields/Metadata';
-import { playerFields } from '../Inspector/Fields/ComponentFields';
+import { assignPlayerClips } from '../Inspector/Fields/ComponentFields';
 import type Playback from '../Animation/Playback';
 import { sheetRows } from './DopeSheet';
 import ClipTiming from './ClipTiming';
@@ -928,22 +927,7 @@ const AnimationDock = observer(function AnimationDock({
       for (let n = 2; clips.some(entry => entry.alias === alias); n++) alias = name + ' ' + n;
       clips.unshift(existing ?? { alias, clipId: id });
     }
-    if (instance) {
-      void player.setOverride(node, 'clips', clips);
-      return;
-    }
-    const target = playerFields.clips.target(player, node);
-    const autoplay = player.autoplay.get();
-    if (autoplay && !clips.some(entry => entry.alias === autoplay)) {
-      // The server validates the alias against the clip list on every write.
-      node.scene.setComponentProperties<typeof clips | string | null>(node, ComponentType.AnimationPlayer, [
-        batchChange(target, clips),
-        batchChange(playerFields.autoplay.target(player, node), null),
-      ]);
-    } else {
-      node.scene.setComponentProperty(node, { ...target, grouping: 'discrete' }, clips);
-    }
-    player.previewClipId = undefined;
+    assignPlayerClips(node, player, clips);
   }
 
   async function create(copy: boolean) {
