@@ -1,0 +1,186 @@
+/* global window, document, requestAnimationFrame, HTMLInputElement, Event, KeyboardEvent, getComputedStyle */
+import { createRoot } from 'react-dom/client';
+import Inspector from '../../src/Inspector/Inspector';
+import AnimationDock from '../../src/AnimationEditor/AnimationDock';
+import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
+import Playback from '../../src/Animation/Playback';
+import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
+import { fixture } from './fixture.mjs';
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+async function settle() {
+  await frame();
+  await frame();
+}
+
+window.verifyInspector = async () => {
+  const clips = new ClipLibrary();
+  const descriptor = insertKey(insertKey(createClip(30), 'x', 0, 2), 'x', 2, 10);
+  clips.register({ id: 1, projectId: 1, revision: 0, descriptor }, 'Slide');
+  const project = { clips };
+  const server = fixture();
+  const scene = await server.load();
+  check(scene.root, scene.treeError);
+  const view = createRoot(document.body.appendChild(document.createElement('div')));
+  async function select(node, playback) {
+    view.render(<AnimationDock project={project} node={node} playback={playback} open viewport={null}>
+      <Inspector selectedNode={node} />
+    </AnimationDock>);
+    await settle();
+  }
+  const field = name => [...document.querySelectorAll('label')].find(el => el.textContent === name + ':');
+  const label = () => {
+    const element = field('Linear');
+    check(element?.control, 'Missing associated Linear label and input');
+    return element;
+  };
+  const overridden = () => getComputedStyle(label()).color === 'rgb(96, 96, 255)';
+  const linear = node => node.sceneObject.components.Light.linear;
+  async function history(direction) {
+    await scene.stepSceneHistory(direction);
+    await settle();
+  }
+  async function menu(action) {
+    label().click();
+    await settle();
+    const items = [...document.querySelectorAll('div')].filter(el => !el.childElementCount);
+    const option = name => items.find(el => el.textContent === name);
+    check(option('Apply to Lamp') && option('Revert Override'), 'Missing override actions');
+    option(action).click();
+    await scene.pendingSaves;
+    await settle();
+    check(!scene.sceneHistoryPending, 'History still locked after ' + action);
+  }
+
+  await select(scene.root);
+  check(!overridden() && !scene.canUndoScene, 'Unexpected initial state');
+  type(label().control, '2', '23');
+  await finish(label().control);
+  await scene.pendingSaves;
+  check(server.writes.length === 1 && linear(scene.root) === 23, 'Expected one grouped Light save');
+  await history('undo');
+  check(!scene.canUndoScene && label().control.value === '1', 'One undo must restore the starting value');
+  await history('redo');
+  check(label().control.value === '23', 'Redo did not restore the typed value');
+
+  const typeSelect = field('Type').control;
+  typeSelect.value = 'directional';
+  typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  check(!field('Linear') && field('Cast Shadows').control.checked, 'Expected directional shadow controls');
+  field('Cast Shadows').control.click();
+  await settle();
+  check(!scene.root.sceneObject.components.Light.castShadows, 'Checkbox did not change directional shadows');
+  await history('undo');
+  check(field('Cast Shadows').control.checked && !field('Linear'), 'Checkbox must have its own undo step');
+  await history('undo');
+  check(label().control.value === '23' && !field('Cast Shadows').control.checked,
+    'Undo Type must restore point controls and their independent shadow flag');
+
+  const [first, second] = scene.root.children.map(assembly => assembly.children[0]);
+  await select(first);
+  const start = server.writes.length;
+  type(label().control, '4');
+  await settle();
+  check(linear(first) === 4 && linear(second) === 1 && server.writes.length === start, 'Preview isolation');
+  await finish(label().control, 'Escape');
+  await scene.pendingSaves;
+  check(linear(first) === 1 && label().control.value === '1' && !overridden()
+    && server.writes.length === start, 'Escape must restore inheritance without saving');
+  type(label().control, '5', '56');
+  await finish(label().control);
+  await scene.pendingSaves;
+  check(overridden() && linear(first) === 56 && linear(second) === 1 && server.writes.length === start + 1,
+    'Expected one blue, placement-local override');
+  await menu('Revert Override');
+  check(!overridden() && label().control.value === '1', 'Revert must restore inheritance');
+  await history('undo');
+  check(overridden() && label().control.value === '56', 'Undo Revert must restore the override');
+  await menu('Apply to Lamp');
+  check(!overridden() && linear(second) === 56, 'Apply must propagate to the sibling');
+  await history('undo');
+  check(overridden() && linear(second) === 1, 'Undo Apply must restore the sibling and local flag');
+  await history('redo');
+  check(!overridden() && linear(second) === 56, 'Redo Apply must propagate again');
+  const reopened = await server.load();
+  check(reopened.root.children.every(n => linear(n.children[0]) === 56), 'Applied value lost on reload');
+  const playback = new Playback(reopened.root, clips);
+  await select(reopened.root, playback);
+  const sceneWrites = server.writes.length;
+  await verifyAnimation(reopened, playback, clips.find(1), server.writes);
+  view.unmount();
+  return { sceneWrites, clipWrites: server.writes.length - sceneWrites };
+};
+
+async function verifyAnimation(scene, playback, doc, writes) {
+  const start = writes.length;
+  const input = () => document.querySelector('input[aria-label="Translate X"]');
+  async function click(name) {
+    const button = [...document.querySelectorAll('button')].find(el =>
+      el.getAttribute('aria-label') === name || el.textContent.trim() === name);
+    check(button && !button.disabled, 'Missing or disabled button ' + name);
+    button.click();
+    await settle();
+  }
+  playback.seek(0);
+  await settle();
+  check(input().readOnly && input().value === '2', 'Paused playback must show the first key read-only');
+  playback.seek(2);
+  await settle();
+  check(input().readOnly && input().value === '10', 'Inspector did not follow the paused seek');
+  await click('Preview on selected object');
+  check(playback.solo && !input().readOnly && input().value === '2', 'Pinned preview must own the Inspector');
+  await click('Next frame');
+  check(playback.solo.time > 0 && Number(input().value) > 2, 'Inspector did not follow clip scrubbing');
+  await click('Stop');
+  check(!playback.solo && input().readOnly && input().value === '10', 'Unpin must restore paused playback');
+  playback.stop();
+  await settle();
+  check(!input().readOnly && input().value === '0', 'Stop must restore authored values');
+
+  const original = doc.clip;
+  await click('Record');
+  type(input(), '37');
+  await finish(input());
+  check(input().value === '37', 'Recording must show the staged value');
+  await click('Discard take');
+  check(doc.clip === original && !doc.canUndo && writes.length === start, 'Discard modified history or storage');
+  await click('Record');
+  type(input(), '41');
+  await finish(input());
+  await click('Finish recording');
+  await doc.flush();
+  check(doc.canUndo && !doc.dirty && doc.clip.tracks[0].channels.x.some(key => key.value === 41),
+    'Finished take did not commit the Inspector edit');
+  check(writes.length === start + 1 && writes[start] === '/api/animation-clips/1', 'Expected one clip write');
+  await click('First frame');
+  type(input(), '15');
+  await finish(input());
+  await doc.flush();
+  check(evaluate(doc.clip, 0).x === 15 && !doc.dirty, 'Editing a keyed frame must update the clip');
+  await click('Stop');
+  await scene.pendingSaves;
+  check(input().value === '0' && !scene.canUndoScene && !scene.canRedoScene
+    && writes.length === start + 2 && writes.at(-1) === '/api/animation-clips/1',
+    'Preview or recording contaminated the scene');
+}
+
+// Bypass React's input value tracker to dispatch the browser's input sequence.
+function type(input, ...values) {
+  check(!input.disabled && !input.readOnly, 'Expected editable field');
+  input.focus();
+  for (const value of values) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
+async function finish(input, key = 'Enter') {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  await settle();
+  check(document.activeElement !== input, key + ' did not end editing');
+}

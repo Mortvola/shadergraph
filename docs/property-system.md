@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 complete. Milestone 9 (shared Inspector controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0 complete. Milestone 9.1 (Inspector metadata and field editing) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -497,6 +497,21 @@ Expose runtime handles with explicit read and write capabilities. Keep editor an
 
 Before selecting a host, evaluate project trust, access to browser resources, runaway code, exception recovery, debugging, hot reload and the cost of crossing an isolation boundary. JavaScript compilation alone provides no isolation. Prototype representative reads and writes in the candidate host before committing to the interface.
 
+## Milestone 9.0 — Mounted Inspector baseline
+
+Run `npm run test:inspector` with Chrome installed. Set `CHROME_BIN` to override the browser executable. The [browser fixture](../tests/inspector/baseline.jsx) mounts the production Inspector under Animation Dock with the compiled styles, scene model, playback and clip document. It uses a temporary Chrome profile, skips application startup and substitutes [in-memory HTTP responses](../tests/inspector/fixture.mjs). No project or server is required.
+
+| Interaction | Behavior to preserve through migration |
+| --- | --- |
+| Type two values in Light → Linear and press Enter | One field save and one undo step. Redo restores the final value. |
+| Switch from Point to Directional and toggle Cast Shadows | Attenuation disappears. Undo the checkbox and type separately. Point retains its own shadow flag. |
+| Edit one of two nested Lamp placements | Focused edits preview locally. Escape restores the inherited value without saving. Enter commits one override and turns the associated label blue. |
+| Click the blue label | Revert restores inheritance. Undo restores the override. Apply updates the other placement. Undo and redo restore both the flag and sibling value. Reload confirms propagation. |
+| Seek paused scene playback, pin clip preview, advance a frame and unpin | The Inspector follows playback read-only. Pinned fields edit the clip. Unpin restores the paused pose. Stop restores authored values. |
+| Record Translate X, discard, record again and finish, then edit a keyed frame | Discard leaves the clip and history untouched. The finished take and keyed edit each write only the clip. Scene history stays empty. |
+
+The complete sequence produced 13 scene writes including history replay and two clip writes. Run the [scene history suite](scene-history-testing.md) for server persistence and the [rendering suite](property-benchmarks.md#rendering-regression-suite) for WebGPU output. This baseline exercises DOM events and computed label color. It does not compare viewport pixels or measure frame time.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -509,7 +524,7 @@ The following items remain open after milestone 8.7. Inspector work can proceed 
 ### Milestone 9 — Inspector
 
 - [ ] **Consolidate repeated field wiring.** Compare [Light](../src/Inspector/Light.tsx), [Transform](../src/Inspector/Transform.tsx) and [particle emissions](../src/Inspector/ParticleSystem/PSEmissions.tsx). Move common field selection, edit grouping, override labels and recording behavior into shared controls driven by field definitions. Keep specialized editors and existing override granularity, including atomic burst lists. Verify that typing or dragging creates one undo step and cancellation restores the prior value and override flag.
-- [ ] **Exercise the mounted editor.** The [scene history tests](../tests/scene-history/scene-history.test.cjs) call `SceneValues` with mocked React integration. The [WebGPU fixture](../tests/rendering/builtins.mjs) covers rendering separately. Add a browser test or record a manual pass using two placements of a nested prefab. Edit a field, open its blue label menu, try Revert and Apply separately, then undo, redo and reload. Record a key, pause, scrub, pin and unpin a preview. Verify displayed values against the viewport and check that playback alone adds no saves or history entries. Capture numeric snapshots when comparing frames because playback reuses pose rows.
+- [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. Extend it as controls migrate. At 9.6 compare displayed values against the viewport with saved assets and verify specialized gestures, including color drag cancellation.
 
 ### Milestone 10 — Persistence and runtime boundaries
 
@@ -566,7 +581,13 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
 | [x] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
 | [x] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
-| [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |
+| [x] | 9.0. Establish Inspector baselines | Mount the Inspector and Animation Dock and verify editing, history, overrides and recording. |
+| [ ] | 9.1. Define Inspector metadata and shared editing | Reuse field definitions. Keep presentation, subscriptions and edit gestures in the editor. |
+| [ ] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
+| [ ] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
+| [ ] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
+| [ ] | 9.5. Migrate particles | Share common fields and retain specialized distribution, gradient and burst editors. |
+| [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |
 
 ## First milestone and performance checks

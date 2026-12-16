@@ -19,7 +19,7 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife') {
       name: 'omit-editor-startup',
       enforce: 'pre',
       resolveId(id) { if (id.endsWith('/State/store')) return '\0store'; },
-      load(id) { if (id === '\0store') return 'export const store = {}'; },
+      load(id) { if (id === '\0store') return 'export const store = {}; export const useStores = () => store;'; },
     }],
     build: {
       write: false, sourcemap: false, target: 'esnext', minify: 'esbuild',
@@ -93,6 +93,12 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife') {
     }
 
     const source = bundle.output.find(item => item.isEntry).code;
+    for (const asset of bundle.output) {
+      if (asset.type === 'asset' && asset.fileName.endsWith('.css')) {
+        await evaluate('document.head.appendChild(document.createElement("style")).textContent = '
+          + JSON.stringify(asset.source) + '; void 0');
+      }
+    }
     // The renderer initializes WebGPU with top-level await. Keep the CPU
     // benchmark in its original script context.
     await evaluate(format === 'es' ? '(async () => {' + source + '\n})()' : source);
