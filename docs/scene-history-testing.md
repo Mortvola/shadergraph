@@ -57,3 +57,9 @@ The integration tests exercise previews, cancellation, invalid input, one-step h
 1. Drag a Light color slider slowly, pausing for a second before release. Verify the scene previews the change. Release, undo once and redo once. Repeat with a spotlight cone handle.
 2. On a prefab instance, edit an inherited Light attenuation value. Press Escape and verify the original value returns without a blue label. Edit again and tab out. Click the blue label and revert the field.
 3. Place two instances of a particle prefab. On one, set the emission rate to zero and disable emission. Reload and verify both edits survived on that instance alone. Revert the rate and check that emission remains disabled.
+
+## Prefab path identity
+
+The integration suite deliberately makes an inner node's XOR path equal to the outer root's ID after saving a name override. It checks that the editor rejects the ambiguous hierarchy and that the server rejects targeted and legacy writes, child attachments and prefab placements. Removing the conflicting fixture restores the original override without extra children.
+
+To test restructuring manually, place a prefab containing a child and grandchild in another scene. Override the grandchild's name there. Open the source prefab, convert the child subtree into a nested prefab and reopen the outer scene. Verify the name stays on the grandchild. Repeat after undo and redo of the conversion. The automated conversion test also checks the underlying object ID and relative path at each step.

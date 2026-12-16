@@ -25,7 +25,14 @@ import {
 } from '../../Renderer/Types';
 import type PropsBase from '../../Renderer/Properties/PropsBase';
 
-type ModifierNodeEntry = { modifier: ModifierNode, node?: SceneNode }
+type ModifierNodeEntry = { modifier: ModifierNode, node?: SceneNode, paths?: Set<number> }
+
+class PrefabPathConflict extends Error {
+  constructor(modifier: ModifierNode, pathId: number) {
+    super(`Prefab instance ${modifier.id} in scene ${modifier.sceneId} has multiple nodes at path ${pathId}. `
+      + 'Open the source prefab and resolve the conflicting placements before editing this scene.');
+  }
+}
 
 type OverrideKey = { key: ComponentType, propertyPath?: string }
 type OverrideAddress = { modifierNodeId: number, sceneId: number, pathId: number }
@@ -1231,13 +1238,16 @@ class Scene implements SceneInterface {
     }
 
     const modifiers = this.getModifiers(parent)
+    const parentModifierNode = parent && this.getParentModifierNode(rootNodeId, parent, modifiers);
+    // Attachments belong to the scene containing the instance, just as on a full reload.
+    if (parentModifierNode) modifiers.splice(modifiers.findIndex(entry => entry.node === parentModifierNode));
 
     let stack: StackEntry[] = [{
       nodeId: rootNodeId,
       sceneId: rootSceneId,
       parent,
       modifiers,
-      parentModifierNode: parent ? this.getParentModifierNode(rootNodeId, parent, modifiers) : undefined,
+      parentModifierNode,
     }]
 
     while (stack.length > 0) {
@@ -1290,12 +1300,16 @@ class Scene implements SceneInterface {
           // and apply the modifications.
           let pathId = 0;
           for (let i = modifiers.length - 1; i >= 0; i -= 1) {
-            const modifier = modifiers[i].modifier
-
-            const mods = modifier.getModificationEntry(descriptor.id ^ pathId);
+            // Scope the temporary index to this occurrence. Two outer instances
+            // can legitimately expand the same stored inner modifier.
+            const entry = modifiers[i];
+            const { modifier } = entry;
+            const relative = descriptor.id ^ pathId;
+            const paths = entry.paths ??= new Set<number>();
+            if (paths.has(relative)) throw new PrefabPathConflict(modifier, relative);
+            paths.add(relative);
+            const mods = modifier.getModificationEntry(relative);
             object.applyModifications(mods.sceneObject, i === 0)
-
-            // object = await modifier.getObject(descriptor.id ^ pathId, object)
 
             pathId ^= modifier.id
           }
@@ -2112,8 +2126,12 @@ class Scene implements SceneInterface {
       if (node) {
         return node;
       }
-    } catch {
+    } catch (error) {
       // The server has already committed the edit, even if the editor cannot rebuild it.
+      if (error instanceof PrefabPathConflict) {
+        runInAction(() => { this.treeError = 'The node was saved. ' + error.message; });
+        return;
+      }
     }
     runInAction(() => {
       this.treeError = 'The node was saved, but the hierarchy could not be refreshed. Reopen the scene.';

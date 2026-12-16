@@ -533,6 +533,54 @@ test('scene history replays placement, override, attachment, move, and deletion 
 });
 
 
+test('ambiguous XOR paths reject expansion, override writes and attachments', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Collision scene');
+    const outer = await createScene(db, 'Outer');
+    const inner = await createScene(db, 'Inner');
+    const { root } = await expectSuccess(request('POST', `/api/tree-nodes/${main.id}`, {
+      ...ordinaryParent(main.rootNodeId), subSceneId: outer.id,
+    }));
+    const address = { sceneId: main.id, modifierNodeId: root.id, pathId: outer.rootNodeId };
+    const change = { key: 'name', previous: null, value: 'Only the outer node' };
+    await expectSuccess(request('PUT', '/api/node-modifications', { ...address, change }));
+    // Introduce a second target after an override already exists.
+    const nestedId = outer.rootNodeId ^ inner.rootNodeId;
+    await db.query('insert into tree_nodes(id, scene_id, parent_node_id, root_scene_id) values ($1,$2,$3,$4)',
+      [nestedId, outer.id, outer.rootNodeId, inner.id]);
+    const broken = await PropertyScene.fromDescriptor(main);
+    assert.match(broken.treeError, /multiple nodes at path/);
+    assert.ok(!broken.root);
+    for (const target of [undefined, { sceneId: outer.id, nodeId: outer.rootNodeId }]) {
+      const result = await request('PUT', '/api/node-modifications', {
+        ...address, change: { ...change, previous: change.value, value: 'Ambiguous', target },
+      });
+      assert.equal(result.status, 409);
+    }
+    const parent = { parentNodeId: null, modifierNodeId: root.id, pathId: address.pathId };
+    const duplicate = await request('POST', `/api/tree-nodes/${main.id}`, {
+      ...ordinaryParent(main.rootNodeId), subSceneId: outer.id,
+    });
+    assert.equal(duplicate.status, 409);
+    const placement = await request('POST', `/api/tree-nodes/${main.id}`, { ...parent, subSceneId: inner.id });
+    assert.equal(placement.status, 409);
+    const child = await request('POST', `/api/scene-objects/${main.id}`, { ...parent, name: 'Ambiguous child' });
+    assert.equal(child.status, 409);
+    await db.query('delete from tree_nodes where scene_id=$1 and id=$2', [outer.id, nestedId]);
+    const repaired = await PropertyScene.fromDescriptor(main);
+    assert.equal(repaired.root.children.length, 1);
+    assert.equal(repaired.root.children[0].sceneObject.name.get(), change.value);
+    assert.equal(repaired.root.children[0].children.length, 0);
+  } finally {
+    await db.end();
+  }
+});
+
 test('prefab conversion keeps original and generated identities across history', { timeout: 30_000 }, async () => {
   const db = new Client({
     host: process.env.DB_HOST,
@@ -553,7 +601,25 @@ test('prefab conversion keeps original and generated identities across history',
     const childId = child.id;
     const objectId = child.sceneObject.id;
     await scene.renameNode(child, 'Renamed child');
+    const world = await createScene(db, 'Uses the converted subtree');
+    const { root: placement } = await expectSuccess(request('POST', `/api/tree-nodes/${world.id}`, {
+      ...ordinaryParent(world.rootNodeId), subSceneId: main.id,
+    }));
+    await expectSuccess(request('PUT', '/api/node-modifications', {
+      sceneId: world.id, modifierNodeId: placement.id, pathId: childId,
+      change: { key: 'name', previous: null, value: 'Outer override' },
+    }));
+    async function verifyOuterReference() {
+      const outer = await PropertyScene.fromDescriptor(world);
+      const instance = outer.root.children[0];
+      const leaf = instance.children[0].children[0];
+      assert.equal(leaf.getPathId(instance.modifierNode), childId);
+      assert.equal(leaf.sceneObject.id, objectId);
+      assert.equal(leaf.sceneObject.name.get(), 'Outer override');
+    }
+    await verifyOuterReference();
     await scene.createPrefab(parent, folder);
+    await verifyOuterReference();
     assert.equal(folder.items.length, 1);
     const [{ id: itemId, itemId: prefabId }] = folder.items;
     const modifierId = scene.root.children[0].actualNodeId;
@@ -577,6 +643,7 @@ test('prefab conversion keeps original and generated identities across history',
     await step('undo');
     assert.equal(folder.items.length, 0);
     assert.equal(scene.root.children[0].id, parent.id);
+    await verifyOuterReference();
     const restored = scene.root.children[0].children[0];
     assert.equal(restored.id, childId);
     assert.equal(restored.sceneObject.id, objectId);
@@ -590,6 +657,7 @@ test('prefab conversion keeps original and generated identities across history',
     assert.equal(restored.sceneObject.name.get(), 'Renamed child');
     await step('redo');
     assert.equal(folder.items[0].id, itemId);
+    await verifyOuterReference();
     assert.equal(folder.items[0].itemId, prefabId);
     assert.equal(scene.root.children[0].actualNodeId, modifierId);
     assert.equal(scene.root.children[0].children[0].sceneObject.id, objectId);
