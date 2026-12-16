@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–4.1 complete. Milestone 4.2 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–4.2 complete. Milestone 4.3 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -152,7 +152,7 @@ Call `edit?.cancel()` on interruption. Each scene supports one active preview. S
 
 A changed gesture queues one save and records one history entry on success. For immediate changes use `setComponentProperty`, or `setComponentProperties` for an atomic preset. Typing groups changes to the same field until blur or 250 ms of inactivity. If a save fails, the scene restores the last confirmed value unless a newer edit is visible. A newer preview stays visible and cancel returns to the confirmed value.
 
-Light controls, spotlight cone handles and particle emission rate and enablement use this API. The scene patches the base descriptor or the local override at the selected placement. Changing an overridden field to its parent's value keeps it pinned. Use the blue label menu to revert it or apply it to a prefab. The scene preserves sibling overrides and distinguishes absent fields from zero, false and explicit null. Animation Player retains its existing policy of removing equal overrides through its own setter. Other component adapters can migrate incrementally as inheritance and typed field coverage expand.
+Light controls, spotlight cone handles and particle emission rate and enablement use this API. The scene patches the base descriptor or the local override at the selected placement. Changing an overridden field to its parent's value keeps it pinned. Use the blue label menu to revert it or apply it to a prefab. The scene preserves sibling overrides and distinguishes absent fields from zero, false and explicit null. Other component adapters can migrate incrementally as inheritance and typed field coverage expand.
 
 MobX can refresh the Inspector. Only explicit authoring commands may initiate persistence. Recording a take writes through the animation editor's explicit recording workflow. Sampling a clip never records an edit.
 
@@ -179,6 +179,14 @@ Revisit widening if large expanded prefabs become common or actual projects enco
 - The editor checks each modifier occurrence during expansion. A duplicate stops the affected tree from opening and reports the scene, modifier and path. The temporary sets are discarded after expansion.
 - The server rejects an ambiguous override, attachment destination or new placement of an already ambiguous prefab with HTTP 409. Existing placements in other scenes are not all rescanned when a source prefab changes. A conflict introduced later can therefore surface when reopening a dependent scene.
 - Open the source prefab separately and identify the two relative paths. Preserve the original override and any attached children. Undo the structural edit that introduced the conflict if possible, then reload the dependent scene and verify the intended target. Avoid automatically reassigning stored data when its intended owner is unclear.
+
+## Milestone 4.2 — Explicit overrides
+
+The presence of a local field determines whether it overrides its parent. Changing an inherited field creates an override. Returning an overridden field to the inherited value keeps it local, even if the parent later changes. The blue label stays visible. Revert removes the local field. Apply transfers it to the chosen prefab and removes it from the source placement. Undo and redo restore membership even when the value on screen stays the same.
+
+Submitting an unchanged inherited value leaves it inherited. The existing menu and override granularity stay intact, including whole transform channels, colors and clip lists. A stored zero, false, null or empty list remains an explicit override wherever the field accepts that value.
+
+[Animation Player](../src/Animation/AnimationPlayer.ts) uses [Property.replaceOverride](../src/Renderer/Properties/Property.ts) to compare an edit with the current value. Omitting the argument restores inheritance. A clip list change still removes an invalid local autoplay alias in the same history step. The comparison runs during authoring. Stored descriptors and runtime reads are unchanged.
 
 ## Runtime access and invalidation
 
@@ -238,7 +246,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 3.6. Normalize legacy particle descriptors | Migrate scalar values and negative rates, verify sparse overrides and correct naming inconsistencies. |
 | [x] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [x] | 4.1. Audit prefab identity | Retain XOR, check ambiguous addresses, verify outer references through conversion and assess wider IDs. |
-| [ ] | 4.2. Standardize override semantics | Decide how explicit pinning and equal values should behave across components. Preserve missing and nullable values. |
+| [x] | 4.2. Standardize override semantics | Keep equal overrides until apply or revert. Preserve unchanged inherited fields, existing granularity and explicit nullable values. |
 | [ ] | 4.3. Verify mixed persistence | Exercise legacy descriptor writes alongside field edits with delayed and rejected saves. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |

@@ -1382,6 +1382,15 @@ test('prefab property edits merge nested fields, restore inherited flags on fail
     equal.commit();
     await scene.pendingSaves;
     assert.deepEqual(await saved(), { emissions: { enabled: false, rate: 12 } });
+    scene.persistOverrideEdit = async () => { throw new Error('Rejected edit of a local value'); };
+    const rejected = begin();
+    rejected.preview(8);
+    rejected.commit();
+    await scene.pendingSaves;
+    scene.persistOverrideEdit = original;
+    assert.equal(emissions.rate.override, true);
+    assert.equal(node.particleRuntime.emissionRate, 12);
+    assert.deepEqual(await saved(), { emissions: { enabled: false, rate: 12 } });
     await scene.revertOverride(node, node.modifierNode, 'ParticleSystem', 'emissions.rate');
     assert.deepEqual(await saved(), { emissions: { enabled: false } });
     assert.equal(emissions.rate.override, false);
@@ -1473,6 +1482,20 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     await reopened.revertOverride(instance, instance.getTopLevelModifierNode().modifierNode, 'Light', 'color');
     assert.deepEqual([...light.color], original.color);
     assert.deepEqual(await read(), { Light: { pointCastShadows: true, pointShadowDistance: 35, linear: 0.2 } });
+    const equalLinear = lightControls(instance)('number-input')[2];
+    equalLinear.onFocus();
+    equalLinear.onChange(original.linear);
+    equalLinear.onEditEnd();
+    await reopened.pendingSaves;
+    assert.equal((await read()).Light.linear, original.linear);
+    assert.equal(lightControls(instance)('property-label').find(p => p.propertyPath === 'linear').property.override, true);
+    await db.query("update components set props = $1 where scene_object_id = $2 and type = 'Light'",
+      [JSON.stringify({ ...original, linear: 0.7 }), prefab.objectId]);
+    const changedParent = await PropertyScene.fromDescriptor(main);
+    for (const placement of changedParent.root.children) {
+      assert.equal(placement.sceneObject.components.Light.linear,
+        placement.actualNodeId === first.actualNodeId ? original.linear : 0.7);
+    }
   } finally {
     await db.end();
   }
@@ -2946,6 +2969,9 @@ test('player fields use shared property reactions, sparse overrides and plain de
   assert.deepEqual(structuredClone(player.toDescriptor(true)), { speed: 3, autoplay: null });
   player.speed.replaceOverride(4);
   player.speed.replaceOverride(2);
+  assert.equal(player.speed.override, true);
+  assert.deepEqual(structuredClone(player.toDescriptor(true)), { speed: 2, autoplay: null });
+  player.speed.replaceOverride();
   assert.equal(player.speed.override, false);
   assert.equal(player.hasOverrides, true);
   player.autoplay.replaceOverride();
@@ -2965,6 +2991,10 @@ test('player fields use shared property reactions, sparse overrides and plain de
   assert.deepEqual(structuredClone(player.toDescriptor(true)), { clips: [] });
   player.clips.replaceOverride(clips);
   assert.equal(player.effectiveAutoplay, 'Idle');
+  assert.deepEqual(structuredClone(player.toDescriptor(true)), { clips });
+  player.clips.replaceOverride();
+  assert.equal(player.hasOverrides, false);
+  player.clips.replaceOverride(structuredClone(clips));
   assert.equal(player.hasOverrides, false);
   player.machine.replace(undefined);
   assert.equal(Object.hasOwn(player.toDescriptor(false), 'machine'), false);
@@ -3995,6 +4025,14 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal(player(first).hasOverrides, false);
     assert.equal(player(first).speed.get(), 2);
     assert.deepEqual(player(first).toDescriptor(false).clips, clips);
+    const undoCount = scene.sceneUndo.length;
+    player(first).previewClipId = clipId;
+    await player(first).setOverride(first, 'clips', structuredClone(clips));
+    await player(first).setOverride(first, 'speed', 2);
+    await player(first).setOverride(first, 'autoplay', null);
+    assert.equal(scene.sceneUndo.length, undoCount);
+    assert.equal(player(first).previewClipId, clipId);
+    assert.equal(player(first).hasOverrides, false);
     const modifier = first.getTopLevelModifierNode().modifierNode;
     for (const value of [{ speed: 0 }, { clips: [{ alias: 'Bad', clipId: other }] }, { autoplay: 'Missing' }]) {
       const response = await request('PUT', '/api/node-modifications', {
@@ -4003,7 +4041,35 @@ test('nested player overrides inherit independently, undo, reload and protect as
       });
       assert.equal(response.status, 422);
     }
+    // Returning to the inherited value keeps an existing override. Reverting
+    // changes membership even though the displayed value stays the same.
+    await player(first).setOverride(first, 'speed', 3);
+    await player(inner).setOverride(inner, 'speed', 3);
+    assert.equal((await read()).speed.toDescriptor(true), 3);
+    await player(inner).setOverride(inner, 'speed', 4);
+    const changedParent = await Scene.fromDescriptor(main);
+    for (const placement of changedParent.root.children) {
+      const local = placement.actualNodeId === scene.root.children[0].actualNodeId;
+      assert.equal(player(placement.children[0]).speed.get(), local ? 3 : 4);
+      assert.equal(player(placement.children[0]).speed.override, local);
+    }
+    await player(inner).setOverride(inner, 'speed', 2);
+    await player(first).setOverride(first, 'speed', 2);
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { speed: 2 });
+    await menu(first, 'speed', 'Apply as override in Group');
+    assert.equal((await read()).speed.override, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal((await read()).speed.toDescriptor(true), 2);
+    await menu(first, 'speed', 'Revert Override');
+    assert.equal((await read()).speed.override, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal((await read()).speed.toDescriptor(true), 2);
+    await scene.stepSceneHistory('redo');
+    assert.equal((await read()).hasOverrides, false);
     await player(first).setOverride(first, 'autoplay', 'Walk');
+    await player(first).setOverride(first, 'autoplay', null);
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { autoplay: null });
+    await scene.stepSceneHistory('undo');
     const off = scene.beginPropertyEdit(first, {
       componentType: 'AnimationPlayer', path: ['autoplay'], field: player(first).autoplay, defaultValue: null,
     });
@@ -4037,7 +4103,12 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal((await read()).speed.get(), 2);
     await player(first).setOverride(first, 'clips', []);
     assert.equal((await read()).effectiveAutoplay, null);
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { clips: [] });
     assert.deepEqual((await read()).toDescriptor(false).clips, []);
+    await player(first).setOverride(first, 'clips', structuredClone(clips));
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { clips });
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { clips: [] });
     await scene.stepSceneHistory('undo');
     assert.equal((await read()).effectiveAutoplay, 'Walk');
     await menu(first, 'autoplay', 'Revert Override');

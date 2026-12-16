@@ -63,3 +63,11 @@ The integration tests exercise previews, cancellation, invalid input, one-step h
 The integration suite deliberately makes an inner node's XOR path equal to the outer root's ID after saving a name override. It checks that the editor rejects the ambiguous hierarchy and that the server rejects targeted and legacy writes, child attachments and prefab placements. Removing the conflicting fixture restores the original override without extra children.
 
 To test restructuring manually, place a prefab containing a child and grandchild in another scene. Override the grandchild's name there. Open the source prefab, convert the child subtree into a nested prefab and reopen the outer scene. Verify the name stays on the grandchild. Repeat after undo and redo of the conversion. The automated conversion test also checks the underlying object ID and relative path at each step.
+
+## Equal-value overrides
+
+1. Place two instances of a prefab with an Animation Player at speed 1. Focus **Speed** on the first and tab out without changing it. Verify the label stays unmarked and no undo step appears.
+2. Set the first speed to 2, commit, then set it back to 1 and commit. Verify **Speed** stays blue after reopening the scene.
+3. Choose **Revert Override**. The number stays at 1 and the blue label disappears. Undo and check that the blue label returns.
+4. Change the prefab speed to 3 and reopen the scene. The first instance should still run at 1 and the second at 3. Revert the first speed and verify both run at 3.
+5. On an instance with an assigned clip and inherited autoplay Off, select the clip for autoplay and then choose Off. Verify the label stays blue. Choose the clip again and remove it from the assignment list. Undo once and verify both the clip and its autoplay selection return.

@@ -2,7 +2,7 @@ import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { ComponentType } from '../Renderer/Types';
-import { comparer, runInAction } from 'mobx';
+import { runInAction } from 'mobx';
 import PropsBase from '../Renderer/Properties/PropsBase';
 import { Property, PSNumber } from '../Renderer/Properties/Property';
 import { removeUndefinedKeys } from '../Renderer/Properties/Types';
@@ -70,9 +70,8 @@ export default class AnimationPlayer extends PropsBase {
   setOverride<K extends keyof PlayerOverrides>(node: SceneNode, key: K, value?: PlayerOverrides[K]) {
     if (node.scene.sceneHistoryPending || !node.getTopLevelModifierNode()?.modifierNode) return;
     const field: Property<PlayerDescriptor[keyof PlayerOverrides]> = this[key];
-    const before = this.toDescriptor(true);
-    runInAction(() => {
-      field.replaceOverride(value);
+    const changed = runInAction(() => {
+      if (!field.replaceOverride(value)) return false;
       if (key === 'clips') {
         this.previewClipId = undefined;
         // Remove an invalid local alias in the same scene history edit.
@@ -80,10 +79,9 @@ export default class AnimationPlayer extends PropsBase {
           this.autoplay.replaceOverride();
         }
       }
+      return true;
     });
-    const after = this.toDescriptor(true);
-    if (comparer.structural(before, after)) return;
-    return node.scene.saveOverride(node, ComponentType.AnimationPlayer, after);
+    if (changed) return node.scene.saveOverride(node, ComponentType.AnimationPlayer, this.toDescriptor(true));
   }
 
   toDescriptor(overridesOnly: false): PlayerDescriptor;

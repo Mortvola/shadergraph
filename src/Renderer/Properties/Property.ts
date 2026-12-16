@@ -19,12 +19,17 @@ export class Property<T, D = T> extends PropertyBase {
     if (value !== undefined) runInAction(() => this.assign(value, override));
   }
 
-  // For editors that persist a whole override record, returning to the
-  // inherited value should remove just this field from the record.
+  // Only omission clears a local field. Matching the current value leaves
+  // membership unchanged, even when an override and its parent are equal.
   replaceOverride(value?: T) {
-    const inherited = this.inherited ? this.inherited.value : this.value;
-    const local = value !== undefined && !comparer.structural(value, inherited);
-    this.replace(local ? value : inherited, local);
+    if (value === undefined) {
+      if (!this.override) return false;
+      this.replace(this.inherited ? this.inherited.value : this.value);
+    } else {
+      if (comparer.structural(value, this.value)) return false;
+      this.replace(value, true);
+    }
+    return true;
   }
 
   applyModifications(value?: T, override = false) {
