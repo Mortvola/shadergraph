@@ -64,7 +64,7 @@ class SceneGraph implements SceneGraphInterface {
     }
     else if (component.type === ComponentType.ParticleSystem) {
       const particleSystem = component as ParticleSystem;
-      particleSystem.removeParticles()
+      particleSystem.detachEmitter();
       this.particleSystems.delete(particleSystem)
     }
   }

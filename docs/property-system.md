@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 and 7.0–7.5 complete. Milestone 7.6 (particle integration) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–7 complete. Milestone 8 (animation and material bindings) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -301,7 +301,7 @@ Births sample lifetime, speed, size, rotation and color at normalized emitter ti
 
 Sampling reads plain data and writes vectors and colors into caller-owned buffers. Every particle retains its own initial size, rotation and color. Temporary buffers are reused synchronously. Shared axes take one sample, independent axes take three in X, Y, Z order. Random gradients blend all four channels with one factor. Lifetime factors retain the seeded behavior established in 7.0.
 
-Curve sampling retains cubic interpolation and the editor’s endpoint normalization. Beyond the last point the normalized curve value defaults to one before range mapping. Gradient RGB and alpha independently default to white and opaque after their own final keys. The scene-history suite compares the runtime against the editor samplers for every distribution mode and verifies live replacements, reset and animation precedence.
+Curve sampling retains cubic interpolation and the editor’s endpoint normalization. Beyond the last point the normalized curve value defaults to one before range mapping. Gradient RGB and alpha independently default to white and opaque after their own final keys. The scene-history suite compares the runtime against [samples captured from the former editor samplers](../tests/scene-history/particle-samples.json) for every distribution mode and verifies live replacements, reset and animation precedence.
 
 ## Milestone 7.3 — Runtime emitters
 
@@ -343,6 +343,14 @@ Tests block editor property access during simulation and presentation. They cove
 - Animation binding discovery follows the live material ID. Changing material refreshes the available tracks and their unkeyed channels. Each emitter owns its animated material instance. Runtime assignments leave authored settings, persistence and history alone.
 
 The [WebGPU checks](property-benchmarks.md#rendering-regression-suite) verify instanced billboard and mesh draws across visibility and assignment changes. Scene-history tests also exercise loading races, retry, all billboard modes, paused alignment, material animation and playback reset.
+
+## Milestone 7.6 — Particle integration and verification
+
+Each placement exposes a typed `node.particleRuntime` handle. A script can change emission, update distributions and module settings, replace bursts or select a mesh or material. These writes stay local to the placement and bypass persistence and undo history. Animation masks keyed values until the track releases them. A backward seek replays the seeded simulation with the **current live settings** for the entire interval. Playback does not record a timeline of script calls. A fresh playback session restores the effective authored settings, including nested prefab overrides.
+
+The scene node owns synchronization with authored properties. [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) takes only the runtime, and the prepared samplers now provide the sole implementation of particle sampling. Seeking clears the simulated particles and keeps the loaded batch. Removing a component or subtree also detaches the separate render root, cancels pending presentation and releases the emitter’s references to the batch.
+
+The [integration tests](../tests/scene-history/scene-history.test.cjs) exercise two nested placements through playback, seek, stop, restart, apply, undo, redo and revert. A MobX reaction first detects an authored property read, then records zero dependencies during synchronous simulation, completion checks and warmed presentation with and without animation. This check excludes asynchronous asset loading, binding discovery and editor synchronization. See the [final performance comparison](property-benchmarks.md#milestone-76-final-particle-comparison).
 
 ## Runtime access and invalidation
 
@@ -411,14 +419,14 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 6.3. Transform | Migrate transform channels and invalidate dependent matrices and bounds. |
 | [x] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
 | [x] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |
-| [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
+| [x] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
 | [x] | 7.0. Establish simulation behavior | Correct the seven simulation findings and capture seeded CPU and WebGPU baselines. |
 | [x] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
 | [x] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
 | [x] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
 | [x] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
 | [x] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
-| [ ] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
+| [x] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |

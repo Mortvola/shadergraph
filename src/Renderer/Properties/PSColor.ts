@@ -1,5 +1,4 @@
 import { observable, runInAction } from 'mobx';
-import { lerp } from '../Math';
 import type { PSColorDescriptor} from '../ParticleSystem/Types';
 import { PSColorType } from '../ParticleSystem/Types';
 import Gradient from '../ParticleSystem/Gradient';
@@ -117,32 +116,6 @@ class PSColor extends PropertyBase {
       })
     }
   }
-
-  getColor(t: number, random = Math.random): number[] {
-    switch (this.style) {
-      case PSColorType.Constant:
-        return this.color[0];
-
-      case PSColorType.Random: {
-        const r = random();
-
-        return lerp(this.color[0], this.color[1], r)
-      }
-
-      case PSColorType.Gradient:
-        return this.gradients[0].getColor(t);
-
-      case PSColorType.RandomGradient: {
-        const color1 = this.gradients[0].getColor(t);
-        const color2 = this.gradients[1].getColor(t);
-
-        const r = random();
-
-        return lerp(color1, color2, r)
-      }
-    }
-  }
 }
 
 export default PSColor;
-

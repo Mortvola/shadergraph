@@ -124,7 +124,9 @@ class SceneNode {
     cube?.resetRuntime();
     const player = this.sceneObject.components[ComponentType.AnimationPlayer] as AnimationPlayer | undefined;
     player?.resetRuntime();
-    this.particleSystem?.resetRuntime();
+    const particles = this.sceneObject.components[ComponentType.ParticleSystem] as ParticleSystemProps | undefined;
+    particles?.resetRuntime();
+    this.particleSystem?.resetSimulation();
     for (const child of this.children) child.resetRuntime();
   }
 
@@ -410,7 +412,7 @@ class SceneNode {
     }
     const props = this.sceneObject.components[type] as ParticleSystemProps | undefined;
     if (props && !this.particleSystem) {
-      this.particleSystem = new ParticleSystem(props);
+      this.particleSystem = new ParticleSystem(props.emissions.runtime);
       this.particleSystem.runtime.onMaterialChange = () => this.materialBinding?.reportChanged();
       this.renderNode.addComponent(this.particleSystem);
       this.materialBinding?.reportChanged();

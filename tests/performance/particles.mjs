@@ -16,12 +16,13 @@ const gradient = value => ({
   alphaKeys: [{ position: 0, value: 1 }, { position: 1, value: 0 }],
 });
 function emitter(count, settings) {
-  const system = new ParticleSystem(new ParticleSystemProps({
+  const props = new ParticleSystemProps({
     duration: 10, loop: false, lifetime: constant(10), maxPoints: count,
     shape: { type: 'Box' }, renderer: { enabled: false },
     emissions: { rate: 0, bursts: [{ time: 0, cycles: 1, probability: 1, interval: 1, count: constant(count) }] },
     ...settings,
-  }));
+  });
+  const system = new ParticleSystem(props.emissions.runtime);
   new RenderNode().addComponent(system);
   system.resetSimulation(seededRandom(17));
   return system;

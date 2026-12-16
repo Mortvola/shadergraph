@@ -177,7 +177,7 @@ const workloads = {
   async particles() {
     const props = new ParticleSystemProps({ maxPoints: 10000, duration: 60, lifetime: { value: [60, 60] },
       emissions: { rate: 10000 }, shape: { type: 'Sphere' }, collision: { enabled: false } });
-    const system = new ParticleSystem(props);
+    const system = new ParticleSystem(props.emissions.runtime);
     new RenderNode().addComponent(system);
     system.resetSimulation(seededRandom(3));
     let tick = 0;

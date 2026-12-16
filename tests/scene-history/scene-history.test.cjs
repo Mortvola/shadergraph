@@ -90,10 +90,16 @@ const particleResources = load('src/Renderer/ParticleSystem/ParticleResources.ts
   '../Drawables/SceneNodes/utils': load('src/Renderer/Drawables/SceneNodes/utils.ts'),
   '../Models/ModelManager': { modelManager: particleModels },
 });
+function sampleVector(field, time, random = Math.random) {
+  const result = [];
+  samplers.prepareVector(field.toDescriptor(false))(time, random, result);
+  return result;
+}
+
 const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
   'wgpu-matrix': matrix,
   '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
-  '../Drawables/Component': { default: class {} },
+  '../Drawables/Component': { default: class { constructor(type) { this.type = type; } } },
   '../Drawables/SceneNodes/RenderNode': renderNodes,
   '../Types': rendererTypes,
   './Types': particleTypes,
@@ -2211,18 +2217,18 @@ test('particle value migration preserves curves, existing axes and sparse inheri
     const reopened = await PropertyScene.fromDescriptor(main);
     const instance = reopened.root.children.find(node => node.actualNodeId === first.actualNodeId);
     const props = instance.sceneObject.components.ParticleSystem;
-    assert.deepEqual([...props.startSize.getValue(0, () => 0.25)], [4, 4, 4]);
-    assert.deepEqual([...props.lifetimeSize.size.getValue(0, () => 0.75)], [8, 8, 8]);
+    assert.deepEqual([...sampleVector(props.startSize, 0, () => 0.25)], [4, 4, 4]);
+    assert.deepEqual([...sampleVector(props.lifetimeSize.size, 0, () => 0.75)], [8, 8, 8]);
     assert.equal(instance.particleRuntime.emissionRate, 0);
     await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'emissions.rate');
     assert.equal(instance.particleRuntime.emissionRate, 12);
     assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: overrides });
     await reopened.revertOverride(instance, instance.modifierNode, 'ParticleSystem', 'lifetimeSize.size');
-    assert.deepEqual([...props.lifetimeSize.size.getValue(0)], [4, 4, 4]);
+    assert.deepEqual([...sampleVector(props.lifetimeSize.size, 0)], [4, 4, 4]);
     await reopened.stepSceneHistory('undo');
     assert.deepEqual(await read(first), { name: 'Custom', ParticleSystem: overrides });
     await reopened.stepSceneHistory('redo');
-    assert.deepEqual([...props.lifetimeSize.size.getValue(0)], [4, 4, 4]);
+    assert.deepEqual([...sampleVector(props.lifetimeSize.size, 0)], [4, 4, 4]);
   } finally {
     await db.end();
   }
@@ -2483,11 +2489,11 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     edit('startSpeed', {}, 'discrete', true);
     await scene.pendingSaves;
     await step('undo');
-    assert.equal(startSpeed.getValue(0, () => 1), 10);
+    assert.equal(samplers.prepareScalar(startSpeed.toDescriptor(false))(0, () => 1), 10);
     await step('redo');
     const reopened = new psValue.default((await saved()).startSpeed);
-    assert.equal(reopened.getValue(0, () => 0), 4);
-    assert.equal(reopened.getValue(0, () => 1), 8);
+    assert.equal(samplers.prepareScalar(reopened.toDescriptor(false))(0, () => 0), 4);
+    assert.equal(samplers.prepareScalar(reopened.toDescriptor(false))(0, () => 1), 8);
   } finally {
     await db.end();
   }
@@ -2546,19 +2552,19 @@ test('particle size and rotation history restores axis mode, individual axes, an
     editAxis(2, 2);
     editAxis(2, 24);
     await scene.pendingSaves;
-    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
+    assert.deepEqual(Array.from(sampleVector(startSize, 0)), [12, 4, 24]);
     await step('undo');
-    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 6]);
+    assert.deepEqual(Array.from(sampleVector(startSize, 0)), [12, 4, 6]);
     await step('undo');
-    assert.deepEqual(Array.from(startSize.getValue(0)), [2, 4, 6]);
+    assert.deepEqual(Array.from(sampleVector(startSize, 0)), [2, 4, 6]);
     await step('undo');
     assert.equal(startSize.separateAxes, false);
-    assert.deepEqual(Array.from(startSize.getValue(0)), [2, 2, 2]);
+    assert.deepEqual(Array.from(sampleVector(startSize, 0)), [2, 2, 2]);
     assert.deepEqual((await saved()).startSize, initial.startSize);
     await step('redo');
     await step('redo');
     await step('redo');
-    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
+    assert.deepEqual(Array.from(sampleVector(startSize, 0)), [12, 4, 24]);
 
     edit('startRotation', { separateAxes: true });
     edit('startRotation', { type: particleTypes.PSValueType.Curve });
@@ -2575,7 +2581,7 @@ test('particle size and rotation history restores axis mode, individual axes, an
     await step('undo');
     assert.equal(startRotation.values[2].curve[0].points[0].y, 1);
     assert.equal(startRotation.style, particleTypes.PSValueType.Curve);
-    assert.deepEqual(Array.from(startSize.getValue(0)), [12, 4, 24]);
+    assert.deepEqual(Array.from(sampleVector(startSize, 0)), [12, 4, 24]);
     await step('redo');
     assert.equal(startRotation.values[2].curve[0].points[0].y, 0.3);
 
@@ -2589,7 +2595,7 @@ test('particle size and rotation history restores axis mode, individual axes, an
     assert.equal(startRotation.values[2].curve[1].points[0].y, 1);
     await step('redo');
     const reopened = new PSValue3D((await saved()).startRotation);
-    assert.deepEqual([...reopened.getValue(0, () => 0.5)], [1, 1, 0.5]);
+    assert.deepEqual([...sampleVector(reopened, 0, () => 0.5)], [1, 1, 0.5]);
   } finally {
     await db.end();
   }
@@ -4434,6 +4440,141 @@ test('nested prefab emission rates isolate live writes and restore authored valu
   }
 });
 
+test('nested animated particle placements replay current live settings and keep prefab history isolated', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  let base;
+  try {
+    base = await createScene(db, 'Sparks');
+    const prefab = await createScene(db, 'Torch');
+    const main = await createScene(db, 'Courtyard');
+    const descriptor = {
+      duration: 1, loop: false, emissions: { rate: 2 }, shape: { type: 'Box' },
+      startSpeed: { value: [1, 1] }, lifetime: { value: [0.75, 0.75] },
+      renderer: { enabled: true }, collision: { enabled: false },
+    };
+    const player = { clips: [{ clipId: 1, alias: 'Flash' }], autoplay: 'Flash', speed: 1 };
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2),($1,'AnimationPlayer',$3)",
+      [base.objectId, JSON.stringify(descriptor), JSON.stringify(player)]);
+    const group = await PropertyScene.fromDescriptor(prefab);
+    await group.instantiatePrefab(base.id, group.root);
+    const rate = node => node.sceneObject.components.ParticleSystem.emissions.rate;
+    rate(group.root.children[0]).set(4, true);
+    await group.pendingSaves;
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children.map(node => node.children[0]);
+    const a = first.particleRuntime;
+    const b = second.particleRuntime;
+    rate(first).set(6, true);
+    await scene.pendingSaves;
+    const persisted = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id in ($1,$2) order by scene_id,node_id,path_id',
+      [main.id, prefab.id],
+    )).rows;
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const stored = await persisted();
+    const pending = scene.saves.enqueue;
+    let writes = 0;
+    scene.saves.enqueue = (...args) => { writes++; return pending.apply(scene.saves, args); };
+    const graph = new SceneGraph();
+    graph.addNode(scene.root.renderNode);
+    assert.equal(graph.particleSystems.size, 2);
+    const target = { component: 'ParticleSystem', property: 'emissionRate', nodeId: null, instancePath: [] };
+    const clip = { duration: 1, loop: false, tracks: [{
+      target, channels: { x: [{ time: 0, value: 8, interpolation: 'step' }] },
+    }] };
+    const playback = new playbackModule.default(scene.root, { find: () => ({ clip }) });
+    const camera = { viewTransform: matrix.mat4.translation([0, 0, 8]) };
+    async function frame(now) {
+      await playback.frame(now, graph, async (ms, dt) => {
+        for (const system of graph.particleSystems) await system.update(ms, dt, camera);
+      });
+      for (const system of graph.particleSystems) await system.present(camera);
+    }
+    const snapshot = node => [...node.particleSystem.particles.values()].map(p =>
+      [p.startTime, ...p.position, ...p.velocity, ...p.drawable.color, ...p.renderNode.transform]);
+    playback.play();
+    assert.deepEqual([a.emissionRate, b.emissionRate], [6, 4]);
+    a.emissionRate = 0;
+    a.update({ startSpeed: { value: [3, 3] }, lifetimeSize: { enabled: true } });
+    await frame(0);
+    await frame(250);
+    playback.pause();
+    assert.equal(first.positionPreview.components.emissionRate[0], 8);
+    assert.ok(snapshot(first).length > 1);
+    assert.equal(a.emissionRate, 0);
+    assert.equal(b.emissionRate, 4);
+    assert.equal(snapshot(first)[0][6], 3);
+    assert.equal(snapshot(second)[0][6], 1);
+    const sibling = snapshot(second);
+    // A backward seek reconstructs the entire prefix with the current live values.
+    a.update({ startSpeed: { value: [5, 5] } });
+    playback.play();
+    await frame(500);
+    await frame(750);
+    playback.seek(0.25);
+    await frame(750);
+    const replayed = snapshot(first);
+    assert.equal(replayed[0][6], 5);
+    assert.deepEqual(snapshot(second), sibling);
+    playback.seek(0);
+    await frame(750);
+    playback.seek(0.25);
+    await frame(750);
+    assert.deepEqual(snapshot(first), replayed);
+    playback.control(first.sceneObject.components.AnimationPlayer, 'stop');
+    playback.seek(0.625);
+    await frame(750);
+    assert.equal(first.particleSystem.preview?.emissionRate, undefined);
+    assert.ok(snapshot(first).every(row => row[0] <= 250));
+    assert.ok(snapshot(second).some(row => row[0] > 250));
+    playback.play();
+    await frame(1000);
+    await frame(2500);
+    assert.equal(playback.playing, false);
+    assert.equal(first.particleSystem.needsPlayback, false);
+    playback.play();
+    assert.equal(playback.time, 0);
+    assert.deepEqual([a.emissionRate, b.emissionRate], [6, 4]);
+    assert.equal(a.settings.startSpeed.value[0], 1);
+    await frame(2600);
+    playback.stop();
+    assert.equal(first.particleSystem.particles.size, 0);
+    await scene.pendingSaves;
+    scene.saves.enqueue = pending;
+    assert.equal(writes, 0);
+    assert.equal(history(), before);
+    assert.deepEqual(await persisted(), stored);
+    assert.deepEqual((await db.query("select props from components where scene_object_id=$1 and type='ParticleSystem'",
+      [base.objectId])).rows[0].props, descriptor);
+    const apply = scene.getApplyTargets(first, 'ParticleSystem', 'emissions.rate')
+      .find(entry => entry.label === 'Apply as override in Torch');
+    assert.ok(apply);
+    apply.action();
+    await scene.pendingSaves;
+    await delay(0);
+    assert.deepEqual([a.emissionRate, b.emissionRate], [6, 6]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([a.emissionRate, b.emissionRate], [6, 4]);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual([a.emissionRate, b.emissionRate], [6, 6]);
+    await scene.stepSceneHistory('undo');
+    await scene.revertOverride(first, first.getTopLevelModifierNode().modifierNode, 'ParticleSystem', 'emissions.rate');
+    assert.deepEqual([a.emissionRate, b.emissionRate], [4, 4]);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    // The in-memory clip ID may be assigned to a real project clip in a later test.
+    if (base) await db.query("delete from components where scene_object_id=$1 and type='AnimationPlayer'", [base.objectId]);
+    await db.end();
+  }
+});
+
 test('emission tracks mask live writes until release', () => {
   const object = sceneObjectModule.default.fromDescriptor({
     id: 1, name: 'Emitter', components: ['Transform', 'AnimationPlayer', 'ParticleSystem'],
@@ -4479,7 +4620,7 @@ test('emission tracks mask live writes until release', () => {
 
 test('live emission writes and sampled tracks drive simulation without reading the authored wrapper', async () => {
   const emissions = new Emissions({ rate: 2 });
-  const system = new ParticleSystem({ emissions });
+  const system = new ParticleSystem(emissions.runtime);
   const runtime = system.runtime;
   const births = [];
   system.emitOne = time => births.push(time);
@@ -4511,10 +4652,10 @@ function burstEmitter(rows, settings = {}) {
       lifetime: { value: [30, 30] }, shape: { enabled: false }, renderer: { enabled: false }, ...settings,
     }],
   ])).components.ParticleSystem;
-  const emitter = new ParticleSystem(props);
+  const emitter = new ParticleSystem(props.emissions.runtime);
   emitter.renderNode = { active: true, transform: matrix.mat4.identity() };
   return {
-    emitter,
+    emitter, props,
     tick: time => emitter.update(time, 0, {}),
     births: () => [...emitter.particles.values()].map(p => p.startTime).sort((a, b) => a - b),
   };
@@ -4524,7 +4665,10 @@ function particleCurve(start, end) {
   return { points: [{ x: 0, y: start }, { x: 1, y: end }] };
 }
 
-test('prepared scalar and vector samplers match editor curves, ranges and random draw order', () => {
+// Recorded from the editor samplers at 166d74d before removing the duplicate implementations.
+const legacySamples = require('./particle-samples.json');
+
+test('prepared scalar and vector samplers match captured editor curves, ranges and random draw order', () => {
   const { seededRandom } = load('src/Animation/Simulation.ts');
   const a = seededRandom(74);
   const b = seededRandom(74);
@@ -4535,18 +4679,22 @@ test('prepared scalar and vector samplers match editor curves, ranges and random
   const times = [-1, 0, 0.1, 0.2, 0.5, 0.8, 1, 1.1];
   for (const type of Object.values(particleTypes.PSValueType)) {
     const descriptor = { type, curve: [{ points }, particleCurve(1, 0)], value: [-2, 5], curveRange: [7, -3] };
-    const field = new psValue.default(descriptor);
+    const expected = legacySamples[type];
+    const draws = type.startsWith('Random') ? 1 : 0;
     const decoded = particleSchema.particleProperties.decodeOverrides({ lifetime: descriptor });
     const sample = samplers.prepareScalar(decoded.lifetime);
-    for (const t of times) assert.equal(sample(t, a), field.getValue(t, b));
+    assert.deepEqual(times.map(t => sample(t, a)), expected.scalar);
+    for (let i = 0; i < draws * times.length; i++) b();
     assert.equal(a(), b());
     for (const separateAxes of [false, true]) {
       const vector = new PSValue3D({ type, separateAxes, values: [descriptor, { value: [2, 4] }, descriptor] });
       const sampleInto = samplers.prepareVector(vector.toDescriptor(false));
       const out = [];
-      for (const t of times) {
+      const vectors = separateAxes ? expected.axes : expected.shared;
+      for (const [index, t] of times.entries()) {
         sampleInto(t, a, out);
-        assert.deepEqual(out, [...vector.getValue(t, b)]);
+        assert.deepEqual(out, vectors[index]);
+        for (let i = 0; i < draws * (separateAxes ? 3 : 1); i++) b();
       }
       assert.equal(a(), b());
     }
@@ -4566,27 +4714,23 @@ test('prepared colors preserve independent RGB and opacity endpoints and one dra
     });
     const sample = samplers.prepareColor(field.toDescriptor(false));
     const out = [];
-    for (const t of [0, 0.1, 0.2, 0.4, 0.6, 0.7, 0.8, 1]) {
+    for (const [index, t] of [0, 0.1, 0.2, 0.4, 0.6, 0.7, 0.8, 1].entries()) {
       let draws = 0;
       sample(t, () => { draws++; return 0.3; }, out);
       assert.equal(draws, type.startsWith('Random') ? 1 : 0);
-      assert.deepEqual(out, [...field.getColor(t, () => 0.3)]);
+      assert.deepEqual(out, legacySamples.colors[type][index]);
     }
   }
 });
 
 test('simulation uses live sampler replacements without consulting editor distributions', async () => {
-  const { emitter, tick, births } = burstEmitter([{}], {
+  const { emitter, props, tick, births } = burstEmitter([{}], {
     shape: { type: 'Box' }, lifetimeVelocity: { enabled: true }, lifetimeRotation: { enabled: true },
     lifetimeColor: { enabled: true }, lifetimeSize: { enabled: true }, renderer: { enabled: true },
   });
-  const { props, runtime } = emitter;
+  const { runtime } = emitter;
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(19));
   const forbidden = () => { throw new Error('Read editor sampler'); };
-  for (const field of [props.startSpeed, props.startSize, props.startRotation, props.lifetime,
-    props.gravityModifier, props.lifetimeVelocity.speedModifier, props.lifetimeRotation.angularVelocity,
-    props.lifetimeSize.size]) field.getValue = forbidden;
-  props.startColor.getColor = props.lifetimeColor.color.getColor = forbidden;
   props.emissions.bursts.get = forbidden;
   const size = runtime.samplers.startSize;
   runtime.update({ lifetime: { value: [4, 4] }, startSpeed: { value: [6, 6] } });
@@ -4608,7 +4752,7 @@ test('simulation uses live sampler replacements without consulting editor distri
   await emitter.present({ viewTransform: matrix.mat4.translation([0, 0, 10]) });
   emitter.preview = undefined;
   assert.equal(runtime.samplers.lifetime(0, forbidden), 8);
-  emitter.resetRuntime();
+  props.resetRuntime();
   assert.equal(runtime.samplers.lifetime(0, forbidden), 30);
 });
 
@@ -4652,10 +4796,76 @@ function presentationEmitter(renderer = {}) {
   return { ...fixture, present: () => fixture.emitter.present(camera) };
 }
 
+test('steady particle simulation, playback completion and presentation have zero MobX dependencies', async () => {
+  const { seededRandom } = load('src/Animation/Simulation.ts');
+  const range = { type: 'RandomCurve', curve: [particleCurve(0, 1), particleCurve(1, 0)] };
+  const vector = { type: 'RandomCurve', separateAxes: true, values: [range, range, range] };
+  const { emitter, props, tick } = burstEmitter([{ cycles: 3, interval: 0.25 }], {
+    shape: { type: 'Sphere' }, startSize: vector, gravityModifier: { value: [2, 2] },
+    lifetimeVelocity: { enabled: true, speedModifier: range },
+    lifetimeRotation: { enabled: true, angularVelocity: vector },
+    lifetimeColor: { enabled: true }, lifetimeSize: { enabled: true, size: vector },
+    collision: { enabled: true }, renderer: { enabled: true },
+  });
+  const camera = { viewTransform: matrix.mat4.translation([2, 1, 5]) };
+  emitter.resetSimulation(seededRandom(35));
+  emitter.runtime.emissionRate = 8;
+  await tick(0);
+  // Resolve resources before tracking. MobX tracks synchronous work only.
+  await emitter.present(camera);
+  async function dependencies(run) {
+    const probe = new mobx.Reaction('particle loop', () => {}, error => { throw error; });
+    try {
+      let result;
+      probe.track(() => { result = run(); });
+      await result;
+      return (mobx.getDependencyTree(probe).dependencies ?? []).map(entry => entry.name);
+    } finally {
+      probe.dispose();
+    }
+  }
+  assert.ok((await dependencies(() => props.duration.get())).length, 'Probe must detect an editor property read');
+  assert.deepEqual(await dependencies(() => emitter.needsPlayback), []);
+  assert.deepEqual(await dependencies(() => tick(500)), []);
+  assert.ok(emitter.particles.size > 3);
+  assert.deepEqual(await dependencies(() => emitter.present(camera)), []);
+  emitter.preview = { emissionRate: [2], gravityModifier: [0] };
+  assert.deepEqual(await dependencies(() => tick(750)), []);
+  assert.deepEqual(await dependencies(() => emitter.present(camera)), []);
+  assert.deepEqual(await dependencies(() => emitter.needsPlayback), []);
+});
+
+test('removing and reattaching an emitter releases the old render root and batch', async () => {
+  const graph = new SceneGraph();
+  const node = new renderNodes.default();
+  const { emitter, tick, present } = presentationEmitter();
+  node.addComponent(emitter);
+  graph.addNode(node);
+  await tick(0);
+  await present();
+  const firstBatch = emitter.presented;
+  assert.ok(firstBatch);
+  assert.equal(graph.rootRenderNode.nodes.length, 2);
+  graph.removeNode(node);
+  assert.equal(graph.particleSystems.size, 0);
+  assert.equal(graph.rootRenderNode.nodes.length, 0);
+  assert.equal(emitter.rootNode.parentNode, null);
+  assert.equal(emitter.particles.size, 0);
+  assert.equal(emitter.resources, undefined);
+  assert.equal(emitter.presented, undefined);
+  graph.addNode(node);
+  await tick(1000);
+  await present();
+  assert.equal(emitter.particles.size, 2);
+  assert.notEqual(emitter.presented, firstBatch);
+  node.removeComponent(emitter);
+  assert.equal(graph.rootRenderNode.nodes.length, 1);
+  assert.equal(graph.particleSystems.size, 0);
+});
+
 test('paused particles share one batch, resume on enable and refresh live material and alignment', async t => {
   const calls = t.mock.method(particleBatches, 'prepareBatch');
   const { emitter, tick, present } = presentationEmitter();
-  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Read editor ' + String(key)); } });
   await tick(0);
   await present();
   const [a, b] = emitter.particles.values();
@@ -4710,7 +4920,7 @@ test('mesh replacements ignore stale requests, retain valid geometry and allow e
     return deferred.promise;
   });
   const model = id => ({ components: [{ drawable: new ParticleMesh(id) }], nodes: [] });
-  const { emitter, tick, present } = presentationEmitter();
+  const { emitter, props, tick, present } = presentationEmitter();
   await tick(0);
   await present();
   const [p, q] = emitter.particles.values();
@@ -4727,18 +4937,18 @@ test('mesh replacements ignore stale requests, retain valid geometry and allow e
   assert.equal(q.drawable.drawable, p.drawable.drawable);
   requests[0].reject(new Error('stale'));
   await delay(0);
-  assert.equal(emitter.props.renderer.meshLoadError, undefined);
+  assert.equal(props.renderer.meshLoadError, undefined);
   emitter.runtime.setMesh(9);
   await present();
   requests[2].resolve(undefined);
   await delay(0);
   await present();
-  assert.match(emitter.props.renderer.meshLoadError, /no usable mesh/);
+  assert.match(props.renderer.meshLoadError, /no usable mesh/);
   assert.equal(requests.length, 3);
   assert.equal(p.drawable.drawable.id, 8);
   emitter.runtime.setMesh(9);
   await present();
-  assert.equal(emitter.props.renderer.meshLoadError, undefined);
+  assert.equal(props.renderer.meshLoadError, undefined);
   requests[3].resolve(model(9));
   await delay(0);
   await present();
@@ -4754,8 +4964,8 @@ test('authored mesh retry and silent replacements refresh a paused emitter', asy
     if (!failed) { failed = true; return undefined; }
     return { nodes: [], components: [{ drawable: new ParticleMesh(id) }] };
   });
-  const { emitter, tick, present } = presentationEmitter({ mode: 'Mesh', meshId: 17 });
-  const { renderer } = emitter.props;
+  const { emitter, props, tick, present } = presentationEmitter({ mode: 'Mesh', meshId: 17 });
+  const { renderer } = props;
   await tick(0);
   await present();
   assert.match(renderer.meshLoadError, /no usable mesh/);
@@ -4775,7 +4985,7 @@ test('authored mesh retry and silent replacements refresh a paused emitter', asy
 });
 
 test('failed material replacements retry only on demand and obsolete loads cannot overwrite a newer batch', async t => {
-  const { emitter, tick, present } = presentationEmitter({ materialId: 1 });
+  const { emitter, props, tick, present } = presentationEmitter({ materialId: 1 });
   await tick(0);
   await present();
   const [p] = emitter.particles.values();
@@ -4794,7 +5004,7 @@ test('failed material replacements retry only on demand and obsolete loads canno
   await present();
   assert.equal(requests.length, 2);
   assert.equal(p.drawable.materialId, 1);
-  assert.match(emitter.props.renderer.materialLoadError, /bad material/);
+  assert.match(props.renderer.materialLoadError, /bad material/);
   emitter.runtime.setMaterial(3);
   await present();
   requests[2].resolve(requests[2].create);
@@ -4805,7 +5015,7 @@ test('failed material replacements retry only on demand and obsolete loads canno
   await delay(0);
   await present();
   assert.equal(p.drawable.materialId, 3);
-  assert.equal(emitter.props.renderer.materialLoadError, undefined);
+  assert.equal(props.renderer.materialLoadError, undefined);
 });
 
 test('pending particle loads never attach after expiry, disable or emitter removal', async t => {
@@ -4846,17 +5056,17 @@ test('random curve interpolation samples both curves and respects shared and sep
   const scalar = new psValue.default({ type: 'RandomCurve', ...axis });
   const random = seededRandom(7);
   const expected = seededRandom(7);
-  assert.equal(scalar.getValue(0.5, random), 4 + 4 * expected());
-  assert.equal(scalar.getValue(1, random), 6);
+  assert.equal(samplers.prepareScalar(scalar.toDescriptor(false))(0.5, random), 4 + 4 * expected());
+  assert.equal(samplers.prepareScalar(scalar.toDescriptor(false))(1, random), 6);
   expected();
   const vector = new PSValue3D({
     type: 'RandomCurve', separateAxes: false,
     values: [axis, { ...axis, curveRange: [0, 8] }, { ...axis, curveRange: [10, 2] }],
   });
   const shared = 4 + 4 * expected();
-  assert.deepEqual([...vector.getValue(0.5, random)], [shared, shared, shared]);
+  assert.deepEqual([...sampleVector(vector, 0.5, random)], [shared, shared, shared]);
   vector.separateAxes = { value: true };
-  assert.deepEqual([...vector.getValue(0.5, random)], [4 + 4 * expected(), 2 + 4 * expected(), 8 - 4 * expected()]);
+  assert.deepEqual([...sampleVector(vector, 0.5, random)], [4 + 4 * expected(), 2 + 4 * expected(), 8 - 4 * expected()]);
   assert.equal(random(), expected());
 });
 
@@ -4904,10 +5114,10 @@ test('burst counts sample each scheduled age, round half up and restart each per
 });
 
 test('emitter timing uses live duration and loop while delay applies on reinitialization', async () => {
-  const { emitter, tick, births } = burstEmitter([{}], { duration: 2, startDelay: 0.25, loop: true });
+  const { emitter, props, tick, births } = burstEmitter([{}], { duration: 2, startDelay: 0.25, loop: true });
   const forbidden = () => { throw new Error('Read an authored emitter setting'); };
-  for (const field of ['duration', 'loop', 'startDelay', 'maxPoints', 'space']) emitter.props[field].get = forbidden;
-  emitter.props.shape.enabled.get = emitter.props.shape.type.get = forbidden;
+  for (const field of ['duration', 'loop', 'startDelay', 'maxPoints', 'space']) props[field].get = forbidden;
+  props.shape.enabled.get = props.shape.type.get = forbidden;
   await tick(0);
   emitter.runtime.update({ startDelay: 1, duration: 0.5 });
   await tick(750);
@@ -5088,7 +5298,6 @@ test('live lifetime toggles preserve momentum, accumulated rotation and animated
     shape: { type: 'Box' }, startSpeed: { value: [8, 8] },
   });
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(21));
-  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Simulation read editor ' + String(key)); } });
   await tick(0);
   const p = emitter.particles.values().next().value;
   const initial = p.rotation[0];
@@ -5127,7 +5336,6 @@ test('live collision settings use birth size and retain post-impact velocity whe
     startSize: vector(2), lifetimeSize: { enabled: true, size: vector(5) },
   });
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(9));
-  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Simulation read editor ' + String(key)); } });
   await tick(0);
   const p = emitter.particles.values().next().value;
   p.position.set([0, 2, 0, 1]);
@@ -5156,7 +5364,6 @@ test('live collision settings use birth size and retain post-impact velocity whe
 test('paused presentation applies and removes live size and color independently of simulation', async () => {
   const { emitter, tick } = burstEmitter([{}], { renderer: { enabled: true } });
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(3));
-  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Presentation read editor ' + String(key)); } });
   await tick(0);
   const p = emitter.particles.values().next().value;
   const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
@@ -5321,7 +5528,7 @@ test('disabled emissions skip bursts and continuous births while live particles 
       lifetime: { value: [1, 1] }, shape: { enabled: false }, renderer: { enabled: false },
     }],
   ])).components.ParticleSystem;
-  const system = new ParticleSystem(props);
+  const system = new ParticleSystem(props.emissions.runtime);
   system.renderNode = { active: true, transform: require('wgpu-matrix').mat4.identity() };
   const times = () => [...system.particles.values()].map(p => p.startTime);
   const tick = time => system.update(time, 0, {});
@@ -5357,7 +5564,7 @@ test('particle replay reconstructs seeded sphere emissions, positions and veloci
   const props = sceneObjectModule.default.fromDescriptor({ id: 1, components: ['ParticleSystem'], name: 'Emitter' }, new Map([
     ['ParticleSystem', { shape: { type: 'Sphere' }, collision: { enabled: false } }],
   ])).components.ParticleSystem;
-  const emitter = new ParticleSystem(props);
+  const emitter = new ParticleSystem(props.emissions.runtime);
   emitter.renderNode = { active: true, transform: matrix.mat4.identity() };
   const simulation = new Simulation();
   async function snapshot(time) {
@@ -5378,7 +5585,7 @@ test('particle replay reconstructs seeded sphere emissions, positions and veloci
 });
 
 test('animated particle rate carries fractional emissions across changes and respects capacity', async () => {
-  const system = new ParticleSystem({ emissions: new Emissions() });
+  const system = new ParticleSystem(new Emissions().runtime);
   system.runtime.update({ maxPoints: 3 });
   const births = [];
   system.emitOne = time => {

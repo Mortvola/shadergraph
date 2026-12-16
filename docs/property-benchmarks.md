@@ -197,3 +197,34 @@ Both benchmark suites passed all 13 workloads with unchanged limits. The final t
 Pose preparation now reuses scratch storage and runs synchronously across the batch. The full draw includes waiting for the GPU queue. Its median improved slightly while its p95 increased from 4.6 to 5.8 ms, below the 7.0 reference of 8.8 ms.
 
 The rendering suite passed 17 frames with six lighting uploads. Four additional frames verify that a live emitter draws four billboard instances, draws none when hidden, resumes all four and switches the same particles to a separate mesh batch without advancing simulation.
+
+### Milestone 7.6 final particle comparison
+
+All 13 workloads passed their existing regression checks, including the seeded checksums. Each cell shows the checked reference → the median across three fresh Chrome launches. Allocation is sampled per step. Heap measures retained JavaScript memory after warmup. The GC columns cover a separate collection run.
+
+**Particle suite** (`npm run check:particles`, milestone 7.0 reference)
+
+| Workload | Median ms | p95 ms | Setup ms | Heap MiB | Allocated KiB | Collections | GC ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| burstBirths | 2.7 → 0.3 | 3.5 → 0.8 | 6.4 → 7.5 | 1.04 → 1.04 | 1333.4 → 346.0 | 11 → 4 | 3.439 → 1.627 |
+| lifetimeMotion | 8.8 → 0.3 | 9 → 0.4 | 8 → 4.1 | 0.79 → 0.79 | 989.6 → 159.4 | 19 → 3 | 1.979 → 0.333 |
+| groundImpacts | 0.7 → 0.1 | 0.9 → 0.3 | 8.6 → 3.8 | 1.58 → 1.60 | 498.3 → 272.3 | 10 → 5 | 0.702 → 0.358 |
+| billboardPose | 4.2 → 0.2 | 4.4 → 0.3 | 20.4 → 18.1 | 1.41 → 1.39 | 1250.4 → 78.5 | 25 → 1 | 1.871 → 0.165 |
+| billboardDraw | 6.2 → 1.8 | 8.8 → 4 | 9 → 4.9 | 1.38 → 0.23 | 1504.8 → 368.9 | 31 → 8 | 3.023 → 0.984 |
+
+Median time, p95 and sampled allocation fell in all five workloads over the migration. Burst setup rose from 6.4 to 7.5 ms and ground contact retained 0.02 MiB more heap. The draw fixture includes GPU queue waits. Small timings and sampled memory can vary between launches.
+
+**Property suite** (`npm run check:properties`, original property reference)
+
+| Workload | Median ms | p95 ms | Setup ms | Heap MiB | Allocated KiB | Collections | GC ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| plain | 1.2 → 0.9 | 1.3 → 1.2 | 0.2 → 0.1 | 0.03 → 0.03 | 0.0 → 0.8 | 0 → 0 | 0 → 0 |
+| property | 21.5 → 18.6 | 23.9 → 19.2 | 6.2 → 5.3 | 1.56 → 1.56 | 0.0 → 0.0 | 0 → 0 | 0 → 0 |
+| runtime | 1.2 → 0.9 | 1.3 → 1.1 | 0.2 → 0.3 | 0.03 → 0.07 | 0.0 → 0.8 | 0 → 0 | 0 → 0 |
+| instantiate | 32.5 → 26.7 | 36.8 → 32.3 | 0.3 → 0.1 | 15.19 → 13.67 | 29467.4 → 25434.3 | 27 → 27 | 42.484 → 57.571 |
+| staticScene | 1 → 0.00000458 | 1.3 → 0.00000534 | 97 → 77.4 | 24.81 → 24.75 | 8930.6 → 0.0 | 123 → 0 | 6.683 → 0 |
+| animation | 1.5 → 0.4 | 2.2 → 0.7 | 35.6 → 35.5 | 7.19 → 7.24 | 1181.6 → 413.4 | 13 → 5 | 1.894 → 0.749 |
+| script | 3.5 → 3.5 | 3.7 → 3.8 | 50.6 → 39.1 | 12.46 → 12.44 | 0.0 → 0.0 | 0 → 0 | 0 → 0 |
+| particles | 3.7 → 0.4 | 4 → 0.6 | 153.5 → 28.3 | 5.97 → 6.30 | 3697.3 → 320.6 | 73 → 6 | 4.267 → 0.719 |
+
+The runtime accessor uses the plain field reference. Both measured 0.9 ms for 1,048,576 reads. The 10,000-particle fixture retained 0.33 MiB more heap while reducing sampled allocation from 3,697.3 to 320.6 KiB per step. Prefab creation spent more time in GC within its allowance. The static scene result is amortized per clean-root check as described above.

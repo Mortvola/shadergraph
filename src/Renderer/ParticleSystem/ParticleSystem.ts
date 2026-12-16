@@ -9,7 +9,6 @@ import ParticleResources, { type ParticleBatch } from './ParticleResources';
 import ParticleOrientation from './ParticleOrientation';
 import RenderNode from '../Drawables/SceneNodes/RenderNode';
 import Component from '../Drawables/Component';
-import type { ParticleSystemPropsInterface } from './ParticleSystemPropsInterface';
 import { burstValidators, RenderMode, SpaceType } from './Types';
 import type Camera from '../Camera';
 
@@ -20,7 +19,6 @@ const maxCatchUpSteps = 100_000;
 const lane = { gravity: 0, speed: 1, rotation: 2, color: 5, size: 6 };
 
 class ParticleSystem extends Component implements ParticleSystemInterface {
-  readonly runtime: ParticleRuntime;
   private overlay?: Authored;
   private resources?: ParticleResources;
   private orientation?: ParticleOrientation;
@@ -39,11 +37,6 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     // Samples mask live values. Releasing the track must not reset the emitter.
     if (!values?.emissionRate && this.overlay?.emissionRate) this.emissionFraction = 0;
     this.overlay = values;
-  }
-
-  resetRuntime() {
-    this.props.resetRuntime();
-    this.emissionFraction = 0;
   }
 
   private random = Math.random;
@@ -68,14 +61,12 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   resetSimulation(random: (() => number) & { seed?: number } = Math.random) {
-    this.detachEmitter();
+    this.clearSimulation();
     this.random = random;
     this.fixed = random !== Math.random;
     this.seed = random.seed ?? (this.fixed ? 0 : Math.random() * 0x100000000 >>> 0);
     this.emissionFraction = 0;
   }
-
-  private props: ParticleSystemPropsInterface
 
   private particles: Map<number, Particle> = new Map();
 
@@ -91,11 +82,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   private rootNode = new RenderNode(true);
 
-  constructor(props: ParticleSystemPropsInterface) {
-    super(ComponentType.ParticleSystem)
-
-    this.props = props;
-    this.runtime = props.emissions.runtime;
+  constructor(readonly runtime: ParticleRuntime) {
+    super(ComponentType.ParticleSystem);
   }
 
   private collided(point: Particle, elapsedTime: number, modules: ParticleRuntime['modules']): boolean {
@@ -488,6 +476,14 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   public detachEmitter(): void {
+    this.clearSimulation();
+    this.resources = undefined;
+    this.presented = undefined;
+    this.orientation = undefined;
+  }
+
+  // Seeking rebuilds particles, but the emitter still owns its loaded batch.
+  private clearSimulation() {
     this.initializationTime = null;
     this.removeParticles();
     this.rootNode.detachSelf();

@@ -47,3 +47,8 @@ emitter.settings.startColor.color[0][0] = 0;
 emitter.update({ lifetimeSize: { enabled: 1 } });
 // @ts-expect-error Editor synchronization is internal
 emitter.reset(10);
+emitter.replaceBursts([]);
+emitter.setMaterial(12);
+emitter.setMesh(34);
+// @ts-expect-error Prepared samplers are internal to simulation and presentation
+emitter.samplers;

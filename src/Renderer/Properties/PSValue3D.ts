@@ -1,5 +1,4 @@
 import { observable, runInAction } from 'mobx';
-import { sampleParticleValue } from './PSValue';
 import { PSValueType, type PSValueDescriptor, type PSValue3DDescriptor } from '../ParticleSystem/Types';
 import PropertyBase from './PropertyBase';
 import PSCurve from './PSCurve';
@@ -138,20 +137,6 @@ class PSValue3D extends PropertyBase {
       curve: [value.curve[0].toDescriptor(), value.curve[1].toDescriptor()],
       curveRange: [...value.curveRange],
     })
-  }
-
-  getValue(t: number, random = Math.random): [number, number, number] {
-    if (this.separateAxes) {
-      return [
-        sampleParticleValue(this.values[0], this.style, t, random),
-        sampleParticleValue(this.values[1], this.style, t, random),
-        sampleParticleValue(this.values[2], this.style, t, random),
-      ]
-    }
-
-    const v = sampleParticleValue(this.values[0], this.style, t, random)
-
-    return [v, v, v]
   }
 }
 
