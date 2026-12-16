@@ -1,6 +1,6 @@
 import { prepareEmitter } from './Emitter';
 import ParticleSamplers from './Samplers';
-import { RenderMode } from './Types';
+import { PSValueType, RenderMode } from './Types';
 import { particleProperties, type ParticlePatch, type ParticleValues } from '../../Properties/Particles';
 
 type Snapshot<T> = { readonly [K in keyof T]: Snapshot<T[K]> };
@@ -124,6 +124,13 @@ export default class ParticleRuntime {
   }
 
   get variableRate() { return this.variable; }
+
+  // Blends can use a scalar without materializing settings or sampling a distribution.
+  animationConstant(property: 'startSpeed' | 'lifetime' | 'gravityModifier') {
+    const field = this.state[property];
+    if (field.type !== undefined && field.type !== PSValueType.Constant) return undefined;
+    return field.value?.[0] ?? 1;
+  }
 
   // Materialize a new snapshot only when a direct scalar write changed it.
   get settings(): Snapshot<ParticleValues> {

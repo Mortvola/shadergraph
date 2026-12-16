@@ -48,7 +48,7 @@ test('parameter changes queue during fades, replay on seek and stay isolated per
   assert.equal(first.pose(1.5).state.id, 'a');
 });
 
-test('mixer blends sparse channels against the authored pose, with ordered overrides and discrete switches', () => {
+test('mixer blends sparse channels against the supplied base, with ordered overrides and discrete switches', () => {
   const parts = [{ weight: 0.5, value: 10 }, { weight: 0.5, value: 20 }];
   const layers = [{ value: 30, weight: 0.5 }, { value: 40, weight: 0.25 }];
   const read = p => p.value;
@@ -63,4 +63,26 @@ test('scrubber spans an automatic cycle and a looping source holds its end when 
   const looping = new Map(clips);
   looping.set(1, { duration: 2, loop: true });
   assert.equal(new MachineTimeline(graph, looping).pose(2.1).parts[0].holdEnd, true);
+});
+
+test('discrete masks release at the midpoint and ignore layers below the threshold', () => {
+  const read = part => part.value;
+  const fade = time => [{ weight: 1 - time, value: 1 }, { weight: time }];
+  assert.equal(mix(0, true, fade(0.49), [], read), 1);
+  assert.equal(mix(0, true, fade(0.5), [], read), undefined);
+  assert.equal(mix(1, true, fade(1), [{ weight: 0.4, value: 0 }], read), undefined);
+  assert.equal(mix(1, true, fade(1), [{ weight: 0.5, value: 0 }], read), 0);
+});
+
+test('a distribution has no numeric fallback and only positive-weight keys control it', () => {
+  const read = part => part.value;
+  const from = { weight: 0.25, value: 8 };
+  const to = { weight: 0.75, value: 4 };
+  assert.equal(mix(undefined, false, [from, { weight: 0.75 }], [], read), 8);
+  assert.equal(mix(undefined, false, [{ weight: 0.25 }, to], [], read), 4);
+  assert.equal(mix(undefined, false, [from, to], [], read), 5);
+  assert.equal(mix(1e30, false, [from, to], [], read), 5);
+  assert.equal(mix(undefined, false, [], [from, to], read), 5);
+  assert.equal(mix(undefined, false, [{ weight: 0, value: 3 }], [], read), undefined);
+  assert.equal(mix(1e30, false, [{ weight: 1, value: 1 }], [], read), 1);
 });

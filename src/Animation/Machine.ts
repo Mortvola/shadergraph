@@ -183,25 +183,37 @@ export class MachineTimeline {
   }
 }
 
-// Missing channels fade to/from the authored pose. Each override layer affects
-// only the axes it actually keys. Discrete channels switch at the midpoint.
-export function mix(base: number, discrete: boolean, parts: Part[], layers: Part[],
+// A missing channel blends with the current live value. Discrete channels
+// release their mask as soon as the unkeyed side wins the switch.
+export function mix(base: number | undefined, discrete: boolean, parts: Part[], layers: Part[],
   read: (part: Part) => number | undefined) {
-  let value = base;
-  let keyed = false;
-  for (const part of parts) {
-    const sample = read(part);
-    if (sample !== undefined) keyed = true;
-    if (discrete) {
-      if (part.weight >= 0.5) value = sample ?? base;
-    } else value += ((sample ?? base) - base) * part.weight;
+  // A timeline has one state or a pair of states during a crossfade.
+  // Blend two keys directly so even a very large live value cannot affect them.
+  const [first, second] = parts;
+  let value: number | undefined;
+  if (discrete) {
+    const winner = second && second.weight >= 0.5 ? second : first;
+    if (winner && winner.weight >= 0.5) value = read(winner);
+  } else {
+    const a = first && first.weight > 0 ? read(first) : undefined;
+    const b = second && second.weight > 0 ? read(second) : undefined;
+    if (a !== undefined && b !== undefined) value = a * first.weight + b * second.weight;
+    else {
+      // A live distribution has no scalar base. Hold the key until release.
+      value = a ?? b;
+      if (value !== undefined && base !== undefined) {
+        const weight = a !== undefined ? first.weight : second.weight;
+        if (weight < 1) value = base * (1 - weight) + value * weight;
+      }
+    }
   }
   for (const layer of layers) {
+    if (layer.weight <= 0 || (discrete && layer.weight < 0.5)) continue;
     const sample = read(layer);
     if (sample === undefined) continue;
-    keyed = true;
-    if (!discrete) value += (sample - value) * layer.weight;
-    else if (layer.weight >= 0.5) value = sample;
+    const from = value ?? base;
+    value = discrete || layer.weight === 1 || from === undefined
+      ? sample : from * (1 - layer.weight) + sample * layer.weight;
   }
-  return keyed ? value : undefined;
+  return value;
 }

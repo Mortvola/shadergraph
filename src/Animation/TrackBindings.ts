@@ -3,6 +3,7 @@ import {
 } from './Clip.ts';
 import { readProperties, type Authored } from './Bindings.ts';
 import { activeClips, type Sequence } from './Sequence.ts';
+import type { ParticleSystemPropsInterface } from '../Renderer/ParticleSystem/ParticleSystemPropsInterface';
 import type SceneNode from '../Scene/Types/SceneNode';
 
 type Channel = { index: number, bit: number, curve: Curve };
@@ -21,7 +22,32 @@ type Input<S> = Channel & { source: S, clip: Clip, others?: Map<Clip, Curve> };
 
 type Slot<S> = {
   property: Property, spec: PropertySpec, base: readonly number[], inputs: Input<S>[], written: number,
+  readScalar?: () => number | undefined,
 };
+
+// Resolve runtime owners once. Virtual controls and material channels keep their binding defaults.
+function scalarReader(node: SceneNode, property: Property) {
+  switch (property) {
+    case 'enabled': {
+      const transform = node.transformRuntime;
+      return () => Number(transform.enabled);
+    }
+    case 'spotRange': case 'spotInnerAngle': case 'spotOuterAngle':
+    case 'constant': case 'linear': case 'quadratic': {
+      const light = node.lightRuntime!;
+      return () => light[property];
+    }
+    case 'emissionRate': {
+      const emitter = node.particleRuntime!;
+      return () => emitter.emissionRate;
+    }
+    case 'startSpeed': case 'lifetime': case 'gravityModifier': {
+      const props = node.sceneObject.components.ParticleSystem as ParticleSystemPropsInterface;
+      const emitter = props.emissions.runtime;
+      return () => emitter.animationConstant(property);
+    }
+  }
+}
 
 // A slot groups all players writing the same property on this placement.
 // Its four bits are local to the property, independent of how many shader fields exist.
@@ -36,8 +62,10 @@ export class Destination<S> {
   private materialsLoaded = false;
 
   private readonly node: SceneNode;
+  readonly preview: boolean;
 
-  constructor(node: SceneNode) {
+  constructor(node: SceneNode, preview = false) {
+    this.preview = preview;
     this.node = node;
     this.position = node.transformRuntime.position;
     this.authored = readProperties(node.sceneObject.components);
@@ -56,9 +84,12 @@ export class Destination<S> {
       if (!authored) return false;
       // These runtime vectors are updated in place, including on playback reset.
       const live = this.node.transformRuntime;
-      const base = property === 'translate' ? this.position : property === 'rotate' ? live.rotation
+      const base = this.preview ? authored
+        : property === 'translate' ? this.position : property === 'rotate' ? live.rotation
         : property === 'scale' ? live.scale : property === 'color' ? this.node.lightRuntime!.color : authored;
-      slot = { property, spec: propertySpec(property), base, inputs: [], written: 0 };
+      const spec = propertySpec(property);
+      const readScalar = !this.preview && spec.labels.length === 1 ? scalarReader(this.node, property) : undefined;
+      slot = { property, spec, base, readScalar, inputs: [], written: 0 };
       if (property === 'translate' || property === 'rotate' || property === 'scale' || property === 'color') {
         this[property] = slot;
       }

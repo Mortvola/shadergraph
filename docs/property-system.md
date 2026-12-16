@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–7 and 8.0–8.2 complete. Milestone 8.3 (animation and script precedence) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–7 and 8.0–8.3 complete. Milestone 8.4 (compiled material bindings) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -374,11 +374,31 @@ When adding a built-in track, update the matching field and the game server’s 
 [Playback](../src/Animation/Playback.ts) resolves the expanded scene and reachable clips during binding. Each [destination](../src/Animation/TrackBindings.ts) groups the tracks for one node by property, player and channel. It retains the property constraints, channel indices, mask bits and references to the immutable curves. A channel gets a lookup table for additional clips only when another clip contributes to that same player and channel.
 
 - The frame loop samples keyed channels and uses a per-property bit mask to detect multiple writers. It applies the same constraints before and after blending. A repeated nested clip can also conflict with itself. Other channels continue to animate.
-- Position, rotation, scale and light color refer to stable live vectors. Script writes remain visible on unkeyed channels and when tracks release. Other properties retain their previous authored fallbacks pending 8.3.
+- Position, rotation, scale and light color refer to stable live vectors. Script writes remain visible on unkeyed channels and when tracks release. Milestone 8.3 extends this behavior to live scalar properties.
 - Pinned preview compiles its clip sequence when the document or a nested clip changes. Sampled values, unkeyed authored values and staged edits remain separate. Preview uses the same numeric channel indices and curve references as playback.
 - Material track sampling uses resolved channel metadata. Shader uniform destinations and resource invalidation remain separate work in 8.4–8.5. Playback still allocates intermediate samples and pose objects. See the [8.2 measurements](property-benchmarks.md#milestone-82-compiled-track-bindings).
 
 The scene-history suite checks that frames, player commands and backward seeks reuse the bindings. It counts curve samples and mix calls, blocks descriptor reads and checks that no property metadata, scene addresses or authored values are resolved again. The [preview tests](../tests/animation-bindings.test.mjs) cover sparse alpha, clip revision replacement and overlapping nested clips.
+
+## Milestone 8.3 — Live writes and animation precedence
+
+Animation controls the rendered or simulated result of a keyed channel. The runtime handle retains the latest live write, which scripts can read immediately. A new scene session starts with effective authored values, including prefab overrides.
+
+| Situation | Result during scene playback |
+| --- | --- |
+| One side of a crossfade keys a channel | Blend against the current live value on the missing side. Two keyed values blend directly. |
+| Activation track | Switch at the midpoint. Release the mask if the winning state has no key. |
+| Multiple players or overlapping nested clips write the same channel | Report a conflict and release that channel to live control. Other channels continue playing. |
+| Pause or seek | Preserve live writes. Reevaluate blends against current values when sampling, including on a paused frame. |
+| Stop one player | Remove that player's contribution. Remaining players and live values continue to apply. |
+| Stop scene playback | Release animation and restore the latest effective authored settings. |
+| Pin an editor preview | Use authored fallbacks, samples and staged edits for preview. Unpinning restores the suspended scene pose immediately. |
+
+[Compiled bindings](../src/Animation/TrackBindings.ts) retain the runtime owner of each scalar reader. These cover object activation, spot angles and range, point attenuation, particle emission rate, lifetime, start speed and gravity. Sampling reads plain runtime fields without resolving inheritance or materializing particle settings. Animation-only controls keep their neutral defaults. Shader parameter channels still use resolved material defaults until 8.4.
+
+For example, fading a keyed emission rate of 0 halfway toward a live rate of 8 gives 4. A live write of 12 at the same time changes the next sample to 6. Stopping the player reveals 12. Neither write changes history or persistence.
+
+If a live write replaces a constant particle field with a random range or curve, there is no single value to blend toward. A single contributing key holds its full value until release. Two keys blend directly. The [mixer](../src/Animation/Machine.ts) never samples a distribution. Simulation resumes the live distribution when animation releases it, with lifetime and start speed applying to subsequent births.
 
 ## Runtime access and invalidation
 
@@ -401,14 +421,14 @@ Keep observable tracking, string path resolution, structural comparison, descrip
 | Operation | Live effect | Authored effect |
 | --- | --- | --- |
 | Edit-mode Inspector commit | Synchronize affected values | Save and record an undoable change |
-| Animation preview or scrub | Sample temporary values | None. Stopping reveals the authored pose. |
+| Animation preview or scrub | Sample temporary values | None. Unpinning restores the suspended scene pose or the authored pose outside play. |
 | Enter play | Initialize isolated state from effective authored values | None |
 | Script, animation, simulation or play-mode Inspector write | Change only the live instance | None |
 | Exit play | Discard live changes and restore the current authored scene | None |
 
 Keep the existing [animation preview behavior](animation-system.md). During play, a script must be able to read its own writes immediately. A future **Apply Runtime Changes** action could copy selected values through an explicit editor transaction. Automatic copying on exit would violate isolation.
 
-**Proposed frame order** — input → script update → animation → script late update → simulation → flush dirty rendering state → render. Particle rate sampling currently masks live writes until release. Milestone 8 will address binding and precedence across components. Avoid retaining a stack of writers on every field.
+**Proposed frame order** — input → script update → animation → script late update → simulation → flush dirty rendering state → render. A keyed channel masks live writes until release. The runtime handle always reads the underlying live value. Avoid retaining a stack of writers on every field.
 
 **Language choice remains open.** TypeScript is the leading candidate for typed component access, autocomplete and compilation to browser JavaScript. Keep the API usable from other languages that compile to JavaScript. A future script might read and change the same emitter like this.
 
@@ -459,7 +479,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.0. Establish baselines | Capture dense tracks, partial-channel writes, layer blending, exposed shader parameters and material invalidation. |
 | [x] | 8.1. Consolidate animation metadata | Connect component schemas and animation metadata while preserving clip compatibility and animation-only channels. |
 | [x] | 8.2. Compile track bindings | Resolve destinations, channels and constraints outside steady playback. |
-| [ ] | 8.3. Standardize precedence | Preserve unkeyed live channels and reveal masked writes on release. Verify stop and preview behavior. |
+| [x] | 8.3. Standardize precedence | Preserve unkeyed live channels and reveal masked writes on release. Verify stop and preview behavior. |
 | [ ] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |
 | [ ] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
 | [ ] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |

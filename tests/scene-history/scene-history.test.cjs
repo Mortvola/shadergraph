@@ -3980,6 +3980,9 @@ test('shared clips play independently on a common clock, with local pause, seek,
   playback.seek(1);
   assert.match(playback.warning, /conflicting/);
   assert.deepEqual([...child.renderNode.translate], [42, 5, 4]);
+  assert.equal(child.positionPreview.positionMask, 2);
+  child.transformRuntime.setPosition(99, 22, 33);
+  assert.deepEqual([...child.renderNode.translate], [99, 5, 33]);
   playback.stop();
   assert.deepEqual([...child.renderNode.translate], [42, 3, 4]);
 });
@@ -4227,6 +4230,61 @@ test('machine playback blends layers, replays parameter changes and preserves th
   assert.deepEqual([playback.time, playback.playing], [2, false]);
   playback.stop();
   assert.equal(root.renderNode.translate[0], 42);
+});
+
+test('point light layers use live attenuation and paused preview restores the scene on unpin', async () => {
+  const machine = {
+    enabled: true, entry: 'base', states: [{ id: 'base', clipId: 1 }], transitions: [], parameters: [],
+    layers: [{ clipId: 2, weight: 0.5 }],
+  };
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Lamp' }, new Map([
+    ['Transform', { translate: [1, 2, 3] }],
+    ['Light', { lightType: 'point', constant: 1, linear: 2, quadratic: 3 }],
+    ['AnimationPlayer', { clips: [], autoplay: null, speed: 1, machine }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const tracks = ['translate', 'constant', 'linear', 'quadratic'].map(property => ({
+    target: clipModule.bind(clipModule.rootPosition, property),
+    channels: { x: [{ time: 0, value: 0, interpolation: 'linear' }] },
+  }));
+  const clips = [{ duration: 2, tracks: [] }, { duration: 2, tracks }];
+  const playback = new playbackModule.default(node, { find: id => ({ clip: clips[id - 1] }) });
+  const frame = () => playback.frame(0, { particleSystems: [], updateTransforms() {} }, async () => {});
+  const attenuation = () => [node.light.props.constant, node.light.props.linear, node.light.props.quadratic];
+  playback.seek(0.5);
+  Object.assign(node.lightRuntime, { constant: 4, linear: 6, quadratic: 8 });
+  node.transformRuntime.setPosition(10, 20, 30);
+  await frame();
+  assert.deepEqual(attenuation(), [2, 3, 4]);
+  assert.deepEqual([...node.renderNode.translate], [5, 20, 30]);
+  const probe = new mobx.Reaction('live scalar sampling', () => {}, error => { throw error; });
+  try {
+    probe.track(() => playback.apply(0.5, true));
+    assert.deepEqual(mobx.getDependencyTree(probe).dependencies ?? [], []);
+  } finally {
+    probe.dispose();
+  }
+  const preview = { position: [0, 2, 3], components: { linear: [9] } };
+  playback.pin({ node, clip: clips[1], time: 0.25, overlays: [{ node, preview }] });
+  playback.apply(0.25, true);
+  assert.deepEqual([...node.renderNode.translate], [0, 2, 3]);
+  await frame();
+  assert.equal(node.light.props.linear, 9);
+  node.lightRuntime.linear = 12;
+  node.transformRuntime.setPosition(12, 22, 32);
+  assert.deepEqual([...node.renderNode.translate], [0, 2, 3]);
+  playback.pin();
+  assert.equal(playback.playing, false);
+  assert.deepEqual([...node.renderNode.translate], [6, 22, 32]);
+  assert.deepEqual(attenuation(), [2, 6, 4]);
+  playback.stop();
+  assert.deepEqual(attenuation(), [1, 2, 3]);
+  assert.deepEqual([...node.renderNode.translate], [1, 2, 3]);
+  playback.pin({ node, clip: clips[1], time: 0, overlays: [{ node, preview }] });
+  await frame();
+  playback.pin();
+  assert.equal(node.positionPreview, undefined);
+  assert.deepEqual(attenuation(), [1, 2, 3]);
 });
 
 test('nested material animation mixes alpha with a layer and preserves unkeyed instance values', () => {
@@ -4656,6 +4714,85 @@ test('nested animated particle placements replay current live settings and keep 
     if (base) await db.query("delete from components where scene_object_id=$1 and type='AnimationPlayer'", [base.objectId]);
     await db.end();
   }
+});
+
+test('sparse fades read current live scalars, release masks and never sample particle distributions', async t => {
+  const machine = {
+    enabled: true, entry: 'a', states: ['a', 'b'].map((id, i) => ({ id, clipId: i + 1, name: id, x: i, y: 0 })),
+    transitions: [{ from: 'a', to: 'b', fade: 1 }], parameters: [], layers: [],
+  };
+  const object = sceneObjectModule.default.fromDescriptor({
+    id: 1, name: 'Emitter', components: ['Transform', 'Light', 'ParticleSystem', 'AnimationPlayer'],
+  }, new Map([
+    ['Transform', {}], ['Light', { lightType: 'spot', spotRange: 10 }],
+    ['ParticleSystem', { emissions: { rate: 10 }, lifetime: { value: [5, 5] } }],
+    ['AnimationPlayer', { clips: [], autoplay: null, speed: 1, machine }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const track = (property, value) => ({ target: clipModule.bind(clipModule.rootPosition, property),
+    channels: { x: [{ time: 0, value, interpolation: 'step' }] } });
+  const clips = [
+    { duration: 2, tracks: [track('enabled', 1), track('spotRange', 20), track('spotInnerAngle', 10),
+      track('spotOuterAngle', 40), track('emissionRate', 0), track('startSpeed', 6), track('lifetime', 4),
+      track('gravityModifier', 2)] },
+    { duration: 2, tracks: [] },
+  ];
+  const playback = new playbackModule.default(node, { find: id => ({ clip: clips[id - 1] }) });
+  playback.play();
+  const targets = playback.targets;
+  const light = node.lightRuntime;
+  const particles = node.particleRuntime;
+  node.transformRuntime.enabled = false;
+  Object.assign(light, { spotRange: 40, spotInnerAngle: 20, spotOuterAngle: 80 });
+  particles.emissionRate = 8;
+  particles.update({ startSpeed: { value: [2, 2] }, lifetime: { value: [8, 8] }, gravityModifier: { value: [6, 6] } });
+  const pose = () => {
+    const p = node.particleSystem.preview;
+    return [p.emissionRate[0], p.startSpeed[0], p.lifetime[0], p.gravityModifier[0]];
+  };
+  playback.seek(2.25);
+  assert.equal(node.renderNode.enabled, true);
+  assert.equal(node.transformRuntime.enabled, false);
+  assert.deepEqual(pose(), [2, 5, 5, 3]);
+  assert.equal(particles.emissionRate, 8);
+  assert.equal(light.spotRange, 40);
+  assert.equal(node.light.props.spotRange, 25);
+  playback.seek(2.5);
+  assert.equal(node.renderNode.enabled, false);
+  node.transformRuntime.enabled = true;
+  assert.equal(node.renderNode.enabled, true);
+  assert.deepEqual([node.light.props.spotRange, node.light.props.spotInnerAngle, node.light.props.spotOuterAngle],
+    [30, 15, 60]);
+  particles.update({
+    startSpeed: { type: 'Random', value: [3, 9] },
+    lifetime: { type: 'Curve', curve: [particleCurve(0, 1)] },
+    gravityModifier: { type: 'RandomCurve', curve: [particleCurve(0, 1), particleCurve(1, 0)] },
+  });
+  const samplers = particles.samplers;
+  const spies = ['startSpeed', 'lifetime', 'gravityModifier'].map(key => t.mock.method(samplers, key));
+  const snapshot = t.mock.getter(particles, 'settings');
+  particles.emissionRate = 12;
+  light.spotRange = 60;
+  await playback.frame(100, { particleSystems: [], updateTransforms() {} }, async () => {});
+  assert.deepEqual(pose(), [6, 6, 4, 2]);
+  assert.equal(node.light.props.spotRange, 40);
+  assert.equal(playback.targets, targets);
+  playback.seek(3);
+  assert.equal(node.particleSystem.preview, undefined);
+  assert.equal(node.light.props.spotRange, 60);
+  for (const spy of [...spies, snapshot]) assert.equal(spy.mock.callCount(), 0);
+  assert.equal(samplers.startSpeed(0, () => 0.5), 6);
+  assert.equal(particles.settings.lifetime.type, 'Curve');
+  playback.seek(2.5);
+  assert.deepEqual(pose(), [6, 6, 4, 2]);
+  node.animationPlayerRuntime.stop();
+  assert.equal(node.particleSystem.preview, undefined);
+  assert.equal(particles.emissionRate, 12);
+  assert.equal(node.light.props.spotRange, 60);
+  playback.stop();
+  assert.equal(light.spotRange, 10);
+  assert.equal(particles.emissionRate, 10);
+  assert.equal(particles.settings.lifetime.value[0], 5);
 });
 
 test('emission tracks mask live writes until release', () => {

@@ -174,7 +174,7 @@ export default class Playback {
         for (const track of clip.tracks) {
           const target = nodes.get(addressKey(track.target));
           if (!target) { missing++; continue; }
-          const dest = targets.get(target) ?? new Destination<Source>(target);
+          const dest = targets.get(target) ?? new Destination<Source>(target, !!solo);
           if (!dest.bind(source, clip, track)) { missing++; continue; }
           targets.set(target, dest);
         }
@@ -223,10 +223,17 @@ export default class Playback {
     if (this.active || solo) this.dispose = autorun(() => this.rebuild(solo));
   }
 
+  private releasePinned() {
+    for (const { node, preview } of this.solo?.overlays ?? []) {
+      if (node.positionPreview === preview) node.setPositionPreview();
+    }
+  }
+
   pin(solo?: Solo) {
     const previous = this.solo;
     if (previous === solo) return;
     const changed = previous?.node !== solo?.node || previous?.clip !== solo?.clip;
+    if (previous && changed) this.releasePinned();
     if (!previous && solo) this.savedSources = this.sources;
     if (previous && !solo) {
       this.sources = this.savedSources ?? new Map();
@@ -235,10 +242,12 @@ export default class Playback {
     runInAction(() => { this.solo = solo; });
     if (changed) {
       this.watch();
+      if (!solo && this.active) this.apply(this.time);
       if (!solo && !this.active) runInAction(() => {
         this.warning = '';
         this.catchingUp = false;
         this.sources.clear();
+        this.targets.clear();
         this.spanChanged.reportChanged();
       });
     }
@@ -313,6 +322,7 @@ export default class Playback {
     this.dispose?.();
     this.dispose = undefined;
     this.release();
+    this.releasePinned();
     for (const player of (this.savedSources ?? this.sources).keys()) player.runtime.bind();
     if (this.active) this.root.resetRuntime();
     this.emitters = [];
@@ -462,11 +472,14 @@ export default class Playback {
         const { base, spec, inputs } = slot;
         let row: number[] | undefined;
         let written = 0;
+        let contested = 0;
         for (const input of inputs) {
+          if (contested & input.bit) continue;
           const state = states.get(input.source);
           if (!state || (!input.others && state.singlePart && !state.singlePart.has(input.clip))) continue;
           const { index: i, bit } = input;
-          const result = mix(base[i], spec.discrete, state.parts, state.layers, part => {
+          const fallback = slot.readScalar ? slot.readScalar() : base[i];
+          const result = mix(fallback, spec.discrete, state.parts, state.layers, part => {
             let value: number | undefined;
             const samples = state.samples.get(part);
             if (!samples) return;
@@ -474,30 +487,41 @@ export default class Playback {
               const times = samples.get(input.clip);
               if (!times) return;
               if (times.length === 1) return constrainValue(spec, sample(input.curve, times[0])!);
-              conflicts++;
-              return base[i];
+              contested |= bit;
+              return;
             }
             for (const [clip, times] of samples) {
               const curve = clip === input.clip ? input.curve : input.others.get(clip);
               if (!curve) continue;
               if (value !== undefined || times.length > 1) {
-                conflicts++;
-                return base[i];
+                contested |= bit;
+                return;
               }
               value = constrainValue(spec, sample(curve, times[0])!);
             }
             return value;
           });
+          if (result !== undefined && (written & bit)) contested |= bit;
+          if (contested & bit) {
+            // Release only the disputed axis. Even a later paused write must
+            // reach the renderer without waiting for another playback sample.
+            conflicts++;
+            written &= ~bit;
+            if (row) row[i] = base[i];
+            continue;
+          }
           if (result === undefined) continue;
           row ??= base.slice(0, spec.labels.length);
-          if (written & bit) {
-            row[i] = base[i];
-            conflicts++;
-          } else row[i] = constrainValue(spec, result);
+          row[i] = constrainValue(spec, result);
           written |= bit;
         }
+        // Pinned preview holds the authored channels, even during fixed simulation steps.
+        if (dest.preview && (written || contested)) {
+          row ??= base.slice(0, spec.labels.length);
+          written = (1 << spec.labels.length) - 1;
+        }
         slot.written = written;
-        if (row) {
+        if (written && row) {
           active = true;
           values[slot.property] = row;
         }
@@ -522,7 +546,7 @@ export default class Playback {
     if (this.displayedTime !== time) this.notify();
     this.displayedTime = time;
     runInAction(() => {
-      this.warning = conflicts ? conflicts + ' conflicting channels held at authored values'
+      this.warning = conflicts ? conflicts + ' conflicting channels left unanimated'
         : this.missing ? this.missing + ' missing clips or targets' : '';
     });
   }
