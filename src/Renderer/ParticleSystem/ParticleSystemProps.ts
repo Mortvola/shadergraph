@@ -1,3 +1,5 @@
+import { comparer, reaction, runInAction } from 'mobx';
+import { particleProperties, type ParticleValues, type ParticlePatch } from '../../Properties/Particles';
 import { PSBoolean, PSNumber, PSSpace } from '../Properties/Property';
 import { removeUndefinedKeys } from '../Properties/Types';
 import PropsBase from '../Properties/PropsBase';
@@ -17,6 +19,23 @@ import {
 import type { ParticleSystemPropsInterface } from './ParticleSystemPropsInterface';
 import Emissions from './Emissions';
 import LifetimeRotation from './LifetimeRotation';
+
+function changedSettings(next: ParticleValues, previous: ParticleValues): ParticlePatch {
+  const patch: Record<string, unknown> = {};
+  for (const { path } of particleProperties.entries) {
+    let a: unknown = next;
+    let b: unknown = previous;
+    for (const key of path) {
+      a = (a as Record<string, unknown>)[key];
+      b = (b as Record<string, unknown>)[key];
+    }
+    if (comparer.structural(a, b)) continue;
+    let dest = patch;
+    for (const key of path.slice(0, -1)) dest = (dest[key] ??= {}) as Record<string, unknown>;
+    dest[path[path.length - 1]] = a;
+  }
+  return patch;
+}
 
 class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterface {
   duration: PSNumber;
@@ -56,6 +75,8 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
   collision: Collision;
 
   renderer: Renderer;
+
+  private authored!: ParticleValues;
 
   constructor(
     descriptor?: ParticleSystemPropsDescriptor,
@@ -130,33 +151,51 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
       { enabled: PARTICLE_SYSTEM_DEFAULTS.rendererEnabled, mode: RenderMode.Billboard },
       this.handleChange,
     );
- }
 
- applyModifications(descriptor: ParticleSystemPropsDescriptor, override: boolean, reset = false) {
-  if (reset) {
-    // Materialize defaults that may be absent from an older base descriptor.
-    descriptor = new ParticleSystemProps(descriptor).toDescriptor(false) ?? descriptor
+    // Observe authoring only. Silent history/preview edits bypass persistence
+    // callbacks but still need to reach the affected runtime fields.
+    reaction(() => this.toDescriptor(false) as ParticleValues, (next, previous) => {
+      this.authored = next;
+      if (!previous) this.resetRuntime();
+      else this.emissions.runtime.sync(changedSettings(next, previous));
+    }, { fireImmediately: true });
   }
-  this.duration.applyModifications(descriptor.duration, override)
-  this.startDelay.applyModifications(descriptor.startDelay, override)
-  this.loop.applyModifications(descriptor.loop, override)
-  this.emissions.update(descriptor.emissions, override, reset)
-  this.maxPoints.applyModifications(descriptor.maxPoints, override)
-  this.lifetime.update(descriptor.lifetime, override)
-  this.shape.update(descriptor.shape, override)
-  this.startSpeed.update(descriptor.startSpeed, override)
-  this.startSize.update(descriptor.startSize, override)
-  this.startRotation.update(descriptor.startRotation, override)
-  this.startColor.update(descriptor.startColor, override)
-  this.space.applyModifications(descriptor.space, override)
-  this.lifetimeSize.update(descriptor.lifetimeSize, override)
-  this.lifetimeRotation.update(descriptor.lifetimeRotation, override)
-  this.lifetimeVelocity.update(descriptor.lifetimeVelocity, override)
-  this.lifetimeColor.update(descriptor.lifetimeColor, override)
-  this.gravityModifier.update(descriptor.gravityModifier, override)
-  this.collision.update(descriptor.collision, override)
-  this.renderer.update(descriptor.renderer, override, reset)
- }
+
+  resetRuntime() {
+    this.emissions.runtime.restore(this.authored);
+  }
+
+  applyModifications(descriptor: ParticleSystemPropsDescriptor, override: boolean, reset = false) {
+    if (reset) {
+      // Historical burst rows must remain editable even when the scheduler
+      // skips them. Validate new runtime replacements separately on write.
+      const { bursts, ...emissions } = descriptor.emissions ?? {};
+      const resolved = particleProperties.decode({ ...descriptor, emissions });
+      if (bursts) resolved.emissions.bursts = bursts;
+      descriptor = resolved;
+    }
+    runInAction(() => {
+      this.duration.applyModifications(descriptor.duration, override);
+      this.startDelay.applyModifications(descriptor.startDelay, override);
+      this.loop.applyModifications(descriptor.loop, override);
+      this.emissions.update(descriptor.emissions, override, reset);
+      this.maxPoints.applyModifications(descriptor.maxPoints, override);
+      this.lifetime.update(descriptor.lifetime, override);
+      this.shape.update(descriptor.shape, override);
+      this.startSpeed.update(descriptor.startSpeed, override);
+      this.startSize.update(descriptor.startSize, override);
+      this.startRotation.update(descriptor.startRotation, override);
+      this.startColor.update(descriptor.startColor, override);
+      this.space.applyModifications(descriptor.space, override);
+      this.lifetimeSize.update(descriptor.lifetimeSize, override);
+      this.lifetimeRotation.update(descriptor.lifetimeRotation, override);
+      this.lifetimeVelocity.update(descriptor.lifetimeVelocity, override);
+      this.lifetimeColor.update(descriptor.lifetimeColor, override);
+      this.gravityModifier.update(descriptor.gravityModifier, override);
+      this.collision.update(descriptor.collision, override);
+      this.renderer.update(descriptor.renderer, override, reset);
+    });
+  }
 
   onChange?: () => void;
 

@@ -29,14 +29,13 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   set preview(values: Authored | undefined) {
-    const rate = values?.emissionRate?.[0];
-    if (rate !== undefined) this.runtime.emissionRate = rate;
-    else if (this.overlay?.emissionRate !== undefined) this.resetRuntime();
+    // Samples mask live values. Releasing the track must not reset the emitter.
+    if (!values?.emissionRate && this.overlay?.emissionRate) this.emissionFraction = 0;
     this.overlay = values;
   }
 
   resetRuntime() {
-    this.runtime.reset(this.props.emissions.rate.get());
+    this.props.resetRuntime();
     this.emissionFraction = 0;
   }
 
@@ -247,8 +246,9 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   private async emit(time: number, emitterDuration: number, camera: Camera) {
-    const rate = this.runtime.emissionRate;
-    if (this.runtime.variableRate) {
+    const sampled = this.overlay?.emissionRate?.[0];
+    const rate = sampled ?? this.runtime.emissionRate;
+    if (sampled !== undefined || this.runtime.variableRate) {
       // Integrate the current rate over this interval. Changing the rate must
       // not retroactively reschedule emissions from the start of the loop.
       const start = Math.max(this.lastTime, this.startTime);

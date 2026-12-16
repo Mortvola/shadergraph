@@ -21,22 +21,6 @@ import { PSString } from '../../Renderer/Properties/Property';
 
 export type ComponentMap = Map<string, ComponentPropsDescriptor>
 
-// Until all particle fields have schema defaults, materialize the legacy
-// defaults once, only when a sparse field actually needs to be restored.
-let particleDefaults: ParticleSystemPropsDescriptor | undefined;
-
-export function legacyDefault(type: ComponentType, path: string): unknown {
-  if (type === ComponentType.ParticleSystem) {
-    particleDefaults ??= new ParticleSystemProps().toDescriptor(false);
-    let value: unknown = particleDefaults;
-    for (const key of path.split('.')) {
-      if (!value || typeof value !== 'object') return undefined;
-      value = (value as Record<string, unknown>)[key];
-    }
-    return value;
-  }
-}
-
 class SceneObject implements SceneObjectInterface {
   id: number
 

@@ -12,6 +12,7 @@ import Light from '../../Renderer/Drawables/Light';
 import type CubeRuntime from '../../Renderer/CubeRuntime';
 import type CubeProps from '../../Renderer/Properties/CubeProps';
 import type LightProps from '../../Renderer/Properties/LightProps';
+import type { ParticleHandle } from '../../Renderer/ParticleSystem/ParticleRuntime';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import {
   ComponentType,
@@ -107,7 +108,7 @@ class SceneNode {
     return this.livePlayer;
   }
 
-  get particleRuntime(): Pick<ParticleSystem['runtime'], 'emissionRate'> | undefined {
+  get particleRuntime(): ParticleHandle | undefined {
     return this.particleSystem?.runtime;
   }
 

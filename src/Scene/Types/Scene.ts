@@ -15,7 +15,7 @@ import type {
   SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
 import SceneNode, { type ParentDescriptor } from './SceneNode';
-import SceneObject, { type ComponentMap, legacyDefault } from './SceneObject';
+import SceneObject, { type ComponentMap } from './SceneObject';
 import ModifierNode from './ModifierNode';
 import { isModifierNode } from './ModifierNode';
 import ProjectItem from '../../Project/Types/ProjectItem';
@@ -1292,7 +1292,7 @@ class Scene implements SceneInterface {
     const base = () => type === ComponentType.Self ? object.descriptor.name : object.components.get(type);
     const fallback = (path: string) => {
       const definition = propertyDefinition(type, path.split('.'));
-      return definition ? definition.defaultValue : legacyDefault(type, path);
+      return definition?.defaultValue;
     };
     const targets = Array.from(only ? [only] : this.placements.get(objectId) ?? [], node => {
       const layers = placementLayers(node);

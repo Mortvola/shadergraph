@@ -1,3 +1,4 @@
+import { particleProperties } from './Particles';
 import { comparer } from 'mobx';
 import { ComponentType } from '../Renderer/Types';
 import type ModifierNode from '../Scene/Types/ModifierNode';
@@ -41,11 +42,6 @@ export function layerPath(node: SceneNode, modifier: ModifierNode) {
 
 // Only groups split into independently overridable fields. Curves, colors,
 // vector distributions, clip lists and transform channels are atomic.
-const particleGroups = new Set([
-  'emissions', 'shape', 'shape.cone', 'shape.sphere', 'shape.hemisphere', 'collision', 'renderer',
-  'lifetimeSize', 'lifetimeRotation', 'lifetimeVelocity', 'lifetimeColor',
-]);
-
 type ResolvedField = { value: unknown; local: boolean; inherited?: unknown };
 type Fields = Map<string, ResolvedField>;
 
@@ -53,7 +49,8 @@ export function resolveFields(type: ComponentType, base: unknown, layers: Return
   const fields: Fields = new Map();
   function apply(value: unknown, local: boolean, path = '') {
     if (value === undefined) return;
-    if (type !== ComponentType.Self && (!path || (type === ComponentType.ParticleSystem && particleGroups.has(path)))) {
+    const nested = type === ComponentType.ParticleSystem && particleProperties.isGroup(path);
+    if (type !== ComponentType.Self && (!path || nested)) {
       if (value && typeof value === 'object') {
         for (const [key, child] of Object.entries(value)) apply(child, local, path ? path + '.' + key : key);
       }

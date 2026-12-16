@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 and 7.0 complete. Milestone 7.1 (particle schemas and runtime architecture) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–6 and 7.0–7.1 complete. Milestone 7.2 (particle samplers) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -17,21 +17,21 @@ The [scene history suite](../tests/scene-history/scene-history.test.cjs) exercis
 
 ## Milestone 2 implementation
 
-Each expanded emitter has its own [ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts). Only **Emission Rate** has migrated. Access the live value from a scene node after resolving the target once.
+Each expanded emitter has its own [ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts). Access the live value from a scene node after resolving the target once.
 
 ```ts
 const emitter = node.particleRuntime
 if (emitter) emitter.emissionRate = 500
 ```
 
-- [Emissions](../src/Renderer/ParticleSystem/Emissions.ts) initializes the live rate from the resolved descriptor. Both authored edits and silent replacements update that same instance, including inheritance rebuilds, revert, undo and redo. Serialization reads the authored field. The runtime has no imports, MobX observers or persistence callbacks.
+- [Emissions](../src/Renderer/ParticleSystem/Emissions.ts) initializes the live rate from the resolved descriptor. Both authored edits and silent replacements update that same instance, including inheritance rebuilds, revert, undo and redo. Serialization reads the authored field. The runtime uses plain values and pure codecs. It has no MobX observers or persistence callbacks.
 - [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) reads the live number once per emission step. Authored rates keep their fixed schedule. Animation and script writes use the existing variable-rate calculation, accumulating fractional emissions over each interval. Script writes must be finite and nonnegative. Zero stops continuous emission without removing existing particles.
-- [Playback](../src/Animation/Playback.ts) restores authored rates across the scene when starting, replaying a finished scene or stopping. Pause and resume preserve live writes. The last write wins until the next sample. Releasing an emission track restores the latest authored rate, discarding earlier script writes. Previews of unrelated fields leave a script-controlled rate alone.
+- [Playback](../src/Animation/Playback.ts) restores authored rates across the scene when starting, replaying a finished scene or stopping. Pause and resume preserve live writes. An emission track masks the live rate until release. Writes during sampling remain available when the track releases. Previews of unrelated fields leave a script-controlled rate alone.
 - The existing Inspector remains an authoring interface. The isolated write API is available to engine code and tests. A script host, play-mode Inspector routing and replay of script commands during backward seeks remain future work.
 
 ## Milestone 3 implementation
 
-[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Cube, Transform, Animation Player and the particle emission rate and enabled flag. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
+[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Cube, Transform, Animation Player and registers the complete [particle schema](../src/Properties/Particles.ts). A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
 
 A project can register a user-defined component with the same API as built-in components.
 
@@ -204,7 +204,7 @@ This work runs in the authoring queue. It adds no per-frame checks, database mig
 
 The [inheritance resolver](../src/Properties/Inheritance.ts) computes each placement's modifier chain and relative paths. Component constructors supply defaults and read the definition. The resolver applies intermediate prefab fields from the innermost layer outward and the editable placement last. An attachment skips the instance it attaches to. The Inspector comparison uses the same chain with the local layer excluded, so it shows the value Revert will restore.
 
-The resolver tracks the effective value and whether it is local. Missing fields inherit. Explicit zero, false, null and empty lists survive. Each transform channel, color, curve, vector distribution and clip list remains one field. Particle modules merge their independently editable children. Keep the list of particle groups in sync with legacy serializers until milestone 7 replaces those adapters.
+The resolver tracks the effective value and whether it is local. Missing fields inherit. Explicit zero, false, null and empty lists survive. Each transform channel, color, curve, vector distribution and clip list remains one field. Particle modules merge their independently editable children. The resolver gets group boundaries from the particle schema.
 
 [Scene](../src/Scene/Types/Scene.ts) indexes the active hierarchy by definition object ID. Navigation replaces the index. Placement, conversion, deletion and history update the affected subtrees. Reparenting retains node identity and the resolver reads the current chain on the next command.
 
@@ -276,6 +276,25 @@ Use the following behavior when migrating [ParticleSystem](../src/Renderer/Parti
 
 The [particle baseline](property-benchmarks.md#particle-migration-baseline) measures the corrected implementation before replacing observable properties. Keep the original property benchmarks as a separate check.
 
+## Milestone 7.1 — Particle schemas and runtime architecture
+
+[Particles.ts](../src/Properties/Particles.ts) defines the persisted fields, defaults, group paths and codecs. A sparse edit can target one cone parameter or one module flag. Distributions, three-axis values, gradients and burst lists are replaced as whole fields. The existing editor wrappers still serialize authored data. No database migration is required.
+
+Each placement exposes a typed handle through `node.particleRuntime`. Cache the handle and read `settings` for the current immutable snapshot. A previously returned snapshot keeps its values. Direct rate and enablement writes take effect immediately without rebuilding a descriptor. A subsequent settings read incorporates those writes.
+
+```ts
+const emitter = node.particleRuntime
+if (emitter) {
+  emitter.update({ duration: 8, shape: { cone: { angle: 25 } } })
+  emitter.replaceBursts([])
+  emitter.setMesh() // Clear the live mesh assignment
+}
+```
+
+The handle validates an entire patch before applying it and copies caller-owned arrays. The editor observes the resolved authored descriptor and synchronizes changed fields only. An edit to the cone radius preserves a live angle. Play, replay and stop restore the latest authored snapshot. Pause and resume preserve live changes. An animated rate takes precedence in simulation while the track is active, including a sample of zero.
+
+**Simulation coverage** — Rate and emissions enablement already affect simulation. Other live settings are available for inspection and replacement. Their consumers still use the authoring wrappers until samplers (7.2), emitters (7.3), lifetime and collision (7.4) and rendering (7.5) migrate. A live asset assignment currently records an ID without loading a resource.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -304,7 +323,7 @@ Keep observable tracking, string path resolution, structural comparison, descrip
 
 Keep the existing [animation preview behavior](animation-system.md). During play, a script must be able to read its own writes immediately. A future **Apply Runtime Changes** action could copy selected values through an explicit editor transaction. Automatic copying on exit would violate isolation.
 
-**Proposed frame order** — input → script update → animation → script late update → simulation → flush dirty rendering state → render. For a field written by multiple stages, the last write wins. An animation can therefore replace an update write, and late update can adjust the sampled result. Define and test what happens when a track releases a field during play, including whether an earlier script value should resume. Avoid retaining a stack of writers on every field.
+**Proposed frame order** — input → script update → animation → script late update → simulation → flush dirty rendering state → render. Particle rate sampling currently masks live writes until release. Milestone 8 will address binding and precedence across components. Avoid retaining a stack of writers on every field.
 
 **Language choice remains open.** TypeScript is the leading candidate for typed component access, autocomplete and compilation to browser JavaScript. Keep the API usable from other languages that compile to JavaScript. A future script might read and change the same emitter like this.
 
@@ -345,7 +364,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
 | [x] | 7.0. Establish simulation behavior | Correct the seven simulation findings and capture seeded CPU and WebGPU baselines. |
-| [ ] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
+| [x] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
 | [ ] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
 | [ ] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
 | [ ] | 7.4. Simulation modules | Migrate lifetime and collision settings. |

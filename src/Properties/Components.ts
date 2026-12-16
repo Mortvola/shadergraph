@@ -1,8 +1,9 @@
 import {
-  assetReference, codec, collection, color, defineComponent, enumeration, field, flag, group, nullable,
+  assetReference, codec, collection, color, defineComponent, enumeration, field, flag, nullable,
   numeric, optional, PropertyRegistry, record, text, vector3,
 } from './Schema';
 import { defaultPointShadowDistance, minPointShadowDistance } from '../Renderer/PointShadowSettings';
+import { particleProperties } from './Particles';
 import type { Machine } from '../Animation/Machine';
 
 const live = { scriptReadable: true, scriptWritable: true } as const;
@@ -67,13 +68,7 @@ export const playerProperties = defineComponent('AnimationPlayer', {
   machine: field(optional<Machine, Machine>(machine), undefined, { overridable: false, scriptReadable: true }),
 });
 
-// Only the migrated fields are projected here. Bursts and other modules keep their existing codecs.
-export const particleProperties = defineComponent('ParticleSystem', {
-  emissions: group({
-    enabled: field(flag, true),
-    rate: field(numeric(0), 2, { animatable: true, scriptReadable: true, scriptWritable: true }),
-  }),
-});
+export { particleProperties };
 export const { enabled: emissionsEnabled, rate: emissionRate } = particleProperties.fields.emissions.fields;
 
 export function createPropertyRegistry() {

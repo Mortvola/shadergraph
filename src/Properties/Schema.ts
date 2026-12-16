@@ -187,11 +187,15 @@ function transform(fields: Fields, input: unknown, prefix: string, mode: Mode) {
 export function defineComponent<const F extends Fields>(id: string, fields: F) {
   const schema = group(fields);
   const entries: Entry[] = [];
+  const groups = new Set<string>();
   function discover(children: Fields, path: string[]) {
     for (const [key, entry] of Object.entries(children)) {
       if (!key || key.includes('.') || key === '__proto__') throw new TypeError(`Invalid field ID ${key}`);
       const next = [...path, key];
-      if ('fields' in entry) discover(entry.fields, next);
+      if ('fields' in entry) {
+        groups.add(next.join('.'));
+        discover(entry.fields, next);
+      }
       else entries.push(Object.freeze({
         id: [id, ...next].join('.'), path: Object.freeze(next), codec: entry.codec,
         get defaultValue() { return entry.defaultValue; },
@@ -204,6 +208,7 @@ export function defineComponent<const F extends Fields>(id: string, fields: F) {
   discover(schema.fields, []);
   return Object.freeze({
     id, ...schema, entries: Object.freeze(entries),
+    isGroup: (path: string) => groups.has(path),
     decode(input: unknown = {}) {
       return transform(schema.fields, input, id, 'values') as Result<F, 'values'>;
     },

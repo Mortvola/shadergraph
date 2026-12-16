@@ -1,28 +1,109 @@
-// One per expanded emitter. No editor dependencies or write notifications.
+import { particleProperties, type ParticlePatch, type ParticleValues } from '../../Properties/Particles';
+
+type Snapshot<T> = { readonly [K in keyof T]: Snapshot<T[K]> };
+type Group = Record<string, unknown>;
+
+// Only freeze detached descriptor data. Unchanged branches are shared across
+// snapshots. A curve, distribution, gradient or burst list is always atomic.
+function freeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+function merge(base: Group, patch: Group, prefix = ''): Group {
+  const next = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    const path = prefix ? prefix + '.' + key : key;
+    if (particleProperties.isGroup(path)) next[key] = merge(base[key] as Group, value as Group, path);
+    else if (value === undefined) delete next[key];
+    else next[key] = freeze(value);
+  }
+  return Object.freeze(next);
+}
+
+const defaults = freeze(particleProperties.decode());
+
+// One handle per expanded emitter. The hot rate and enablement paths have no
+// dependency on descriptor traversal, editing, observation or persistence.
 export default class ParticleRuntime {
-  private rate: number;
+  private state = defaults;
   private variable = false;
+  private enabled: boolean;
 
-  constructor(rate: number, public emissionsEnabled = true) {
-    this.rate = rate;
+  constructor(private rate: number, emissionsEnabled = true) {
+    this.enabled = emissionsEnabled;
   }
 
-  get emissionRate() {
-    return this.rate;
-  }
-
+  get emissionRate() { return this.rate; }
   set emissionRate(value: number) {
     if (!Number.isFinite(value) || value < 0) throw new RangeError('Invalid emission rate');
     this.rate = value;
     this.variable = true;
   }
 
-  get variableRate() {
-    return this.variable;
+  get emissionsEnabled() { return this.enabled; }
+  set emissionsEnabled(value: boolean) {
+    if (typeof value !== 'boolean') throw new TypeError('Expected emissions enablement flag');
+    this.enabled = value;
+  }
+
+  get variableRate() { return this.variable; }
+
+  // Materialize a new snapshot only when a direct scalar write changed it.
+  get settings(): Snapshot<ParticleValues> {
+    const { emissions } = this.state;
+    if (emissions.rate !== this.rate || emissions.enabled !== this.enabled) {
+      this.state = Object.freeze({
+        ...this.state, emissions: Object.freeze({ ...emissions, rate: this.rate, enabled: this.enabled }),
+      });
+    }
+    return this.state;
+  }
+
+  update(patch: ParticlePatch) {
+    const changes = particleProperties.decodeOverrides(patch);
+    if (changes.shape?.sphere?.hemisphere !== undefined || changes.shape?.hemisphere?.hemisphere !== undefined) {
+      throw new TypeError('Select the emission shape with shape.type');
+    }
+    this.sync(changes);
+    if (changes.emissions?.rate !== undefined) this.emissionRate = changes.emissions.rate;
+    if (changes.emissions?.enabled !== undefined) this.emissionsEnabled = changes.emissions.enabled;
+  }
+
+  replaceBursts(bursts: ParticleValues['emissions']['bursts']) {
+    this.update({ emissions: { bursts } });
+  }
+
+  setMaterial(materialId?: number) {
+    const field = particleProperties.fields.renderer.fields.materialId;
+    this.sync({ renderer: { materialId: field.codec.decode(materialId) } });
+  }
+
+  setMesh(meshId?: number) {
+    const field = particleProperties.fields.renderer.fields.meshId;
+    this.sync({ renderer: { meshId: field.codec.decode(meshId) } });
+  }
+
+  // Internal editor adapter. The emissions fields synchronize their own
+  // scalars on assignment, including silent replacements and equal overrides.
+  sync(patch: ParticlePatch) {
+    this.state = merge(this.state, patch) as ParticleValues;
   }
 
   reset(rate: number) {
     this.rate = rate;
     this.variable = false;
   }
+
+  restore(values: ParticleValues) {
+    this.state = freeze(values);
+    this.enabled = values.emissions.enabled;
+    this.reset(values.emissions.rate);
+  }
 }
+
+export type ParticleHandle = Pick<ParticleRuntime,
+  'emissionRate' | 'emissionsEnabled' | 'settings' | 'update' | 'replaceBursts' | 'setMaterial' | 'setMesh'>;

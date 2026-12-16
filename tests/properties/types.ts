@@ -1,3 +1,4 @@
+import type { ParticleHandle } from '../../src/Renderer/ParticleSystem/ParticleRuntime';
 import { lightProperties, particleProperties, playerProperties } from '../../src/Properties/Components';
 import {
   codec, defineComponent, field, flag, type DescriptorOf, type ValuesOf,
@@ -37,3 +38,12 @@ saved.date.getTime();
 saved.transient = true;
 component.encodeOverrides({ date: new Date() }).date?.toUpperCase();
 component.decodeOverrides({ date: '2000-01-01' }).date?.getTime();
+
+declare const emitter: ParticleHandle;
+emitter.update({ duration: 8, shape: { cone: { angle: 25 } } });
+// @ts-expect-error The snapshot is deeply readonly
+emitter.settings.startColor.color[0][0] = 0;
+// @ts-expect-error Nested module flags are booleans
+emitter.update({ lifetimeSize: { enabled: 1 } });
+// @ts-expect-error Editor synchronization is internal
+emitter.reset(10);

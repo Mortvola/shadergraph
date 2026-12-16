@@ -78,7 +78,12 @@ const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts
   './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
 });
 const ParticleSystem = particleSystemModule.default;
-const inheritance = load('src/Properties/Inheritance.ts', { '../Renderer/Types': rendererTypes });
+const particleSchema = load('src/Properties/Particles.ts', {
+  './Schema': load('src/Properties/Schema.ts'), '../Renderer/ParticleSystem/Types': particleTypes,
+});
+const inheritance = load('src/Properties/Inheritance.ts', {
+  '../Renderer/Types': rendererTypes, './Particles': particleSchema,
+});
 const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
 const cubeTint = 'material:Cube:4:color:legacy_tint';
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
@@ -102,6 +107,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
 const propertyTypes = load('src/Renderer/Properties/Types.ts');
 const propsBase = load('src/Renderer/Properties/PropsBase.ts', { './Types': propertyTypes });
 const componentDefinitions = load('src/Properties/Components.ts', {
+  './Particles': particleSchema,
   './Schema': load('src/Properties/Schema.ts'),
   '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
 });
@@ -151,7 +157,7 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
   '../Properties/Property': properties,
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
-  './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts'),
+  './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts', { '../../Properties/Particles': particleSchema }),
   '../Properties/PSValue': psValue,
   '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
   uuid: require('uuid'),
@@ -213,6 +219,10 @@ class HeadlessSceneObject {
     }
     const rendererDefaults = { enabled: true, mode: 'Billboard', renderAlignment: 'View', materialId: undefined, meshId: undefined };
     const makeParticle = (descriptor) => ({
+      resetRuntime() {
+        this.emissions.runtime.reset(this.emissions.rate.get());
+        this.emissions.runtime.emissionsEnabled = this.emissions.enabled.get();
+      },
       duration: makeProperty(descriptor.duration ?? 5),
       startDelay: makeProperty(descriptor.startDelay ?? 0),
       loop: makeProperty(descriptor.loop ?? true),
@@ -355,6 +365,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Properties/Components': componentDefinitions,
   '../../Animation/AnimationPlayer': { default: AnimationPlayer },
   '../../Renderer/ParticleSystem/ParticleSystemProps': load('src/Renderer/ParticleSystem/ParticleSystemProps.ts', {
+    '../../Properties/Particles': particleSchema,
     ...lifetimeImports,
     '../Properties/PropsBase': propsBase,
     '../Properties/Property': properties,
@@ -378,7 +389,6 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
     './Property': properties, './Types': propertyTypes, './PropsBase': propsBase, 'wgpu-matrix': require('wgpu-matrix'),
   }),
 });
-sceneImports['./SceneObject'].legacyDefault = sceneObjectModule.legacyDefault;
 const Scene = load('src/Scene/Types/Scene.ts', sceneImports).default;
 const PropertyScene = load('src/Scene/Types/Scene.ts', { ...sceneImports, './SceneObject': sceneObjectModule }).default;
 
@@ -1068,6 +1078,65 @@ test('player definitions preserve assignments, machine snapshots, nullable autop
   assert.throws(() => player.decode({ clips: [...descriptor.clips, ...descriptor.clips] }), /unique/);
 });
 
+test('particle schema covers serialized fields and keeps compound settings atomic', () => {
+  const { particleProperties } = particleSchema;
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const props = sceneObjectModule.default.fromDescriptor(
+    { id: 1, name: 'Emitter', components: ['ParticleSystem'] }, new Map([['ParticleSystem', {}]]),
+  ).components.ParticleSystem;
+  const full = plain(props.toDescriptor(false));
+  assert.deepEqual(plain(particleProperties.encode(particleProperties.decode(full))), full);
+  const patch = { startSize: full.startSize, shape: { cone: { angle: 0 } }, renderer: { enabled: false } };
+  const decoded = particleProperties.decodeOverrides(patch);
+  assert.deepEqual(plain(particleProperties.encodeOverrides(decoded)), patch);
+  assert.notEqual(decoded.startSize.values[0].curve[0].points, full.startSize.values[0].curve[0].points);
+  for (const invalid of [
+    { maxPoints: 2.5 }, { duration: 0 }, { startDelay: -1 }, { shape: { type: 'unknown' } },
+    { lifetime: { curve: [{ points: [] }] } }, { startSize: { values: [] } },
+    { lifetimeColor: { color: { gradients: [] } } }, { renderer: { meshId: -1 } },
+    { emissions: { bursts: [{ time: 0, cycles: 2, interval: 0, probability: 1 }] } },
+  ]) assert.throws(() => particleProperties.decodeOverrides(invalid));
+});
+
+test('particle settings synchronize by field and detach nested live replacements', () => {
+  const props = sceneObjectModule.default.fromDescriptor(
+    { id: 1, name: 'Emitter', components: ['ParticleSystem'] },
+    new Map([['ParticleSystem', { duration: 7, shape: { cone: { angle: 25 } } }]]),
+  ).components.ParticleSystem;
+  const live = props.emissions.runtime;
+  const initial = live.settings;
+  assert.equal(initial.duration, 7);
+  const speed = { value: [2, 3] };
+  live.update({ startSpeed: speed, shape: { cone: { angle: 0 } }, collision: { enabled: true } });
+  speed.value[0] = 999;
+  assert.equal(live.settings.startSpeed.value[0], 2);
+  assert.ok(Object.isFrozen(live.settings.startSpeed.value));
+  assert.equal(mobx.isObservable(live.settings), false);
+  assert.equal(live.settings.startRotation, initial.startRotation);
+  const current = live.settings;
+  assert.throws(() => live.update({ duration: 11, collision: { bounce: Infinity } }));
+  assert.equal(live.settings, current);
+  props.shape.cone.originRadius.replace(4, true);
+  assert.equal(live.settings.shape.cone.originRadius, 4);
+  assert.equal(live.settings.shape.cone.angle, 0);
+  assert.equal(props.toDescriptor(false).shape.cone.angle, 25);
+  live.setMaterial(5);
+  live.setMesh(9);
+  assert.equal(live.settings.renderer.meshId, 9);
+  live.setMesh();
+  assert.equal(live.settings.renderer.meshId, undefined);
+  assert.equal(live.settings.renderer.materialId, 5);
+  props.resetRuntime();
+  assert.equal(live.settings.shape.cone.angle, 25);
+  assert.equal(live.settings.shape.cone.originRadius, 4);
+  assert.equal(live.settings.renderer.materialId, undefined);
+  const historical = [{ time: 0, count: { value: [1, 1] }, cycles: 2, interval: 0, probability: 1 }];
+  props.applyModifications({ emissions: { bursts: historical } }, false, true);
+  assert.equal(live.settings.emissions.bursts[0].interval, 0);
+  assert.throws(() => live.replaceBursts(historical));
+  assert.equal(live.settings.duration, 5);
+});
+
 test('emissions schema uses live field paths and preserves sparse descriptors', () => {
   const { particleProperties: particles } = componentDefinitions;
   const plain = value => JSON.parse(JSON.stringify(value));
@@ -1078,7 +1147,7 @@ test('emissions schema uses live field paths and preserves sparse descriptors', 
   assert.equal(entry.id, 'ParticleSystem.emissions.rate');
   assert.deepEqual([...entry.path], ['emissions', 'rate']);
   assert.ok(entry.animatable && entry.scriptReadable && entry.scriptWritable);
-  assert.deepEqual(plain(particles.decode()), { emissions: { enabled: true, rate: 2 } });
+  assert.deepEqual(plain(particles.decode().emissions), { enabled: true, rate: 2, bursts: [] });
   assert.deepEqual(plain(particles.decodeOverrides({ emissions: {} })), {});
   const patch = { emissions: { rate: 0 } };
   assert.deepEqual(plain(particles.encodeOverrides(particles.decodeOverrides(patch))), patch);
@@ -4221,12 +4290,21 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     playback.play();
     assert.equal(a.emissionRate, 300);
     a.emissionRate = 500;
+    a.update({ duration: 12, lifetimeVelocity: { enabled: true } });
+    a.replaceBursts([{ time: 0, count: { value: [1, 2] }, cycles: 0, interval: 1, probability: 1 }]);
+    assert.equal(b.settings.duration, 5);
+    assert.equal(b.settings.emissions.bursts.length, 0);
     playback.pause();
     playback.play();
     assert.deepEqual([a.emissionRate, b.emissionRate], [500, 200]);
     assert.deepEqual([rate(first).get(), rate(second).get()], [300, 200]);
     assert.deepEqual([rate(first).override, rate(second).override], [true, false]);
+    assert.equal(a.settings.duration, 12);
+    assert.equal(a.settings.emissions.bursts[0].cycles, 0);
     playback.stop();
+    assert.equal(a.settings.duration, 5);
+    assert.equal(a.settings.lifetimeVelocity.enabled, false);
+    assert.equal(a.settings.emissions.bursts.length, 0);
     assert.deepEqual([a.emissionRate, b.emissionRate], [300, 200]);
     await scene.pendingSaves;
     scene.saves.enqueue = enqueue;
@@ -4287,7 +4365,7 @@ test('nested prefab emission rates isolate live writes and restore authored valu
   }
 });
 
-test('emission tracks share the live rate and release to the latest authored value', () => {
+test('emission tracks mask live writes until release', () => {
   const object = sceneObjectModule.default.fromDescriptor({
     id: 1, name: 'Emitter', components: ['Transform', 'AnimationPlayer', 'ParticleSystem'],
   }, new Map([
@@ -4304,17 +4382,21 @@ test('emission tracks share the live rate and release to the latest authored val
   const playback = new playbackModule.default(node, { find: () => ({ clip }) });
   assert.equal(runtime.emissionRate, 10);
   playback.seek(0);
-  assert.equal(runtime.emissionRate, 0);
+  assert.equal(node.positionPreview.components.emissionRate[0], 0);
+  assert.equal(runtime.emissionRate, 10);
   playback.seek(0.5);
-  assert.equal(runtime.emissionRate, 50);
+  assert.equal(node.positionPreview.components.emissionRate[0], 50);
+  assert.equal(runtime.emissionRate, 10);
   runtime.emissionRate = 500;
   assert.equal(runtime.emissionRate, 500);
   assert.equal(props.toDescriptor(false).emissions.rate, 10);
   playback.seek(0.75);
-  assert.equal(runtime.emissionRate, 75);
+  assert.equal(node.positionPreview.components.emissionRate[0], 75);
+  assert.equal(runtime.emissionRate, 500);
   props.emissions.rate.replace(20, false);
   playback.seek(0.25);
-  assert.equal(runtime.emissionRate, 25);
+  assert.equal(node.positionPreview.components.emissionRate[0], 25);
+  assert.equal(runtime.emissionRate, 20);
   playback.stop();
   assert.equal(runtime.emissionRate, 20);
   runtime.emissionRate = 30;
@@ -4323,7 +4405,7 @@ test('emission tracks share the live rate and release to the latest authored val
   assert.equal(runtime.emissionRate, 30);
   node.setPositionPreview({ components: { emissionRate: [40] } });
   node.setPositionPreview();
-  assert.equal(runtime.emissionRate, 20);
+  assert.equal(runtime.settings.emissions.rate, 30);
 });
 
 test('live emission writes and sampled tracks drive simulation without reading the authored wrapper', async () => {
@@ -4332,7 +4414,6 @@ test('live emission writes and sampled tracks drive simulation without reading t
   const runtime = system.runtime;
   const births = [];
   system.emitOne = async time => births.push(time);
-  const read = emissions.rate.get;
   emissions.rate.get = () => { throw new Error('Read authored rate during simulation'); };
   await system.emit(500, 1000, {});
   assert.deepEqual(births, [500]);
@@ -4342,14 +4423,13 @@ test('live emission writes and sampled tracks drive simulation without reading t
   assert.deepEqual(births, [500, 750]);
   system.lastTime = 750;
   system.preview = { emissionRate: [8] };
-  assert.equal(runtime.emissionRate, 8);
+  assert.equal(runtime.emissionRate, 4);
   await system.emit(1000, 1000, {});
   assert.deepEqual(births, [500, 750, 875, 1000]);
-  emissions.rate.get = read;
   system.preview = undefined;
-  assert.equal(runtime.emissionRate, 2);
+  assert.equal(runtime.emissionRate, 4);
   assert.throws(() => { runtime.emissionRate = Infinity; }, /Invalid emission rate/);
-  assert.equal(runtime.emissionRate, 2);
+  assert.equal(runtime.emissionRate, 4);
 });
 
 function burstEmitter(rows, settings = {}) {
