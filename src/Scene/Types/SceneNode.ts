@@ -496,6 +496,28 @@ class SceneNode {
     });
   }
 
+  // Only permanent removal tears down bindings. Reparenting uses detachSelf
+  // and keeps the same handles, command timeline and in-flight requests.
+  releaseBindings() {
+    this.cubeRequest++;
+    this.setPositionPreview();
+    const player = this.sceneObject.components.AnimationPlayer as AnimationPlayer | undefined;
+    player?.runtime.bind();
+    if (this.liveCube) {
+      this.liveCube.onMaterialChange = undefined;
+      this.liveCube.bindDrawable(undefined);
+      this.liveCube.material.clear();
+      this.liveCube.material.resolve = undefined;
+    }
+    if (this.particleSystem) {
+      const runtime = this.particleSystem.runtime;
+      runtime.onMaterialChange = undefined;
+      runtime.material.clear();
+      runtime.material.resolve = undefined;
+      this.particleSystem.detachEmitter();
+    }
+  }
+
   detachSelf() {
     if (this.parent) {
       this.parent.removeNode(this);

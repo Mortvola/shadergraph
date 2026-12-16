@@ -292,3 +292,16 @@ The material workloads compile the connected uniform fields during setup. Each t
 The 25-frame WebGPU fixture checks rendered colors and counts writes to individual fragment uniform buffers. Two live writes before the first draw produce one upload. Repeating the sample and changing a masked channel produce none. A paused edit and subsequent track release each produce one. Four mesh particles share one upload across two draws. The six lighting uploads are counted separately.
 
 All five animation and five particle workloads passed. Seven of eight property workloads passed the final comparison. The transform-only `script` workload exceeded the unchanged limits on both revisions in consecutive three-launch runs. Commit `71dfede` measured 4.6 ms median and 5.0 ms p95. The 8.4 workspace measured 4.7 ms and 5.2 ms against limits of 4.2 ms and 4.625 ms. This workload calls `translateBy` on 1,024 transforms and does not access materials. Recheck it alongside the 8.6 performance work.
+
+## Milestone 8.5 binding invalidation
+
+The unchanged animation and particle budgets passed across three Chrome launches per suite. The material swap workload changes one of 128 assignments each step. It now retains the other destinations, compiled player sequence and address map. The comparison below uses the recorded 8.4 results and the 8.5 run.
+
+| Workload | Median ms | p95 ms | Allocated KiB per step | Heap MiB |
+| --- | ---: | ---: | ---: | ---: |
+| shaderParameters | 0.1 → 0.1 | 0.3 → 0.2 | 107.3 → 106.5 | 40.80 → 40.91 |
+| materialSwap | 1.0 → 0.2 | 2.0 → 0.3 | 516.9 → 252.5 | 40.58 → 40.56 |
+
+The dense workload retained 16.97 MiB and allocated about 1.08 MiB per step. Timing varies with machine load. The scene history suite also checks binding identity and counts hierarchy walks, player compilations and simulation invalidations independently of timing. The WebGPU fixture passed 25 frames with six lighting uploads.
+
+Seven of eight property workloads passed. The transform-only `script` workload measured 4.3 ms median and 4.7 ms p95 against limits of 4.2 ms and 4.625 ms. The same workload exceeded both limits on 8.3 and 8.4. Keep the limits unchanged and investigate during 8.6.

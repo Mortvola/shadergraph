@@ -77,6 +77,7 @@ class MaterialManager implements MaterialManagerInterface {
   }
 
   refreshMaterial(id: number) {
+    this.requestedFields.delete(id);
     this.refreshParameters(id);
     for (const { drawableType, props } of this.variants.get(id)?.values() ?? []) {
       void this.get(id, drawableType, props, true).catch(error => console.error('Could not refresh material.', error));
@@ -96,7 +97,7 @@ class MaterialManager implements MaterialManagerInterface {
 
   materials: Map<string | number, Map<string, Material>> = new Map()
   private readonly failedMaterials = observable.map<string, FailedMaterial>(undefined, { deep: false });
-  private readonly pendingMaterials = new Map<string, Promise<Material>>();
+  private readonly pendingMaterials = new Map<string, { request: Promise<Material>, invalidate(): void }>();
   private readonly saves = new SaveQueue<number>();
 
   getSaveError(id: number) {
@@ -147,7 +148,8 @@ class MaterialManager implements MaterialManagerInterface {
     if (materialItem) {
       if (withShaderDescriptor && materialItem.shaderId > 0) {
         const shaderId = materialItem.shaderId;
-        const shaderRecord = await shaderManager.getShader(shaderId);
+        const loaded = await shaderManager.getShader(shaderId);
+        const shaderRecord = shaderManager.shaders.get(shaderId) ?? loaded;
         if (shaderRecord && materialItem.shaderId === shaderId) materialItem.syncShader(shaderRecord.descriptor);
       }
 
@@ -177,11 +179,8 @@ class MaterialManager implements MaterialManagerInterface {
     const requestKey = JSON.stringify([key, subKey]);
     const pending = this.pendingMaterials.get(requestKey);
     if (pending) {
-      if (refresh) {
-        await pending;
-        return this.get(id, drawableType, vertexProperties, true);
-      }
-      return pending;
+      if (refresh) pending.invalidate();
+      return pending.request;
     }
 
     const existing = variants.get(subKey);
@@ -198,6 +197,9 @@ class MaterialManager implements MaterialManagerInterface {
       return existing;
     }
 
+    // Collapse edits that arrive during a load. Never publish an obsolete
+    // shader layout or its error, even to the first caller awaiting the batch.
+    let stale = false;
     const create = async () => {
       const item = typeof id === 'number' ? await this.getItem(id, false) : undefined;
       const descriptor = typeof id === 'number' ? item : id;
@@ -205,12 +207,14 @@ class MaterialManager implements MaterialManagerInterface {
       const shader = shaderId !== undefined && shaderId >= 0 && (item || !descriptor?.shaderDescriptor)
         ? (await shaderManager.getShader(shaderId))?.descriptor
         : descriptor?.shaderDescriptor;
+      if (stale) return;
       if (item && shader && item.shaderId === shaderId) item.syncShader(shader);
       const resolved = item ? { shaderId, shaderDescriptor: shader, properties: item.properties } : descriptor;
 
       let material: Material;
       try {
         material = await Material.create(drawableType, vertexProperties, resolved);
+        if (stale) return;
       }
       catch (error) {
         if (!(error instanceof CustomShaderPipelineError) || id === undefined) {
@@ -218,6 +222,7 @@ class MaterialManager implements MaterialManagerInterface {
         }
 
         material = existing ?? await Material.create(drawableType, vertexProperties);
+        if (stale) return;
         variants.set(subKey, material);
         const name = item ? `"${item.name}" (ID ${item.id})` : typeof id === 'number' ? String(id) : 'descriptor';
         const message = `Could not compile material ${name} for ${drawableType}. Using fallback material.`;
@@ -232,6 +237,7 @@ class MaterialManager implements MaterialManagerInterface {
       if (item) {
         material.setPropertyValues(GPUShaderStage.FRAGMENT, item.properties);
         await material.updateTextures(item.properties, false);
+        if (stale) return;
       }
 
       if (existing) {
@@ -244,14 +250,24 @@ class MaterialManager implements MaterialManagerInterface {
       return material;
     };
 
-    const request = create();
-    this.pendingMaterials.set(requestKey, request);
-    try {
-      return await request;
-    }
-    finally {
-      this.pendingMaterials.delete(requestKey);
-    }
+    const load = async () => {
+      try {
+        for (;;) {
+          stale = false;
+          try {
+            const result = await create();
+            if (!stale && result) return result;
+          } catch (error) {
+            if (!stale) throw error;
+          }
+        }
+      } finally {
+        this.pendingMaterials.delete(requestKey);
+      }
+    };
+    const request = load();
+    this.pendingMaterials.set(requestKey, { request, invalidate: () => { stale = true; } });
+    return request;
   }
 
   retryFailedShader(shaderId: number): void {

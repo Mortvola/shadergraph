@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–7 and 8.0–8.4 complete. Milestone 8.5 (binding invalidation) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–7 and 8.0–8.5 complete. Milestone 8.6 (evaluation performance) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -420,6 +420,22 @@ if (gain?.type === 'float') gain.value = 2;
 - The [renderer](../src/Renderer/Materials/Material.ts) compiles connected fragment fields at material creation by renderer slot, shader identity, property identity and type. A placement retains its uniform values and lazily acquires a buffer and bind group. Particles in one emitter share that buffer. Vertex uniforms belong to geometry.
 - A live change, default edit or pose submission triggers a comparison of effective channels on the next material use. Changed channels dirty the buffer. A single upload flushes all pending changes. Repeated draws and fully masked writes skip uploads. With no active overrides the renderer uses the shared material. See the [measurements](property-benchmarks.md#milestone-84-material-bindings).
 
+## Milestone 8.5 — Binding invalidation
+
+[Playback](../src/Animation/Playback.ts) uses one MobX reaction per playback or preview session. It caches player sequences, address maps and destination bindings separately. Live field writes and ordinary frame evaluation use the compiled results. Structural edits in a single MobX action trigger one reconciliation.
+
+| Change | Result |
+| --- | --- |
+| Rename an object | Playback resolves IDs and prefab paths without reading display names. |
+| Move a node or change a prefab boundary | Refresh affected address maps and regroup tracks. Retain a destination when its ordered inputs are unchanged. Missing addresses release their pose and can bind again. |
+| Edit a clip, nested sequence or player configuration | Recompile dependent player plans. Preserve timed commands and machine inputs when the machine and initial clip remain compatible. |
+| Add or remove a component | Publish membership and renderer ownership together. A missing destination remains observable for recovery. |
+| Replace a material or change an exposed field | Rebind affected destinations without rebuilding sequences or walking the scene. A destination with only material tracks can refresh without replaying particle simulation. |
+| Delete a placement or replace the scene tree | Release handles, callbacks and poses. Ignore obsolete cube and particle requests. Reparenting preserves the placement. |
+| Refresh a shader during compilation | Discard stale results and errors. Waiting drawables share the latest build for that material variant. |
+
+After an edit, playback reconciles the destination list and reapplies an already displayed pose at the current time, including while paused. This still samples the active scene. Further work on evaluation cost belongs in 8.6. See the [binding measurements](property-benchmarks.md#milestone-85-binding-invalidation).
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -501,7 +517,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.2. Compile track bindings | Resolve destinations, channels and constraints outside steady playback. |
 | [x] | 8.3. Standardize precedence | Preserve unkeyed live channels and reveal masked writes on release. Verify stop and preview behavior. |
 | [x] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |
-| [ ] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
+| [x] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
 | [ ] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
 | [ ] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |

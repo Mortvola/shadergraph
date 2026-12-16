@@ -91,6 +91,8 @@ The [animation definitions](../src/Properties/Animation.ts) supply both the comp
 
 [Compiled bindings](../src/Animation/TrackBindings.ts) associate each keyed channel with its destination, constraints and curve when playback binds a clip. Players that target the same property share a conflict mask for that placement. Preview prepares the channels for each reachable clip revision and combines their samples with current authored values and staged edits. Replacing a clip rebuilds the affected preview plan.
 
+[Binding invalidation](property-system.md#milestone-85-binding-invalidation) also runs while paused. Removing a target releases its pose and shows a missing-target warning. Restoring the matching component, clip or shader field reapplies the pose at the current playhead. Moving an object within the same prefab boundary preserves its live material handles. Deleting the placement invalidates them.
+
 ### Milestone 7 · Material and shader animation
 
 1. Create a shader with a **Color** property named `Tint`. Connect the property to the Display color input and save. Create a material using that shader and give it a red tint with alpha 1.

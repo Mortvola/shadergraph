@@ -478,6 +478,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   public detachEmitter(): void {
+    this.presentationId++;
+    this.resources?.cancel();
     this.clearSimulation();
     this.resources = undefined;
     this.presented = undefined;

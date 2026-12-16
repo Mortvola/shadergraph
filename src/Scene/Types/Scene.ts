@@ -246,6 +246,7 @@ class Scene implements SceneInterface {
   private indexSubtree(root: SceneNode, add: boolean) {
     const pending = [root];
     for (let node = pending.pop(); node; node = pending.pop()) {
+      if (!add) node.releaseBindings();
       const id = node.sceneObject.id;
       const entries = this.placements.get(id);
       if (add) {
@@ -1550,16 +1551,21 @@ class Scene implements SceneInterface {
           const descriptor = object.components.get(componentType)
 
           if (descriptor === undefined) {
-            node.sceneObject.removeComponent(componentType);
-            node.syncRenderComponent(componentType);
+            runInAction(() => {
+              node.sceneObject.removeComponent(componentType);
+              node.syncRenderComponent(componentType);
+            });
             continue;
           }
 
-          const hadComponent = node.sceneObject.components[componentType] !== undefined;
-          node.sceneObject.updateComponent(componentType, descriptor, false, true);
-          if (!hadComponent) {
-            node.syncRenderComponent(componentType);
-          }
+          // Publish a new component together with its runtime owner. Existing
+          // fields must flush their reactions while autosave is suppressed.
+          if (node.sceneObject.components[componentType] === undefined) {
+            runInAction(() => {
+              node.sceneObject.updateComponent(componentType, descriptor, false, true);
+              node.syncRenderComponent(componentType);
+            });
+          } else node.sceneObject.updateComponent(componentType, descriptor, false, true);
         }
 
         for (const { updates } of resolvedOverrides(placementLayers(node), componentType)) {
@@ -1942,12 +1948,14 @@ class Scene implements SceneInterface {
     try {
       const tree = await this.createTree(nodeId, sceneId);
       if (!tree || request !== this.treeNavigation) {
+        if (tree) this.indexSubtree(tree, false);
         return false;
       }
 
       runInAction(() => {
         this.saves.unsaved.clear();
         this.saves.errors.clear();
+        if (this.root) this.indexSubtree(this.root, false);
         this.rootStack = [...stack, tree];
         this.root = tree;
         this.placements.clear();

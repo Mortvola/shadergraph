@@ -5,10 +5,10 @@ import type SceneNode from '../Scene/Types/SceneNode';
 
 // Only prefab boundaries contribute to the path. Ordinary reparenting and
 // renaming inside a definition leave the binding intact.
-export function descendants(root: SceneNode) {
+export function descendants(root: SceneNode, includeLabels = true) {
   const entries: { node: SceneNode, address: Address, label: string }[] = [];
   function visit(node: SceneNode, instancePath: number[], parent: string) {
-    const label = parent + (node.sceneObject.name.get() || 'Object');
+    const label = includeLabels ? parent + (node.sceneObject.name.get() || 'Object') : '';
     const address = { nodeId: node === root ? null : node.id, instancePath };
     entries.push({ node, address, label });
     for (const child of node.children) {

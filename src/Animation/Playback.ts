@@ -1,4 +1,6 @@
-import { autorun, computed, createAtom, makeObservable, observable, runInAction, untracked } from 'mobx';
+import {
+  type IComputedValue, autorun, computed, createAtom, makeObservable, observable, runInAction, untracked,
+} from 'mobx';
 import type SceneNode from '../Scene/Types/SceneNode';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
@@ -6,7 +8,7 @@ import AnimationPlayer, { type Position, type PositionPreview } from './Animatio
 import { descendants } from './Bindings';
 import { Destination } from './TrackBindings';
 import {
-  addressKey, constrainValue, sample, type Clip, type Property,
+  addressKey, constrainValue, sample, type Clip, type Property, type PropertyTrack,
 } from './Clip';
 import { activeClips, compileSequence, crossings, dispatchCrossing, type Sequence } from './Sequence';
 import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Machine';
@@ -19,6 +21,36 @@ type PlayerCommand = {
 type Source = {
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
+type TrackInput = { source: Source, clip: Clip, track: PropertyTrack, address: string };
+type PlayerPlan = { source: Source, tracks: TrackInput[], missing: number };
+type Owner = {
+  player: AnimationPlayer,
+  plan: IComputedValue<PlayerPlan>,
+  addresses: IComputedValue<Map<string, SceneNode>>,
+};
+type Binding = {
+  inputs: TrackInput[],
+  materialOnly: boolean,
+  result: IComputedValue<{ destination: Destination<Source>, missing: number }>,
+};
+
+function sameInputs(previous: TrackInput[], next: TrackInput[]) {
+  return previous === next || (previous.length === next.length && previous.every((input, i) => input === next[i]));
+}
+
+function compileBinding(node: SceneNode, inputs: TrackInput[], preview: boolean): Binding {
+  const result = computed(() => {
+    const destination = new Destination<Source>(node, preview);
+    let missing = 0;
+    for (const { source, clip, track } of inputs) {
+      if (!destination.bind(source, clip, track)) missing++;
+    }
+    return { destination, missing };
+  });
+  const materialOnly = inputs.every(input => input.track.target.property.startsWith('material:'));
+  return { inputs, result, materialOnly };
+}
+
 export type Solo = {
   node: SceneNode, clip: Clip, time: number, playing: boolean,
   seek: (time: number) => void, toggle: () => void, stop: () => void,
@@ -116,77 +148,131 @@ export default class Playback {
     });
   }
 
-  private rebuild(solo?: Solo) {
-    const old = this.sources;
-    const sources = new Map<AnimationPlayer, Source>();
-    const targets = new Map<SceneNode, Destination<Source>>();
+  // Clip revisions and player settings affect sequences and command history.
+  // Hierarchy and renderer changes only affect where those sequences write.
+  private compilePlayer(player: AnimationPlayer, preview?: Clip): PlayerPlan {
     let missing = 0;
-    for (const { node } of solo ? [solo] : descendants(this.root)) {
-      const player = node.sceneObject.components.AnimationPlayer;
-      if (!(player instanceof AnimationPlayer)) continue;
-      const settings = player.bindingSettings;
-      const assignments = settings.clips;
-      const graph = settings.bindingMachine;
-      const clips = new Map<number, Clip>();
-      const speed = solo ? 1 : player.runtime.speed;
-      const machine = !solo && graph?.enabled ? graph : undefined;
-      const entries = machine ? [...machine.states, ...machine.layers] : assignments;
-      if (solo) clips.set(0, { ...solo.clip, loop: false });
-      else for (const entry of entries) {
-        const clip = this.library.find(entry.clipId)?.clip;
-        if (clip) clips.set(entry.clipId, clip);
-        else missing++;
-      }
-      const alias = settings.autoplay;
-      const autoplay = assignments.find(entry => entry.alias === alias);
-      const previous = solo ? undefined : old.get(player);
-      const entry = machine?.states.find(state => state.id === machine.entry);
-      const clipId = solo ? 0 : entry?.clipId ?? autoplay?.clipId ?? null;
-      const reuse = previous && previous.machine === machine && previous.events[0].clipId === clipId;
-      const events: PlayerCommand[] = reuse ? previous.events.slice()
-        : [{ speed, start: 0, offset: 0, playing: true, clipId }];
-      let span = 0;
-      const sequences = new Map<number, Sequence>();
-      const reachable = new Set<Clip>();
-      for (const [id, clip] of clips) {
-        span = Math.max(span, clip.duration);
-        const tree = compileSequence(id, clip, child => this.library.find(child)?.clip);
-        sequences.set(id, tree.root);
-        missing += tree.missing;
-        for (const item of tree.sequences.values()) reachable.add(item.clip);
-      }
-      if (machine) {
-        span = Math.max(span, machineSpan(machine, id => clips.get(id)?.duration ?? 0));
-        const rebuilt = new Map<MachineTimeline, MachineTimeline>();
-        for (let i = 0; i < events.length; i++) {
-          const event = events[i];
-          if (event.clipId === null) continue;
-          const prior = event.timeline;
-          const timeline = (prior && rebuilt.get(prior)) ?? new MachineTimeline(machine, clips, prior);
-          if (prior) rebuilt.set(prior, timeline);
-          events[i] = { ...event, timeline };
-        }
-      }
-      const source = { span, events, clips, sequences, machine };
-      sources.set(player, source);
-      const nodes = new Map(descendants(node).map(child => [addressKey(child.address), child.node]));
-      for (const clip of reachable) {
-        for (const track of clip.tracks) {
-          const target = nodes.get(addressKey(track.target));
-          if (!target) { missing++; continue; }
-          const dest = targets.get(target) ?? new Destination<Source>(target, !!solo);
-          if (!dest.bind(source, clip, track)) { missing++; continue; }
-          targets.set(target, dest);
-        }
+    const settings = player.bindingSettings;
+    const assignments = settings.clips;
+    const graph = settings.bindingMachine;
+    const clips = new Map<number, Clip>();
+    const speed = preview ? 1 : player.runtime.speed;
+    const machine = !preview && graph?.enabled ? graph : undefined;
+    const entries = machine ? [...machine.states, ...machine.layers] : assignments;
+    if (preview) clips.set(0, { ...preview, loop: false });
+    else for (const entry of entries) {
+      const clip = this.library.find(entry.clipId)?.clip;
+      if (clip) clips.set(entry.clipId, clip);
+      else missing++;
+    }
+    const alias = settings.autoplay;
+    const autoplay = assignments.find(entry => entry.alias === alias);
+    const previous = preview ? undefined : this.sources.get(player);
+    const entry = machine?.states.find(state => state.id === machine.entry);
+    const clipId = preview ? 0 : entry?.clipId ?? autoplay?.clipId ?? null;
+    const reuse = previous && previous.machine === machine && previous.events[0].clipId === clipId;
+    const events: PlayerCommand[] = reuse ? previous.events.slice()
+      : [{ speed, start: 0, offset: 0, playing: true, clipId }];
+    let span = 0;
+    const sequences = new Map<number, Sequence>();
+    const reachable = new Set<Clip>();
+    for (const [id, clip] of clips) {
+      span = Math.max(span, clip.duration);
+      const tree = compileSequence(id, clip, child => this.library.find(child)?.clip);
+      sequences.set(id, tree.root);
+      missing += tree.missing;
+      for (const item of tree.sequences.values()) reachable.add(item.clip);
+    }
+    if (machine) {
+      span = Math.max(span, machineSpan(machine, id => clips.get(id)?.duration ?? 0));
+      const rebuilt = new Map<MachineTimeline, MachineTimeline>();
+      for (let i = 0; i < events.length; i++) {
+        const event = events[i];
+        if (event.clipId === null) continue;
+        const prior = event.timeline;
+        const timeline = (prior && rebuilt.get(prior)) ?? new MachineTimeline(machine, clips, prior);
+        if (prior) rebuilt.set(prior, timeline);
+        events[i] = { ...event, timeline };
       }
     }
-    if (!solo) {
+    const source = { span, events, clips, sequences, machine };
+    const tracks: TrackInput[] = [];
+    for (const clip of reachable) {
+      for (const track of clip.tracks) tracks.push({ source, clip, track, address: addressKey(track.target) });
+    }
+    return { source, tracks, missing };
+  }
+
+  private owners(cache: WeakMap<SceneNode, Owner>, root: SceneNode, preview?: Clip) {
+    const owners: Owner[] = [];
+    for (const { node } of preview ? [{ node: root }] : descendants(root, false)) {
+      const player = node.sceneObject.components.AnimationPlayer;
+      if (!(player instanceof AnimationPlayer)) {
+        cache.delete(node);
+        continue;
+      }
+      let owner = cache.get(node);
+      if (owner?.player !== player) {
+        owner = {
+          player,
+          plan: computed(() => this.compilePlayer(player, preview)),
+          addresses: computed(() => new Map(descendants(node, false).map(child =>
+            [addressKey(child.address), child.node]))),
+        };
+        cache.set(node, owner);
+      }
+      owners.push(owner);
+    }
+    return owners;
+  }
+
+  private layout(owners: Owner[]) {
+    const sources = new Map<AnimationPlayer, Source>();
+    const groups = new Map<SceneNode, TrackInput[]>();
+    let missing = 0;
+    for (const { player, plan, addresses } of owners) {
+      const compiled = plan.get();
+      sources.set(player, compiled.source);
+      missing += compiled.missing;
+      if (!compiled.tracks.length) continue;
+      const nodes = addresses.get();
+      for (const input of compiled.tracks) {
+        const target = nodes.get(input.address);
+        if (!target) { missing++; continue; }
+        const inputs = groups.get(target);
+        if (inputs) inputs.push(input);
+        else groups.set(target, [input]);
+      }
+    }
+    return { sources, groups, missing };
+  }
+
+  private rebuild(layout: ReturnType<Playback['layout']>, bindings: Map<SceneNode, Binding>, solo: boolean) {
+    const old = this.sources;
+    const { sources, groups } = layout;
+    let missing = layout.missing;
+    const targets = new Map<SceneNode, Destination<Source>>();
+    let resetSimulation = old !== sources;
+    for (const node of bindings.keys()) if (!groups.has(node)) bindings.delete(node);
+    for (const [node, inputs] of groups) {
+      let binding = bindings.get(node);
+      if (!binding || !sameInputs(binding.inputs, inputs)) {
+        binding = compileBinding(node, inputs, solo);
+        bindings.set(node, binding);
+      }
+      const result = binding.result.get();
+      missing += result.missing;
+      if (result.destination.slots.length) targets.set(node, result.destination);
+      if (!binding.materialOnly && this.targets.get(node) !== targets.get(node)) resetSimulation = true;
+    }
+    if (!solo && old !== sources) {
       for (const player of old.keys()) {
         if (sources.has(player)) continue;
         player.runtime.bind();
         untracked(() => player.resetRuntime());
       }
       for (const [player, source] of sources) {
+        if (old.get(player) === source) continue;
         player.runtime.bind({
           changeSpeed: speed => this.changeSpeed(source, speed),
           control: (command, id) => this.control(player, command, id),
@@ -198,15 +284,23 @@ export default class Playback {
         });
       }
     }
-    untracked(() => this.release());
-    this.targets = targets;
-    this.sources = sources;
-    this.notify();
-    this.simulation.invalidate();
-    this.missing = missing;
-    runInAction(() => {
-      this.spanChanged.reportChanged();
-      this.warning = missing ? missing + ' missing clips or targets' : '';
+    untracked(() => {
+      for (const [node, overlay] of this.overlays) {
+        if (targets.has(node)) continue;
+        if (node.positionPreview === overlay) node.setPositionPreview();
+        this.overlays.delete(node);
+      }
+      this.targets = targets;
+      this.sources = sources;
+      this.notify();
+      if (resetSimulation) this.simulation.invalidate();
+      this.missing = missing;
+      runInAction(() => {
+        if (old !== sources) this.spanChanged.reportChanged();
+        this.warning = missing ? missing + ' missing clips or targets' : '';
+      });
+      // A paused scene might never receive another transport tick.
+      if (!solo && this.displayedTime !== undefined) this.apply(this.time);
     });
   }
 
@@ -219,8 +313,16 @@ export default class Playback {
     this.release();
     this.previous = undefined;
     this.simulation.invalidate();
-    const solo = this.solo;
-    if (this.active || solo) this.dispose = autorun(() => this.rebuild(solo));
+    const root = this.solo?.node ?? this.root;
+    const preview = this.solo?.clip;
+    if (!this.active && !preview) return;
+    // One reaction per session. Computed plans become unobserved on removal
+    // or stop, including destinations that are waiting for a missing field.
+    const cache = new WeakMap<SceneNode, Owner>();
+    const owners = computed(() => this.owners(cache, root, preview));
+    const layout = computed(() => this.layout(owners.get()));
+    const bindings = new Map<SceneNode, Binding>();
+    this.dispose = autorun(() => this.rebuild(layout.get(), bindings, !!preview));
   }
 
   private releasePinned() {
@@ -234,6 +336,14 @@ export default class Playback {
     if (previous === solo) return;
     const changed = previous?.node !== solo?.node || previous?.clip !== solo?.clip;
     if (previous && changed) this.releasePinned();
+    else if (previous && solo) {
+      // Scrubbing replaces the overlays every frame, usually in the same order.
+      for (let i = 0; i < previous.overlays.length; i++) {
+        const { node, preview } = previous.overlays[i];
+        if (solo.overlays[i]?.node === node || node.positionPreview !== preview) continue;
+        if (!solo.overlays.some(entry => entry.node === node)) node.setPositionPreview();
+      }
+    }
     if (!previous && solo) this.savedSources = this.sources;
     if (previous && !solo) {
       this.sources = this.savedSources ?? new Map();

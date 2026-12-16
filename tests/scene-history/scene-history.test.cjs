@@ -6524,3 +6524,134 @@ test('nested animated light cubes isolate live changes from overrides, history a
     await db.end();
   }
 });
+
+test('paused bindings isolate material edits, preserve commands across reparenting and release removed nodes', t => {
+  const make = (id, player = false) => {
+    const components = new Map([['Transform', {}], ['Cube', { materialId: 1 }]]);
+    if (player) components.set('AnimationPlayer', { clips: [{ clipId: id, alias: 'Tint' }], autoplay: 'Tint' });
+    const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Object' }, components);
+    object.components = mobx.observable.object(object.components, {}, { deep: false });
+    return new SceneNode.default(id, 1, object, {});
+  };
+  const root = make(1), left = make(2, true), right = make(3, true);
+  root.addNode(left);
+  root.addNode(right);
+  const target = { component: 'Cube', property: cubeTint, nodeId: null, instancePath: [] };
+  const create = value => ({ duration: 4, tracks: [{ target, channels: {
+    w: [{ time: 0, value, interpolation: 'linear' }],
+  } }] });
+  const clips = mobx.observable.map([[2, create(0.5)], [3, create(0.75)]], { deep: false });
+  const playback = new playbackModule.default(root, { find: id => ({ clip: clips.get(id) }) });
+  playback.seek(1);
+  const player = left.sceneObject.components.AnimationPlayer;
+  left.animationPlayerRuntime.pause();
+  const source = playback.sources.get(player);
+  const sibling = playback.targets.get(right);
+  const resolve = t.mock.method(bindingModule, 'descendants');
+  const compile = t.mock.method(playback, 'compilePlayer');
+  const rebuild = t.mock.method(playback, 'rebuild');
+  const reset = t.mock.method(playback.simulation, 'invalidate');
+  const first = left.cubeRuntime.material.parameter('tint');
+  first.value = [0, 1, 0, 1];
+  assert.equal(rebuild.mock.callCount(), 0);
+  mobx.runInAction(() => {
+    left.cubeRuntime.materialId = 3;
+    left.cubeRuntime.materialId = 2;
+  });
+  assert.equal(first.valid, false);
+  assert.equal(rebuild.mock.callCount(), 1);
+  assert.equal(resolve.mock.callCount(), 0);
+  assert.equal(reset.mock.callCount(), 0);
+  assert.equal(playback.targets.get(right), sibling);
+  assert.deepEqual([...left.positionPreview.components[cubeTint]], [2, 0, 0, 0.5]);
+  const next = left.cubeRuntime.material.parameter('tint');
+  next.value = [0, 1, 0, 1];
+  const bound = playback.targets.get(left);
+  right.addNode(left);
+  assert.equal(compile.mock.callCount(), 0);
+  assert.equal(playback.sources.get(player), source);
+  assert.equal(playback.targets.get(left), bound);
+  assert.equal(left.cubeRuntime.material.parameter('tint'), next);
+  assert.equal(playback.status(player).playing, false);
+  const walks = resolve.mock.callCount();
+  mobx.runInAction(() => clips.set(2, create(0.25)));
+  assert.equal(resolve.mock.callCount(), walks);
+  assert.equal(compile.mock.callCount(), 1);
+  assert.equal(playback.targets.get(right), sibling);
+  assert.equal(playback.status(player).playing, false);
+  assert.equal(playback.time, 1);
+  assert.deepEqual([...left.positionPreview.components[cubeTint]], [0, 1, 0, 0.25]);
+  mobx.runInAction(() => {
+    left.sceneObject.removeComponent('Cube');
+    left.syncRenderComponent('Cube');
+  });
+  assert.equal(next.valid, false);
+  assert.equal(left.positionPreview, undefined);
+  assert.match(playback.warning, /missing/);
+  mobx.runInAction(() => {
+    left.sceneObject.components.Cube = new cubeModule.default({ materialId: 1 });
+    left.syncRenderComponent('Cube');
+  });
+  assert.equal(playback.warning, '');
+  assert.deepEqual([...left.positionPreview.components[cubeTint]], [1, 0, 0, 0.25]);
+  const handle = left.cubeRuntime.material.parameter('tint');
+  Scene.prototype.indexSubtree.call({ placements: new Map() }, left, false);
+  left.detachSelf();
+  assert.equal(handle.valid, false);
+  assert.equal(left.cubeRuntime.material.parameter('tint'), undefined);
+  assert.equal(left.positionPreview, undefined);
+  assert.equal(playback.sources.has(player), false);
+  assert.equal(playback.targets.has(left), false);
+  const count = rebuild.mock.callCount();
+  mobx.runInAction(() => clips.set(2, create(0.1)));
+  assert.equal(rebuild.mock.callCount(), count);
+  playback.stop();
+  right.cubeRuntime.materialId = 2;
+  assert.equal(rebuild.mock.callCount(), count);
+});
+
+test('nested clip replacement recovers missing tracks and respects prefab addresses while paused', () => {
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
+    ['Transform', {}], ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' }],
+  ]));
+  const root = new SceneNode.default(1, 1, object, {});
+  const child = new SceneNode.default(2, 1, HeadlessSceneObject.fromDescriptor({ id: 2, name: 'Child' },
+    new Map([['Transform', {}]])), {});
+  root.addNode(child);
+  const target = { ...clipModule.rootPosition, nodeId: 2 };
+  const nested = { duration: 4, tracks: [{ target, channels: { x: [{ time: 0, value: 9 }] } }] };
+  const clips = mobx.observable.map([[1, { duration: 4, tracks: [], sequence: [{ kind: 'clip', time: 0, clipId: 2 }] }]],
+    { deep: false });
+  const playback = new playbackModule.default(root, { find: id => ({ clip: clips.get(id) }) });
+  playback.seek(1);
+  assert.match(playback.warning, /missing/);
+  mobx.runInAction(() => clips.set(2, nested));
+  assert.equal(child.renderNode.translate[0], 9);
+  child.transformRuntime.setPosition(3, 0, 0);
+  mobx.runInAction(() => { child.modifierNode = { id: 19 }; });
+  assert.equal(child.renderNode.translate[0], 3);
+  assert.match(playback.warning, /missing/);
+  mobx.runInAction(() => { child.modifierNode = undefined; });
+  assert.equal(child.renderNode.translate[0], 9);
+  mobx.runInAction(() => clips.delete(2));
+  assert.equal(child.renderNode.translate[0], 3);
+  playback.stop();
+});
+
+test('pinned preview drops removed overlays even when the selected clip is unchanged', async () => {
+  const make = id => new SceneNode.default(id, 1, HeadlessSceneObject.fromDescriptor({ id, name: 'Node' },
+    new Map([['Transform', {}], ['AnimationPlayer', { clips: [], autoplay: null }]])), {});
+  const root = make(1), child = make(2);
+  root.addNode(child);
+  const playback = new playbackModule.default(root, {});
+  const clip = { duration: 1, tracks: [] };
+  const preview = { position: [4, 5, 6] };
+  playback.pin({ node: root, clip, time: 0, overlays: [{ node: child, preview }] });
+  await playback.frame(0, { particleSystems: [], updateTransforms() {} }, async () => {});
+  assert.equal(child.positionPreview, preview);
+  child.detachSelf();
+  playback.pin({ node: root, clip, time: 0, overlays: [] });
+  assert.equal(child.positionPreview, undefined);
+  playback.pin();
+  assert.equal(playback.targets.size, 0);
+});

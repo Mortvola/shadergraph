@@ -157,3 +157,66 @@ test('live parameter writes validate the entire value and retain independent cha
     assert.throws(() => handle.value);
   }
 });
+
+test('shader edits coalesce during compilation and only the latest layout reaches waiting drawables', async () => {
+  const mobx = await import('mobx');
+  const exports = {};
+  const source = readFileSync(new URL('../src/Renderer/Materials/MaterialManager.ts', import.meta.url), 'utf8');
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const shaders = new Map();
+  const shaderManager = { shaders, getShader: async id => shaders.get(id) };
+  const started = Promise.withResolvers(), first = Promise.withResolvers();
+  const compiled = [], published = [];
+  const material = { create: async (_type, _vertices, descriptor) => {
+    compiled.push(descriptor.shaderDescriptor);
+    if (compiled.length === 1) {
+      started.resolve();
+      await first.promise;
+    }
+    return {
+      descriptor,
+      setPropertyValues() { published.push(descriptor.shaderDescriptor); },
+      async updateTextures() {},
+    };
+  } };
+  const imports = {
+    mobx, '../../Animation/Material': fields, '../shaders/ShaderManager': { shaderManager },
+    './Material': { default: material }, '../../State/SaveQueue': { default: class {} },
+    '../Pipelines/PipelineManager': { CustomShaderPipelineError: class extends Error {} },
+  };
+  vm.runInNewContext(outputText, { exports, GPUShaderStage: { FRAGMENT: 2 }, require: id => imports[id] ?? {} });
+  const manager = exports.materialManager;
+  const original = { propertyId: 'gain', name: 'Glow', dataType: 'float', value: 2 };
+  const item = { id: 1, shaderId: 4, properties: [], syncShader(shader) { this.shaderDescriptor = shader; } };
+  manager.materialItems.set(1, item);
+  function replace(field) {
+    const descriptor = { properties: [field] };
+    shaders.set(4, { descriptor });
+    manager.refreshShader(4);
+    return descriptor;
+  }
+  const initial = replace(original);
+  const runtime = new MaterialRuntime('Cube');
+  runtime.resolve = () => manager.resolveParameters(1, runtime);
+  const handle = runtime.parameter('Glow');
+  handle.value = 8;
+  const request = manager.get(1, 'mesh', []);
+  await started.promise;
+  replace({ ...original, name: 'Strength' });
+  assert.equal(runtime.parameter('Strength'), handle);
+  assert.equal(handle.value, 8);
+  const final = replace({ ...original, dataType: 'vec2f', value: [3, 4] });
+  assert.equal(handle.valid, false);
+  assert.deepEqual([...runtime.parameter('gain').value], [3, 4]);
+  const other = manager.get(1, 'mesh', []);
+  first.resolve();
+  const result = await request;
+  assert.equal(await other, result);
+  assert.equal(result.descriptor.shaderDescriptor, final);
+  assert.deepEqual(compiled, [initial, final]);
+  assert.deepEqual(published, [final]);
+  runtime.clear();
+  assert.equal(manager.placements.size, 0);
+});
