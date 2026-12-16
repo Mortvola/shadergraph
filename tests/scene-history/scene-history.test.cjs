@@ -4273,6 +4273,8 @@ test('steady playback reuses sparse bindings and reads live vectors without reso
   const guards = [
     [clipModule, 'propertySpec'], [clipModule, 'constrain'], [clipModule, 'addressKey'],
     [bindingModule, 'descendants'], [bindingModule, 'readProperties'], [playback, 'rebuild'],
+    [playback, 'compilePlayer'], [playback, 'layout'], [trackBindings.Destination.prototype, 'bind'],
+    [inheritance, 'resolveFields'], [inheritance, 'placementLayers'], [inheritance, 'modifierChain'],
   ].map(([owner, key]) => t.mock.method(owner, key));
   const mixes = t.mock.method(playbackMachine, 'mix');
   const samples = t.mock.method(clipModule, 'sample');
@@ -7798,6 +7800,180 @@ test('nested animated light cubes isolate live changes from overrides, history a
   }
 });
 
+function bindingObject(components = {}) {
+  const fields = { Transform: {}, AnimationPlayer: { clips: [{ clipId: 1, alias: 'Main' }], autoplay: 'Main' },
+    ...components };
+  return sceneObjectModule.default.fromDescriptor({
+    id: 1, name: 'Actor', components: Object.keys(fields),
+  }, new Map(Object.entries(fields)));
+}
+
+function bindingActor(components) {
+  return new SceneNode.default(1, 1, bindingObject(components), {});
+}
+
+function bindingTrack(property, axis, value) {
+  return { target: clipModule.bind(clipModule.rootPosition, property),
+    channels: { [axis]: [{ time: 0, value, interpolation: 'linear' }] } };
+}
+
+test('paused component replacement reconnects Light channels and emitter scalars to their new owners', t => {
+  const node = bindingActor({ Light: {}, ParticleSystem: {} });
+  const clip = { duration: 2, tracks: [bindingTrack('color', 'x', 0.5), bindingTrack('emissionRate', 'x', 17)] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  playback.seek(1);
+  const previous = node.lightRuntime;
+  const oldLight = node.light;
+  const emitter = node.particleSystem;
+  const detach = t.mock.method(emitter, 'detachEmitter');
+  const compile = t.mock.method(playback, 'compilePlayer');
+  const resolve = t.mock.method(bindingModule, 'descendants');
+  const rebuild = t.mock.method(playback, 'rebuild');
+  const { components } = bindingObject({
+    Light: { color: [1, 2, 3, 1] }, ParticleSystem: { emissions: { rate: 23 } },
+  });
+  const replace = (type, component) => {
+    if (component) node.sceneObject.components[type] = component;
+    else node.sceneObject.removeComponent(type);
+    node.syncRenderComponent(type);
+  };
+  mobx.runInAction(() => {
+    replace('Light', components.Light);
+    replace('ParticleSystem', components.ParticleSystem);
+  });
+  assert.equal(rebuild.mock.callCount(), 1);
+  assert.equal(node.lightRuntime, components.Light.runtime);
+  assert.equal(node.particleRuntime, components.ParticleSystem.emissions.runtime);
+  assert.equal(detach.mock.callCount(), 1);
+  assert.equal(emitter.renderNode, null);
+  assert.equal(emitter.preview, undefined);
+  assert.equal(oldLight.renderNode, null);
+  assert.equal(oldLight.props, previous);
+  const destination = playback.targets.get(node);
+  assert.equal(destination.color.base, node.lightColorChannels);
+  assert.equal(destination.slots.find(slot => slot.property === 'emissionRate').readScalar(), 23);
+  assert.equal(node.particleSystem.preview.emissionRate[0], 17);
+  assert.deepEqual([...node.light.renderColor], [0.5, 2, 3, 1]);
+  previous.color[1] = 9;
+  node.lightRuntime.color[2] = 4;
+  assert.deepEqual([...node.light.renderColor], [0.5, 2, 4, 1]);
+  assert.equal(rebuild.mock.callCount(), 1);
+  mobx.runInAction(() => replace('Light'));
+  assert.match(playback.warning, /missing/);
+  assert.equal(playback.targets.get(node).color, undefined);
+  mobx.runInAction(() => replace('Light', components.Light));
+  assert.equal(playback.warning, '');
+  assert.deepEqual([...node.light.renderColor], [0.5, 2, 4, 1]);
+  assert.equal(playback.time, 1);
+  assert.equal(compile.mock.callCount(), 0);
+  assert.equal(resolve.mock.callCount(), 0);
+  playback.stop();
+  assert.deepEqual([...node.light.renderColor], [1, 2, 3, 1]);
+});
+
+test('paused shader edits rebind both material slots without rebuilding sequences or replaying particles', t => {
+  const shaderManager = { shaders: new Map() };
+  const { materialManager } = load('src/Renderer/Materials/MaterialManager.ts', {
+    '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
+    '../../Animation/Material': materialFields,
+    '../shaders/ShaderManager': { shaderManager },
+  });
+  const { default: MaterialItem } = load('src/Renderer/Materials/MaterialItem.ts', {
+    '../../Animation/Material': materialFields,
+    '../../State/Entity': load('src/State/Entity.ts'),
+    '../ShaderBuilder/Value': load('src/Renderer/ShaderBuilder/Value.ts'),
+  });
+  const item = new MaterialItem(materialManager, { id: 1, shaderId: 4, name: 'Signal' });
+  materialManager.materialItems.set(1, item);
+  for (const key of ['resolveParameters', 'animatedValues']) {
+    t.mock.method(sceneMaterials, key, materialManager[key].bind(materialManager));
+  }
+  const refresh = field => {
+    shaderManager.shaders.set(4, { descriptor: { properties: field ? [field] : [] } });
+    materialManager.refreshShader(4);
+  };
+  const tint = { name: 'tint', dataType: 'color', value: [1, 0, 0, 1] };
+  refresh(tint);
+  const node = bindingActor({ Cube: { materialId: 1 }, ParticleSystem: { renderer: { materialId: 1 } } });
+  const clip = { duration: 2, tracks: [bindingTrack(cubeTint, 'w', 0.5), bindingTrack(particleTint, 'w', 0.25)] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  playback.seek(1);
+  const [cube, emitter] = tintHandles(node);
+  const guards = [[playback, 'compilePlayer'], [playback, 'layout'], [playback.simulation, 'invalidate'],
+    [bindingModule, 'descendants']].map(([owner, key]) => t.mock.method(owner, key));
+  const rebuild = t.mock.method(playback, 'rebuild');
+  cube.value = [0, 1, 0, 1];
+  assert.equal(rebuild.mock.callCount(), 0);
+  const renamed = { ...tint, propertyId: 'legacy_tint', name: 'signal' };
+  refresh(renamed);
+  assert.equal(rebuild.mock.callCount(), 1);
+  assert.equal(node.cubeRuntime.material.parameter('signal'), cube);
+  assert.equal(node.particleRuntime.material.parameter('signal'), emitter);
+  assert.deepEqual([...node.positionPreview.components[cubeTint]], [0, 1, 0, 0.5]);
+  assert.deepEqual([...node.positionPreview.components[particleTint]], [1, 0, 0, 0.25]);
+  refresh({ ...renamed, dataType: 'float', value: 1 });
+  assert.equal(cube.valid, false);
+  assert.equal(emitter.valid, false);
+  assert.equal(node.positionPreview, undefined);
+  assert.match(playback.warning, /missing/);
+  refresh({ ...renamed, value: [0, 0, 1, 1] });
+  assert.equal(playback.warning, '');
+  assert.equal(playback.time, 1);
+  assert.deepEqual([...node.positionPreview.components[cubeTint]], [0, 0, 1, 0.5]);
+  assert.deepEqual([...node.positionPreview.components[particleTint]], [0, 0, 1, 0.25]);
+  assert.equal(rebuild.mock.callCount(), 3);
+  for (const guard of guards) assert.equal(guard.mock.callCount(), 0);
+  playback.stop();
+  assert.equal(mobx.getObserverTree(item, 'shaderDescriptor').observers?.length ?? 0, 0);
+  refresh();
+  assert.equal(rebuild.mock.callCount(), 3);
+});
+
+test('playback and pinned preview release their binding observers across repeated session switches', async t => {
+  const node = bindingActor();
+  const clip = { duration: 2, tracks: [bindingTrack('translate', 'x', 8)] };
+  const clips = mobx.observable.map([[1, clip]], { deep: false });
+  const playback = new playbackModule.default(node, { find: id => ({ clip: clips.get(id) }) });
+  const player = node.sceneObject.components.AnimationPlayer;
+  const rebuild = t.mock.method(playback, 'rebuild');
+  const observers = (owner, key) => mobx.getObserverTree(owner, key).observers?.length ?? 0;
+  const idle = observers(player.clips, 'value');
+  const check = (session, scene) => {
+    assert.equal(observers(player.clips, 'value'), idle + Number(session));
+    assert.equal(observers(clips, 1), Number(scene));
+  };
+  const preview = { position: [5, 0, 0] };
+  const solo = { node, clip, time: 0, overlays: [{ node, preview }] };
+  for (let i = 0; i < 3; i++) {
+    playback.seek(1);
+    check(true, true);
+    playback.pin(solo);
+    check(true, false);
+    const count = rebuild.mock.callCount();
+    playback.pin({ ...solo, time: 0.5 });
+    await playback.frame(0, { particleSystems: [], updateTransforms() {} }, async () => {});
+    assert.equal(node.positionPreview, preview);
+    assert.equal(rebuild.mock.callCount(), count);
+    if (i !== 1) {
+      playback.pin();
+      check(true, true);
+      assert.equal(node.renderNode.translate[0], 8);
+    }
+    playback.stop();
+    check(false, false);
+    assert.equal(node.positionPreview, undefined);
+    assert.equal(playback.targets.size, 0);
+    assert.equal(playback.sources.size, 0);
+    const stopped = rebuild.mock.callCount();
+    mobx.runInAction(() => clips.set(1, { ...clip }));
+    assert.equal(rebuild.mock.callCount(), stopped);
+    playback.pin(solo);
+    check(true, false);
+    playback.pin();
+    check(false, false);
+  }
+});
+
 test('paused bindings isolate material edits, preserve commands across reparenting and release removed nodes', t => {
   const make = (id, player = false) => {
     const components = new Map([['Transform', {}], ['Cube', { materialId: 1 }]]);
@@ -7883,7 +8059,7 @@ test('paused bindings isolate material edits, preserve commands across reparenti
   assert.equal(rebuild.mock.callCount(), count);
 });
 
-test('nested clip replacement recovers missing tracks and respects prefab addresses while paused', () => {
+test('nested clip replacement recovers missing tracks and respects prefab addresses while paused', t => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
     ['Transform', {}], ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' }],
   ]));
@@ -7898,17 +8074,38 @@ test('nested clip replacement recovers missing tracks and respects prefab addres
   const playback = new playbackModule.default(root, { find: id => ({ clip: clips.get(id) }) });
   playback.seek(1);
   assert.match(playback.warning, /missing/);
+  const compile = t.mock.method(playback, 'compilePlayer');
+  const walk = t.mock.method(bindingModule, 'descendants');
+  const rebuild = t.mock.method(playback, 'rebuild');
+  mobx.runInAction(() => clips.set(3, nested));
+  assert.equal(rebuild.mock.callCount(), 0);
   mobx.runInAction(() => clips.set(2, nested));
+  assert.equal(compile.mock.callCount(), 1);
+  // The first reachable track needs an address map. Later revisions reuse it.
+  assert.equal(walk.mock.callCount(), 1);
   assert.equal(child.renderNode.translate[0], 9);
+  const revised = { duration: 4, tracks: [{ target, channels: { x: [{ time: 0, value: 7 }] } }] };
+  mobx.runInAction(() => clips.set(2, revised));
+  assert.equal(child.renderNode.translate[0], 7);
+  assert.equal(compile.mock.callCount(), 2);
+  assert.equal(walk.mock.callCount(), 1);
   child.transformRuntime.setPosition(3, 0, 0);
   mobx.runInAction(() => { child.modifierNode = { id: 19 }; });
   assert.equal(child.renderNode.translate[0], 3);
   assert.match(playback.warning, /missing/);
   mobx.runInAction(() => { child.modifierNode = undefined; });
-  assert.equal(child.renderNode.translate[0], 9);
+  assert.equal(child.renderNode.translate[0], 7);
+  assert.equal(compile.mock.callCount(), 2);
+  assert.ok(walk.mock.callCount() > 1);
+  const walks = walk.mock.callCount();
   mobx.runInAction(() => clips.delete(2));
+  assert.equal(compile.mock.callCount(), 3);
+  assert.equal(walk.mock.callCount(), walks);
   assert.equal(child.renderNode.translate[0], 3);
   playback.stop();
+  const count = rebuild.mock.callCount();
+  mobx.runInAction(() => clips.set(2, nested));
+  assert.equal(rebuild.mock.callCount(), count);
 });
 
 test('pinned preview drops removed overlays even when the selected clip is unchanged', async () => {

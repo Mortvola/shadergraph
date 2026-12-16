@@ -102,6 +102,16 @@ Run `npm run test:scene-history` with the temporary database. The [headless test
 
 Run `npm run test:rendering` for actual light and material buffer writes, and both Inspector suites for the editor-facing behavior. GPU upload counts are independent of the headless access probes.
 
+## Animation binding invalidation
+
+Run `npm run test:scene-history`. The probes use production playback and scene components. The shader test preloads descriptors and uses the material manager without creating GPU pipelines.
+
+1. Warm sparse bindings. During frames, live writes, clip commands and seeking, check for zero new player compilations, layout passes, track bindings, descendant walks and inheritance lookups.
+2. Supply a missing nested clip, revise it and change the target's prefab boundary. Check the pose immediately while paused. Only the first reachable track and changed addresses need hierarchy discovery. Unrelated clips leave the plan intact.
+3. Replace a Light and Particle System in one action. Expect one reconciliation. Check the detached owners, the new color array and emission-rate reader, then remove and restore the Light.
+4. Rename an exposed shader field while keeping its ID, change its type and restore it. Check handle identity, missing tracks and restored unkeyed values for both the Cube and emitter. Material-only changes must leave player plans, layout and particle simulation intact.
+5. Repeat playback and pinned previews three times. Count observers on the player's clip assignments and the library entry. Include scrubbing, unpinning and Stop with a preview active. After Stop, change clips and shaders and check that no reconciliation occurs.
+
 ## Scene save recovery
 
 Run `npm run test:scene-history` to check these cases against temporary PostgreSQL storage.

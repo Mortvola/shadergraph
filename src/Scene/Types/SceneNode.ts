@@ -409,12 +409,15 @@ class SceneNode {
     }
     if (type === ComponentType.Light) {
       const props = this.sceneObject.components[type] as LightProps | undefined;
-      if (props && !this.light) {
-        this.light = new Light(props.runtime);
-        this.renderNode.addComponent(this.light);
-      } else if (!props && this.light) {
+      if (this.light?.runtime === props?.runtime) return;
+      if (this.light) {
+        this.light.setPreview();
         this.renderNode.removeComponent(this.light);
         this.light = undefined;
+      }
+      if (props) {
+        this.light = new Light(props.runtime);
+        this.renderNode.addComponent(this.light);
       }
       return;
     }
@@ -427,15 +430,10 @@ class SceneNode {
       return;
     }
     const props = this.sceneObject.components[type] as ParticleSystemProps | undefined;
-    if (props && !this.particleSystem) {
-      this.particleSystem = new ParticleSystem(props.emissions.runtime);
-      const runtime = this.particleSystem.runtime;
-      runtime.material.resolve = () =>
-        materialManager.resolveParameters(runtime.assets.materialId, runtime.material);
-      runtime.onMaterialChange = () => this.materialBinding?.reportChanged();
-      this.renderNode.addComponent(this.particleSystem);
-      this.materialBinding?.reportChanged();
-    } else if (!props && this.particleSystem) {
+    const next = props?.emissions.runtime;
+    if (this.particleSystem?.runtime === next) return;
+    if (this.particleSystem) {
+      this.particleSystem.preview = undefined;
       const runtime = this.particleSystem.runtime;
       runtime.material.clear();
       runtime.material.resolve = undefined;
@@ -443,8 +441,14 @@ class SceneNode {
       this.renderNode.removeComponent(this.particleSystem);
       this.particleSystem.detachEmitter();
       this.particleSystem = undefined;
-      this.materialBinding?.reportChanged();
     }
+    if (next) {
+      this.particleSystem = new ParticleSystem(next);
+      next.material.resolve = () => materialManager.resolveParameters(next.assets.materialId, next.material);
+      next.onMaterialChange = () => this.materialBinding?.reportChanged();
+      this.renderNode.addComponent(this.particleSystem);
+    }
+    this.materialBinding?.reportChanged();
   }
 
   private syncCube() {

@@ -570,3 +570,14 @@ On December 16, 2026 the final three-launch captures passed all eight property w
 The [script workload](../tests/performance/properties.mjs) makes 1,048,576 public `translateBy(1, 0, 0)` calls across 1,024 transforms per timed step. The first implementation checked and rewrote all three results, taking 4.5 ms median and 4.7 ms p95. Checking only moving axes brought both timings within the 10.0 limits of 3.96 and 4.5 ms. The workload measures a single moving axis and excludes the later matrix flush.
 
 An intermediate property run estimated 44,259.2 allocated bytes per step for its animation workload, above the 10.0 limit of 41,471.76. The final capture measured 35.2 KiB per step. The dedicated animation suite estimated 27.2 KiB per step for partial channels. Keep the [earlier allocation variability](#partial-channel-allocation-follow-up) in the final review.
+
+## Milestone 10.4.2 — Animation binding invalidation
+
+On December 16, 2026 the property and animation suites passed all 13 workloads against both the original and 10.0 references. Each suite used three Chrome launches with unchanged budgets. The [binding tests](scene-history-testing.md#animation-binding-invalidation) separately check which changes trigger recompilation and which preserve cached bindings.
+
+| Workload | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Runtime reads | 0.9 | 1.1 |
+| Script translations | 3.7 | 4.1 |
+| Shader parameters | 0.0375 | 0.0625 |
+| Material swap | 0.1 | 0.2 |

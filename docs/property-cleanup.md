@@ -62,11 +62,11 @@ At 10.0 a silent rate replacement created a full particle snapshot and registere
 
 ## Runtime boundaries
 
-The 10.4.0 audit and 10.4.1 access checks cover the following paths. See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
+The 10.4.0–10.4.2 checks cover live access and [binding invalidation](scene-history-testing.md#animation-binding-invalidation). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
 
 | Area | Setup or change | Repeated access |
 | --- | --- | --- |
-| [SceneNode](../src/Scene/Types/SceneNode.ts) | Each expanded placement owns live handles. Reset reads authored values at Stop and session start. | Transform, Light, Cube, Particle System and Animation Player handles hold live values. The nested probe checks both material slots as well. |
+| [SceneNode](../src/Scene/Types/SceneNode.ts) | Each expanded placement owns live handles. Light and emitter replacement checks runtime identity before reconnecting drawables. Reset reads authored values at Stop and session start. | Transform, Light, Cube, Particle System and Animation Player handles hold live values. The nested probe checks both material slots as well. |
 | [TransformRuntime](../src/Renderer/TransformRuntime.ts) | Vector writes check the entire change before invalidating derived data. | Translation skips stationary axes. World queries resolve pending changes. |
 | [LightRuntime](../src/Renderer/LightRuntime.ts) | Scalar validators are selected at module load. The first public color read creates one checked view per light. | Scalar reads use local storage. Animation bindings and the renderer read the underlying channels directly. |
 | [Playback](../src/Animation/Playback.ts) | A session autorun observes computed player plans, addresses and layout. Rebinding and Stop dispose the previous observer. [Player settings](../src/Animation/AnimationPlayer.ts) expose clips, autoplay and the state machine to binding discovery. | Sampling uses prepared [track bindings](../src/Animation/TrackBindings.ts). Speed changes go through the command timeline. Pause, live writes and resume did not recompile the player, walk descendants or rebuild layout in the nested playback probe. |

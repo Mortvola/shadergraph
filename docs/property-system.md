@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.4.1 complete. Milestone 10.4.2 (animation binding invalidation) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.4.2 complete. Milestone 10.4.3 (GPU dirty tracking) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -829,6 +829,14 @@ Light setters use the existing type, flag, distance and spot bounds. The two ang
 
 The [scene tests](scene-history-testing.md#runtime-isolation-baseline) exercise successful and rejected writes on nested placements, including both material slots. They cover active playback, pause, resume, Stop and a fresh session. The [performance checks](property-benchmarks.md#milestone-1041--live-property-access) retain the original budgets.
 
+## Milestone 10.4.2 — Animation binding invalidation
+
+The [8.5 binding model](#milestone-85--binding-invalidation) still applies. An owner with no reachable tracks defers address discovery until the first track arrives. Replacing a nested clip then reuses the address map. Changing a prefab boundary refreshes addresses while preserving the player plan.
+
+Replacing a Light or Particle System in a single edit could leave its drawable attached to the previous runtime. [SceneNode](../src/Scene/Types/SceneNode.ts) now checks runtime identity during component synchronization. It clears the old preview, detaches the old renderer component and attaches the replacement before playback reconciles the edit. A paused pose immediately uses the new light channels and emitter settings. Ordinary frames do no additional work.
+
+The [binding tests](scene-history-testing.md#animation-binding-invalidation) cover steady playback, missing targets, stable shader field IDs, incompatible field types and recovery. Switching between playback and pinned preview releases the previous observer. Stop returns the observed dependencies to their idle counts. These assertions cover subscriptions. Retained heap measurements remain in 10.5.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -935,7 +943,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.3.5. Verify persistence integration | [Recheck mounted controls, database storage, conflicts, history and performance](#milestone-1035--persistence-integration-verification) against existing references. |
 | [x] | 10.4.0. Establish runtime isolation baseline | [Audit runtime dependencies](#milestone-1040--runtime-isolation-baseline) and guard repeated live access, playback and prefab navigation. |
 | [x] | 10.4.1. Verify live property access | [Extend coverage](#milestone-1041--live-property-access) to additional handle operations, invalid inputs, reset and writes during playback and after Stop. Verify sibling isolation and keep authoring and history out of steady-state access. |
-| [ ] | 10.4.2. Verify animation binding invalidation | Check clip, hierarchy, component and asset changes. Verify unchanged frames reuse bindings and Stop releases the session observer. |
+| [x] | 10.4.2. Verify animation binding invalidation | [Check clip, hierarchy, component and asset changes](#milestone-1042--animation-binding-invalidation). Verify unchanged frames reuse bindings and Stop releases the session observer. |
 | [ ] | 10.4.3. Verify GPU dirty tracking | Trace live, animated and masked parameter changes through material and light uploads. Check identical values, resource replacement and paused retries. |
 | [ ] | 10.4.4. Verify scene and binding lifetimes | Distinguish cached scene switches, prefab navigation, reparenting and permanent removal. Check emitters, subscriptions, pending loads and fresh bindings on return. |
 | [ ] | 10.4.5. Verify runtime integration | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
