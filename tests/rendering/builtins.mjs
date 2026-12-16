@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { verifyRendererRetry } from './particle-renderer.jsx';
 import { modelManager } from '../../src/Renderer/Models/ModelManager';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
@@ -279,6 +280,7 @@ window.verifyBuiltins = async () => {
   check(particles.every(p => p.drawable.material === instance), 'Emitter split its material instance');
   await batchDraw(mesh, 4);
   check(writes.get(instance.fragBindings.uniformsBuffer) === 1, 'Expected one upload across all particles');
+  await verifyRendererRetry(renderer, box.renderNode, check);
   const error = await device.popErrorScope();
   check(!error, error?.message);
   check(!errors.length, errors.join('\n'));

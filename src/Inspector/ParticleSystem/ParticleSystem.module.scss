@@ -17,3 +17,18 @@
     border: none;
   }
 }
+
+.asset {
+  justify-self: stretch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  select {
+    max-width: 100%;
+  }
+
+  [role='alert'] {
+    margin-top: 0.25rem;
+    color: #842029;
+  }
+}

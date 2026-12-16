@@ -1,208 +1,95 @@
-import { materialManager } from '../../Renderer/Materials/MaterialManager';
 import React from 'react';
 import { observer } from 'mobx-react-lite';
-import type Renderer from '../../Renderer/ParticleSystem/Renderer';
-import PSRenderModeTypeSelector from './PSRenderModeTypeSelector';
-import { RenderAlignment, RenderMode, type RendererDescriptor } from '../../Renderer/ParticleSystem/Types';
-import { useStores } from '../../State/store';
-import Property from '../Property';
 import { ProjectItemType } from '../../Project/Types/types';
-import PSRenderAlignmentSelector from './PSRenderAlignmentSelector copy';
+import { materialManager } from '../../Renderer/Materials/MaterialManager';
+import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import type SceneNode from '../../Scene/Types/SceneNode';
-import { ComponentType } from '../../Renderer/Types';
+import { useStores } from '../../State/store';
+import { EnumField, useFieldControl } from '../Fields/Controls';
+import { particleFields as fields } from '../Fields/ParticleFields';
+import styles from './ParticleSystem.module.scss';
 
-type PropsType = {
-  value: Renderer,
-  sceneNode: SceneNode,
-}
+type Target = {
+  node: SceneNode;
+  owner: ParticleSystemProps;
+};
 
-const PSRenderer: React.FC<PropsType> = observer(({
-  value,
-  sceneNode,
-}) => {
-  const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const trackRenderer = !isOverride && !sceneNode.modifierNode;
-  const rendererLocked = trackRenderer && sceneNode.scene.sceneHistoryPending;
-
+const AssetField = observer(function AssetField({ type, ...target }: Target & {
+  type: ProjectItemType.Model | ProjectItemType.Material;
+}) {
   const store = useStores();
+  const mesh = type === ProjectItemType.Model;
+  const spec = mesh ? fields.meshId : fields.materialId;
+  const { field, label, id } = useFieldControl({ ...target, spec });
+  if (!field.visible) return null;
 
-  const setRendererField = <T extends string | number | undefined>(
-    property: keyof RendererDescriptor,
-    field: { get(): T; replace(next: T, override: boolean): void; set(next: T, override: boolean): void },
-    defaultValue: T,
-    next: T,
-  ) => {
-    if (trackRenderer) {
-      sceneNode.scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.ParticleSystem, path: ['renderer', property],
-        grouping: 'discrete', field, defaultValue,
-      }, next);
-    } else {
-      field.set(next, isOverride);
-    }
-  };
-
-  const setMaterial = (id: number) => {
-    if (value.materialId.get() === id && value.materialLoadError) return value.retryAssets();
-    setRendererField('materialId', value.materialId, undefined, id);
-  };
-
-  const setMesh = (id: number) => {
-    if (value.meshId.get() === id) {
-      // Dropping the selected mesh again can retry a failed load.
-      value.setMesh(id, isOverride);
-      return;
-    }
-    setRendererField('meshId', {
-      get: () => value.meshId.get(),
-      replace: (next, override) => value.setMesh(next, override, false),
-      set: (next, override) => value.setMesh(next, override),
-    }, undefined, id);
-  };
-
-  const assetDropHandlers = (type: ProjectItemType.Material | ProjectItemType.Model) => {
-    const getDraggedAssetId = (transfer: DataTransfer) => {
-      if (rendererLocked) {
-        return null;
-      }
-      const item = store.draggingItem;
-      if (item?.type === type && transfer.types.includes('application/project-item')) {
-        return item.itemId;
-      }
-      return null;
-    };
-
-    return {
-      onDragOver: (event: React.DragEvent<HTMLElement>) => {
-        event.stopPropagation();
-        if (getDraggedAssetId(event.dataTransfer) !== null) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'copy';
-        }
-        else {
-          event.dataTransfer.dropEffect = 'none';
-        }
-      },
-      onDrop: (event: React.DragEvent<HTMLElement>) => {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const id = getDraggedAssetId(event.dataTransfer);
-        if (id !== null) {
-          if (type === ProjectItemType.Material) {
-            setMaterial(id);
-          }
-          else {
-            setMesh(id);
-          }
-        }
-      },
-    };
-  };
-
-  const materialDrop = assetDropHandlers(ProjectItemType.Material);
-  const meshDrop = assetDropHandlers(ProjectItemType.Model);
-
-  const getMeshName = () => {
-    const meshId = value.meshId.get()
-    if (meshId !== undefined) {
-      const item = store.project.getItemByItemId(meshId, ProjectItemType.Model)
-
-      if (item) {
-        return item.name
-      }
-
-      return meshId
-    }
-
-    return 'not assigned'
+  const { renderer } = target.owner;
+  const current = field.value;
+  const loadError = mesh ? renderer.meshLoadError : renderer.materialLoadError;
+  const compileError = mesh ? undefined : materialManager.getRenderError(current);
+  const error = loadError ?? compileError;
+  const choices = new Map<number, string>();
+  for (const item of store.project.getAllItemsOfType(type)) {
+    if (item.itemId !== null && !choices.has(item.itemId)) choices.set(item.itemId, item.name);
   }
 
-  const materialId = value.materialId.get();
-  const materialError = value.materialLoadError ?? materialManager.getRenderError(materialId);
-  const materials = new Map<number, string>();
-  for (const item of store.project.getAllItemsOfType(ProjectItemType.Material)) {
-    if (item.itemId !== null && !materials.has(item.itemId)) {
-      materials.set(item.itemId, item.name);
-    }
+  function retry() {
+    if (field.readOnly) return;
+    if (loadError) renderer.retryAssets();
+    else if (compileError && current !== undefined) materialManager.retryFailedMaterial(current);
   }
 
-  const handleMaterialChange: React.ChangeEventHandler<HTMLSelectElement> = (event) => {
-    const id = Number(event.currentTarget.value);
-    if (materials.has(id)) {
-      setMaterial(id);
-    }
-  };
+  function assign(next: number) {
+    if (field.readOnly || !choices.has(next)) return;
+    if (next === current) retry();
+    else field.set(next);
+  }
 
-  return (
-    <>
-      <Property
-        label="Render Mode"
-        property={value.mode}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="renderer.mode"
-      >
-        <PSRenderModeTypeSelector
-          value={value.mode.get()}
-          onChange={(mode) => setRendererField('mode', value.mode, RenderMode.Billboard, mode)}
-          disabled={rendererLocked}
-        />
-      </Property>
-      {
-        value.mode.get() === RenderMode.Mesh
-          ? (
-            <Property
-              label="Mesh"
-              property={value.meshId}
-              {...meshDrop}
-              sceneNode={sceneNode}
-              componentType={ComponentType.ParticleSystem}
-              propertyPath="renderer.meshId"
-            >
-              <div {...meshDrop}>{getMeshName()}</div>
-              {value.meshLoadError && <div role="alert">{value.meshLoadError}</div>}
-            </Property>
-          )
-          : null
-      }
-      <Property
-        label="Material"
-        property={value.materialId}
-        {...materialDrop}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="renderer.materialId"
-      >
-        <div {...materialDrop} style={{ justifySelf: 'stretch' }}>
-          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange}
-            disabled={rendererLocked}>
-            <option value="" disabled>not assigned</option>
-            {materialId !== undefined && !materials.has(materialId) && (
-              <option value={materialId}>{`Material #${materialId}`}</option>
-            )}
-            {Array.from(materials, ([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-          {materialError && <div role="alert">{materialError}</div>}
-        </div>
-      </Property>
-      <Property
-        label="Render Alignment"
-        property={value.renderAlignment}
-        sceneNode={sceneNode}
-        componentType={ComponentType.ParticleSystem}
-        propertyPath="renderer.renderAlignment"
-      >
-        <PSRenderAlignmentSelector
-          value={value.renderAlignment.get()}
-          onChange={alignment => setRendererField(
-            'renderAlignment', value.renderAlignment, RenderAlignment.View, alignment,
-          )}
-          disabled={rendererLocked}
-        />
-      </Property>
-    </>
-  )
-})
+  function droppedId(transfer: DataTransfer) {
+    const item = store.draggingItem;
+    if (field.readOnly || !transfer.types.includes('application/project-item') || item?.type !== type
+      || item.itemId === null || !choices.has(item.itemId)) return;
+    return item.itemId;
+  }
 
-export default PSRenderer;
+  // The label and selector share a drop target, including inherited fields.
+  return <div className={styles.field}
+    onDragOver={event => {
+      event.stopPropagation();
+      const accepted = droppedId(event.dataTransfer) !== undefined;
+      if (accepted) event.preventDefault();
+      event.dataTransfer.dropEffect = accepted ? 'copy' : 'none';
+    }}
+    onDrop={event => {
+      event.stopPropagation();
+      event.preventDefault();
+      const next = droppedId(event.dataTransfer);
+      if (next !== undefined) assign(next);
+    }}>
+    {label}
+    <div className={styles.asset}>
+      <select id={id} aria-label={spec.label} value={current ?? ''} disabled={field.readOnly}
+        onChange={event => assign(Number(event.currentTarget.value))}>
+        <option value="" disabled>not assigned</option>
+        {current !== undefined && !choices.has(current) &&
+          <option value={current} disabled>Missing {spec.label} #{current}</option>}
+        {Array.from(choices, ([value, name]) => <option key={value} value={value}>{name}</option>)}
+      </select>
+      {error && <div role="alert">
+        {error}{' '}
+        <button type="button" aria-label={'Retry ' + spec.label} disabled={field.readOnly} onClick={retry}>
+          Retry
+        </button>
+      </div>}
+    </div>
+  </div>;
+});
+
+export default function PSRenderer(target: Target) {
+  return <>
+    <EnumField {...target} spec={fields.renderMode} className={styles.field} />
+    <AssetField {...target} type={ProjectItemType.Model} />
+    <AssetField {...target} type={ProjectItemType.Material} />
+    <EnumField {...target} spec={fields.renderAlignment} className={styles.field} />
+  </>;
+}

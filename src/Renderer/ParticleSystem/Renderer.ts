@@ -87,17 +87,6 @@ class Renderer extends PSModule {
   retryAssets() {
     this.runtime?.retryAssets();
   }
-
-  setMesh(meshId: number | undefined, override: boolean, autosave = true) {
-    runInAction(() => {
-      if (this.meshId.get() === meshId) this.retryAssets();
-      if (autosave) {
-        this.meshId.set(meshId, override);
-      } else {
-        this.meshId.replace(meshId, override);
-      }
-    })
-  }
 }
 
 export default Renderer;

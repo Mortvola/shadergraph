@@ -270,6 +270,17 @@ class MaterialManager implements MaterialManagerInterface {
     return request;
   }
 
+  // A compiled fallback is cached as a successful load. Explicit retry must
+  // bypass that cache even when the shader descriptor has not changed.
+  retryFailedMaterial(id: number): void {
+    for (const failed of this.failedMaterials.values()) {
+      if (failed.id !== id) continue;
+      void this.get(id, failed.drawableType, failed.vertexProperties, true).catch((error: unknown) => {
+        console.error(`Could not retry material ${id}.`, error);
+      });
+    }
+  }
+
   retryFailedShader(shaderId: number): void {
     for (const failed of this.failedMaterials.values()) {
       if (failed.shaderId === shaderId) {

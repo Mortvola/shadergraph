@@ -5236,7 +5236,7 @@ test('authored mesh retry and silent replacements refresh a paused emitter', asy
   assert.match(renderer.meshLoadError, /no usable mesh/);
   await present();
   assert.equal(requests.mock.callCount(), 1);
-  renderer.setMesh(17, false);
+  renderer.retryAssets();
   await present();
   const [p] = emitter.particles.values();
   assert.equal(p.drawable.drawable.id, 17);

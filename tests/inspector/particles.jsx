@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
 import styles from '../../src/Inspector/ParticleSystem/ParticleSystem.module.scss';
 import { store } from '../../src/State/store';
+import { rendererItems, verifyParticleRenderer } from './particle-renderer.mjs';
 import { verifyGradients } from './gradients.mjs';
 import { verifyBursts } from './bursts.mjs';
 import { verifyCurves } from './curves.mjs';
@@ -11,13 +12,15 @@ import { fixture } from './fixture.mjs';
 
 export async function verifyParticles({ clips, check, settle, type, finish }) {
   const previous = store.project;
-  store.project = { clips, getAllItemsOfType: () => [] };
+  const items = rendererItems();
+  store.project = { clips, getAllItemsOfType: type => items.filter(item => item.type === type) };
   const server = fixture([
     { sceneObjectId: 1, type: 'ParticleSystem', props: {} },
     { sceneObjectId: 6, type: 'ParticleSystem', props: {
       emissions: { bursts: [0, 1].map(() => ({
         time: 0, count: { type: 'RandomCurve' }, cycles: 1, interval: 1, probability: 1,
       })) },
+      renderer: { mode: 'Mesh', meshId: 11, materialId: 21 },
       startSpeed: { type: 'RandomCurve' },
       lifetimeColor: { color: { type: 'Gradient', gradients: [0, 1].map(() => ({
         alphaKeys: [0, 0.5, 1].map((position, id) => ({ id, position, value: 1 })),
@@ -220,7 +223,12 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await click(velocity());
     await click(settings('Renderer'));
     await choose('Render Mode', 'Mesh');
-    check(control('Mesh').textContent === 'not assigned', 'Mesh selector missing');
+    check(control('Mesh').selectedOptions[0].textContent === 'not assigned', 'Mesh selector missing');
+    await choose('Mesh', '12');
+    await choose('Material', '22');
+    await history('undo');
+    check(control('Material').value === '' && control('Mesh').value === '12', 'Material undo');
+    await history('redo');
     await choose('Render Alignment', 'World');
 
     const saved = particles((await server.load()).root);
@@ -242,7 +250,8 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       'Emission or atomic burst reload');
     check(!saved.lifetimeVelocity.enabled.get() && saved.lifetimeVelocity.speedModifier.value[0] === 9,
       'Disabling Velocity over lifetime lost speed');
-    check(saved.renderer.mode.get() === 'Mesh' && saved.renderer.renderAlignment.get() === 'World',
+    check(saved.renderer.mode.get() === 'Mesh' && saved.renderer.renderAlignment.get() === 'World'
+      && saved.renderer.meshId.get() === 12 && saved.renderer.materialId.get() === 22,
       'Renderer reload');
 
     const [first, second] = placements(scene);
@@ -356,6 +365,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await settle();
     check(rotationInput.value === '1' && !blue('Start Rotation') && server.writes.length === beforeRotation,
       '3D draft cancellation');
+    await verifyParticleRenderer({
+      items, scene, server, first, second, control, blue, check, settle, click, history, menu,
+      choose, settings, save, aria,
+    });
     await verifyGradients({
       scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish,
       select, distribution, settings, save,

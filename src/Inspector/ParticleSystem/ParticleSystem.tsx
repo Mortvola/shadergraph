@@ -68,7 +68,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         <NumberField {...row} spec={fields.dampen} />
       </PSModule>
       <PSModule {...target} spec={modules.renderer}>
-        <PSRenderer value={particleSystemProps.renderer} sceneNode={sceneNode} />
+        <PSRenderer {...target} />
       </PSModule>
     </div>
   )

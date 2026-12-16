@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.6 complete. Milestone 9.5.7 (particle renderer) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.7 complete. Milestone 9.5.8 (particle integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -339,7 +339,7 @@ Tests block editor property access during simulation and presentation. They cove
 - Disabling the renderer hides its render root. Particles keep aging and existing nodes retain their drawable attachments. Re-enabling shows all surviving particles. Mesh mode with no selected model also hides the root.
 - Billboard modes share geometry. Alignment and billboard orientation changes take effect on the next presentation without reloading assets. A model supplies its first usable drawable. Mesh geometry uses a separate instance batch per emitter.
 - [ParticleResources](../src/Renderer/ParticleSystem/ParticleResources.ts) resolves geometry and material together. The first presentation awaits initial setup. Subsequent replacements keep the previous batch visible while loading. A successful replacement reaches existing and new particles together on the next pass. Each particle has its own drawable component and color.
-- A stale request cannot replace a newer selection. Completion only publishes resources. The presentation pass attaches components to surviving particles. Removing or restarting an emitter invalidates pending work. Failed loads report an Inspector error and wait for a new selection or explicit retry. Drop the selected asset again or repeat the live `setMesh` or `setMaterial` assignment to retry.
+- A stale request cannot replace a newer selection. Completion only publishes resources. The presentation pass attaches components to surviving particles. Removing or restarting an emitter invalidates pending work. Failed loads report an Inspector error and wait for a new selection or explicit retry. Click **Retry**, drop the selected asset again or repeat the live `setMesh` or `setMaterial` assignment to retry.
 - Animation binding discovery follows the live material ID. Changing material refreshes the available tracks and their unkeyed channels. Each emitter owns its animated material instance. Runtime assignments leave authored settings, persistence and history alone.
 
 The [WebGPU checks](property-benchmarks.md#rendering-regression-suite) verify instanced billboard and mesh draws across visibility and assignment changes. Scene-history tests also exercise loading races, retry, all billboard modes, paused alignment, material animation and playback reset.
@@ -599,7 +599,7 @@ Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until 
 
 ### Follow-up checks during migration
 
-- The mounted tests cover scalar and 3D curves, colors, gradient keys, HDR, alpha and burst lists. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+- The mounted tests cover scalar and 3D curves, colors, gradient keys, HDR, alpha and burst lists. The [renderer checks](#milestone-957--particle-renderer) cover asset selection, drops and recovery. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
 
 ## Milestone 9.5.1 — Particle field bindings
 
@@ -680,6 +680,16 @@ Time, Cycles, Interval and Probability use the existing scheduling rules. Zero c
 
 Run `npm run test:inspector` for [mounted burst checks](../tests/inspector/bursts.mjs), including duplicate rows, focus, scheduling validation, cancellation, overrides, history and reload. Run `npm run test:scene-history` for database replay, conflict detection and simulation coverage.
 
+## Milestone 9.5.7 — Particle renderer
+
+[Render Mode, Mesh, Material and Render Alignment](../src/Inspector/ParticleSystem/PSRenderer.tsx) use independent [particle field bindings](../src/Inspector/Fields/ParticleFields.ts). Mesh is visible in Mesh mode. Switching to a billboard preserves the model assignment. Choose a project asset from either selector or drop a model or material onto its corresponding label or control. A missing asset keeps its ID until the assignment changes.
+
+Click **Retry** beside an error or drop the same asset again. Load failures request a fresh particle batch. The [material manager](../src/Renderer/Materials/MaterialManager.ts) retries failed shader variants even when a fallback is cached. Neither operation changes the assignment, prefab override membership, database or Undo history.
+
+- `npm run test:inspector` checks [project choices and drops](../tests/inspector/particle-renderer.mjs), missing assets, nested overrides, history locks and retries. The fallback test simulates a pipeline failure.
+- `npm run test:rendering` [mounts the renderer controls](../tests/rendering/particle-renderer.jsx), assigns a model and material, then retries an unusable model with a real WebGPU mesh while the emitter stays paused.
+- `npm run test:scene-history` covers database replay, load races and paused resource replacement.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -693,7 +703,8 @@ The following items remain open after milestone 8.7. Inspector work can proceed 
 
 - [x] **Enable Undo while a changed input still has focus.** [Milestone 9.5.2.2](#milestone-9522--undo-while-editing) covers active previews and deferred Speed edits, including toolbar focus changes and Redo.
 - [x] **Show pending prefab changes immediately.** [Milestone 9.5.2.1](#milestone-9521--immediate-prefab-override-feedback) separates blue preview feedback from override membership and menu availability.
-- [ ] **Consolidate repeated field wiring.** Milestones 9.2–9.4 migrated Light, Cube, activation, Animation Player and Transform. Migrate the [particle controls](../src/Inspector/ParticleSystem/ParticleSystem.tsx) in 9.5. Preserve specialized editors and existing override granularity, including atomic burst lists. Verify edit grouping and cancellation through the mounted suite.
+- [x] **Consolidate repeated field wiring.** Milestones 9.2–9.5.7 migrated Light, Cube, activation, Animation Player, Transform and the [particle controls](../src/Inspector/ParticleSystem/ParticleSystem.tsx). The mounted tests cover edit grouping, cancellation and atomic burst lists.
+- [ ] **Decide how to clear inherited particle assets.** The Inspector displays **not assigned** as a disabled placeholder. Mesh and Material currently use an omitted ID for an unassigned definition. On a placement, omission means inheritance. Before offering an explicit empty override, choose a distinct persisted representation and verify Apply, Revert, replay and reload. Live script clearing remains independent.
 - [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. Extend it as controls migrate. At 9.6 compare displayed values against the viewport with saved assets and verify specialized gestures, including color drag cancellation.
 
 ### Milestone 10 — Persistence and runtime boundaries
@@ -765,7 +776,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.4. Migrate 3D distributions | [Preserve hidden axes and edit each curve pair](#milestone-954--3d-distributions) with one override per distribution. |
 | [x] | 9.5.5. Migrate colors and gradients | [Edit paired gradients together](#milestone-955--colors-and-gradients) with HDR, independent alpha keys and cancellable gestures. |
 | [x] | 9.5.6. Migrate bursts | [Edit the ordered burst list](#milestone-956--bursts) with stable row selection, count distributions and scheduling validation. |
-| [ ] | 9.5.7. Migrate particle renderer | Cover settings, asset selection, drops and retries. |
+| [x] | 9.5.7. Migrate particle renderer | [Bind renderer settings and asset selectors](#milestone-957--particle-renderer) with independent overrides and explicit retries. |
 | [ ] | 9.5.8. Verify particle integration | Check persistence, overrides, animation and runtime performance. |
 | [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |

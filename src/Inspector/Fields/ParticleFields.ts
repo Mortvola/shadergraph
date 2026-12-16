@@ -5,7 +5,7 @@ import type PSColor from '../../Renderer/Properties/PSColor';
 import type PSValue from '../../Renderer/Properties/PSValue';
 import type PSValue3D from '../../Renderer/Properties/PSValue3D';
 import type PropertyBase from '../../Renderer/Properties/PropertyBase';
-import { ShapeType } from '../../Renderer/ParticleSystem/Types';
+import { RenderMode, ShapeType } from '../../Renderer/ParticleSystem/Types';
 import type { PSColorDescriptor, PSValue3DDescriptor, PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
 import { inspectorField } from './Metadata';
 
@@ -115,6 +115,15 @@ export const particleFields = {
     p => p.lifetimeRotation.angularVelocity),
   startColor: colorField('startColor', 'Start Color', p => p.startColor),
   color: colorField('lifetimeColor.color', 'Color', p => p.lifetimeColor.color),
+  renderMode: inspectorField(particle, 'renderer.mode', { label: 'Render Mode' },
+    p => ({ field: p.renderer.mode })),
+  renderAlignment: inspectorField(particle, 'renderer.renderAlignment', { label: 'Render Alignment' },
+    p => ({ field: p.renderer.renderAlignment })),
+  meshId: inspectorField(particle, 'renderer.meshId', {
+    label: 'Mesh', visible: p => p.renderer.mode.get() === RenderMode.Mesh,
+  }, p => ({ field: p.renderer.meshId })),
+  materialId: inspectorField(particle, 'renderer.materialId', { label: 'Material' },
+    p => ({ field: p.renderer.materialId })),
   bursts: inspectorField(particle, 'emissions.bursts', { label: 'Bursts' }, ({ emissions }) => ({
     field: {
       get: () => emissions.bursts.toDescriptor(false)!,
