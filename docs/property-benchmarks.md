@@ -162,3 +162,17 @@ Each fixture uses seed 17 and a Box emitter. The suite checks live counts and co
 - **billboardDraw** runs the same update and presentation, submits a 320 × 200 frame, verifies the instance count and waits for the GPU queue. This is elapsed time including synchronization. It does not isolate GPU execution time or measure viewport FPS. Both billboard workloads check WebGPU validation.
 
 A fresh three-launch comparison passed all five workloads. Start profiling with lifetime curves and presentation. The workload sizes and module combinations differ, so compare each row against itself as migration proceeds.
+
+### Milestone 7.2 sampler measurements
+
+A three-launch `npm run check:particles` comparison passed all five workloads using the unchanged 7.0 reference. These measurements cover the complete fixture step, including work outside sampling.
+
+| Workload | 7.0 median ms | 7.2 median ms | 7.2 p95 ms | 7.2 allocated KiB |
+| --- | ---: | ---: | ---: | ---: |
+| burstBirths | 2.7 | 0.5 | 1.2 | 686.7 |
+| lifetimeMotion | 8.8 | 0.3 | 0.5 | 245.4 |
+| groundImpacts | 0.7 | 0.4 | 0.6 | 514.2 |
+| billboardPose | 4.2 | 0.4 | 0.5 | 547.5 |
+| billboardDraw | 6.2 | 2.0 | 4.6 | 864.6 |
+
+The largest reduction was in lifetime motion, where the simulation now samples prepared distributions and reuses temporary storage. Burst setup took 8.0 ms against a 6.4 ms reference and an 8.96 ms limit. Watch setup cost as more emitter data moves into runtime state. Ground impact allocation increased slightly from 498.3 KiB to 514.2 KiB.

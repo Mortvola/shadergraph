@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 and 7.0–7.1 complete. Milestone 7.2 (particle samplers) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–6 and 7.0–7.2 complete. Milestone 7.3 (emitters) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -102,7 +102,7 @@ Probability applies to the whole burst on each cycle. Zero always skips and one 
 
 [ParticleSystem.emitOne](../src/Renderer/ParticleSystem/ParticleSystem.ts) samples Lifetime at the normalized birth time within the emitter period. For example, a particle born one second into a two-second period samples the midpoint of the curve. Start delay shifts the period, and looping starts the curve over.
 
-Choose **Random between two curves** in the Inspector and open **A** or **B** to edit each curve. Both use the same output range. The [sampler](../src/Renderer/Properties/PSValue.ts) evaluates both curves at the same time, interpolates between the results using one random draw and maps that result into the range. Shared axes reuse one sample. With **3D** enabled, X, Y and Z each have a curve pair, range and independent draw. The existing `RandomCurve` descriptor stores both curves, so no migration is required.
+Choose **Random between two curves** in the Inspector and open **A** or **B** to edit each curve. Both use the same output range. The [sampler](../src/Renderer/ParticleSystem/Samplers.ts) evaluates both curves at the same time, interpolates between the results using one random draw and maps that result into the range. Shared axes reuse one sample. With **3D** enabled, X, Y and Z each have a curve pair, range and independent draw. The existing `RandomCurve` descriptor stores both curves, so no migration is required.
 
 ## Milestone 3.6 — Descriptor cleanup
 
@@ -293,7 +293,17 @@ if (emitter) {
 
 The handle validates an entire patch before applying it and copies caller-owned arrays. The editor observes the resolved authored descriptor and synchronizes changed fields only. An edit to the cone radius preserves a live angle. Play, replay and stop restore the latest authored snapshot. Pause and resume preserve live changes. An animated rate takes precedence in simulation while the track is active, including a sample of zero.
 
-**Simulation coverage** — Rate and emissions enablement already affect simulation. Other live settings are available for inspection and replacement. Their consumers still use the authoring wrappers until samplers (7.2), emitters (7.3), lifetime and collision (7.4) and rendering (7.5) migrate. A live asset assignment currently records an ID without loading a resource.
+## Milestone 7.2 — Runtime particle samplers
+
+[Samplers.ts](../src/Renderer/ParticleSystem/Samplers.ts) prepares scalar, three-axis and color samplers from each emitter’s immutable settings. Initialization and playback reset prepare the full set. Replacing one distribution rebuilds its sampler. Unrelated edits leave the others intact. Burst counts and their scheduling fields come from the same replacement list, with an omitted interval defaulting to one second.
+
+Births sample lifetime, speed, size, rotation and color at normalized emitter time. Changes to these initial values affect subsequent births. Gravity, speed modifier, angular velocity, color and size over lifetime use normalized particle age and can change for existing particles. An animated lifetime, start speed or gravity sample takes precedence and skips the corresponding random draw.
+
+Sampling reads plain data and writes vectors and colors into caller-owned buffers. Every particle retains its own initial size, rotation and color. Temporary buffers are reused synchronously. Shared axes take one sample, independent axes take three in X, Y, Z order. Random gradients blend all four channels with one factor. Lifetime factors retain the seeded behavior established in 7.0.
+
+Curve sampling retains cubic interpolation and the editor’s endpoint normalization. Beyond the last point the normalized curve value defaults to one before range mapping. Gradient RGB and alpha independently default to white and opaque after their own final keys. The scene-history suite compares the runtime against the editor samplers for every distribution mode and verifies live replacements, reset and animation precedence.
+
+**Remaining consumers** — Rate, emissions enablement, bursts and sampled values use live data. Emitter timing, capacity, space and shapes remain for 7.3. Lifetime module flags and collisions remain for 7.4. Renderer settings and resource loading remain for 7.5.
 
 ## Runtime access and invalidation
 
@@ -365,7 +375,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
 | [x] | 7.0. Establish simulation behavior | Correct the seven simulation findings and capture seeded CPU and WebGPU baselines. |
 | [x] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
-| [ ] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
+| [x] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
 | [ ] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
 | [ ] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
 | [ ] | 7.5. Presentation | Migrate renderer settings and particle presentation. |

@@ -1,3 +1,4 @@
+import ParticleSamplers from './Samplers';
 import { particleProperties, type ParticlePatch, type ParticleValues } from '../../Properties/Particles';
 
 type Snapshot<T> = { readonly [K in keyof T]: Snapshot<T[K]> };
@@ -30,6 +31,12 @@ const defaults = freeze(particleProperties.decode());
 // dependency on descriptor traversal, editing, observation or persistence.
 export default class ParticleRuntime {
   private state = defaults;
+  private prepared?: ParticleSamplers;
+
+  get samplers() {
+    return this.prepared ??= new ParticleSamplers(this.state);
+  }
+
   private variable = false;
   private enabled: boolean;
 
@@ -91,6 +98,7 @@ export default class ParticleRuntime {
   // scalars on assignment, including silent replacements and equal overrides.
   sync(patch: ParticlePatch) {
     this.state = merge(this.state, patch) as ParticleValues;
+    this.prepared?.update(patch);
   }
 
   reset(rate: number) {
@@ -100,6 +108,7 @@ export default class ParticleRuntime {
 
   restore(values: ParticleValues) {
     this.state = freeze(values);
+    this.prepared = new ParticleSamplers(values);
     this.enabled = values.emissions.enabled;
     this.reset(values.emissions.rate);
   }

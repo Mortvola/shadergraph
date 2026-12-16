@@ -3,6 +3,14 @@ import type { PSCurveDescriptor, PSCurvePoint } from '../ParticleSystem/Types';
 
 type ParentType = { override: boolean, disableReaction: () => void, enableReaction: () => void };
 
+function copyPoint({ id, x, y, leftCtrl, rightCtrl }: PSCurvePoint): PSCurvePoint {
+  return {
+    id, x, y,
+    leftCtrl: { x: leftCtrl.x, y: leftCtrl.y },
+    rightCtrl: { x: rightCtrl.x, y: rightCtrl.y },
+  };
+}
+
 class PSCurve {
   @observable
   accessor points: PSCurvePoint[] = [
@@ -18,9 +26,7 @@ class PSCurve {
 
   copy(other: PSCurve) {
     runInAction(() => {
-      this.points = other.points.map((p) => (
-        JSON.parse(JSON.stringify(p))
-      ))
+      this.points = other.points.map(copyPoint);
     })
   }
 
@@ -50,7 +56,7 @@ class PSCurve {
 
   toDescriptor(): PSCurveDescriptor {
     return ({
-      points: this.points.map((p) => JSON.parse(JSON.stringify(p))),
+      points: this.points.map(copyPoint),
     })
   }
 

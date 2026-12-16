@@ -23,6 +23,9 @@ const lane = { gravity: 0, speed: 1, rotation: 2, color: 5, size: 6 };
 class ParticleSystem extends Component implements ParticleSystemInterface {
   readonly runtime: ParticleRuntime;
   private overlay?: Authored;
+  // Synchronous sampling only. Particle-owned birth values never alias these buffers.
+  private readonly vector: [number, number, number] = [0, 0, 0];
+  private readonly tint = [1, 1, 1, 1];
 
   get preview() {
     return this.overlay;
@@ -189,7 +192,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   private async burst(time: number, emitterDuration: number, camera: Camera) {
-    const bursts = this.props.emissions.bursts.get();
+    const bursts = this.runtime.samplers.bursts;
     if (!bursts.length || time <= this.lastTime) return;
 
     const maxParticles = this.props.maxPoints.get();
@@ -225,7 +228,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
           if (birth <= this.lastTime) continue;
           if (probability < 1 && this.random() >= probability) continue;
 
-          const sample = burst.count.getValue((birth - start) / emitterDuration, this.random);
+          const sample = burst.count((birth - start) / emitterDuration, this.random);
           const count = Math.min(Math.max(0, Math.round(sample)), maxParticles - this.particles.size);
           for (let i = 0; i < count; i++) {
             emissions.push(this.emitOne(birth, time, emitterDuration, camera));
@@ -306,15 +309,19 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
     const durationT = (elapsedSinceParticleStart % emitterDuration) / emitterDuration;
 
+    const samples = this.runtime.samplers;
     const particleLifetime = this.preview?.lifetime?.[0]
-      ?? this.props.lifetime.getValue(durationT, this.random);
+      ?? samples.lifetime(durationT, this.random);
 
     // Make sure that the particle will still exist at the end of this time slice...
     if (particleLifetime > 0 && particleStartTime + particleLifetime * 1000 >= time) {
-      const startSpeed = this.preview?.startSpeed?.[0] ?? this.props.startSpeed.getValue(durationT, this.random);
-      const startSize = this.props.startSize.getValue(durationT, this.random);
-      const startRotation = this.props.startRotation.getValue(durationT, this.random)
-      const startColor = vec4.create(...this.props.startColor.getColor(durationT, this.random));
+      const startSpeed = this.preview?.startSpeed?.[0] ?? samples.startSpeed(durationT, this.random);
+      const startSize: [number, number, number] = [0, 0, 0];
+      const startRotation: [number, number, number] = [0, 0, 0];
+      const startColor = vec4.create();
+      samples.startSize(durationT, this.random, startSize);
+      samples.startRotation(durationT, this.random, startRotation);
+      samples.startColor(durationT, this.random, startColor);
       const [position, direction] = this.props.shape.getPositionAndDirection(this.random);
 
       const particle = new Particle(
@@ -359,18 +366,17 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     else {
       const elapsedSeconds = (time - particle.lastUpdateTime) / 1000.0;
 
+      const samples = this.runtime.samplers;
       if (this.props.lifetimeRotation.enabled.get()) {
-        const angularVelocity = this.props.lifetimeRotation.angularVelocity.getValue(
-          lifetimeT, this.factors(particle, lane.rotation),
-        );
-
+        const angularVelocity = this.vector;
+        samples.angularVelocity(lifetimeT, this.factors(particle, lane.rotation), angularVelocity);
         particle.rotation[0] += angularVelocity[0] * elapsedSeconds
         particle.rotation[1] += angularVelocity[1] * elapsedSeconds
         particle.rotation[2] += angularVelocity[2] * elapsedSeconds
       }
 
       const gravityModifier = this.preview?.gravityModifier?.[0]
-        ?? this.props.gravityModifier.getValue(lifetimeT, this.factors(particle, lane.gravity));
+        ?? samples.gravityModifier(lifetimeT, this.factors(particle, lane.gravity));
 
       // Transform the position into world space to allow for gravity effect
       // and collision detection.
@@ -379,13 +385,12 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       // Speed scales motion at the current age. Keep the physical velocity
       // through zero speed and apply gravity and impacts to it only once.
-      const module = this.props.lifetimeVelocity;
-      const enabled = module.enabled.get();
+      const enabled = this.props.lifetimeVelocity.enabled.get();
       if (enabled && !particle.baseVelocity) particle.baseVelocity = particle.velocity.slice();
       const physical = particle.baseVelocity ?? particle.velocity;
       physical[1] += gravityModifier * gravity * elapsedSeconds;
       if (enabled) {
-        const speed = module.speedModifier.getValue(lifetimeT, this.factors(particle, lane.speed));
+        const speed = samples.speedModifier(lifetimeT, this.factors(particle, lane.speed));
         vec4.scale(physical, speed, particle.velocity);
       } else if (particle.baseVelocity) {
         vec4.copy(physical, particle.velocity);
@@ -439,10 +444,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       particle.drawable.emitter = this;
       particle.drawable.materialPose = this.preview;
 
-      let lifetimeColor = [1, 1, 1, 1];
-
+      const lifetimeColor = this.tint;
       if (this.props.lifetimeColor.enabled.get()) {
-        lifetimeColor = this.props.lifetimeColor.color.getColor(lifetimeT, this.factors(particle, lane.color));
+        this.runtime.samplers.color(lifetimeT, this.factors(particle, lane.color), lifetimeColor);
+      } else {
+        lifetimeColor.fill(1);
       }
 
       particle.drawable.color[0] = lifetimeColor[0] * particle.startColor[0];
@@ -563,14 +569,13 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       mat4.rotateZ(particle.renderNode.transform, degToRad(rotate[2]), particle.renderNode.transform)
 
       // Scale using starting and lifetime size.
-      const scale = particle.startSize.slice();
-
+      let scale = particle.startSize;
       if (this.props.lifetimeSize.enabled.get()) {
-        const lifetimeSize = this.props.lifetimeSize.size.getValue(lifetimeT, this.factors(particle, lane.size));
-
-        scale[0] *= lifetimeSize[0]
-        scale[1] *= lifetimeSize[1]
-        scale[2] *= lifetimeSize[2]
+        scale = this.vector;
+        this.runtime.samplers.size(lifetimeT, this.factors(particle, lane.size), scale);
+        scale[0] *= particle.startSize[0];
+        scale[1] *= particle.startSize[1];
+        scale[2] *= particle.startSize[2];
       }
 
       mat4.scale(particle.renderNode.transform, scale, particle.renderNode.transform);
