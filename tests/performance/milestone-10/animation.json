@@ -1,0 +1,80 @@
+{
+  "results": {
+    "denseTracks": {
+      "checksums": [
+        31545,
+        32445,
+        33345
+      ],
+      "medianMs": 0.8,
+      "p95Ms": 1.1,
+      "setupMs": 81.8,
+      "retainedBytes": 17812956,
+      "allocatedBytesPerStep": 111505.8,
+      "collections": 2,
+      "gcMs": 0.35
+    },
+    "partialChannels": {
+      "checksums": [
+        16185,
+        17085,
+        17985
+      ],
+      "medianMs": 0.2,
+      "p95Ms": 0.2,
+      "setupMs": 25.6,
+      "retainedBytes": 7813916,
+      "allocatedBytesPerStep": 31187.8,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "layerBlend": {
+      "checksums": [
+        16485,
+        17385,
+        18285
+      ],
+      "medianMs": 0.2,
+      "p95Ms": 0.3,
+      "setupMs": 26,
+      "retainedBytes": 7959620,
+      "allocatedBytesPerStep": 56593.6,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "shaderParameters": {
+      "checksums": [
+        458880,
+        689280,
+        919680
+      ],
+      "medianMs": 0.0375,
+      "p95Ms": 0.0625,
+      "setupMs": 128,
+      "retainedBytes": 42897316,
+      "allocatedBytesPerStep": 23768.4,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "materialSwap": {
+      "checksums": [
+        458330,
+        688130,
+        917930
+      ],
+      "medianMs": 0.1,
+      "p95Ms": 0.2,
+      "setupMs": 122.2,
+      "retainedBytes": 42528804,
+      "allocatedBytesPerStep": 87340.4,
+      "collections": 1,
+      "gcMs": 0.204
+    }
+  },
+  "product": "Chrome/159.0.8154.59",
+  "jsVersion": "15.9.128.52",
+  "platform": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M1"
+}

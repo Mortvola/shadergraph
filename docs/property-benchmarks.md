@@ -399,3 +399,38 @@ On December 16, 2026, all 18 workloads passed their checked-in baselines and unc
 | | | Shader parameters | 0.05 | 0.0625 | 143.4 |
 
 The runtime benchmarks exclude React. The [Inspector integration tests](property-system.md#milestone-96--inspector-integration-verification) separately verify paused channel refreshes, real database edits, viewport pixels and lit billboard shader compilation. The paused editor check examines one selected node per browser frame. These numbers do not measure that UI cost.
+
+## Milestone 10.0 — Cleanup baseline
+
+Captured at `dac6575` on December 16, 2026 with Apple M1, Darwin 25.5.0 arm64, Chrome 159.0.8154.59 and V8 15.9.128.52. Each suite ran separately with three independent browser launches. The [property](../tests/performance/milestone-10/properties.json), [particle](../tests/performance/milestone-10/particles.json) and [animation](../tests/performance/milestone-10/animation.json) reports include output checksums and memory figures in bytes. Capture mode writes reports without checking them. Running [compare](../tests/performance/budgets.mjs) on those reports against the original references passed all 18 workloads, including timing, allocation, retained heap and GC limits.
+
+| Workload | Median ms | p95 ms | Setup ms | Retained MiB | Allocated KiB per step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| plain | 0.9 | 1 | 0.1 | 0.03 | 0.0 |
+| property | 18.2 | 18.6 | 4.7 | 1.56 | 0.0 |
+| runtime | 0.9 | 1 | 0.3 | 0.07 | 0.0 |
+| instantiate | 24.2 | 29.7 | 0.2 | 13.67 | 25301.2 |
+| staticScene | 4.578e-06 | 5.341e-06 | 67.7 | 24.74 | 0.0 |
+| animation | 0.2 | 0.3 | 31.2 | 7.57 | 35.2 |
+| script | 3.3 | 3.6 | 35.6 | 12.44 | 0.0 |
+| particles | 0.4 | 0.5 | 25.8 | 6.30 | 311.0 |
+| burstBirths | 0.3 | 0.8 | 7.3 | 1.04 | 342.3 |
+| lifetimeMotion | 0.3 | 0.4 | 3.8 | 0.79 | 153.7 |
+| groundImpacts | 0.1 | 0.3 | 4.0 | 1.60 | 257.1 |
+| billboardPose | 0.2 | 0.3 | 17.6 | 1.39 | 76.9 |
+| billboardDraw | 1.7 | 4.9 | 5.4 | 1.40 | 355.7 |
+| denseTracks | 0.8 | 1.1 | 81.8 | 16.99 | 108.9 |
+| partialChannels | 0.2 | 0.2 | 25.6 | 7.45 | 30.5 |
+| layerBlend | 0.2 | 0.3 | 26.0 | 7.59 | 55.3 |
+| shaderParameters | 0.0375 | 0.0625 | 128.0 | 40.91 | 23.2 |
+| materialSwap | 0.1 | 0.2 | 122.2 | 40.56 | 85.3 |
+
+Run the normal checks first. For an additional comparison with the start of cleanup, use the same machine and browser, one command at a time.
+
+```sh
+npm run check:properties -- --baseline tests/performance/milestone-10/properties.json
+npm run check:particles -- --baseline tests/performance/milestone-10/particles.json
+npm run check:animation -- --baseline tests/performance/milestone-10/animation.json
+```
+
+The harness compares runtime access to direct field reads even with a custom reference. Preserve that rule and the original default reports. If the environment changes, capture the control revision again on the new machine in separate files. For the longer [8.0 comparison](#milestone-87-integration-verification), repeat shader timing with identical eight-sample batches on both revisions. The measurements above cover the runtime workloads. [Authoring reaction counts and save routing](property-cleanup.md) are measured separately.

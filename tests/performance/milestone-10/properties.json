@@ -1,0 +1,122 @@
+{
+  "results": {
+    "plain": {
+      "checksums": [
+        16090398720,
+        16090398720,
+        16090398720
+      ],
+      "medianMs": 0.9,
+      "p95Ms": 1,
+      "setupMs": 0.1,
+      "retainedBytes": 32920,
+      "allocatedBytesPerStep": 0,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "property": {
+      "checksums": [
+        16090398720,
+        16090398720,
+        16090398720
+      ],
+      "medianMs": 18.2,
+      "p95Ms": 18.6,
+      "setupMs": 4.7,
+      "retainedBytes": 1633228,
+      "allocatedBytesPerStep": 0,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "runtime": {
+      "checksums": [
+        16090398720,
+        16090398720,
+        16090398720
+      ],
+      "medianMs": 0.9,
+      "p95Ms": 1,
+      "setupMs": 0.3,
+      "retainedBytes": 76988,
+      "allocatedBytesPerStep": 0,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "instantiate": {
+      "checksums": [
+        1890,
+        1890,
+        1890
+      ],
+      "medianMs": 24.2,
+      "p95Ms": 29.7,
+      "setupMs": 0.2,
+      "retainedBytes": 14333404,
+      "allocatedBytesPerStep": 25908404.6,
+      "collections": 27,
+      "gcMs": 53.982
+    },
+    "staticScene": {
+      "checksums": [
+        70230,
+        70230,
+        70230
+      ],
+      "medianMs": 0.000004578,
+      "p95Ms": 0.000005341,
+      "setupMs": 67.700000003,
+      "retainedBytes": 25946520,
+      "allocatedBytesPerStep": 0,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "animation": {
+      "checksums": [
+        795,
+        1035,
+        795
+      ],
+      "medianMs": 0.2,
+      "p95Ms": 0.3,
+      "setupMs": 31.2,
+      "retainedBytes": 7941056,
+      "allocatedBytesPerStep": 36062.4,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "script": {
+      "checksums": [
+        844830,
+        1766430,
+        2688030
+      ],
+      "medianMs": 3.3,
+      "p95Ms": 3.6,
+      "setupMs": 35.6,
+      "retainedBytes": 13047468,
+      "allocatedBytesPerStep": 0,
+      "collections": 0,
+      "gcMs": 0
+    },
+    "particles": {
+      "checksums": [
+        5.920204818248749,
+        7.116201817989349,
+        8.31219881772995
+      ],
+      "medianMs": 0.4,
+      "p95Ms": 0.5,
+      "setupMs": 25.8,
+      "retainedBytes": 6602080,
+      "allocatedBytesPerStep": 318470.4,
+      "collections": 6,
+      "gcMs": 0.526
+    }
+  },
+  "product": "Chrome/159.0.8154.59",
+  "jsVersion": "15.9.128.52",
+  "platform": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M1"
+}

@@ -1621,7 +1621,152 @@ test('failed property writes restore the confirmed value without overwriting a n
   }
 });
 
+test('live writes bypass authoring reactions, component snapshots and scene saves', t => {
+  // Count registrations, not retained observers. Report the cost without
+  // making the existing number of authoring reactions a requirement.
+  const reactions = t.mock.method(mobx, 'reaction');
+  const make = components => sceneObjectModule.default.fromDescriptor(
+    { id: 1, name: 'Probe', components }, new Map(components.map(type => [type, {}])),
+  );
+  const registrations = components => {
+    const before = reactions.mock.callCount();
+    make(components);
+    return reactions.mock.callCount() - before;
+  };
+  const name = registrations([]);
+  for (const type of ['Transform', 'Light', 'Cube', 'AnimationPlayer', 'ParticleSystem']) {
+    t.diagnostic(type + ' default construction reaction registrations: ' + (registrations([type]) - name));
+  }
+
+  const object = make(['Transform', 'ParticleSystem']);
+  const scene = new PropertyScene(1);
+  const node = new SceneNode.default(1, 1, object, scene);
+  scene.root = node;
+  const transform = object.components.Transform;
+  const particles = object.components.ParticleSystem;
+  const snapshots = t.mock.method(particles, 'toDescriptor');
+  const transforms = t.mock.method(transform, 'toDescriptor');
+  const saves = t.mock.method(scene.saves, 'enqueue');
+  const resolve = t.mock.method(node, 'getTopLevelModifierNode');
+  const before = reactions.mock.callCount();
+  const probe = new mobx.Reaction('live access', () => {}, error => { throw error; });
+  try {
+    probe.track(() => {
+      for (let i = 1; i <= 100; i++) {
+        node.transformRuntime.setPosition(i, 2, 3);
+        node.particleRuntime.emissionRate = i;
+        assert.equal(node.transformRuntime.worldMatrix[12], i);
+        assert.equal(node.particleRuntime.emissionRate, i);
+      }
+    });
+    assert.deepEqual(mobx.getDependencyTree(probe).dependencies ?? [], []);
+  } finally {
+    probe.dispose();
+  }
+  assert.equal(reactions.mock.callCount(), before);
+  for (const method of [snapshots, transforms, saves, resolve]) assert.equal(method.mock.callCount(), 0, method.name);
+  assert.equal(particles.emissions.rate.get(), 2);
+  assert.deepEqual([...transform.translate.get()], [0, 0, 0]);
+
+  // A silent authored change must still synchronize the emitter. This
+  // measures the snapshot cost targeted by 10.2 without requiring it.
+  particles.emissions.rate.replace(17);
+  assert.equal(node.particleRuntime.emissionRate, 17);
+  assert.equal(saves.mock.callCount(), 0);
+  t.diagnostic('Silent rate edit: ' + snapshots.mock.callCount() + ' particle snapshots, '
+    + (reactions.mock.callCount() - before) + ' reaction registrations');
+});
+
+// Hold exactly one request. Restore the real method as soon as it starts so
+// subsequent writes and history replay exercise the temporary database.
+function delayFailure(scene, method) {
+  const started = Promise.withResolvers();
+  const gate = Promise.withResolvers();
+  const original = scene[method];
+  scene[method] = () => {
+    scene[method] = original;
+    started.resolve();
+    return gate.promise;
+  };
+  return { ready: started.promise, reject: () => gate.reject(new Error('Rejected mixed write')) };
+}
+
 for (const inherited of [false, true]) {
+  test(`transform saves preserve newer viewport edits on ${inherited ? 'instances' : 'definitions'}`,
+    { timeout: 15000 }, async t => {
+      const db = new Client({
+        host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+        user: process.env.DB_USER, database: process.env.DB_DATABASE,
+      });
+      await db.connect();
+      t.after(() => db.end());
+      const source = await createScene(db, 'Transform source');
+      const world = inherited ? await createScene(db, 'Transform placements') : source;
+      await db.query("insert into components(scene_object_id,type,props) values ($1,'Transform',$2)",
+        [source.objectId, JSON.stringify({ translate: [1, 2, 3] })]);
+      const scene = await PropertyScene.fromDescriptor(world);
+      if (inherited) {
+        await scene.instantiatePrefab(source.id, scene.root);
+        await scene.instantiatePrefab(source.id, scene.root);
+      }
+      const node = inherited ? scene.root.children[0] : scene.root;
+      const state = n => {
+        const fields = n.sceneObject.components.Transform;
+        return [[...n.transformRuntime.position], fields.translate.override,
+          [...n.transformRuntime.rotation], fields.rotate.override, [...n.transformRuntime.scale], fields.scale.override];
+      };
+      const original = state(node);
+      const saved = async () => {
+        const loaded = await PropertyScene.fromDescriptor(world);
+        if (!inherited) return state(loaded.root);
+        const others = loaded.root.children.filter(n => n.actualNodeId !== node.actualNodeId);
+        assert.equal(others.length, 1);
+        assert.deepEqual(state(others[0]), original);
+        return state(loaded.root.children.find(n => n.actualNodeId === node.actualNodeId));
+      };
+      const history = scene.sceneUndo.length;
+      const whole = t.mock.method(scene, 'queueDescriptor');
+      const failed = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistTransform');
+      scene.setTransformAxis(node, 'translate', 0, 42);
+      scene.finishTransformAxis(node, 'translate', 0);
+      const pending = scene.pendingSaves;
+      await failed.ready;
+      // Reading pendingSaves again would commit this in-progress viewport drag.
+      const angles = [0, 0.25, 0];
+      scene.setTransformRotation(node, angles);
+      failed.reject();
+      await pending;
+      const rotated = [[1, 2, 3], false, angles, inherited, [1, 1, 1], false];
+      assert.ok(scene.saveErrors.has('transform-edit'));
+      assert.deepEqual(state(node), rotated);
+      assert.deepEqual(await saved(), original);
+      assert.equal(scene.sceneUndo.length, history);
+      scene.finishTransformRotation(node);
+      await scene.pendingSaves;
+      assert.equal(scene.saveErrors.size, 0);
+      assert.deepEqual(await saved(), rotated);
+      assert.equal(scene.sceneUndo.length, history + 1);
+      await scene.stepSceneHistory('undo');
+      assert.deepEqual(await saved(), original);
+      await scene.stepSceneHistory('redo');
+      assert.deepEqual(await saved(), rotated);
+      assert.equal(whole.mock.callCount(), 0, 'Inspector and viewport edits must bypass component saves');
+
+      // Characterize the outgoing direct setter separately from supported editing.
+      // A full scale snapshot must not resurrect an earlier rejected position.
+      const rejected = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistTransform');
+      scene.setTransformPosition(node, [8, 9, 10]);
+      scene.finishTransformPosition(node);
+      await rejected.ready;
+      node.sceneObject.components.Transform.scale.set([0, 2, 3], inherited);
+      assert.equal(whole.mock.callCount(), 1);
+      rejected.reject();
+      await scene.pendingSaves;
+      const scaled = [[1, 2, 3], false, angles, inherited, [0, 2, 3], inherited];
+      assert.deepEqual(state(node), scaled);
+      assert.deepEqual(await saved(), scaled);
+    });
+
   test(`mixed particle saves isolate previews and rejected edits on ${inherited ? 'instances' : 'definitions'}`, async () => {
     const db = new Client({
       host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -1649,20 +1794,7 @@ for (const inherited of [false, true]) {
         const fields = current.sceneObject.components.ParticleSystem.emissions;
         return [current.particleRuntime.emissionRate, fields.rate.override, fields.bursts.get().length];
       };
-      function delayFailure(method) {
-        const original = scene[method];
-        let reject, started;
-        const ready = new Promise(resolve => { started = resolve; });
-        const gate = new Promise((_, fail) => { reject = fail; });
-        scene[method] = () => {
-          scene[method] = original;
-          started();
-          return gate;
-        };
-        return { ready, reject: () => reject(new Error('Rejected mixed write')) };
-      }
-
-      const failField = delayFailure(inherited ? 'persistOverrideEdit' : 'persistComponentProperties');
+      const failField = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistComponentProperties');
       setRate(90);
       const writing = scene.pendingSaves;
       await failField.ready;
@@ -1686,7 +1818,7 @@ for (const inherited of [false, true]) {
       edit.cancel();
       assert.equal(node.particleRuntime.emissionRate, 0);
 
-      const failLegacy = delayFailure(inherited ? 'persistOverrideEdit' : 'persistObjectComponent');
+      const failLegacy = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistObjectComponent');
       bursts(4);
       await failLegacy.ready;
       setRate(7);
@@ -1701,7 +1833,7 @@ for (const inherited of [false, true]) {
       await scene.stepSceneHistory('redo');
       assert.deepEqual(await saved(), [7, inherited, 3]);
       const legacyMethod = inherited ? 'persistOverrideEdit' : 'persistObjectComponent';
-      const rejectBursts = delayFailure(legacyMethod);
+      const rejectBursts = delayFailure(scene, legacyMethod);
       bursts(4);
       await rejectBursts.ready;
       const preview = scene.beginPropertyEdit(node, target);
@@ -1713,7 +1845,7 @@ for (const inherited of [false, true]) {
       preview.cancel();
       assert.equal(node.particleRuntime.emissionRate, 7);
 
-      const rejectOlder = delayFailure(inherited ? 'persistOverrideEdit' : 'persistComponentProperties');
+      const rejectOlder = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistComponentProperties');
       setRate(10);
       void scene.pendingSaves;
       await rejectOlder.ready;
@@ -1723,7 +1855,7 @@ for (const inherited of [false, true]) {
       assert.deepEqual(await saved(), [11, inherited, 3], 'a later edit to the same field wins');
       assert.equal(node.particleRuntime.emissionRate, 11);
 
-      const rejectFirst = delayFailure(legacyMethod);
+      const rejectFirst = delayFailure(scene, legacyMethod);
       bursts(5);
       await rejectFirst.ready;
       emissions.enabled.set(false, inherited);
@@ -6545,6 +6677,12 @@ test('nested animated light cubes isolate live changes from overrides, history a
     assert.equal(playback.warning, '');
     assert.equal(a.transformRuntime.worldMatrix[12], 0.5);
     assert.equal(b.transformRuntime.worldMatrix[12], 0.25);
+    // Binding discovery is complete. Steady-state sampling and live writes
+    // must not serialize authored state or resolve placement inheritance.
+    const probes = [a, b].flatMap(node => [
+      t.mock.method(node, 'getTopLevelModifierNode'),
+      ...Object.values(node.sceneObject.components).map(props => t.mock.method(props, 'toDescriptor')),
+    ]);
     playback.pause();
     a.transformRuntime.setPosition(9, 6, 0);
     a.lightRuntime.color = [0, 0.25, 0.75, 1];
@@ -6566,6 +6704,10 @@ test('nested animated light cubes isolate live changes from overrides, history a
     assert.equal(a.transformRuntime.worldMatrix[13], 6);
     assert.deepEqual(settings(a), [6, 0.5, true, 3]);
     assert.deepEqual(settings(b), original);
+    for (const probe of probes) {
+      assert.equal(probe.mock.callCount(), 0, probe.name);
+      probe.mock.restore();
+    }
     playback.seek(0);
     assert.equal(a.animationPlayerRuntime.speed, 2);
     playback.seek(0.5);

@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 complete. Milestone 10 (legacy cleanup and verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0 complete. Milestone 10.1 (Transform persistence cleanup) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -719,6 +719,12 @@ The material check exposed a missing vertex output on lit particle billboards. [
 
 See the [runtime benchmark results](property-benchmarks.md#milestone-96--inspector-integration). These suites measure runtime workloads separately from mounted editor interactions.
 
+## Milestone 10.0 — Cleanup inventory and baseline
+
+The [persistence and runtime audit](property-cleanup.md) traces component callbacks, field writes, placement overrides, reaction ownership and runtime bindings at `dac6575`. The [performance baseline](property-benchmarks.md#milestone-100--cleanup-baseline) preserves the pre-cleanup measurements alongside the existing limits.
+
+Start with the Transform vector callbacks. Keep the viewport update in `transformChanged` and verify the independent axis and vector paths. The Animation Player still needs the shared descriptor queue for placement clip assignments. The particle authoring reaction also maintains reset data and silent previews. Retire these dependencies separately.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -738,7 +744,8 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 
 ### Milestone 10 — Persistence and runtime boundaries
 
-- [ ] **Audit whole-component saves.** [SceneObject](../src/Scene/Types/SceneObject.ts) still installs transform and particle `onChange` callbacks that can serialize a component or all local overrides. Trace callers before retiring each callback. Migrate remaining field edits and document any necessary snapshot writers. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist. Repeat delayed and rejected save tests with an active preview and verify confirmed values, local flags and history after reload.
+- [x] **Inventory whole-component saves.** See the [10.0 audit](property-cleanup.md#which-writes-still-use-snapshots) for the remaining writers and their tests.
+- [ ] **Retire redundant whole-component saves.** [SceneObject](../src/Scene/Types/SceneObject.ts) still installs transform and particle `onChange` callbacks that can serialize a component or all local overrides. Migrate remaining callers and preserve necessary snapshot writers. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist. Repeat delayed and rejected save tests with an active preview and verify confirmed values, local flags and history after reload.
 - [ ] **Verify runtime isolation after cleanup.** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
 
 ### Scaling questions to measure
@@ -808,7 +815,13 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.7. Migrate particle renderer | [Bind renderer settings and asset selectors](#milestone-957--particle-renderer) with independent overrides and explicit retries. |
 | [x] | 9.5.8. Verify particle integration | [Check persistence, overrides, animation and runtime performance](#milestone-958--particle-integration-verification). |
 | [x] | 9.6. Verify Inspector integration | [Check consistency, persistence, overrides, recording and runtime performance](#milestone-96--inspector-integration-verification). |
-| [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |
+| [x] | 10.0. Inventory dependencies | [Trace save paths and reactions](property-cleanup.md), capture baselines and add failure and runtime isolation tests. |
+| [ ] | 10.1. Clean up Transform persistence | Retire redundant vector autosaves. Preserve live updates, viewport gestures, atomic channels and replay. |
+| [ ] | 10.2. Clean up particle persistence | Retire redundant particle autosaves and measure replacements for full authored snapshot comparisons. Preserve previews and resets. |
+| [ ] | 10.3. Consolidate persistence | Preserve player clip and autoplay dependencies, rename behavior and recovery. Remove obsolete queue branches after their last callers migrate. |
+| [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |
+| [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
+| [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
 
 ## First milestone and performance checks
 
