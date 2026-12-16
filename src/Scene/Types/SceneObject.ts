@@ -7,7 +7,6 @@ import {
 import {
   type SceneObjectInterface, type SceneObjectDescriptor,
   type TransformPropsDescriptor,
-  type SceneObjectModifications,
   type SceneObjectComponents,
 } from './Types';
 import AnimationPlayer, { type PlayerDescriptor, type PlayerOverrides } from '../../Animation/AnimationPlayer';
@@ -20,6 +19,27 @@ import CubeProps, { type CubePropsDescriptor } from '../../Renderer/Properties/C
 import { PSString } from '../../Renderer/Properties/Property';
 
 export type ComponentMap = Map<string, ComponentPropsDescriptor>
+
+// Until all particle fields have schema defaults, materialize the legacy
+// defaults once, only when a sparse field actually needs to be restored.
+let particleDefaults: ParticleSystemPropsDescriptor | undefined;
+
+export function legacyDefault(type: ComponentType, path: string): unknown {
+  if (type === ComponentType.Transform) {
+    if (path === 'enabled') return true;
+    return path === 'scale' ? [1, 1, 1] : [0, 0, 0];
+  }
+  if (type === ComponentType.Cube && path === 'castShadows') return true;
+  if (type === ComponentType.ParticleSystem) {
+    particleDefaults ??= new ParticleSystemProps().toDescriptor(false);
+    let value: unknown = particleDefaults;
+    for (const key of path.split('.')) {
+      if (!value || typeof value !== 'object') return undefined;
+      value = (value as Record<string, unknown>)[key];
+    }
+    return value;
+  }
+}
 
 class SceneObject implements SceneObjectInterface {
   id: number
@@ -116,20 +136,6 @@ class SceneObject implements SceneObjectInterface {
       case ComponentType.Light: {
         this.components[componentType] = new LightProps(descriptor as LightPropsDescriptor);
         break;
-      }
-    }
-  }
-
-  applyModifications(modifications: SceneObjectModifications, override = false) {
-    for (const key in modifications) {
-      if (key === 'name') {
-        if (modifications.name !== undefined) {
-          this.name.applyModifications(modifications.name as string, override)
-        }
-      } else {
-        const componentDescriptor = modifications[key] as ComponentPropsDescriptor
-
-        this.updateComponent(key as ComponentType, componentDescriptor, override)
       }
     }
   }

@@ -63,8 +63,16 @@ export default class AnimationPlayer extends PropsBase {
       this.clips.applyModifications(values.clips, local);
       this.autoplay.applyModifications(values.autoplay, local);
       this.speed.applyModifications(values.speed, local);
+      if (!local && 'machine' in values) this.machine.replace((values as PlayerDescriptor).machine);
       if (values.clips !== undefined) this.previewClipId = undefined;
     });
+  }
+
+  refreshInherited(path: string, value: unknown) {
+    if (path === 'speed' || path === 'autoplay' || path === 'clips') {
+      const field: Property<PlayerDescriptor[keyof PlayerOverrides]> = this[path];
+      field.refreshInherited(value as PlayerDescriptor[keyof PlayerOverrides]);
+    }
   }
 
   setOverride<K extends keyof PlayerOverrides>(node: SceneNode, key: K, value?: PlayerOverrides[K]) {

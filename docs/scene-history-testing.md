@@ -79,3 +79,13 @@ The PostgreSQL suite holds a save in progress, queues another edit, then rejects
 For a manual check, place two instances of an emitter with a rate of 12. Slow the network in browser developer tools. On one instance, enter a rate of zero and immediately add a burst. After both saves finish, undo the burst and verify the zero rate remains. Redo and check that the burst returns. Reopen the scene and verify only the edited placement has zero emission and the extra burst.
 
 For deterministic failure testing, run `npm run test:scene-history`. The mixed particle tests reject individual writes while allowing subsequent requests to reach the server. Blocking every request would also prevent the second edit from saving.
+
+## Nested inheritance and propagation
+
+1. Create an emitter prefab with rate 12. Place it in a second prefab and override the rate to 20.
+2. In a scene place two copies of the second prefab and one direct copy of the emitter. On the first nested emitter disable emission and set the rate to 30. The inherited rate in the comparison should be 20.
+3. Apply only the rate to the original emitter. Both nested emitters should show 20 because the intermediate prefab still overrides the rate. The direct copy should show 30. Only the first nested emitter should remain disabled.
+4. Undo once. The first nested emitter should again have a local rate of 30 and the direct copy should show 12. Redo and reopen the scene to verify step 3.
+5. Change the first nested rate to 40 and apply it as an override in the intermediate prefab. Both nested instances should now show 40. The direct copy should still show 30.
+
+The integration suite also writes live values to sibling emitters, checks that masked placements receive no component updates, and verifies that applying Animation Player speed preserves the current clip preview and assignment list.

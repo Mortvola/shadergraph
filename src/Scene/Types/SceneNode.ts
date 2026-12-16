@@ -1,3 +1,4 @@
+import { layerPath, modifierChain, placementLayers } from '../../Properties/Inheritance';
 import { materialManager } from '../../Renderer/Materials/MaterialManager';
 import { computed, observable, runInAction } from 'mobx';
 import type { PositionPreview } from '../../Animation/AnimationPlayer';
@@ -51,20 +52,7 @@ class SceneNode {
   }
 
   get sceneRoot(): SceneNode {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    let node: SceneNode | undefined = this;
-    let root: SceneNode = this.scene.root!
-
-    while (node) {
-      if (node.modifierNode) {
-        root = node
-        break;
-      }
-
-      node = node.parentModifierNode?.parent ?? node.parent
-    }
-
-    return root;
+    return modifierChain(this).at(-1)?.node ?? this.scene.root!;
   }
 
   @observable
@@ -240,74 +228,23 @@ class SceneNode {
   }
 
   getPathId(modifierNode: ModifierNode) {
-    let id = 0
-
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    let node: SceneNode | undefined = this
-
-    while (node !== undefined) {
-      if (node.modifierNode?.id === modifierNode.id) {
-        break;
-      }
-
-      if (node.modifierNode !== undefined) {
-        id ^= node.modifierNode.id
-      }
-
-      node = node.parentModifierNode?.parent ?? node.parent
-    }
-
-    return id ^ this.id
+    return layerPath(this, modifierNode);
   }
 
   getTopLevelModifierNode(): SceneNode | undefined {
-    let modifierNode: SceneNode | undefined
-
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    let node: SceneNode | undefined = this;
-
-    for (;;) {
-      if (node === undefined) {
-        break;
-      }
-
-      if (node.modifierNode !== undefined) {
-        modifierNode = node
-      }
-
-      // If we have reached an added node then break
-      // out of the loop.
-      node = node.parentModifierNode?.parent ?? node.parent
-    }
-
-    return modifierNode
+    return modifierChain(this)[0]?.node;
   }
 
   getParentDescriptor(): { descriptor: ParentDescriptor, modifierNode: SceneNode | undefined } {
-    let descriptor: ParentDescriptor = {
-      parentNodeId: this.id,
-      modifierNodeId: null,
-      pathId: null,
-    }
-
-    let newPath: number
-
-    const node = this.getTopLevelModifierNode()
-    if (node) {
-      if (node.modifierNode === undefined) {
-        throw new Error('node.modifierNOde is not set')
-      }
-
-      newPath = this.getPathId(node.modifierNode)
-
-      descriptor = {
-        parentNodeId: null,
-        modifierNodeId: node.modifierNode?.id ?? null,
-        pathId: newPath,
-      }
-    }
-
-    return { descriptor, modifierNode: node };
+    const owner = placementLayers(this).at(-1);
+    return {
+      descriptor: {
+        parentNodeId: owner ? null : this.id,
+        modifierNodeId: owner?.entry.modifier.id ?? null,
+        pathId: owner?.pathId ?? null,
+      },
+      modifierNode: owner?.entry.node,
+    };
   }
 
   async reparent(newParent: SceneNode) {

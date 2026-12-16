@@ -1,3 +1,4 @@
+import { placementLayers } from '../Properties/Inheritance';
 import React from 'react';
 import styles from './Overrides.module.scss';
 import PopupButton from './PopupButton';
@@ -29,8 +30,9 @@ const Overrides: React.FC<PropsType> = observer(({
 
         let fontWeight: string | undefined = undefined
 
-        const pathId = node.getPathId(root.modifierNode)
-        const mod = root.modifierNode.modifications.get(pathId)
+        const layer = placementLayers(node).find(({ entry }) => entry.modifier === root.modifierNode);
+        const pathId = layer?.pathId ?? `attached-${node.actualSceneId}-${node.actualNodeId}`;
+        const mod = layer && root.modifierNode.modifications.get(layer.pathId);
 
         if (mod?.sceneObject.name !== undefined) {
           fontWeight = 'bold'
@@ -39,7 +41,7 @@ const Overrides: React.FC<PropsType> = observer(({
         if (node.parentModifierNode && node.isTopLevel) {
           connections.push(
             <PopupButton
-              key={`${node.getPathId(root.modifierNode)}`}
+              key={pathId}
               className={styles.overridesButton}
               label={node.sceneObject.name.get()}
               position={Position.left}
@@ -49,12 +51,12 @@ const Overrides: React.FC<PropsType> = observer(({
             </PopupButton>,
           )
         } else if (mod?.sceneObject.name !== undefined) {
-          const baseObject = node.scene?.getObject(node.sceneObject.id)
+          const baseObject = node.scene.getInheritedObject(node)
 
           if (baseObject !== undefined) {
             connections.push(
               <PopupButton
-                key={`${node.getPathId(root.modifierNode)}:Self`}
+                key={`${pathId}:Self`}
                 className={styles.overridesButton}
                 label={node.sceneObject.name.get()}
                 position={Position.left}
@@ -67,7 +69,7 @@ const Overrides: React.FC<PropsType> = observer(({
         } else {
           connections.push(
             <div
-              key={`${node.getPathId(root.modifierNode)}`}
+              key={pathId}
               style={{ marginLeft: `${level}rem`, fontWeight }}
             >
               {node.sceneObject.name.get()}
@@ -81,13 +83,13 @@ const Overrides: React.FC<PropsType> = observer(({
               const component = node.sceneObject.components[componentType]
 
               if (component !== undefined) {
-                const baseObject = node.scene?.getObject(node.sceneObject.id)
+                const baseObject = node.scene.getInheritedObject(node)
                 const baseComponent = baseObject?.components[componentType]
 
                 if (baseComponent !== undefined) {
                   connections.push(
                     <PopupButton
-                      key={`${node.getPathId(root.modifierNode)}:${componentType}`}
+                      key={`${pathId}:${componentType}`}
                       className={styles.overridesButton}
                       label={componentType}
                       position={Position.left}

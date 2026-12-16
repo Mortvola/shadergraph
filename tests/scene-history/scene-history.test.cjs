@@ -76,7 +76,9 @@ const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts
   './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
 });
 const ParticleSystem = particleSystemModule.default;
+const inheritance = load('src/Properties/Inheritance.ts', { '../Renderer/Types': rendererTypes });
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
+  '../../Properties/Inheritance': inheritance,
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/ParticleSystem/ParticleSystem': particleSystemModule,
@@ -304,7 +306,7 @@ class HeadlessSceneObject {
           particle.emissions.update(reset ? { enabled: true, rate: 2, ...descriptor.emissions } : descriptor.emissions,
             override, reset);
           for (const [key, fallback] of Object.entries(rendererDefaults)) {
-            if (reset || descriptor.renderer?.[key] !== undefined) {
+            if (reset || Object.hasOwn(descriptor.renderer ?? {}, key)) {
               particle.renderer[key].replace(descriptor.renderer?.[key] ?? fallback);
             }
           }
@@ -316,8 +318,8 @@ class HeadlessSceneObject {
           }
           if (reset || descriptor.castShadows !== undefined) {
             this.components.Cube.castShadows.replace(descriptor.castShadows ?? true);
-            this.node?.syncRenderComponent(type);
           }
+          this.node?.syncRenderComponent(type);
           return;
         }
         if (type !== 'Transform') {
@@ -329,11 +331,6 @@ class HeadlessSceneObject {
           if (channel === 'enabled') this.node?.transformChanged();
         }
       },
-      applyModifications(modifications, override) {
-        for (const [type, descriptor] of Object.entries(modifications)) {
-          this.updateComponent(type, descriptor, override);
-        }
-      },
     };
   }
 }
@@ -341,6 +338,7 @@ class HeadlessSceneObject {
 const store = {};
 const editing = load('src/Properties/Editing.ts', { './Components': componentDefinitions, '../Renderer/Types': rendererTypes });
 const sceneImports = {
+  '../../Properties/Inheritance': inheritance,
   '../../Properties/Editing': editing,
   '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
   '../../Http/src': Http,
@@ -358,7 +356,6 @@ const sceneImports = {
   './Types': { isTreeNodeDescriptor: (row) => row?.sceneObjectId !== undefined },
   './ModifierNode': load('src/Scene/Types/ModifierNode.ts'),
 };
-const Scene = load('src/Scene/Types/Scene.ts', sceneImports).default;
 const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Animation/AnimationPlayer': { default: AnimationPlayer },
   '../../Renderer/ParticleSystem/ParticleSystemProps': load('src/Renderer/ParticleSystem/ParticleSystemProps.ts', {
@@ -383,6 +380,8 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
     './Property': properties, './Types': propertyTypes, './PropsBase': propsBase, 'wgpu-matrix': require('wgpu-matrix'),
   }),
 });
+sceneImports['./SceneObject'].legacyDefault = sceneObjectModule.legacyDefault;
+const Scene = load('src/Scene/Types/Scene.ts', sceneImports).default;
 const PropertyScene = load('src/Scene/Types/Scene.ts', { ...sceneImports, './SceneObject': sceneObjectModule }).default;
 
 async function createScene(db, name) {
@@ -3476,6 +3475,76 @@ test('disabled prefab emissions survive reload and revert independently of the r
   }
 });
 
+test('applying a base field respects intermediate masks, local siblings and live state across replay', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const base = await createScene(db, 'Emitter');
+    const derived = await createScene(db, 'Fire');
+    const world = await createScene(db, 'World');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+      [base.objectId, JSON.stringify({ emissions: { rate: 12 } })]);
+    const emitter = node => node.sceneObject.components.ParticleSystem.emissions;
+    const group = await PropertyScene.fromDescriptor(derived);
+    await group.instantiatePrefab(base.id, group.root);
+    emitter(group.root.children[0]).rate.set(20, true);
+    await group.pendingSaves;
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(derived.id, scene.root);
+    await scene.instantiatePrefab(derived.id, scene.root);
+    await scene.instantiatePrefab(base.id, scene.root);
+    const [first, second, direct] = scene.root.children;
+    const source = first.children[0];
+    const masked = second.children[0];
+    emitter(source).enabled.set(false, true);
+    emitter(source).rate.set(30, true);
+    await scene.pendingSaves;
+    const inherited = scene.getInheritedObject(source).components.ParticleSystem.emissions;
+    assert.equal(inherited.rate.get(), 20);
+    assert.equal(inherited.enabled.get(), true);
+    assert.equal(inherited.rate.override, false);
+    masked.particleRuntime.emissionRate = 999;
+    direct.particleRuntime.emissionsEnabled = false;
+
+    function verify(applied) {
+      assert.equal(scene.treeError, null);
+      assert.deepEqual([...scene.saveErrors.values()], []);
+      assert.equal(emitter(source).rate.override, !applied);
+      assert.equal(source.particleRuntime.emissionRate, applied ? 20 : 30);
+      assert.equal(emitter(source).enabled.override, true);
+      assert.equal(source.particleRuntime.emissionsEnabled, false);
+      assert.equal(emitter(masked).rate.get(), 20);
+      assert.equal(masked.particleRuntime.emissionRate, 999);
+      assert.equal(direct.particleRuntime.emissionRate, applied ? 30 : 12);
+      assert.equal(direct.particleRuntime.emissionsEnabled, false);
+    }
+    const apply = scene.getApplyTargets(source, 'ParticleSystem', 'emissions.rate')
+      .find(item => item.label === 'Apply to Emitter');
+    assert.ok(apply);
+    apply.action();
+    await scene.pendingSaves;
+    await delay(0);
+    verify(true);
+    await scene.stepSceneHistory('undo');
+    verify(false);
+    await scene.stepSceneHistory('redo');
+    verify(true);
+    const loaded = await PropertyScene.fromDescriptor(world);
+    const find = root => loaded.root.children.find(node => node.actualNodeId === root.actualNodeId);
+    assert.equal(emitter(find(first).children[0]).enabled.toDescriptor(true), false);
+    assert.equal(emitter(find(first).children[0]).rate.override, false);
+    assert.equal(find(first).children[0].particleRuntime.emissionRate, 20);
+    assert.equal(find(second).children[0].particleRuntime.emissionRate, 20);
+    assert.equal(find(direct).particleRuntime.emissionRate, 30);
+    assert.equal(find(direct).particleRuntime.emissionsEnabled, true);
+  } finally {
+    await db.end();
+  }
+});
+
 test('nested prefab emission rates isolate live writes and restore authored values without disturbing redo', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -3497,7 +3566,10 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     const scene = await PropertyScene.fromDescriptor(main);
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
-    const [first, second] = scene.root.children.map(node => node.children[0]);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second, third] = scene.root.children.map(node => node.children[0]);
+    rate(third).set(350, true);
+    await scene.pendingSaves;
     const a = first.particleRuntime;
     const b = second.particleRuntime;
     assert.notEqual(a, b);
@@ -3540,8 +3612,24 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     await scene.stepSceneHistory('redo');
     assert.equal(a.emissionRate, 400);
     await scene.stepSceneHistory('undo');
+    const c = third.particleRuntime;
+    c.emissionRate = 801;
+    b.emissionRate = 701;
     await scene.revertOverride(first, first.getTopLevelModifierNode().modifierNode, 'ParticleSystem', 'emissions.rate');
-    assert.deepEqual([a.emissionRate, b.emissionRate], [200, 200]);
+    assert.deepEqual([a.emissionRate, b.emissionRate, c.emissionRate], [200, 701, 801]);
+    const enabled = first.sceneObject.components.ParticleSystem.emissions.enabled;
+    scene.setComponentProperty(first, {
+      componentType: 'ParticleSystem', path: ['emissions', 'enabled'], field: enabled, defaultValue: true, grouping: 'discrete',
+    }, false);
+    await scene.pendingSaves;
+    a.emissionRate = 601;
+    await scene.stepSceneHistory('undo');
+    assert.equal(enabled.override, false);
+    assert.equal(a.emissionsEnabled, true);
+    assert.deepEqual([a.emissionRate, b.emissionRate, c.emissionRate], [601, 701, 801]);
+    const untouched = [];
+    const update = third.sceneObject.updateComponent.bind(third.sceneObject);
+    third.sceneObject.updateComponent = (...args) => { untouched.push(args[0]); update(...args); };
     rate(first).set(250, true);
     await scene.pendingSaves;
     const apply = scene.getApplyTargets(first, 'ParticleSystem', 'emissions.rate')
@@ -3551,10 +3639,22 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     await scene.pendingSaves;
     await delay(0);
     assert.deepEqual([a.emissionRate, b.emissionRate], [250, 250]);
+    assert.equal(c.emissionRate, 801);
+    assert.equal(c.variableRate, true);
+    assert.equal(rate(third).get(), 350);
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const values = new Map(reopened.root.children.map(root => {
+      const field = rate(root.children[0]);
+      return [root.actualNodeId, [field.get(), field.override]];
+    }));
+    assert.deepEqual(scene.root.children.map(root => values.get(root.actualNodeId)),
+      [[250, false], [250, false], [350, true]]);
     await scene.stepSceneHistory('undo'); // Apply
     await scene.stepSceneHistory('undo'); // Temporary 250 override
     await scene.stepSceneHistory('undo'); // Revert
     assert.deepEqual([a.emissionRate, b.emissionRate], [300, 200]);
+    assert.deepEqual(untouched, []);
+    assert.equal(c.emissionRate, 801);
     assert.deepEqual((await db.query("select props from components where scene_object_id=$1 and type='ParticleSystem'",
       [base.objectId])).rows[0].props, descriptor);
     assert.deepEqual([...scene.saveErrors.values()], []);
@@ -4229,8 +4329,20 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal(player(first).effectiveAutoplay, 'Walk');
     await scene.stepSceneHistory('redo');
     assert.equal(player(first).speed.get(), 3);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    const pinned = scene.root.children[2].children[0];
+    await player(pinned).setOverride(pinned, 'speed', 6);
+    player(second).previewClipId = clipId;
+    const assignments = player(second).clips.get();
     await menu(first, 'speed', 'Apply as override in Group');
     assert.equal(player(second).speed.get(), 3);
+    assert.equal(player(second).previewClipId, clipId);
+    assert.equal(player(second).clips.get(), assignments);
+    assert.equal(player(pinned).speed.get(), 6);
+    await player(pinned).setOverride(pinned, 'speed');
+    assert.equal(player(pinned).speed.get(), 3);
+    await scene.stepSceneHistory('undo');
+    assert.equal(player(pinned).speed.toDescriptor(true), 6);
     assert.equal(player(first).speed.override, false);
     assert.equal((await read()).speed.get(), 3);
     await scene.stepSceneHistory('undo');

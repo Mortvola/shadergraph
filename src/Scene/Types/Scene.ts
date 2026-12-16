@@ -14,7 +14,7 @@ import type {
   SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
 } from './Types';
 import SceneNode, { type ParentDescriptor } from './SceneNode';
-import SceneObject, { type ComponentMap } from './SceneObject';
+import SceneObject, { type ComponentMap, legacyDefault } from './SceneObject';
 import ModifierNode from './ModifierNode';
 import { isModifierNode } from './ModifierNode';
 import ProjectItem from '../../Project/Types/ProjectItem';
@@ -24,8 +24,11 @@ import {
   ComponentType, type TransformPropsInterface,
 } from '../../Renderer/Types';
 import type PropsBase from '../../Renderer/Properties/PropsBase';
-
-type ModifierNodeEntry = { modifier: ModifierNode, node?: SceneNode, paths?: Set<number> }
+import type AnimationPlayer from '../../Animation/AnimationPlayer';
+import {
+  changedFields, inheritanceLayers, modifierChain, placementLayers, resolveFields, resolvedOverrides,
+  type ModifierEntry, type FieldUpdate,
+} from '../../Properties/Inheritance';
 
 class PrefabPathConflict extends Error {
   constructor(modifier: ModifierNode, pathId: number) {
@@ -236,6 +239,24 @@ class Scene implements SceneInterface {
 
   @observable
   accessor treeError: string | null = null;
+
+  private readonly placements = new Map<number, Set<SceneNode>>();
+
+  private indexSubtree(root: SceneNode, add: boolean) {
+    const pending = [root];
+    for (let node = pending.pop(); node; node = pending.pop()) {
+      const id = node.sceneObject.id;
+      const entries = this.placements.get(id);
+      if (add) {
+        if (entries) entries.add(node);
+        else this.placements.set(id, new Set([node]));
+      } else if (entries) {
+        entries.delete(node);
+        if (!entries.size) this.placements.delete(id);
+      }
+      pending.push(...node.children);
+    }
+  }
 
   private readonly saves = new SaveQueue<string>();
 
@@ -1076,9 +1097,10 @@ class Scene implements SceneInterface {
         }
         if (before !== after) {
           const edit: RenameEdit = { kind: 'rename', sceneId, nodeId, objectId, before, after };
+          const propagate = this.preparePropagation(objectId, ComponentType.Self);
           await this.persistRename(edit, false);
           this.recordSceneEdit(edit, 'Rename ' + before);
-          this.refreshSavedObject(objectId, ComponentType.Self);
+          propagate();
         }
       }, false);
     } finally {
@@ -1168,25 +1190,32 @@ class Scene implements SceneInterface {
           return;
         }
         const reverting = direction === 'undo';
+        let propagate: (() => void) | undefined;
         if (edit.kind === 'transform') {
+          propagate = this.preparePropagation(edit.objectId, ComponentType.Transform);
           await this.persistTransform(
             edit.objectId, edit.channel, edit.axis, reverting ? edit.before : edit.after, reverting ? edit.after : edit.before,
           );
         } else if (edit.kind === 'component-property') {
+          propagate = this.preparePropagation(edit.objectId, edit.componentType);
           await this.persistComponentProperties(edit, reverting);
         } else if (edit.kind === 'component-presence') {
           await this.persistComponentPresence(edit, reverting);
         } else if (edit.kind === 'rename') {
+          propagate = this.preparePropagation(edit.objectId, ComponentType.Self);
           await this.persistRename(edit, reverting);
         } else if (edit.kind === 'override') {
-          const { modifier } = this.findOverrideNode(edit);
+          const { node, modifier } = this.findOverrideNode(edit);
+          propagate = this.preparePropagation(edit.objectId, edit.componentType, node);
           await this.persistOverrideEdit(edit, modifier, reverting);
         } else if (edit.kind === 'apply-override') {
+          propagate = this.preparePropagation(edit.objectId, edit.componentType);
           const { modifier } = this.findOverrideNode(edit);
           this.requireSavedPrefab(edit.objectId, edit.componentType);
           const result = await this.updateOverride(edit.address, { replayApply: { token: edit.token, direction } });
           this.updateAppliedOverrideCache(edit, modifier, result);
         } else if (edit.kind === 'transfer-override') {
+          propagate = this.preparePropagation(edit.objectId, edit.componentType);
           await this.replayOverrideTransfer(edit, direction);
         } else if (edit.kind === 'reparent') {
           await this.replayReparent(edit, reverting);
@@ -1199,14 +1228,8 @@ class Scene implements SceneInterface {
           from.pop();
           to.push(edit);
         });
-        if (edit.kind === 'transform') {
-          this.refreshSavedObject(edit.objectId, ComponentType.Transform);
-        } else if (edit.kind === 'component-property' || edit.kind === 'component-presence'
-          || edit.kind === 'override' || edit.kind === 'apply-override' || edit.kind === 'transfer-override') {
-          this.refreshSavedObject(edit.objectId, edit.componentType, true);
-        } else if (edit.kind === 'rename') {
-          this.refreshSavedObject(edit.objectId, ComponentType.Self);
-        }
+        if (edit.kind === 'component-presence') this.refreshSavedObject(edit.objectId, edit.componentType, true);
+        propagate?.();
       }, false);
     } finally {
       runInAction(() => { this.sceneHistoryPending = false; });
@@ -1236,6 +1259,75 @@ class Scene implements SceneInterface {
       await this.persistObjectComponent(objectId, type, { ...transform, [channel]: axes });
     }
     return before;
+  }
+
+  private static applyFields(target: SceneObjectInterface, type: ComponentType, fields: Iterable<FieldUpdate>) {
+    const patches = new Map<boolean, Record<string, unknown> | string>();
+    for (const { path, value, local } of fields) {
+      if (type === ComponentType.Self) {
+        patches.set(local, value as string);
+      } else {
+        const current = patches.get(local) as Record<string, unknown> | undefined;
+        patches.set(local, patchProperty(current ?? {}, path.split('.'), snapshot(value)));
+      }
+    }
+    for (const local of [false, true]) {
+      const patch = patches.get(local);
+      if (patch !== undefined) target.updateComponent(type, patch as ComponentPropsDescriptor | string, local);
+    }
+  }
+
+  // Capture confirmed descriptors inside the serialized command, after earlier
+  // saves settle. Diff against storage, never against live or preview values.
+  private preparePropagation(objectId: number, type: ComponentType, only?: SceneNode) {
+    const object = this.objects.get(objectId);
+    if (!object) throw new Error('The base scene object is missing.');
+    const base = () => type === ComponentType.Self ? object.descriptor.name : object.components.get(type);
+    const fallback = (path: string) => {
+      const definition = propertyDefinition(type, path.split('.'));
+      return definition ? definition.defaultValue : legacyDefault(type, path);
+    };
+    const targets = Array.from(only ? [only] : this.placements.get(objectId) ?? [], node => {
+      const layers = placementLayers(node);
+      return { node, layers, before: resolveFields(type, base(), layers) };
+    });
+    return () => {
+      try {
+        for (const { node, layers, before } of targets) {
+          const owner = layers.at(-1);
+          if (owner) {
+            const modifier = owner.entry.modifier;
+            const key = Scene.overrideSaveKey({
+              sceneId: modifier.sceneId, modifierNodeId: modifier.id, pathId: owner.pathId,
+            }, type);
+            if (this.pendingOverrideWrites.has(key) || this.saves.unsaved.has(key)) continue;
+          }
+          const after = resolveFields(type, base(), layers);
+          const target = node.sceneObject;
+          const autosave = target.autosave;
+          target.autosave = false;
+          try {
+            Scene.applyFields(target, type, changedFields(before, after, fallback));
+            if (type === ComponentType.AnimationPlayer) {
+              const player = target.components[type] as AnimationPlayer;
+              for (const [path, field] of after) {
+                const prior = before.get(path);
+                if (field.local && (!prior?.local || !comparer.structural(field.inherited, prior.inherited))) {
+                  const inherited = field.inherited === undefined ? fallback(path) : field.inherited;
+                  player.refreshInherited(path, snapshot(inherited));
+                }
+              }
+            }
+          } finally {
+            target.autosave = autosave;
+          }
+        }
+      } catch {
+        runInAction(() => {
+          this.treeError = 'The edit was saved, but some fields could not refresh. Reopen the scene.';
+        });
+      }
+    };
   }
 
   private refreshSavedObject(objectId: number, type: ComponentType, preserveOverrideDrafts = false) {
@@ -1268,52 +1360,15 @@ class Scene implements SceneInterface {
     return scene;
   }
 
-  getModifiers(start: SceneNode | undefined) {
-    const modifiers: { modifier: ModifierNode, node?: SceneNode }[] = []
-
-    let node: SceneNode | undefined = start
-
-    for(;;) {
-      if (node == null) {
-        break;
-      }
-
-      if (node.modifierNode != null) {
-        modifiers.push({
-          modifier: node.modifierNode,
-          node,
-        })
-      }
-
-      node = node.parentModifierNode?.parent ?? node.parent
+  getInheritedObject(node: SceneNode) {
+    const base = this.objects.get(node.sceneObject.id);
+    if (!base) return;
+    const object = SceneObject.fromDescriptor(base.descriptor, base.components);
+    const parents = placementLayers(node).filter(layer => !layer.local);
+    for (const { type, updates } of resolvedOverrides(parents)) {
+      Scene.applyFields(object, type, updates);
     }
-
-    modifiers.reverse()
-
-    return modifiers
-  }
-
-  private getParentModifierNode(nodeId: number, parent: SceneNode, modifiers: ModifierNodeEntry[]) {
-    let pathId = 0;
-    for (let i = modifiers.length - 1; i >= 0; i -= 1) {
-      const modifier = modifiers[i].modifier
-
-      const { addedNodes } = modifier.getModificationEntry(parent.id ^ pathId);
-
-      if (addedNodes.some((id) => id === nodeId)) {
-        return modifiers[i].node
-      }
-
-      pathId ^= modifier.id
-    }
-  }
-
-  getObject(id: number) {
-    const object = this.objects.get(id)
-
-    if (object) {
-      return SceneObject.fromDescriptor(object.descriptor, object.components)
-    }
+    return object;
   }
 
   async createTree(rootNodeId: number, rootSceneId: number, parent?: SceneNode) {
@@ -1325,14 +1380,15 @@ class Scene implements SceneInterface {
       nodeId: number,
       sceneId: number,
       parent?: SceneNode,
-      modifiers: ModifierNodeEntry[],
+      modifiers: ModifierEntry[],
       parentModifierNode?: SceneNode,
     }
 
-    const modifiers = this.getModifiers(parent)
-    const parentModifierNode = parent && this.getParentModifierNode(rootNodeId, parent, modifiers);
-    // Attachments belong to the scene containing the instance, just as on a full reload.
-    if (parentModifierNode) modifiers.splice(modifiers.findIndex(entry => entry.node === parentModifierNode));
+    const modifiers = modifierChain(parent)
+    const attachment = parent && inheritanceLayers(parent.id, modifiers).find(({ entry, pathId }) =>
+      entry.modifier.modifications.get(pathId)?.addedNodes.includes(rootNodeId));
+    const parentModifierNode = attachment?.entry.node;
+    if (attachment) modifiers.splice(attachment.index);
 
     let stack: StackEntry[] = [{
       nodeId: rootNodeId,
@@ -1388,25 +1444,18 @@ class Scene implements SceneInterface {
             throw new Error('object not set')
           }
 
-          // Find any object modifiers in the modifider nodes
-          // and apply the modifications.
-          let pathId = 0;
-          for (let i = modifiers.length - 1; i >= 0; i -= 1) {
-            // Scope the temporary index to this occurrence. Two outer instances
-            // can legitimately expand the same stored inner modifier.
-            const entry = modifiers[i];
-            const { modifier } = entry;
-            const relative = descriptor.id ^ pathId;
+          const layers = inheritanceLayers(descriptor.id, modifiers);
+          for (const { entry, pathId } of layers) {
+            // Different outer placements can expand the same inner modifier.
             const paths = entry.paths ??= new Set<number>();
-            if (paths.has(relative)) throw new PrefabPathConflict(modifier, relative);
-            paths.add(relative);
-            const mods = modifier.getModificationEntry(relative);
-            object.applyModifications(mods.sceneObject, i === 0)
-
-            pathId ^= modifier.id
+            if (paths.has(pathId)) throw new PrefabPathConflict(entry.modifier, pathId);
+            paths.add(pathId);
+          }
+          for (const { type, updates } of resolvedOverrides(layers)) {
+            Scene.applyFields(object, type, updates);
           }
 
-          let modifierNodeEntry: ModifierNodeEntry | undefined
+          let modifierNodeEntry: ModifierEntry | undefined
           if (modifiers.at(-1)?.node === undefined) {
             modifierNodeEntry = modifiers.at(-1)
           }
@@ -1438,31 +1487,21 @@ class Scene implements SceneInterface {
             })))
           }
 
-          // Push onto the stack any nodes added through modifier nodes...
-          pathId = 0;
-          for (let i = modifiers.length - 1; i >= 0; i -= 1) {
-            const modifier = modifiers[i].modifier
-
-            const { addedNodes } = modifier.getModificationEntry(nodeId ^ pathId);
-
-            for (const addedNodeId of addedNodes) {
-              const added = this.getNode(addedNodeId, modifier.sceneId)
-
-              if (added !== undefined) {
-                // Remove from the stack of modifiers the current modifier
-                // and the ones following
+          for (const { entry, index, pathId } of layers) {
+            const mods = entry.modifier.modifications.get(pathId);
+            for (const addedNodeId of mods?.addedNodes ?? []) {
+              const added = this.getNode(addedNodeId, entry.modifier.sceneId);
+              if (added) {
                 stack.push({
                   ancestor: ancestry,
                   nodeId: added.id,
                   sceneId: added.sceneId,
                   parent: node,
-                  modifiers: modifiers.slice(0, i),
-                  parentModifierNode: modifiers[i].node,
-                })
+                  modifiers: modifiers.slice(0, index),
+                  parentModifierNode: entry.node,
+                });
               }
             }
-
-            pathId ^= modifier.id
           }
         }
       }
@@ -1470,6 +1509,7 @@ class Scene implements SceneInterface {
 
     if (root && parent) {
       parent.addNode(root);
+      this.indexSubtree(root, true);
     }
 
     return root;
@@ -1485,14 +1525,7 @@ class Scene implements SceneInterface {
       throw new Error('object not found')
     }
 
-    // The active hierarchy already tracks which instances are attached after each tree edit.
-    const pending = only ? [only] : this.root ? [this.root] : [];
-    for (let node = pending.pop(); node; node = pending.pop()) {
-      if (!only) pending.push(...node.children);
-      if (node.sceneObject.id !== objectId) {
-        continue;
-      }
-
+    for (const node of only ? [only] : this.placements.get(objectId) ?? []) {
       const editableModifier = node.getTopLevelModifierNode()?.modifierNode;
       if (preserveOverrideDrafts && editableModifier) {
         const key = Scene.overrideSaveKey(Scene.overrideAddress(node, editableModifier), componentType);
@@ -1522,19 +1555,8 @@ class Scene implements SceneInterface {
           }
         }
 
-        let n: SceneNode | undefined = node.sceneRoot;
-        while (n) {
-          if (n.modifierNode) {
-            const mods = n.modifierNode.getModificationEntry(node.getPathId(n.modifierNode));
-
-            const componentMod = mods.sceneObject[componentType]
-
-            if (componentMod !== undefined) {
-              node.sceneObject.updateComponent(componentType, componentMod, n.modifierNode === editableModifier)
-            }
-          }
-
-          n = (n.parentModifierNode?.parent ?? n.parent)?.sceneRoot
+        for (const { updates } of resolvedOverrides(placementLayers(node), componentType)) {
+          Scene.applyFields(node.sceneObject, componentType, updates);
         }
       } finally {
         node.sceneObject.autosave = autosave;
@@ -1562,7 +1584,7 @@ class Scene implements SceneInterface {
   }
 
   private savedOverride(modifier: ModifierNode, pathId: number, type: ComponentType): OverrideValue {
-    const value = modifier.getModificationEntry(pathId).sceneObject[type];
+    const value = modifier.modifications.get(pathId)?.sceneObject[type];
     return JSON.parse(JSON.stringify(value ?? null));
   }
 
@@ -1587,15 +1609,8 @@ class Scene implements SceneInterface {
     if (!base) {
       throw new Error('The scene object no longer has a transform.');
     }
-    let inherited = base[channel];
-    for (let root: SceneNode | undefined = node.sceneRoot; root; root = (root.parentModifierNode?.parent ?? root.parent)?.sceneRoot) {
-      const ancestor = root.modifierNode;
-      if (ancestor && ancestor !== modifier) {
-        const override = this.savedOverride(ancestor, node.getPathId(ancestor), ComponentType.Transform) as TransformPropsDescriptor | null;
-        inherited = override?.[channel] ?? inherited;
-      }
-    }
-    const prior = before?.[channel] ?? inherited;
+    const fields = resolveFields(ComponentType.Transform, base, placementLayers(node));
+    const prior = fields.get(channel)?.value as number[] | undefined;
     const fallback = channel === 'scale' ? 1 : 0;
     const axes = [0, 1, 2].map((index) => prior?.[index] ?? fallback);
     const indices = axis === undefined ? [0, 1, 2] : [axis];
@@ -1617,16 +1632,12 @@ class Scene implements SceneInterface {
     if (this.saves.unsaved.has(Scene.overrideSaveKey(address, componentType))) {
       throw new Error('Resolve the unsaved override first.');
     }
-    const pending = this.root?.sceneId === address.sceneId ? [this.root] : [];
-    for (let node = pending.pop(); node; node = pending.pop()) {
-      if (node.id === target.nodeId && node.sceneId === target.sceneId && node.sceneObject.id === objectId) {
-        const modifier = node.getTopLevelModifierNode()?.modifierNode;
-        if (modifier?.id === address.modifierNodeId && modifier.sceneId === address.sceneId
-          && node.getPathId(modifier) === address.pathId) {
-          return { node, modifier };
-        }
-      }
-      pending.push(...node.children);
+    for (const node of this.placements.get(objectId) ?? []) {
+      if (node.id !== target.nodeId || node.sceneId !== target.sceneId) continue;
+      const owner = placementLayers(node).at(-1);
+      const modifier = owner?.entry.modifier;
+      if (modifier?.id === address.modifierNodeId && modifier.sceneId === address.sceneId
+        && owner?.pathId === address.pathId) return { node, modifier };
     }
     throw new Error('The prefab override no longer matches the open scene hierarchy.');
   }
@@ -1703,8 +1714,8 @@ class Scene implements SceneInterface {
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
-      let reverted = false;
       await this.saves.enqueue(key, 'Could not revert the override.', async () => {
+        const propagate = this.preparePropagation(node.sceneObject.id, componentType, node);
         const before = this.savedOverride(modifier, address.pathId, componentType);
         const target = { nodeId: node.id, sceneId: node.sceneId };
         const { modifications } = await this.updateOverride(address, {
@@ -1715,11 +1726,8 @@ class Scene implements SceneInterface {
           kind: 'override', address, target, objectId: node.sceneObject.id,
           componentType, before, after: modifications[componentType] ?? null,
         }, 'Revert ' + overrideLabel(componentType, propertyPath));
-        reverted = true;
+        propagate();
       }, false);
-      if (reverted) {
-        this.refreshSavedObject(node.sceneObject.id, componentType, true);
-      }
     } finally {
       runInAction(() => { this.sceneHistoryPending = false; });
     }
@@ -1787,13 +1795,14 @@ class Scene implements SceneInterface {
         const result = await this.updateOverride(address, {
           apply: { key: componentType, propertyPath, ...location.target, expected },
         });
+        const propagate = this.preparePropagation(location.objectId, componentType);
         this.updateAppliedOverrideCache(location, modifier, result);
         if (result.applyToken) {
           this.recordSceneEdit({ ...location, kind: 'apply-override', token: result.applyToken }, 'Apply ' + overrideLabel(componentType, propertyPath));
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
-        this.refreshSavedObject(location.objectId, componentType, true);
+        propagate();
       }, false);
     } finally {
       runInAction(() => { this.sceneHistoryPending = false; });
@@ -1815,9 +1824,9 @@ class Scene implements SceneInterface {
   private async replayOverrideTransfer(edit: TransferOverrideEdit, direction: 'undo' | 'redo') {
     const { address, destination, componentType, token } = edit;
     const { node, modifier: sourceModifier } = this.findOverrideNode(edit);
-    const entry = this.getModifiers(node).find(({ modifier }) =>
+    const entry = placementLayers(node).find(({ entry: { modifier }, pathId }) =>
       modifier.id === destination.modifierNodeId && modifier.sceneId === destination.sceneId
-      && node.getPathId(modifier) === destination.pathId);
+      && pathId === destination.pathId)?.entry;
     if (!entry) {
       throw new Error('The destination override no longer matches the open scene hierarchy.');
     }
@@ -1859,6 +1868,7 @@ class Scene implements SceneInterface {
             },
           },
         });
+        const propagate = this.preparePropagation(node.sceneObject.id, componentType);
         this.updateOverrideTransferCache(source, sourceModifier, destination, modifier, result);
         if (result.transferToken) {
           this.recordSceneEdit({
@@ -1868,7 +1878,7 @@ class Scene implements SceneInterface {
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
-        this.refreshSavedObject(node.sceneObject.id, componentType, true);
+        propagate();
       }, false);
     } finally {
       runInAction(() => { this.sceneHistoryPending = false; });
@@ -1876,7 +1886,8 @@ class Scene implements SceneInterface {
   }
 
   getApplyTargets(node: SceneNode, componentType: ComponentType, propertyPath?: string) {
-    const root = node.getTopLevelModifierNode();
+    const chain = modifierChain(node);
+    const root = chain[0]?.node;
     const source = root?.modifierNode;
     const base = this.objects.get(node.sceneObject.id);
     if (!root || !source || !base) {
@@ -1887,7 +1898,7 @@ class Scene implements SceneInterface {
       label: `Apply to ${base.descriptor.name}`,
       action: () => { void this.applyOverride(node, source, componentType, propertyPath); },
     }];
-    for (const { modifier, node: instance } of this.getModifiers(node)) {
+    for (const { modifier, node: instance } of chain) {
       if (modifier !== source && instance) {
         const parent = instance.parentModifierNode?.parent ?? instance.parent;
         const name = parent?.sceneRoot.sceneObject.name.get() ?? instance.sceneObject.name.get();
@@ -1932,6 +1943,8 @@ class Scene implements SceneInterface {
         this.saves.errors.clear();
         this.rootStack = [...stack, tree];
         this.root = tree;
+        this.placements.clear();
+        this.indexSubtree(tree, true);
       });
       return true;
     } catch (error) {
@@ -2028,6 +2041,7 @@ class Scene implements SceneInterface {
     const replacement = await this.attachSavedSubtree(body, parent);
     if (replacement) {
       const selected = this.selectedNode === node || this.selectedNode?.isAncestor(node);
+      this.indexSubtree(node, false);
       node.detachSelf();
       if (selected) {
         this.setSelected(replacement);
@@ -2178,6 +2192,7 @@ class Scene implements SceneInterface {
     if (this.selectedNode === node || this.selectedNode?.isAncestor(node)) {
       this.selectedNode = null;
     }
+    this.indexSubtree(node, false);
     node.detachSelf();
   }
 

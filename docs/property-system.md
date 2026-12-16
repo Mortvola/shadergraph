@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–4.3 complete. Milestone 5 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–5 complete. Milestone 6 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -120,7 +120,7 @@ The [particle simulation backlog](to-dos.md#particle-simulation) tracks burst co
 
 ### Architectural follow-ups
 
-The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Centralize inheritance in 5. Complete typed field coverage and consistent validation in 6–7, including removing observable reads from particle loops in 7. Consolidate duplicate animation binding metadata in 8 and repeated Inspector controls in 9.
+The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Milestone 5 centralized inheritance and field propagation. Complete typed field coverage and consistent validation in 6–7, including removing observable reads from particle loops in 7. Consolidate duplicate animation binding metadata in 8 and repeated Inspector controls in 9.
 
 ## Ownership and data flow
 
@@ -200,6 +200,18 @@ If a full component save fails, the scene reports the error and restores the aff
 
 This work runs in the authoring queue. It adds no per-frame checks, database migrations or new server endpoints. The remaining component migrations can replace full snapshots incrementally.
 
+## Milestone 5 — Centralized inheritance
+
+The [inheritance resolver](../src/Properties/Inheritance.ts) computes each placement's modifier chain and relative paths. Component constructors supply defaults and read the definition. The resolver applies intermediate prefab fields from the innermost layer outward and the editable placement last. An attachment skips the instance it attaches to. The Inspector comparison uses the same chain with the local layer excluded, so it shows the value Revert will restore.
+
+The resolver tracks the effective value and whether it is local. Missing fields inherit. Explicit zero, false, null and empty lists survive. Each transform channel, color, curve, vector distribution and clip list remains one field. Particle modules merge their independently editable children. Keep the list of particle groups in sync with legacy serializers until milestone 7 replaces those adapters.
+
+[Scene](../src/Scene/Types/Scene.ts) indexes the active hierarchy by definition object ID. Navigation replaces the index. Placement, conversion, deletion and history update the affected subtrees. Reparenting retains node identity and the resolver reads the current chain on the next command.
+
+Apply, revert and history compare confirmed values and local override flags before and after the command. Local changes target one placement. Parent changes examine placements of that definition and send only changed fields to component adapters. An equally valued local override still has its own membership. Animation Player remembers the latest underlying value when a local field hides a parent change. A speed edit leaves clip assignments and clip previews alone.
+
+The index belongs to the open editor scene. Runtime reads do not consult it. An unrelated edit leaves live particle rates, emission flags and sibling overrides alone. Component addition, removal and recovery from a failed full-descriptor save still use component reconstruction. Opening another scene resolves its descriptors afresh. There is no database migration or cross-session synchronization.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -260,7 +272,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 4.1. Audit prefab identity | Retain XOR, check ambiguous addresses, verify outer references through conversion and assess wider IDs. |
 | [x] | 4.2. Standardize override semantics | Keep equal overrides until apply or revert. Preserve unchanged inherited fields, existing granularity and explicit nullable values. |
 | [x] | 4.3. Verify mixed persistence | Exercise legacy descriptor writes alongside field edits with delayed and rejected saves. |
-| [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
+| [x] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |

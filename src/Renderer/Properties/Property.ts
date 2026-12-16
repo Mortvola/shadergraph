@@ -19,6 +19,12 @@ export class Property<T, D = T> extends PropertyBase {
     if (value !== undefined) runInAction(() => this.assign(value, override));
   }
 
+  // A parent changed underneath a local value. Keep the fallback current
+  // without notifying consumers or replacing the displayed value.
+  refreshInherited(value: T) {
+    if (this.override) this.inherited = { value };
+  }
+
   // Only omission clears a local field. Matching the current value leaves
   // membership unchanged, even when an override and its parent are equal.
   replaceOverride(value?: T) {

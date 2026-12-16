@@ -1,11 +1,9 @@
 import { observable } from 'mobx'
 import {
   type ModificationEntry,
-  type SceneObjectInterface,
   type TreeModifierDescriptor,
 } from './Types'
 
-// type NodeId = number
 type PathId = number
 
 class ModifierNode {
@@ -27,53 +25,16 @@ class ModifierNode {
     this.rootSceneId = descriptor.rootSceneId
 
     for (const mod of descriptor.modifications) {
-      // let pathMap = this.modifications.get(mod.nodeId)
-
-      // if (pathMap === undefined) {
-      //   pathMap = new Map()
-      //   this.modifications.set(mod.nodeId, pathMap)
-      // }
-
       this.modifications.set(mod.pathId, mod)
     }
   }
 
   getModificationEntry(pathId: number) {
-    // let pathMap = this.modifications.get(nodeId)
-
-    // if (pathMap === undefined) {
-    //   pathMap = new Map()
-    //   this.modifications.set(nodeId, pathMap)
-    // }
-
-    let mods = this.modifications.get(pathId)
-
-    if (mods === undefined) {
-      mods = { pathId, sceneObject: {}, addedNodes: [] }
-      this.modifications.set(pathId, mods)
-    }
-
-    return mods;
-  }
-
-  async getObject(
-    pathId: number,
-    baseObject: SceneObjectInterface,
-  ): Promise<SceneObjectInterface> {
-    const mods = this.getModificationEntry(pathId);
-
-    // const object = await SceneObject.fromModifications(mods.sceneObject, baseObject)
-
-    // if (object === undefined) {
-    //   throw new Error('object not defined')
-    // }
-
-    baseObject.applyModifications(mods.sceneObject, false)
-
-    // object.modifierNode = this
-    // object.modifications = mods
-
-    return baseObject
+    const existing = this.modifications.get(pathId);
+    if (existing) return existing;
+    this.modifications.set(pathId, { pathId, sceneObject: {}, addedNodes: [] });
+    // MobX wraps the inserted record. A first write must update the stored copy.
+    return this.modifications.get(pathId)!;
   }
 
   addAddedNode(pathId: number, addedNodeId: number) {

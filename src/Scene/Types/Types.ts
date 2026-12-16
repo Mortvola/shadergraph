@@ -47,7 +47,7 @@ export interface SceneInterface {
 
   draggingNode: SceneNode | null;
 
-  getObject(id: number): SceneObjectInterface | undefined
+  getInheritedObject(node: SceneNode): SceneObjectInterface | undefined
 
   processModifications(modifications: (ModificationEntry & { sceneId: number, nodeId: number })[]): void
 
@@ -163,8 +163,6 @@ export interface SceneObjectInterface {
   autosave: boolean;
 
   get isTopLevel(): boolean;
-
-  applyModifications(modifications: SceneObjectModifications, override: boolean): void;
 
   updateComponent(
     componentType: ComponentType,

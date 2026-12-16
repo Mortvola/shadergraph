@@ -74,10 +74,10 @@ class Renderer extends PSModule {
     this.enabled.applyModifications(descriptor.enabled, override);
     this.mode.applyModifications(descriptor.mode, override);
     this.renderAlignment.applyModifications(descriptor.renderAlignment, override);
-    if (reset || descriptor.materialId !== undefined) {
+    if (reset || Object.hasOwn(descriptor, 'materialId')) {
       this.materialId.replace(descriptor.materialId, override);
     }
-    if (reset || descriptor.meshId !== undefined) {
+    if (reset || Object.hasOwn(descriptor, 'meshId')) {
       this.meshId.replace(descriptor.meshId, override);
     }
   }
