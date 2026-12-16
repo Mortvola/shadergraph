@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0 complete. Milestone 10.1 (Transform persistence cleanup) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.1 complete. Milestone 10.2 (particle persistence cleanup) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -723,7 +723,17 @@ See the [runtime benchmark results](property-benchmarks.md#milestone-96--inspect
 
 The [persistence and runtime audit](property-cleanup.md) traces component callbacks, field writes, placement overrides, reaction ownership and runtime bindings at `dac6575`. The [performance baseline](property-benchmarks.md#milestone-100--cleanup-baseline) preserves the pre-cleanup measurements alongside the existing limits.
 
-Start with the Transform vector callbacks. Keep the viewport update in `transformChanged` and verify the independent axis and vector paths. The Animation Player still needs the shared descriptor queue for placement clip assignments. The particle authoring reaction also maintains reset data and silent previews. Retire these dependencies separately.
+## Milestone 10.1 — Transform persistence cleanup
+
+[TransformProps](../src/Renderer/Properties/TransformProps.ts) uses [AuthoredProperty](../src/Renderer/Properties/Property.ts) for Enabled and the three vectors. Values and override flags remain observable to the Inspector. Construction and replacement register **zero Transform autosave reactions**, down from four per component. Fields that still depend on change callbacks, including particle modules that attach them after construction, retain the existing `Property` behavior.
+
+[SceneObject.updateComponent](../src/Scene/Types/SceneObject.ts) explicitly synchronizes the changed channels through `transformChanged`. For example, applying a Scale patch leaves a script's live position intact. Rebuilding the component restores all channels. Applying a patch alone does not queue a save.
+
+- For authored edits, use [Scene](../src/Scene/Types/Scene.ts) axis edits, viewport position or rotation gestures, and the [Enabled field binding](../src/Inspector/Fields/ComponentFields.ts). Each vector remains one prefab override, with typing grouped per axis. The old direct vector `set` method has been removed.
+- For live changes, use `node.transformRuntime`. Script writes and animation poses remain independent of authoring and history.
+- The [scene-history tests](../tests/scene-history/scene-history.test.cjs) reject a position save while a newer Scale X edit commits zero. They verify immediate rendering, sibling isolation, history and reload on definitions and placements. The reverse case preserves an open rotation drag after an axis save fails.
+
+See the [benchmark comparison](property-benchmarks.md#milestone-101--transform-persistence-cleanup). Particle callbacks and the Animation Player placement writer still require the shared descriptor queue.
 
 ## Remaining technical debt
 
@@ -745,7 +755,7 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 ### Milestone 10 — Persistence and runtime boundaries
 
 - [x] **Inventory whole-component saves.** See the [10.0 audit](property-cleanup.md#which-writes-still-use-snapshots) for the remaining writers and their tests.
-- [ ] **Retire redundant whole-component saves.** [SceneObject](../src/Scene/Types/SceneObject.ts) still installs transform and particle `onChange` callbacks that can serialize a component or all local overrides. Migrate remaining callers and preserve necessary snapshot writers. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist. Repeat delayed and rejected save tests with an active preview and verify confirmed values, local flags and history after reload.
+- [ ] **Retire redundant whole-component saves.** [SceneObject](../src/Scene/Types/SceneObject.ts) still installs the particle `onChange` callback that can serialize a component or all local overrides. Migrate remaining callers and preserve necessary snapshot writers. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist. Repeat delayed and rejected save tests with an active preview and verify confirmed values, local flags and history after reload.
 - [ ] **Verify runtime isolation after cleanup.** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
 
 ### Scaling questions to measure
@@ -816,7 +826,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.8. Verify particle integration | [Check persistence, overrides, animation and runtime performance](#milestone-958--particle-integration-verification). |
 | [x] | 9.6. Verify Inspector integration | [Check consistency, persistence, overrides, recording and runtime performance](#milestone-96--inspector-integration-verification). |
 | [x] | 10.0. Inventory dependencies | [Trace save paths and reactions](property-cleanup.md), capture baselines and add failure and runtime isolation tests. |
-| [ ] | 10.1. Clean up Transform persistence | Retire redundant vector autosaves. Preserve live updates, viewport gestures, atomic channels and replay. |
+| [x] | 10.1. Clean up Transform persistence | [Retire redundant vector autosaves](#milestone-101--transform-persistence-cleanup). Preserve live updates, viewport gestures, atomic channels and replay. |
 | [ ] | 10.2. Clean up particle persistence | Retire redundant particle autosaves and measure replacements for full authored snapshot comparisons. Preserve previews and resets. |
 | [ ] | 10.3. Consolidate persistence | Preserve player clip and autoplay dependencies, rename behavior and recovery. Remove obsolete queue branches after their last callers migrate. |
 | [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |

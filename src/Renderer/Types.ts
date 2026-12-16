@@ -13,7 +13,7 @@ import type LightProps from './Properties/LightProps';
 import type AnimationPlayer from '../Animation/AnimationPlayer';
 import type { PlayerDescriptor } from '../Animation/AnimationPlayer';
 import type CubeProps from './Properties/CubeProps';
-import type { PSBoolean, PSVec3Type } from './Properties/Property';
+import type { AuthoredProperty, PSVec3Type } from './Properties/Property';
 import type { ValueType } from './ShaderBuilder/GraphDescriptor';
 import type { TransformPropsDescriptor } from '../Scene/Types/Types';
 import type Camera from './Camera';
@@ -275,7 +275,7 @@ export interface LightInterface extends ComponentInterface {
 export type SceneObjectComponent = AnimationPlayer | TransformProps | ParticleSystemProps | LightProps | CubeProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
-  enabled: PSBoolean;
+  enabled: AuthoredProperty<boolean>;
   translate: PSVec3Type;
   rotate: PSVec3Type;
   scale: PSVec3Type;
@@ -283,8 +283,6 @@ export interface TransformPropsInterface extends PropsBaseInterface {
   applyModifications(descriptor: TransformPropsDescriptor, override: boolean): void;
 
   toDescriptor(overridesOnly?: boolean): TransformPropsDescriptor | undefined;
-
-  handleChange(): void
 }
 
 export type GameObject = {

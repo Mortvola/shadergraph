@@ -3,7 +3,9 @@ import { RenderAlignment, RenderMode, ShapeType, SpaceType } from '../ParticleSy
 import PropertyBase from './PropertyBase';
 import { vec3n, type Vec3n } from 'wgpu-matrix';
 
-export class Property<T, D = T> extends PropertyBase {
+// The scene owns synchronization and persistence for explicitly edited fields.
+// Keep the value observable for the Inspector without installing an autosave reaction.
+export class AuthoredProperty<T, D = T> extends PropertyBase {
   @observable protected accessor value: T;
 
   private inherited?: { value: T };
@@ -13,10 +15,6 @@ export class Property<T, D = T> extends PropertyBase {
     if (!override) this.inherited = undefined;
     this.value = value;
     this.override = override;
-  }
-
-  set(value?: T, override = false) {
-    if (value !== undefined) runInAction(() => this.assign(value, override));
   }
 
   // A parent changed underneath a local value. Keep the fallback current
@@ -45,35 +43,44 @@ export class Property<T, D = T> extends PropertyBase {
   }
 
   replace(value: T, override = false) {
-    this.disableReaction();
-    try {
-      runInAction(() => this.assign(value, override));
-    } finally {
-      this.enableReaction();
-    }
+    runInAction(() => this.assign(value, override));
   }
 
   get(): T {
     return this.value;
   }
 
-  constructor(
-    value: T | undefined,
-    defaultValue: T,
-    onChange?: () => void,
-  ) {
-    super()
-
-    this.value = value ?? defaultValue
-
-    this.onChange = onChange
-    this.reactOnChange(() => ({ value: this.value, override: this.override }))
+  constructor(value: T | undefined, defaultValue: T) {
+    super();
+    this.value = value ?? defaultValue;
   }
 
   toDescriptor(overridesOnly: boolean): D | undefined {
     // Only output the descriptor if this a base property or if this is an override
     if (!overridesOnly || this.override) {
       return toJS(this.value) as unknown as D
+    }
+  }
+}
+
+// Legacy fields can receive a callback after construction (e.g. particle modules).
+export class Property<T, D = T> extends AuthoredProperty<T, D> {
+  constructor(value: T | undefined, defaultValue: T, onChange?: () => void) {
+    super(value, defaultValue);
+    this.onChange = onChange;
+    this.reactOnChange(() => ({ value: this.value, override: this.override }));
+  }
+
+  set(value?: T, override = false) {
+    if (value !== undefined) runInAction(() => this.assign(value, override));
+  }
+
+  replace(value: T, override = false) {
+    this.disableReaction();
+    try {
+      super.replace(value, override);
+    } finally {
+      this.enableReaction();
     }
   }
 }
@@ -165,15 +172,7 @@ export class PSMeshItem extends Property<number | undefined, number | undefined>
   }
 }
 
-export class PSVec3Type extends Property<Vec3n, Vec3n> {
-  constructor(
-    value?: Vec3n,
-    defaultValue = vec3n.create(),
-    onChange?: () => void,
-  ) {
-    super(value, defaultValue, onChange)
-  }
-
+export class PSVec3Type extends AuthoredProperty<Vec3n> {
   toDescriptor(overridesOnly: boolean): Vec3n | undefined {
     // Only output the descriptor if this a base property or if this is an override
     if (!overridesOnly || this.override) {

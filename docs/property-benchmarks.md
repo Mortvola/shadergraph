@@ -434,3 +434,26 @@ npm run check:animation -- --baseline tests/performance/milestone-10/animation.j
 ```
 
 The harness compares runtime access to direct field reads even with a custom reference. Preserve that rule and the original default reports. If the environment changes, capture the control revision again on the new machine in separate files. For the longer [8.0 comparison](#milestone-87-integration-verification), repeat shader timing with identical eight-sample batches on both revisions. The measurements above cover the runtime workloads. [Authoring reaction counts and save routing](property-cleanup.md) are measured separately.
+
+## Milestone 10.1 — Transform persistence cleanup
+
+On December 16, 2026 the [Transform change](property-system.md#milestone-101--transform-persistence-cleanup) reduced MobX reaction registrations per default Transform from four to zero. The three browser suites ran separately on the [10.0 environment](#milestone-100--cleanup-baseline) with three launches each. The captured reports passed all 18 original regression checks using the existing comparator. Outputs matched both references. The table compares the saved 10.0 reports with the first 10.1 run.
+
+| Measurement | 10.0 | 10.1 |
+| --- | ---: | ---: |
+| Nested prefab creation, median / p95 ms | 24.2 / 29.7 | 17.4 / 23.9 |
+| Nested prefab creation, allocated KiB per step | 25,301.2 | 19,621.2 |
+| Nested prefab creation, retained MiB | 13.67 | 11.06 |
+| Static scene, retained MiB | 24.74 | 18.60 |
+| Dense tracks, retained MiB | 16.99 | 13.91 |
+| Dense tracks, median / p95 ms | 0.8 / 1.1 | 0.8 / 1.2 |
+| Transform script writes, median / p95 ms | 3.3 / 3.6 | 3.4 / 3.6 |
+
+The additional 10.0 comparison flagged allocation estimates in two animation workloads. The shader parameter check exceeded its limit in both runs and on an unchanged checkout of `2ff51a6`. Partial channels exceeded the limit only in the repeat. All other 10.0 checks passed. Values below are sampled bytes per step.
+
+| Workload | 10.0 limit | 10.1 first run | Unchanged control | 10.1 repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Shader parameters | 27,864.4 | 30,325.2 | 27,868 | 27,869 |
+| Partial channels | 35,865.97 | 23,773.2 | 27,942.4 | 38,542.2 |
+
+For diagnosis, I repeated the animation harness on both revisions with the sampling interval reduced from 16,384 to 512 bytes. Each revision used three browser launches and the same 20 allocation steps per workload. Shader parameters measured 25,485 bytes per step on the control and 23,807.6 on 10.1. Partial channels measured 31,043.8 and 29,392.6 respectively. All five workloads passed the paired comparison at this interval. The finer samples did not reproduce an allocation increase. Keep the standard sampling settings, limits and recorded misses for the final verification.

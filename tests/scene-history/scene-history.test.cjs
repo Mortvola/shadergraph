@@ -1428,12 +1428,16 @@ test('zero scale survives construction and rebuild and transform writes leave th
   assert.deepEqual([...transform.scale.get()], [1, 1, 1]);
   object.updateComponent('Transform', descriptor, false, true);
   assert.deepEqual([...transform.toDescriptor(false).scale], descriptor.scale);
-  const writes = [];
-  object.node = { sceneId: 2, transformChanged() {}, scene: {
-    root: { sceneId: 1 }, saveOverride: (_, key, value) => writes.push([key, value]),
-  } };
-  transform.scale.set([0, 3, 0], true);
-  assert.deepEqual(JSON.parse(JSON.stringify(writes)), [['Transform', { scale: [0, 3, 0] }]]);
+  const scene = new PropertyScene(1);
+  const node = new SceneNode.default(1, 2, object, scene);
+  scene.root = node;
+  node.transformRuntime.setPosition(7, 8, 9);
+  object.updateComponent('Transform', { scale: [0, 3, 0] }, true);
+  assert.deepEqual([...node.renderNode.scale], [0, 3, 0]);
+  assert.deepEqual([...node.renderNode.translate], [7, 8, 9], 'Scale sync must preserve live position');
+  assert.deepEqual(JSON.parse(JSON.stringify(transform.toDescriptor(true))), { scale: [0, 3, 0] });
+  assert.equal(object.name.get(), 'Scaled');
+  assert.equal(object.name.override, false);
 });
 
 // Exercise the Inspector callbacks with real scene objects and no browser or WebGPU context.
@@ -1635,7 +1639,9 @@ test('live writes bypass authoring reactions, component snapshots and scene save
   };
   const name = registrations([]);
   for (const type of ['Transform', 'Light', 'Cube', 'AnimationPlayer', 'ParticleSystem']) {
-    t.diagnostic(type + ' default construction reaction registrations: ' + (registrations([type]) - name));
+    const count = registrations([type]) - name;
+    if (type === 'Transform') assert.equal(count, 0);
+    t.diagnostic(type + ' default construction reaction registrations: ' + count);
   }
 
   const object = make(['Transform', 'ParticleSystem']);
@@ -1667,6 +1673,16 @@ test('live writes bypass authoring reactions, component snapshots and scene save
   for (const method of [snapshots, transforms, saves, resolve]) assert.equal(method.mock.callCount(), 0, method.name);
   assert.equal(particles.emissions.rate.get(), 2);
   assert.deepEqual([...transform.translate.get()], [0, 0, 0]);
+
+  // Replacing observable authoring data must not recreate autosave reactions.
+  object.updateComponent('Transform', { enabled: false, translate: [1, 2, 3], rotate: [0, 1, 0], scale: [0, 2, 3] }, false);
+  assert.equal(node.renderNode.enabled, false);
+  assert.deepEqual([...node.renderNode.translate], [1, 2, 3]);
+  assert.deepEqual([...node.renderNode.angles], [0, 1, 0]);
+  assert.deepEqual([...node.renderNode.scale], [0, 2, 3]);
+  assert.equal(reactions.mock.callCount(), before);
+  assert.equal(transforms.mock.callCount(), 0);
+  assert.equal(saves.mock.callCount(), 0);
 
   // A silent authored change must still synchronize the emitter. This
   // measures the snapshot cost targeted by 10.2 without requiring it.
@@ -1752,19 +1768,26 @@ for (const inherited of [false, true]) {
       assert.deepEqual(await saved(), rotated);
       assert.equal(whole.mock.callCount(), 0, 'Inspector and viewport edits must bypass component saves');
 
-      // Characterize the outgoing direct setter separately from supported editing.
-      // A full scale snapshot must not resurrect an earlier rejected position.
+      // Commit an Inspector axis while an older viewport position save is in flight.
+      // The scale edit must survive rollback without resurrecting the position.
       const rejected = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistTransform');
       scene.setTransformPosition(node, [8, 9, 10]);
       scene.finishTransformPosition(node);
       await rejected.ready;
-      node.sceneObject.components.Transform.scale.set([0, 2, 3], inherited);
-      assert.equal(whole.mock.callCount(), 1);
+      scene.setTransformAxis(node, 'scale', 0, 0);
+      scene.finishTransformAxis(node, 'scale', 0);
+      assert.equal(node.renderNode.scale[0], 0);
       rejected.reject();
       await scene.pendingSaves;
-      const scaled = [[1, 2, 3], false, angles, inherited, [0, 2, 3], inherited];
+      const scaled = [[1, 2, 3], false, angles, inherited, [0, 1, 1], inherited];
       assert.deepEqual(state(node), scaled);
       assert.deepEqual(await saved(), scaled);
+      assert.equal(scene.sceneUndo.length, history + 2);
+      await scene.stepSceneHistory('undo');
+      assert.deepEqual(await saved(), rotated);
+      await scene.stepSceneHistory('redo');
+      assert.deepEqual(await saved(), scaled);
+      assert.equal(whole.mock.callCount(), 0);
     });
 
   test(`mixed particle saves isolate previews and rejected edits on ${inherited ? 'instances' : 'definitions'}`, async () => {

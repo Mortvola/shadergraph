@@ -79,18 +79,8 @@ class SceneObject implements SceneObjectInterface {
   private createComponent(componentType: ComponentType, descriptor: ComponentPropsDescriptor) {
     switch (componentType) {
       case ComponentType.Transform: {
-        const props = new TransformProps(
-          descriptor as TransformPropsDescriptor,
-        );
-
-        props.onChange = channel => {
-          this.node?.transformChanged(channel && { [channel]: props[channel].get() })
-          this.saveComponent(componentType, props)
-        }
-
-        this.components[componentType] = props
-
-        break
+        this.components[componentType] = new TransformProps(descriptor as TransformPropsDescriptor);
+        break;
       }
 
       case ComponentType.ParticleSystem: {

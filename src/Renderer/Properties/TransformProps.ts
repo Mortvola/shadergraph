@@ -3,34 +3,23 @@ import type { TransformPropsInterface } from '../Types';
 import type { TransformChannel, TransformPropsDescriptor } from '../../Scene/Types/Types';
 import { removeUndefinedKeys } from './Types';
 import PropsBase from './PropsBase';
-import { PSBoolean, PSVec3Type } from './Property';
+import { AuthoredProperty, PSVec3Type } from './Property';
 
 const fields = transformProperties.fields;
 
 class TransformProps extends PropsBase implements TransformPropsInterface {
-  enabled: PSBoolean;
+  readonly enabled: AuthoredProperty<boolean>;
+  readonly translate: PSVec3Type;
+  readonly rotate: PSVec3Type;
+  readonly scale: PSVec3Type;
 
-  translate: PSVec3Type
-
-  rotate: PSVec3Type;
-
-  scale: PSVec3Type;
-
-  onChange?: (channel?: TransformChannel) => void;
-
-  constructor(
-    descriptor?: Partial<TransformPropsDescriptor>,
-    onChange?: () => void,
-  ) {
-    super()
-
-    this.onChange = onChange
-
-    this.enabled = new PSBoolean(descriptor?.enabled, fields.enabled.defaultValue);
+  constructor(descriptor?: Partial<TransformPropsDescriptor>) {
+    super();
+    this.enabled = new AuthoredProperty(descriptor?.enabled, fields.enabled.defaultValue);
     const channel = (name: TransformChannel) => {
       const field = fields[name];
       const value = descriptor?.[name];
-      return new PSVec3Type(value && field.codec.decode(value), field.defaultValue, () => this.handleChange(name));
+      return new PSVec3Type(value && field.codec.decode(value), field.defaultValue);
     };
     this.translate = channel('translate');
     this.rotate = channel('rotate');
@@ -66,12 +55,6 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
     }
 
     return removeUndefinedKeys(descriptor)
-  }
-
-  handleChange(channel?: TransformChannel) {
-    if (this.onChange) {
-      this.onChange(channel)
-    }
   }
 }
 

@@ -2,6 +2,8 @@
 
 Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, renderer, database formats and performance limits unchanged. See the [migration plan](property-system.md#migration-milestones) and [runtime measurements](property-benchmarks.md#milestone-100--cleanup-baseline).
 
+**10.1 update.** [Transform cleanup](property-system.md#milestone-101--transform-persistence-cleanup) removed the direct vector setters and the Transform save callback. The tables below describe the original 10.0 baseline. Transform now registers zero reactions. The particle and Animation Player paths remain active.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.
@@ -51,7 +53,7 @@ One silent rate replacement produced **one full particle snapshot and one reacti
 Run `npm run test:scene-history` with the [temporary server](scene-history-testing.md). The diagnostic counts are observations so cleanup can reduce them. The isolation and persistence assertions remain mandatory.
 
 1. Reject an axis write with a newer rotation drag still open. Confirm the viewport retains the drag, reload sees the old values, and finishing creates one undoable edit. Repeat on definitions and placements. Reading `pendingSaves` flushes drafts, so the test captures the older promise before starting the drag.
-2. Reject a position write while a direct scale setter queues a snapshot. Check that zero scale survives reload without resurrecting the rejected position. This portion explicitly exercises the outgoing callback. In 10.1 move it to the replacement writer or retire the callback-specific assertion once that route disappears. Keep the independent viewport checks.
+2. Reject a position write while an Inspector edit sets Scale X to zero. Verify that the scale persists through Undo, Redo and reload without resurrecting the rejected position. This replaced the legacy direct setter case in 10.1.
 3. Preserve the mixed particle cases for rate, enablement, bursts and newer previews while both routes exist. In 10.2 rerun the failure sequences with field edits before removing the legacy fixtures.
 4. Run `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering` for mounted controls, real prefab and clip storage, pixels, materials and GPU uploads. Verify [performance](property-benchmarks.md#milestone-100--cleanup-baseline) separately.
 
