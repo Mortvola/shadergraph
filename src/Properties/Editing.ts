@@ -49,6 +49,26 @@ export function patchProperty(
   return { ...source, [key]: patchProperty((child ?? {}) as Record<string, unknown>, rest, value) };
 }
 
+// Remove a leaf from confirmed placement data and prune only its empty ancestors.
+export function removeProperty(source: Record<string, unknown>, path: readonly string[]): Record<string, unknown> {
+  const [key, ...rest] = path;
+  if (!Object.hasOwn(source, key)) return source;
+  const result = { ...source };
+  if (rest.length) {
+    const child = source[key];
+    if (!child || typeof child !== 'object' || Array.isArray(child)) {
+      throw new Error('The saved property path is no longer a group.');
+    }
+    const remaining = removeProperty(child as Record<string, unknown>, rest);
+    if (Object.keys(remaining).length) {
+      result[key] = remaining;
+      return result;
+    }
+  }
+  delete result[key];
+  return result;
+}
+
 export function cubeTarget<K extends keyof typeof cubeProperties.fields>(
   props: CubeProps, key: K,
 ): ComponentPropertyTarget<ReturnType<CubeProps[K]['get']>> {

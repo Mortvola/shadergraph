@@ -1,6 +1,8 @@
 import { comparer, observable, runInAction } from 'mobx';
 import { transformProperties } from '../../Properties/Components';
-import { patchProperty, propertyDefinition, propertyValue, rebaseDescriptor, snapshot } from '../../Properties/Editing';
+import {
+  patchProperty, propertyDefinition, propertyValue, rebaseDescriptor, removeProperty, snapshot,
+} from '../../Properties/Editing';
 import { store } from '../../State/store';
 import Http from '../../Http/src';
 import SaveQueue from '../../State/SaveQueue';
@@ -299,10 +301,11 @@ class Scene implements SceneInterface {
   private readonly savingOverrides = observable.map<object, ComponentPropertyDraft>(undefined, { deep: false });
 
   hasPendingOverride(field: object) {
-    return this.changedPreview?.field === field || this.savingOverrides.has(field);
+    return this.changedPreview?.field === field || this.savingOverrides.get(field)?.next.override === true;
   }
 
   private activePropertyEdit?: {
+    readonly before: FieldState;
     key: string;
     scope: string;
     path: readonly string[];
@@ -662,16 +665,19 @@ class Scene implements SceneInterface {
       ? Scene.overrideSaveKey(placement.address, componentType)
       : `base:${objectId}:${componentType}`;
     const read = () => ({ value: snapshot(field.get()), override: field.override ?? false });
-    const before = read();
+    // A batch must validate before it cancels the current preview. Use the
+    // pre-gesture value when the batch also targets that field.
+    const before = this.activePropertyEdit?.key === key ? this.activePropertyEdit.before : read();
     // Concurrent writes to this exact placement and path share a rollback point.
     // Only successful writes advance it, even if a newer draft is already visible.
-    const confirmed = this.latestPropertyDrafts.get(key)?.confirmed ?? { state: before };
+    const pending = this.latestPropertyDrafts.get(key);
+    const confirmed = pending?.confirmed ?? { state: before };
     const write = (state: FieldState) => field.replace(snapshot(state.value) as T, state.override);
     const defaultValue = snapshot(target.defaultValue);
 
     function prepare(value: T): ComponentPropertyDraft | undefined {
       if (target.validate && !target.validate(value)) return;
-      if (placement && value === undefined) return; // Removal uses the explicit revert command.
+      if (placement && value === undefined) return;
       let converted;
       try {
         converted = propertyValue(definition, value);
@@ -685,7 +691,30 @@ class Scene implements SceneInterface {
         value: converted.stored === undefined ? null : { value: converted.stored },
       };
     }
-    return { key, scope, path, before, confirmed, prepare, read, write };
+
+    // Invalid removals reject the batch. An already inherited field is a no-op.
+    function prepareRemoval(fields: ReturnType<typeof resolveFields>): ComponentPropertyDraft | null | undefined {
+      if (!placement || !definition?.overridable) return;
+      const resolved = fields.get(path.join('.'));
+      // Light adapters store membership on the placement. A pending edit on
+      // this path takes precedence over the last confirmed placement data.
+      const local = pending?.next.override ?? field.override ?? resolved?.local;
+      if (!local) return null;
+      const inherited = resolved?.local ? resolved.inherited : resolved?.value;
+      let value: ComponentPropertyValue;
+      try {
+        const decoded = inherited === undefined ? definition.defaultValue : definition.codec.decode(inherited);
+        value = decoded as ComponentPropertyValue;
+      } catch (error) {
+        if (error instanceof TypeError || error instanceof RangeError) return;
+        throw error;
+      }
+      return {
+        field, key, scope, objectId, componentType, path, defaultValue, placement, confirmed, read, write,
+        next: { value, override: false }, value: null,
+      };
+    }
+    return { key, scope, path, definition, before, confirmed, prepare, prepareRemoval, read, write };
   }
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
@@ -719,6 +748,7 @@ class Scene implements SceneInterface {
       runInAction(() => { this.changedPreview = changed ? preview : undefined; });
     };
     const active = {
+      get before() { return before; },
       key: binding.key, scope: binding.scope, path: binding.path,
       restore: () => {
         before = binding.read();
@@ -803,16 +833,35 @@ class Scene implements SceneInterface {
     grouping: ComponentPropertyOptions<T>['grouping'], previewApplied = false,
   ) {
     if (!edits.length) return;
-    this.activePropertyEdit?.cancel();
     const drafts: ComponentPropertyDraft[] = [];
+    const paths = edits.length > 1 ? new Set<string>() : undefined;
+    const removing = edits.some(edit => edit.removeOverride);
     let changed = previewApplied;
+    let fields: ReturnType<typeof resolveFields> | undefined;
     for (const edit of edits) {
+      if ('componentType' in edit && edit.componentType !== componentType) return;
       const binding = this.bindProperty(node, { ...edit, componentType });
-      const draft = binding?.prepare(edit.value);
-      if (!binding || !draft) return;
-      changed ||= !comparer.structural(binding.before.value, draft.next.value);
-      drafts.push(draft);
+      if (!binding || paths?.has(binding.key) || (removing && !binding.definition)) return;
+      paths?.add(binding.key);
+      if (edit.removeOverride) {
+        if ('value' in edit) return;
+        fields ??= resolveFields(componentType, this.objects.get(node.sceneObject.id)?.components.get(componentType),
+          placementLayers(node));
+        const removal = binding.prepareRemoval(fields);
+        if (removal === undefined) return;
+        if (removal === null) continue;
+        // Removing membership is an edit even if the effective value is unchanged.
+        changed = true;
+        drafts.push(removal);
+      } else {
+        const draft = binding.prepare(edit.value);
+        if (!draft) return;
+        changed ||= !comparer.structural(binding.before.value, draft.next.value);
+        drafts.push(draft);
+      }
     }
+    if (!drafts.length) return;
+    this.activePropertyEdit?.cancel();
     if (changed) this.stageProperties(drafts, grouping, previewApplied);
   }
 
@@ -907,8 +956,13 @@ class Scene implements SceneInterface {
       }
       const before = this.savedOverride(modifier, address.pathId, componentType);
       if (typeof before === 'string') throw new Error('Expected component overrides.');
-      let after = before ?? {};
-      for (const draft of drafts) after = patchProperty(after, draft.path, draft.value?.value);
+      let overrides = before ?? {};
+      for (const draft of drafts) {
+        overrides = draft.value === null
+          ? removeProperty(overrides, draft.path)
+          : patchProperty(overrides, draft.path, draft.value.value);
+      }
+      const after = Object.keys(overrides).length ? overrides : null;
       if (comparer.structural(before, after)) return;
       const edit: OverrideEdit = { kind: 'override', address, target, objectId, componentType, before, after };
       const saved = await this.persistOverrideEdit(edit, modifier, false);

@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.3.0 complete. Milestone 10.3.1 (atomic override removal) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.3.1 complete. Milestone 10.3.2 (Animation Player assignment migration) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -779,6 +779,16 @@ On a placement, removing a clip that invalidates a local autoplay alias removes 
 
 Definition renames trim input and wait for confirmation. Placement renames update the label immediately. A rejected placement rename leaves an unsaved draft until a successful edit. These are observed behaviors for review in 10.3.3. See the [queue audit](property-cleanup.md#failure-ordering) before removing shared recovery logic.
 
+## Milestone 10.3.1 — Atomic field override removal
+
+[Scene.setComponentProperties](../src/Scene/Types/Scene.ts) accepts assignments and explicit removals for one component on one placement. Use [batchChange](../src/Inspector/Fields/Metadata.ts) to assign a value, including an explicit null for Autoplay Off. Use `batchRemoveOverride(target)` to restore inheritance. At the scene API the removal input carries `removeOverride: true` and no value. Assigning undefined on a placement remains invalid.
+
+The scene validates the batch before cancelling a preview or staging writes. Removal requires a registered, overridable placement field. Duplicate paths and definition removals reject the batch. Removing an already inherited field does nothing. A local value equal to its parent still has membership to remove. Inheritance resolution uses the definition, intermediate prefab layers and schema defaults. The parent value is decoded independently of the Inspector's assignment validator because other fields in the batch can change the available choices.
+
+The save queue applies the batch to the last confirmed local descriptor and prunes empty groups. Removing the final field clears the component override. The existing placement endpoint receives one change with the expected previous value. One Undo restores the batch, including override membership. A failed save rebases newer previews and retains newer queued edits. No extra work runs during playback or rendering.
+
+[Regression coverage](scene-history-testing.md#atomic-field-override-removal) exercises this API directly. The Animation Dock continues to use its existing assignment path until 10.3.2.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -878,7 +888,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.2.3. Remove redundant reactions | [Retain one component reaction](#milestone-1023--particle-reaction-cleanup) and observe shared fields only while a callback is attached. |
 | [x] | 10.2.4. Verify particle integration | [Verify persistence, preview, replay and reset](#milestone-1024--particle-integration-verification) and compare editing and simulation against their baselines. |
 | [x] | 10.3.0. Establish persistence coverage | [Verify clip assignment, dependent overrides, renames and rejected saves](#milestone-1030--persistence-regression-baseline). |
-| [ ] | 10.3.1. Support atomic override removal | Allow a field batch to remove a local value and restore inheritance. Preserve explicit null and single-step history. |
+| [x] | 10.3.1. Support atomic override removal | [Restore inheritance in a field batch](#milestone-1031--atomic-field-override-removal) while preserving explicit null and single-step history. |
 | [ ] | 10.3.2. Migrate Animation Player assignments | Save clips and dependent autoplay changes through field transactions. Preserve preview invalidation and failure recovery. |
 | [ ] | 10.3.3. Consolidate renames | Make name edits explicit. Verify definition and placement history, conflict checks and retry behavior. |
 | [ ] | 10.3.4. Retire obsolete descriptor paths | Migrate remaining test callers. Remove unused queue branches and keep recovery needed by field and transform edits. |

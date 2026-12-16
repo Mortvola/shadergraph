@@ -100,6 +100,17 @@ Run `npm run test:scene-history` for the PostgreSQL cases. Two Rig placements sh
 - Hold and reject a clip assignment while a speed edit queues, then reverse the order in a fresh scene. Only the successful edit should survive in the live player, storage and history. The sibling must retain its inherited settings.
 - Reject a definition rename and a nested placement rename. Check the visible label, unsaved state and reopened name separately. A successful follow-up clears the error and creates one rename step from the confirmed name. Repeating the same name adds no step. Exercise Undo and Redo, then verify that stale Undo leaves the stack intact. The definition check changes the open label. The placement check writes through a second open scene.
 
+## Atomic field override removal
+
+Run `npm run test:scene-history` for the PostgreSQL checks. The [field batch tests](../tests/scene-history/scene-history.test.cjs) call the scene API directly so they can run alongside the existing Animation Dock tests.
+
+- Replace a placement's Run clip with Walk and remove local Autoplay in the same batch. Inherited Walk should become effective immediately. Check one override request, one undo step, reload, Undo and Redo. Keep the speed override and sibling intact.
+- Assign Off and remove the clip list override. Check that the stored alias is explicitly null. Then assign the inherited alias locally and remove its override without changing the displayed value. Repeat the membership check on a Light field whose override is tracked through placement storage.
+- Give an emitter a source rate of 12, a Rig override of 20 and a placement rate of 30. Remove the placement rate while disabling emissions. Check the inherited rate of 20 and the sparse local enabled flag. Removing the flag should clear the empty group and component override.
+- Reject the mixed emitter batch alone, during a newer preview and with a later committed rate. Verify rollback, cancellation and persisted history. An invalid batch must leave the active preview untouched.
+
+The type checks in `npm run test:inspector` cover mixed value types and reject a removal that also includes an assignment.
+
 ## Mixed property saves
 
 The PostgreSQL suite holds a save in progress, queues another edit, then rejects the first save. It runs the same cases on a particle definition and a prefab placement. It checks the live emitter, local override flags, sibling placement, undo and redo, and data reopened from storage. The transform case rejects a translation while a newer Enabled change is queued.

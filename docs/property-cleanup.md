@@ -14,6 +14,8 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.3.0 update.** The [persistence baseline](scene-history-testing.md#animation-player-assignments-and-renames) covers assignment and rename failures before caller migration. The historical paths below describe 10.0.
 
+**10.3.1 update.** [Atomic field override removal](property-system.md#milestone-1031--atomic-field-override-removal) uses the existing field queue and placement endpoint. In 10.3.2 use this operation to drop an invalid local autoplay alias when assigning clips. Preserve explicit Off, valid aliases, the preview choice on no-op assignment and unrelated fields. Keep the descriptor path until its remaining callers migrate.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.

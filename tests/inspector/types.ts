@@ -1,10 +1,10 @@
-import { particleFields } from '../../src/Inspector/Fields/ParticleFields';
+import { particleFields, particleModules } from '../../src/Inspector/Fields/ParticleFields';
 import type ParticleSystemProps from '../../src/Renderer/ParticleSystem/ParticleSystemProps';
 import { ComponentType } from '../../src/Renderer/Types';
 import type SceneNode from '../../src/Scene/Types/SceneNode';
 import type LightProps from '../../src/Renderer/Properties/LightProps';
 import { lightTarget } from '../../src/Properties/Editing';
-import { inspectorField } from '../../src/Inspector/Fields/Metadata';
+import { batchChange, batchRemoveOverride, inspectorField } from '../../src/Inspector/Fields/Metadata';
 import { lightFields } from '../../src/Inspector/Fields/LightFields';
 import { bindInspectorField } from '../../src/Inspector/Fields/Binding';
 
@@ -35,6 +35,15 @@ inspectorField(ComponentType.ParticleSystem, 'emissions.rate', { label: 'Rate' }
 inspectorField(ComponentType.ParticleSystem, 'emissions', { label: 'Emissions' }, () => { throw new Error(); });
 
 declare const particles: ParticleSystemProps;
+const rate = particleFields.rate.target(particles, node);
+const enabled = particleModules.emissions.target(particles, node);
+node.scene.setComponentProperties<number | boolean>(node, ComponentType.ParticleSystem, [
+  batchChange(rate, 0), batchRemoveOverride(enabled),
+]);
+node.scene.setComponentProperties(node, ComponentType.ParticleSystem, [
+  // @ts-expect-error Removal cannot supply an assignment value
+  { ...batchRemoveOverride(rate), value: 2 },
+]);
 const lifetime = bindInspectorField(node, particleFields.lifetime, particles);
 const size = bindInspectorField(node, particleFields.size, particles);
 const color = bindInspectorField(node, particleFields.startColor, particles);

@@ -2268,6 +2268,15 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     await reopened.pendingSaves;
     assert.equal((await read()).Light.linear, original.linear);
     assert.equal(lightControls(instance)('property-label').find(p => p.propertyPath === 'linear').property.override, true);
+    // Light membership lives in the placement data, even for equal values.
+    reopened.setComponentProperties(instance, 'Light', [
+      { ...editing.lightTarget(light, 'linear'), removeOverride: true },
+    ]);
+    await reopened.pendingSaves;
+    assert.equal(Object.hasOwn((await read()).Light, 'linear'), false);
+    assert.equal(light.linear, original.linear);
+    await reopened.stepSceneHistory('undo');
+    assert.equal((await read()).Light.linear, original.linear);
     await db.query("update components set props = $1 where scene_object_id = $2 and type = 'Light'",
       [JSON.stringify({ ...original, linear: 0.7 }), prefab.objectId]);
     const changedParent = await PropertyScene.fromDescriptor(main);
@@ -6574,6 +6583,184 @@ async function nestedPersistenceScene(t, player = false) {
   }
   return { scene, local, sibling, reopened, load };
 }
+
+test('field batches remove autoplay atomically while preserving explicit Off and equal overrides', async t => {
+  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
+  const player = local.sceneObject.components.AnimationPlayer;
+  const { playerFields } = inspectorModules()['./Fields/ComponentFields'];
+  const { batchChange, batchRemoveOverride } = load('src/Inspector/Fields/Metadata.ts', {
+    '../../Properties/Editing': editing,
+  });
+  const target = key => playerFields[key].target(player, local);
+  const batch = (...edits) => scene.setComponentProperties(local, 'AnimationPlayer', edits);
+  const change = (key, value) => batchChange(target(key), value);
+  const remove = key => batchRemoveOverride(target(key));
+  const [walk, run] = structuredClone(player.clips.toDescriptor(false));
+  const verify = async (expected, alias) => {
+    await scene.pendingSaves;
+    const [saved, other] = await reopened();
+    for (const node of [local, saved]) {
+      const current = node.sceneObject.components.AnimationPlayer;
+      assert.deepEqual(structuredClone(current.toDescriptor(true)), expected);
+      assert.equal(current.effectiveAutoplay, alias);
+      assert.equal(node.animationPlayerRuntime.autoplay, alias);
+    }
+    for (const node of [sibling, other]) assert.equal(node.sceneObject.components.AnimationPlayer.hasOverrides, false);
+  };
+  batch(change('clips', [run]), change('autoplay', 'Run'), change('speed', 2));
+  const original = { clips: [run], autoplay: 'Run', speed: 2 };
+  await verify(original, 'Run');
+  const before = scene.sceneUndo.length;
+  const writes = t.mock.method(Http.default, 'put');
+  // Walk is inherited and only valid in the replacement list.
+  const removal = remove('autoplay');
+  batch(change('clips', [walk]), removal);
+  assert.equal(player.autoplay.override, false);
+  assert.equal(scene.hasPendingOverride(removal.field), false);
+  assert.equal(player.effectiveAutoplay, 'Walk');
+  await verify({ clips: [walk], speed: 2 }, 'Walk');
+  assert.equal(writes.mock.callCount(), 1);
+  assert.equal(scene.sceneUndo.length, before + 1);
+  await scene.stepSceneHistory('undo');
+  await verify(original, 'Run');
+  await scene.stepSceneHistory('redo');
+  await verify({ clips: [walk], speed: 2 }, 'Walk');
+
+  batch(change('autoplay', null), remove('clips'));
+  await verify({ autoplay: null, speed: 2 }, null);
+  batch(change('autoplay', 'Walk'));
+  await verify({ autoplay: 'Walk', speed: 2 }, 'Walk');
+  batch(remove('autoplay'));
+  await verify({ speed: 2 }, 'Walk');
+  await scene.stepSceneHistory('undo');
+  await verify({ autoplay: 'Walk', speed: 2 }, 'Walk');
+  await scene.stepSceneHistory('redo');
+  await verify({ speed: 2 }, 'Walk');
+  const count = writes.mock.callCount();
+  batch(remove('autoplay'));
+  batch(remove('autoplay'), change('autoplay', null));
+  batch(change('speed', 4), remove('machine'));
+  batch(remove('speed'), change('clips', [{ alias: '', clipId: walk.clipId }]));
+  batch(change('speed', 4), remove('speed'));
+  batch(remove('speed'), { ...change('speed', 4), path: ['unknown'] });
+  batch({ ...remove('speed'), value: 1 });
+  batch({ ...remove('speed'), componentType: 'Light' });
+  await verify({ speed: 2 }, 'Walk');
+  assert.equal(writes.mock.callCount(), count);
+  assert.equal(scene.saveErrors.size, 0);
+});
+
+test('particle batch removal restores intermediate values, prunes groups and rolls back rejected edits',
+  { timeout: 15000 }, async t => {
+    const db = new Client({
+      host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+      user: process.env.DB_USER, database: process.env.DB_DATABASE,
+    });
+    await db.connect();
+    t.after(() => db.end());
+    const base = await createScene(db, 'Emitter');
+    const group = await createScene(db, 'Rig');
+    const world = await createScene(db, 'Stage');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+      [base.objectId, JSON.stringify({ emissions: { rate: 12 } })]);
+    const target = (node, key) => ({
+      path: ['emissions', key], field: node.sceneObject.components.ParticleSystem.emissions[key],
+      defaultValue: key === 'rate' ? 2 : true,
+    });
+    const batch = (node, ...edits) => node.scene.setComponentProperties(node, 'ParticleSystem', edits);
+    const definition = await PropertyScene.fromDescriptor(base);
+    batch(definition.root, { ...target(definition.root, 'rate'), value: 42 },
+      { ...target(definition.root, 'enabled'), removeOverride: true });
+    await definition.pendingSaves;
+    assert.equal(definition.root.particleRuntime.emissionRate, 12);
+    assert.equal(definition.canUndoScene, false);
+
+    const rig = await PropertyScene.fromDescriptor(group);
+    await rig.instantiatePrefab(base.id, rig.root);
+    const inner = rig.root.children[0];
+    batch(inner, { ...target(inner, 'rate'), value: 20 });
+    await rig.pendingSaves;
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(group.id, scene.root);
+    await scene.instantiatePrefab(group.id, scene.root);
+    const [first, second] = scene.root.children;
+    const node = first.children[0];
+    const rate = target(node, 'rate');
+    const enabled = target(node, 'enabled');
+    const remove = { ...rate, removeOverride: true };
+    const disable = { ...enabled, value: false };
+    const saved = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id=$1 and node_id=$2',
+      [world.id, first.actualNodeId],
+    )).rows[0]?.scene_object?.ParticleSystem;
+    batch(node, { ...rate, value: 30 });
+    await scene.pendingSaves;
+    const before = scene.sceneUndo.length;
+    const preview = scene.beginPropertyEdit(node, { ...rate, componentType: 'ParticleSystem' });
+    preview.preview(99);
+    batch(node, remove, { ...enabled, value: 42 });
+    assert.equal(node.particleRuntime.emissionRate, 99, 'invalid batch must not cancel the preview');
+    const failed = delayFailure(scene, 'persistOverrideEdit');
+    batch(node, remove, disable);
+    await failed.ready;
+    assert.equal(node.particleRuntime.emissionRate, 20);
+    assert.equal(node.particleRuntime.emissionsEnabled, false);
+    assert.equal(rate.field.override, false);
+    failed.reject();
+    await scene.pendingSaves;
+    assert.equal(scene.sceneUndo.length, before);
+    assert.equal(rate.field.override, true);
+    assert.equal(enabled.field.override, false);
+    assert.equal(node.particleRuntime.emissionRate, 30);
+    assert.equal(node.particleRuntime.emissionsEnabled, true);
+    assert.deepEqual(await saved(), { emissions: { rate: 30 } });
+
+    const previewFailure = delayFailure(scene, 'persistOverrideEdit');
+    batch(node, remove, disable);
+    await previewFailure.ready;
+    const newer = scene.beginPropertyEdit(node, { ...rate, componentType: 'ParticleSystem' });
+    newer.preview(60);
+    previewFailure.reject();
+    await scene.pendingSaves;
+    assert.equal(node.particleRuntime.emissionRate, 60);
+    assert.equal(rate.field.override, true);
+    newer.cancel();
+    assert.equal(node.particleRuntime.emissionRate, 30);
+    assert.equal(rate.field.override, true);
+
+    const rejected = delayFailure(scene, 'persistOverrideEdit');
+    batch(node, remove, disable);
+    await rejected.ready;
+    batch(node, { ...rate, value: 45 });
+    rejected.reject();
+    await scene.pendingSaves;
+    assert.deepEqual(await saved(), { emissions: { rate: 45 } });
+    assert.equal(node.particleRuntime.emissionRate, 45);
+    assert.equal(node.particleRuntime.emissionsEnabled, true);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await saved(), { emissions: { rate: 30 } });
+
+    batch(node, remove, disable);
+    await scene.pendingSaves;
+    assert.deepEqual(await saved(), { emissions: { enabled: false } });
+    batch(node, { ...enabled, removeOverride: true });
+    await scene.pendingSaves;
+    assert.equal(await saved(), undefined);
+    assert.equal(node.particleRuntime.emissionsEnabled, true);
+    assert.equal(node.particleRuntime.emissionRate, 20);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(await saved(), { emissions: { enabled: false } });
+    await scene.stepSceneHistory('redo');
+    assert.equal(await saved(), undefined);
+    assert.equal(second.children[0].particleRuntime.emissionRate, 20);
+    assert.equal(scene.saveErrors.size, 0);
+    const loaded = await PropertyScene.fromDescriptor(world);
+    for (const placement of loaded.root.children) {
+      const emitter = placement.children[0];
+      assert.equal(emitter.particleRuntime.emissionRate, 20);
+      assert.equal(emitter.sceneObject.components.ParticleSystem.hasOverrides, false);
+    }
+  });
 
 test('clip assignments preserve valid and muted autoplay and remove invalid aliases in one edit', async t => {
   const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);

@@ -96,3 +96,9 @@ export function inspectorField<C extends keyof Components, P extends Paths<Compo
 export function batchChange<T extends ComponentPropertyValue>(target: ComponentPropertyTarget<T>, value: NoInfer<T>) {
   return { ...target, value, validate: () => target.validate?.(value) ?? true };
 }
+
+// The scene resolves the inherited value. A control's assignment validator
+// can depend on other fields being changed by the same batch.
+export function batchRemoveOverride<T extends ComponentPropertyValue>(target: ComponentPropertyTarget<T>) {
+  return { ...target, removeOverride: true as const, validate: undefined };
+}

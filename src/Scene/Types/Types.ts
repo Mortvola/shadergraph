@@ -257,7 +257,11 @@ export type ComponentPropertyOptions<T extends ComponentPropertyValue> = Compone
   previewApplied?: boolean;
 };
 
-export type ComponentPropertyInput<T extends ComponentPropertyValue> = ComponentPropertyField<T> & { value: T };
+// Removing placement membership is distinct from assigning a nullable value.
+export type ComponentPropertyInput<T extends ComponentPropertyValue> = ComponentPropertyField<T> & (
+  | { value: T; removeOverride?: never }
+  | { removeOverride: true; value?: never }
+);
 
 type ComponentPropertyField<T extends ComponentPropertyValue> = {
   owner?: object;
