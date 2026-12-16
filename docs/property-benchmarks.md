@@ -176,3 +176,7 @@ A three-launch `npm run check:particles` comparison passed all five workloads us
 | billboardDraw | 6.2 | 2.0 | 4.6 | 864.6 |
 
 The largest reduction was in lifetime motion, where the simulation now samples prepared distributions and reuses temporary storage. Burst setup took 8.0 ms against a 6.4 ms reference and an 8.96 ms limit. Watch setup cost as more emitter data moves into runtime state. Ground impact allocation increased slightly from 498.3 KiB to 514.2 KiB.
+
+### Milestone 7.3 emitter measurements
+
+All five particle workloads passed the unchanged 7.0 regression limits over three browser launches. The 512-particle Box burst measured 0.4 ms median, 1.3 ms p95, 7.1 ms setup and 621.7 KiB allocated. The 7.2 measurements were 0.5 ms median, 1.2 ms p95, 8.0 ms setup and 686.7 KiB allocated. The small timing differences are within the regression tolerances. This fixture exercises Box emission. The cone, sphere and hemisphere have separate seeded geometry tests.

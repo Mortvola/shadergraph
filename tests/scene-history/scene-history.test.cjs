@@ -68,6 +68,9 @@ const SceneGraph = load('src/Renderer/Drawables/SceneNodes/SceneGraph.ts', {
   './RenderNode': renderNodes, '../../Types': rendererTypes,
 }).default;
 const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
+const emitterModule = load('src/Renderer/ParticleSystem/Emitter.ts', {
+  './Types': particleTypes, 'wgpu-matrix': matrix, '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
+});
 const samplers = load('src/Renderer/ParticleSystem/Samplers.ts', { './Types': particleTypes });
 const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
   'wgpu-matrix': matrix,
@@ -159,7 +162,7 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
   './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts', {
-    '../../Properties/Particles': particleSchema, './Samplers': samplers,
+    '../../Properties/Particles': particleSchema, './Samplers': samplers, './Emitter': emitterModule,
   }),
   '../Properties/PSValue': psValue,
   '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
@@ -1123,6 +1126,15 @@ test('particle settings synchronize by field and detach nested live replacements
   assert.equal(live.settings.shape.cone.originRadius, 4);
   assert.equal(live.settings.shape.cone.angle, 0);
   assert.equal(props.toDescriptor(false).shape.cone.angle, 25);
+  const position = matrix.vec4.create();
+  const direction = matrix.vec4.create();
+  const sample = live.emitter.sampleShape;
+  sample(() => 0, position, direction);
+  assert.deepEqual([...position], [0, 0, 4, 1]);
+  assert.deepEqual([...direction], [0, 1, 0, 0]);
+  props.duration.replace(6, true);
+  assert.equal(live.emitter.durationMs, 6000);
+  assert.equal(live.emitter.sampleShape, sample);
   live.setMaterial(5);
   live.setMesh(9);
   assert.equal(live.settings.renderer.meshId, 9);
@@ -1131,6 +1143,8 @@ test('particle settings synchronize by field and detach nested live replacements
   assert.equal(live.settings.renderer.materialId, 5);
   props.resetRuntime();
   assert.equal(live.settings.shape.cone.angle, 25);
+  live.emitter.sampleShape(() => 0, position, direction);
+  assert.ok(Math.abs(direction[1] - Math.cos(25 * Math.PI / 180)) < 1e-6);
   assert.equal(live.settings.shape.cone.originRadius, 4);
   assert.equal(live.settings.renderer.materialId, undefined);
   const historical = [{ time: 0, count: { value: [1, 1] }, cycles: 2, interval: 0, probability: 1 }];
@@ -1138,6 +1152,7 @@ test('particle settings synchronize by field and detach nested live replacements
   assert.equal(live.settings.emissions.bursts[0].interval, 0);
   assert.throws(() => live.replaceBursts(historical));
   assert.equal(live.settings.duration, 5);
+  assert.equal(live.emitter.durationMs, 5000);
 });
 
 test('emissions schema uses live field paths and preserves sparse descriptors', () => {
@@ -4417,21 +4432,21 @@ test('emission tracks mask live writes until release', () => {
 
 test('live emission writes and sampled tracks drive simulation without reading the authored wrapper', async () => {
   const emissions = new Emissions({ rate: 2 });
-  const system = new ParticleSystem({ emissions, loop: { get: () => true }, maxPoints: { get: () => 100 } });
+  const system = new ParticleSystem({ emissions });
   const runtime = system.runtime;
   const births = [];
   system.emitOne = async time => births.push(time);
   emissions.rate.get = () => { throw new Error('Read authored rate during simulation'); };
-  await system.emit(500, 1000, {});
+  await system.emit(500, system.runtime.emitter, {});
   assert.deepEqual(births, [500]);
   system.lastTime = 500;
   runtime.emissionRate = 4;
-  await system.emit(750, 1000, {});
+  await system.emit(750, system.runtime.emitter, {});
   assert.deepEqual(births, [500, 750]);
   system.lastTime = 750;
   system.preview = { emissionRate: [8] };
   assert.equal(runtime.emissionRate, 4);
-  await system.emit(1000, 1000, {});
+  await system.emit(1000, system.runtime.emitter, {});
   assert.deepEqual(births, [500, 750, 875, 1000]);
   system.preview = undefined;
   assert.equal(runtime.emissionRate, 4);
@@ -4624,13 +4639,153 @@ test('burst counts sample each scheduled age, round half up and restart each per
   assert.deepEqual(fractional.births(), [100, 100, 200, 200, 300, 400]);
 });
 
+test('emitter timing uses live duration and loop while delay applies on reinitialization', async () => {
+  const { emitter, tick, births } = burstEmitter([{}], { duration: 2, startDelay: 0.25, loop: true });
+  const forbidden = () => { throw new Error('Read an authored emitter setting'); };
+  for (const field of ['duration', 'loop', 'startDelay', 'maxPoints', 'space']) emitter.props[field].get = forbidden;
+  emitter.props.shape.enabled.get = emitter.props.shape.type.get = forbidden;
+  await tick(0);
+  emitter.runtime.update({ startDelay: 1, duration: 0.5 });
+  await tick(750);
+  assert.deepEqual(births(), [250, 750]);
+  emitter.runtime.update({ loop: false });
+  await tick(1600);
+  assert.deepEqual(births(), [250, 750]);
+  emitter.removeParticles();
+  assert.equal(emitter.needsPlayback, false);
+  emitter.runtime.update({ duration: 2 });
+  assert.equal(emitter.needsPlayback, true);
+  emitter.runtime.replaceBursts([
+    { time: 0.5, cycles: 1, probability: 1 }, { time: 1.5, cycles: 1, probability: 1 },
+  ]);
+  await tick(1800);
+  assert.deepEqual(births(), [1750]);
+  emitter.runtime.update({ loop: true });
+  await tick(2800);
+  assert.deepEqual(births(), [1750, 2750]);
+  emitter.resetSimulation();
+  await tick(0);
+  await tick(1499);
+  assert.deepEqual(births(), []);
+  await tick(1500);
+  assert.deepEqual(births(), [1500]);
+});
+
+test('live capacity reductions retain particles and skip missed continuous and burst births', async () => {
+  const { emitter, tick, births } = burstEmitter([], {
+    maxPoints: 4, lifetime: { value: [1, 1] },
+    emissions: { rate: 4, bursts: [{ time: 0.8, cycles: 1, probability: 1 }] },
+  });
+  await tick(0);
+  await tick(500);
+  assert.deepEqual(births(), [0, 250, 500]);
+  emitter.runtime.update({ maxPoints: 1 });
+  await tick(900);
+  assert.deepEqual(births(), [0, 250, 500]);
+  await tick(1300);
+  assert.deepEqual(births(), [500]);
+  emitter.runtime.update({ maxPoints: 0 });
+  await tick(1600);
+  assert.deepEqual(births(), []);
+  emitter.runtime.update({ maxPoints: 2 });
+  await tick(1800);
+  assert.deepEqual(births(), [1750]);
+});
+
+test('switching simulation space preserves world positions and applies shape edits to later births', async () => {
+  const { emitter, tick } = burstEmitter([{ cycles: 2, interval: 1 }], { space: 'Local' });
+  const worldX = p => matrix.vec4.transformMat4(p.position, emitter.rootNode.transform)[0];
+  emitter.renderNode.transform[12] = 10;
+  await tick(0);
+  const first = emitter.particles.values().next().value;
+  assert.equal(worldX(first), 10);
+  emitter.runtime.update({ space: 'World', shape: { enabled: true, type: 'Cone', cone: { angle: 0, originRadius: 0 } } });
+  await tick(250);
+  assert.equal(worldX(first), 10);
+  emitter.renderNode.transform[12] = 20;
+  await tick(1000);
+  const second = [...emitter.particles.values()][1];
+  assert.equal(worldX(first), 10);
+  assert.equal(worldX(second), 20);
+  assert.equal(first.velocity[1], 0);
+  assert.equal(second.velocity[1], 1);
+  emitter.runtime.update({ space: 'Local' });
+  await tick(1250);
+  assert.equal(worldX(first), 10);
+  assert.equal(worldX(second), 20);
+  emitter.renderNode.transform[12] = 23;
+  await tick(1500);
+  assert.equal(worldX(first), 13);
+  assert.equal(worldX(second), 23);
+});
+
+test('prepared cone and spherical emitters preserve geometry, draws and replay', () => {
+  const { seededRandom } = load('src/Animation/Simulation.ts');
+  const { vec4, mat4 } = matrix;
+  for (const type of ['Cone', 'Sphere', 'Hemisphere']) {
+    const shape = particleSchema.particleProperties.decode({ shape: {
+      type, cone: { angle: 41, originRadius: 2 }, sphere: { radius: 4 }, hemisphere: { radius: 3 },
+    } }).shape;
+    const sample = emitterModule.prepareShape(shape);
+    const actual = seededRandom(14);
+    const reference = seededRandom(14);
+    for (let i = 0; i < 64; i++) {
+      const p = vec4.create();
+      const d = vec4.create();
+      sample(actual, p, d);
+      let origin;
+      let direction;
+      if (type === 'Cone') {
+        const rotation = mat4.rotationY(reference() * 360 * Math.PI / 180);
+        const base = mat4.translate(rotation, [0, 0, 2]);
+        origin = vec4.transformMat4([0, 0, 0, 1], base);
+        const tip = vec4.transformMat4([0, 1, 0, 1], mat4.rotateX(base, 41 * Math.PI / 180));
+        direction = vec4.normalize(vec4.subtract(tip, origin));
+      } else {
+        const theta = reference() * 2 * Math.PI;
+        const phi = Math.acos(2 * reference() - 1);
+        const radius = type === 'Sphere' ? 4 : 3;
+        const y = Math.sin(phi) * Math.sin(theta);
+        origin = vec4.create(Math.sin(phi) * Math.cos(theta) * radius,
+          (type === 'Sphere' ? y : Math.abs(y)) * radius, Math.cos(phi) * radius, 1);
+        direction = vec4.normalize(vec4.subtract(origin, [0, 0, 0, 1]));
+      }
+      assert.deepEqual([...p], [...origin]);
+      assert.ok(d.every((value, index) => Math.abs(value - direction[index]) < 1e-6));
+    }
+    assert.equal(actual(), reference());
+  }
+});
+
+test('continuous emission stops at capacity and when timestamps cannot advance', async () => {
+  const { emitter, tick, births } = burstEmitter([], {
+    emissions: { rate: Number.MAX_VALUE }, maxPoints: 2,
+  });
+  await tick(1000);
+  await tick(2000);
+  assert.deepEqual(births(), [1000]);
+  emitter.runtime.emissionRate = Number.MAX_VALUE;
+  await tick(3000);
+  assert.deepEqual(births(), [1000, 3000]);
+  const dense = burstEmitter([], { emissions: { rate: 1e12 }, maxPoints: 2 });
+  await dense.tick(0);
+  await dense.tick(1000);
+  assert.deepEqual(dense.births(), [0, 1e-9]);
+  const tiny = burstEmitter([], { emissions: { rate: Number.MIN_VALUE } });
+  await tiny.tick(0);
+  await tiny.tick(10);
+  assert.deepEqual(tiny.births(), [0]);
+});
+
 test('Box spawns throughout a centered unit volume with local +Y motion and repeatable seeds', () => {
   const { seededRandom } = load('src/Animation/Simulation.ts');
-  const box = new Shape({ type: 'Box' });
+  const box = emitterModule.prepareShape(particleSchema.particleProperties.decode({ shape: { type: 'Box' } }).shape);
   const sample = seed => {
     const random = seededRandom(seed);
     return Array.from({ length: 32 }, () => {
-      const [p, d] = box.getPositionAndDirection(random);
+      const p = matrix.vec4.create();
+      const d = matrix.vec4.create();
+      box(random, p, d);
       assert.deepEqual([...d], [0, 1, 0, 0]);
       assert.equal(p[3], 1);
       assert.ok(p.slice(0, 3).every(v => Math.abs(v) <= 0.5));
@@ -4862,7 +5017,8 @@ test('particle replay reconstructs seeded sphere emissions, positions and veloci
 });
 
 test('animated particle rate carries fractional emissions across changes and respects capacity', async () => {
-  const system = new ParticleSystem({ emissions: new Emissions(), loop: { get: () => true }, maxPoints: { get: () => 3 } });
+  const system = new ParticleSystem({ emissions: new Emissions() });
+  system.runtime.update({ maxPoints: 3 });
   const births = [];
   system.emitOne = async time => {
     births.push(time);
@@ -4870,7 +5026,7 @@ test('animated particle rate carries fractional emissions across changes and res
   };
   async function tick(time, rate) {
     system.preview = { emissionRate: [rate] };
-    await system.emit(time, 1000, {});
+    await system.emit(time, system.runtime.emitter, {});
     system.lastTime = time;
   }
   await tick(250, 2);

@@ -1,8 +1,6 @@
 import type { ShapeDescriptor} from '../Types';
-import { SHAPE_DEFAULTS, ShapeType } from '../Types';
+import { SHAPE_DEFAULTS } from '../Types';
 import Cone from './Cone';
-import type { Vec4 } from 'wgpu-matrix';
-import { vec4 } from 'wgpu-matrix';
 import Sphere from './Sphere';
 import PSModule from '../../Properties/PSModule';
 import { removeUndefinedKeys } from '../../Properties/Types';
@@ -55,27 +53,6 @@ class Shape extends PSModule {
     }
 
     return removeUndefinedKeys(descriptor)
-  }
-
-  getPositionAndDirection(random = Math.random): [Vec4, Vec4] {
-    if (this.enabled.get()) {
-      switch (this.type.get()) {
-        case ShapeType.Box:
-          // Uniform volume in emitter space, with the same forward axis as the cone.
-          return [vec4.create(random() - 0.5, random() - 0.5, random() - 0.5, 1), vec4.create(0, 1, 0, 0)];
-
-        case ShapeType.Sphere:
-          return this.sphere.getPositionAndDirection(random);
-
-        case ShapeType.Cone:
-          return this.cone.getPositionAndDirection(random);
-
-        case ShapeType.Hemisphere:
-          return this.hemisphere.getPositionAndDirection(random);
-      }
-    }
-
-    return [vec4.create(0, 0, 0, 1), vec4.create(0, 0, 0, 0)];
   }
 }
 

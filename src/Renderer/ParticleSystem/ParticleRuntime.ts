@@ -1,3 +1,4 @@
+import { prepareEmitter } from './Emitter';
 import ParticleSamplers from './Samplers';
 import { particleProperties, type ParticlePatch, type ParticleValues } from '../../Properties/Particles';
 
@@ -26,11 +27,16 @@ function merge(base: Group, patch: Group, prefix = ''): Group {
 }
 
 const defaults = freeze(particleProperties.decode());
+const defaultEmitter = prepareEmitter(defaults);
 
 // One handle per expanded emitter. The hot rate and enablement paths have no
 // dependency on descriptor traversal, editing, observation or persistence.
 export default class ParticleRuntime {
   private state = defaults;
+  private currentEmitter = defaultEmitter;
+
+  get emitter() { return this.currentEmitter; }
+
   private prepared?: ParticleSamplers;
 
   get samplers() {
@@ -98,6 +104,10 @@ export default class ParticleRuntime {
   // scalars on assignment, including silent replacements and equal overrides.
   sync(patch: ParticlePatch) {
     this.state = merge(this.state, patch) as ParticleValues;
+    if (patch.shape || patch.duration !== undefined || patch.startDelay !== undefined
+      || patch.loop !== undefined || patch.maxPoints !== undefined || patch.space !== undefined) {
+      this.currentEmitter = prepareEmitter(this.state, patch.shape ? undefined : this.currentEmitter.sampleShape);
+    }
     this.prepared?.update(patch);
   }
 
@@ -108,6 +118,7 @@ export default class ParticleRuntime {
 
   restore(values: ParticleValues) {
     this.state = freeze(values);
+    this.currentEmitter = prepareEmitter(values);
     this.prepared = new ParticleSamplers(values);
     this.enabled = values.emissions.enabled;
     this.reset(values.emissions.rate);

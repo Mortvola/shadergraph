@@ -1,3 +1,4 @@
+import type { EmitterSettings } from './Emitter';
 import type ParticleRuntime from './ParticleRuntime';
 import type { Authored } from '../../Animation/Bindings';
 import { mat4, vec3, vec4 } from 'wgpu-matrix'
@@ -15,7 +16,7 @@ import { burstValidators, RenderAlignment, RenderMode, SpaceType } from './Types
 import type Camera from '../Camera';
 
 // Bound catch-up work for very dense schedules after a long frame.
-const maxBurstStepsPerRow = 100_000;
+const maxCatchUpSteps = 100_000;
 
 // Each vector reserves three consecutive lanes, even in shared-axis mode.
 const lane = { gravity: 0, speed: 1, rotation: 2, color: 5, size: 6 };
@@ -77,6 +78,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   private initializationTime: number | null = null;
 
+  private simulationSpace?: SpaceType;
+
   private startTime = 0;
 
   private lastTime = 0;
@@ -119,8 +122,9 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   get needsPlayback() {
     if (!this.renderNode?.active || this.preview?.particleEnabled?.[0] === 0) return false;
     if (!this.runtime.emissionsEnabled) return this.particles.size > 0;
-    return this.initializationTime === null || this.props.loop.get() || this.particles.size > 0
-      || this.lastTime < this.startTime + this.props.duration.get() * 1000;
+    const emitter = this.runtime.emitter;
+    return this.initializationTime === null || emitter.loop || this.particles.size > 0
+      || this.lastTime < this.startTime + emitter.durationMs;
   }
 
   public async update(time: number, elapsedTime: number, camera: Camera): Promise<void> {
@@ -131,7 +135,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       return;
     }
     if (this.renderNode) {
-      const emitterDuration = this.props.duration.get() * 1000.0
+      const emitter = this.runtime.emitter;
+      const emitterDuration = emitter.durationMs;
       if (!Number.isFinite(emitterDuration) || emitterDuration <= 0) {
         throw new Error('Particle duration must be finite and positive')
       }
@@ -140,9 +145,10 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         this.renderNode.sceneGraph?.addNode(this.rootNode)
       }
 
-      // Make sure the root node has the correct translate value
-      // based on rendering space.
-      if (this.props.space.get() === SpaceType.Local) {
+      // Positions use emitter-root coordinates. Velocities already use world space.
+      const previousRoot = this.simulationSpace !== emitter.space && this.particles.size
+        ? mat4.clone(this.rootNode.transform) : undefined;
+      if (emitter.space === SpaceType.Local) {
         const world = this.renderNode.transform;
         this.rootNode.setPosition(world[12], world[13], world[14]);
       } else {
@@ -152,13 +158,20 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       this.rootNode.computeTransform(this.rootNode.parentNode?.transform)
 
       if (!this.rootNode.invertible) return;
+      if (previousRoot) {
+        const convert = mat4.multiply(this.rootNode.inverseTransform, previousRoot, previousRoot);
+        for (const particle of this.particles.values()) {
+          vec4.transformMat4(particle.position, convert, particle.position);
+        }
+      }
+      this.simulationSpace = emitter.space;
 
       if (this.initializationTime === null || this.lastTime > time) {
         this.emissionFraction = 0;
         this.births = 0;
         this.initializationTime = time;
-        this.startTime = this.initializationTime + this.props.startDelay.get() * 1000.0;
-        this.lastTime = this.startTime - this.props.duration.get() * 1000;
+        this.startTime = this.initializationTime + emitter.startDelayMs;
+        this.lastTime = this.startTime - emitterDuration;
 
         this.removeParticles()
       }
@@ -174,13 +187,13 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       } else if (
         time >= this.startTime
         && (
-          this.props.loop.get()
+          emitter.loop
           || this.lastTime < this.startTime + emitterDuration
         )
       ) {
-        await this.emit(time, emitterDuration, camera)
+        await this.emit(time, emitter, camera)
         try {
-          await this.burst(time, emitterDuration, camera);
+          await this.burst(time, emitter, camera);
         } finally {
           // Burst particles have already been spawned, even if drawable setup failed.
           this.lastTime = time;
@@ -191,14 +204,15 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     }
   }
 
-  private async burst(time: number, emitterDuration: number, camera: Camera) {
+  private async burst(time: number, emitter: EmitterSettings, camera: Camera) {
+    const emitterDuration = emitter.durationMs;
     const bursts = this.runtime.samplers.bursts;
     if (!bursts.length || time <= this.lastTime) return;
 
-    const maxParticles = this.props.maxPoints.get();
+    const maxParticles = emitter.maxPoints;
     if (this.particles.size >= maxParticles) return;
     const emissions: Promise<void>[] = [];
-    const loop = this.props.loop.get();
+    const loop = emitter.loop;
     const firstPeriod = Math.max(0, Math.floor((this.lastTime - this.startTime) / emitterDuration));
     rows: for (const burst of bursts) {
       const { time: delay, interval, cycles, probability } = burst;
@@ -208,10 +222,12 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       const spacing = interval * 1000;
       const cycleLimit = cycles || Infinity;
-      let remaining = maxBurstStepsPerRow;
+      let remaining = maxCatchUpSteps;
+      let birthsLeft = maxCatchUpSteps;
       // Visit (lastTime, time]. A period owns its start and excludes its end.
       // Index from the first delayed burst to avoid drift and skipped final cycles.
       for (let period = firstPeriod; remaining > 0 && (loop || period === 0); period++) {
+        if (!Number.isSafeInteger(period)) break;
         const start = this.startTime + period * emitterDuration;
         const first = start + delay * 1000;
         if (first > time) break;
@@ -229,12 +245,14 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
           if (probability < 1 && this.random() >= probability) continue;
 
           const sample = burst.count((birth - start) / emitterDuration, this.random);
-          const count = Math.min(Math.max(0, Math.round(sample)), maxParticles - this.particles.size);
+          const count = Math.min(Math.max(0, Math.round(sample)), maxParticles - this.particles.size, birthsLeft);
           for (let i = 0; i < count; i++) {
-            emissions.push(this.emitOne(birth, time, emitterDuration, camera));
+            emissions.push(this.emitOne(birth, time, emitter, camera));
           }
           // emitOne inserts live particles before awaiting drawable setup.
           if (this.particles.size >= maxParticles) break rows;
+          birthsLeft -= count;
+          if (!birthsLeft) continue rows;
         }
       }
     }
@@ -248,58 +266,52 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     }
   }
 
-  private async emit(time: number, emitterDuration: number, camera: Camera) {
+  private async emit(time: number, emitter: EmitterSettings, camera: Camera) {
+    const emitterDuration = emitter.durationMs;
     const sampled = this.overlay?.emissionRate?.[0];
     const rate = sampled ?? this.runtime.emissionRate;
     if (sampled !== undefined || this.runtime.variableRate) {
       // Integrate the current rate over this interval. Changing the rate must
       // not retroactively reschedule emissions from the start of the loop.
       const start = Math.max(this.lastTime, this.startTime);
-      const end = this.props.loop.get() ? time : Math.min(time, this.startTime + emitterDuration);
+      const end = emitter.loop ? time : Math.min(time, this.startTime + emitterDuration);
       const elapsed = Math.max(0, end - start) / 1000;
       const total = this.emissionFraction + elapsed * rate;
       this.emissionFraction = Number.isFinite(total) ? total % 1 : 0;
       const initial = this.lastTime < this.startTime && rate > 0 ? 1 : 0;
-      const count = Math.min(this.props.maxPoints.get() - this.particles.size, Math.floor(total) + initial);
+      const count = Math.min(emitter.maxPoints - this.particles.size, Math.floor(total) + initial, maxCatchUpSteps);
+      let previous = this.lastTime;
       for (let i = 0; i < count; i++) {
         const birth = i < initial ? start : end - (count - i - 1 + this.emissionFraction) * 1000 / rate;
-        await this.emitOne(birth, time, emitterDuration, camera);
+        if (birth <= previous) break;
+        previous = birth;
+        await this.emitOne(birth, time, emitter, camera);
       }
       return;
     }
 
     this.emissionFraction = 0;
 
-    if (rate > 0) {
-      const maxParticles = this.props.maxPoints.get();
-      const millisecondsPerEmission = 1000 / rate;
+    if (rate <= 0 || this.particles.size >= emitter.maxPoints) return;
 
-      let emitTime = Math.max((
-        Math.floor((this.lastTime - this.startTime) / millisecondsPerEmission)
-        + 1
-      ) * millisecondsPerEmission + this.startTime, this.startTime)
-
-      let endEmitTime = (
-        Math.floor((time - this.startTime) / millisecondsPerEmission) + 1
-      ) * millisecondsPerEmission + this.startTime
-
-      // If we are not looping make sure the next emit time is
-      // no greater than the start time plus the duration.
-      if (!this.props.loop.get()) {
-        endEmitTime = Math.min(endEmitTime, this.startTime + emitterDuration);
-      }
-
-      while (emitTime < endEmitTime) {
-        if (this.particles.size < maxParticles) {
-          await this.emitOne(emitTime, time, emitterDuration, camera)
-        }
-
-        emitTime += millisecondsPerEmission;
-      }
+    // Index from the start to avoid accumulating rounding errors. At extreme
+    // rates neither the index nor the timestamp is guaranteed to advance.
+    const spacing = 1000 / rate;
+    const first = this.lastTime < this.startTime ? 0 : Math.floor((this.lastTime - this.startTime) / spacing) + 1;
+    const end = emitter.loop ? Infinity : this.startTime + emitterDuration;
+    let previous = -Infinity;
+    for (let step = 0; step < maxCatchUpSteps && this.particles.size < emitter.maxPoints; step++) {
+      const index = first + step;
+      if (!Number.isSafeInteger(index)) break;
+      const birth = index === 0 ? this.startTime : this.startTime + index * spacing;
+      if (birth <= previous || birth > time || birth >= end) break;
+      previous = birth;
+      if (birth > this.lastTime) await this.emitOne(birth, time, emitter, camera);
     }
   }
 
-  private async emitOne(particleStartTime: number, time: number, emitterDuration: number, camera: Camera) {
+  private async emitOne(particleStartTime: number, time: number, emitter: EmitterSettings, camera: Camera) {
+    const emitterDuration = emitter.durationMs;
     const elapsedSinceParticleStart = particleStartTime - this.startTime;
 
     const renderNode = this.renderNode;
@@ -322,11 +334,14 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       samples.startSize(durationT, this.random, startSize);
       samples.startRotation(durationT, this.random, startRotation);
       samples.startColor(durationT, this.random, startColor);
-      const [position, direction] = this.props.shape.getPositionAndDirection(this.random);
+      const position = vec4.create();
+      const velocity = vec4.create();
+      emitter.sampleShape(this.random, position, velocity);
+      vec4.scale(velocity, startSpeed, velocity);
 
       const particle = new Particle(
         position,
-        vec4.scale(direction, startSpeed),
+        velocity,
         particleStartTime,
         particleLifetime,
         startSize,
@@ -335,8 +350,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         (Math.imul(this.seed, 0x9e3779b1) + 16 * this.births++) >>> 0,
       )
 
-      if (this.props.space.get() === SpaceType.World) {
-        // Transform the position to world psace.
+      if (emitter.space === SpaceType.World) {
+        // Transform the position to world space.
         vec4.transformMat4(particle.position, renderNode.transform, particle.position)
       }
 

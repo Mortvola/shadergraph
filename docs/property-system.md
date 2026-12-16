@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 and 7.0–7.2 complete. Milestone 7.3 (emitters) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–6 and 7.0–7.3 complete. Milestone 7.4 (simulation modules) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -303,7 +303,25 @@ Sampling reads plain data and writes vectors and colors into caller-owned buffer
 
 Curve sampling retains cubic interpolation and the editor’s endpoint normalization. Beyond the last point the normalized curve value defaults to one before range mapping. Gradient RGB and alpha independently default to white and opaque after their own final keys. The scene-history suite compares the runtime against the editor samplers for every distribution mode and verifies live replacements, reset and animation precedence.
 
-**Remaining consumers** — Rate, emissions enablement, bursts and sampled values use live data. Emitter timing, capacity, space and shapes remain for 7.3. Lifetime module flags and collisions remain for 7.4. Renderer settings and resource loading remain for 7.5.
+## Milestone 7.3 — Runtime emitters
+
+[Emitter.ts](../src/Renderer/ParticleSystem/Emitter.ts) prepares timing in milliseconds, loop, capacity, simulation space and a shape sampler from the resolved settings. [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) reads one immutable emitter snapshot per update. Playback completion uses the same live timing. The Inspector continues to edit authored values. Runtime replacements remain local to the placement.
+
+| Live change | Effect on simulation |
+| --- | --- |
+| Duration or loop | The next update uses the existing start time and elapsed time. Past events are skipped. |
+| Start delay | Takes effect at the next initialization, including simulation restart. |
+| Maximum particles | Existing particles finish normally. New births resume once the count falls below the limit. A limit of zero suspends births. |
+| Simulation space | Convert surviving positions through the previous root transform and the new inverse transform. World-space velocities remain unchanged. Local particles follow subsequent emitter translation. |
+| Shape | Only new births use the replacement shape. |
+| Bursts | Replacing the schedule changes future events. Each event uses its own prepared count sampler. |
+| Rate | Live and animated rates retain fractional emission. An active track masks the live value until release. |
+
+Fixed-rate births are indexed from the emitter start. The scheduler stops at capacity or when indices or timestamps can no longer advance reliably. Continuous emission checks at most 100,000 candidates per update. Each burst row also has a limit of 100,000 birth attempts per update in addition to its cycle limit. Excess events are skipped as the clock advances.
+
+The cone samples a ring using one azimuth draw and a prepared angle. Its direction is computed directly, so small floating-point differences from the old matrix calculation are expected. Sphere and hemisphere use two draws, Box uses three and a disabled shape uses none. Position and direction are written into the new particle’s own buffers.
+
+**Remaining consumers** — Lifetime module flags and collisions remain for 7.4. Renderer settings and resource loading remain for 7.5.
 
 ## Runtime access and invalidation
 
@@ -376,7 +394,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 7.0. Establish simulation behavior | Correct the seven simulation findings and capture seeded CPU and WebGPU baselines. |
 | [x] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
 | [x] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
-| [ ] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
+| [x] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
 | [ ] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
 | [ ] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
 | [ ] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
