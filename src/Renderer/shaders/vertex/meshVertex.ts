@@ -1,3 +1,5 @@
+import { getVertexOut } from './vertexOut';
+
 export const getMeshVertex = (lit: boolean) => (
   /*wgsl*/`
     struct Vertex {
@@ -6,14 +8,8 @@ export const getMeshVertex = (lit: boolean) => (
       @location(2) texcoord: vec2f,
     }
 
-    struct VertexOut {
-      @builtin(position) position : vec4f,
-      @location(0) color : vec4f,
-      @location(1) texcoord: vec2f,
-      @location(2) @interpolate(flat) id: f32,  // Used with deferred lighting
-      ${lit ? '@location(3) fragPos: vec4f,\n@location(4) normal: vec4f,' : ''}    
-    }
-        
+    ${getVertexOut(lit, true)}
+
     @vertex
     fn vs(
       @builtin(instance_index) instanceIndex: u32,

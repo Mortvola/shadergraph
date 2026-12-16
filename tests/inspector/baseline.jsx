@@ -1,4 +1,4 @@
-/* global window, document, requestAnimationFrame, HTMLInputElement, Event, KeyboardEvent, PointerEvent */
+/* global window, document, Event, KeyboardEvent, PointerEvent */
 /* global getComputedStyle */
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -14,16 +14,7 @@ import { verifyComponents } from './components.jsx';
 import { verifyBindings } from './bindings.jsx';
 import { store } from '../../src/State/store';
 import { fixture } from './fixture.mjs';
-
-function check(condition, message) {
-  if (!condition) throw new Error(message);
-}
-
-const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
-async function settle() {
-  await frame();
-  await frame();
-}
+import { check, settle, type, finish } from './input.mjs';
 
 window.verifyInspector = async () => {
   const clips = new ClipLibrary();
@@ -243,6 +234,17 @@ async function verifyAnimation(scene, playback, doc, writes) {
   check(rotation().readOnly && scale().readOnly, 'Playback allowed vector edits');
   check(enabled().disabled, 'Activation must be read-only during scene playback');
   check(input().readOnly && input().value === '2', 'Paused playback must show the first key read-only');
+  // No seek, frame evaluation or authored edit should be needed for a live write.
+  const live = scene.root.transformRuntime;
+  live.setPosition(91, 7, 0);
+  live.setRotation(0, 0, Math.PI / 2);
+  live.setScale(1, 3, 1);
+  scene.root.lightRuntime.linear = 8;
+  await settle();
+  const y = document.querySelector('input[aria-label="Translate Y"]');
+  const linear = document.querySelector('input[aria-label="Preview linear"]');
+  check(input().value === '2' && y.value === '7' && rotation().value === '90' && scale().value === '3'
+    && linear?.value === '8' && writes.length === start, 'Paused Inspector lost live values or key precedence');
   playback.seek(2);
   await settle();
   check(input().readOnly && input().value === '10', 'Inspector did not follow the paused seek');
@@ -301,20 +303,4 @@ async function verifyAnimation(scene, playback, doc, writes) {
     && rotation().value === '0' && scale().value === '1'
     && writes.slice(start).every(url => url === '/api/animation-clips/1'),
     'Preview or recording contaminated the scene');
-}
-
-// Bypass React's input value tracker to dispatch the browser's input sequence.
-function type(input, ...values) {
-  check(!input.disabled && !input.readOnly, 'Expected editable field');
-  input.focus();
-  for (const value of values) {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-}
-
-async function finish(input, key = 'Enter') {
-  input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-  await settle();
-  check(document.activeElement !== input, key + ' did not end editing');
 }

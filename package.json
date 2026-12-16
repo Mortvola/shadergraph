@@ -37,6 +37,7 @@
     "serve": "vite preview",
     "test:scene-history": "node tests/scene-history/run.mjs",
     "test:rendering": "node tests/rendering/run.mjs",
+    "test:inspector-saved": "node tests/scene-history/run.mjs --inspector",
     "test:inspector": "tsc -p tests/inspector && node tests/inspector/run.mjs",
     "watch": "tsc --noEmit --watch",
     "eslint": "clear && eslint .",

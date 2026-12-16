@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.8 complete. Milestone 9.6 (Inspector integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 complete. Milestone 10 (legacy cleanup and verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -120,7 +120,7 @@ The [particle simulation findings](to-dos.md#particle-simulation) are covered by
 
 ### Architectural follow-ups
 
-The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Milestone 5 centralized inheritance and field propagation. Milestones 6–7 expanded typed field coverage and removed observable reads from particle loops. Milestone 8.1 consolidated built-in animation metadata. Milestone 9 will consolidate repeated Inspector controls.
+The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Milestone 5 centralized inheritance and field propagation. Milestones 6–7 expanded typed field coverage and removed observable reads from particle loops. Milestone 8.1 consolidated built-in animation metadata. Milestone 9 consolidated repeated Inspector controls.
 
 ## Ownership and data flow
 
@@ -692,7 +692,7 @@ Click **Retry** beside an error or drop the same asset again. Load failures requ
 
 ## Milestone 9.5.8 — Particle integration verification
 
-Scene playback and pinned clip editing use different particle inputs. During scene playback, the read-only [Inspector](../src/AnimationEditor/AnimationDock.tsx) reads live emission rate and constant speed, lifetime and gravity when the selected pose is published. Keys take precedence. Curves and random distributions have no single live number to display. A script write alone does not trigger an Inspector refresh while paused.
+Scene playback and pinned clip editing use different particle inputs. During scene playback, the read-only [Inspector](../src/AnimationEditor/AnimationDock.tsx) reads live emission rate and constant speed, lifetime and gravity when the selected pose is published. Keys take precedence. Curves and random distributions have no single live number to display. [Milestone 9.6](#milestone-96--inspector-integration-verification) also covers script writes while playback is paused.
 
 Pinned clip preview uses [authored particle values](../src/Animation/Bindings.ts) for unkeyed scalar channels. Both fixed simulation steps and the displayed pose use these defaults. Unpinning restores the suspended scene and its live values. Stopping scene playback clears the simulation and restores authored settings.
 
@@ -701,6 +701,23 @@ Pinned clip preview uses [authored particle values](../src/Animation/Bindings.ts
 - `npm run test:scene-history` covers database replay, placement isolation, runtime resets and paused pose notifications. See the [paired benchmarks](property-benchmarks.md#milestone-958--particle-inspector-integration) for runtime costs.
 
 The [authoring reaction](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) still compares component snapshots on authored changes, including silent previews. Particle updates and presentation read prepared runtime state. The Inspector builds a burst count descriptor when editing that row. [SceneObject](../src/Scene/Types/SceneObject.ts) still installs the legacy whole-component save callback. Retiring it and checking any remaining snapshot writers belongs to milestone 10.
+
+## Milestone 9.6 — Inspector integration verification
+
+The [read-only Inspector](../src/AnimationEditor/AnimationDock.tsx) follows effective local transforms, light values, particle constants and exposed material parameters during scene playback. A key masks live writes only on the channels it controls. For example, when X is keyed, a script can still move Y. Light color and intensity remain separate controls. Pinned clip editing continues to use authored defaults.
+
+While scene playback is paused, script writes can change the viewport without publishing a new animation pose. The mounted Inspector compares the selected animated node's displayed channels once per browser animation frame. It requests a React update only when a value changes. The check stops on resume, pin, scene stop, deselection or unmount. This adds editor work proportional to the selected node's channels. It adds no listeners to runtime setters and does not traverse the scene or advance the simulation.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run test:inspector` | Shared controls, immediate override feedback, focused Undo, gesture grouping, color drag cancellation, failed saves, read-only playback and clip editing. |
+| `npm run test:inspector-saved` | [Real server and WebGPU](scene-history-testing.md). Editing Translate X moves one nested cube into the center pixel while its label is blue. Revert restores the background. Undo brings the cube back. Apply, Undo, Redo and reload verify sibling propagation. Auto-key and recording persist in the clip. Discard leaves no keys or extra revision. |
+| `npm run test:scene-history` | Database history, nested placements, grouped changes, failures and runtime isolation. |
+| `npm run test:rendering` | Live particle and material edits during pause, keyed alpha, shader validation, seeded simulation and GPU output. |
+
+The material check exposed a missing vertex output on lit particle billboards. [Billboards](../src/Renderer/shaders/vertex/billboard.ts) now supply view-space position, a normal derived from the transformed quad and a flat instance ID to the deferred lighting pass. Mesh and billboard shaders share the [vertex output layout](../src/Renderer/shaders/vertex/vertexOut.ts). The test checks that the material stays lit.
+
+See the [runtime benchmark results](property-benchmarks.md#milestone-96--inspector-integration). These suites measure runtime workloads separately from mounted editor interactions.
 
 ## Remaining technical debt
 
@@ -717,7 +734,7 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 - [x] **Show pending prefab changes immediately.** [Milestone 9.5.2.1](#milestone-9521--immediate-prefab-override-feedback) separates blue preview feedback from override membership and menu availability.
 - [x] **Consolidate repeated field wiring.** Milestones 9.2–9.5.7 migrated Light, Cube, activation, Animation Player, Transform and the [particle controls](../src/Inspector/ParticleSystem/ParticleSystem.tsx). The mounted tests cover edit grouping, cancellation and atomic burst lists.
 - [ ] **Decide how to clear inherited particle assets.** The Inspector displays **not assigned** as a disabled placeholder. Mesh and Material currently use an omitted ID for an unassigned definition. On a placement, omission means inheritance. Before offering an explicit empty override, choose a distinct persisted representation and verify Apply, Revert, replay and reload. Live script clearing remains independent.
-- [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. Extend it as controls migrate. At 9.6 compare displayed values against the viewport with saved assets and verify specialized gestures, including color drag cancellation.
+- [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. The [9.6 integration checks](#milestone-96--inspector-integration-verification) compare saved prefab edits with viewport pixels and cover specialized gestures, including color drag cancellation.
 
 ### Milestone 10 — Persistence and runtime boundaries
 
@@ -790,7 +807,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.6. Migrate bursts | [Edit the ordered burst list](#milestone-956--bursts) with stable row selection, count distributions and scheduling validation. |
 | [x] | 9.5.7. Migrate particle renderer | [Bind renderer settings and asset selectors](#milestone-957--particle-renderer) with independent overrides and explicit retries. |
 | [x] | 9.5.8. Verify particle integration | [Check persistence, overrides, animation and runtime performance](#milestone-958--particle-integration-verification). |
-| [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |
+| [x] | 9.6. Verify Inspector integration | [Check consistency, persistence, overrides, recording and runtime performance](#milestone-96--inspector-integration-verification). |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |
 
 ## First milestone and performance checks

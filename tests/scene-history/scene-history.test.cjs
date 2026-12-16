@@ -437,14 +437,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
 const Scene = load('src/Scene/Types/Scene.ts', sceneImports).default;
 const PropertyScene = load('src/Scene/Types/Scene.ts', { ...sceneImports, './SceneObject': sceneObjectModule }).default;
 
-async function createScene(db, name) {
-  const { rows: [{ id }] } = await db.query('insert into scenes(name) values ($1) returning id', [name]);
-  const { rows: [{ id: objectId }] } = await db.query('insert into scene_objects(name) values ($1) returning id', [name]);
-  const rootNodeId = -id;
-  await db.query('insert into tree_nodes(id, scene_id, scene_object_id) values ($1, $2, $3)', [rootNodeId, id, objectId]);
-  await db.query('update scenes set root_node_id = $1 where id = $2', [rootNodeId, id]);
-  return { id, rootNodeId, name, objectId };
-}
+const createScene = require('./create-scene.cjs');
 
 const ordinaryParent = (parentNodeId) => ({ parentNodeId, modifierNodeId: null, pathId: null });
 
@@ -6810,7 +6803,7 @@ test('paused particle replay publishes the final pose to the Inspector once, inc
   // under MobX tracking without mounting the editor or the viewport.
   let SceneValues;
   load('src/AnimationEditor/AnimationDock.tsx', {
-    react: { default: require('react'), useContext: () => null },
+    react: { default: require('react'), useContext: () => null, useState: () => [0], useEffect() {} },
     'mobx-react-lite': { observer(component) {
       if (component.name === 'SceneValues') SceneValues = component;
       return component;

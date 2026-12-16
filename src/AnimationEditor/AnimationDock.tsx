@@ -24,7 +24,7 @@ import { compilePreview } from '../Animation/TrackBindings';
 import { compileSequence, crossings, dispatchCrossing } from '../Animation/Sequence';
 import { SequenceTools, label, cueStyle, replaceCue } from './SequenceEditor';
 import type { Cue } from '../Animation/Clip';
-import { fieldId } from '../Animation/Material';
+import { fieldId, type MaterialKey } from '../Animation/Material';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
@@ -129,6 +129,42 @@ export function ComponentFields({ component }: { component: ComponentType }) {
   </div>;
 }
 
+// Read effective local transforms and respect the same per-channel masks as
+// the renderer. Light intensity has its own row, so keep color unscaled.
+function sceneChannel(node: SceneNode, pose: PositionPreview, property: Property, axis: number,
+  fallback?: number) {
+  const sampled = pose.components?.[property]?.[axis];
+  switch (property) {
+    case 'translate': return node.renderNode.translate[axis];
+    case 'rotate': return radToDeg(node.renderNode.angles[axis]);
+    case 'scale': return node.renderNode.scale[axis];
+    case 'enabled': return Number(node.renderNode.enabled);
+    case 'color':
+      if (sampled !== undefined && ((pose.colorMask ?? 7) & (1 << axis))) return sampled;
+      return node.lightRuntime?.color[axis];
+    case 'constant': case 'linear': case 'quadratic': case 'spotRange': case 'spotOuterAngle':
+      return sampled ?? node.lightRuntime?.[property];
+    case 'spotInnerAngle': {
+      const light = node.lightRuntime;
+      if (!light) return;
+      return Math.min(pose.components?.spotOuterAngle?.[0] ?? light.spotOuterAngle, sampled ?? light.spotInnerAngle);
+    }
+    case 'emissionRate': return sampled ?? node.particleRuntime?.emissionRate;
+    case 'startSpeed': case 'lifetime': case 'gravityModifier': {
+      const particles = node.sceneObject.components.ParticleSystem as ParticleSystemPropsInterface | undefined;
+      return sampled ?? particles?.emissions.runtime.animationConstant(property);
+    }
+    default:
+      if (property.startsWith('material:')) {
+        const key = property as MaterialKey;
+        if (sampled === undefined || !((pose.materialMasks?.[key] ?? 15) & (1 << axis))) {
+          return node.materialChannels(key)?.[axis] ?? fallback;
+        }
+      }
+      return sampled ?? fallback;
+  }
+}
+
 // Keep the scene Inspector read-only on animated nodes. Only the pinned
 // clip authoring context may send edits to the clip document.
 const SceneValues = observer(function SceneValues({ playback, node, children }: {
@@ -137,33 +173,50 @@ const SceneValues = observer(function SceneValues({ playback, node, children }: 
   const editing = useContext(Preview);
   const pose = !editing && node && playback?.active ? playback.pose(node) : undefined;
   const fields: Partial<Record<Property, Controls>> = {};
+  const [, refresh] = useState(0);
+  let changed: (() => boolean) | undefined;
   if (pose && node) {
-    const components = node.sceneObject.components;
-    const values = readProperties(components, node.animatedMaterials);
-    // Read unkeyed script values only when publishing the selected scene pose.
-    // Distributions have no single value to display. Never sample them here.
-    const particles = components.ParticleSystem as ParticleSystemPropsInterface | undefined;
-    if (particles) {
-      const emitter = particles.emissions.runtime;
-      values.emissionRate = [emitter.emissionRate];
-      for (const property of ['startSpeed', 'lifetime', 'gravityModifier'] as const) {
-        const value = emitter.animationConstant(property);
-        values[property] = value === undefined ? undefined : [value];
+    const values = readProperties(node.sceneObject.components, node.animatedMaterials);
+    const keys = Object.keys(values) as Property[];
+    // Distributions can switch between constants and curves at runtime.
+    if (node.particleRuntime) {
+      for (const key of ['startSpeed', 'lifetime', 'gravityModifier'] as const) {
+        if (!values[key]) keys.push(key);
       }
     }
-    Object.assign(values, pose.components);
-    values.translate = pose.position;
-    if (pose.rotation) values.rotate = pose.rotation;
-    if (pose.scale) values.scale = pose.scale;
-    for (const property of Object.keys(values) as Property[]) {
-      const row = values[property];
-      if (!row) continue;
+    const read = (key: Property, axis: number) => sceneChannel(node, pose, key, axis, values[key]?.[axis]);
+    for (const property of keys) {
+      const first = read(property, 0);
+      if (first === undefined) continue;
+      const row = [first];
+      for (let i = 1; i < (values[property]?.length ?? 1); i++) row.push(read(property, i)!);
       fields[property] = {
-        property, readOnly: true, values: property === 'rotate' ? row.map(radToDeg) : [...row],
+        property, readOnly: true, values: row,
         curves: [], time: 0, frame: 0, edit() {}, insert() {}, beginEdit() {}, endEdit() {},
       };
     }
+    // Script writes intentionally bypass MobX. Only a mounted, paused scene
+    // Inspector needs a check between pose publications. Reuse the displayed
+    // rows so an unchanged frame allocates no snapshots or React updates.
+    if (!playback?.playing) changed = () => {
+      for (const key of keys) {
+        const row = fields[key]?.values;
+        for (let i = 0; i < (row?.length ?? 1); i++) {
+          if (!Object.is(read(key, i), row?.[i])) return true;
+        }
+      }
+      return false;
+    };
   }
+  useEffect(() => {
+    if (!changed) return;
+    const check = () => {
+      if (changed()) refresh(n => n + 1);
+      else frame = requestAnimationFrame(check);
+    };
+    let frame = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frame);
+  }, [changed]);
   return <Preview.Provider value={pose ? fields : editing}>{children}</Preview.Provider>;
 });
 

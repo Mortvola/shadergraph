@@ -1,7 +1,7 @@
-import { vertexOut } from './vertexOut';
+import { getVertexOut } from './vertexOut';
 
-export const billboard = /*wgsl*/`
-  ${vertexOut}
+export const getBillboardVertex = (lit: boolean) => /*wgsl*/`
+  ${getVertexOut(lit)}
 
   @vertex
   fn vs(
@@ -29,20 +29,16 @@ export const billboard = /*wgsl*/`
 
     var output : VertexOut;
 
-    // scale and/or rotate the vertex vector
-    // var vertexVector = modelMatrix[instanceIndex] * verts[vertexIndex];
-
-    // Get world origin point by taking the fourth vector from the
-    // model-to-world transformation matrix
-    // var origin = vec4f(modelMatrix[instanceIndex][3].xyz, 1);
-
-    // Now transform the origin into camera space and add 
-    // the vertex vector.
-    // var pos = viewMatrix * origin + vertexVector;
-    var pos = viewMatrix * modelMatrix[instanceIndex] * verts[vertexIndex];
-    // var pos = viewMatrix * origin + verts[vertexIndex];
-
+    let modelView = viewMatrix * modelMatrix[instanceIndex];
+    let pos = modelView * verts[vertexIndex];
     output.position = projectionMatrix * pos;
+    ${lit ? `
+      // The quad lies in local XY. Its transformed edges also handle
+      // non-uniform scale and a rotated emitter.
+      output.normal = vec4f(normalize(cross(modelView[0].xyz, modelView[1].xyz)), 0);
+      output.fragPos = pos;
+      output.id = instanceInfo[instanceIndex].id;
+    ` : ''}
 
     output.color = instanceInfo[instanceIndex].color;
     output.texcoord = texcoords[vertexIndex];

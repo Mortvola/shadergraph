@@ -2,7 +2,7 @@ import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, URL } from 'node:url';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { build } from 'vite';
 const chrome = process.env.CHROME_BIN || (platform() === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
 
-export async function runBrowser(entry, run, plugins = [], format = 'iife') {
+export async function runBrowser(entry, run, plugins = [], format = 'iife', origin) {
   const [bundle] = await build({
     logLevel: 'error',
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
@@ -77,9 +77,11 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife') {
     }
     const { product, jsVersion } = await send('Browser.getVersion');
     // A local document provides the secure context required by WebGPU constants.
-    const navigation = await page('Page.navigate', { url: pathToFileURL(html).href });
+    const url = origin ? new URL('/', origin) : pathToFileURL(html);
+    const navigation = await page('Page.navigate', { url: url.href });
     if (navigation.errorText) throw new Error(navigation.errorText);
-    while (!await evaluate('location.protocol === \'file:\' && document.readyState === \'complete\'')) {
+    const ready = 'location.href === ' + JSON.stringify(url.href) + ' && document.readyState === "complete"';
+    while (!await evaluate(ready)) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     async function traceGC(task) {

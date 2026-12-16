@@ -1,6 +1,6 @@
 import { DrawableType } from '../../Drawables/DrawableInterface';
 import { getMeshVertex } from './meshVertex';
-import { billboard } from './billboard';
+import { getBillboardVertex } from './billboard';
 import { circle } from './circle';
 import { mesh2D } from './mesh2D';
 import { twoD } from './twoD';
@@ -11,7 +11,7 @@ export const getVertexStage = (drawableType: DrawableType, lit: boolean): string
       return getMeshVertex(lit)
 
     case DrawableType.Billboard:
-      return billboard;
+      return getBillboardVertex(lit);
 
     case DrawableType.Circle:
       return circle;

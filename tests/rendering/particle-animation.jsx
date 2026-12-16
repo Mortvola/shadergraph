@@ -15,12 +15,14 @@ export async function verifyParticleAnimation(renderer, check) {
   let descriptor = insertKey(insertKey(createClip(30), 'x', 0, 12, rate), 'x', 1, 24, rate);
   descriptor = insertKey(descriptor, 'x', 0, 3, bind(rootPosition, 'startSpeed'));
   descriptor = insertKey(descriptor, 'x', 0, 0, bind(rootPosition, 'gravityModifier'));
+  const tint = bind(rootPosition, 'material:ParticleSystem:2:color:tint');
+  descriptor = insertKey(descriptor, 'w', 0, 0.5, tint);
   clips.register({ id: 1, projectId: 1, revision: 0, descriptor }, 'Slide');
   store.project = { clips, getAllItemsOfType: () => [] };
   store.mainView = { hasPointShadowSlot: () => false, hasSpotShadowSlot: () => false };
   const server = fixture([{ sceneObjectId: 1, type: 'ParticleSystem', props: {
     emissions: { rate: 2 }, shape: { type: 'Box' }, lifetime: { value: [4, 4] },
-    startSpeed: { value: [1, 1] }, renderer: { enabled: true },
+    startSpeed: { value: [1, 1] }, renderer: { enabled: true, materialId: 2 },
   } }]);
   const scene = await server.load();
   check(scene.root, scene.treeError);
@@ -74,11 +76,20 @@ export async function verifyParticleAnimation(renderer, check) {
     const initial = await frame(250);
     check(initial.length > 0 && initial.length < 6 && initial.every(p => p.drawable
       && Math.abs(Math.hypot(...p.velocity.slice(0, 3)) - 3) < 0.001), 'Keyed rate or velocity lost');
+    check(initial[0].drawable.material.pipeline.settings.lit, 'Lit billboard fell back to an unlit material');
     check(initial.every(p => p.lifetime === 7) && Number(input('lifetime').value) === 7,
       'Inspector and spawned particles must use the live unkeyed lifetime');
     const pose = snapshot(initial);
     playback.pause();
     check(snapshot(await frame(500)) === pose, 'Paused particles advanced');
+    runtime.material.parameter('tint').value = [0.25, 1, 0, 1];
+    runtime.update({ lifetime: { value: [9, 9] } });
+    await settle();
+    check(input('material · tint R')?.value === '0.25' && input('material · tint A')?.value === '0.5',
+      'Paused Inspector lost live material channels or keyed alpha');
+    check(Number(input('lifetime').value) === 9 && Number(input('emission rate').value) < 100,
+      'Paused Inspector missed a live particle write or lost a key');
+    runtime.update({ lifetime: { value: [7, 7] } });
     playback.seek(0.5);
     check((await frame(750)).length > initial.length, 'Seek did not spawn particles');
     playback.seek(0.25);

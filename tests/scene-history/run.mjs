@@ -1,3 +1,4 @@
+/* global process, URL, fetch, AbortSignal, console, setTimeout, clearTimeout */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
@@ -82,9 +83,13 @@ try {
       await delay(100);
     }
   }
-  run(process.execPath, ['--test', fixture], {
+  const inspector = process.argv.includes('--inspector');
+  const tests = inspector ? ['tests/inspector/saved.mjs'] : ['--test', fixture];
+  run(process.execPath, tests, {
     cwd: workspace,
-    env: { ...env, HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: serverRepo },
+    env: {
+      ...env, NODE_ENV: inspector ? 'production' : 'test', HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: serverRepo,
+    },
   });
 } catch (error) {
   for (const path of [serverLog, databaseLog]) {

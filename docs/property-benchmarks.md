@@ -384,3 +384,18 @@ Selected property workloads and all particle and animation workloads are shown i
 | layerBlend | 0.2 / 0.2 | 0.3 / 0.3 | 28.6 / 27.2 |
 | shaderParameters | 0.05 / 0.0375 | 0.0625 / 0.0625 | 137.6 / 130.3 |
 | materialSwap | 0.1 / 0.1 | 0.2 / 0.2 | 133.3 / 125.4 |
+
+## Milestone 9.6 — Inspector integration
+
+On December 16, 2026, all 18 workloads passed their checked-in baselines and unchanged limits. The three commands ran consecutively after the integration suites, with three independent Chrome launches each. Environment checks matched Chrome 159.0.8154.59, V8 15.9.128.52, Darwin 25.5.0 arm64 and Apple M1. Output checksums, timing, allocation, retained heap and garbage collection passed.
+
+| Command | Passed | Selected workload | Median (ms) | p95 (ms) | Setup (ms) |
+| --- | ---: | --- | ---: | ---: | ---: |
+| `npm run check:properties` | 8/8 | Live runtime access | 0.9 | 1.1 | 0.3 |
+| | | Transform script writes | 3.5 | 3.9 | 37.3 |
+| `npm run check:particles` | 5/5 | Billboard pose | 0.2 | 0.3 | 18.1 |
+| | | Billboard draw | 1.8 | 5.4 | 5.9 |
+| `npm run check:animation` | 5/5 | Dense tracks | 1.0 | 1.4 | 88.7 |
+| | | Shader parameters | 0.05 | 0.0625 | 143.4 |
+
+The runtime benchmarks exclude React. The [Inspector integration tests](property-system.md#milestone-96--inspector-integration-verification) separately verify paused channel refreshes, real database edits, viewport pixels and lit billboard shader compilation. The paused editor check examines one selected node per browser frame. These numbers do not measure that UI cost.
