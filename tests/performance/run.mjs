@@ -22,7 +22,7 @@ async function measure({ page, evaluate, traceGC, product, jsVersion }) {
     await evaluate('bench.run(12)');
     const retainedBytes = await heap() - before;
     const runs = [];
-    for (let i = 0; i < 3; i++) runs.push(await evaluate('bench.run(30)'));
+    for (let i = 0; i < 3; i++) runs.push(await evaluate('bench.run(30, true)'));
 
     // Run tracing and sampling separately. Stopping the profiler can itself trigger GC.
     await heap();
@@ -33,6 +33,17 @@ async function measure({ page, evaluate, traceGC, product, jsVersion }) {
     await evaluate('bench.run(20)');
     const { profile: samplesProfile } = await page('HeapProfiler.stopSampling');
     const allocatedBytesPerStep = samplesProfile.samples.reduce((sum, sample) => sum + sample.size, 0) / 20;
+    if (process.argv.includes('--allocations')) {
+      const sites = [];
+      function visit(node, path) {
+        const frame = node.callFrame.functionName || '(anonymous)';
+        const stack = [...path.slice(-3), frame];
+        if (node.selfSize) sites.push({ stack: stack.join(' → '), bytesPerStep: node.selfSize / 20 });
+        for (const child of node.children ?? []) visit(child, stack);
+      }
+      visit(samplesProfile.head, []);
+      console.error(name, sites.sort((a, b) => b.bytesPerStep - a.bytesPerStep).slice(0, 8));
+    }
     const timings = stats(runs.flatMap(run => run.times));
     const medians = runs.map(run => stats(run.times).medianMs);
     results[name] = { ...timings, medians, setupMs, retainedBytes, allocatedBytesPerStep,

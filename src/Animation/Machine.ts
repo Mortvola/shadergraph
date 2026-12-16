@@ -189,7 +189,7 @@ export function mix(base: number | undefined, discrete: boolean, parts: Part[], 
   read: (part: Part) => number | undefined) {
   // A timeline has one state or a pair of states during a crossfade.
   // Blend two keys directly so even a very large live value cannot affect them.
-  const [first, second] = parts;
+  const first = parts[0], second = parts[1];
   let value: number | undefined;
   if (discrete) {
     const winner = second && second.weight >= 0.5 ? second : first;
@@ -207,7 +207,8 @@ export function mix(base: number | undefined, discrete: boolean, parts: Part[], 
       }
     }
   }
-  for (const layer of layers) {
+  for (let i = 0; i < layers.length; i++) {
+    const layer = layers[i];
     if (layer.weight <= 0 || (discrete && layer.weight < 0.5)) continue;
     const sample = read(layer);
     if (sample === undefined) continue;

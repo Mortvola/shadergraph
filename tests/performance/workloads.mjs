@@ -12,13 +12,14 @@ export function install(workloads, verify = () => {}) {
       await step.dispose?.();
       step = undefined;
     },
-    async run(count) {
+    async run(count, timed = false) {
+      const measure = timed && step.timed ? step.timed : step;
       const times = [];
       let checksum = 0;
       for (let i = 0; i < count; i++) {
         const start = performance.now();
-        checksum += await step();
-        times.push((performance.now() - start) / (step.repetitions ?? 1));
+        checksum += await measure();
+        times.push((performance.now() - start) / (measure.repetitions ?? 1));
         step.verify?.();
       }
       verify();

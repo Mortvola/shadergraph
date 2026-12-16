@@ -5,10 +5,10 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
-import { descendants } from './Bindings';
-import { Destination } from './TrackBindings';
+import { descendants, type Authored } from './Bindings';
+import { Destination, type Input } from './TrackBindings';
 import {
-  addressKey, constrainValue, sample, type Clip, type Property, type PropertyTrack,
+  addressKey, constrainValue, sample, type Clip, type PropertySpec, type PropertyTrack,
 } from './Clip';
 import { activeClips, compileSequence, crossings, dispatchCrossing, type Sequence } from './Sequence';
 import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Machine';
@@ -19,6 +19,7 @@ type PlayerCommand = {
   offset: number, playing: boolean, clipId: number | null,
 };
 type Source = {
+  samples?: Samples, sampleTime?: number,
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
 type TrackInput = { source: Source, clip: Clip, track: PropertyTrack, address: string };
@@ -91,18 +92,76 @@ function localTime(clip: Clip, time: number) {
   return clip.loop ? time % clip.duration : Math.min(clip.duration, time);
 }
 
-function samplesAt(source: Source, time: number) {
-  const state = stateAt(source, time);
-  if (!state) return;
-  const parts: Part[] = state.pose?.parts ?? [{ clipId: state.clipId, time: state.time, weight: 1 }];
-  const layers = state.pose?.layers ?? [];
-  const samples = new Map<Part, Map<Clip, number[]>>();
+type Samples = {
+  parts: Part[], layers: Part[],
+  singlePart?: Map<Clip, number[]>,
+  byPart?: Map<Part, Map<Clip, number[]>>,
+  directTime?: number[],
+};
+
+function samplesAt(source: Source, time: number): Samples | undefined {
+  const event = source.events[eventIndex(source.events, time)];
+  if (event.clipId === null) return;
+  const elapsed = elapsedAt(event, time);
+  if (!event.timeline) {
+    const tree = source.sequences.get(event.clipId);
+    if (!tree) return;
+    const local = localTime(tree.clip, elapsed);
+    // Most players have no nested clips. Keep their one sample and lookup
+    // table for the lifetime of the command, including across loop boundaries.
+    const prior = source.samples;
+    if (prior?.directTime && prior.parts[0].clipId === event.clipId) {
+      prior.directTime[0] = prior.parts[0].time = local;
+      return prior;
+    }
+    const parts = [{ clipId: event.clipId, time: local, weight: 1 }];
+    if (tree.children.length) return { parts, layers: [], singlePart: activeClips(tree, local) };
+    const directTime = [local];
+    return { parts, layers: [], singlePart: new Map([[tree.clip, directTime]]), directTime };
+  }
+  const { state, parts, layers } = event.timeline.pose(elapsed);
+  if (!source.clips.has(state.clipId)) return;
+  const byPart = new Map<Part, Map<Clip, number[]>>();
   for (const part of [...parts, ...layers]) {
     const tree = source.sequences.get(part.clipId);
-    if (tree) samples.set(part, activeClips(tree, part.holdEnd ? tree.clip.duration : localTime(tree.clip, part.time)));
+    if (tree) byPart.set(part, activeClips(tree, part.holdEnd ? tree.clip.duration : localTime(tree.clip, part.time)));
   }
-  const singlePart = parts.length === 1 && !layers.length ? samples.get(parts[0]) : undefined;
-  return { parts, layers, samples, singlePart };
+  const singlePart = parts.length === 1 && !layers.length ? byPart.get(parts[0]) : undefined;
+  return { parts, layers, byPart, singlePart };
+}
+
+// One synchronous reader per evaluation, shared by all calls to mix.
+// It never escapes the sampling pass or retains a removed player.
+class ChannelReader {
+  input!: Input<Source>;
+  spec!: PropertySpec;
+  contested = false;
+
+  read = (part: Part) => {
+    const { input, spec } = this;
+    const state = input.source.samples!;
+    const samples = state.singlePart ?? state.byPart?.get(part);
+    if (!samples) return;
+    if (!input.others) {
+      const times = samples.get(input.clip);
+      if (!times) return;
+      if (times.length === 1) return constrainValue(spec, sample(input.curve, times[0])!);
+      this.contested = true;
+      return;
+    }
+    let value: number | undefined;
+    for (const clip of samples.keys()) {
+      const curve = clip === input.clip ? input.curve : input.others.get(clip);
+      if (!curve) continue;
+      const times = samples.get(clip)!;
+      if (value !== undefined || times.length > 1) {
+        this.contested = true;
+        return;
+      }
+      value = constrainValue(spec, sample(curve, times[0])!);
+    }
+    return value;
+  };
 }
 
 const ignoreDrag = () => ({ move() {}, finish() {} });
@@ -135,6 +194,7 @@ export default class Playback {
   private sources = new Map<AnimationPlayer, Source>();
   private revision = observable.box(0);
   private targets = new Map<SceneNode, Destination<Source>>();
+  private destinations: Destination<Source>[] = [];
   private simulation = new Simulation();
   private dispose?: () => void;
   private overlays = new Map<SceneNode, PositionPreview>();
@@ -291,6 +351,7 @@ export default class Playback {
         this.overlays.delete(node);
       }
       this.targets = targets;
+      this.destinations = [...targets.values()];
       this.sources = sources;
       this.notify();
       if (resetSimulation) this.simulation.invalidate();
@@ -358,6 +419,7 @@ export default class Playback {
         this.catchingUp = false;
         this.sources.clear();
         this.targets.clear();
+        this.destinations = [];
         this.spanChanged.reportChanged();
       });
     }
@@ -438,6 +500,7 @@ export default class Playback {
     this.emitters = [];
     this.sources.clear();
     this.targets.clear();
+    this.destinations = [];
     this.savedSources = undefined;
     this.previous = undefined;
     this.simulation.invalidate();
@@ -456,6 +519,7 @@ export default class Playback {
     const events = source.events;
     const index = eventIndex(events, time);
     const previous = events[index];
+    source.sampleTime = undefined;
     // Preserve pause, stop, machine inputs and any restart at this exact time.
     // The pose and all earlier simulation ticks are unchanged.
     events.length = index + 1;
@@ -487,9 +551,11 @@ export default class Playback {
 
   setParameter(player: AnimationPlayer, name: string, value: number) {
     if (this.solo || !Number.isFinite(value)) return;
-    const parameter = this.sources.get(player)?.machine?.parameters.find(p => p.name === name);
+    const source = this.sources.get(player);
+    const parameter = source?.machine?.parameters.find(p => p.name === name);
     const state = this.status(player);
-    if (!state?.timeline || !parameter) return;
+    if (!source || !state?.timeline || !parameter) return;
+    source.sampleTime = undefined;
     state.timeline.set(state.elapsed, parameter.id, value);
     const destination = state.timeline.pose(state.elapsed);
     if (!this.initial && this.playing && state.playing && destination.state.id !== state.pose?.state.id) {
@@ -524,6 +590,7 @@ export default class Playback {
     const index = eventIndex(events, this.time);
     events.length = index && events[index].start === this.time ? index : index + 1;
     events.push(event);
+    source.sampleTime = undefined;
     this.spanChanged.reportChanged();
     this.finished = false;
     if (event.restart && !this.initial) this.deliver(player, source, this.time, this.time, true);
@@ -573,89 +640,112 @@ export default class Playback {
   }
 
   private apply(time: number, intermediate = false) {
-    const states = new Map([...this.sources.values()].map(source => [source, samplesAt(source, time)]));
+    const reader = new ChannelReader();
+    let repeated = true;
+    for (const source of this.sources.values()) {
+      if (source.sampleTime === time) continue;
+      source.samples = samplesAt(source, time);
+      source.sampleTime = time;
+      repeated = false;
+    }
     let conflicts = 0;
-    for (const [node, dest] of this.targets) {
-      const values: Partial<Record<Property, number[]>> = {};
-      let materialMasks: PositionPreview['materialMasks'];
+    let changed = this.displayedTime !== time;
+    for (let d = 0; d < this.destinations.length; d++) {
+      const dest = this.destinations[d];
+      const node = dest.node;
+      const reuse = repeated && dest.reusable;
+      const before = conflicts;
       let active = false;
-      for (const slot of dest.slots) {
-        const { base, spec, inputs } = slot;
-        let row: number[] | undefined;
-        let written = 0;
+      let layoutChanged = false;
+      let dirty = false;
+      let blended = false;
+      for (let s = 0; s < dest.slots.length; s++) {
+        const slot = dest.slots[s];
+        const { base, spec, inputs, row } = slot;
+        let written = reuse ? slot.written : 0;
         let contested = 0;
-        for (const input of inputs) {
-          if (contested & input.bit) continue;
-          const state = states.get(input.source);
-          if (!state || (!input.others && state.singlePart && !state.singlePart.has(input.clip))) continue;
-          const { index: i, bit } = input;
-          const fallback = slot.readScalar ? slot.readScalar() : base[i];
-          const result = mix(fallback, spec.discrete, state.parts, state.layers, part => {
-            let value: number | undefined;
-            const samples = state.samples.get(part);
-            if (!samples) return;
-            if (!input.others) {
-              const times = samples.get(input.clip);
-              if (!times) return;
-              if (times.length === 1) return constrainValue(spec, sample(input.curve, times[0])!);
+        if (!reuse) {
+          reader.spec = spec;
+          for (let j = 0; j < inputs.length; j++) {
+            const input = inputs[j];
+            const { index: i, bit } = input;
+            if (contested & bit) continue;
+            const state = input.source.samples;
+            if (!state || (!input.others && state.singlePart && !state.singlePart.has(input.clip))) continue;
+            if (!state.singlePart) blended = true;
+            reader.input = input;
+            reader.contested = false;
+            const fallback = slot.readScalar ? slot.readScalar() : base[i];
+            const result = mix(fallback, spec.discrete, state.parts, state.layers, reader.read);
+            if (reader.contested || (result !== undefined && (written & bit))) {
+              conflicts++;
               contested |= bit;
-              return;
+              written &= ~bit;
+              continue;
             }
-            for (const [clip, times] of samples) {
-              const curve = clip === input.clip ? input.curve : input.others.get(clip);
-              if (!curve) continue;
-              if (value !== undefined || times.length > 1) {
-                contested |= bit;
-                return;
-              }
-              value = constrainValue(spec, sample(curve, times[0])!);
+            if (result === undefined) continue;
+            const value = constrainValue(spec, result);
+            if (row[i] !== value) {
+              row[i] = value;
+              dirty = true;
             }
-            return value;
-          });
-          if (result !== undefined && (written & bit)) contested |= bit;
-          if (contested & bit) {
-            // Release only the disputed axis. Even a later paused write must
-            // reach the renderer without waiting for another playback sample.
-            conflicts++;
-            written &= ~bit;
-            if (row) row[i] = base[i];
-            continue;
+            written |= bit;
           }
-          if (result === undefined) continue;
-          row ??= base.slice(0, spec.labels.length);
-          row[i] = constrainValue(spec, result);
-          written |= bit;
         }
-        // Pinned preview holds the authored channels, even during fixed simulation steps.
-        if (dest.preview && (written || contested)) {
-          row ??= base.slice(0, spec.labels.length);
-          written = (1 << spec.labels.length) - 1;
-        }
-        slot.written = written;
-        if (written && row) {
+        // Unkeyed and contested axes continue to follow live writes, including
+        // during a pause. Pinned preview uses authored fallback values.
+        if (written || (dest.preview && contested)) {
           active = true;
-          values[slot.property] = row;
-          if (slot.materialKey) (materialMasks ??= {})[slot.materialKey] = written;
+          for (let i = 0; i < row.length; i++) {
+            if (!(written & (1 << i)) && row[i] !== base[i]) {
+              row[i] = base[i];
+              dirty = true;
+            }
+          }
+          if (dest.preview) written = (1 << row.length) - 1;
+        }
+        if (written !== slot.written) {
+          slot.written = written;
+          layoutChanged = true;
         }
       }
+      dest.reusable = !blended && before === conflicts;
       if (!active) {
-        if (this.overlays.has(node)) node.setPositionPreview();
-        this.overlays.delete(node);
+        if (this.overlays.delete(node)) {
+          node.setPositionPreview();
+          changed = true;
+        }
+        dest.overlay = undefined;
         continue;
       }
-      const { translate, rotate, scale, ...components } = values;
-      const overlay = {
-        position: (translate ?? dest.position) as Position,
-        positionMask: dest.translate?.written ?? 0, rotationMask: dest.rotate?.written ?? 0,
-        scaleMask: dest.scale?.written ?? 0, colorMask: dest.color?.written ?? 0,
-        rotation: rotate as Position | undefined, scale: scale as Position | undefined,
-        components, materialMasks, pinnedMaterials: dest.preview, beginDrag: ignoreDrag,
-      };
-      this.overlays.set(node, overlay);
-      node.setPositionPreview(overlay);
+      // Consumers compare previous membership when releasing a channel. Keep
+      // the old masks intact until they receive the replacement overlay.
+      if (!dest.overlay || layoutChanged) {
+        const components: Authored = {};
+        let materialMasks: PositionPreview['materialMasks'];
+        for (const slot of dest.slots) {
+          if (!slot.written || slot === dest.translate || slot === dest.rotate || slot === dest.scale) continue;
+          components[slot.property] = slot.row;
+          if (slot.materialKey) (materialMasks ??= {})[slot.materialKey] = slot.written;
+        }
+        dest.overlay = {
+          position: (dest.translate?.written ? dest.translate.row : dest.position) as Position,
+          positionMask: dest.translate?.written ?? 0, rotationMask: dest.rotate?.written ?? 0,
+          scaleMask: dest.scale?.written ?? 0, colorMask: dest.color?.written ?? 0,
+          rotation: dest.rotate?.written ? dest.rotate.row as Position : undefined,
+          scale: dest.scale?.written ? dest.scale.row as Position : undefined,
+          components, materialMasks, pinnedMaterials: dest.preview, beginDrag: ignoreDrag,
+        };
+        dirty = true;
+      }
+      if (dirty || node.positionPreview !== dest.overlay) {
+        this.overlays.set(node, dest.overlay);
+        node.setPositionPreview(dest.overlay);
+        changed = true;
+      }
     }
     if (intermediate) return;
-    if (this.displayedTime !== time) this.notify();
+    if (changed) this.notify();
     this.displayedTime = time;
     runInAction(() => {
       this.warning = conflicts ? conflicts + ' conflicting channels left unanimated'

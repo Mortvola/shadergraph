@@ -1,3 +1,4 @@
+import type { PositionPreview } from './AnimationPlayer';
 import type { MaterialKey } from './Material';
 import {
   axes, propertySpec, sample, targetKey, type Clip, type Curve, type Property, type PropertySpec, type PropertyTrack,
@@ -19,11 +20,11 @@ export function compileChannels(track: PropertyTrack, spec: PropertySpec) {
   return channels;
 }
 
-type Input<S> = Channel & { source: S, clip: Clip, others?: Map<Clip, Curve> };
+export type Input<S> = Channel & { source: S, clip: Clip, others?: Map<Clip, Curve> };
 
 type Slot<S> = {
   property: Property, spec: PropertySpec, base: readonly number[], inputs: Input<S>[], written: number,
-  materialKey?: MaterialKey,
+  row: number[], materialKey?: MaterialKey,
   readScalar?: () => number | undefined,
 };
 
@@ -63,7 +64,9 @@ export class Destination<S> {
   private readonly authored: Authored;
   private materialsLoaded = false;
 
-  private readonly node: SceneNode;
+  readonly node: SceneNode;
+  overlay?: PositionPreview;
+  reusable = false;
   readonly preview: boolean;
 
   constructor(node: SceneNode, preview = false) {
@@ -93,7 +96,8 @@ export class Destination<S> {
         : property === 'scale' ? live.scale : property === 'color' ? this.node.lightRuntime!.color : authored;
       const spec = propertySpec(property);
       const readScalar = !this.preview && spec.labels.length === 1 ? scalarReader(this.node, property) : undefined;
-      slot = { property, spec, base, readScalar, materialKey, inputs: [], written: 0 };
+      const row = base.slice(0, spec.labels.length);
+      slot = { property, spec, base, readScalar, materialKey, inputs: [], written: 0, row };
       if (property === 'translate' || property === 'rotate' || property === 'scale' || property === 'color') {
         this[property] = slot;
       }

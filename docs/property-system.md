@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–7 and 8.0–8.5 complete. Milestone 8.6 (evaluation performance) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–7 and 8.0–8.6 complete. Milestone 8.7 (integration verification) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -434,7 +434,19 @@ if (gain?.type === 'float') gain.value = 2;
 | Delete a placement or replace the scene tree | Release handles, callbacks and poses. Ignore obsolete cube and particle requests. Reparenting preserves the placement. |
 | Refresh a shader during compilation | Discard stale results and errors. Waiting drawables share the latest build for that material variant. |
 
-After an edit, playback reconciles the destination list and reapplies an already displayed pose at the current time, including while paused. This still samples the active scene. Further work on evaluation cost belongs in 8.6. See the [binding measurements](property-benchmarks.md#milestone-85-binding-invalidation).
+After an edit, playback reconciles the destination list and reapplies an already displayed pose at the current time, including while paused. The evaluation pass still visits all active destinations. Milestone 8.6 reuses valid results within that pass. See the [binding measurements](property-benchmarks.md#milestone-85-binding-invalidation).
+
+## Milestone 8.6 — Evaluation performance
+
+[Playback](../src/Animation/Playback.ts) retains one sample lookup per player and a list of active destinations. A simple clip updates its existing time entry. Nested sequences and machine blends still build their active parts when time changes. Playback commands, speed edits and machine parameter changes invalidate the affected player's sample, including at the same playhead time.
+
+Each [destination](../src/Animation/TrackBindings.ts) owns its numeric rows. A stable set of channel masks reuses the pose object. When a mask changes, playback submits a replacement so that the renderer can detect released channels. Treat a pose as a live view. Copy the numeric values if a consumer needs a historical snapshot.
+
+- Repeated evaluations at the same time can reuse uncontested, unblended keys. This includes the final display pass after a matching fixed simulation tick.
+- Unkeyed axes continue to read live values. Blends and conflicts are evaluated again because their result can depend on a live write. Inspector updates and material submission follow changed values even when the clock is paused.
+- Ending a track restores live channels. Stopping playback releases the destination list and sample storage. Runtime property writes require no new listeners or persistence operations.
+
+See the [allocation profiles and timing measurements](property-benchmarks.md#milestone-86-evaluation-performance).
 
 ## Runtime access and invalidation
 
@@ -518,7 +530,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.3. Standardize precedence | Preserve unkeyed live channels and reveal masked writes on release. Verify stop and preview behavior. |
 | [x] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |
 | [x] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
-| [ ] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
+| [x] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
 | [ ] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |

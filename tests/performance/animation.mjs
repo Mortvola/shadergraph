@@ -136,14 +136,13 @@ async function materials(swapping) {
   const replacements = [2, 3, 1];
   let tick = -1;
   let selection = 1;
-  const step = () => {
-    tick++;
+  const evaluate = sampleTick => {
     if (swapping) {
       selection = replacements[tick % replacements.length];
       nodes[0].particleRuntime.setMaterial(selection);
     }
     // Seek evaluates the actual playback bindings without advancing particle simulation.
-    playback.seek(tick / 64);
+    playback.seek(sampleTick / 64);
     let sum = 0;
     for (let i = 0; i < count; i++) {
       const state = uniforms[i];
@@ -154,6 +153,18 @@ async function materials(swapping) {
     }
     return sum;
   };
+  const step = () => evaluate(++tick);
+  if (!swapping) {
+    // A single evaluation can be shorter than the browser clock resolution.
+    // Time eight distinct samples ending at the original checksum position.
+    // Allocation and GC profiling still use individual steps.
+    const repetitions = 8;
+    step.timed = () => {
+      for (let i = 1; i < repetitions; i++) evaluate(tick + i / repetitions);
+      return step();
+    };
+    step.timed.repetitions = repetitions;
+  }
   step.verify = () => {
     verify();
     check(selection === 3 ? playback.warning.includes('missing') : !playback.warning, 'Stale material warning');

@@ -305,3 +305,21 @@ The unchanged animation and particle budgets passed across three Chrome launches
 The dense workload retained 16.97 MiB and allocated about 1.08 MiB per step. Timing varies with machine load. The scene history suite also checks binding identity and counts hierarchy walks, player compilations and simulation invalidations independently of timing. The WebGPU fixture passed 25 frames with six lighting uploads.
 
 Seven of eight property workloads passed. The transform-only `script` workload measured 4.3 ms median and 4.7 ms p95 against limits of 4.2 ms and 4.625 ms. The same workload exceeded both limits on 8.3 and 8.4. Keep the limits unchanged and investigate during 8.6.
+
+## Milestone 8.6 evaluation performance
+
+Run `npm run bench:animation -- --allocations` or `node tests/performance/run.mjs --allocations` to print the largest sampled allocation sites per workload. Stack names can be minified. Use the regular three-launch checks for comparisons. The initial dense profile concentrated allocations in playback evaluation, per-channel callbacks and array copies. Indexed iteration, shared channel reading and retained rows reduced the measured cost.
+
+| Workload | Median ms | p95 ms | Allocated KiB per step | Heap MiB | Collections per 20 steps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| denseTracks | 1.0 | 1.4 | 104.9 | 16.98 | 2 |
+| partialChannels | 0.2 | 0.3 | 29.6 | 7.49 | 0 |
+| layerBlend | 0.2 | 0.5 | 54.4 | 7.58 | 0 |
+| shaderParameters | 0.050 | 0.075 | 26.4 | 40.88 | 0 |
+| materialSwap | 0.1 | 0.3 | 81.2 | 40.59 | 1 |
+
+The dense workload allocated about 90% less per step than the recorded 8.5 run (1,102.4 KiB). Retained heap rose from 16.97 to 16.98 MiB. All five animation workloads, five particle workloads and eight property workloads passed their existing limits and checksums. WebGPU checks passed across 25 frames.
+
+Individual shader parameter samples sometimes measured zero at Chrome's clock resolution. The timed batches now average eight distinct, evenly spaced evaluations ending at each original checksum position. The reported p95 is for these normalized batches. Earlier single-step percentiles are less directly comparable. Warmup, allocation sampling and GC tracing still use single evaluations.
+
+The transform-only script workload measured 3.6 ms median and 4.1 ms p95, with no sampled allocation or traced collections. Isolated trials of alternative array storage and translation updates showed no consistent advantage. The existing transform implementation and budgets remain unchanged. Prior misses and variation between runs warrant monitoring in 8.7.

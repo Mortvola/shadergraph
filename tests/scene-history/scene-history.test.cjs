@@ -6655,3 +6655,66 @@ test('pinned preview drops removed overlays even when the selected clip is uncha
   playback.pin();
   assert.equal(playback.targets.size, 0);
 });
+
+test('repeated evaluation reuses rows, keeps paused live channels current and releases old masks', async t => {
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Reuse' }, new Map([
+    ['Transform', { translate: [1, 2, 3] }], ['Cube', { materialId: 1 }],
+    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'X' }, { clipId: 2, alias: 'Y' }], autoplay: 'X' }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const key = (time, value) => ({ time, value, interpolation: 'linear' });
+  const track = (property, axis) => ({
+    target: clipModule.bind(clipModule.rootPosition, property),
+    channels: { [axis]: [key(0, 0), key(2, 2)] },
+  });
+  const clips = [
+    { duration: 2, tracks: [track('translate', 'x'), track('rotate', 'z'), track(cubeTint, 'w')] },
+    { duration: 2, tracks: [track('translate', 'y'), track('scale', 'x')] },
+  ];
+  const playback = new playbackModule.default(node, { find: id => ({ clip: clips[id - 1] }) });
+  const frame = () => playback.frame(0, { particleSystems: [], updateTransforms() {} }, async () => {});
+  playback.seek(0.25);
+  const preview = node.positionPreview;
+  const position = preview.position, tint = preview.components[cubeTint];
+  const sample = t.mock.method(clipModule, 'sample');
+  const submit = t.mock.method(node, 'setPositionPreview');
+  const observed = [];
+  const dispose = mobx.autorun(() => {
+    const pose = playback.pose(node);
+    if (pose) observed.push([...pose.position]);
+  });
+  t.after(dispose);
+  await frame();
+  playback.seek(0.25);
+  assert.equal(sample.mock.callCount(), 0);
+  assert.equal(submit.mock.callCount(), 0);
+  playback.apply(0.5, true);
+  playback.seek(0.5);
+  assert.equal(sample.mock.callCount(), 3);
+  assert.equal(submit.mock.callCount(), 1);
+  assert.equal(node.positionPreview, preview);
+  assert.equal(preview.components[cubeTint], tint);
+  assert.equal(tint[3], 0.5);
+  assert.equal(preview.position, position);
+  assert.equal(node.renderNode.translate[0], 0.5);
+  const live = node.transformRuntime;
+  live.setPosition(7, 8, 9);
+  live.setRotation(1, 2, 3);
+  node.cubeRuntime.material.parameter('tint').value = [0, 1, 0, 1];
+  await frame();
+  assert.equal(sample.mock.callCount(), 3);
+  assert.deepEqual(observed.at(-1), [0.5, 8, 9]);
+  assert.deepEqual([...tint], [0, 1, 0, 0.5]);
+  node.animationPlayerRuntime.play(2);
+  assert.equal(node.positionPreview.positionMask, 2);
+  assert.deepEqual([...node.renderNode.translate], [7, 0, 9]);
+  assert.deepEqual([...node.renderNode.angles], [1, 2, 3]);
+  assert.equal(node.positionPreview.components[cubeTint], undefined);
+  assert.equal(node.positionPreview.materialMasks, undefined);
+  assert.equal(node.renderNode.scale[0], 0);
+  node.animationPlayerRuntime.stop();
+  assert.equal(node.positionPreview, undefined);
+  assert.deepEqual([...node.renderNode.scale], [1, 1, 1]);
+  assert.deepEqual([...node.renderNode.translate], [7, 8, 9]);
+  playback.stop();
+});
