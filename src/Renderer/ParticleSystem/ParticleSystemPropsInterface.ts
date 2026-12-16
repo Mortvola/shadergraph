@@ -55,7 +55,5 @@ export interface ParticleSystemPropsInterface {
 
   resetRuntime(): void;
 
-  handleChange: () => void;
-
   toDescriptor(overridesOnly: boolean): ParticleSystemPropsDescriptor | undefined;
 }

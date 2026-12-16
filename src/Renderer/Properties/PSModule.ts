@@ -4,26 +4,11 @@ import { isProperty } from './Types';
 class PSModule {
   enabled: PSBoolean;
 
-  set onChange(value: (() => void) | undefined) {
-    this.setOnChange(value)
-  }
-
-  get onChange(): (() => void) | undefined {
-    return this.enabled.onChange
-  }
-
   constructor(
     enabled: boolean | PSBoolean | undefined,
     defaultEnabled = false,
-    onChange?: () => void,
   ) {
-    this.enabled = enabled instanceof PSBoolean ? enabled : new PSBoolean(enabled, defaultEnabled, onChange)
-  }
-
-  protected setOnChange(onChange?: () => void) {
-    if (this.enabled !== undefined) {
-      this.enabled.onChange = onChange;
-    }
+    this.enabled = enabled instanceof PSBoolean ? enabled : new PSBoolean(enabled, defaultEnabled)
   }
 
   get hasOverrides(): boolean {

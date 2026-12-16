@@ -7,11 +7,9 @@ class Cone {
 
   originRadius: PSNumber;
 
-  constructor(descriptor?: ConeDescriptor, onChange?: () => void) {
-    this.angle = new PSNumber(descriptor?.angle, SHAPE_DEFAULTS.cone.angle, onChange);
-    this.originRadius = new PSNumber(
-      descriptor?.originRadius, SHAPE_DEFAULTS.cone.originRadius, onChange,
-    );
+  constructor(descriptor?: ConeDescriptor) {
+    this.angle = new PSNumber(descriptor?.angle, SHAPE_DEFAULTS.cone.angle);
+    this.originRadius = new PSNumber(descriptor?.originRadius, SHAPE_DEFAULTS.cone.originRadius);
   }
 
   toDescriptor(overridesOnly: boolean): ConeDescriptor | undefined {

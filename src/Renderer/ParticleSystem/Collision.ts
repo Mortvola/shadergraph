@@ -10,11 +10,11 @@ class Collision extends PSModule {
 
   dampen: PSNumber;
 
-  constructor(descriptor?: CollisionDescriptor, onChange?: () => void) {
-    super(descriptor?.enabled, COLLISION_DEFAULTS.enabled, onChange);
+  constructor(descriptor?: CollisionDescriptor) {
+    super(descriptor?.enabled, COLLISION_DEFAULTS.enabled);
 
-    this.bounce = new PSNumber(descriptor?.bounce, COLLISION_DEFAULTS.bounce, onChange);
-    this.dampen = new PSNumber(descriptor?.dampen, COLLISION_DEFAULTS.dampen, onChange);
+    this.bounce = new PSNumber(descriptor?.bounce, COLLISION_DEFAULTS.bounce);
+    this.dampen = new PSNumber(descriptor?.dampen, COLLISION_DEFAULTS.dampen);
   }
 
   update(descriptor?: CollisionDescriptor, override = false) {
@@ -35,13 +35,6 @@ class Collision extends PSModule {
     }
 
     return removeUndefinedKeys(descriptor)
-  }
-
-  protected setOnChange(onChange: () => void) {
-    super.setOnChange(onChange)
-
-    this.bounce.onChange = onChange;
-    this.dampen.onChange = onChange;
   }
 }
 

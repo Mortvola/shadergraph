@@ -10,9 +10,8 @@ class Sphere {
   constructor(
     hemisphere = false,
     descriptor?: SphereDescriptor,
-    onChange?: () => void,
   ) {
-    this.radius = new PSNumber(descriptor?.radius, SHAPE_DEFAULTS.sphereRadius, onChange)
+    this.radius = new PSNumber(descriptor?.radius, SHAPE_DEFAULTS.sphereRadius)
     this.hemisphere = hemisphere;
   }
 

@@ -6,12 +6,10 @@ import PSValue3D from '../Properties/PSValue3D';
 class LifetimeSize extends PSModule {
   size: PSValue3D;
 
-  constructor(
-    descriptor?: LifetimeSizeDescriptor, onChange?: () => void,
-  ) {
-    super(descriptor?.enabled, undefined, onChange);
+  constructor(descriptor?: LifetimeSizeDescriptor) {
+    super(descriptor?.enabled);
 
-    this.size = new PSValue3D(descriptor?.size, undefined, onChange);
+    this.size = new PSValue3D(descriptor?.size);
   }
 
   update(descriptor?: LifetimeSizeDescriptor, override = false) {

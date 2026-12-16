@@ -7,12 +7,10 @@ import { removeUndefinedKeys } from '../Properties/Types';
 class LifetimeColor extends PSModule {
   color: PSColor;
 
-  constructor(
-    descriptor?: LifetimeColorDescriptor, onChange?: () => void,
-  ) {
-    super(descriptor?.enabled, undefined, onChange);
+  constructor(descriptor?: LifetimeColorDescriptor) {
+    super(descriptor?.enabled);
 
-    this.color = new PSColor(descriptor?.color, onChange);
+    this.color = new PSColor(descriptor?.color);
 
     makeObservable(this, {
       color: observable,

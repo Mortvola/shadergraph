@@ -63,7 +63,7 @@ export class AuthoredProperty<T, D = T> extends PropertyBase {
   }
 }
 
-// Legacy fields can receive a callback after construction (e.g. particle modules).
+// Legacy fields can receive a callback after construction.
 export class Property<T, D = T> extends AuthoredProperty<T, D> {
   constructor(value: T | undefined, defaultValue: T, onChange?: () => void) {
     super(value, defaultValue);

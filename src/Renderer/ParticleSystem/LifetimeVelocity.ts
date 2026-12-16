@@ -7,14 +7,10 @@ import { removeUndefinedKeys } from '../Properties/Types';
 class LifetimeVelocity extends PSModule {
   speedModifier: PSValue;
 
-  constructor(
-    descriptor?: LifetimeVelocityDescriptor, onChange?: () => void,
-  ) {
-    super(descriptor?.enabled, undefined, onChange);
+  constructor(descriptor?: LifetimeVelocityDescriptor) {
+    super(descriptor?.enabled);
 
-    this.speedModifier = new PSValue(
-      descriptor?.speedModifier, undefined, onChange,
-    );
+    this.speedModifier = new PSValue(descriptor?.speedModifier);
 
     makeObservable(this, {
       speedModifier: observable,

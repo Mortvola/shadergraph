@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.2.0 complete. Milestone 10.2.1 (particle autosave removal) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.2.1 complete. Milestone 10.2.2 (particle field synchronization) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -700,7 +700,7 @@ Pinned clip preview uses [authored particle values](../src/Animation/Bindings.ts
 - `npm run test:inspector` exercises nested placements, Apply, Revert, Undo, Redo and reload. The [binding test](../tests/inspector/particle-bindings.mjs) rejects a rate override during a lifetime curve preview. The rejected rate must stay inherited after the curve saves and reloads. Undo restores the prior curve and the sibling stays unchanged.
 - `npm run test:scene-history` covers database replay, placement isolation, runtime resets and paused pose notifications. See the [paired benchmarks](property-benchmarks.md#milestone-958--particle-inspector-integration) for runtime costs.
 
-The [authoring reaction](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) still compares component snapshots on authored changes, including silent previews. Particle updates and presentation read prepared runtime state. The Inspector builds a burst count descriptor when editing that row. [SceneObject](../src/Scene/Types/SceneObject.ts) still installs the legacy whole-component save callback. Retiring it and checking any remaining snapshot writers belongs to milestone 10.
+The [authoring reaction](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) still compares component snapshots on authored changes, including silent previews. Particle updates and presentation read prepared runtime state. The Inspector builds a burst count descriptor when editing that row. [Milestone 10.2.1](#milestone-1021--particle-autosave-removal) retired the legacy particle save callback.
 
 ## Milestone 9.6 — Inspector integration verification
 
@@ -733,13 +733,21 @@ The [persistence and runtime audit](property-cleanup.md) traces component callba
 - For live changes, use `node.transformRuntime`. Script writes and animation poses remain independent of authoring and history.
 - The [scene-history tests](../tests/scene-history/scene-history.test.cjs) reject a position save while a newer Scale X edit commits zero. They verify immediate rendering, sibling isolation, history and reload on definitions and placements. The reverse case preserves an open rotation drag after an axis save fails.
 
-See the [benchmark comparison](property-benchmarks.md#milestone-101--transform-persistence-cleanup). Particle callbacks and the Animation Player placement writer still require the shared descriptor queue.
+See the [benchmark comparison](property-benchmarks.md#milestone-101--transform-persistence-cleanup). At 10.1 the particle callbacks and the Animation Player placement writer still required the shared descriptor queue.
 
 ## Milestone 10.2.0 — Particle authoring baseline
 
 The [gesture tests](../tests/inspector/particle-gestures.mjs) exercise emission rate, lifetime, separate-axis size, gradient opacity and ordered burst counts on one of two nested prefab placements. A preview must update the prepared runtime value immediately, preserve the active editor target and unrelated live speed, and leave the sibling untouched. Cancel discards the pending override without a write. Commit saves once and supports reload, runtime reset, Undo and Redo.
 
-Every 32-update gesture called the full particle descriptor builder 32 times. The Inspector suite reports this count separately from [continuous editing timings](property-benchmarks.md#milestone-1020--particle-authoring-baseline). Keep the count diagnostic so the synchronization work can reduce it. The [save failure tests](scene-history-testing.md#mixed-property-saves) now cover both persistence routes before removal of the callbacks.
+Every 32-update gesture called the full particle descriptor builder 32 times. The Inspector suite reports this count separately from [continuous editing timings](property-benchmarks.md#milestone-1020--particle-authoring-baseline). Keep the count diagnostic so the synchronization work can reduce it. The [save failure tests](scene-history-testing.md#mixed-property-saves) covered both persistence routes before removal of the callbacks.
+
+## Milestone 10.2.1 — Particle autosave removal
+
+Particle Inspector edits use explicit scene field transactions for persistence, override membership and history. [ParticleSystemProps](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) and its modules no longer forward save callbacks. Removing the last caller also retired `SceneObject.saveComponent`. Object names and Animation Player placement writes still use the shared descriptor queue.
+
+Direct authored setters update the in-memory model and live emitter without queuing a save or creating history. They **change the authored reset value**. Scripts and playback should continue to write to the particle runtime for temporary changes. The [PostgreSQL tests](scene-history-testing.md#mixed-property-saves) verify both definitions and placements, including edits rejected while a newer preview is active.
+
+The synchronization reaction still builds 32 descriptors per 32 preview updates in each [measured gesture](property-benchmarks.md#milestone-1020--particle-authoring-baseline). Replace that comparison in 10.2.2 before removing redundant reactions in 10.2.3.
 
 ## Remaining technical debt
 
@@ -761,7 +769,8 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 ### Milestone 10 — Persistence and runtime boundaries
 
 - [x] **Inventory whole-component saves.** See the [10.0 audit](property-cleanup.md#which-writes-still-use-snapshots) for the remaining writers and their tests.
-- [ ] **Retire redundant whole-component saves.** [SceneObject](../src/Scene/Types/SceneObject.ts) still installs the particle `onChange` callback that can serialize a component or all local overrides. Migrate remaining callers and preserve necessary snapshot writers. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist. Repeat delayed and rejected save tests with an active preview and verify confirmed values, local flags and history after reload.
+- [x] **Retire redundant component autosaves.** Transform and particle edits use explicit fields. [Milestone 10.2.1](#milestone-1021--particle-autosave-removal) retains the field-only failure and replay tests.
+- [ ] **Consolidate remaining descriptor writes.** Preserve name changes and Animation Player placement dependencies during 10.3. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist.
 - [ ] **Verify runtime isolation after cleanup.** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
 
 ### Scaling questions to measure
@@ -834,7 +843,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.0. Inventory dependencies | [Trace save paths and reactions](property-cleanup.md), capture baselines and add failure and runtime isolation tests. |
 | [x] | 10.1. Clean up Transform persistence | [Retire redundant vector autosaves](#milestone-101--transform-persistence-cleanup). Preserve live updates, viewport gestures, atomic channels and replay. |
 | [x] | 10.2.0. Establish particle authoring coverage | [Measure continuous editing](#milestone-1020--particle-authoring-baseline) and exercise field-only save failures. |
-| [ ] | 10.2.1. Remove particle autosave callbacks | Retain explicit field persistence and live previews. Retire mixed-save fixtures as the legacy route disappears. |
+| [x] | 10.2.1. Remove particle autosave callbacks | [Keep particle persistence explicit](#milestone-1021--particle-autosave-removal) and verify direct mutations leave storage and history untouched. |
 | [ ] | 10.2.2. Synchronize particle fields | Replace full authored snapshot comparisons during edits. Preserve unrelated runtime values and reset behavior. |
 | [ ] | 10.2.3. Remove redundant reactions | Retire particle reactions once explicit synchronization covers their callers. |
 | [ ] | 10.2.4. Verify particle integration | Recheck persistence, prefab overrides, preview, replay and reset. Compare editing and simulation against their baselines. |

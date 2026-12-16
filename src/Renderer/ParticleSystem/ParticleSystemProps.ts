@@ -78,83 +78,34 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
 
   private authored!: ParticleValues;
 
-  constructor(
-    descriptor?: ParticleSystemPropsDescriptor,
-  ) {
+  constructor(descriptor?: ParticleSystemPropsDescriptor) {
     super();
 
-    this.duration = new PSNumber(descriptor?.duration, PARTICLE_SYSTEM_DEFAULTS.duration, this.handleChange);
-    this.startDelay = new PSNumber(
-      descriptor?.startDelay, PARTICLE_SYSTEM_DEFAULTS.startDelay, this.handleChange,
-    );
-    this.loop = new PSBoolean(descriptor?.loop, PARTICLE_SYSTEM_DEFAULTS.loop, this.handleChange);
-
-    this.emissions = new Emissions(descriptor?.emissions, this.handleChange);
-
-    this.maxPoints = new PSNumber(
-      descriptor?.maxPoints, PARTICLE_SYSTEM_DEFAULTS.maxPoints, this.handleChange,
-    );
-
-    this.lifetime = new PSValue(
-      descriptor?.lifetime,
-      PARTICLE_VALUE_DEFAULTS.lifetime,
-      this.handleChange,
-    );
-
-    this.shape = new Shape(descriptor?.shape, this.handleChange);
-    this.startSpeed = new PSValue(
-      descriptor?.startSpeed, PARTICLE_VALUE_DEFAULTS.startSpeed, this.handleChange,
-    );
-
-    this.startSize = new PSValue3D(
-      descriptor?.startSize, undefined, this.handleChange,
-    );
-
-    this.startRotation = new PSValue3D(
-      descriptor?.startRotation, undefined, this.handleChange,
-    );
-
-    this.startColor = new PSColor(
-      descriptor?.startColor, this.handleChange,
-    );
-
-    this.space = new PSSpace(
-      descriptor?.space, PARTICLE_SYSTEM_DEFAULTS.space, this.handleChange,
-    );
-
-    this.lifetimeSize = new LifetimeSize(
-      descriptor?.lifetimeSize, this.handleChange,
-    );
-
-    this.lifetimeRotation = new LifetimeRotation(
-      descriptor?.lifetimeRotation, this.handleChange,
-    )
-
-    this.lifetimeVelocity = new LifetimeVelocity(
-      descriptor?.lifetimeVelocity, this.handleChange,
-    );
-
-    this.lifetimeColor = new LifetimeColor(
-      descriptor?.lifetimeColor, this.handleChange,
-    );
-
-    this.gravityModifier = new PSValue(
-      descriptor?.gravityModifier,
-      PARTICLE_VALUE_DEFAULTS.gravityModifier,
-      this.handleChange,
-    );
-
-    this.collision = new Collision(descriptor?.collision, this.handleChange);
-
+    this.duration = new PSNumber(descriptor?.duration, PARTICLE_SYSTEM_DEFAULTS.duration);
+    this.startDelay = new PSNumber(descriptor?.startDelay, PARTICLE_SYSTEM_DEFAULTS.startDelay);
+    this.loop = new PSBoolean(descriptor?.loop, PARTICLE_SYSTEM_DEFAULTS.loop);
+    this.emissions = new Emissions(descriptor?.emissions);
+    this.maxPoints = new PSNumber(descriptor?.maxPoints, PARTICLE_SYSTEM_DEFAULTS.maxPoints);
+    this.lifetime = new PSValue(descriptor?.lifetime, PARTICLE_VALUE_DEFAULTS.lifetime);
+    this.shape = new Shape(descriptor?.shape);
+    this.startSpeed = new PSValue(descriptor?.startSpeed, PARTICLE_VALUE_DEFAULTS.startSpeed);
+    this.startSize = new PSValue3D(descriptor?.startSize);
+    this.startRotation = new PSValue3D(descriptor?.startRotation);
+    this.startColor = new PSColor(descriptor?.startColor);
+    this.space = new PSSpace(descriptor?.space, PARTICLE_SYSTEM_DEFAULTS.space);
+    this.lifetimeSize = new LifetimeSize(descriptor?.lifetimeSize);
+    this.lifetimeRotation = new LifetimeRotation(descriptor?.lifetimeRotation);
+    this.lifetimeVelocity = new LifetimeVelocity(descriptor?.lifetimeVelocity);
+    this.lifetimeColor = new LifetimeColor(descriptor?.lifetimeColor);
+    this.gravityModifier = new PSValue(descriptor?.gravityModifier, PARTICLE_VALUE_DEFAULTS.gravityModifier);
+    this.collision = new Collision(descriptor?.collision);
     this.renderer = new Renderer(
       descriptor?.renderer,
       { enabled: PARTICLE_SYSTEM_DEFAULTS.rendererEnabled, mode: RenderMode.Billboard },
-      this.handleChange,
       this.emissions.runtime,
     );
 
-    // Observe authoring only. Silent history/preview edits bypass persistence
-    // callbacks but still need to reach the affected runtime fields.
+    // Keep previews and history replay live. Scene field edits own persistence.
     reaction(() => this.toDescriptor(false) as ParticleValues, (next, previous) => {
       this.authored = next;
       if (!previous) this.resetRuntime();
@@ -196,14 +147,6 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
       this.collision.update(descriptor.collision, override);
       this.renderer.update(descriptor.renderer, override, reset);
     });
-  }
-
-  onChange?: () => void;
-
-  handleChange = () => {
-    if (this.onChange) {
-      this.onChange();
-    }
   }
 
   toDescriptor(overridesOnly: boolean): ParticleSystemPropsDescriptor | undefined {

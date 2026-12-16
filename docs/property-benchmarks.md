@@ -475,3 +475,7 @@ After 12 warmup steps, each launch measures three runs of 30 batches of eight pr
 | Second burst count curve | 0.2250 | 0.2625 | 5.2 | 0.95 | 110.5 | 1 | 0.200 |
 
 Use `npm run test:inspector` to inspect `particleSnapshotsPerDrag`. Each gesture produced 32 whole-component descriptor calls in 32 updates before cleanup. Compare counts alongside the raw timings and sampled allocations. The shared timing allowances exceed these short preview times, so a passing budget alone can miss smaller slowdowns.
+
+## Milestone 10.2.1 — Particle autosave removal
+
+After [removing particle save callbacks](property-system.md#milestone-1021--particle-autosave-removal), all five workloads passed the unchanged 10.2.0 checks across three browser launches. Median preview times matched the baseline at the measured precision. The largest p95 change was the second burst count curve, from 0.2625 to 0.3250 ms per preview. Each gesture still built 32 full descriptors for 32 updates. Use the original 10.2.0 reference for the field synchronization comparison.

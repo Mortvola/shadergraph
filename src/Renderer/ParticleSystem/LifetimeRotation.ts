@@ -8,14 +8,10 @@ import PSValue3D from '../Properties/PSValue3D';
 class LifetimeRotation extends PSModule {
   angularVelocity: PSValue3D;
 
-  constructor(
-    descriptor?: LifetimeRotationDescriptor, onChange?: () => void,
-  ) {
-    super(descriptor?.enabled, undefined, onChange);
+  constructor(descriptor?: LifetimeRotationDescriptor) {
+    super(descriptor?.enabled);
 
-    this.angularVelocity = new PSValue3D(
-      descriptor?.angularVelocity, undefined, onChange,
-    );
+    this.angularVelocity = new PSValue3D(descriptor?.angularVelocity);
   }
 
   update(descriptor?: LifetimeRotationDescriptor, override = false) {

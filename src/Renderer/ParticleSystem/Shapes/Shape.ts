@@ -15,19 +15,14 @@ class Shape extends PSModule {
 
   hemisphere: Sphere;
 
-  constructor(
-    descriptor?: ShapeDescriptor,
-    onChange?: () => void,
-  ) {
-    super(descriptor?.enabled, SHAPE_DEFAULTS.enabled, onChange);
+  constructor(descriptor?: ShapeDescriptor) {
+    super(descriptor?.enabled, SHAPE_DEFAULTS.enabled);
 
-    this.type = new PSShapeType(
-      descriptor?.type, SHAPE_DEFAULTS.type, onChange,
-    )
+    this.type = new PSShapeType(descriptor?.type, SHAPE_DEFAULTS.type)
 
-    this.cone = new Cone(descriptor?.cone, onChange);
-    this.sphere = new Sphere(false, descriptor?.sphere, onChange);
-    this.hemisphere = new Sphere(true, descriptor?.hemisphere, onChange);
+    this.cone = new Cone(descriptor?.cone);
+    this.sphere = new Sphere(false, descriptor?.sphere);
+    this.hemisphere = new Sphere(true, descriptor?.hemisphere);
   }
 
   update(descriptor?: ShapeDescriptor, override = false) {

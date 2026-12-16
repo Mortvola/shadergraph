@@ -17,8 +17,8 @@ export const EMISSIONS_DEFAULTS = {
 // Both ordinary edits and silent replacements (inheritance, undo, rollback)
 // pass through assign. Synchronize there without subscribing to runtime writes.
 class EmissionsEnabled extends PSBoolean {
-  constructor(private readonly runtime: ParticleRuntime, onChange?: () => void) {
-    super(runtime.emissionsEnabled, EMISSIONS_DEFAULTS.enabled, onChange);
+  constructor(private readonly runtime: ParticleRuntime) {
+    super(runtime.emissionsEnabled, EMISSIONS_DEFAULTS.enabled);
   }
 
   protected override assign(value: boolean, override: boolean) {
@@ -28,8 +28,8 @@ class EmissionsEnabled extends PSBoolean {
 }
 
 class EmissionRate extends PSNumber {
-  constructor(private readonly runtime: ParticleRuntime, onChange?: () => void) {
-    super(runtime.emissionRate, EMISSIONS_DEFAULTS.rate, onChange);
+  constructor(private readonly runtime: ParticleRuntime) {
+    super(runtime.emissionRate, EMISSIONS_DEFAULTS.rate);
   }
 
   protected override assign(value: number, override: boolean) {
@@ -44,21 +44,21 @@ class Emissions extends PSModule {
 
   bursts: PSBursts;
 
-  constructor(descriptor?: EmissionsDescriptor, onChange?: () => void) {
+  constructor(descriptor?: EmissionsDescriptor) {
     const runtime = new ParticleRuntime(
       emissionRate.codec.decode(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate),
       emissionsEnabled.codec.decode(descriptor?.enabled ?? EMISSIONS_DEFAULTS.enabled),
     );
-    super(new EmissionsEnabled(runtime, onChange));
+    super(new EmissionsEnabled(runtime));
     this.runtime = runtime;
-    this.rate = new EmissionRate(this.runtime, this.onChange);
-    this.bursts = new PSBursts(descriptor?.bursts?.map((burst) => this.createBurst(burst)), undefined, this.onChange);
+    this.rate = new EmissionRate(this.runtime);
+    this.bursts = new PSBursts(descriptor?.bursts?.map((burst) => this.createBurst(burst)));
   }
 
   createBurst(descriptor: BurstDescriptor = {
     time: 0, count: { value: [1, 1] }, cycles: 1, interval: 1, probability: 1,
   }): Burst {
-    const count = new PSValue(descriptor.count, undefined, this.onChange);
+    const count = new PSValue(descriptor.count);
     return {
       key: uuidv4(), count, time: descriptor.time, cycles: descriptor.cycles,
       interval: descriptor.interval ?? 1, probability: descriptor.probability,

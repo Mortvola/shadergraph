@@ -29,27 +29,19 @@ class Renderer extends PSModule {
   constructor(
     descriptor?: RendererDescriptor,
     defaultDescriptor?: RendererDescriptor,
-    onChange?: () => void,
     private readonly runtime?: ParticleRuntime,
   ) {
-    super(descriptor?.enabled, defaultDescriptor?.enabled, onChange);
+    super(descriptor?.enabled, defaultDescriptor?.enabled);
 
     if (runtime) runtime.onLoadError = error => runInAction(() => { this.loadError = error; });
 
-    this.materialId = new PSMaterialItem(
-      descriptor?.materialId, this.notifyChange,
-    )
+    this.materialId = new PSMaterialItem(descriptor?.materialId)
 
-    this.meshId = new PSMeshItem(descriptor?.meshId, this.notifyChange)
+    this.meshId = new PSMeshItem(descriptor?.meshId)
 
-    this.mode = new PSRenderMode(
-      descriptor?.mode, defaultDescriptor?.mode, this.notifyChange,
-    );
+    this.mode = new PSRenderMode(descriptor?.mode, defaultDescriptor?.mode);
 
-    this.renderAlignment = new PSRenderAlignment(
-      descriptor?.renderAlignment, defaultDescriptor?.renderAlignment,
-      this.notifyChange,
-    );
+    this.renderAlignment = new PSRenderAlignment(descriptor?.renderAlignment, defaultDescriptor?.renderAlignment);
   }
 
   update(descriptor?: RendererDescriptor, override = false, reset = false) {
@@ -67,10 +59,6 @@ class Renderer extends PSModule {
       this.meshId.replace(descriptor.meshId, override);
     }
   }
-
-  private notifyChange = () => {
-    this.onChange?.();
-  };
 
   toDescriptor(overridesOnly: boolean): RendererDescriptor | undefined {
     const descriptor = {

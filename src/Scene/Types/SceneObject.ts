@@ -3,7 +3,6 @@ import { observable, runInAction } from 'mobx';
 import {
   type ComponentPropsDescriptor,
   ComponentType, type LightPropsDescriptor,
-  type SceneObjectComponent,
 } from '../../Renderer/Types';
 import {
   type SceneObjectInterface, type SceneObjectDescriptor,
@@ -83,17 +82,9 @@ class SceneObject implements SceneObjectInterface {
         break;
       }
 
-      case ComponentType.ParticleSystem: {
-        const propsDescriptor = descriptor as ParticleSystemPropsDescriptor;
-
-        const props = new ParticleSystemProps(propsDescriptor);
-
-        props.onChange = () => { this.saveComponent(componentType, props) };
-
-        this.components[componentType] = props
-
+      case ComponentType.ParticleSystem:
+        this.components[componentType] = new ParticleSystemProps(descriptor as ParticleSystemPropsDescriptor);
         break;
-      }
 
       case ComponentType.AnimationPlayer:
         this.components[componentType] = new AnimationPlayer(descriptor as PlayerDescriptor);
@@ -174,21 +165,6 @@ class SceneObject implements SceneObjectInterface {
       await this.node.scene.updateObjectComponent(this.id, ComponentType.Self, this.toDescriptor(false));
     } else {
       await this.node.scene.saveOverride(this.node, ComponentType.Self, this.name.toDescriptor(true));
-    }
-  }
-
-  async saveComponent(componentType: ComponentType, component: SceneObjectComponent) {
-    if (!this.autosave || !this.node) {
-      return;
-    }
-
-    if (this.isTopLevel) {
-      const descriptor = component.toDescriptor(false);
-      if (descriptor) {
-        await this.node.scene.updateObjectComponent(this.id, componentType, descriptor);
-      }
-    } else {
-      await this.node.scene.saveOverride(this.node, componentType, component.toDescriptor(true));
     }
   }
 
