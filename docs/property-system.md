@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–5 and 6.1–6.3 complete. Milestone 6.4 (Animation Player) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–5 and 6.1–6.4 complete. Milestone 6.5 (built-in component verification) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -246,6 +246,16 @@ Live writes bypass prefab resolution, saves and undo history. Animation masks on
 
 [RenderNode](../src/Renderer/Drawables/SceneNodes/RenderNode.ts) coalesces changes and skips clean branches. Reading `worldMatrix` or `worldInverse` resolves pending ancestor changes and the current animation pose immediately. Treat these cached matrices as read-only and copy them for snapshots. A singular transform returns an undefined inverse and picking skips it until it becomes invertible again. `node.cubeWorldBounds` caches the transformed unit cube bounds by world revision. Imported model geometry needs separate bounds. Particles retain their direct billboard matrix path.
 
+## Milestone 6.4 — Animation Player runtime
+
+Each placement with an Animation Player exposes a [live handle](../src/Animation/PlayerRuntime.ts) through `node.animationPlayerRuntime`. The handle reads frozen clip assignments, the effective autoplay alias and the shared machine definition from detached snapshots. An unavailable alias reads as `null`. Changing these settings remains an authoring operation. Existing descriptors, override granularity and save formats are unchanged.
+
+During a scene session, set `speed` to a positive finite multiplier. Call `play(clipId?)`, `pause()` and `stop()` to control that player. An explicit clip ID must be assigned to the player. An enabled machine takes precedence. Use `getParameter(name)` and `setParameter(name, value)` for machine inputs. Commands require an active scene session. The Inspector's **Play in scene** action can also start a session. The handle has no save or history operations.
+
+[Playback](../src/Animation/Playback.ts) records rate changes at the current scene time, preserving elapsed player time, pause state, machine transitions and existing bindings. Writes at the same instant coalesce. Playback searches earlier commands when seeking and uses the latest command directly during forward play. Editing the past replaces later player commands. Session memory grows with distinct recorded changes until scene stop.
+
+A fresh scene start initializes speed from the authored value. Pause and resume retain live state. Seeking or replaying from the end follows recorded commands and machine inputs. Scene stop drops the session and restores the latest authored speed and parameter defaults. Editing **Speed** in the Inspector still updates the authored property and history. That edit uses the same timing path while playing. Structural changes can rebuild bindings.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -311,7 +321,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 6.1. Light | Separate authored and live values, preserve prefab and animation behavior, and skip unchanged lighting uploads. |
 | [x] | 6.2. Cube | Migrate shadow and material settings. Preserve inheritance, explicit default material ID zero and positive asset IDs. |
 | [x] | 6.3. Transform | Migrate transform channels and invalidate dependent matrices and bounds. |
-| [ ] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
+| [x] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
 | [ ] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |

@@ -1,7 +1,8 @@
 import { layerPath, modifierChain, placementLayers } from '../../Properties/Inheritance';
 import { materialManager } from '../../Renderer/Materials/MaterialManager';
 import { computed, createAtom, observable, runInAction } from 'mobx';
-import type { PositionPreview } from '../../Animation/AnimationPlayer';
+import type { PlayerHandle } from '../../Animation/PlayerRuntime';
+import type { default as AnimationPlayer, PositionPreview } from '../../Animation/AnimationPlayer';
 import RenderNode from '../../Renderer/Drawables/SceneNodes/RenderNode';
 import {
   type SceneObjectInterface, type SceneInterface, type SceneItemType,
@@ -99,7 +100,13 @@ class SceneNode {
 
   private particleSystem?: ParticleSystem;
 
+  private livePlayer?: PlayerHandle;
+
   // Expose only live values to runtime consumers.
+  get animationPlayerRuntime(): PlayerHandle | undefined {
+    return this.livePlayer;
+  }
+
   get particleRuntime(): Pick<ParticleSystem['runtime'], 'emissionRate'> | undefined {
     return this.particleSystem?.runtime;
   }
@@ -114,6 +121,8 @@ class SceneNode {
     if (light) light.runtime.reset(light);
     const cube = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
     cube?.resetRuntime();
+    const player = this.sceneObject.components[ComponentType.AnimationPlayer] as AnimationPlayer | undefined;
+    player?.resetRuntime();
     this.particleSystem?.resetRuntime();
     for (const child of this.children) child.resetRuntime();
   }
@@ -195,6 +204,7 @@ class SceneNode {
     this.syncRenderComponent(ComponentType.Light);
     this.syncRenderComponent(ComponentType.ParticleSystem);
     this.syncRenderComponent(ComponentType.Cube);
+    this.syncRenderComponent(ComponentType.AnimationPlayer);
     this.transformChanged()
   }
 
@@ -375,6 +385,10 @@ class SceneNode {
 
   syncRenderComponent(type: ComponentType) {
     if (type === ComponentType.Transform) return this.transformChanged();
+    if (type === ComponentType.AnimationPlayer) {
+      this.livePlayer = (this.sceneObject.components[type] as AnimationPlayer | undefined)?.runtime;
+      return;
+    }
     if (type === ComponentType.Light) {
       const props = this.sceneObject.components[type] as LightProps | undefined;
       if (props && !this.light) {

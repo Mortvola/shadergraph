@@ -1,4 +1,4 @@
-import { autorun, makeObservable, observable, runInAction, untracked } from 'mobx';
+import { autorun, computed, createAtom, makeObservable, observable, runInAction, untracked } from 'mobx';
 import type SceneNode from '../Scene/Types/SceneNode';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
@@ -12,11 +12,11 @@ import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Ma
 import { seededRandom, Simulation } from './Simulation';
 
 type PlayerCommand = {
-  timeline?: MachineTimeline, restart?: boolean, speed: number, start: number,
+  timeline?: MachineTimeline, restart?: boolean, rateOnly?: boolean, speed: number, start: number,
   offset: number, playing: boolean, clipId: number | null,
 };
 type Source = {
-  machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], speed: number,
+  machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
 type Binding = { source: Source, property: Property, tracks: Map<Clip, PropertyTrack> };
 type Destination = { authored: Authored, bindings: Binding[], materialsLoaded?: boolean };
@@ -26,14 +26,26 @@ export type Solo = {
   overlays: { node: SceneNode, preview: PositionPreview }[],
 };
 
-function stateAt(source: Source, time: number) {
-  let event = source.events[0];
-  for (const next of source.events) {
-    if (next.start > time) break;
-    event = next;
+// Speed changes can arrive every frame. Search only when replaying older commands.
+function eventIndex(events: PlayerCommand[], time: number) {
+  let lo = 0, hi = events.length;
+  if (events[hi - 1].start <= time) return hi - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (events[mid].start <= time) lo = mid;
+    else hi = mid;
   }
+  return lo;
+}
+
+function elapsedAt(event: PlayerCommand, time: number) {
+  return event.offset + (event.playing ? (time - event.start) * event.speed : 0);
+}
+
+function stateAt(source: Source, time: number) {
+  const event = source.events[eventIndex(source.events, time)];
   if (event.clipId === null) return;
-  const elapsed = event.offset + (event.playing ? (time - event.start) * event.speed : 0);
+  const elapsed = elapsedAt(event, time);
   const pose = event.timeline?.pose(elapsed);
   const clipId = pose?.state.clipId ?? event.clipId;
   const clip = source.clips.get(clipId);
@@ -70,7 +82,17 @@ export default class Playback {
   playing = false;
   time = 0;
   rate = 1;
-  duration = 0;
+  get duration() {
+    this.spanChanged.reportObserved();
+    let duration = 0;
+    for (const source of this.sources.values()) {
+      const last = source.events[source.events.length - 1];
+      duration = Math.max(duration, last.start + Math.max(0, source.span - last.offset) / last.speed);
+    }
+    return duration;
+  }
+
+  private spanChanged = createAtom('Playback span');
   warning = '';
   lastEvent = '';
   private initial = false;
@@ -90,7 +112,7 @@ export default class Playback {
   constructor(private root: SceneNode, private library: ClipLibrary) {
     makeObservable(this, {
       active: observable, playing: observable, time: observable, rate: observable,
-      duration: observable, warning: observable, lastEvent: observable, catchingUp: observable, solo: observable.ref,
+      duration: computed, warning: observable, lastEvent: observable, catchingUp: observable, solo: observable.ref,
     });
   }
 
@@ -98,15 +120,15 @@ export default class Playback {
     const old = this.sources;
     const sources = new Map<AnimationPlayer, Source>();
     const targets = new Map<SceneNode, Destination>();
-    let duration = 0;
     let missing = 0;
     for (const { node } of solo ? [solo] : descendants(this.root)) {
       const player = node.sceneObject.components.AnimationPlayer;
       if (!(player instanceof AnimationPlayer)) continue;
-      const assignments = player.clips.get();
-      const graph = player.machine.get();
+      const settings = player.bindingSettings;
+      const assignments = settings.clips;
+      const graph = settings.bindingMachine;
       const clips = new Map<number, Clip>();
-      const speed = solo ? 1 : player.speed.get();
+      const speed = solo ? 1 : player.runtime.speed;
       const machine = !solo && graph?.enabled ? graph : undefined;
       const entries = machine ? [...machine.states, ...machine.layers] : assignments;
       if (solo) clips.set(0, { ...solo.clip, loop: false });
@@ -115,7 +137,7 @@ export default class Playback {
         if (clip) clips.set(entry.clipId, clip);
         else missing++;
       }
-      const alias = player.autoplay.get();
+      const alias = settings.autoplay;
       const autoplay = assignments.find(entry => entry.alias === alias);
       const previous = solo ? undefined : old.get(player);
       const entry = machine?.states.find(state => state.id === machine.entry);
@@ -123,26 +145,18 @@ export default class Playback {
       const reuse = previous && previous.machine === machine && previous.events[0].clipId === clipId;
       const events: PlayerCommand[] = reuse ? previous.events.slice()
         : [{ speed, start: 0, offset: 0, playing: true, clipId }];
-      if (reuse && previous.speed !== speed) {
-        const start = untracked(() => this.time);
-        const current = stateAt(previous, start);
-        if (current) {
-          while (events.length > 1 && events[events.length - 1].start >= start) events.pop();
-          events.push({ start, speed, offset: current.elapsed, playing: current.playing,
-            clipId: current.clipId, timeline: current.timeline });
-        }
-      }
+      let span = 0;
       const sequences = new Map<number, Sequence>();
       const reachable = new Set<Clip>();
       for (const [id, clip] of clips) {
-        duration = Math.max(duration, clip.duration / speed);
+        span = Math.max(span, clip.duration);
         const tree = compileSequence(id, clip, child => this.library.find(child)?.clip);
         sequences.set(id, tree.root);
         missing += tree.missing;
         for (const item of tree.sequences.values()) reachable.add(item.clip);
       }
       if (machine) {
-        duration = Math.max(duration, machineSpan(machine, id => clips.get(id)?.duration ?? 0) / speed);
+        span = Math.max(span, machineSpan(machine, id => clips.get(id)?.duration ?? 0));
         const rebuilt = new Map<MachineTimeline, MachineTimeline>();
         for (let i = 0; i < events.length; i++) {
           const event = events[i];
@@ -153,7 +167,7 @@ export default class Playback {
           events[i] = { ...event, timeline };
         }
       }
-      const source = { speed, events, clips, sequences, machine };
+      const source = { span, events, clips, sequences, machine };
       sources.set(player, source);
       const nodes = new Map(descendants(node).map(child => [addressKey(child.address), child.node]));
       for (const clip of reachable) {
@@ -180,6 +194,24 @@ export default class Playback {
         }
       }
     }
+    if (!solo) {
+      for (const player of old.keys()) {
+        if (sources.has(player)) continue;
+        player.runtime.bind();
+        untracked(() => player.resetRuntime());
+      }
+      for (const [player, source] of sources) {
+        player.runtime.bind({
+          changeSpeed: speed => this.changeSpeed(source, speed),
+          control: (command, id) => this.control(player, command, id),
+          getParameter: id => {
+            const event = source.events[eventIndex(source.events, this.time)];
+            return event.timeline?.parameterAt(elapsedAt(event, this.time), id);
+          },
+          setParameter: (name, value) => this.setParameter(player, name, value),
+        });
+      }
+    }
     untracked(() => this.release());
     this.targets = targets;
     this.sources = sources;
@@ -187,7 +219,7 @@ export default class Playback {
     this.simulation.invalidate();
     this.missing = missing;
     runInAction(() => {
-      this.duration = duration;
+      this.spanChanged.reportChanged();
       this.warning = missing ? missing + ' missing clips or targets' : '';
     });
   }
@@ -220,7 +252,8 @@ export default class Playback {
       if (!solo && !this.active) runInAction(() => {
         this.warning = '';
         this.catchingUp = false;
-        this.duration = 0;
+        this.sources.clear();
+        this.spanChanged.reportChanged();
       });
     }
   }
@@ -262,6 +295,7 @@ export default class Playback {
       this.initial = true;
       this.simulation.invalidate();
       runInAction(() => { this.time = 0; });
+      this.syncSpeeds();
     }
     this.previous = undefined;
     runInAction(() => { this.active = true; this.playing = true; });
@@ -284,6 +318,7 @@ export default class Playback {
     this.initial = false;
     this.pause();
     runInAction(() => { this.time = Math.max(0, time); });
+    this.syncSpeeds();
     this.apply(this.time);
   }
 
@@ -292,6 +327,7 @@ export default class Playback {
     this.dispose?.();
     this.dispose = undefined;
     this.release();
+    for (const player of (this.savedSources ?? this.sources).keys()) player.runtime.bind();
     if (this.active) this.root.resetRuntime();
     this.emitters = [];
     this.sources.clear();
@@ -301,11 +337,36 @@ export default class Playback {
     this.simulation.invalidate();
     runInAction(() => {
       this.active = this.playing = this.catchingUp = false;
-      this.time = this.duration = 0;
+      this.time = 0;
+      this.spanChanged.reportChanged();
       this.lastEvent = '';
       this.warning = '';
       this.solo = undefined;
     });
+  }
+
+  private changeSpeed(source: Source, speed: number) {
+    const time = this.time;
+    const events = source.events;
+    const index = eventIndex(events, time);
+    const previous = events[index];
+    // Preserve pause, stop, machine inputs and any restart at this exact time.
+    // The pose and all earlier simulation ticks are unchanged.
+    events.length = index + 1;
+    if (previous.start === time) {
+      if (previous.rateOnly && events[index - 1].speed === speed) events.pop();
+      else previous.speed = speed;
+    } else events.push({
+      rateOnly: true, start: time, speed, offset: elapsedAt(previous, time), playing: previous.playing,
+      clipId: previous.clipId, timeline: previous.timeline,
+    });
+    this.spanChanged.reportChanged();
+  }
+
+  private syncSpeeds() {
+    for (const [player, source] of this.savedSources ?? this.sources) {
+      player.runtime.restoreSpeed(source.events[eventIndex(source.events, this.time)].speed);
+    }
   }
 
   private notify() {
@@ -320,7 +381,7 @@ export default class Playback {
 
   setParameter(player: AnimationPlayer, name: string, value: number) {
     if (this.solo || !Number.isFinite(value)) return;
-    const parameter = player.machine.get()?.parameters.find(p => p.name === name);
+    const parameter = this.sources.get(player)?.machine?.parameters.find(p => p.name === name);
     const state = this.status(player);
     if (!state?.timeline || !parameter) return;
     state.timeline.set(state.elapsed, parameter.id, value);
@@ -343,16 +404,21 @@ export default class Playback {
     const source = this.sources.get(player);
     if (!source) return;
     const current = stateAt(source, this.time);
-    const id = command === 'stop' ? null : source.machine ? source.events[0].clipId : clipId ?? current?.clipId ?? null;
+    const initial = source.events[0].clipId;
+    const id = command === 'stop' ? null : source.machine ? initial : clipId ?? current?.clipId ?? initial;
     const resume = current && (current.timeline ? current.elapsed < current.timeline.endTime(current.elapsed)
       : id === current.clipId && current.time < current.clip.duration);
     const event = {
-      restart: command === 'play' && !resume, speed: source.speed, start: this.time,
+      restart: command === 'play' && !resume, speed: player.runtime.speed, start: this.time,
       timeline: source.machine && id
         ? (resume && current.timeline) || new MachineTimeline(source.machine, source.clips) : undefined,
       offset: resume ? current.elapsed : 0, playing: command === 'play', clipId: id,
     };
-    source.events = [...source.events.filter((e, i) => !i || e.start < this.time), event];
+    const events = source.events;
+    const index = eventIndex(events, this.time);
+    events.length = index && events[index].start === this.time ? index : index + 1;
+    events.push(event);
+    this.spanChanged.reportChanged();
     this.finished = false;
     if (event.restart && !this.initial) this.deliver(player, source, this.time, this.time, true);
     this.displayedTime = undefined;
@@ -363,9 +429,12 @@ export default class Playback {
 
   private deliver(player: AnimationPlayer, source: Source, from: number, to: number, start = false) {
     // A seek can put previously recorded player commands ahead of the playhead.
-    for (const [i, event] of source.events.entries()) {
+    const events = source.events;
+    for (let i = eventIndex(events, from); i < events.length; i++) {
+      const event = events[i];
+      if (event.start > to) break;
       const next = source.events[i + 1]?.start ?? Infinity;
-      if (!event.playing || event.start > to || next <= from || next === event.start) continue;
+      if (!event.playing || next <= from || next === event.start) continue;
       if (event.clipId === null) continue;
       const includeStart = (start || event.start > from) && (i === 0 || event.restart || this.initial);
       const lower = includeStart ? -1 : event.offset + (Math.max(event.start, from) - event.start) * event.speed;
@@ -491,7 +560,11 @@ export default class Playback {
       const next = end === undefined || emitters.some(ps => ps.needsPlayback)
         ? target : Math.max(from, Math.min(target, end));
       runInAction(() => { this.time = next; });
-      for (const [player, source] of this.sources) this.deliver(player, source, from, this.time, this.initial);
+      for (const [player, source] of this.sources) {
+        const events = source.events;
+        if (events.length > 1) player.runtime.restoreSpeed(events[eventIndex(events, next)].speed);
+        this.deliver(player, source, from, this.time, this.initial);
+      }
       this.initial = false;
     }
     this.previous = now;

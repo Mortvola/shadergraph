@@ -61,10 +61,10 @@ const machine = record({
 });
 
 export const playerProperties = defineComponent('AnimationPlayer', {
-  clips: field(codec('collection', assignments, assignments), []),
-  autoplay: field(nullable(text), null),
-  speed: field(numeric(Number.MIN_VALUE), 1),
-  machine: field(optional<Machine, Machine>(machine), undefined, { overridable: false }),
+  clips: field(codec('collection', assignments, assignments), [], { scriptReadable: true }),
+  autoplay: field(nullable(text), null, { scriptReadable: true }),
+  speed: field(numeric(Number.MIN_VALUE), 1, live),
+  machine: field(optional<Machine, Machine>(machine), undefined, { overridable: false, scriptReadable: true }),
 });
 
 // Only the migrated fields are projected here. Bursts and other modules keep their existing codecs.

@@ -20,7 +20,7 @@ The [runner](../tests/performance/run.mjs) builds an in-memory production bundle
 | runtime | Repeat the plain loop using 1,024 live `ParticleRuntime.emissionRate` accessors. This workload was added in milestone 2. |
 | instantiate | Populate a fresh scene cache from prepared descriptors and expand 64 placements through four prefab levels with inherited scale and placement-specific translation. Each placement has 16 nodes, for 1,024 expanded nodes. |
 | staticScene | Check an unchanged 2,048-node tree with eight children per branch. Since 6.3 the clean root skips traversal. Time 131,072 calls per sample and report time per call to accommodate browser clock resolution. |
-| animation | Advance one looping player by a 60 Hz tick, sample 512 bound linear translation tracks and update the 513-node hierarchy. |
+| animation | Set live player speed to 2 and back to 1 at the same instant, advance one looping player by a 60 Hz tick, sample 512 bound linear translation tracks and update the 513-node hierarchy. Check that the paired writes leave no extra command, preserve the original source and never rebind tracks. |
 | script | Call `translateBy(1, 0, 0)` 1,048,576 times across 1,024 cached live transforms. Timing includes invalidation. After each sample, update the hierarchy and verify world positions outside the timed loop. There is no script host overhead. |
 | particles | Simulate one 60 Hz tick with 10,000 live particles, seed 3, sphere emission, 60-second lifetime and collisions disabled. Setup fills the emitter. Presentation is excluded. |
 

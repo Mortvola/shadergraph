@@ -2,7 +2,8 @@ import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { ComponentType } from '../Renderer/Types';
-import { runInAction } from 'mobx';
+import PlayerRuntime from './PlayerRuntime';
+import { runInAction, toJS } from 'mobx';
 import PropsBase from '../Renderer/Properties/PropsBase';
 import { Property, PSNumber } from '../Renderer/Properties/Property';
 import { removeUndefinedKeys } from '../Renderer/Properties/Types';
@@ -29,7 +30,42 @@ export type PositionPreview = {
 
 export type PlayerOverrides = OverridesOf<typeof playerProperties>;
 
+function freezeSnapshot<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) freezeSnapshot(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+// Property.replace suppresses persistence reactions during loading and history.
+// Synchronize at assignment so those edits also reach the live placement.
+class PlayerField<T> extends Property<T> {
+  constructor(initial: T, private sync: (value: T) => void) {
+    super(initial, initial);
+    sync(freezeSnapshot(toJS(this.value)));
+  }
+
+  protected assign(value: T, override: boolean) {
+    super.assign(value, override);
+    this.sync(freezeSnapshot(toJS(this.value)));
+  }
+}
+
+class PlayerSpeed extends PSNumber {
+  constructor(initial: number, private runtime: PlayerRuntime) {
+    super(initial);
+  }
+
+  protected assign(value: number, override: boolean) {
+    playerProperties.fields.speed.codec.decode(value);
+    super.assign(value, override);
+    this.runtime.speed = value;
+  }
+}
+
 export default class AnimationPlayer extends PropsBase {
+  readonly runtime: PlayerRuntime;
   readonly clips: Property<PlayerDescriptor['clips']>;
   readonly autoplay: Property<string | null>;
   readonly speed: PSNumber;
@@ -39,10 +75,25 @@ export default class AnimationPlayer extends PropsBase {
   constructor(descriptor?: PlayerDescriptor) {
     super();
     const fields = playerProperties.fields;
-    this.clips = new Property<PlayerDescriptor['clips']>(descriptor?.clips, fields.clips.defaultValue);
-    this.autoplay = new Property<string | null>(descriptor?.autoplay, fields.autoplay.defaultValue);
-    this.speed = new PSNumber(descriptor?.speed, fields.speed.defaultValue);
-    this.machine = new Property<Machine | undefined>(descriptor?.machine, undefined);
+    const speed = fields.speed.codec.decode(descriptor?.speed ?? fields.speed.defaultValue);
+    this.runtime = new PlayerRuntime(speed);
+    this.speed = new PlayerSpeed(speed, this.runtime);
+    this.clips = new PlayerField(descriptor?.clips ?? fields.clips.defaultValue, v => this.runtime.replaceClips(v));
+    this.autoplay = new PlayerField<string | null>(descriptor?.autoplay ?? null, v => this.runtime.replaceAutoplay(v));
+    this.machine = new PlayerField(descriptor?.machine, v => this.runtime.replaceMachine(v));
+  }
+
+  // Subscribe the editor binding pass only to structural changes. Sampling
+  // uses detached data and speed edits update the command timeline directly.
+  get bindingSettings() {
+    this.clips.get();
+    this.autoplay.get();
+    this.machine.get();
+    return this.runtime;
+  }
+
+  resetRuntime() {
+    this.runtime.restoreSpeed(this.speed.get());
   }
 
   // An instance can replace the clip list without overriding autoplay.

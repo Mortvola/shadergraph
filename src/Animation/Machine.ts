@@ -78,6 +78,14 @@ export class MachineTimeline {
     this.reset();
   }
 
+  parameterAt(time: number, id: string) {
+    for (let i = this.inputs.length - 1; i >= 0; i--) {
+      const input = this.inputs[i];
+      if (input.time <= time && input.parameter === id) return input.value;
+    }
+    return this.machine.parameters.find(p => p.id === id)?.value;
+  }
+
   parameters(time: number) {
     const values = new Map(this.machine.parameters.map(p => [p.id, p.value]));
     for (const input of this.inputs) {

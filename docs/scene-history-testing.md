@@ -77,6 +77,15 @@ To test restructuring manually, place a prefab containing a child and grandchild
 4. Change the prefab speed to 3 and reopen the scene. The first instance should still run at 1 and the second at 3. Revert the first speed and verify both run at 3.
 5. On an instance with an assigned clip and inherited autoplay Off, select the clip for autoplay and then choose Off. Verify the label stays blue. Choose the clip again and remove it from the assignment list. Undo once and verify both the clip and its autoplay selection return.
 
+## Animation Player timing
+
+1. Place two instances of a prefab with a long linear clip, autoplay enabled and Speed set to 1. Play the scene and pause at one second.
+2. Set **Speed** to 2 on the first instance. Its pose should stay fixed. Resume for half a second. The first player should reach two clip seconds and the other should reach one and a half.
+3. Seek before and after the edit and verify both poses. Pause just the first player, edit its Speed again and verify it stays paused while the second advances.
+4. Stop the scene. Verify the authored Speed override persists. Undo the Inspector edits and check that the inherited Speed returns. Replay to confirm that both players start together.
+
+The automated suite also exercises runtime-only speed and parameter writes, seeking, binding reuse and saved prefab values. The Inspector's Speed field makes an authored edit.
+
 ## Mixed property saves
 
 The PostgreSQL suite holds a save in progress, queues another edit, then rejects the first save. It runs the same cases on a particle definition and a prefab placement. It checks the live emitter, local override flags, sibling placement, undo and redo, and data reopened from storage. The transform case rejects a translation while a newer Enabled change is queued.

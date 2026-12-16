@@ -123,6 +123,7 @@ const cubeModule = load('src/Renderer/Properties/CubeProps.ts', {
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
+  './PlayerRuntime': load('src/Animation/PlayerRuntime.ts'),
   '../Properties/Components': componentDefinitions,
   '../Renderer/Types': rendererTypes,
   '../Renderer/Properties/Types': propertyTypes,
@@ -1041,6 +1042,8 @@ test('registered light definitions read production descriptors and preserve spar
 
 test('player definitions preserve assignments, machine snapshots, nullable autoplay and missing overrides', () => {
   const { playerProperties: player } = componentDefinitions;
+  assert.ok(player.entries.every(field => field.scriptReadable));
+  assert.deepEqual([...player.entries.filter(field => field.scriptWritable).map(field => field.path.join('.'))], ['speed']);
   const plain = value => JSON.parse(JSON.stringify(value));
   const machine = {
     enabled: true, entry: 'idle', states: [{ id: 'idle', name: 'Idle', clipId: 7, x: 10, y: 20 }],
@@ -3650,10 +3653,16 @@ test('animation player presence persists but preview transforms stay on a single
     const props = new AnimationPlayer().toDescriptor(false);
     await definition.setComponentPresence(cube, 'AnimationPlayer', props);
     assert.equal(definition.undoSceneLabel, 'Undo Add Animation Player');
+    const firstHandle = cube.animationPlayerRuntime;
+    assert.equal(firstHandle.speed, 1);
+    firstHandle.speed = 4;
     await definition.stepSceneHistory('undo');
     assert.equal(cube.sceneObject.components.AnimationPlayer, undefined);
+    assert.equal(cube.animationPlayerRuntime, undefined);
     await definition.stepSceneHistory('redo');
     assert.ok(cube.sceneObject.components.AnimationPlayer);
+    assert.notEqual(cube.animationPlayerRuntime, firstHandle);
+    assert.equal(cube.animationPlayerRuntime.speed, 1);
     const main = await createScene(db, 'Preview');
     const scene = await Scene.fromDescriptor(main);
     await scene.instantiatePrefab(prefab.id, scene.root);
@@ -3694,6 +3703,7 @@ test('animation player presence persists but preview transforms stay on a single
     assert.equal((await db.query('select * from node_modifications where scene_id = $1', [main.id])).rowCount, 0);
     await definition.setComponentPresence(cube, 'AnimationPlayer', null);
     assert.equal(cube.sceneObject.components.AnimationPlayer, undefined);
+    assert.equal(cube.animationPlayerRuntime, undefined);
     await definition.stepSceneHistory('undo');
     assert.ok((await Scene.fromDescriptor(prefab)).root.children[0].sceneObject.components.AnimationPlayer);
   } finally {
@@ -3762,6 +3772,105 @@ test('shared clips play independently on a common clock, with local pause, seek,
   assert.deepEqual([...child.renderNode.translate], [42, 5, 4]);
   playback.stop();
   assert.deepEqual([...child.renderNode.translate], [42, 3, 4]);
+});
+
+test('live player speed preserves the current pose, independent commands and bindings across seeks', async () => {
+  function create(id) {
+    const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Actor' }, new Map([
+      ['Transform', { translate: [42, 3, 4] }],
+      ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'show' }], autoplay: 'show', speed: 1 }],
+    ]));
+    return new SceneNode.default(id, 1, object, {});
+  }
+  const root = create(1);
+  const child = create(2);
+  root.addNode(child);
+  const player = root.sceneObject.components.AnimationPlayer;
+  const live = root.animationPlayerRuntime;
+  assert.ok(!mobx.isObservable(live) && !mobx.isObservable(live.clips));
+  assert.ok(Object.isFrozen(live.clips) && Object.isFrozen(live.clips[0]));
+  assert.equal(live.autoplay, 'show');
+  const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
+  const x = [{ time: 0, value: 0, interpolation: 'linear' }, { time: 8, value: 8, interpolation: 'linear' }];
+  const clip = { duration: 8, loop: false, tracks: [{ target, channels: { x } }],
+    sequence: [{ kind: 'event', time: 2, name: 'mark' }] };
+  const playback = new playbackModule.default(root, { find: () => ({ clip }) });
+  const frame = ms => playback.frame(ms, { updateTransforms() {}, particleSystems: [] }, async () => {});
+  delivered.length = 0;
+  for (const value of [0, -1, NaN, Infinity]) assert.throws(() => { live.speed = value; }, RangeError);
+  live.speed = 3;
+  playback.play();
+  assert.equal(live.speed, 1);
+  const bindings = playback.targets;
+  const source = playback.sources.get(player);
+  await frame(0);
+  await frame(1000);
+  for (let i = 0; i < 100; i++) live.speed = i + 1;
+  live.speed = 2;
+  assert.equal(source.events.length, 2);
+  assert.equal(playback.status(player).elapsed, 1);
+  assert.equal(player.speed.get(), 1);
+  assert.equal(child.animationPlayerRuntime.speed, 1);
+  await frame(1500);
+  assert.deepEqual(delivered, ['mark']);
+  assert.equal(root.renderNode.translate[0], 2);
+  live.pause();
+  live.speed = 4;
+  await frame(1750);
+  assert.equal(root.renderNode.translate[0], 2);
+  live.play();
+  await frame(2000);
+  assert.equal(root.renderNode.translate[0], 3);
+  assert.equal(child.renderNode.translate[0], 2);
+  playback.seek(0.5);
+  assert.equal(live.speed, 1);
+  playback.seek(1.25);
+  assert.equal(live.speed, 2);
+  assert.equal(root.renderNode.translate[0], 1.5);
+  playback.seek(2);
+  assert.equal(live.speed, 4);
+  assert.equal(root.renderNode.translate[0], 3);
+  assert.deepEqual(delivered, ['mark', 'mark']);
+  player.speed.replace(3);
+  assert.equal(live.speed, 3);
+  assert.equal(playback.status(player).elapsed, 3);
+  assert.equal(playback.targets, bindings);
+  assert.equal(playback.sources.get(player), source);
+  live.stop();
+  assert.equal(root.renderNode.translate[0], 42);
+  live.speed = 5;
+  assert.equal(playback.status(player), undefined);
+  live.play(1);
+  assert.equal(playback.status(player).elapsed, 0);
+  assert.equal(live.speed, 5);
+  await frame(3000);
+  await frame(10000);
+  assert.equal(playback.playing, false);
+  playback.play();
+  assert.equal(live.speed, 1);
+  await frame(11000);
+  await frame(12250);
+  assert.equal(live.speed, 2);
+  assert.equal(root.renderNode.translate[0], 1.5);
+  playback.stop();
+  assert.equal(live.speed, 3);
+  assert.equal(player.hasOverrides, false);
+  assert.equal(playback.sources.size, 0);
+  playback.play();
+  assert.equal(live.speed, 3);
+  playback.seek(1);
+  const spans = [];
+  const dispose = mobx.autorun(() => spans.push(playback.span));
+  live.speed = 0.5;
+  assert.deepEqual(spans, [8, 11]);
+  dispose();
+  player.clips.replace([]);
+  assert.equal(live.autoplay, null);
+  assert.equal(live.speed, 0.5);
+  assert.equal(playback.status(player), undefined);
+  assert.equal(playback.span, 8);
+  playback.stop();
+  delivered.length = 0;
 });
 
 test('finite scene playback holds the last pose, replays and waits for live particles', async () => {
@@ -3867,7 +3976,15 @@ test('machine playback blends layers, replays parameter changes and preserves th
   await frame(0);
   assert.equal(root.renderNode.translate[0], 4);
   await frame(500);
-  playback.setParameter(player, 'Run', 1);
+  const live = root.animationPlayerRuntime;
+  assert.ok(Object.isFrozen(live.machine.states[0]));
+  const timeline = playback.status(player).timeline;
+  live.speed = 4;
+  live.speed = 2;
+  assert.equal(playback.status(player).timeline, timeline);
+  assert.equal(live.getParameter('Run'), 0);
+  live.setParameter('Run', 1);
+  assert.equal(live.getParameter('Run'), 1);
   await frame(750);
   assert.equal(root.renderNode.translate[0], 7);
   playback.control(player, 'pause');
@@ -3877,12 +3994,15 @@ test('machine playback blends layers, replays parameter changes and preserves th
   await frame(1250);
   assert.equal(root.renderNode.translate[0], 10);
   playback.seek(0.25);
+  assert.equal(live.getParameter('Run'), 0);
   assert.equal(root.renderNode.translate[0], 4);
   playback.seek(0.75);
+  assert.equal(live.getParameter('Run'), 1);
   assert.equal(root.renderNode.translate[0], 7);
   assert.equal(player.machine.get().parameters[0].value, 0);
   assert.deepEqual(delivered, ['enter A', 'enter B']);
   playback.stop();
+  assert.equal(live.getParameter('Run'), 0);
   delivered.length = 0;
   player.machine.replace({
     ...machine, transitions: [{ from: 'a', to: 'b', fade: 1 }],
@@ -4822,6 +4942,14 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal(player(first).speed.get(), 2);
     assert.deepEqual(player(first).toDescriptor(false).clips, clips);
     const undoCount = scene.sceneUndo.length;
+    const live = first.animationPlayerRuntime;
+    assert.equal(live.speed, 2);
+    live.speed = 7;
+    assert.equal(second.animationPlayerRuntime.speed, 2);
+    await scene.pendingSaves;
+    assert.equal((await read()).speed.get(), 2);
+    assert.equal(scene.sceneUndo.length, undoCount);
+    assert.equal(player(first).hasOverrides, false);
     player(first).previewClipId = clipId;
     await player(first).setOverride(first, 'clips', structuredClone(clips));
     await player(first).setOverride(first, 'speed', 2);
@@ -4840,6 +4968,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
     // Returning to the inherited value keeps an existing override. Reverting
     // changes membership even though the displayed value stays the same.
     await player(first).setOverride(first, 'speed', 3);
+    assert.equal(live.speed, 3);
     await player(inner).setOverride(inner, 'speed', 3);
     assert.equal((await read()).speed.toDescriptor(true), 3);
     await player(inner).setOverride(inner, 'speed', 4);

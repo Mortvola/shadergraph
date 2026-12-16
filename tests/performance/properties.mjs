@@ -133,8 +133,16 @@ const workloads = {
     player.play();
     check(player.targets.size === 512, 'Missing animation bindings');
     player.rebuild = () => { throw new Error('Unexpected rebinding during playback'); };
+    const live = root.animationPlayerRuntime;
+    const authored = root.sceneObject.components.AnimationPlayer;
+    const source = player.sources.get(authored);
     let tick = 0;
     return async () => {
+      // Repeated writes at one scene time must coalesce without recompiling tracks.
+      live.speed = 2;
+      live.speed = 1;
+      check(player.sources.get(authored) === source && source.events.length === 1 && authored.speed.get() === 1,
+        'Speed change replaced the source or duplicated commands');
       await player.frame(tick * 1000 / 60, graph, async () => {});
       const x = nodes.at(-1).renderNode.translate[0];
       const boundary = tick % 60 === 0 && x === 60;
