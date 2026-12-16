@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–5 complete. Milestone 6 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–5 and 6.1 complete. Milestone 6.2 (Cube) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -212,6 +212,14 @@ Apply, revert and history compare confirmed values and local override flags befo
 
 The index belongs to the open editor scene. Runtime reads do not consult it. An unrelated edit leaves live particle rates, emission flags and sibling overrides alone. Component addition, removal and recovery from a failed full-descriptor save still use component reconstruction. Opening another scene resolves its descriptors afresh. There is no database migration or cross-session synchronization.
 
+## Milestone 6.1 — Light runtime
+
+Each expanded Light owns a [LightRuntime](../src/Renderer/LightRuntime.ts). The Inspector and spotlight handles edit [LightProps](../src/Renderer/Properties/LightProps.ts). Authoring commands copy affected fields into live storage, including preview, cancel, rollback and prefab history. Serialization reads authored values. Existing scene descriptors and override labels are unchanged.
+
+Use `node.lightRuntime` for live reads and writes. Scalars are plain fields. Assigning a color copies its channels into a stable per-placement array. Mutating a channel in that array also works. These writes bypass MobX, history, inheritance resolution and saves. Play and stop restore current authored values. Pause and resume retain live changes. The [drawable](../src/Renderer/Drawables/Light.ts) reuses a temporary animation sample. Untracked fields read live values, and releasing a track reveals the underlying live state.
+
+The renderer reevaluates light types and shadow eligibility each frame. Inspector shadow warnings use the stable runtime identity during animation. Each view [compares the packed lighting data](../src/Renderer/LightBuffer.ts) with its previous upload, including camera-relative positions and shadow slots. A changed buffer gets one upload per frame. Replacing the GPU buffer forces an initial upload. This still costs a packing pass and up to 556 word comparisons per view with the current shader layout.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -274,6 +282,11 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 4.3. Verify mixed persistence | Exercise legacy descriptor writes alongside field edits with delayed and rejected saves. |
 | [x] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
+| [x] | 6.1. Light | Separate authored and live values, preserve prefab and animation behavior, and skip unchanged lighting uploads. |
+| [ ] | 6.2. Cube | Migrate shadow and material settings. Preserve inheritance, explicit default material ID zero and positive asset IDs. |
+| [ ] | 6.3. Transform | Migrate transform channels and invalidate dependent matrices and bounds. |
+| [ ] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
+| [ ] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |

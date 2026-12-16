@@ -5,14 +5,15 @@ import {
 import { defaultPointShadowDistance, minPointShadowDistance } from '../Renderer/PointShadowSettings';
 import type { Machine } from '../Animation/Machine';
 
-const animated = { animatable: true } as const;
+const live = { scriptReadable: true, scriptWritable: true } as const;
+const animated = { ...live, animatable: true } as const;
 const maxFloat = 3.4028234663852886e38;
 export const lightProperties = defineComponent('Light', {
-  lightType: field(enumeration('point', 'directional', 'spot'), 'point'),
-  castShadows: field(flag, true),
-  pointCastShadows: field(flag, false),
-  pointShadowDistance: field(numeric(minPointShadowDistance, maxFloat), defaultPointShadowDistance),
-  spotCastShadows: field(flag, false),
+  lightType: field(enumeration('point', 'directional', 'spot'), 'point', live),
+  castShadows: field(flag, true, live),
+  pointCastShadows: field(flag, false, live),
+  pointShadowDistance: field(numeric(minPointShadowDistance, maxFloat), defaultPointShadowDistance, live),
+  spotCastShadows: field(flag, false, live),
   spotRange: field(numeric(0.1, maxFloat), 10, animated),
   spotInnerAngle: field(numeric(0, 179), 30, animated),
   spotOuterAngle: field(numeric(1, 179), 60, animated),

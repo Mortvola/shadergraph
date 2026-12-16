@@ -20,7 +20,8 @@ import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
 import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface, LightPropsInterface } from './Types';
-import { lights, maxDirectionalLights, maxPointLights, maxSpotLights } from './shaders/lights';
+import LightBuffer from './LightBuffer';
+import { maxDirectionalLights, maxPointLights, maxSpotLights } from './shaders/lights';
 import { gpu } from './Gpu';
 import GpuTiming, { type GpuTimingSample } from './GpuTiming';
 import { bindGroups } from './BindGroups';
@@ -53,8 +54,6 @@ const requestPostAnimationFrame = (task: (timestamp: number) => void) => {
   });
 };
 
-const lightDefs = makeShaderDataDefinitions(lights);
-const lightsStructure = makeStructuredView(lightDefs.structs.Lights);
 const circlesDefs = makeShaderDataDefinitions(circles);
 const circlesStructure = makeStructuredView(circlesDefs.structs.Circles);
 
@@ -65,6 +64,7 @@ type BindGroup = {
 
 class Renderer implements RendererInterface {
   frameBindGroup: BindGroup | null = null;
+  private readonly lightBuffer = new LightBuffer();
 
   render = true;
 
@@ -318,7 +318,7 @@ class Renderer implements RendererInterface {
 
     const lightsBuffer = gpu.device.createBuffer({
       label: 'lights',
-      size: lightsStructure.arrayBuffer.byteLength,
+      size: this.lightBuffer.structure.arrayBuffer.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
 
@@ -564,7 +564,7 @@ class Renderer implements RendererInterface {
       outerAngle: Math.fround(spotOwner.props.spotOuterAngle),
     };
 
-    lightsStructure.set({
+    this.lightBuffer.structure.set({
       numDirectional: directionalLights.length,
       shadowDirectionalIndex,
       directional: directionalLights.map((light) => ({
@@ -594,7 +594,7 @@ class Renderer implements RendererInterface {
       })),
     });
 
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[5], 0, lightsStructure.arrayBuffer);
+    this.lightBuffer.upload(gpu.device.queue, this.frameBindGroup.buffer[5]);
 
     const circles = this.scene.getRangeCircles()
 
@@ -819,11 +819,11 @@ class Renderer implements RendererInterface {
   }
 
   hasSpotShadowSlot(lightProps: LightPropsInterface): boolean {
-    return this.spotShadowOwner?.props === lightProps;
+    return this.spotShadowOwner?.runtime === lightProps;
   }
 
   hasPointShadowSlot(lightProps: LightPropsInterface): boolean {
-    return this.pointShadowOwners.some((light) => light?.props === lightProps);
+    return this.pointShadowOwners.some((light) => light?.runtime === lightProps);
   }
 
   setFloorCastShadows(value: boolean) {

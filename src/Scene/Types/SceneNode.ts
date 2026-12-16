@@ -13,7 +13,7 @@ import type LightProps from '../../Renderer/Properties/LightProps';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import {
   ComponentType,
-  type TransformPropsInterface,
+  type LightPropsInterface, type TransformPropsInterface,
 } from '../../Renderer/Types';
 import ParticleSystem from '../../Renderer/ParticleSystem/ParticleSystem';
 import DrawableComponent from '../../Renderer/Drawables/DrawableComponent';
@@ -97,7 +97,13 @@ class SceneNode {
     return this.particleSystem?.runtime;
   }
 
+  get lightRuntime(): LightPropsInterface | undefined {
+    return this.light?.runtime;
+  }
+
   resetRuntime() {
+    const light = this.sceneObject.components[ComponentType.Light] as LightProps | undefined;
+    if (light) light.runtime.reset(light);
     this.particleSystem?.resetRuntime();
     for (const child of this.children) child.resetRuntime();
   }
@@ -333,7 +339,7 @@ class SceneNode {
     if (type === ComponentType.Light) {
       const props = this.sceneObject.components[type] as LightProps | undefined;
       if (props && !this.light) {
-        this.light = new Light(props);
+        this.light = new Light(props.runtime);
         this.renderNode.addComponent(this.light);
       } else if (!props && this.light) {
         this.renderNode.removeComponent(this.light);

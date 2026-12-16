@@ -1,5 +1,6 @@
 import { makeObservable, observable, runInAction } from 'mobx';
 import type { LightPropsDescriptor, LightPropsInterface, LightType } from '../Types';
+import LightRuntime from '../LightRuntime';
 import PropsBase from './PropsBase';
 import { defaultPointShadowDistance, isPointShadowDistance } from '../PointShadowSettings';
 import { lightProperties } from '../../Properties/Components';
@@ -49,6 +50,8 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   quadratic: number = LIGHT_DEFAULT_ATTENUATION.quadratic;
 
+  readonly runtime: LightRuntime;
+
   constructor(descriptor?: LightPropsDescriptor) {
     super()
 
@@ -65,6 +68,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
     this.linear = descriptor?.linear ?? this.linear;
     this.quadratic = descriptor?.quadratic ?? this.quadratic;
 
+    this.runtime = new LightRuntime(this);
     makeObservable(this, {
       lightType: observable,
       castShadows: observable,
@@ -92,6 +96,16 @@ class LightProps extends PropsBase implements LightPropsInterface {
     }
   }
 
+  replace<K extends keyof LightPropsInterface>(key: K, value: LightPropsInterface[K]) {
+    (this as LightPropsInterface)[key] = value;
+    this.syncField(key);
+  }
+
+  private syncField<K extends keyof LightPropsInterface>(key: K) {
+    const live: LightPropsInterface = this.runtime;
+    live[key] = this[key];
+  }
+
   applyModifications(descriptor: Partial<LightPropsDescriptor>, reset: boolean) {
     runInAction(() => {
       this.lightType = descriptor.lightType ?? (reset ? fields.lightType.defaultValue : this.lightType);
@@ -108,6 +122,12 @@ class LightProps extends PropsBase implements LightPropsInterface {
       this.constant = descriptor.constant ?? (reset ? LIGHT_DEFAULT_ATTENUATION.constant : this.constant);
       this.linear = descriptor.linear ?? (reset ? LIGHT_DEFAULT_ATTENUATION.linear : this.linear);
       this.quadratic = descriptor.quadratic ?? (reset ? LIGHT_DEFAULT_ATTENUATION.quadratic : this.quadratic);
+      if (reset) this.runtime.reset(this);
+      else {
+        for (const key of Object.keys(descriptor) as (keyof LightPropsInterface)[]) {
+          if (Object.hasOwn(fields, key)) this.syncField(key);
+        }
+      }
     });
   }
 

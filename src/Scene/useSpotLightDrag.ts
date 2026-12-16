@@ -3,6 +3,7 @@ import { mat4, quat, vec3, vec4, type Mat4, type Vec4 } from 'wgpu-matrix';
 import type Light from '../Renderer/Drawables/Light';
 import { getEulerAngles, radToDeg } from '../Renderer/Math';
 import { lightTarget } from '../Properties/Editing';
+import type LightProps from '../Renderer/Properties/LightProps';
 import { SPOT_MAX_ANGLE, SPOT_MIN_OUTER_ANGLE } from '../Renderer/Properties/LightProps';
 import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
 import type { SpotHandle } from './spotLightGuide';
@@ -65,7 +66,8 @@ function angleAction(
 ): DragAction | undefined {
   const { radial } = handle;
   if (!radial) return;
-  const props = light.props;
+  const props = node.sceneObject.components[ComponentType.Light] as LightProps | undefined;
+  if (!props || props.runtime !== light.runtime) return;
   const property = handle.kind === 'inner' ? 'spotInnerAngle' : 'spotOuterAngle';
   const innerAngle = Math.min(props.spotInnerAngle, props.spotOuterAngle);
   const min = property === 'spotInnerAngle' ? 0 : Math.max(SPOT_MIN_OUTER_ANGLE, innerAngle);

@@ -53,6 +53,7 @@ const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
     AnimationPlayer: 'AnimationPlayer' },
 };
+const lightRuntime = load('src/Renderer/LightRuntime.ts');
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
   '../Types': rendererTypes,
@@ -113,6 +114,7 @@ const componentDefinitions = load('src/Properties/Components.ts', {
   '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
 });
 const lightModule = load('src/Renderer/Properties/LightProps.ts', {
+  '../LightRuntime': lightRuntime,
   '../../Properties/Components': componentDefinitions,
   '../PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
   './PropsBase': propsBase,
@@ -1027,6 +1029,7 @@ test('registered light definitions read production descriptors and preserve spar
   const { lightProperties: light, createPropertyRegistry } = componentDefinitions;
   const registry = createPropertyRegistry();
   assert.equal(registry.find('Light'), light);
+  assert.ok(light.entries.every(entry => entry.scriptReadable && entry.scriptWritable));
   assert.ok(Object.isFrozen(light.fields.lightType.codec.options));
   const plain = value => JSON.parse(JSON.stringify(value));
   for (const lightType of ['point', 'directional', 'spot']) {
@@ -1537,12 +1540,19 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
       [main.id, first.actualNodeId],
     )).rows[0]?.scene_object ?? {};
     assert.equal(scene.beginPropertyEdit(first, editing.lightTarget(other.sceneObject.components.Light, 'color')), undefined);
+    const runtime = first.lightRuntime;
+    assert.notEqual(runtime, other.lightRuntime);
+    assert.equal(mobx.isObservable(runtime), false);
+    assert.equal(mobx.isObservable(runtime.color), false);
+    runtime.linear = 0.75;
     const controls = lightControls(first);
     const [picker] = controls('color-picker');
     const color = [0.4, 0.3, 0.2, 1];
     picker.onGestureStart();
     picker.onChange([0, 0, 0, 1]);
+    assert.deepEqual([...runtime.color], [0, 0, 0, 1]);
     picker.onGestureEnd(true);
+    assert.deepEqual([...runtime.color], original.color);
     await scene.pendingSaves;
     assert.deepEqual(await read(), {});
     assert.deepEqual([...first.sceneObject.components.Light.color], original.color);
@@ -1555,7 +1565,47 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     assert.deepEqual([...other.sceneObject.components.Light.color], original.color);
     await scene.stepSceneHistory('undo');
     assert.deepEqual([...first.sceneObject.components.Light.color], original.color);
+    assert.deepEqual([...runtime.color], original.color);
+    assert.equal(runtime.linear, 0.75);
+
+    const playback = new playbackModule.default(scene.root, {});
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const enqueue = scene.saves.enqueue;
+    let writes = 0;
+    scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    playback.play();
+    assert.equal(runtime.linear, original.linear);
+    const input = [0.5, 0.6, 0.7, 1];
+    runtime.color = input;
+    input[0] = 1;
+    runtime.color[1] = 0;
+    runtime.lightType = 'spot';
+    runtime.spotCastShadows = true;
+    runtime.spotRange = 42;
+    playback.pause();
+    playback.play();
+    const drawable = [...first.renderNode.components].find(component => component.type === 'Light');
+    assert.equal(drawable.props, runtime);
+    assert.deepEqual([...drawable.props.color], [0.5, 0, 0.7, 1]);
+    assert.equal(drawable.props.lightType, 'spot');
+    assert.equal(drawable.props.spotCastShadows, true);
+    assert.equal(drawable.props.spotRange, 42);
+    assert.deepEqual([...other.lightRuntime.color], original.color);
+    assert.equal(other.lightRuntime.lightType, 'point');
+    assert.deepEqual([...first.sceneObject.components.Light.toDescriptor().color], original.color);
+    playback.stop();
+    assert.deepEqual([...runtime.color], original.color);
+    assert.equal(runtime.lightType, 'point');
+    assert.equal(runtime.spotCastShadows, false);
+    assert.equal(runtime.spotRange, SPOT_LIGHT_DEFAULTS.spotRange);
+    await scene.pendingSaves;
+    scene.saves.enqueue = enqueue;
+    assert.equal(writes, 0);
+    assert.equal(history(), before);
+    assert.deepEqual(await read(), {});
     await scene.stepSceneHistory('redo');
+    assert.deepEqual([...runtime.color], color);
     assert.deepEqual(await read(), { Light: { color } });
     controls('input')[0].onChange({ target: { checked: true } });
     const labels = lightControls(first)('property-label');
@@ -1596,8 +1646,11 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     assert.deepEqual([...light.color], color);
     assert.equal(light.quadratic, 0.5);
     assert.equal(light.linear, 0.2);
+    assert.deepEqual([...instance.lightRuntime.color], color);
+    assert.equal(instance.lightRuntime.quadratic, 0.5);
     await reopened.revertOverride(instance, instance.getTopLevelModifierNode().modifierNode, 'Light', 'color');
     assert.deepEqual([...light.color], original.color);
+    assert.deepEqual([...instance.lightRuntime.color], original.color);
     assert.deepEqual(await read(), { Light: { pointCastShadows: true, pointShadowDistance: 35, linear: 0.2 } });
     const equalLinear = lightControls(instance)('number-input')[2];
     equalLinear.onFocus();
@@ -1613,6 +1666,17 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
       assert.equal(placement.sceneObject.components.Light.linear,
         placement.actualNodeId === first.actualNodeId ? original.linear : 0.7);
     }
+    const source = changedParent.root.children.find(node => node.actualNodeId === first.actualNodeId);
+    const sibling = changedParent.root.children.find(node => node !== source);
+    sibling.lightRuntime.constant = 9;
+    changedParent.getApplyTargets(source, 'Light', 'linear')[0].action();
+    await changedParent.pendingSaves;
+    await delay(0);
+    assert.equal(sibling.lightRuntime.linear, original.linear);
+    assert.equal(sibling.lightRuntime.constant, 9);
+    await changedParent.stepSceneHistory('undo');
+    assert.equal(sibling.lightRuntime.linear, 0.7);
+    assert.equal(sibling.lightRuntime.constant, 9);
   } finally {
     await db.end();
   }
@@ -2726,7 +2790,8 @@ test('component presence replays with property edits and subtree history', { tim
     assert.equal(scene.undoSceneLabel, 'Undo Add Light');
     const [light] = node.renderNode.components;
     assert.equal(light.type, 'Light');
-    assert.equal(light.props, node.sceneObject.components.Light);
+    assert.equal(light.props, node.lightRuntime);
+    assert.notEqual(light.props, node.sceneObject.components.Light);
     const { id: lightId } = await read('Light');
     scene.setComponentProperty(node, {
       componentType: 'Light', path: ['color'], grouping: 'gesture', defaultValue: originalColor,
@@ -2744,7 +2809,8 @@ test('component presence replays with property edits and subtree history', { tim
 
     await step('undo');
     assert.deepEqual(node.sceneObject.components.Light.color, editedColor);
-    assert.equal([...node.renderNode.components][0].props, node.sceneObject.components.Light);
+    assert.equal([...node.renderNode.components][0].props, node.lightRuntime);
+    assert.deepEqual([...node.lightRuntime.color], editedColor);
     assert.deepEqual(await read('Light'), { id: lightId, props: { ...originalLight, color: editedColor } });
     await step('undo');
     assert.deepEqual(node.sceneObject.components.Light.color, originalColor);
@@ -3967,6 +4033,53 @@ test('animated particle rate carries fractional emissions across changes and res
   assert.equal(births.length, 3);
 });
 
+test('light uploads coalesce live changes per view and refresh replacement GPU buffers', () => {
+  // webgpu-utils also inspects entry points when parsing the light struct in Node.
+  const stages = globalThis.GPUShaderStage;
+  let LightBuffer;
+  try {
+    globalThis.GPUShaderStage ??= { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 };
+    LightBuffer = load('src/Renderer/LightBuffer.ts', {
+      'webgpu-utils': require('webgpu-utils'),
+      './shaders/lights': load('src/Renderer/shaders/lights.ts'),
+    }).default;
+  } finally {
+    if (!stages) delete globalThis.GPUShaderStage;
+  }
+  const view = new LightBuffer();
+  const second = new LightBuffer();
+  const light = new LightProps().runtime;
+  const target = {};
+  const writes = [];
+  const queue = { writeBuffer(buffer, offset, data) {
+    assert.equal(offset, 0);
+    writes.push({ buffer, bytes: new Uint8Array(data).slice() });
+  } };
+  function draw(current, buffer, slot = -1) {
+    current.structure.set({
+      numPointLights: 1,
+      pointLights: [{ color: light.color, shadowSlot: slot, shadowDistance: light.pointShadowDistance }],
+    });
+    current.upload(queue, buffer);
+  }
+  draw(view, target);
+  draw(view, target);
+  assert.equal(writes.length, 1);
+  light.color[0] = 0.7;
+  light.color[0] = 0.5;
+  draw(view, target);
+  assert.equal(writes.length, 2);
+  assert.notDeepEqual(writes[0].bytes, writes[1].bytes);
+  draw(view, target, 0);
+  assert.equal(writes.length, 3);
+  const replacement = {};
+  draw(view, replacement, 0);
+  assert.equal(writes[3].buffer, replacement);
+  draw(second, {});
+  draw(view, replacement, 0);
+  assert.equal(writes.length, 5);
+});
+
 test('component preview affects only the local renderer and restores the authored light and hierarchy', () => {
   function create(id) {
     const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Spot' }, new Map([
@@ -3990,14 +4103,25 @@ test('component preview affects only the local renderer and restores the authore
   assert.equal(light.props.spotRange, 12);
   assert.equal(light.props.spotInnerAngle, 20);
   assert.equal(light.props.lightType, 'spot');
+  const sample = light.props;
+  const rgba = sample.color;
   first.setPositionPreview({ position: [0, 0, 0], components: { enabled: [0] } });
+  assert.equal(light.props, sample);
+  assert.equal(light.props.color, rgba);
+  assert.deepEqual([...rgba], [...authored.color]);
+  assert.equal(light.props.spotRange, authored.spotRange);
+  first.lightRuntime.spotRange = 21;
+  first.lightRuntime.spotCastShadows = true;
+  assert.equal(light.props.spotRange, 21);
+  assert.equal(light.props.spotCastShadows, true);
   assert.equal(child.active, false);
   assert.equal(child.renderNode.active, false);
   assert.equal(first.enabledProperty.get(), true);
   first.setPositionPreview();
   assert.equal(child.active, true);
   assert.equal(light.enabled, true);
-  assert.equal(light.props, authored);
+  assert.equal(light.props, first.lightRuntime);
+  assert.deepEqual([...light.props.color], [...authored.color]);
   assert.equal(JSON.stringify(authored.toDescriptor()), before);
 });
 

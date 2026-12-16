@@ -7,7 +7,7 @@ import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import { ComponentType, type LightPropsInterface, type LightType } from '../Renderer/Types';
 import {
-  type LIGHT_DEFAULT_ATTENUATION,
+  type default as LightProps, type LIGHT_DEFAULT_ATTENUATION,
   SPOT_MIN_RANGE, SPOT_MIN_OUTER_ANGLE, SPOT_MAX_ANGLE, type SpotLightSetting,
 } from '../Renderer/Properties/LightProps';
 import type SceneNode from '../Scene/Types/SceneNode';
@@ -18,7 +18,7 @@ import { useStores } from '../State/store';
 import { minPointShadowDistance } from '../Renderer/PointShadowSettings';
 
 type PropsType = {
-  lightProps: LightPropsInterface,
+  lightProps: LightProps,
   sceneNode: SceneNode,
 }
 
@@ -186,7 +186,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         {propertyLabel(shadowProperty, 'Cast Shadows')}
       </div>
       {spotLight && lightProps.spotCastShadows && sceneNode.active
-        && !mainView.hasSpotShadowSlot(lightProps) && (
+        && !mainView.hasSpotShadowSlot(lightProps.runtime) && (
           <small role="status">Waiting for a spot shadow slot</small>
         )}
       {spotLight && spotFields.map(({ property, label, title, value }) => (
@@ -212,7 +212,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         </div>
       )}
       {lightProps.lightType === 'point' && lightProps.pointCastShadows && sceneNode.active
-        && !mainView.hasPointShadowSlot(lightProps) && (
+        && !mainView.hasPointShadowSlot(lightProps.runtime) && (
           <small role="status">Waiting for a point shadow slot</small>
         )}
       {lightProps.lightType === 'point' && (

@@ -1,3 +1,4 @@
+import type LightProps from '../Renderer/Properties/LightProps';
 import { comparer } from 'mobx';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
 import { createPropertyRegistry, lightProperties } from './Components';
@@ -48,7 +49,7 @@ export function patchProperty(
 }
 
 export function lightTarget<K extends keyof LightPropsInterface>(
-  props: LightPropsInterface, key: K,
+  props: LightProps, key: K,
 ): ComponentPropertyTarget<LightPropsInterface[K]> {
   return {
     componentType: ComponentType.Light,
@@ -57,7 +58,7 @@ export function lightTarget<K extends keyof LightPropsInterface>(
     defaultValue: lightProperties.fields[key].defaultValue as LightPropsInterface[K],
     field: {
       get: () => props[key],
-      replace: value => { props[key] = value; },
+      replace: value => props.replace(key, value),
     },
     validate: value => {
       if (key === 'spotInnerAngle') return Number(value) <= props.spotOuterAngle;

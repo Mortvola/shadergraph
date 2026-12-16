@@ -2,38 +2,60 @@ import type { Authored } from '../../Animation/Bindings';
 import type { Vec4 } from 'wgpu-matrix';
 import { vec4 } from 'wgpu-matrix';
 import Component from './Component';
+import type LightRuntime from '../LightRuntime';
 import type { LightInterface, LightPropsInterface } from '../Types';
 import { ComponentType } from '../Types';
 
-class Light extends Component implements LightInterface {
-  private preview?: LightPropsInterface;
-  enabled = true;
+// Read untracked channels from live state even while playback is paused.
+// The sample and its color storage are reused across frames.
+class LightSample implements LightPropsInterface {
+  private readonly rgba = [0, 0, 0, 1];
 
-  get props() {
-    return this.preview ?? this.source;
+  constructor(private readonly live: LightRuntime, public values: Authored) {}
+
+  get lightType() { return this.live.lightType; }
+  get castShadows() { return this.live.castShadows; }
+  get pointCastShadows() { return this.live.pointCastShadows; }
+  get pointShadowDistance() { return this.live.pointShadowDistance; }
+  get spotCastShadows() { return this.live.spotCastShadows; }
+  get spotRange() { return this.values.spotRange?.[0] ?? this.live.spotRange; }
+  get spotOuterAngle() { return this.values.spotOuterAngle?.[0] ?? this.live.spotOuterAngle; }
+  get spotInnerAngle() {
+    return Math.min(this.spotOuterAngle, this.values.spotInnerAngle?.[0] ?? this.live.spotInnerAngle);
   }
+  get constant() { return this.values.constant?.[0] ?? this.live.constant; }
+  get linear() { return this.values.linear?.[0] ?? this.live.linear; }
+  get quadratic() { return this.values.quadratic?.[0] ?? this.live.quadratic; }
+
+  get color() {
+    const { intensity, color } = this.values;
+    const base = this.live.color;
+    const scale = intensity?.[0] ?? 1;
+    for (let i = 0; i < 3; i++) this.rgba[i] = (color?.[i] ?? base[i]) * scale;
+    this.rgba[3] = base[3];
+    return this.rgba;
+  }
+}
+
+class Light extends Component implements LightInterface {
+  private sample?: LightSample;
+  props: LightPropsInterface;
+  enabled = true;
 
   setPreview(values?: Authored) {
     this.enabled = values?.lightEnabled?.[0] !== 0;
-    this.preview = undefined;
-    if (!values) return;
-    const source = this.source;
-    const intensity = values.intensity?.[0] ?? 1;
-    const color = source.color.map((v, i) => i < 3 ? (values.color?.[i] ?? v) * intensity : v);
-    const outer = values.spotOuterAngle?.[0] ?? source.spotOuterAngle;
-    this.preview = {
-      ...source, color,
-      spotRange: values.spotRange?.[0] ?? source.spotRange,
-      spotOuterAngle: outer,
-      spotInnerAngle: Math.min(outer, values.spotInnerAngle?.[0] ?? source.spotInnerAngle),
-      constant: values.constant?.[0] ?? source.constant,
-      linear: values.linear?.[0] ?? source.linear,
-      quadratic: values.quadratic?.[0] ?? source.quadratic,
-    };
+    if (!values) {
+      this.props = this.runtime;
+      return;
+    }
+    if (this.sample) this.sample.values = values;
+    else this.sample = new LightSample(this.runtime, values);
+    this.props = this.sample;
   }
 
-  constructor(private readonly source: LightPropsInterface) {
-    super(ComponentType.Light)
+  constructor(readonly runtime: LightRuntime) {
+    super(ComponentType.Light);
+    this.props = runtime;
   }
 
   get worldPosition(): Vec4 {
