@@ -1,3 +1,4 @@
+import { comparer } from 'mobx';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
 import { createPropertyRegistry, lightProperties } from './Components';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../Scene/Types/Types';
@@ -64,4 +65,29 @@ export function lightTarget<K extends keyof LightPropsInterface>(
       return true;
     },
   };
+}
+
+// Legacy controls submit the entire component. Carry only their changes over
+// the last confirmed state, keeping arrays atomic and omitted fields sparse.
+export function rebaseDescriptor(
+  previous: unknown, requested: unknown, saved: unknown, protectedPaths: readonly (readonly string[])[],
+): unknown {
+  const record = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === 'object' && !Array.isArray(value);
+  if (!protectedPaths.length) {
+    if (comparer.structural(previous, requested)) return saved;
+    if (!record(requested) || !record(previous)) return requested;
+  }
+  const before = record(previous) ? previous : {};
+  const next = record(requested) ? requested : {};
+  const confirmed = record(saved) ? saved : {};
+  const result: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(before), ...Object.keys(next), ...Object.keys(confirmed)])) {
+    const paths = protectedPaths.filter(path => path[0] === key);
+    const value = paths.some(path => path.length === 1)
+      ? confirmed[key]
+      : rebaseDescriptor(before[key], next[key], confirmed[key], paths.map(path => path.slice(1)));
+    if (value !== undefined) result[key] = value;
+  }
+  return Object.keys(result).length ? result : undefined;
 }

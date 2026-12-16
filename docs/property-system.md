@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–4.2 complete. Milestone 4.3 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–4.3 complete. Milestone 5 is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -188,6 +188,18 @@ Submitting an unchanged inherited value leaves it inherited. The existing menu a
 
 [Animation Player](../src/Animation/AnimationPlayer.ts) uses [Property.replaceOverride](../src/Renderer/Properties/Property.ts) to compare an edit with the current value. Omitting the argument restores inheritance. A clip list change still removes an invalid local autoplay alias in the same history step. The comparison runs during authoring. Stored descriptors and runtime reads are unchanged.
 
+## Milestone 4.3 — Mixed property persistence
+
+Some Inspector controls still save a full component or all its local overrides. For example, changing an instance's emission rate queues a field edit, while adding a burst sends a snapshot of its particle overrides. That snapshot can contain an optimistic rate that the server subsequently rejects.
+
+[Scene](../src/Scene/Types/Scene.ts) tracks pending writes by object or prefab placement and component. When a full descriptor enters the queue, the editor records the paths owned by queued field edits, transform channels and active previews. A newer legacy change to the same field can still replace the pending value. Flushing queued writes leaves a preview open for commit or cancellation.
+
+At save time the [descriptor merge](../src/Properties/Editing.ts) takes protected fields from confirmed storage. If an earlier descriptor was pending, only changes since that snapshot carry forward. Arrays such as burst and clip lists stay atomic. A rejected rate therefore cannot become a local override through a subsequent burst edit. A rejected burst list cannot leak into a later enablement change.
+
+If a full component save fails, the scene reports the error and restores the affected component from confirmed data after its queued snapshots settle. It reapplies newer field edits and previews so that cancellation and subsequent failures return to the correct value. Successfully saved overrides use the existing scene history. A rejected write adds no history entry. Legacy whole-component saves on definitions retain their existing history behavior.
+
+This work runs in the authoring queue. It adds no per-frame checks, database migrations or new server endpoints. The remaining component migrations can replace full snapshots incrementally.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -247,7 +259,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 4. Unify editing | Exercise preview, cancel, commit, undo, redo and failed saves through the same API. A completed drag produces one history entry. |
 | [x] | 4.1. Audit prefab identity | Retain XOR, check ambiguous addresses, verify outer references through conversion and assess wider IDs. |
 | [x] | 4.2. Standardize override semantics | Keep equal overrides until apply or revert. Preserve unchanged inherited fields, existing granularity and explicit nullable values. |
-| [ ] | 4.3. Verify mixed persistence | Exercise legacy descriptor writes alongside field edits with delayed and rejected saves. |
+| [x] | 4.3. Verify mixed persistence | Exercise legacy descriptor writes alongside field edits with delayed and rejected saves. |
 | [ ] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |

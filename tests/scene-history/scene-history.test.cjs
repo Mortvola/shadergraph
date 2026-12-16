@@ -1318,6 +1318,124 @@ test('failed property writes restore the confirmed value without overwriting a n
   }
 });
 
+for (const inherited of [false, true]) {
+  test(`mixed particle saves isolate previews and rejected edits on ${inherited ? 'instances' : 'definitions'}`, async () => {
+    const db = new Client({
+      host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+      user: process.env.DB_USER, database: process.env.DB_DATABASE,
+    });
+    await db.connect();
+    try {
+      const source = await createScene(db, 'Mixed emission edits');
+      const world = inherited ? await createScene(db, 'Particle placements') : source;
+      await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2)",
+        [source.objectId, JSON.stringify({ emissions: { rate: 12 } })]);
+      const scene = await PropertyScene.fromDescriptor(world);
+      if (inherited) {
+        await scene.instantiatePrefab(source.id, scene.root);
+        await scene.instantiatePrefab(source.id, scene.root);
+      }
+      const node = inherited ? scene.root.children[0] : scene.root;
+      const { emissions } = node.sceneObject.components.ParticleSystem;
+      const target = { componentType: 'ParticleSystem', path: ['emissions', 'rate'], field: emissions.rate, defaultValue: 2 };
+      const setRate = value => scene.setComponentProperty(node, { ...target, grouping: 'typing' }, value);
+      const bursts = count => emissions.bursts.set(Array.from({ length: count }, () => emissions.createBurst()), inherited);
+      const saved = async () => {
+        const loaded = await PropertyScene.fromDescriptor(world);
+        const current = inherited ? loaded.root.children.find(n => n.actualNodeId === node.actualNodeId) : loaded.root;
+        const fields = current.sceneObject.components.ParticleSystem.emissions;
+        return [current.particleRuntime.emissionRate, fields.rate.override, fields.bursts.get().length];
+      };
+      function delayFailure(method) {
+        const original = scene[method];
+        let reject, started;
+        const ready = new Promise(resolve => { started = resolve; });
+        const gate = new Promise((_, fail) => { reject = fail; });
+        scene[method] = () => {
+          scene[method] = original;
+          started();
+          return gate;
+        };
+        return { ready, reject: () => reject(new Error('Rejected mixed write')) };
+      }
+
+      const failField = delayFailure(inherited ? 'persistOverrideEdit' : 'persistComponentProperties');
+      setRate(90);
+      const writing = scene.pendingSaves;
+      await failField.ready;
+      bursts(1);
+      failField.reject();
+      await writing;
+      await scene.pendingSaves;
+      assert.equal(node.particleRuntime.emissionRate, 12);
+      assert.deepEqual(await saved(), [12, false, 1], 'a burst save must not resurrect a rejected rate');
+
+      setRate(0);
+      bursts(2);
+      await scene.pendingSaves;
+      assert.deepEqual(await saved(), [0, inherited, 2]);
+      const edit = scene.beginPropertyEdit(node, target);
+      edit.preview(42);
+      bursts(3);
+      await scene.pendingSaves;
+      assert.deepEqual(await saved(), [0, inherited, 3], 'a preview must never enter a descriptor save');
+      assert.equal(node.particleRuntime.emissionRate, 42);
+      edit.cancel();
+      assert.equal(node.particleRuntime.emissionRate, 0);
+
+      const failLegacy = delayFailure(inherited ? 'persistOverrideEdit' : 'persistObjectComponent');
+      bursts(4);
+      await failLegacy.ready;
+      setRate(7);
+      failLegacy.reject();
+      await scene.pendingSaves;
+      assert.equal(scene.hasUnsavedEdits, false);
+      assert.equal(emissions.bursts.get().length, 3);
+      assert.equal(node.particleRuntime.emissionRate, 7);
+      assert.deepEqual(await saved(), [7, inherited, 3]);
+      await scene.stepSceneHistory('undo');
+      assert.deepEqual(await saved(), [0, inherited, 3]);
+      await scene.stepSceneHistory('redo');
+      assert.deepEqual(await saved(), [7, inherited, 3]);
+      const legacyMethod = inherited ? 'persistOverrideEdit' : 'persistObjectComponent';
+      const rejectBursts = delayFailure(legacyMethod);
+      bursts(4);
+      await rejectBursts.ready;
+      const preview = scene.beginPropertyEdit(node, target);
+      preview.preview(31);
+      rejectBursts.reject();
+      await scene.pendingSaves;
+      assert.equal(node.particleRuntime.emissionRate, 31);
+      assert.equal(emissions.bursts.get().length, 3);
+      preview.cancel();
+      assert.equal(node.particleRuntime.emissionRate, 7);
+
+      const rejectOlder = delayFailure(inherited ? 'persistOverrideEdit' : 'persistComponentProperties');
+      setRate(10);
+      void scene.pendingSaves;
+      await rejectOlder.ready;
+      emissions.rate.set(11, inherited);
+      rejectOlder.reject();
+      await scene.pendingSaves;
+      assert.deepEqual(await saved(), [11, inherited, 3], 'a later edit to the same field wins');
+      assert.equal(node.particleRuntime.emissionRate, 11);
+
+      const rejectFirst = delayFailure(legacyMethod);
+      bursts(5);
+      await rejectFirst.ready;
+      emissions.enabled.set(false, inherited);
+      rejectFirst.reject();
+      await scene.pendingSaves;
+      assert.equal(emissions.enabled.get(), false);
+      assert.equal(emissions.bursts.get().length, 3);
+      assert.deepEqual(await saved(), [11, inherited, 3]);
+      if (inherited) assert.equal(scene.root.children[1].particleRuntime.emissionRate, 12);
+    } finally {
+      await db.end();
+    }
+  });
+}
+
 test('prefab property edits merge nested fields, restore inherited flags on failure and isolate placements', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -2925,6 +3043,25 @@ test('node activation is inherited, persisted and replayable, including prefab o
     await scene.stepSceneHistory('redo');
     assert.equal(instance.active, false);
     assert.equal(scene.saveErrors.size, 0);
+
+    // Header changes submit the entire transform while an axis may still be saving.
+    const persist = scene.persistOverrideEdit;
+    scene.persistOverrideEdit = async () => {
+      scene.persistOverrideEdit = persist;
+      throw new Error('Rejected translation');
+    };
+    scene.setTransformAxis(instance, 'translate', 0, 9);
+    instance.sceneObject.updateComponent('Transform', { enabled: true }, true);
+    await scene.saveOverride(instance, 'Transform', { enabled: true, translate: [9, 0, 0] });
+    assert.match(scene.saveErrors.get('transform-edit'), /Rejected translation/);
+    assert.equal(instance.active, true);
+    assert.equal(instance.sceneObject.components.Transform.translate.get()[0], 0);
+    const loaded = await Scene.fromDescriptor(main);
+    const saved = loaded.root.children.find(node => node.sceneId === prefab.id);
+    assert.equal(saved.active, true);
+    assert.equal(saved.sceneObject.components.Transform.translate.override, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(instance.active, false);
   } finally {
     await db.end();
   }

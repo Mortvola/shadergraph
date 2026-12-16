@@ -71,3 +71,11 @@ To test restructuring manually, place a prefab containing a child and grandchild
 3. Choose **Revert Override**. The number stays at 1 and the blue label disappears. Undo and check that the blue label returns.
 4. Change the prefab speed to 3 and reopen the scene. The first instance should still run at 1 and the second at 3. Revert the first speed and verify both run at 3.
 5. On an instance with an assigned clip and inherited autoplay Off, select the clip for autoplay and then choose Off. Verify the label stays blue. Choose the clip again and remove it from the assignment list. Undo once and verify both the clip and its autoplay selection return.
+
+## Mixed property saves
+
+The PostgreSQL suite holds a save in progress, queues another edit, then rejects the first save. It runs the same cases on a particle definition and a prefab placement. It checks the live emitter, local override flags, sibling placement, undo and redo, and data reopened from storage. The transform case rejects a translation while a newer Enabled change is queued.
+
+For a manual check, place two instances of an emitter with a rate of 12. Slow the network in browser developer tools. On one instance, enter a rate of zero and immediately add a burst. After both saves finish, undo the burst and verify the zero rate remains. Redo and check that the burst returns. Reopen the scene and verify only the edited placement has zero emission and the extra burst.
+
+For deterministic failure testing, run `npm run test:scene-history`. The mixed particle tests reject individual writes while allowing subsequent requests to reach the server. Blocking every request would also prevent the second edit from saving.

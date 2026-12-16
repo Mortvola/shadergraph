@@ -1,5 +1,5 @@
 import { comparer, observable, runInAction } from 'mobx';
-import { patchProperty, propertyDefinition, propertyValue, snapshot } from '../../Properties/Editing';
+import { patchProperty, propertyDefinition, propertyValue, rebaseDescriptor, snapshot } from '../../Properties/Editing';
 import { store } from '../../State/store';
 import Http from '../../Http/src';
 import SaveQueue from '../../State/SaveQueue';
@@ -110,6 +110,8 @@ type ComponentPropertyDraft = {
   value: SavedProperty;
   defaultValue: ComponentPropertyValue;
   placement?: OverrideEditLocation & { modifier: ModifierNode };
+  scope: string;
+  read: () => FieldState;
   confirmed: { state: FieldState };
   next: FieldState;
   write: (state: FieldState) => void;
@@ -260,7 +262,16 @@ class Scene implements SceneInterface {
 
   private propertyTimer?: ReturnType<typeof setTimeout>;
 
-  private activePropertyEdit?: { key: string; cancel(): void; rebase(state: FieldState): void };
+  private activePropertyEdit?: {
+    key: string;
+    scope: string;
+    path: readonly string[];
+    cancel(): void;
+    restore(): void;
+    rebase(state: FieldState): void;
+  };
+
+  private readonly descriptorWrites = new Map<string, { requested: unknown; restore: boolean }>();
 
   private readonly latestPropertyDrafts = new Map<string, ComponentPropertyDraft>();
 
@@ -428,14 +439,81 @@ class Scene implements SceneInterface {
   }
 
   updateObjectComponent(sceneObjectId: number, type: ComponentType, descriptor: ComponentPropsDescriptor) {
-    this.finishPropertyEdits();
-    const snapshot = JSON.parse(JSON.stringify(descriptor)) as ComponentPropsDescriptor;
     const key = `base:${sceneObjectId}:${type}`;
     const object = this.objects.get(sceneObjectId);
     const label = object?.descriptor.name ?? 'scene object';
-    const failure = `Unsaved changes to "${label}".`;
+    const failure = `Could not save changes to "${label}".`;
+    const requested = snapshot(descriptor);
+    if (type === ComponentType.Self) {
+      this.finishPropertyEdits();
+      return this.saves.enqueue(key, failure, () => this.persistObjectComponent(sceneObjectId, type, requested));
+    }
+    return this.queueDescriptor(key, sceneObjectId, type, requested, failure,
+      () => object?.components.get(type),
+      value => this.persistObjectComponent(sceneObjectId, type, value as ComponentPropsDescriptor));
+  }
 
-    return this.saves.enqueue(key, failure, () => this.persistObjectComponent(sceneObjectId, type, snapshot));
+  private queueDescriptor(
+    scope: string, objectId: number, type: ComponentType, requested: unknown, failure: string,
+    saved: () => unknown, persist: (value: unknown) => Promise<void>, node?: SceneNode,
+  ) {
+    // Capture ownership now. Earlier writes may have completed by the time the
+    // queue runs, and a preview can be cancelled or committed independently.
+    const paths: (readonly string[])[] = [];
+    for (const draft of this.latestPropertyDrafts.values()) {
+      if (draft.scope === scope && comparer.structural(draft.read().value, draft.next.value)) paths.push(draft.path);
+    }
+    const preview = this.activePropertyEdit;
+    if (preview?.scope === scope) paths.push(preview.path);
+    if (type === ComponentType.Transform) {
+      for (const { group } of this.latestTransformDrafts.values()) {
+        if (node ? group.node === node : !group.modifier && group.node.sceneObject.id === objectId) {
+          paths.push([group.channel]);
+        }
+      }
+    }
+    this.flushPropertyWrites();
+    const prior = this.descriptorWrites.get(scope);
+    const write = { requested, restore: prior?.restore ?? false };
+    this.descriptorWrites.set(scope, write);
+    return this.saves.enqueue(scope, failure, async () => {
+      try {
+        const current = saved();
+        const value = prior || paths.length
+          ? rebaseDescriptor(prior ? prior.requested : current, requested, current, paths)
+          : requested;
+        await persist(value ?? (node ? null : {}));
+      } catch (error) {
+        const latest = this.descriptorWrites.get(scope);
+        if (latest) latest.restore = true;
+        throw error;
+      } finally {
+        if (this.descriptorWrites.get(scope) === write) {
+          this.descriptorWrites.delete(scope);
+          if (write.restore) this.restoreDescriptor(scope, objectId, type, node);
+        }
+      }
+    }, false);
+  }
+
+  private restoreDescriptor(scope: string, objectId: number, type: ComponentType, node?: SceneNode) {
+    if (node && !this.isOpenPlacement(node)) return;
+    this.rebuildSceneObject(objectId, type, false, node);
+    runInAction(() => {
+      for (const draft of this.latestPropertyDrafts.values()) {
+        if (draft.scope !== scope) continue;
+        draft.confirmed.state = draft.read();
+        draft.write(draft.next);
+      }
+      if (this.activePropertyEdit?.scope === scope) this.activePropertyEdit.restore();
+      if (type === ComponentType.Transform) {
+        for (const draft of this.latestTransformDrafts.values()) {
+          if (node ? draft.group.node === node : draft.group.node.sceneObject.id === objectId) {
+            this.applyTransformDraft(draft);
+          }
+        }
+      }
+    });
   }
 
   private async persistObjectComponent(objectId: number, type: ComponentType, snapshot: ComponentPropsDescriptor) {
@@ -538,7 +616,11 @@ class Scene implements SceneInterface {
       target: { nodeId: node.id, sceneId: node.sceneId },
     };
     const key = JSON.stringify([objectId, componentType, path, placement?.address]);
-    const before = { value: snapshot(field.get()), override: field.override ?? false };
+    const scope = placement
+      ? Scene.overrideSaveKey(placement.address, componentType)
+      : `base:${objectId}:${componentType}`;
+    const read = () => ({ value: snapshot(field.get()), override: field.override ?? false });
+    const before = read();
     // Concurrent writes to this exact placement and path share a rollback point.
     // Only successful writes advance it, even if a newer draft is already visible.
     const confirmed = this.latestPropertyDrafts.get(key)?.confirmed ?? { state: before };
@@ -556,12 +638,12 @@ class Scene implements SceneInterface {
         throw error;
       }
       return {
-        key, objectId, componentType, path, defaultValue, placement, confirmed, write,
+        key, scope, objectId, componentType, path, defaultValue, placement, confirmed, read, write,
         next: { value: converted.live, override: !!placement },
         value: converted.stored === undefined ? null : { value: converted.stored },
       };
     }
-    return { key, before, prepare, write };
+    return { key, scope, path, before, confirmed, prepare, read, write };
   }
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
@@ -574,7 +656,14 @@ class Scene implements SceneInterface {
     let before: FieldState = binding.before;
     let draft: ComponentPropertyDraft | undefined;
     const active = {
-      key: binding.key,
+      key: binding.key, scope: binding.scope, path: binding.path,
+      restore: () => {
+        before = binding.read();
+        binding.confirmed.state = this.latestPropertyDrafts.get(binding.key)?.confirmed.state ?? before;
+        if (draft) {
+          binding.write({ value: draft.next.value, override: before.override });
+        }
+      },
       rebase: (state: FieldState) => {
         before = state;
         if (!draft) runInAction(() => binding.write(before));
@@ -756,6 +845,9 @@ class Scene implements SceneInterface {
           for (const draft of drafts) {
             if (this.latestPropertyDrafts.get(draft.key) !== draft
               || !this.objects.get(objectId)?.components.has(componentType)) continue;
+            // A legacy setter may have changed this same field after capture.
+            if (this.descriptorWrites.has(draft.scope) && this.activePropertyEdit?.key !== draft.key
+              && !comparer.structural(draft.read().value, draft.next.value)) continue;
             let state = draft.confirmed.state;
             if (!draft.placement) {
               const saved = this.savedComponentProperty(objectId, componentType, draft.path);
@@ -900,12 +992,12 @@ class Scene implements SceneInterface {
       if (this.latestTransformDrafts.get(key) === draft) {
         this.latestTransformDrafts.delete(key);
         if (restorePreview || this.saves.errors.has('transform-edit')) {
-          this.refreshSavedObject(objectId, ComponentType.Transform);
-          for (const pending of this.latestTransformDrafts.values()) {
-            if (pending.group.node.sceneObject.id === objectId) {
-              this.applyTransformDraft(pending);
-            }
-          }
+          const scope = group.modifier
+            ? Scene.overrideSaveKey(Scene.overrideAddress(node, group.modifier), ComponentType.Transform)
+            : `base:${objectId}:${ComponentType.Transform}`;
+          const descriptor = this.descriptorWrites.get(scope);
+          if (descriptor) descriptor.restore = true;
+          else this.restoreDescriptor(scope, objectId, ComponentType.Transform, node);
         }
       }
       runInAction(() => { this.transformWrites--; });
@@ -1066,7 +1158,7 @@ class Scene implements SceneInterface {
       await this.saves.enqueue('scene-history', `Could not ${direction} the scene edit.`, async () => {
         if ((wasSaving && this.saves.errors.has('transform-edit'))
           || (wasSavingProperty && this.saves.errors.has('component-property-edit'))
-          || pendingOverrides.some((key) => this.saves.unsaved.has(key))) {
+          || pendingOverrides.some((key) => this.saves.errors.has(key))) {
           return;
         }
         const from = direction === 'undo' ? this.sceneUndo : this.sceneRedo;
@@ -1383,7 +1475,9 @@ class Scene implements SceneInterface {
     return root;
   }
 
-  private rebuildSceneObject(objectId: number, componentType: ComponentType, preserveOverrideDrafts = false) {
+  private rebuildSceneObject(
+    objectId: number, componentType: ComponentType, preserveOverrideDrafts = false, only?: SceneNode,
+  ) {
     // Rebuild scene object using new descriptor and modifications
     const object = this.objects.get(objectId)
 
@@ -1392,11 +1486,9 @@ class Scene implements SceneInterface {
     }
 
     // The active hierarchy already tracks which instances are attached after each tree edit.
-    const pending = this.root ? [this.root] : [];
+    const pending = only ? [only] : this.root ? [this.root] : [];
     for (let node = pending.pop(); node; node = pending.pop()) {
-      for (const child of node.children) {
-        pending.push(child);
-      }
+      if (!only) pending.push(...node.children);
       if (node.sceneObject.id !== objectId) {
         continue;
       }
@@ -1549,15 +1641,13 @@ class Scene implements SceneInterface {
     // Capture the live value now and read the previous saved value when this write runs.
     const requested: OverrideValue = JSON.parse(JSON.stringify(value ?? null));
     const key = Scene.overrideSaveKey(address, componentType);
-    const failure = `Unsaved override on "${node.sceneObject.name.get()}".`;
-    this.finishPropertyEdits();
+    const failure = `Could not save override on "${node.sceneObject.name.get()}".`;
     runInAction(() => { this.pendingOverrideWrites.set(key, (this.pendingOverrideWrites.get(key) ?? 0) + 1); });
 
-    return this.saves.enqueue(key, failure, async () => {
-      const before = this.savedOverride(modifier, address.pathId, componentType);
-      const after = mergeProperties && requested && typeof requested === 'object'
-        ? { ...(typeof before === 'object' ? before : {}), ...requested }
-        : requested;
+    const savedValue = () => this.savedOverride(modifier, address.pathId, componentType);
+    const persist = async (value: unknown) => {
+      const before = savedValue();
+      const after = value as OverrideValue;
       if (comparer.structural(before, after)) {
         return;
       }
@@ -1572,7 +1662,22 @@ class Scene implements SceneInterface {
         ? 'Rename ' + (previousName ?? 'Prefab Instance')
         : 'Change ' + overrideLabel(componentType);
       this.recordSceneEdit(edit, label);
-    }).finally(() => {
+    };
+    let save: Promise<void>;
+    if (componentType === ComponentType.Self || mergeProperties) {
+      this.finishPropertyEdits();
+      save = this.saves.enqueue(key, failure, () => {
+        const before = savedValue();
+        return persist(mergeProperties && requested && typeof requested === 'object'
+          ? { ...(typeof before === 'object' ? before : {}), ...requested }
+          : requested);
+      });
+    } else {
+      save = this.queueDescriptor(
+        key, node.sceneObject.id, componentType, requested, failure, savedValue, persist, node,
+      );
+    }
+    return save.finally(() => {
       runInAction(() => {
         const count = this.pendingOverrideWrites.get(key);
         if (count === 1) {
