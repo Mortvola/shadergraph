@@ -1,6 +1,7 @@
 import { comparer, runInAction } from 'mobx';
 import { ComponentType } from '../../Renderer/Types';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
+import type PSColor from '../../Renderer/Properties/PSColor';
 import type PSValue from '../../Renderer/Properties/PSValue';
 import type PSValue3D from '../../Renderer/Properties/PSValue3D';
 import type PropertyBase from '../../Renderer/Properties/PropertyBase';
@@ -73,6 +74,12 @@ function vectorField(
   return { ...inspectorField(particle, path, { label }, owner => descriptor(source(owner))), source };
 }
 
+function colorField(
+  path: 'startColor' | 'lifetimeColor.color', label: string, source: (owner: ParticleSystemProps) => PSColor,
+) {
+  return { ...inspectorField(particle, path, { label }, owner => descriptor(source(owner))), source };
+}
+
 export const particleFields = {
   duration: inspectorField(particle, 'duration', { label: 'Duration', unit: 's' }, p => ({ field: p.duration })),
   startDelay: inspectorField(particle, 'startDelay', { label: 'Start Delay', unit: 's' },
@@ -106,8 +113,8 @@ export const particleFields = {
   size: vectorField('lifetimeSize.size', 'Size', p => p.lifetimeSize.size),
   angularVelocity: vectorField('lifetimeRotation.angularVelocity', 'Angular Velocity',
     p => p.lifetimeRotation.angularVelocity),
-  startColor: inspectorField(particle, 'startColor', { label: 'Start Color' }, p => descriptor(p.startColor)),
-  color: inspectorField(particle, 'lifetimeColor.color', { label: 'Color' }, p => descriptor(p.lifetimeColor.color)),
+  startColor: colorField('startColor', 'Start Color', p => p.startColor),
+  color: colorField('lifetimeColor.color', 'Color', p => p.lifetimeColor.color),
   bursts: inspectorField(particle, 'emissions.bursts', { label: 'Bursts' }, ({ emissions }) => ({
     field: {
       get: () => emissions.bursts.toDescriptor(false)!,

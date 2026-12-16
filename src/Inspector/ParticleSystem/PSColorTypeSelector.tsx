@@ -37,7 +37,7 @@ const PSColorTypeSelector: React.FC<PropsType> = observer(({
 
   return (
     <Dropdown className={styles.options} onSelect={handleSelect}>
-    <Dropdown.Toggle disabled={disabled} variant="success" id="dropdown-basic" />
+    <Dropdown.Toggle disabled={disabled} variant="success" id={React.useId()} aria-label="Color mode" />
 
     <Dropdown.Menu>
       {

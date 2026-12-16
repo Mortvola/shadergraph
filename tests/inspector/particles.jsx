@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
 import styles from '../../src/Inspector/ParticleSystem/ParticleSystem.module.scss';
 import { store } from '../../src/State/store';
+import { verifyGradients } from './gradients.mjs';
 import { verifyCurves } from './curves.mjs';
 import { fixture } from './fixture.mjs';
 
@@ -14,6 +15,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     { sceneObjectId: 1, type: 'ParticleSystem', props: {} },
     { sceneObjectId: 6, type: 'ParticleSystem', props: {
       startSpeed: { type: 'RandomCurve' },
+      lifetimeColor: { color: { type: 'Gradient', gradients: [0, 1].map(() => ({
+        alphaKeys: [0, 0.5, 1].map((position, id) => ({ id, position, value: 1 })),
+        colorKeys: [0, 1].map(id => ({ id, position: id, value: [1, 1, 1] })),
+      })) } },
       startSize: { type: 'RandomCurve', separateAxes: true, values: [{}, {}, {}] },
     } },
   ]);
@@ -123,6 +128,8 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       && control('Lifetime').querySelector('button').disabled
       && control('Start Size').querySelector('input[type=checkbox]').disabled
       && control('Start Size').querySelector('[aria-label="Shared value"]').readOnly
+      && control('Start Color').querySelector('button').disabled
+      && aria('Start Color 1').getAttribute('aria-disabled') === 'true'
       && control('Start Size').querySelector('button').disabled, 'History did not lock particle fields');
     await undo;
     await history('redo');
@@ -168,6 +175,15 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await history('undo');
     check(root.startColor.style === 'Constant', 'Color mode undo');
     await history('redo');
+    await click(control('Start Color').querySelector('[aria-label="Gradients"]'));
+    await click(document.querySelector('[aria-label="Gradient 2 alpha key 1"]'));
+    await edit(document.querySelector('[aria-label="Key alpha"]'), '128');
+    check(root.startColor.gradients[1].alphaKeys[0].value === 128 / 255, 'Definition gradient edit');
+    await history('undo');
+    check(root.startColor.gradients[1].alphaKeys[0].value === 1, 'Definition gradient undo');
+    document.querySelector('[aria-label="Gradient editor"]')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
 
     await click(settings('Emissions'));
     await edit(control('Rate over time'), '6', '62');
@@ -336,6 +352,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await settle();
     check(rotationInput.value === '1' && !blue('Start Rotation') && server.writes.length === beforeRotation,
       '3D draft cancellation');
+    await verifyGradients({
+      scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish,
+      select, distribution, settings, save,
+    });
     await verifyCurves({
       scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish, select,
     });

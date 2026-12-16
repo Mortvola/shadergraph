@@ -9,11 +9,9 @@ import PSColorInput from './PSColorInput';
 import PSModule from './PSModule';
 import PSRenderer from './PSRenderer';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
-import Property from '../Property';
 import PSValue3DInput from './PSValue3DInput';
 import PSEmissions from './PSEmissions';
 import type SceneNode from '../../Scene/Types/SceneNode';
-import { ComponentType } from '../../Renderer/Types';
 
 type PropsType = {
   particleSystemProps: ParticleSystemProps,
@@ -38,15 +36,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         <ScalarField {...target} spec={fields.startSpeed} />
         <PSValue3DInput {...target} spec={fields.startSize} />
         <PSValue3DInput {...target} spec={fields.startRotation} />
-        <Property
-          label="Start Color"
-          property={particleSystemProps.startColor}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="startColor"
-        >
-          <PSColorInput value={particleSystemProps.startColor} historyPath={['startColor']} sceneNode={sceneNode} />
-        </Property>
+        <PSColorInput {...target} spec={fields.startColor} />
         <EnumField {...row} spec={fields.space} />
         <ScalarField {...target} spec={fields.gravityModifier} />
       </div>
@@ -68,17 +58,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         <PSValue3DInput {...target} spec={fields.angularVelocity} />
       </PSModule>
       <PSModule {...target} spec={modules.lifetimeColor}>
-        <Property
-          label="Color"
-          property={particleSystemProps.lifetimeColor.color}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="lifetimeColor.color"
-        >
-          <PSColorInput value={particleSystemProps.lifetimeColor.color}
-            historyPath={['lifetimeColor', 'color']}
-            sceneNode={sceneNode} />
-        </Property>
+        <PSColorInput {...target} spec={fields.color} />
       </PSModule>
       <PSModule {...target} spec={modules.lifetimeVelocity}>
         <ScalarField {...target} spec={fields.speedModifier} />

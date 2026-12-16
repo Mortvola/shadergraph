@@ -181,7 +181,7 @@ class Gradient {
             position,
           },
           ...this.alphaKeys.slice(index + 1),
-        ]
+        ].sort((a, b) => a.position - b.position)
       })
 
       return true;
@@ -212,7 +212,7 @@ class Gradient {
             position,
           },
           ...this.colorKeys.slice(index + 1),
-        ]
+        ].sort((a, b) => a.position - b.position)
       })
 
       return true;

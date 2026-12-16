@@ -1,9 +1,9 @@
 import React from 'react';
-import ColorSlider, { type ColorGestureHandlers } from './ColorSlider';
+import ColorSlider, { type ChannelProps } from './ColorSlider';
 import NumberInput from '../Inspector/NumberInput';
 import type ColorMutator from './ColorMutator';
 
-type PropsType = ColorGestureHandlers & {
+type PropsType = ChannelProps & {
   colorMutator?: ColorMutator,
   onChange: () => void,
 }
@@ -11,6 +11,7 @@ type PropsType = ColorGestureHandlers & {
 const RgbPicker: React.FC<PropsType> = ({
   colorMutator,
   onChange,
+  numeric,
   ...gestureHandlers
 }) => {
   const [red, setRed] = React.useState<number>(0);
@@ -99,7 +100,7 @@ const RgbPicker: React.FC<PropsType> = ({
           onChange={handleRedChange}
           value={red}
         />
-        <NumberInput value={red} onChange={handleRedChange} />
+        <NumberInput {...numeric} value={red} onChange={handleRedChange} />
       </label>
       <label>
         G:
@@ -111,7 +112,7 @@ const RgbPicker: React.FC<PropsType> = ({
           onChange={handleGreenChange}
           value={green}
         />
-        <NumberInput value={green} onChange={handleGreenChange} />
+        <NumberInput {...numeric} value={green} onChange={handleGreenChange} />
       </label>
       <label>
         B:
@@ -123,7 +124,7 @@ const RgbPicker: React.FC<PropsType> = ({
           onChange={handleBlueChange}
           value={blue}
         />
-        <NumberInput value={blue} onChange={handleBlueChange} />
+        <NumberInput {...numeric} value={blue} onChange={handleBlueChange} />
       </label>
     </>
   )

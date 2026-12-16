@@ -1,9 +1,9 @@
 import React from 'react';
 import NumberInput from '../Inspector/NumberInput';
 import type ColorMutator from './ColorMutator';
-import ColorSlider, { type ColorGestureHandlers } from './ColorSlider';
+import ColorSlider, { type ChannelProps } from './ColorSlider';
 
-type PropsType = ColorGestureHandlers & {
+type PropsType = ChannelProps & {
   colorMutator?: ColorMutator,
   onChange: () => void,
 }
@@ -11,6 +11,7 @@ type PropsType = ColorGestureHandlers & {
 const HdrPicker: React.FC<PropsType> = ({
   colorMutator,
   onChange,
+  numeric,
   ...gestureHandlers
 }) => {
   const [hdrRed, setHdrRed] = React.useState<number>(0);
@@ -105,7 +106,7 @@ const HdrPicker: React.FC<PropsType> = ({
           value={hdrRed * sliderScale}
           onChange={handleRedSliderChange}
         />
-        <NumberInput value={hdrRed} onChange={handleHdrRedChange} />
+        <NumberInput {...numeric} value={hdrRed} onChange={handleHdrRedChange} />
       </label>
       <label>
         G:
@@ -117,7 +118,7 @@ const HdrPicker: React.FC<PropsType> = ({
           value={hdrGreen * sliderScale}
           onChange={handleGreenSliderChange}
         />
-        <NumberInput value={hdrGreen} onChange={handleHdrGreenChange} />
+        <NumberInput {...numeric} value={hdrGreen} onChange={handleHdrGreenChange} />
       </label>
       <label>
         B:
@@ -129,7 +130,7 @@ const HdrPicker: React.FC<PropsType> = ({
           value={hdrBlue * sliderScale}
           onChange={handleBlueSliderChange}
         />
-        <NumberInput value={hdrBlue} onChange={handleHdrBlueChange} />
+        <NumberInput {...numeric} value={hdrBlue} onChange={handleHdrBlueChange} />
       </label>
     </>
   )

@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import usePickerPosition from './usePickerPosition';
 import NumberInput from '../Inspector/NumberInput';
 import styles from './ColorPicker.module.scss';
 import ColorMutator from './ColorMutator';
@@ -11,6 +12,9 @@ import ColorSlider, { type ColorGestureHandlers } from './ColorSlider';
 
 type PropsType = ColorGestureHandlers & {
   value: number[],
+  disabled?: boolean,
+  onEditEnd?: () => void,
+  onEditCancel?: () => void,
   useAlpha?: boolean,
   useHdr?: boolean,
   parentRect: DOMRect,
@@ -26,7 +30,7 @@ enum ColorMode {
 }
 
 const ColorPickerPopup: React.FC<PropsType> = ({
-  value,
+  value, disabled, onEditEnd, onEditCancel,
   useAlpha = false,
   useHdr = false,
   parentRect,
@@ -39,15 +43,14 @@ const ColorPickerPopup: React.FC<PropsType> = ({
   const [alpha, setAlpha] = React.useState<number>(useAlpha ? value[3] : 1);
   const [intensity, setIntensity] = React.useState<number>(0)
 
-  const ref = React.useRef<HTMLDivElement>(null);
-  const popupRef = React.useRef<HTMLDivElement>(null);
-  const [position, setPosition] = React.useState<React.CSSProperties>();
+  const { ref: popupRef, style: position } = usePickerPosition(parentRect);
 
   const colorMutator = React.useMemo(
-    () => new ColorMutator(new Color(value[0], value[1], value[2], value[3])),
+    () => new ColorMutator(new Color(value[0], value[1], value[2], value[3] ?? 1)),
     [value],
   );
   const [colorMode, setColorMode] = React.useState<ColorMode>(ColorMode.HDR)
+  const Picker = colorMode === ColorMode.HDR ? HdrPicker : colorMode === ColorMode.RGB ? RgbPicker : HsvPicker;
   const useHistoryShortcuts = onHistoryStep !== undefined;
 
   React.useLayoutEffect(() => {
@@ -56,7 +59,9 @@ const ColorPickerPopup: React.FC<PropsType> = ({
     }
   }, [useHistoryShortcuts]);
 
+  const numeric = { onEditEnd, onEditCancel, onInvalidInput: onEditCancel, readOnly: disabled };
   const gestureHandlers = {
+    disabled,
     onGestureStart,
     onGestureEnd: (cancelled?: boolean) => {
       onGestureEnd?.(cancelled);
@@ -70,22 +75,6 @@ const ColorPickerPopup: React.FC<PropsType> = ({
     setIntensity(colorMutator.exposureValue);
     setAlpha(useAlpha ? value[3] : 1);
   }, [colorMutator, useAlpha, value]);
-
-  React.useLayoutEffect(() => {
-    const wrapperElement = ref.current;
-    const popupElement = popupRef.current;
-
-    if (wrapperElement && popupElement) {
-      const wrapperRect = wrapperElement.getBoundingClientRect();
-      const popupRect = popupElement.getBoundingClientRect()
-
-      if (parentRect.left + popupRect.width <= wrapperRect.right) {
-        setPosition({ left: parentRect.left, bottom: wrapperRect.bottom - parentRect.top });
-      } else {
-        setPosition({ right: wrapperRect.right - parentRect.right, bottom: wrapperRect.bottom - parentRect.top });
-      }
-    }
-  }, [])
 
   const handleChange = () => {
     setIntensity(colorMutator.exposureValue);
@@ -115,6 +104,7 @@ const ColorPickerPopup: React.FC<PropsType> = ({
   }
 
   const handleHistoryKey: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
+    if (onEditEnd && event.target instanceof HTMLInputElement) return;
     if (!onHistoryStep || event.defaultPrevented || event.nativeEvent.isComposing || event.altKey
       || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') {
       return;
@@ -131,45 +121,33 @@ const ColorPickerPopup: React.FC<PropsType> = ({
   return (
     createPortal(
       <div
-        ref={ref}
         className={styles.wrapper}
-        onClick={onClose}
+        onClick={event => {
+          event.stopPropagation();
+          onClose();
+        }}
       >
         <div
           ref={popupRef}
+          role="dialog" aria-label="Color picker"
+          onKeyDown={event => {
+            event.stopPropagation();
+            if (event.key === 'Escape') {
+              onClose();
+            }
+          }}
           className={styles.popup}
           style={position}
           tabIndex={useHistoryShortcuts ? -1 : undefined}
           onKeyDownCapture={useHistoryShortcuts ? handleHistoryKey : undefined}
           onClick={handleClick}
         >
-          <select className={styles.colorMode} value={colorMode} onChange={handleColorModeChange}>
+          <select disabled={disabled} className={styles.colorMode} value={colorMode} onChange={handleColorModeChange}>
             <option value={ColorMode.HDR}>RGB 0.0-1.0</option>
             <option value={ColorMode.RGB}>RGB 0-255</option>
             <option value={ColorMode.HSV}>HSV</option>
           </select>
-          {
-            (() => {
-              switch (colorMode) {
-                case ColorMode.HDR:
-                  return (
-                    <HdrPicker {...gestureHandlers} colorMutator={colorMutator} onChange={handleChange} />
-                  )
-
-                  case ColorMode.RGB:
-                    return (
-                      <RgbPicker {...gestureHandlers} colorMutator={colorMutator} onChange={handleChange} />
-                    )
-
-                case ColorMode.HSV:
-                  return (
-                    <HsvPicker {...gestureHandlers} colorMutator={colorMutator} onChange={handleChange} />
-                  )
-              }
-
-              return null
-            })()
-          }
+          <Picker numeric={numeric} {...gestureHandlers} colorMutator={colorMutator} onChange={handleChange} />
           {
             useAlpha
               ? (
@@ -182,7 +160,7 @@ const ColorPickerPopup: React.FC<PropsType> = ({
                     max={1000}
                     onChange={handleAlphaSliderChange}
                   />
-                  <NumberInput value={alpha} onChange={handleAlphaChange} />
+                  <NumberInput {...numeric} ariaLabel="Alpha" value={alpha} onChange={handleAlphaChange} />
                 </label>
               )
               : null
@@ -192,7 +170,7 @@ const ColorPickerPopup: React.FC<PropsType> = ({
               ? (
                 <label>
                   Intensity:
-                  <NumberInput value={intensity} onChange={handleIntensityChange} />
+                  <NumberInput {...numeric} ariaLabel="Intensity" value={intensity} onChange={handleIntensityChange} />
                 </label>
               )
               : null

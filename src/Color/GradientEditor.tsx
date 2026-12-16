@@ -1,75 +1,34 @@
 import React from 'react';
-import GradientEditorPopup from './GradientEditorPopup';
-import styles from './ColorPicker.module.scss'
-import { getGradientCss } from './Color';
 import { observer } from 'mobx-react-lite';
 import type Gradient from '../Renderer/ParticleSystem/Gradient';
+import styles from './ColorPicker.module.scss';
+import GradientEditorPopup, { GradientStrip } from './GradientEditorPopup';
 
 export type GradientHistory = {
-  edit: <T>(mutation: () => T, grouping: 'discrete' | 'typing' | 'gesture') => T | undefined;
-  finish: () => void;
   locked: boolean;
-  step: (direction: 'undo' | 'redo') => void;
+  begin(): boolean;
+  commit(): void;
+  cancel(): void;
+  edit<T>(mutation: () => T, discrete?: boolean): T | undefined;
+  step(direction: 'undo' | 'redo'): void;
 };
 
-type PropsType = {
-  value: Gradient,
-  history?: GradientHistory,
-}
-
-const GradientEditor: React.FC<PropsType> = observer(({
-  value,
-  history,
-}) => {
-  const [open, setOpen] = React.useState<DOMRect | null>();
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [colorGradient, setColorGradient] = React.useState<string>('')
-
-  React.useEffect(() => {
-    const gradients = getGradientCss(value.colorKeys, value.alphaKeys)
-    setColorGradient(gradients)
-  }, [value.alphaKeys, value.colorKeys])
-
-  const handleOpenClick: React.MouseEventHandler = (event) => {
-    event.stopPropagation();
-    event.preventDefault();
-
-    const element = ref.current;
-
-    if (element && !history?.locked) {
-      const rect = element.getBoundingClientRect();
-
-      setOpen(rect);
-    }
-  }
-
-  const handleClose = () => {
-    history?.finish();
-    setOpen(null);
-  }
-
-  return (
-    <>
-      <div
-        ref={ref}
-        className={`${styles.gradientSample} ${styles.checkerboard}`}
-        onClick={handleOpenClick}
-      >
-        <div style={{ background: `linear-gradient(90deg, ${colorGradient})`}} />
-      </div>
-      {
-        open
-          ? (
-            <GradientEditorPopup
-              value={value}
-              history={history}
-              onClose={handleClose} rect={open}
-            />
-          )
-          : null
-      }
-    </>
-  )
-})
+const GradientEditor = observer(function GradientEditor({ value, second, history }: {
+  value: Gradient;
+  second?: Gradient;
+  history: GradientHistory;
+}) {
+  const [anchor, setAnchor] = React.useState<HTMLButtonElement>();
+  const gradients = second ? [value, second] : [value];
+  return <>
+    <button type="button" className={styles.gradientSample + ' ' + styles.checkerboard}
+      aria-label={second ? 'Gradients' : 'Gradient'} aria-expanded={!!anchor} disabled={history.locked}
+      onClick={event => setAnchor(event.currentTarget)}>
+      {gradients.map((gradient, index) => <GradientStrip key={index} value={gradient} />)}
+    </button>
+    {anchor && <GradientEditorPopup gradients={gradients} history={history}
+      rect={anchor.getBoundingClientRect()} onClose={() => setAnchor(undefined)} />}
+  </>;
+});
 
 export default GradientEditor;

@@ -1,11 +1,11 @@
 import React from 'react';
 import convert from 'color-convert';
-import ColorSlider, { type ColorGestureHandlers } from './ColorSlider';
+import ColorSlider, { type ChannelProps } from './ColorSlider';
 import styles from './ColorPicker.module.scss';
 import NumberInput from '../Inspector/NumberInput';
 import type ColorMutator from './ColorMutator';
 
-type PropsType = ColorGestureHandlers & {
+type PropsType = ChannelProps & {
   colorMutator?: ColorMutator,
   onChange: () => void,
 }
@@ -13,6 +13,7 @@ type PropsType = ColorGestureHandlers & {
 const HsvPicker: React.FC<PropsType> = ({
   colorMutator,
   onChange,
+  numeric,
   ...gestureHandlers
 }) => {
   const [h, setH] = React.useState(0);
@@ -96,7 +97,7 @@ const HsvPicker: React.FC<PropsType> = ({
           onChange={handleHChange}
           value={h}
         />
-        <NumberInput value={h} onChange={handleHChange} />
+        <NumberInput {...numeric} value={h} onChange={handleHChange} />
       </label>
       <label>
         S:
@@ -106,7 +107,7 @@ const HsvPicker: React.FC<PropsType> = ({
           onChange={handleSChange}
           value={s}
         />
-        <NumberInput value={s} onChange={handleSChange} />
+        <NumberInput {...numeric} value={s} onChange={handleSChange} />
       </label>
       <label>
         V:
@@ -116,7 +117,7 @@ const HsvPicker: React.FC<PropsType> = ({
           onChange={handleVChange}
           value={v}
         />
-        <NumberInput value={v} onChange={handleVChange} />
+        <NumberInput {...numeric} value={v} onChange={handleVChange} />
       </label>
     </>
   )

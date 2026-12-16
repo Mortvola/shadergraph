@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.4 complete. Milestone 9.5.5 (colors and gradients) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.5 complete. Milestone 9.5.6 (bursts) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -600,8 +600,7 @@ Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until 
 ### Follow-up checks during migration
 
 - Curve commits, gradient mutations and burst count callbacks can arrive after the live value has changed. Preserve the original history snapshot and use `previewApplied` to avoid applying the edit twice. Keep this bookkeeping in the editor.
-- Milestone 9.5.2 added override menus to shape parameters. Particle color gestures still finish even when the picker reports cancellation. Address this in 9.5.5. Verify Escape, history locks and grouping on placements too.
-- The mounted tests cover scalar and 3D curve gestures. Extend pointer coverage to gradient keys, including HDR and alpha. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+- The mounted tests cover scalar and 3D curves, colors, gradient keys, HDR and alpha. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
 
 ## Milestone 9.5.1 — Particle field bindings
 
@@ -661,6 +660,16 @@ Run `npm run test:inspector` for [mode, range and history checks](../tests/inspe
 With **3D** off, the shared control edits X and preserves the hidden Y and Z values. Turn **3D** on to edit each axis independently. Each axis uses the [scalar controls](../src/Inspector/ParticleSystem/PSValueInput.tsx) for constants, random bounds, curves and ranges. In **Random between two curves**, each axis opens its own pair in one graph. Numeric edits commit on Enter or blur. Each drag commits once on release. Escape cancels the active edit.
 
 Run `npm run test:inspector` for [axis switching, numeric previews and reload](../tests/inspector/particles.jsx) and [nested prefab curve edits](../tests/inspector/curves.mjs). The latter checks cancellation, Undo and Redo, hidden axis data, sibling isolation and whole-distribution Apply and Revert.
+
+## Milestone 9.5.5 — Colors and gradients
+
+[Start Color and Color over lifetime](../src/Inspector/ParticleSystem/PSColorInput.tsx) each bind one distribution. Switching modes preserves both colors and both gradients. Apply and Revert affect the entire distribution. The module's enabled flag is independent.
+
+In **Random between two gradients**, click the stacked swatch to open both gradients in [one popup](../src/Color/GradientEditorPopup.tsx). Click above a strip to add an alpha key or below it to add a color key. Select a key to edit its position, alpha (0–255) or HDR color. The endpoint keys have fixed positions. Drag interior keys past one another to reorder them, or use **Delete key**, Delete or Backspace to remove the selection.
+
+A slider or key drag previews immediately and commits once on release. Escape, pointer cancellation, lost capture or changing selection during a drag restores the previous value. Numeric edits commit on Enter or blur and cancel on Escape. The editor stores three linear RGB channels per gradient color key and separate normalized alpha keys. The [sampler](../src/Renderer/ParticleSystem/Samplers.ts) already supports values above one.
+
+Run `npm run test:inspector` for [definition and history lock checks](../tests/inspector/particles.jsx) and [mounted color and gradient gestures](../tests/inspector/gradients.mjs), including nested overrides, cancellation, key ordering, Apply and Revert, Undo and Redo, and HDR and alpha sampling after reload.
 
 ## Remaining technical debt
 
@@ -745,7 +754,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.2.2. Enable Undo while editing | [Track changed previews and deferred input](#milestone-9522--undo-while-editing) while preserving grouped history. |
 | [x] | 9.5.3. Migrate scalar distributions | [Edit both curves in one graph](#milestone-953--scalar-distributions-and-curves) with a shared range and one undo step per drag. |
 | [x] | 9.5.4. Migrate 3D distributions | [Preserve hidden axes and edit each curve pair](#milestone-954--3d-distributions) with one override per distribution. |
-| [ ] | 9.5.5. Migrate colors and gradients | Check picker and gradient gestures, cancellation and history. |
+| [x] | 9.5.5. Migrate colors and gradients | [Edit paired gradients together](#milestone-955--colors-and-gradients) with HDR, independent alpha keys and cancellable gestures. |
 | [ ] | 9.5.6. Migrate bursts | Preserve atomic list edits, count distributions and scheduling validation. |
 | [ ] | 9.5.7. Migrate particle renderer | Cover settings, asset selection, drops and retries. |
 | [ ] | 9.5.8. Verify particle integration | Check persistence, overrides, animation and runtime performance. |
