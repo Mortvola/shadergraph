@@ -7,7 +7,7 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
   node: SceneNode, spec: InspectorField<Owner, T>, owner: NoInfer<Owner>,
 ) {
   const { componentType, propertyPath, definition } = spec;
-  const target = spec.target(owner);
+  const target = spec.target(owner, node);
   const { scene, sceneObject } = node;
   const base = () => sceneObject.isTopLevel && !node.modifierNode;
   const modifier = () => node.getTopLevelModifierNode()?.modifierNode;

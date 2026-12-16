@@ -7,6 +7,7 @@ import AnimationDock from '../../src/AnimationEditor/AnimationDock';
 import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
 import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
+import { verifyComponents } from './components.jsx';
 import { verifyBindings } from './bindings.jsx';
 import { store } from '../../src/State/store';
 import { fixture } from './fixture.mjs';
@@ -121,7 +122,8 @@ window.verifyInspector = async () => {
   await select(lightScene.root);
   await verifyLight(lightScene, server.writes, field);
   view.unmount();
-  return { sceneWrites, clipWrites, light: 'passed', bindings: await verifyBindings() };
+  await verifyComponents({ clips, check, settle, field, type, finish });
+  return { sceneWrites, clipWrites, light: 'passed', components: 'passed', bindings: await verifyBindings() };
 };
 
 async function verifyLight(scene, writes, field) {
@@ -224,14 +226,21 @@ async function verifyAnimation(scene, playback, doc, writes) {
     button.click();
     await settle();
   }
+  const enabled = () => document.querySelector('input[aria-label="Enabled"]');
   playback.seek(0);
   await settle();
+  check(enabled().disabled, 'Activation must be read-only during scene playback');
   check(input().readOnly && input().value === '2', 'Paused playback must show the first key read-only');
   playback.seek(2);
   await settle();
   check(input().readOnly && input().value === '10', 'Inspector did not follow the paused seek');
   await click('Preview on selected object');
   check(playback.solo && !input().readOnly && input().value === '2', 'Pinned preview must own the Inspector');
+  check(!enabled().disabled && enabled().checked, 'Preview must allow activation edits');
+  enabled().click();
+  await settle();
+  check(!enabled().checked && scene.root.sceneObject.components.Transform.enabled.get(),
+    'Preview changed authored activation');
   await click('Next frame');
   check(playback.solo.time > 0 && Number(input().value) > 2, 'Inspector did not follow clip scrubbing');
   await click('Stop');

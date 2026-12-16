@@ -1,0 +1,177 @@
+/* global document, Event, getComputedStyle */
+import { createRoot } from 'react-dom/client';
+import Playback from '../../src/Animation/Playback';
+import Inspector from '../../src/Inspector/Inspector';
+import AnimationDock from '../../src/AnimationEditor/AnimationDock';
+import { store } from '../../src/State/store';
+import Mesh from '../../src/Renderer/Drawables/Mesh';
+import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
+import { fixture } from './fixture.mjs';
+
+export async function verifyComponents({ clips, check, settle, field, type, finish }) {
+  const materials = [{ itemId: 10, name: 'Brass' }, { itemId: 11, name: 'Glass' }];
+  const project = { clips, getAllItemsOfType: () => materials };
+  store.project = project;
+  // This fixture exercises the material selector without a GPU or asset server.
+  const create = Mesh.create;
+  const get = materialManager.get;
+  const error = materialManager.getRenderError;
+  const animated = materialManager.animatedValues;
+  materialManager.animatedValues = () => ({});
+  Mesh.create = async () => ({ separateBatch() { return this; } });
+  materialManager.get = async () => ({});
+  materialManager.getRenderError = id => id === 11 ? 'Glass failed to compile' : undefined;
+  const server = fixture([
+    { sceneObjectId: 1, type: 'Cube', props: {} },
+    { sceneObjectId: 6, type: 'Cube', props: { materialId: 10 } },
+    { sceneObjectId: 4, type: 'AnimationPlayer', props: {
+      clips: [], autoplay: null, speed: 1, machine: {
+        enabled: true, entry: 'a', states: [{ id: 'a', name: 'Slide', clipId: 1, x: 0, y: 0 }],
+        transitions: [], parameters: [{ id: 'p', name: 'Amount', value: 1 }], layers: [],
+      },
+    } },
+    { sceneObjectId: 6, type: 'AnimationPlayer', props: {
+      clips: [{ alias: 'Slide', clipId: 1 }], autoplay: 'Slide', speed: 1,
+    } },
+  ]);
+  const scene = await server.load();
+  const container = document.body.appendChild(document.createElement('div'));
+  const view = createRoot(container);
+  async function select(node, playback, open = false) {
+    view.render(<AnimationDock project={project} node={node} playback={playback} open={open} viewport={null}>
+      <Inspector selectedNode={node} />
+    </AnimationDock>);
+    await settle();
+  }
+  const input = name => container.querySelector('[aria-label="' + name + '"]');
+  const blue = name => getComputedStyle(field(name)).color === 'rgb(96, 96, 255)';
+  const button = text => [...container.querySelectorAll('button')].find(el => el.textContent === text);
+  async function save() {
+    await scene.pendingSaves;
+    await settle();
+  }
+  async function choose(control, value) {
+    control.value = value;
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+    await save();
+  }
+  async function revert(name) {
+    field(name).click();
+    await settle();
+    const action = [...document.querySelectorAll('div')].find(el => el.textContent === 'Revert Override');
+    check(action, 'Missing Revert for ' + name);
+    action.click();
+    await save();
+  }
+  try {
+    await select(scene.root);
+    const material = () => field('Material').control;
+    await choose(material(), '11');
+    check(scene.root.cubeRuntime.materialId === 11 && container.textContent.includes('Glass failed to compile'),
+      'Material selection or error display failed');
+    await choose(material(), '');
+    check(scene.root.sceneObject.components.Cube.materialId.get() === undefined, 'Base material must clear');
+    input('Enabled').click();
+    await save();
+    const [first, sibling] = scene.root.children.map(n => n.children[0]);
+    await select(first);
+    check(input('Enabled').checked && !first.active && input('Enabled').closest('[title]')?.title.includes('parent'),
+      'Disabled ancestor obscured local activation');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    input('Enabled').click();
+    await save();
+    check(!first.active && sibling.active && blue('Enabled'), 'Activation leaked to another placement');
+    await revert('Enabled');
+    check(first.active && !blue('Enabled'), 'Activation revert failed');
+    await choose(material(), '');
+    check(first.sceneObject.components.Cube.materialId.get() === 0 && blue('Material')
+      && sibling.cubeRuntime.materialId === 10, 'Default lit override must be explicit and local');
+    await revert('Material');
+    check(material().value === '10' && !blue('Material'), 'Material did not revert to Brass');
+
+    const speed = () => input('Player speed');
+    const player = first.sceneObject.components.AnimationPlayer;
+    const before = server.writes.length;
+    type(speed(), '0');
+    await finish(speed());
+    type(speed(), '3');
+    await finish(speed(), 'Escape');
+    check(speed().value === '1' && server.writes.length === before, 'Invalid or canceled speed persisted');
+    type(speed(), '2.5');
+    check(player.speed.get() === 1, 'Speed must commit on blur');
+    await finish(speed());
+    await save();
+    check(player.speed.get() === 2.5 && blue('Speed') && !button('State machine…'), 'Prefab speed or machine access');
+    await choose(input('Autoplay'), '');
+    check(blue('Autoplay') && player.autoplay.get() === null && !player.effectiveAutoplay, 'Explicit autoplay Off');
+    await revert('Autoplay');
+    check(input('Autoplay').value === 'Slide' && !blue('Autoplay'), 'Autoplay revert');
+    await choose(input('Autoplay'), '');
+    await choose(input('Autoplay'), 'Slide');
+    check(blue('Autoplay'), 'Matching an inherited alias cleared the local override');
+    const beforeUnassign = server.writes.length;
+    button('Unassign').click();
+    await save();
+    check(blue('Clips') && !blue('Autoplay') && input('Autoplay').disabled
+      && server.writes.length === beforeUnassign + 1,
+      'Instance clip removal did not clear its invalid local alias atomically');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    check(blue('Autoplay') && input('Autoplay').value === 'Slide', 'Instance undo did not restore its alias');
+    const reopened = await server.load();
+    check(reopened.root.children[0].children[0].sceneObject.components.AnimationPlayer.speed.get() === 2.5
+      && sibling.sceneObject.components.AnimationPlayer.speed.get() === 1, 'Nested player speed persistence');
+    await select(scene.root);
+    check(button('State machine…'), 'Definition must expose the machine editor');
+    const count = server.writes.length;
+    button('Unassign').click();
+    await save();
+    check(input('Autoplay').disabled && server.writes.length === count + 1
+      && server.writes.at(-1).endsWith('/properties'),
+      'Removing the autoplay clip must update both fields together');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    check(input('Autoplay').value === 'Slide', 'Undo did not restore the clip and autoplay');
+
+    const assembly = reopened.root.children[0];
+    const playback = new Playback(reopened.root, clips);
+    const prior = server.writes.length;
+    playback.seek(0);
+    await select(assembly, playback);
+    const parameter = container.querySelector('input[title="Live parameter (session only)"]');
+    check(parameter && !input('Autoplay') && !button('State machine…'), 'Unexpected machine controls');
+    type(parameter, '7');
+    parameter.blur();
+    await settle();
+    await reopened.pendingSaves;
+    const machine = assembly.sceneObject.components.AnimationPlayer;
+    const status = playback.status(machine);
+    check(status.timeline.parameters(status.elapsed).get('p') === 7 && machine.machine.get().parameters[0].value === 1
+      && !reopened.canUndoScene && server.writes.length === prior, 'Live parameter changed authored state');
+    playback.stop();
+
+    await select(reopened.root, undefined, true);
+    input('Preview on selected object').click();
+    await settle();
+    input('Enabled').click();
+    await settle();
+    const key = container.querySelector('button[aria-label^="Key preview object active"]');
+    check(key, 'Missing activation key control');
+    key.click();
+    await settle();
+    await clips.find(1).flush();
+    const track = clips.find(1).clip.tracks.find(entry => entry.target.property === 'enabled');
+    check(track?.channels.x[0].value === 0 && reopened.root.sceneObject.components.Transform.enabled.get()
+      && !reopened.canUndoScene && server.writes.length === prior + 1
+      && server.writes.at(-1) === '/api/animation-clips/1',
+      'Keying activation must change only the clip');
+  } finally {
+    view.unmount();
+    container.remove();
+    Mesh.create = create;
+    materialManager.get = get;
+    materialManager.getRenderError = error;
+    materialManager.animatedValues = animated;
+  }
+}

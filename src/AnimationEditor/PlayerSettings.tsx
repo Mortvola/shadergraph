@@ -1,13 +1,13 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
-import Property from '../Inspector/Property';
+import { playerFields } from '../Inspector/Fields/ComponentFields';
+import { ChoiceField, useFieldControl } from '../Inspector/Fields/Controls';
+import { useInspectorField } from '../Inspector/Fields/Binding';
 import type AnimationPlayer from '../Animation/AnimationPlayer';
 import type Playback from '../Animation/Playback';
 import type SceneNode from '../Scene/Types/SceneNode';
 import MachineEditor from './MachineEditor';
 import type { Machine } from '../Animation/Machine';
-import { playerProperties } from '../Properties/Components';
-import { ComponentType } from '../Renderer/Types';
 
 type Props = {
   instance: boolean,
@@ -15,73 +15,56 @@ type Props = {
   node: SceneNode, player: AnimationPlayer, editable: boolean, playback?: Playback, clipId: number,
 };
 
-const labels = { clips: 'Clips', autoplay: 'Autoplay', speed: 'Speed' };
-
-export const PlayerProperty = observer(function PlayerProperty({ node, player, path, children }:
-  Pick<Props, 'node' | 'player'> & { path: keyof typeof labels, children: React.ReactNode }) {
-  return <div>
-    <Property sceneNode={node} componentType={ComponentType.AnimationPlayer}
-      label={labels[path]} propertyPath={path} property={player[path]}>
-      {children}
-    </Property>
-  </div>;
+export const PlayerClipSelector = observer(function PlayerClipSelector({ node, player, children, value, onChange }:
+  Pick<Props, 'node' | 'player'> & {
+    children: React.ReactNode, value: number, onChange: React.ChangeEventHandler<HTMLSelectElement>,
+  }) {
+  const { label, id } = useFieldControl({ node, owner: player, spec: playerFields.clips });
+  // Browsing samples is allowed even when assignment is disabled.
+  return <div>{label}<select id={id} aria-label="Player clip" value={value} onChange={onChange}>
+    {children}
+  </select></div>;
 });
 
 export default observer(function PlayerSettings({ instance, assets, node, player, editable, playback, clipId }: Props) {
   const clips = player.clips.get();
-  const autoplay = player.effectiveAutoplay;
-  const speed = player.speed.get();
-  const machine = player.machine.get();
+  const speed = useFieldControl({ node, owner: player, spec: playerFields.speed });
+  const machineField = useInspectorField(node, playerFields.machine, player);
+  const machine = machineField.value;
   const [editing, setEditing] = React.useState(false);
   function saveMachine(next?: Machine) {
-    if (!editable || instance) return;
-    node.scene.setComponentProperty<Machine | undefined>(node, {
-      componentType: ComponentType.AnimationPlayer, path: ['machine'], grouping: 'discrete', defaultValue: undefined,
-      field: player.machine,
-    }, next);
+    if (!editable || instance || machineField.readOnly) return;
+    machineField.set(next);
     setEditing(false);
-  }
-  function save(key: 'autoplay' | 'speed', value: number | string | null) {
-    if (!editable || player[key].get() === value) return;
-    if (instance) {
-      void player.setOverride(node, key, value);
-      return;
-    }
-    node.scene.setComponentProperty<number | string | null>(node, {
-      componentType: ComponentType.AnimationPlayer, path: [key], grouping: 'discrete',
-      field: player[key],
-      defaultValue: playerProperties.fields[key].defaultValue,
-    }, value);
   }
   const current = playback?.active && !playback.solo ? playback.status(player) : undefined;
   const assigned = clips.some(entry => entry.clipId === clipId);
   return <>
     {!instance && <button disabled={!editable || (!assets.length && !machine)}
       title={assets.length ? 'Edit state machine' : 'Save a clip to create a state machine'}
-      onClick={() => setEditing(true)}>State machine…</button>}
+      onClick={() => setEditing(true)}>{playerFields.machine.label}…</button>}
     {editing && editable && !instance && <MachineEditor selected={clipId} initial={machine} clips={assets}
       active={current?.pose?.state.id} save={saveMachine} close={() => setEditing(false)} />}
     {machine?.enabled && <small>Entry · {machine.states.find(state => state.id === machine.entry)?.name}</small>}
-    {(!machine?.enabled || player.autoplay.override) &&
-      <PlayerProperty node={node} player={player} path="autoplay">
-        <select aria-label="Autoplay" value={autoplay ?? ''} disabled={!editable || !clips.length || machine?.enabled}
-          onChange={e => save('autoplay', e.target.value || null)}>
-          <option value="">Off</option>
-          {clips.map(entry => <option key={entry.alias} value={entry.alias}>{entry.alias}</option>)}
-        </select>
-      </PlayerProperty>}
-    <PlayerProperty node={node} player={player} path="speed">
-      <span><input key={speed} type="number" aria-label="Player speed" defaultValue={speed}
-        disabled={!editable} min={0} step="any" onKeyDown={e => {
-          if (e.key === 'Escape') e.currentTarget.value = String(speed);
+    <ChoiceField node={node} owner={player} spec={playerFields.autoplay} ariaLabel="Autoplay"
+      displayed={player.effectiveAutoplay} disabled={!editable || !clips.length || machine?.enabled}
+      empty={{ label: 'Off', value: null }}
+      choices={clips.map(entry => ({ label: entry.alias, value: entry.alias }))} />
+    <div>
+      {speed.label}
+      <span><input id={speed.id} key={speed.field.value} type="number" aria-label="Player speed"
+        defaultValue={speed.field.value} disabled={!editable || speed.field.readOnly} min={0} step="any"
+        onKeyDown={e => {
+          if (e.key === 'Escape') e.currentTarget.value = String(speed.field.value);
           if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
         }}
         onBlur={e => {
           const next = e.currentTarget.valueAsNumber;
-          if (playerProperties.fields.speed.codec.accepts(next)) save('speed', next);
-          else e.currentTarget.value = String(speed);
-        }} />×</span>
-    </PlayerProperty>
+          if (editable && next !== speed.field.value && playerFields.speed.definition.codec.accepts(next)) {
+            speed.field.set(next);
+          } else e.currentTarget.value = String(speed.field.value);
+        }} />{playerFields.speed.unit}</span>
+    </div>
     {playback && !playback.solo && (machine?.enabled || clips.length > 0) && <>
       <button type="button" disabled={!machine?.enabled && !assigned && !current}
         onClick={() => playback.control(player, current?.playing ? 'pause' : 'play',

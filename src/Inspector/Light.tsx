@@ -25,7 +25,7 @@ const Attenuation = observer(function Attenuation({ lightProps, sceneNode }: Pro
     action: () => {
       if (linear.readOnly) return;
       sceneNode.scene.setComponentProperties(sceneNode, ComponentType.Light, attenuation.map((key, index) => ({
-        ...fields[key].target(lightProps), value: values[index],
+        ...fields[key].target(lightProps, sceneNode), value: values[index],
       })));
     },
   }));

@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.2 complete. Milestone 9.3 (Cube, activation and Animation Player) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.3 complete. Milestone 9.4 (Transform controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -552,6 +552,17 @@ The [Light Inspector](../src/Inspector/Light.tsx) arranges [shared field control
 
 Run `npm run test:inspector` to check the original 9.0 sequence and the additional [mounted Light interactions](../tests/inspector/baseline.jsx). The Light checks exercise the preset menu, history locks, shadow warnings, spot validation, color drag cancellation and popup history shortcuts. The [scene history suite](scene-history-testing.md) exercises shared control callbacks with real prefab persistence. No changes to stored descriptors or per-frame evaluation are required.
 
+## Milestone 9.3 — Cube, activation and Animation Player
+
+The [component field declarations](../src/Inspector/Fields/ComponentFields.ts) share the existing property schemas. The [choice control](../src/Inspector/Fields/Controls.tsx) displays options supplied by the editor and sends the selected typed value to the binding. Project materials and assigned clip aliases can change while the Inspector is open.
+
+- [Cube](../src/Inspector/Cube.tsx) keeps material errors visible and uses a shared checkbox for shadows. Selecting Default lit clears a definition's material ID. On a placement it stores zero to override an inherited material. Revert restores inheritance.
+- The [object header](../src/Inspector/Header.tsx) edits the local Transform enabled flag through a node-aware adapter so the live hierarchy updates immediately. A disabled ancestor leaves that local flag intact. During preview, edits and keys go to the clip. Scene playback shows the sampled value read-only.
+- [Animation Player settings](../src/AnimationEditor/PlayerSettings.tsx) use the shared bindings for Speed, Autoplay and the definition-only state machine. Speed keeps its positive-number validation and commits on blur or Enter. Escape restores the previous value. Autoplay displays the effective alias and stores explicit Off as null. Live machine parameters still go directly to playback.
+- [Clip assignment](../src/AnimationEditor/AnimationDock.tsx) keeps preview selection separate from saved assignments. Removing a definition's autoplay clip updates Clips and Autoplay in one batch. On placements, the existing player override operation removes an invalid local alias in the same edit as the clip list. Preserve this dependency when auditing whole-component writes in milestone 10.
+
+Run `npm run test:inspector` for the [mounted component checks](../tests/inspector/components.jsx). They use in-memory persistence and substitute mesh and material loading. The [scene history suite](scene-history-testing.md) exercises the control callbacks with PostgreSQL, including nested player overrides. Run `npm run test:rendering` separately for WebGPU output.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -624,7 +635,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.0. Establish Inspector baselines | Mount the Inspector and Animation Dock and verify editing, history, overrides and recording. |
 | [x] | 9.1. Define Inspector metadata and shared editing | Reuse field definitions. Keep presentation, subscriptions and edit gestures in the editor. |
 | [x] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
-| [ ] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
+| [x] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
 | [ ] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
 | [ ] | 9.5. Migrate particles | Share common fields and retain specialized distribution, gradient and burst editors. |
 | [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |

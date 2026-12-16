@@ -27,7 +27,9 @@ import { fieldId } from '../Animation/Material';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
-import PlayerSettings, { PlayerProperty } from './PlayerSettings';
+import PlayerSettings, { PlayerClipSelector } from './PlayerSettings';
+import { batchChange } from '../Inspector/Fields/Metadata';
+import { playerFields } from '../Inspector/Fields/ComponentFields';
 import type Playback from '../Animation/Playback';
 import { sheetRows } from './DopeSheet';
 import ClipTiming from './ClipTiming';
@@ -865,18 +867,16 @@ const AnimationDock = observer(function AnimationDock({
       void player.setOverride(node, 'clips', clips);
       return;
     }
+    const target = playerFields.clips.target(player, node);
     const autoplay = player.autoplay.get();
     if (autoplay && !clips.some(entry => entry.alias === autoplay)) {
       // The server validates the alias against the clip list on every write.
       node.scene.setComponentProperties<typeof clips | string | null>(node, ComponentType.AnimationPlayer, [
-        { path: ['clips'], defaultValue: [], value: clips, field: player.clips },
-        { path: ['autoplay'], defaultValue: null, value: null, field: player.autoplay },
+        batchChange(target, clips),
+        batchChange(playerFields.autoplay.target(player, node), null),
       ]);
     } else {
-      node.scene.setComponentProperty(node, {
-        componentType: ComponentType.AnimationPlayer, path: ['clips'], grouping: 'discrete',
-        field: player.clips, defaultValue: [],
-      }, clips);
+      node.scene.setComponentProperty(node, { ...target, grouping: 'discrete' }, clips);
     }
     player.previewClipId = undefined;
   }
@@ -970,9 +970,9 @@ const AnimationDock = observer(function AnimationDock({
   </option>);
   const inspector = selected !== node && bound ? 'Previewing parent animation. Stop to edit this player.' : player ? (
     <div className={s.player}>
-      <PlayerProperty node={node!} player={player} path="clips">
-        <select aria-label="Player clip" value={doc.id} onChange={selectClip}>{clipOptions}</select>
-      </PlayerProperty>
+      <PlayerClipSelector node={node!} player={player} value={doc.id} onChange={selectClip}>
+        {clipOptions}
+      </PlayerClipSelector>
       <button type="button" onClick={() => { show(); play(); }}>{playing ? 'Pause' : 'Play'}</button>
       <button type="button" onClick={stop} disabled={!bound}>Stop</button>
       <button type="button" onClick={() => { show(); preview(); }}>Edit clip</button>

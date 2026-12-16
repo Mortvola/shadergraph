@@ -8,6 +8,7 @@ import type CubeProps from '../../Renderer/Properties/CubeProps';
 import type TransformProps from '../../Renderer/Properties/TransformProps';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import type AnimationPlayer from '../../Animation/AnimationPlayer';
+import type SceneNode from '../../Scene/Types/SceneNode';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../../Scene/Types/Types';
 
 type Components = {
@@ -50,7 +51,7 @@ export type InspectorField<Owner, T extends ComponentPropertyValue> = Readonly<P
   componentType: keyof Components;
   propertyPath: string;
   definition: Definition;
-  target: (owner: Owner) => ComponentPropertyTarget<T>;
+  target: (owner: Owner, node: SceneNode) => ComponentPropertyTarget<T>;
 }>;
 
 // Declare once in the editor. A group is never a field and an atomic codec
@@ -58,7 +59,7 @@ export type InspectorField<Owner, T extends ComponentPropertyValue> = Readonly<P
 export function inspectorField<C extends keyof Components, P extends Paths<Components[C][0]['fields']>>(
   componentType: C, propertyPath: P,
   presentation: Presentation<Components[C][1]>,
-  adapter: (owner: Components[C][1], path: NoInfer<P>) =>
+  adapter: (owner: Components[C][1], path: NoInfer<P>, node: SceneNode) =>
     Adapter<EditorValue<Leaf<Components[C][0]['fields'], P>>>,
 ) {
   // The registry erases each leaf's codec type. The checked path above
@@ -70,8 +71,8 @@ export function inspectorField<C extends keyof Components, P extends Paths<Compo
   const control = presentation.control ?? (kind === 'boolean' ? 'checkbox' : kind === 'enum' ? 'select'
     : kind === 'number' || kind === 'integer' ? 'number' : kind === 'color' ? 'color' : 'custom');
   type Value = EditorValue<Leaf<Components[C][0]['fields'], P>>;
-  const target = (owner: Components[C][1]): ComponentPropertyTarget<Value> => {
-    const source = adapter(owner, propertyPath);
+  const target = (owner: Components[C][1], node: SceneNode): ComponentPropertyTarget<Value> => {
+    const source = adapter(owner, propertyPath, node);
     if ((source.componentType && source.componentType !== componentType)
       || (source.path && source.path.join('.') !== propertyPath) || (source.owner && source.owner !== owner)) {
       throw new TypeError(`Mismatched editing target for ${componentType}.${propertyPath}`);
@@ -88,4 +89,10 @@ export function inspectorField<C extends keyof Components, P extends Paths<Compo
     };
   };
   return Object.freeze({ ...presentation, control, componentType, propertyPath, definition, target });
+}
+
+// Mixed batches have different value types. Keep each validator paired with
+// its own value before handing the entire transaction to the scene.
+export function batchChange<T extends ComponentPropertyValue>(target: ComponentPropertyTarget<T>, value: NoInfer<T>) {
+  return { ...target, value, validate: () => target.validate?.(value) ?? true };
 }

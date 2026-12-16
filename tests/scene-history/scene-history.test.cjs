@@ -1444,7 +1444,7 @@ test('zero scale survives construction and rebuild and transform writes leave th
 });
 
 // Exercise the Inspector callbacks with real scene objects and no browser or WebGPU context.
-function lightControls(sceneNode, showPresets = false) {
+function inspectorModules(showPresets = false) {
   const hooks = {
     ...require('react'),
     useMemo: (create) => create(),
@@ -1466,14 +1466,18 @@ function lightControls(sceneNode, showPresets = false) {
     '../NumberInput': { default: 'number-input' },
     '../Property': { default: 'property-label' },
   });
-  const Inspector = load('src/Inspector/Light.tsx', {
+  return {
     react, 'mobx-react-lite': observer, './Fields/Binding': binding,
     './Fields/Controls': controls, './Fields/LightFields': fields,
-    '../ContextMenu/ContextMenu': { default: 'preset-menu' },
-    '../State/store': { useStores: () => ({ mainView: { hasPointShadowSlot: () => true } }) },
-    '../Renderer/Types': rendererTypes,
-    './Inspector.module.scss': { default: {} },
-  }).default;
+    './Fields/ComponentFields': load('src/Inspector/Fields/ComponentFields.ts', {
+      './Metadata': metadata, '../../Properties/Editing': editing, '../../Renderer/Types': rendererTypes,
+    }),
+    '../Renderer/Types': rendererTypes, './Inspector.module.scss': { default: {} },
+    './Property': { default: 'property-label' },
+  };
+}
+
+function inspectorElements(root) {
   const elements = [];
   function collect(element) {
     if (Array.isArray(element)) element.forEach(collect);
@@ -1483,8 +1487,18 @@ function lightControls(sceneNode, showPresets = false) {
       collect(element.props.children);
     }
   }
-  collect(Inspector({ sceneNode, lightProps: sceneNode.sceneObject.components.Light }));
-  return (type) => elements.filter((element) => element.type === type).map((element) => element.props);
+  collect(root);
+  return elements;
+}
+
+function lightControls(sceneNode, showPresets = false) {
+  const Inspector = load('src/Inspector/Light.tsx', {
+    ...inspectorModules(showPresets),
+    '../ContextMenu/ContextMenu': { default: 'preset-menu' },
+    '../State/store': { useStores: () => ({ mainView: { hasPointShadowSlot: () => true } }) },
+  }).default;
+  const elements = inspectorElements(Inspector({ sceneNode, lightProps: sceneNode.sceneObject.components.Light }));
+  return type => elements.filter(element => element.type === type).map(element => element.props);
 }
 
 test('property gestures isolate preview, cancellation, validation, commit and replay', async () => {
@@ -3227,23 +3241,22 @@ test('Cube definitions distinguish inheritance, Default lit and assigned materia
 });
 
 function cubeControls(sceneNode) {
+  const materials = [];
   const inspector = load('src/Inspector/Cube.tsx', {
-    react: { default: { ...require('react'), useId: () => 'cube-' } },
-    'mobx-react-lite': { observer: component => component },
-    '../Properties/Editing': editing,
-    '../Renderer/Types': rendererTypes,
+    ...inspectorModules(),
     '../Renderer/Materials/MaterialManager': { materialManager: { getRenderError() {} } },
-    '../State/store': { useStores: () => ({ project: { getAllItemsOfType: () => [] } }) },
+    '../State/store': { useStores: () => ({ project: { getAllItemsOfType: () => materials } }) },
     '../Project/Types/types': { ProjectItemType: { Material: 'Material' } },
-    './Property': { default: 'property-label' },
   }).default;
-  const rows = inspector({ sceneNode, props: sceneNode.sceneObject.components.Cube }).props.children;
-  const controls = rows.flatMap(row => row.props.children).filter(element => element?.props);
-  const change = (type, target) => controls.find(element => element.type === type).props.onChange({ target });
+  const controls = () => inspectorElements(inspector({ sceneNode, props: sceneNode.sceneObject.components.Cube }));
+  const change = (type, target) => controls().find(element => element.type === type).props.onChange({ target });
   return {
-    material: value => change('select', { value }),
+    material(value) {
+      if (value) materials.push({ itemId: Number(value), name: 'Material' });
+      change('select', { value });
+    },
     shadows: checked => change('input', { checked }),
-    overrides: () => controls.filter(el => el.type === 'property-label' && el.props.property.override)
+    overrides: () => controls().filter(el => el.type === 'property-label' && el.props.property.override)
       .map(el => el.props.propertyPath),
   };
 }
@@ -3563,14 +3576,12 @@ test('Transform runtime is isolated across placements, field propagation, playba
     assert.notEqual(a, b);
     assert.equal(mobx.isObservable(a), false);
     const header = load('src/Inspector/Header.tsx', {
-      react: { default: { ...require('react'), useId: () => 'enabled' } },
-      'mobx-react-lite': { observer: component => component },
+      ...inspectorModules(),
       '../AnimationEditor/AnimationDock': { useTransformPreview: () => undefined },
-      '../Renderer/Types': rendererTypes, '../Properties/Components': componentDefinitions,
-      './Inspector.module.scss': { default: {} }, './Property': { default: 'property-label' },
     }).default;
-    const controls = () => header({ sceneNode: first, header: first.sceneObject }).props.children[0].props.children;
-    const setEnabled = checked => controls()[0].props.onChange({ target: { checked } });
+    const controls = () => inspectorElements(header({ sceneNode: first, header: first.sceneObject }));
+    const setEnabled = checked => controls().find(el => el.type === 'input').props.onChange({ target: { checked } });
+    const enabledLabel = () => controls().find(el => el.type === 'property-label' && el.props.propertyPath === 'enabled');
     const read = async () => (await db.query(
       'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
       [main.id, first.actualNodeId],
@@ -3579,12 +3590,12 @@ test('Transform runtime is isolated across placements, field propagation, playba
     setEnabled(false);
     await scene.pendingSaves;
     assert.deepEqual(await read(), { Transform: { translate: [6, 2, 3], enabled: false } });
-    assert.equal(controls()[2].type, 'property-label');
-    assert.equal(controls()[2].props.property.override, true);
+    assert.ok(enabledLabel());
+    assert.equal(enabledLabel().props.property.override, true);
     assert.deepEqual([a.active, b.active], [false, true]);
     await scene.stepSceneHistory('undo');
     assert.equal(a.active, true);
-    assert.equal(controls()[2].props.property.override, false);
+    assert.equal(enabledLabel().props.property.override, false);
     const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
     const before = history();
     const saved = await read();
@@ -6185,6 +6196,30 @@ test('project clips enforce revision, project ownership, player references and d
   }
 });
 
+function playerControls(node) {
+  const modules = inspectorModules();
+  const settings = load('src/AnimationEditor/PlayerSettings.tsx', {
+    react: modules.react, 'mobx-react-lite': modules['mobx-react-lite'],
+    '../Inspector/Fields/Binding': modules['./Fields/Binding'],
+    '../Inspector/Fields/Controls': modules['./Fields/Controls'],
+    '../Inspector/Fields/ComponentFields': modules['./Fields/ComponentFields'],
+  }).default;
+  const elements = inspectorElements(settings({
+    node, player: node.sceneObject.components.AnimationPlayer, instance: true, editable: true, assets: [],
+  }));
+  const input = label => elements.find(el => el.props['aria-label'] === label).props;
+  return {
+    async speed(value) {
+      input('Player speed').onBlur({ currentTarget: { valueAsNumber: value } });
+      await node.scene.pendingSaves;
+    },
+    async autoplay(value) {
+      input('Autoplay').onChange({ target: { value } });
+      await node.scene.pendingSaves;
+    },
+  };
+}
+
 test('nested player overrides inherit independently, undo, reload and protect assigned clips', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -6268,7 +6303,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
     }
     // Returning to the inherited value keeps an existing override. Reverting
     // changes membership even though the displayed value stays the same.
-    await player(first).setOverride(first, 'speed', 3);
+    await playerControls(first).speed(3);
     assert.equal(live.speed, 3);
     await player(inner).setOverride(inner, 'speed', 3);
     assert.equal((await read()).speed.toDescriptor(true), 3);
@@ -6292,8 +6327,8 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal((await read()).speed.toDescriptor(true), 2);
     await scene.stepSceneHistory('redo');
     assert.equal((await read()).hasOverrides, false);
-    await player(first).setOverride(first, 'autoplay', 'Walk');
-    await player(first).setOverride(first, 'autoplay', null);
+    await playerControls(first).autoplay('Walk');
+    await playerControls(first).autoplay('');
     assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { autoplay: null });
     await scene.stepSceneHistory('undo');
     const off = scene.beginPropertyEdit(first, {

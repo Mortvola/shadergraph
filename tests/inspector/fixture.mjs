@@ -4,7 +4,7 @@ import Http from '../../src/Http/src';
 
 // Simulate persistence at the HTTP boundary. Reload through the normal scene loader
 // with a fresh copy so optimistic edits cannot mutate the saved fixture.
-export function fixture() {
+export function fixture(extra = []) {
   const root = { id: 1, sceneId: 1 };
   const data = {
     root,
@@ -28,6 +28,10 @@ export function fixture() {
       } },
     ],
   };
+  for (const component of extra) {
+    data.objects.find(object => object.id === component.sceneObjectId).components.push(component.type);
+    data.components.push(component);
+  }
   const writes = [];
   const response = body => ({ ok: true, body: async () => structuredClone(body) });
   const light = id => data.components.find(c => c.sceneObjectId === id && c.type === 'Light').props;
@@ -42,16 +46,21 @@ export function fixture() {
     if (url === '/api/animation-clips/1') {
       return response({ id: 1, revision: body.expectedRevision + 1, descriptor: body.descriptor });
     }
-    const batch = url === '/api/scene-objects/1/components/Light/properties';
-    const changes = batch ? body.changes : [body];
-    if (batch ? changes.map(c => c.path.join('.')).join(',') !== 'constant,linear,quadratic'
-      : url !== '/api/scene-objects/1/components/Light/property') throw new Error('Unexpected patch ' + url);
+    const match = url.match(/^\/api\/scene-objects\/1\/components\/(\w+)\/(property|properties)$/);
+    if (!match) throw new Error('Unexpected patch ' + url);
+    const [, type, endpoint] = match;
+    const changes = endpoint === 'properties' ? body.changes : [body];
+    const fields = changes.map(c => c.path.join('.')).join(',');
+    if (endpoint === 'properties' && fields !== {
+      Light: 'constant,linear,quadratic', AnimationPlayer: 'clips,autoplay',
+    }[type]) throw new Error('Unexpected batch ' + fields);
+    const saved = data.components.find(c => c.sceneObjectId === 1 && c.type === type).props;
     for (const change of changes) {
       const field = change.path.join('.');
-      if (change.value === null) delete light(1)[field];
-      else light(1)[field] = change.value.value;
+      if (change.value === null) delete saved[field];
+      else saved[field] = change.value.value;
     }
-    return response(light(1));
+    return response(saved);
   };
   Http.put = async (url, body) => {
     writes.push(url);
@@ -59,23 +68,28 @@ export function fixture() {
     if (url !== '/api/node-modifications' || body.modifierNodeId !== placement.id || pathId !== (6 ^ 5)) {
       throw new Error('Unexpected override ' + JSON.stringify(body));
     }
-    const local = placement.modifications[0]?.sceneObject.Light;
+    const modifications = { ...placement.modifications[0]?.sceneObject };
+    const local = modifications.Light;
     let next;
-    if (change?.key === 'Light') next = change.value;
-    else if (replayApply?.token === 'apply-linear') {
+    if (change) next = change.value;
+    else if (remove) {
+      next = { ...modifications[remove.key] };
+      delete next[remove.propertyPath];
+      if (!Object.keys(next).length) next = undefined;
+    } else if (replayApply?.token === 'apply-linear') {
       const undo = replayApply.direction === 'undo';
       light(6).linear = undo ? applied.before : applied.after;
       if (undo) next = { linear: applied.after };
     } else {
-      const field = apply ?? remove;
-      if (field?.key !== 'Light' || field.propertyPath !== 'linear') throw new Error('Expected Light.linear');
-      if (apply) {
-        applied = { before: light(6).linear, after: local.linear };
-        light(6).linear = local.linear;
-      }
+      if (apply?.key !== 'Light' || apply.propertyPath !== 'linear') throw new Error('Expected Light.linear');
+      applied = { before: light(6).linear, after: local.linear };
+      light(6).linear = local.linear;
     }
-    const modifications = next ? { Light: next } : {};
-    placement.modifications = next ? [{ pathId, sceneObject: modifications, addedNodes: [] }] : [];
+    const key = change?.key ?? remove?.key ?? 'Light';
+    if (next) modifications[key] = next;
+    else delete modifications[key];
+    placement.modifications = Object.keys(modifications).length
+      ? [{ pathId, sceneObject: modifications, addedNodes: [] }] : [];
     return response({ modifications, base: light(6), applyToken: apply ? 'apply-linear' : undefined });
   };
   return {
