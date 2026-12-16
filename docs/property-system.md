@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 complete. Milestone 9 (shared Inspector controls) is next.** The [8.7 verification report](property-benchmarks.md#milestone-87-integration-verification) records outstanding timing budget misses. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 complete. Milestone 9 (shared Inspector controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -190,7 +190,7 @@ Submitting an unchanged inherited value leaves it inherited. The existing menu a
 
 ## Milestone 4.3 — Mixed property persistence
 
-Some Inspector controls still save a full component or all its local overrides. For example, changing an instance's emission rate queues a field edit, while adding a burst sends a snapshot of its particle overrides. That snapshot can contain an optimistic rate that the server subsequently rejects.
+At milestone 4.3, changing an instance's emission rate queued a field edit, while adding a burst sent a snapshot of its particle overrides. That snapshot could contain an optimistic rate that the server subsequently rejected. [Tracked burst edits](../src/Inspector/ParticleSystem/PSEmissions.tsx) now write the whole burst list as one field. The safeguards below still cover callers that send component snapshots.
 
 [Scene](../src/Scene/Types/Scene.ts) tracks pending writes by object or prefab placement and component. When a full descriptor enters the queue, the editor records the paths owned by queued field edits, transform channels and active previews. A newer legacy change to the same field can still replace the pending value. Flushing queued writes leaves a preview open for commit or cancellation.
 
@@ -496,6 +496,32 @@ emitter.emissionRate = rate * 2
 Expose runtime handles with explicit read and write capabilities. Keep editor and database objects outside that API. Allow script-defined fields to register stable IDs, types, defaults and optional Inspector ranges so they can participate in serialization, inheritance, animation and history. Generate declarations and discovery data from definitions where useful.
 
 Before selecting a host, evaluate project trust, access to browser resources, runaway code, exception recovery, debugging, hot reload and the cost of crossing an isolation boundary. JavaScript compilation alone provides no isolation. Prototype representative reads and writes in the candidate host before committing to the interface.
+
+## Remaining technical debt
+
+The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
+
+### Performance verification
+
+- [ ] **Reproduce the five workload failures.** Plain reads, transform script writes and billboard drawing missed median and p95 limits. Burst births and billboard pose missed setup limits. All eight misses also occurred on the unchanged 8.6 control. The [paired results](property-benchmarks.md#outstanding-timing-checks) establish neither the cause nor a regression specific to 8.7. Run `npm run check:properties`, `npm run check:particles` and `npm run check:animation` separately on an idle reference machine. Record the environment and paired results, profile persistent misses and rerun against unchanged budgets before sign-off.
+- [ ] **Account for animation setup and memory costs.** All five animation workloads passed, but setup took longer than in 8.0. Dense playback retained an extra 1.04 MiB while allocating about 96% less per step. Repeat the [comparison](property-benchmarks.md#milestone-87-integration-verification) at milestone 10, including setup, retained heap, allocation and output checksums. Use the same shader timing method on both revisions because 8.6 introduced batches of eight samples.
+
+### Milestone 9 — Inspector
+
+- [ ] **Consolidate repeated field wiring.** Compare [Light](../src/Inspector/Light.tsx), [Transform](../src/Inspector/Transform.tsx) and [particle emissions](../src/Inspector/ParticleSystem/PSEmissions.tsx). Move common field selection, edit grouping, override labels and recording behavior into shared controls driven by field definitions. Keep specialized editors and existing override granularity, including atomic burst lists. Verify that typing or dragging creates one undo step and cancellation restores the prior value and override flag.
+- [ ] **Exercise the mounted editor.** The [scene history tests](../tests/scene-history/scene-history.test.cjs) call `SceneValues` with mocked React integration. The [WebGPU fixture](../tests/rendering/builtins.mjs) covers rendering separately. Add a browser test or record a manual pass using two placements of a nested prefab. Edit a field, open its blue label menu, try Revert and Apply separately, then undo, redo and reload. Record a key, pause, scrub, pin and unpin a preview. Verify displayed values against the viewport and check that playback alone adds no saves or history entries. Capture numeric snapshots when comparing frames because playback reuses pose rows.
+
+### Milestone 10 — Persistence and runtime boundaries
+
+- [ ] **Audit whole-component saves.** [SceneObject](../src/Scene/Types/SceneObject.ts) still installs transform and particle `onChange` callbacks that can serialize a component or all local overrides. Trace callers before retiring each callback. Migrate remaining field edits and document any necessary snapshot writers. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist. Repeat delayed and rejected save tests with an active preview and verify confirmed values, local flags and history after reload.
+- [ ] **Verify runtime isolation after cleanup.** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
+
+### Scaling questions to measure
+
+These cases lack representative measurements. Profile them before adding caches or listeners.
+
+- [ ] **Animation fan-out.** [Playback](../src/Animation/Playback.ts) still visits all active destinations when reapplying a paused pose. Nested sequences and machine blends rebuild active parts as time advances. Extend the [animation workloads](../tests/performance/animation.mjs) with many independent players, nested blends, overlapping channels and a single paused material edit in a large scene. Separate binding refresh time from pose evaluation and simulation replay. Check live fallback channels, event delivery and output before accepting an optimization.
+- [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) holds previous scene roots while a prefab is open. Returning reloads a tree using its IDs. Measure retained heap after repeated entry and return with large trees. If retaining inactive trees is costly, store navigation IDs and verify back navigation, selection and override targets. Check that memory settles after returning to the root.
 
 ## Migration milestones
 

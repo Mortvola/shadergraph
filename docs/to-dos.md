@@ -38,6 +38,10 @@ Completed in [milestone 7.0](property-system.md#milestone-70--particle-simulatio
 - [x] Emit throughout a centered unit Box along local +Y.
 - [x] Derive the collision radius from all three starting size axes.
 
+## Property system follow-up
+
+Track [remaining technical debt after milestone 8.7](property-system.md#remaining-technical-debt) in the migration plan. The [property and particle timing checks](property-benchmarks.md#outstanding-timing-checks) remain open for final performance sign-off.
+
 ## Renderer performance follow-up
 
 Safari 26.5.2 measurements used a fixed camera and a 2080 × 1412 viewport at 100% render scale.
