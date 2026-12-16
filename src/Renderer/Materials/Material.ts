@@ -16,6 +16,31 @@ type MaterialBindings = {
   uniformsBuffer: GPUBuffer | null,
   stageBindings: StageBindings,
   bindGroup: GPUBindGroup,
+  defaults?: Record<string, unknown>,
+  pending?: boolean,
+}
+
+// A pipeline's structured view is scratch space shared by many materials.
+// Keep complete, detached values for partial edits and failed write retries.
+function setDefault(values: Record<string, unknown>, name: string, value: ValueType) {
+  const previous = values[name];
+  if (Array.isArray(value)) {
+    if (Array.isArray(previous) && previous.length === value.length
+      && value.every((n, i) => n === previous[i])) return false;
+    values[name] = value.slice();
+  } else {
+    if (previous === value) return false;
+    values[name] = value;
+  }
+  return true;
+}
+
+function uploadDefaults(bindings: MaterialBindings) {
+  const view = bindings.stageBindings.structuredView!;
+  bindings.pending = true;
+  view.set(bindings.defaults!);
+  gpu.device.queue.writeBuffer(bindings.uniformsBuffer!, 0, view.arrayBuffer);
+  bindings.pending = false;
 }
 
 class Material implements MaterialInterface {
@@ -34,7 +59,6 @@ class Material implements MaterialInterface {
   private textureIds: number[];
   private textures: (GPUTexture | undefined)[];
   private defaultsRevision = 0;
-  private defaults: Record<string, unknown> = {};
   private plans: Partial<Record<Slot, ReturnType<typeof compileUniforms>>> = {};
   private instances = new WeakMap<MaterialRuntime, { uniforms: UniformValues, material?: Material }>();
 
@@ -43,14 +67,14 @@ class Material implements MaterialInterface {
     const bindings = this.fragBindings;
     const view = bindings?.stageBindings.structuredView;
     const plan = this.plans[runtime.slot];
-    if (!plan?.length || !bindings || !view) return this;
+    if (!plan?.length || !bindings?.defaults || !view) return this;
     let cached = this.instances.get(runtime);
     if (!cached) {
-      cached = { uniforms: new UniformValues(plan, this.defaults) };
+      cached = { uniforms: new UniformValues(plan, bindings.defaults) };
       this.instances.set(runtime, cached);
     }
     const { uniforms } = cached;
-    uniforms.update(runtime, this.defaults, this.defaultsRevision);
+    uniforms.update(runtime, bindings.defaults, this.defaultsRevision);
     if (!uniforms.active) return this;
     if (!cached.material) {
       const [uniformsBuffer, bindGroup] = this.createBindGroup(bindings.stageBindings, this.textures);
@@ -95,36 +119,31 @@ class Material implements MaterialInterface {
     this.decal = shaderDescriptor?.type === 'Decal';
 
     if (pipeline.vertexStageBindings) {
-      const [uniformsBuffer, bindGroup] = this.createBindGroup(pipeline.vertexStageBindings, [])
-
-      this.vertBindings = {
-        stageBindings: pipeline.vertexStageBindings,
-        uniformsBuffer,
-        bindGroup,
-      }
-
-      this.setPropertyValues(GPUShaderStage.VERTEX, pipeline.vertexStageBindings.properties);
-
-      if (vertProperties) {
-        this.setPropertyValues(GPUShaderStage.VERTEX, vertProperties);
-      }
+      this.vertBindings = this.createBindings(pipeline.vertexStageBindings, [], vertProperties);
     }
-
     if (pipeline.fragmentStageBindings) {
-      const [uniformsBuffer, bindGroup] = this.createBindGroup(pipeline.fragmentStageBindings, textures)
-
-      this.fragBindings = {
-        stageBindings: pipeline.fragmentStageBindings,
-        uniformsBuffer,
-        bindGroup,
-      }
-
-      this.setPropertyValues(GPUShaderStage.FRAGMENT, pipeline.fragmentStageBindings.properties);
-
-      if (fragProperties) {
-        this.setPropertyValues(GPUShaderStage.FRAGMENT, fragProperties);
-      }
+      this.fragBindings = this.createBindings(pipeline.fragmentStageBindings, textures, fragProperties);
     }
+  }
+
+  private createBindings(stageBindings: StageBindings, textures: (GPUTexture | undefined)[],
+    overrides?: PropertyInterface[]): MaterialBindings {
+    const [uniformsBuffer, bindGroup] = this.createBindGroup(stageBindings, textures);
+    const bindings: MaterialBindings = { stageBindings, uniformsBuffer, bindGroup };
+    if (uniformsBuffer) {
+      const values: Record<string, unknown> = Object.create(null);
+      for (const { name, value } of stageBindings.properties) {
+        if (value.dataType === 'sampler' || value.dataType === 'texture2D') continue;
+        setDefault(values, name, value.value);
+      }
+      for (const { name, value } of overrides ?? []) {
+        if (value.dataType === 'sampler' || value.dataType === 'texture2D') continue;
+        if (Object.hasOwn(values, name)) setDefault(values, name, value.value);
+      }
+      bindings.defaults = values;
+      uploadDefaults(bindings);
+    }
+    return bindings;
   }
 
   replaceFallback(material: Material): void {
@@ -132,7 +151,7 @@ class Material implements MaterialInterface {
     this.pipeline = material.pipeline;
     this.plans = material.plans;
     this.textures = material.textures;
-    this.defaults = material.defaults;
+    this.defaultsRevision = material.defaultsRevision;
     this.instances = new WeakMap();
     this.color.set(material.color);
     this.decal = material.decal;
@@ -293,70 +312,41 @@ class Material implements MaterialInterface {
 
   setBindGroups(passEncoder: GPURenderPassEncoder): void {
     if (this.vertBindings) {
+      if (this.vertBindings.pending) uploadDefaults(this.vertBindings);
       passEncoder.setBindGroup(this.vertBindings.stageBindings.binding, this.vertBindings.bindGroup);
     }
 
     if (this.fragBindings) {
+      if (this.fragBindings.pending) uploadDefaults(this.fragBindings);
       passEncoder.setBindGroup(this.fragBindings.stageBindings.binding, this.fragBindings.bindGroup);
     }
   }
 
+  private stage(stage: GPUShaderStageFlags) {
+    if (stage === GPUShaderStage.VERTEX) return this.vertBindings;
+    if (stage === GPUShaderStage.FRAGMENT) return this.fragBindings;
+  }
+
+  private flushDefaults(bindings: MaterialBindings, changed: boolean) {
+    if (changed && bindings === this.fragBindings) this.defaultsRevision++;
+    if (changed || bindings.pending) uploadDefaults(bindings);
+  }
+
   setPropertyValues(stage: GPUShaderStageFlags, properties: PropertyInterface[]): void {
-    let bindings: MaterialBindings | null = null
-
-    if (stage === GPUShaderStage.VERTEX) {
-      bindings = this.vertBindings
+    const bindings = this.stage(stage);
+    if (!bindings?.defaults) return;
+    let changed = false;
+    for (const { name, value } of properties) {
+      if (value.dataType === 'sampler' || value.dataType === 'texture2D') continue;
+      if (Object.hasOwn(bindings.defaults, name) && setDefault(bindings.defaults, name, value.value)) changed = true;
     }
-
-    if (stage === GPUShaderStage.FRAGMENT) {
-      bindings = this.fragBindings
-    }
-
-    if (bindings?.uniformsBuffer && bindings?.stageBindings.structuredView) {
-      let values: Record<string, unknown> = {};
-
-      // Extract the values from the properties and put them into an object (ignore sampler and texture props)
-      for (const property of properties) {
-        if (property.value.dataType !== 'sampler' && property.value.dataType !== 'texture2D') {
-          values = {
-            ...values,
-            [property.name]: property.value.value,
-          }
-        }
-      }
-
-      if (stage === GPUShaderStage.FRAGMENT) {
-        Object.assign(this.defaults, values);
-        this.defaultsRevision++;
-        bindings.stageBindings.structuredView.set(this.defaults);
-      } else bindings.stageBindings.structuredView.set(values);
-      gpu.device.queue.writeBuffer(bindings.uniformsBuffer, 0, bindings.stageBindings.structuredView.arrayBuffer);
-    }
+    this.flushDefaults(bindings, changed);
   }
 
   updateProperty(stage: GPUShaderStageFlags, name: string, value: ValueType): void {
-    let bindings: MaterialBindings | null = null
-
-    if (stage === GPUShaderStage.VERTEX) {
-      bindings = this.vertBindings
-    }
-
-    if (stage === GPUShaderStage.FRAGMENT) {
-      bindings = this.fragBindings
-    }
-
-    if (bindings?.uniformsBuffer && bindings?.stageBindings.structuredView) {
-      const values: Record<string, unknown> = {};
-
-      values[name] = value
-
-      if (stage === GPUShaderStage.FRAGMENT) {
-        Object.assign(this.defaults, values);
-        this.defaultsRevision++;
-        bindings.stageBindings.structuredView.set(this.defaults);
-      } else bindings.stageBindings.structuredView.set(values);
-      gpu.device.queue.writeBuffer(bindings.uniformsBuffer, 0, bindings.stageBindings.structuredView.arrayBuffer);
-    }
+    const bindings = this.stage(stage);
+    if (!bindings?.defaults || !Object.hasOwn(bindings.defaults, name)) return;
+    this.flushDefaults(bindings, setDefault(bindings.defaults, name, value));
   }
 }
 

@@ -81,6 +81,15 @@ export class UniformValues {
 
   update(runtime: MaterialRuntime, defaults: Record<string, unknown>, defaultsRevision = 0) {
     if (this.revision === runtime.revision && this.defaultsRevision === defaultsRevision) return;
+    // Graph constants outside the animation plan can change in the editor.
+    // Their detached defaults are replaced on edit, never mutated in place.
+    if (this.defaultsRevision !== defaultsRevision) {
+      for (const name in defaults) {
+        if (this.values[name] === defaults[name] || this.plan.some(field => field.name === name)) continue;
+        this.values[name] = defaults[name];
+        this.dirty = true;
+      }
+    }
     this.defaultsRevision = defaultsRevision;
     this.revision = runtime.revision;
     this.active = false;

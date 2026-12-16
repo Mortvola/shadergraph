@@ -6,6 +6,7 @@ import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 import Renderer from '../../src/Renderer/Renderer';
 import Playback from '../../src/Animation/Playback';
+import { bindGroups } from '../../src/Renderer/BindGroups';
 import { gpu } from '../../src/Renderer/Gpu';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
@@ -72,10 +73,24 @@ window.verifyBuiltins = async () => {
   const writes = new WeakMap();
   const queue = device.queue;
   const write = queue.writeBuffer.bind(queue);
+  let rejectBuffer;
+  const failure = new Error('Injected synchronous queue write failure');
+  async function rejectOnce(target, submit) {
+    rejectBuffer = target;
+    try {
+      await submit();
+      throw new Error('Expected an upload to ' + target.label);
+    } catch (error) {
+      if (error !== failure) throw error;
+    } finally {
+      rejectBuffer = undefined;
+    }
+  }
   queue.writeBuffer = (buffer, ...args) => {
+    if (buffer === rejectBuffer) throw failure;
+    write(buffer, ...args);
     writes.set(buffer, (writes.get(buffer) ?? 0) + 1);
     if (buffer.label === 'lights') uploads++;
-    return write(buffer, ...args);
   };
   // The deferred pass clears the caster list after submitting the frame.
   const shadows = renderer.directionalShadows;
@@ -106,6 +121,24 @@ window.verifyBuiltins = async () => {
 
   const white = await draw(1, true);
   const repeat = await draw(0, true);
+  const originalLights = renderer.frameBindGroup.buffer[5];
+  renderer.createCameraBindGroups(bindGroups.getBindGroupLayout0());
+  const lights = renderer.frameBindGroup.buffer[5];
+  check(originalLights !== lights, 'Camera bindings retained the old light buffer');
+  await draw(1, true);
+  await draw(0, true);
+  check(writes.get(originalLights) === 1 && writes.get(lights) === 1, 'Replacement light initialization');
+  renderer.camera.rotateY = 15;
+  renderer.camera.computeViewTransform();
+  await draw(1, true);
+  await draw(0, true);
+  renderer.camera.rotateY = 0;
+  renderer.camera.computeViewTransform();
+  await draw(1, true);
+  light.castShadows = false;
+  await draw(1, undefined);
+  light.castShadows = true;
+  await draw(1, true);
   light.color = [1, 0, 0, 1];
   const red = await draw(1, true);
   cube.castShadows = false;
@@ -138,7 +171,10 @@ window.verifyBuiltins = async () => {
   await playback.frame(0, renderer.scene, async () => {});
   playback.pause();
   light.color = [1, 1, 0, 1];
+  await rejectOnce(lights, () => renderer.drawScene(frames * 16));
   const green = await draw(1, true);
+  light.color[0] = 0.5;
+  expectPixel('paused masked light', await draw(0, true), [0, 255, 0]);
   playback.play();
   await playback.frame(0, renderer.scene, async () => {});
   await playback.frame(500, renderer.scene, async () => {});
@@ -172,6 +208,19 @@ window.verifyBuiltins = async () => {
   motion.play();
   cube.materialId = 2;
   await draw(0, true);
+  const shared = box.cubeDrawable.material;
+  const base = shared.fragBindings.uniformsBuffer;
+  const fragment = window.GPUShaderStage.FRAGMENT;
+  const initialWrites = writes.get(base);
+  check(initialWrites === 1, 'Expected one upload for the initialized shared material');
+  shared.setPropertyValues(fragment, item.properties);
+  shared.updateProperty(fragment, 'Tint', [1, 1, 1, 1]);
+  check(writes.get(base) === initialWrites, 'Identical material defaults triggered a write');
+  await rejectOnce(base, () => shared.updateProperty(fragment, 'Tint', [0, 0, 1, 1]));
+  expectPixel('retried default', await draw(0, true), [0, 0, 255]);
+  shared.setPropertyValues(fragment, item.properties);
+  expectPixel('restored default', await draw(0, true), [255, 255, 255]);
+  check(writes.get(base) === initialWrites + 2, 'Default retry or restoration wrote more than once');
   motion.seek(0.5);
   const color = cube.material.parameter('Tint');
   check(color && color === cube.material.parameter('tint'), 'Tint lookup failed');
@@ -185,6 +234,7 @@ window.verifyBuiltins = async () => {
   await draw(0, true);
   check(writes.get(buffer) === 1, 'Masked or unchanged values triggered a write');
   color.value = [1, 0, 1, 1];
+  await rejectOnce(buffer, () => box.cubeDrawable.material);
   expectPixel('paused live material', await draw(0, true), [0, 0, 255]);
   // Two placements share one asset. Switch visibility to read the same
   // pixel from each while retaining both GPU allocations.
@@ -228,9 +278,25 @@ window.verifyBuiltins = async () => {
   await motion.frame(0, renderer.scene, async () => {});
   expectPixel('released material', await draw(0, true), [255, 0, 255]);
   check(writes.get(buffer) === 5, 'Expected one upload per changed material');
+  const geometry = box.cubeDrawable.drawable;
+  await materialManager.get(2, geometry.type, geometry.vertexProperties, true);
+  expectPixel('replacement material', await draw(0, true), [255, 0, 255]);
+  const replacement = box.cubeDrawable.material.fragBindings.uniformsBuffer;
+  await draw(0, true);
+  check(replacement !== buffer && writes.get(replacement) === 1 && writes.get(buffer) === 5,
+    'Replacement instance missed initialization or reused an obsolete buffer');
   motion.stop();
   check(!color.valid, 'Stale handle after material reset');
   expectPixel('reset material', await draw(0, true), [255, 255, 255]);
+
+  // Keep an active cube override on the same asset as the paused mesh emitter.
+  cube.materialId = 2;
+  cube.material.parameter('tint').value = [1, 0, 0, 1];
+  expectPixel('shared asset cube', await draw(0, true), [255, 0, 0]);
+  const cubeBuffer = box.cubeDrawable.material.fragBindings.uniformsBuffer;
+  // Returning to the same asset can reuse the placement buffer from before Stop.
+  const cubeWrites = writes.get(cubeBuffer);
+  check(cubeWrites === (cubeBuffer === replacement ? 2 : 1), 'Unexpected cube uploads on reassignment');
 
   // Exercise actual GPU batches without advancing the particles between draws.
   const emitter = makeNode(4, { Transform: {}, ParticleSystem: {
@@ -281,6 +347,17 @@ window.verifyBuiltins = async () => {
   check(particles.every(p => p.drawable.material === instance), 'Emitter split its material instance');
   await batchDraw(mesh, 4);
   check(writes.get(instance.fragBindings.uniformsBuffer) === 1, 'Expected one upload across all particles');
+  const emitterBuffer = instance.fragBindings.uniformsBuffer;
+  const tintHandle = emitter.particleRuntime.material.parameter('tint');
+  tintHandle.value = [1, 0, 0, 1];
+  tintHandle.value = [0, 0, 1, 1];
+  await rejectOnce(emitterBuffer, () => particles[0].drawable.material);
+  await batchDraw(mesh, 4);
+  tintHandle.value = [0, 0, 1, 1];
+  await batchDraw(mesh, 4);
+  check(emitterBuffer !== cubeBuffer, 'Emitter reused the cube uniform buffer');
+  check(writes.get(emitterBuffer) === 2, 'Paused emitter retry duplicated a write');
+  check(writes.get(cubeBuffer) === cubeWrites && writes.get(buffer) === 5, 'Emitter edit affected a cube buffer');
   await verifyRendererRetry(renderer, box.renderNode, check);
   await verifyParticleAnimation(renderer, check);
   const error = await device.popErrorScope();

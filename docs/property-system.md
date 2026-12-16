@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.4.2 complete. Milestone 10.4.3 (GPU dirty tracking) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.4.3 complete. Milestone 10.4.4 (scene and binding lifetimes) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -837,6 +837,14 @@ Replacing a Light or Particle System in a single edit could leave its drawable a
 
 The [binding tests](scene-history-testing.md#animation-binding-invalidation) cover steady playback, missing targets, stable shader field IDs, incompatible field types and recovery. Switching between playback and pinned preview releases the previous observer. Stop returns the observed dependencies to their idle counts. These assertions cover subscriptions. Retained heap measurements remain in 10.5.
 
+## Milestone 10.4.3 — GPU dirty tracking
+
+Each shared [material](../src/Renderer/Materials/Material.ts) keeps separate vertex and fragment defaults. Initialization combines shader defaults and overrides in one upload per uniform buffer. A direct edit copies changed vectors and writes the complete stage once per changed call. Repeating the same values or editing an unconnected field skips the upload. This keeps partial edits independent of whichever material last used the pipeline's staging view.
+
+Live placement writes still coalesce until the next material use. [UniformValues](../src/Animation/Material.ts) checks revisions before comparing effective channels. A default edit also refreshes shader constants outside the animation plan. Animation masks only keyed channels, and all particles in one emitter share a material instance.
+
+A synchronous queue exception leaves the write pending. Shared material defaults retry on the next edit or bind. Live instances and light buffers retry on their next use, even without a playback tick. A replacement buffer needs its own initial upload. The [WebGPU checks](property-benchmarks.md#milestone-1043--gpu-dirty-tracking) inject synchronous failures and separately report validation errors. Device loss and asynchronous GPU error recovery are outside this retry mechanism.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -944,7 +952,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.4.0. Establish runtime isolation baseline | [Audit runtime dependencies](#milestone-1040--runtime-isolation-baseline) and guard repeated live access, playback and prefab navigation. |
 | [x] | 10.4.1. Verify live property access | [Extend coverage](#milestone-1041--live-property-access) to additional handle operations, invalid inputs, reset and writes during playback and after Stop. Verify sibling isolation and keep authoring and history out of steady-state access. |
 | [x] | 10.4.2. Verify animation binding invalidation | [Check clip, hierarchy, component and asset changes](#milestone-1042--animation-binding-invalidation). Verify unchanged frames reuse bindings and Stop releases the session observer. |
-| [ ] | 10.4.3. Verify GPU dirty tracking | Trace live, animated and masked parameter changes through material and light uploads. Check identical values, resource replacement and paused retries. |
+| [x] | 10.4.3. Verify GPU dirty tracking | [Trace live, animated and masked parameter changes through material and light uploads](#milestone-1043--gpu-dirty-tracking). Check identical values, resource replacement and paused retries. |
 | [ ] | 10.4.4. Verify scene and binding lifetimes | Distinguish cached scene switches, prefab navigation, reparenting and permanent removal. Check emitters, subscriptions, pending loads and fresh bindings on return. |
 | [ ] | 10.4.5. Verify runtime integration | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |

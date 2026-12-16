@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { URL } from 'node:url';
 import ts from 'typescript';
 import MaterialRuntime from '../src/Renderer/Materials/MaterialRuntime.ts';
 import * as fields from '../src/Animation/Material.ts';
@@ -55,13 +56,7 @@ test('a legacy override and clip survive renaming while replacement fields and s
   assert.equal(material[0].value.value, 5);
 });
 
-test('two owners share a pipeline but upload separate uniform buffers and retain unkeyed fields', () => {
-  let uploads = 0;
-  const writes = new Map();
-  const device = {
-    createBuffer: () => ({}), createBindGroup: options => options,
-    queue: { writeBuffer: (buffer, offset, data) => { uploads++; writes.set(buffer, [...new Float32Array(data)]); } },
-  };
+function loadMaterial(device) {
   const exports = {};
   const source = readFileSync(new URL('../src/Renderer/Materials/Material.ts', import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
@@ -70,6 +65,78 @@ test('two owners share a pipeline but upload separate uniform buffers and retain
   vm.runInNewContext(outputText, { exports, GPUShaderStage: { VERTEX: 1, FRAGMENT: 2 },
     GPUBufferUsage: { UNIFORM: 1, COPY_DST: 2 }, require: id =>
       id === '../Gpu' ? { gpu: { device } } : id === '../../Animation/Material' ? fields : {} });
+  return exports.default;
+}
+
+test('partial stage edits retain independent defaults and retry the complete values after a failed write', () => {
+  let fail = false;
+  const device = {
+    createBuffer: () => ({ writes: [] }), createBindGroup: options => options,
+    queue: { writeBuffer(buffer, offset, data) {
+      if (fail) throw new Error('Rejected upload');
+      buffer.writes.push([...new Float32Array(data)]);
+    } },
+  };
+  const Material = loadMaterial(device);
+  const property = (name, value) => ({ name, value: { dataType: Array.isArray(value) ? 'vec2f' : 'float', value } });
+  const properties = [property('gain', 1), property('offset', [0, 0])];
+  const stage = () => {
+    const data = new Float32Array(3);
+    return { properties, structuredView: { arrayBuffer: data.buffer, set(values) {
+      if (values.gain !== undefined) data[0] = values.gain;
+      if (values.offset) data.set(values.offset, 1);
+    } } };
+  };
+  const pipeline = { vertexStageBindings: stage(), fragmentStageBindings: stage() };
+  const shader = { properties: [{ name: 'gain', dataType: 'float', value: 1 }] };
+  const vector = [2, 3];
+  const overrides = [property('offset', vector)];
+  const material = new Material(shader, pipeline, [], [], overrides, overrides, 4);
+  const other = new Material(shader, pipeline, [], [], undefined, undefined, 4);
+  const vertex = material.vertBindings.uniformsBuffer.writes;
+  const fragment = material.fragBindings.uniformsBuffer.writes;
+  assert.deepEqual(vertex, [[1, 2, 3]]);
+  assert.deepEqual(fragment, [[1, 2, 3]]);
+  vector[0] = 9;
+  material.updateProperty(1, 'gain', 2);
+  assert.deepEqual(vertex.at(-1), [2, 2, 3]);
+  material.setPropertyValues(1, [property('gain', 2), property('offset', [2, 3])]);
+  assert.equal(vertex.length, 2);
+  fail = true;
+  assert.throws(() => material.setPropertyValues(1, overrides), /Rejected upload/);
+  fail = false;
+  other.updateProperty(1, 'gain', 5);
+  material.setPropertyValues(1, overrides);
+  assert.deepEqual(vertex.at(-1), [2, 9, 3]);
+  assert.equal(vertex.length, 3);
+
+  const runtime = new MaterialRuntime('Cube');
+  runtime.setPose({ 'material:Cube:4:float:legacy_gain': [7] });
+  const instance = material.instance(runtime);
+  const writes = instance.fragBindings.uniformsBuffer.writes;
+  assert.deepEqual(writes, [[7, 2, 3]]);
+  material.updateProperty(2, 'gain', 4);
+  material.instance(runtime);
+  assert.equal(writes.length, 1);
+  material.setPropertyValues(2, [property('gain', 6), ...overrides]);
+  assert.deepEqual(fragment, [[1, 2, 3], [4, 2, 3], [6, 9, 3]]);
+  material.instance(runtime);
+  assert.deepEqual(writes.at(-1), [7, 9, 3]);
+  material.setPropertyValues(2, overrides);
+  material.updateProperty(2, 'unconnected', 5);
+  material.instance(runtime);
+  assert.equal(fragment.length, 3);
+  assert.equal(writes.length, 2);
+});
+
+test('two owners share a pipeline but upload separate uniform buffers and retain unkeyed fields', () => {
+  let uploads = 0;
+  const writes = new Map();
+  const device = {
+    createBuffer: () => ({}), createBindGroup: options => options,
+    queue: { writeBuffer: (buffer, offset, data) => { uploads++; writes.set(buffer, [...new Float32Array(data)]); } },
+  };
+  const Material = loadMaterial(device);
   const shader = { properties: [
     { name: 'strength', dataType: 'float', value: 2 },
     { name: 'tint', dataType: 'color', value: [1, 0, 0, 1] },
@@ -79,7 +146,7 @@ test('two owners share a pipeline but upload separate uniform buffers and retain
     properties: shader.properties.map(field => ({ name: field.name, value: field })),
     structuredView: { arrayBuffer: data.buffer, set: ({ strength, tint }) => data.set([strength, ...tint]) },
   } };
-  const material = new exports.default(shader, pipeline, [], [], undefined, undefined, 4);
+  const material = new Material(shader, pipeline, [], [], undefined, undefined, 4);
   const a = new MaterialRuntime('Cube'), b = new MaterialRuntime('Cube');
   const strength = 'material:Cube:4:float:legacy_strength';
   const tint = 'material:Cube:4:color:legacy_tint';
@@ -144,7 +211,8 @@ test('live parameter writes validate the entire value and retain independent cha
     assert.deepEqual(channels, Array(size).fill(2));
     if (size > 1) assert.ok(Object.isFrozen(handle.value));
     const revision = runtime.revision;
-    handle.value = handle.value;
+    const unchanged = handle.value;
+    handle.value = unchanged;
     for (const n of [NaN, Infinity, Number.MAX_VALUE]) {
       assert.throws(() => { handle.value = size === 1 ? n : [...input.slice(1), n]; }, RangeError);
     }

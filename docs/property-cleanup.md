@@ -62,7 +62,7 @@ At 10.0 a silent rate replacement created a full particle snapshot and registere
 
 ## Runtime boundaries
 
-The 10.4.0–10.4.2 checks cover live access and [binding invalidation](scene-history-testing.md#animation-binding-invalidation). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
+The 10.4.0–10.4.3 checks cover live access, [binding invalidation](scene-history-testing.md#animation-binding-invalidation) and [GPU writes](property-benchmarks.md#milestone-1043--gpu-dirty-tracking). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
 
 | Area | Setup or change | Repeated access |
 | --- | --- | --- |
@@ -72,6 +72,7 @@ The 10.4.0–10.4.2 checks cover live access and [binding invalidation](scene-hi
 | [Playback](../src/Animation/Playback.ts) | A session autorun observes computed player plans, addresses and layout. Rebinding and Stop dispose the previous observer. [Player settings](../src/Animation/AnimationPlayer.ts) expose clips, autoplay and the state machine to binding discovery. | Sampling uses prepared [track bindings](../src/Animation/TrackBindings.ts). Speed changes go through the command timeline. Pause, live writes and resume did not recompile the player, walk descendants or rebuild layout in the nested playback probe. |
 | [ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts) | Authored edits and explicit patches prepare settings, samplers and asset requests. Reading settings after a live scalar change can create a new frozen snapshot. | [Simulation and presentation](../src/Renderer/ParticleSystem/ParticleSystem.ts) consume prepared values. Direct rate and enablement access bypasses settings snapshot creation. |
 | [MaterialManager](../src/Renderer/Materials/MaterialManager.ts) | First successful parameter lookup registers a weak reference. Asset edits refresh handles. [Clear](../src/Renderer/Materials/MaterialRuntime.ts) unsubscribes and invalidates them. | Cached lookups use the placement's name and ID map. A vector read after a write can create a frozen copy. [UniformValues](../src/Animation/Material.ts) checks revisions and compares effective channels before [Material](../src/Renderer/Materials/Material.ts) uploads dirty uniforms. |
+| [Material](../src/Renderer/Materials/Material.ts) | Each shared stage with uniforms keeps detached defaults. Initialization merges overrides before the first write. Direct edits skip unchanged values. | A bind retries a pending shared write. Live instances compare revisions on access and retain dirty values after a synchronous failure. |
 | [LightBuffer](../src/Renderer/LightBuffer.ts) | Replacing a view's target buffer forces an upload. | The buffer compares packed words with the last successful upload. Unchanged frames still perform that comparison. |
 
 ### Scene ownership to verify in 10.4.4

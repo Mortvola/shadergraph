@@ -122,7 +122,9 @@ The [fixture](../tests/rendering/builtins.mjs) renders a cube under a directiona
 - Player speed affects the rendered position. A partial color track leaves unkeyed light channels live while paused. Scene stop restores the authored image.
 - Two cubes can share a pipeline while using different material buffers. Removing one leaves the surviving cube's color and upload count unchanged.
 - A pinned material preview masks live writes. Unpinning restores scene animation, and stopping the player reveals the latest live color.
-- Four particles share a single emitter upload across two mesh draws.
+- Four particles share a single emitter upload across two mesh draws. Editing the emitter leaves a cube using the same material asset unchanged.
+- Camera rotation, shadow eligibility and replacement light buffers change which uploads are needed. Replacing a material initializes a new placement buffer.
+- The fixture rejects one write each for a light, shared material, cube instance and mesh emitter before forwarding to WebGPU. It counts successful submissions and checks that the next use retries without advancing animation or simulation.
 
 The test fails on WebGPU validation errors. Its pixel probes and shadow caster checks cover specific regressions. It does not compare full images or measure GPU frame time.
 
@@ -581,3 +583,19 @@ On December 16, 2026 the property and animation suites passed all 13 workloads a
 | Script translations | 3.7 | 4.1 |
 | Shader parameters | 0.0375 | 0.0625 |
 | Material swap | 0.1 | 0.2 |
+
+## Milestone 10.4.3 — GPU dirty tracking
+
+On December 16, 2026 the [WebGPU fixture](#rendering-regression-suite) passed 45 counted frames with 11 lighting uploads. It checked pixels and individual buffer writes through camera and shadow changes, animation masks, paused retries and buffer replacement. Four mesh particles shared one initial material upload and one successful retry after two live edits. The cube using the same asset received no extra writes. The [material tests](../tests/animation-material.test.mjs) also check partial vertex edits across two materials using one staging view and changes to fragment constants outside the animation plan.
+
+Each performance suite used three Chrome launches. All 18 workloads passed their original budgets. The 10.0 comparison passed 17 of 18. The references and limits are unchanged.
+
+| Suite | Original | 10.0 | Selected workload | Median ms | p95 ms |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Properties | 8/8 | 8/8 | Runtime reads | 0.9 | 1.0 |
+| Animation | 5/5 | 4/5 | Shader parameters | 0.0375 | 0.0625 |
+| Particles | 5/5 | 5/5 | Billboard draw | 1.8 | 4.3 |
+
+The [partial-channel transform workload](#partial-channel-allocation-follow-up) measured 40,988.2 and 36,924.2 sampled bytes per step in two standard runs. Both exceeded the 10.0 limit of 35,865.97. This workload samples transforms without invoking material uploads.
+
+A diagnostic comparison used temporary copies of `27001d0` and the 10.4.3 implementation with a 512-byte sampling interval in place of 16,384 bytes. Three launches per revision measured 29,731.2 and 31,600 bytes per step respectively. All five animation workloads passed the paired comparison. Keep both standard misses open for the 10.6 review.
