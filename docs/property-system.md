@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.3.3 complete. Milestone 10.3.4 (retire obsolete descriptor paths) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.3.4 complete. Milestone 10.3.5 (persistence integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -190,15 +190,9 @@ Submitting an unchanged inherited value leaves it inherited. The existing menu a
 
 ## Milestone 4.3 — Mixed property persistence
 
-At milestone 4.3, changing an instance's emission rate queued a field edit, while adding a burst sent a snapshot of its particle overrides. That snapshot could contain an optimistic rate that the server subsequently rejected. [Tracked burst edits](../src/Inspector/ParticleSystem/PSEmissions.tsx) now write the whole burst list as one field. The safeguards below still cover callers that send component snapshots.
+At milestone 4.3, changing an instance's emission rate queued a field edit, while adding a burst sent a snapshot of its particle overrides. That snapshot could contain an optimistic rate that the server subsequently rejected. [Tracked burst edits](../src/Inspector/ParticleSystem/PSEmissions.tsx) now write the whole burst list as one field. During the migration, the editor tracked which paths belonged to field edits and previews and merged queued component snapshots against confirmed storage. [Milestone 10.3.4](#milestone-1034--retire-obsolete-descriptor-paths) removed this temporary merge after the final callers migrated.
 
-[Scene](../src/Scene/Types/Scene.ts) tracks pending writes by object or prefab placement and component. When a full descriptor enters the queue, the editor records the paths owned by queued field edits, transform channels and active previews. A newer legacy change to the same field can still replace the pending value. Flushing queued writes leaves a preview open for commit or cancellation.
-
-At save time the [descriptor merge](../src/Properties/Editing.ts) takes protected fields from confirmed storage. If an earlier descriptor was pending, only changes since that snapshot carry forward. Arrays such as burst and clip lists stay atomic. A rejected rate therefore cannot become a local override through a subsequent burst edit. A rejected burst list cannot leak into a later enablement change.
-
-If a full component save fails, the scene reports the error and restores the affected component from confirmed data after its queued snapshots settle. It reapplies newer field edits and previews so that cancellation and subsequent failures return to the correct value. Successfully saved overrides use the existing scene history. A rejected write adds no history entry. Legacy whole-component saves on definitions retain their existing history behavior.
-
-This work runs in the authoring queue. It adds no per-frame checks, database migrations or new server endpoints. The remaining component migrations can replace full snapshots incrementally.
+The regression tests still cover rejected changes followed by newer edits. A rejected rate cannot become a local override through a subsequent burst edit. A rejected burst list cannot leak into a later enablement change.
 
 ## Milestone 5 — Centralized inheritance
 
@@ -210,7 +204,7 @@ The resolver tracks the effective value and whether it is local. Missing fields 
 
 Apply, revert and history compare confirmed values and local override flags before and after the command. Local changes target one placement. Parent changes examine placements of that definition and send only changed fields to component adapters. An equally valued local override still has its own membership. Animation Player remembers the latest underlying value when a local field hides a parent change. A speed edit leaves clip assignments and clip previews alone.
 
-The index belongs to the open editor scene. Runtime reads do not consult it. An unrelated edit leaves live particle rates, emission flags and sibling overrides alone. Component addition, removal and recovery from a failed full-descriptor save still use component reconstruction. Opening another scene resolves its descriptors afresh. There is no database migration or cross-session synchronization.
+The index belongs to the open editor scene. Runtime reads do not consult it. An unrelated edit leaves live particle rates, emission flags and sibling overrides alone. Component addition, removal and recovery from a failed transform save use component reconstruction. Opening another scene resolves its descriptors afresh. There is no database migration or cross-session synchronization.
 
 ## Milestone 6.1 — Light runtime
 
@@ -777,7 +771,7 @@ The [persistence checks](scene-history-testing.md#animation-player-assignments-a
 
 On a placement, removing a clip that invalidates a local autoplay alias removes the alias override in the same undo step. The inherited alias becomes effective if the new list contains it. Explicit Off persists as a local null even when an inherited alias is available. A valid local alias survives changes to the list.
 
-Before 10.3.3, definition renames waited for confirmation and rejected placement renames left unsaved drafts. See the [queue audit](property-cleanup.md#failure-ordering) before removing shared recovery logic.
+Before 10.3.3, definition renames waited for confirmation and rejected placement renames left unsaved drafts. See the [queue audit](property-cleanup.md#failure-ordering) for the current recovery paths.
 
 ## Milestone 10.3.1 — Atomic field override removal
 
@@ -805,6 +799,14 @@ Each save reads the confirmed name when its turn arrives. A rejected rename repo
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) keeps the name observable without a save callback. This removes one MobX reaction per scene object and the need to suppress autosave during propagation or replay.
 
+## Milestone 10.3.4 — Retire obsolete descriptor paths
+
+[Scene](../src/Scene/Types/Scene.ts) now persists component edits through explicit field batches and transform commands. Placement edits start from the last confirmed local override and update only the requested fields. The editor no longer accepts arbitrary whole-component saves. Names, component presence, Apply, Revert and history keep their dedicated operations and existing storage formats.
+
+A failed field write restores the confirmed value or rebases an active preview. Transform recovery rebuilds the affected placement and reapplies pending Enabled edits, previews and axis changes. The [save queue](../src/State/SaveQueue.ts) serializes requests and reports errors by key. Scene and project navigation still wait for pending writes. Scene edits no longer leave failed drafts that require a discard prompt. Material saves retain per-material errors and retry behavior.
+
+The [integration tests](scene-history-testing.md#scene-save-recovery) cover the affected write paths. Historical particle fixtures go directly into the temporary database so the current editor never needs to write obsolete data.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -826,7 +828,7 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 
 - [x] **Inventory whole-component saves.** See the [10.0 audit](property-cleanup.md#which-writes-still-use-snapshots) for the remaining writers and their tests.
 - [x] **Retire redundant component autosaves.** Transform and particle edits use explicit fields. [Milestone 10.2.1](#milestone-1021--particle-autosave-removal) retains the field-only failure and replay tests.
-- [ ] **Consolidate remaining descriptor writes.** Preserve name changes and Animation Player placement dependencies during 10.3. Keep the [mixed-save safeguards](#milestone-43--mixed-property-persistence) while both routes coexist.
+- [x] **Consolidate remaining descriptor writes.** [Retired the legacy queue](#milestone-1034--retire-obsolete-descriptor-paths) after migrating Animation Player assignments and names.
 - [ ] **Verify runtime isolation after cleanup.** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
 
 ### Scaling questions to measure
@@ -907,7 +909,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.3.1. Support atomic override removal | [Restore inheritance in a field batch](#milestone-1031--atomic-field-override-removal) while preserving explicit null and single-step history. |
 | [x] | 10.3.2. Migrate Animation Player assignments | [Save clips and dependent autoplay changes](#milestone-1032--animation-player-assignment-migration) through field transactions. Preserve preview invalidation and failure recovery. |
 | [x] | 10.3.3. Consolidate renames | [Make name edits explicit](#milestone-1033--rename-consolidation). Verify definition and placement history, conflict checks and retry behavior. |
-| [ ] | 10.3.4. Retire obsolete descriptor paths | Migrate remaining test callers. Remove unused queue branches and keep recovery needed by field and transform edits. |
+| [x] | 10.3.4. Retire obsolete descriptor paths | [Migrate remaining test callers](#milestone-1034--retire-obsolete-descriptor-paths). Remove unused queue branches and keep recovery needed by field and transform edits. |
 | [ ] | 10.3.5. Verify persistence integration | Recheck mounted controls, database storage, conflicts, history and performance against existing references. |
 | [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |

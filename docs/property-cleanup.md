@@ -20,11 +20,13 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.3.3 update.** [Rename consolidation](property-system.md#milestone-1033--rename-consolidation) removed the scene object name callback and autosave flag. The editor now queues renames explicitly. Keep the pending write tracking shared by renames and history when retiring legacy descriptor saves in 10.3.4.
 
+**10.3.4 update.** [Descriptor cleanup](property-system.md#milestone-1034--retire-obsolete-descriptor-paths) removed `updateObjectComponent`, `saveOverride`, the optional merge mode, `queueDescriptor` and `rebaseDescriptor`. The table below records the original 10.0 audit.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.
 
-| Source | Current path | Cleanup decision |
+| Source | Path at 10.0 | Cleanup decision |
 | --- | --- | --- |
 | [Transform axes](../src/Inspector/Fields/TransformFields.ts), [viewport position](../src/Scene/useViewportDrag.ts), [spot rotation](../src/Scene/useSpotLightDrag.ts) | Scene groups edits by channel and axis or whole vector. `updateComponent` applies the preview silently and calls `transformChanged`. `persistTransform` patches a definition channel. `saveTransformOverride` merges a channel into the confirmed placement overrides. | Keep gesture boundaries, sparse synchronization and conflict checks. These paths already bypass `queueDescriptor`. |
 | Direct [Transform](../src/Renderer/Properties/TransformProps.ts) vector setters | `Property.set` triggers the vector's reaction. `handleChange` calls both `transformChanged` and `saveComponent`. Enabled uses a separate bound field. | 10.1. The direct setters remain in compatibility tests. No production Inspector or viewport caller was found. Preserve immediate live updates when retiring autosave. |
@@ -36,11 +38,11 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 ### Failure ordering
 
-[SaveQueue](../src/State/SaveQueue.ts) orders requests. Ordering alone cannot repair a descriptor captured while an older edit is optimistic. `queueDescriptor` records paths owned by pending field edits, previews and transform drafts before flushing them. [rebaseDescriptor](../src/Properties/Editing.ts) computes the requested changes against confirmed storage when the request runs. On failure, `restoreDescriptor` can rebuild the component and reapply newer drafts. These recovery paths also serve field-only failures.
+[SaveQueue](../src/State/SaveQueue.ts) runs writes in order. Field commands compute their changes against confirmed storage when they run. A rejected write leaves later commands free to save their own changes. The scene tracks in-flight renames for history and keeps newer labels visible during rollback. An omitted placement field restores inheritance, including when a local value would equal its parent.
 
-At 10.3.0 placement clip assignments used `queueDescriptor`. Since 10.3.2 both placement and definition assignments use field edits. Since 10.3.3 name writes go through `renameNode`. The scene history suite still calls `saveOverride` directly for fixture setup, including legacy migrations and the optional merge path. Keep these fixtures meaningful when replacing direct calls. Transform failure recovery also invokes `restoreDescriptor` independently of the descriptor queue.
+[Transform recovery](../src/Scene/Types/Scene.ts) rebuilds the affected node and replays newer drafts for that node. Field rollback retains its own confirmed values and preview handling. Component presence and history still need reconstruction, and Apply and Revert still need expected values for conflict detection.
 
-In 10.3.4 recheck all callers of `updateObjectComponent`, `saveOverride`, `queueDescriptor` and `restoreDescriptor`. No production call passing `mergeProperties = true` was found. Remove that option only after checking callers and tests. Keep [inheritance resolution](../src/Properties/Inheritance.ts) on the editing side. An omitted placement field means inheritance even when a local value would equal the parent.
+The former unsaved-key set had no readers after the legacy scene writers were removed. Material persistence uses the queue's observable error map. A successful retry clears only that material's error. Scene and project switches wait until the pending save promise stops changing and ignore superseded navigation requests.
 
 ## Reaction costs and ownership
 

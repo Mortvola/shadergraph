@@ -20,13 +20,6 @@ import ModelItem from '../Renderer/Models/ModelItem';
 import UndoQueue from './UndoQueue';
 import Http from '../Http/src';
 import type { ProjectInterface } from '../Project/Types/types';
-import confirmSceneDiscard from './confirmSceneDiscard';
-
-type SceneDeparture = {
-  scene: SceneInterface | undefined,
-  pending: Promise<void> | undefined,
-  discard: boolean,
-};
 
 class Store implements StoreInterface {
   @observable
@@ -51,7 +44,6 @@ class Store implements StoreInterface {
   @observable
   accessor scene: SceneInterface | undefined;
 
-  private activeSceneItem?: ProjectItemInterface<SceneInterface>;
   private activeShaderItem?: ProjectItemInterface<GraphInterface>;
 
   @observable
@@ -139,38 +131,18 @@ class Store implements StoreInterface {
     runInAction(() => { this.projectError = null });
   }
 
-  private async approveSceneDeparture(
-    isCurrent: () => boolean,
-    approved?: SceneDeparture,
-  ): Promise<SceneDeparture | null> {
+  private async waitForSceneSaves(isCurrent: () => boolean): Promise<boolean> {
     while (isCurrent()) {
       const scene = this.scene;
       const pending = scene?.pendingSaves;
       await pending;
-      if (!isCurrent()) {
-        return null;
-      }
-
-      if (scene === this.scene && pending === scene?.pendingSaves) {
-        const discard = scene?.hasUnsavedEdits ?? false;
-        if (discard && (approved?.scene !== scene || approved?.pending !== pending) && !confirmSceneDiscard()) {
-          return null;
-        }
-        return { scene, pending, discard };
-      }
+      if (!isCurrent()) return false;
+      if (scene === this.scene && pending === scene?.pendingSaves) return true;
     }
-    return null;
+    return false;
   }
 
-  private leaveScene(discard: boolean) {
-    this.scene?.removeScene();
-    if (discard && this.activeSceneItem && this.activeSceneItem.item === this.scene) {
-      this.activeSceneItem.item = null;
-    }
-    this.activeSceneItem = undefined;
-  }
-
-  private async switchProject(getProjectId: () => Promise<number>, confirmBeforeCreate = false): Promise<boolean> {
+  private async switchProject(getProjectId: () => Promise<number>, waitBeforeCreate = false): Promise<boolean> {
     const request = ++this.projectRequest;
     const isCurrent = () => request === this.projectRequest;
     runInAction(() => {
@@ -180,25 +152,20 @@ class Store implements StoreInterface {
 
     try {
       if (!await this.project.clips.canLeave() || !isCurrent()) return false;
-      const approved = confirmBeforeCreate ? await this.approveSceneDeparture(isCurrent) : undefined;
-      if (approved === null) {
-        return false;
-      }
-
+      if (waitBeforeCreate && (!await this.waitForSceneSaves(isCurrent) || !isCurrent())) return false;
       const id = await getProjectId();
       if (request !== this.projectRequest) {
         return false;
       }
       const next = new Project();
       await next.open(id);
-      const departure = await this.approveSceneDeparture(isCurrent, approved);
-      if (!departure || !isCurrent()) {
+      if (!await this.waitForSceneSaves(isCurrent) || !isCurrent()) {
         return false;
       }
 
       runInAction(() => {
         localStorage.setItem('projectId', String(id));
-        this.leaveScene(departure.discard);
+        this.scene?.removeScene();
         this.scene = undefined;
         this.graph?.clearPreviewOutputs();
         this.graph = null;
@@ -304,12 +271,10 @@ class Store implements StoreInterface {
             return;
           }
 
-          const departure = await this.approveSceneDeparture(isCurrent);
-          if (departure && isCurrent()) {
+          if (await this.waitForSceneSaves(isCurrent) && isCurrent()) {
             runInAction(() => {
-              this.leaveScene(departure.discard);
+              this.scene?.removeScene();
               this.scene = scene;
-              this.activeSceneItem = item;
               scene.renderScene();
             });
           }

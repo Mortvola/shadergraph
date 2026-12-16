@@ -90,13 +90,22 @@ To test restructuring manually, place a prefab containing a child and grandchild
 
 The automated suite also exercises runtime-only speed and parameter writes, seeking, binding reuse and saved prefab values. The Inspector's Speed field makes an authored edit.
 
+## Scene save recovery
+
+Run `npm run test:scene-history` to check these cases against temporary PostgreSQL storage.
+
+- Queue three Light field batches on one placement. Undo the final batch and verify the earlier fields survive. Redo and reopen without changing the source prefab.
+- Reject a translation save while changing Enabled on the same instance. Verify the saved override contains the new Enabled value and excludes the rejected translation. Undo should restore the previous activation state.
+- Reject a particle rate edit before a burst change. Verify that only the burst field reaches storage. The particle migration fixtures insert legacy overrides directly into the temporary database.
+- The suite also simulates material HTTP failures. Saving another material must leave the failed material's error visible until a retry succeeds.
+
 ## Animation Player assignments and renames
 
 Run `npm run test:inspector` to reject Unassign from the mounted Animation Dock on a definition and a nested placement. The HTTP fixture checks a single failed request, restored clips and autoplay, unchanged override membership and undo depth, then a successful retry and Undo.
 
 Run `npm run test:scene-history` for the PostgreSQL cases. Two Rig placements share an Actor. Reopen the scene by Rig placement ID after each operation so the two nested Actors remain distinguishable.
 
-- Repeat the current list and verify the preview selection survives. With inherited autoplay Walk, assign only Run. The stored override should contain only the clip list. Autoplay still inherits Walk and has no effective selection. Undo restores Walk. Check that the assignment helper bypasses `queueDescriptor` throughout.
+- Repeat the current list and verify the preview selection survives. With inherited autoplay Walk, assign only Run. The stored override should contain only the clip list. Autoplay still inherits Walk and has no effective selection. Undo restores Walk. Repeating the list should send no request. Removing a clip and its local autoplay alias should send one placement request.
 - Give one Actor a local speed and autoplay Run. Reordering Walk and Run preserves Run. Removing Run restores inherited Walk, clears the preview choice and adds one undo step. Undo restores both assignments and the local Run alias. Redo restores inheritance. Set Autoplay to Off and change clips again. The local null must survive.
 - Hold and reject a clip assignment while a speed edit queues, then reverse the order in a fresh scene. Only the successful edit should survive in the live player, storage and history. The sibling must retain its inherited settings.
 - Rename a definition and a nested placement with surrounding spaces. Both labels should change immediately and display the trimmed name. Blank input does nothing. Reject the save and check that the previous label and override membership return, with an error and no unsaved draft. A successful follow-up clears the error and creates one rename step from the confirmed name. Repeating the same name adds no step. Exercise Undo and Redo, then verify that stale Undo leaves the stack intact. The definition check changes the open label. The placement check writes through a second open scene.

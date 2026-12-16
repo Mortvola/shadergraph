@@ -74,7 +74,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     }
     check(attempts === 1 && [...scene.saveErrors.values()].some(error => error.includes('Rejected clip removal')),
       'Expected a single rejected clip removal');
-    check(scene.sceneUndo.length === undo && !scene.hasUnsavedEdits
+    check(scene.sceneUndo.length === undo
       && JSON.stringify(player.toDescriptor(true)) === before && player.clips.get()[0]?.alias === 'Slide'
       && player.effectiveAutoplay === 'Slide' && input('Autoplay').value === 'Slide',
     'Rejected clip removal changed the player, its local overrides or history');

@@ -79,15 +79,8 @@ export interface SceneInterface {
 
   addNewItem(type: SceneItemType): void;
 
-  updateObjectComponent(
-    sceneObjectId: number,
-    type: ComponentType,
-    descriptor: ComponentPropsDescriptor,
-  ): Promise<void>;
-
   readonly saveErrors: ReadonlyMap<string, string>;
   readonly pendingSaves: Promise<void>;
-  readonly hasUnsavedEdits: boolean;
   readonly sceneHistoryPending: boolean;
   readonly transformSavePending: boolean;
   readonly canUndoScene: boolean;
@@ -134,7 +127,6 @@ export interface SceneInterface {
 
   treeError: string | null;
 
-  saveOverride(node: SceneNode, componentType: ComponentType, value: unknown, mergeProperties?: boolean): Promise<void>;
 
   getApplyTargets(
     node: SceneNode,

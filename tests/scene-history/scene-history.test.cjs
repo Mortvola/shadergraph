@@ -1701,6 +1701,27 @@ test('shared properties observe callbacks only while attached and keep replaceme
   assert.deepEqual(changes, [4, -5, -7, 9]);
 });
 
+test('material save errors stay isolated by ID and clear on successful retry', async () => {
+  const requests = [];
+  const { materialManager } = load('src/Renderer/Materials/MaterialManager.ts', {
+    '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
+    '../../Http/src': { default: { patch: async (url, body) => {
+      requests.push([url, body.shaderId]);
+      return { ok: requests.length > 1, errorMessage: async () => 'Rejected material' };
+    } } },
+  });
+  const item = { id: 1, shaderId: 7, properties: [] };
+  const first = materialManager.saveItem(item);
+  item.shaderId = 8;
+  await materialManager.saveItem({ ...item, id: 2 });
+  await first;
+  assert.match(materialManager.getSaveError(1), /Rejected material/);
+  assert.equal(materialManager.getSaveError(2), undefined);
+  await materialManager.saveItem(item);
+  assert.equal(materialManager.getSaveError(1), undefined);
+  assert.deepEqual(requests, [['/api/materials/1', 7], ['/api/materials/2', 8], ['/api/materials/1', 8]]);
+});
+
 test('live writes bypass authoring reactions, component snapshots and scene saves', t => {
   const reactions = t.mock.method(mobx, 'reaction');
   const make = components => sceneObjectModule.default.fromDescriptor(
@@ -1829,7 +1850,7 @@ for (const inherited of [false, true]) {
         return state(loaded.root.children.find(n => n.actualNodeId === node.actualNodeId));
       };
       const history = scene.sceneUndo.length;
-      const whole = t.mock.method(scene, 'queueDescriptor');
+      const writes = t.mock.method(Http.default, inherited ? 'put' : 'patch');
       const failed = delayFailure(scene, inherited ? 'persistOverrideEdit' : 'persistTransform');
       scene.setTransformAxis(node, 'translate', 0, 42);
       scene.finishTransformAxis(node, 'translate', 0);
@@ -1854,7 +1875,7 @@ for (const inherited of [false, true]) {
       assert.deepEqual(await saved(), original);
       await scene.stepSceneHistory('redo');
       assert.deepEqual(await saved(), rotated);
-      assert.equal(whole.mock.callCount(), 0, 'Inspector and viewport edits must bypass component saves');
+      assert.equal(writes.mock.callCount(), 3, 'Only the rotation, Undo and Redo should persist');
 
       // Commit an Inspector axis while an older viewport position save is in flight.
       // The scale edit must survive rollback without resurrecting the position.
@@ -1875,7 +1896,7 @@ for (const inherited of [false, true]) {
       assert.deepEqual(await saved(), rotated);
       await scene.stepSceneHistory('redo');
       assert.deepEqual(await saved(), scaled);
-      assert.equal(whole.mock.callCount(), 0);
+      assert.equal(writes.mock.callCount(), 6, 'Only the scale change, Undo and Redo should follow');
     });
 
   async function withParticles(run) {
@@ -1924,7 +1945,6 @@ for (const inherited of [false, true]) {
       assert.equal(writes.mock.callCount(), 0);
       assert.equal(scene.canUndoScene, false);
       assert.equal(scene.canRedoScene, false);
-      assert.equal(scene.hasUnsavedEdits, false);
       const loaded = await PropertyScene.fromDescriptor(world);
       const current = inherited ? loaded.root.children.find(n => n.actualNodeId === node.actualNodeId) : loaded.root;
       assert.equal(current.particleRuntime.emissionRate, 12);
@@ -1940,7 +1960,7 @@ for (const inherited of [false, true]) {
       const { emissions } = node.sceneObject.components.ParticleSystem;
       const target = { componentType: 'ParticleSystem', path: ['emissions', 'rate'], field: emissions.rate, defaultValue: 2 };
       const setRate = value => scene.setComponentProperty(node, { ...target, grouping: 'typing' }, value);
-      const whole = t.mock.method(scene, 'queueDescriptor');
+      const writes = t.mock.method(Http.default, inherited ? 'put' : 'patch');
       const burstField = {
         get: () => emissions.bursts.toDescriptor(false),
         get override() { return emissions.bursts.override; },
@@ -1969,6 +1989,13 @@ for (const inherited of [false, true]) {
       await scene.pendingSaves;
       assert.equal(node.particleRuntime.emissionRate, 12);
       assert.deepEqual(await saved(), [12, false, 1], 'a burst save must not resurrect a rejected rate');
+      assert.equal(writes.mock.callCount(), 1);
+      const [url, body] = writes.mock.calls[0].arguments;
+      if (inherited) assert.deepEqual(Object.keys(body.change.value.emissions), ['bursts']);
+      else {
+        assert.match(url, /\/components\/ParticleSystem\/property$/);
+        assert.deepEqual([...body.path], ['emissions', 'bursts']);
+      }
 
       setRate(0);
       bursts(2);
@@ -1990,7 +2017,6 @@ for (const inherited of [false, true]) {
       setRate(7);
       failBursts.reject();
       await scene.pendingSaves;
-      assert.equal(scene.hasUnsavedEdits, false);
       assert.equal(emissions.bursts.get().length, 3);
       assert.equal(node.particleRuntime.emissionRate, 7);
       assert.deepEqual(await saved(), [7, inherited, 3]);
@@ -2031,7 +2057,7 @@ for (const inherited of [false, true]) {
       assert.equal(emissions.enabled.get(), false);
       assert.equal(emissions.bursts.get().length, 3);
       assert.deepEqual(await saved(), [11, inherited, 3]);
-      assert.equal(whole.mock.callCount(), 0, 'Unexpected component descriptor write path');
+
       const reloaded = await PropertyScene.fromDescriptor(world);
       const local = inherited ? reloaded.root.children.find(n => n.actualNodeId === node.actualNodeId) : reloaded.root;
       assert.equal(local.particleRuntime.emissionsEnabled, false);
@@ -2317,10 +2343,15 @@ test('spot light prefab overrides merge and replay without changing the source l
     const instance = scene.root.children.find((node) => node.sceneId === prefab.id);
     assert.ok(instance);
     const edits = [{ lightType: 'spot' }, { spotRange: 17 }, { spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true }];
-    await Promise.all(edits.map((patch) => {
-      instance.sceneObject.updateComponent('Light', patch, true);
-      return scene.saveOverride(instance, 'Light', patch, true);
-    }));
+    const light = instance.sceneObject.components.Light;
+    const history = scene.sceneUndo.length;
+    for (const patch of edits) {
+      scene.setComponentProperties(instance, 'Light', Object.entries(patch).map(([key, value]) => ({
+        ...editing.lightTarget(light, key), value,
+      })));
+    }
+    await scene.pendingSaves;
+    assert.equal(scene.sceneUndo.length, history + edits.length);
     const readOverride = async () => (await db.query(
       'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
       [main.id, instance.actualNodeId],
@@ -2337,8 +2368,8 @@ test('spot light prefab overrides merge and replay without changing the source l
     await scene.stepSceneHistory('redo');
     assert.deepEqual(await readOverride(), merged);
     const reopened = await Scene.fromDescriptor(main);
-    const light = reopened.root.children.find((node) => node.sceneId === prefab.id).sceneObject.components.Light;
-    for (const [key, value] of Object.entries(merged)) assert.equal(light[key], value);
+    const saved = reopened.root.children.find((node) => node.sceneId === prefab.id).sceneObject.components.Light;
+    for (const [key, value] of Object.entries(merged)) assert.equal(saved[key], value);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();
@@ -2419,6 +2450,15 @@ test('particle renderer mode, mesh, and alignment replay independently of materi
   }
 });
 
+// Legacy payloads deliberately bypass the current editor codecs.
+async function seedParticleOverride(db, node, particles, name) {
+  const modifier = node.getTopLevelModifierNode().modifierNode;
+  await db.query(
+    'insert into node_modifications(scene_id,node_id,path_id,scene_object) values ($1,$2,$3,$4)',
+    [modifier.sceneId, modifier.id, node.getPathId(modifier), JSON.stringify({ name, ParticleSystem: particles })],
+  );
+}
+
 // Replay the actual SQL over legacy fixtures in the migrated temporary cluster
 // without changing Lucid's schema history. A second pass must write no rows.
 async function replayMigration(db, name) {
@@ -2453,11 +2493,10 @@ test('particle descriptor migration preserves speed distributions and sparse ren
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const [first, second] = scene.root.children;
-    await scene.renameNode(first, 'Custom');
-    await scene.saveOverride(first, 'ParticleSystem', {
+    await seedParticleOverride(db, first, {
       startVelocity: customSpeed, renderer: { mode: 'FlatBillboard', renderAlignment: 'World,' },
-    });
-    await scene.saveOverride(second, 'ParticleSystem', { renderer: { mode: 'Streteched Billboard' } });
+    }, 'Custom');
+    await seedParticleOverride(db, second, { renderer: { mode: 'Streteched Billboard' } });
     const read = async node => (await db.query(
       'select scene_object from node_modifications where scene_id=$1 and node_id=$2',
       [main.id, node.actualNodeId],
@@ -2509,8 +2548,7 @@ test('particle value migration preserves curves, existing axes and sparse inheri
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const [first, second] = scene.root.children;
-    await scene.renameNode(first, 'Custom');
-    await scene.saveOverride(second, 'ParticleSystem', { lifetimeSize: { enabled: false } });
+    await seedParticleOverride(db, second, { lifetimeSize: { enabled: false } });
     const axis = { value: [2, 7], curve: [particleCurve(0, 1), particleCurve(1, 0)], curveRange: [2, 10] };
     const scalar = { type: 'RandomCurve', ...axis };
     const expanded = { separateAxes: false, type: 'RandomCurve', values: [axis, axis, axis] };
@@ -2533,8 +2571,7 @@ test('particle value migration preserves curves, existing axes and sparse inheri
     const negative = { emissions: { enabled: false, rate: -0.1, bursts }, startSize: rotation };
     await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2),($1,'Light',$2)",
       [main.objectId, JSON.stringify(negative)]);
-    await db.query('update node_modifications set scene_object=$3 where scene_id=$1 and node_id=$2',
-      [main.id, first.actualNodeId, JSON.stringify({ name: 'Custom', ParticleSystem: local })]);
+    await seedParticleOverride(db, first, local, 'Custom');
     const component = async (id, type = 'ParticleSystem') => (await db.query(
       'select props from components where scene_object_id=$1 and type=$2', [id, type],
     )).rows[0].props;
@@ -2601,9 +2638,8 @@ test('particle rate migration preserves settings, prefab inheritance and history
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const [first, second] = scene.root.children;
-    await scene.renameNode(first, 'Custom');
-    await scene.saveOverride(first, 'ParticleSystem', { rate: 0, emissions: { enabled: true } });
-    await scene.saveOverride(second, 'ParticleSystem', { rate: 1, emissions: { rate: 35 } });
+    await seedParticleOverride(db, first, { rate: 0, emissions: { enabled: true } }, 'Custom');
+    await seedParticleOverride(db, second, { rate: 1, emissions: { rate: 35 } });
     const read = async node => (await db.query(
       'select scene_object from node_modifications where scene_id=$1 and node_id=$2',
       [main.id, node.actualNodeId],
@@ -4004,8 +4040,8 @@ test('node activation is inherited, persisted and replayable, including prefab o
     await db.query("insert into components (scene_object_id, type, props) values ($1, 'Transform', '{}')", [prefab.objectId]);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const instance = scene.root.children.find((node) => node.sceneId === prefab.id);
-    instance.sceneObject.updateComponent('Transform', { enabled: false }, true);
-    await scene.saveOverride(instance, 'Transform', { enabled: false });
+    setEnabled(instance, false);
+    await scene.pendingSaves;
     assert.equal(instance.active, false);
     await scene.stepSceneHistory('undo');
     assert.equal(instance.active, true);
@@ -4013,16 +4049,15 @@ test('node activation is inherited, persisted and replayable, including prefab o
     assert.equal(instance.active, false);
     assert.equal(scene.saveErrors.size, 0);
 
-    // A legacy full descriptor can still arrive while an axis is saving.
-    const persist = scene.persistOverrideEdit;
-    scene.persistOverrideEdit = async () => {
-      scene.persistOverrideEdit = persist;
-      throw new Error('Rejected translation');
-    };
+    // A newer Enabled edit must survive rollback of the rejected axis.
+    const failure = delayFailure(scene, 'persistOverrideEdit');
     scene.setTransformAxis(instance, 'translate', 0, 9);
-    instance.sceneObject.updateComponent('Transform', { enabled: true }, true);
-    await scene.saveOverride(instance, 'Transform', { enabled: true, translate: [9, 0, 0] });
-    assert.match(scene.saveErrors.get('transform-edit'), /Rejected translation/);
+    scene.finishTransformAxis(instance, 'translate', 0);
+    await failure.ready;
+    setEnabled(instance, true);
+    failure.reject();
+    await scene.pendingSaves;
+    assert.match(scene.saveErrors.get('transform-edit'), /Rejected mixed write/);
     assert.equal(instance.active, true);
     assert.equal(instance.sceneObject.components.Transform.translate.get()[0], 0);
     const loaded = await Scene.fromDescriptor(main);
@@ -4164,7 +4199,6 @@ test('animation player presence persists but preview transforms stay on a single
     assert.deepEqual([...first.renderNode.translate], original);
     await scene.pendingSaves;
     assert.equal(scene.undoSceneLabel, label);
-    assert.equal(scene.hasUnsavedEdits, false);
     assert.deepEqual(await saved(), before);
     assert.equal((await db.query('select * from node_modifications where scene_id = $1', [main.id])).rowCount, 0);
     await definition.setComponentPresence(cube, 'AnimationPlayer', null);
@@ -6777,7 +6811,7 @@ test('clip assignments preserve valid and muted autoplay and remove invalid alia
   const player = node => node.sceneObject.components.AnimationPlayer;
   const current = player(local);
   const [walk, run] = structuredClone(current.toDescriptor(false).clips);
-  const descriptor = t.mock.method(scene, 'queueDescriptor');
+  const writes = t.mock.method(Http.default, 'put');
   const assign = clips => assignClips(local, clips);
   const verify = async (overrides, effective) => {
     const [saved, other] = await reopened();
@@ -6793,6 +6827,7 @@ test('clip assignments preserve valid and muted autoplay and remove invalid alia
   };
   current.previewClipId = run.clipId;
   await assign([walk, run]);
+  assert.equal(writes.mock.callCount(), 0);
   assert.equal(current.previewClipId, run.clipId);
   await assign([run]);
   await verify({ clips: [run] }, null);
@@ -6805,7 +6840,9 @@ test('clip assignments preserve valid and muted autoplay and remove invalid alia
   await verify({ speed: 2, autoplay: 'Run', clips: [run, walk] }, 'Run');
   current.previewClipId = run.clipId;
   const before = scene.sceneUndo.length;
+  const requests = writes.mock.callCount();
   await assign([walk]);
+  assert.equal(writes.mock.callCount(), requests + 1);
   assert.equal(current.previewClipId, undefined);
   assert.equal(scene.sceneUndo.length, before + 1);
   await verify({ speed: 2, clips: [walk] }, 'Walk');
@@ -6818,7 +6855,6 @@ test('clip assignments preserve valid and muted autoplay and remove invalid alia
   await verify({ speed: 2, autoplay: null, clips: [run] }, null);
   await assign([walk]);
   await verify({ speed: 2, autoplay: null, clips: [walk] }, null);
-  assert.equal(descriptor.mock.callCount(), 0);
   assert.equal(scene.saveErrors.size, 0);
 });
 
@@ -6837,7 +6873,6 @@ test('rejected clip assignments restore the local alias and preserve a queued sp
   await Promise.all([assignment, newer]);
   await scene.pendingSaves;
   assert.equal(scene.sceneUndo.length, before + 1);
-  assert.equal(scene.hasUnsavedEdits, false);
   const verify = async speed => {
     const [saved, other] = await reopened();
     for (const node of [local, saved]) {
@@ -6867,7 +6902,6 @@ test('a queued clip assignment excludes a rejected speed change', { timeout: 150
   failure.reject();
   await Promise.all([speed, assignment]);
   await scene.pendingSaves;
-  assert.equal(scene.hasUnsavedEdits, false);
   const [saved] = await reopened();
   for (const node of [local, saved]) {
     const player = node.sceneObject.components.AnimationPlayer;
@@ -6964,7 +6998,6 @@ for (const placement of [false, true]) {
     assert.equal(scene.sceneUndo.length, 3);
     assert.equal(label.get(), 'Third');
     assert.equal(label.override, placement);
-    assert.equal(scene.hasUnsavedEdits, false);
     const saved = placement ? (await reopened())[0] : (await load()).root;
     assert.equal(saved.sceneObject.name.get(), 'Third');
     await scene.stepSceneHistory('undo');
@@ -6989,8 +7022,7 @@ for (const placement of [false, true]) {
       return saved.sceneObject.name.get();
     }
     const failure = delayFailure(scene, placement ? 'persistOverrideEdit' : 'persistRename');
-    const legacy = t.mock.method(scene, 'saveOverride');
-    const descriptors = t.mock.method(scene, 'updateObjectComponent');
+    const writes = t.mock.method(Http.default, placement ? 'put' : 'patch');
     node.changeName('   ');
     assert.equal(node.sceneObject.name.get(), original);
     node.changeName('  Rejected  ');
@@ -7004,13 +7036,11 @@ for (const placement of [false, true]) {
     assert.equal(scene.sceneUndo.length, 0);
     assert.equal(scene.saveErrors.size, 1);
     assert.equal(await savedName(), original);
-    assert.equal(scene.hasUnsavedEdits, false);
     assert.equal(node.sceneObject.name.get(), original);
     assert.equal(node.sceneObject.name.override, false);
     node.changeName('  Lead  ');
     assert.equal(node.sceneObject.name.get(), next);
     await scene.pendingSaves;
-    assert.equal(scene.hasUnsavedEdits, false);
     assert.equal(scene.saveErrors.size, 0);
     assert.equal(scene.sceneUndo.length, 1);
     assert.equal(scene.undoSceneLabel, 'Undo Rename ' + original);
@@ -7021,10 +7051,9 @@ for (const placement of [false, true]) {
       assert.equal(await savedName(), expected);
     }
     await verify(next);
-    assert.equal(legacy.mock.callCount(), 0);
-    assert.equal(descriptors.mock.callCount(), 0);
     node.changeName('  Lead ');
     await scene.pendingSaves;
+    assert.equal(writes.mock.callCount(), 1, 'Only the successful rename should reach storage');
     assert.equal(scene.sceneUndo.length, 1);
     await scene.stepSceneHistory('undo');
     await verify(original);
