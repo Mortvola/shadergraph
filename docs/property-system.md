@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 and 7.0–7.4 complete. Milestone 7.5 (particle presentation) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–6 and 7.0–7.5 complete. Milestone 7.6 (particle integration) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -330,7 +330,19 @@ The cone samples a ring using one azimuth draw and a prepared angle. Its directi
 - Color and size use the current particle age on each presentation. Disabling either restores its birth value even when playback is paused.
 - Collision changes affect the next simulation step. Each particle caches half the largest absolute starting diameter at birth, even if collisions are disabled then. Later size animation leaves that radius unchanged. Damping retains a fraction of velocity equal to `1 - dampen`.
 
-Tests block editor property access during simulation and allow only renderer access during presentation. They cover live toggles on existing particles, animated gravity precedence, impact response, playback reset and placement isolation. Renderer settings and resource loading remain for 7.5.
+Tests block editor property access during simulation and presentation. They cover live toggles on existing particles, animated gravity precedence, impact response, playback reset and placement isolation.
+
+## Milestone 7.5 — Particle presentation
+
+[ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) advances simulation synchronously and presents the surviving particles together. Fixed-step playback presents the final pose separately, including when paused. The pass reads live renderer settings from the placement. [ParticleOrientation](../src/Renderer/ParticleSystem/ParticleOrientation.ts) prepares camera or local axes once per pass and reuses its vectors and matrix for each particle.
+
+- Disabling the renderer hides its render root. Particles keep aging and existing nodes retain their drawable attachments. Re-enabling shows all surviving particles. Mesh mode with no selected model also hides the root.
+- Billboard modes share geometry. Alignment and billboard orientation changes take effect on the next presentation without reloading assets. A model supplies its first usable drawable. Mesh geometry uses a separate instance batch per emitter.
+- [ParticleResources](../src/Renderer/ParticleSystem/ParticleResources.ts) resolves geometry and material together. The first presentation awaits initial setup. Subsequent replacements keep the previous batch visible while loading. A successful replacement reaches existing and new particles together on the next pass. Each particle has its own drawable component and color.
+- A stale request cannot replace a newer selection. Completion only publishes resources. The presentation pass attaches components to surviving particles. Removing or restarting an emitter invalidates pending work. Failed loads report an Inspector error and wait for a new selection or explicit retry. Drop the selected asset again or repeat the live `setMesh` or `setMaterial` assignment to retry.
+- Animation binding discovery follows the live material ID. Changing material refreshes the available tracks and their unkeyed channels. Each emitter owns its animated material instance. Runtime assignments leave authored settings, persistence and history alone.
+
+The [WebGPU checks](property-benchmarks.md#rendering-regression-suite) verify instanced billboard and mesh draws across visibility and assignment changes. Scene-history tests also exercise loading races, retry, all billboard modes, paused alignment, material animation and playback reset.
 
 ## Runtime access and invalidation
 
@@ -405,7 +417,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
 | [x] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
 | [x] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
-| [ ] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
+| [x] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
 | [ ] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |

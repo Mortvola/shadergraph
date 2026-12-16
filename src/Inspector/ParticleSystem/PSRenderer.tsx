@@ -42,7 +42,10 @@ const PSRenderer: React.FC<PropsType> = observer(({
     }
   };
 
-  const setMaterial = (id: number) => setRendererField('materialId', value.materialId, undefined, id);
+  const setMaterial = (id: number) => {
+    if (value.materialId.get() === id && value.materialLoadError) return value.retryAssets();
+    setRendererField('materialId', value.materialId, undefined, id);
+  };
 
   const setMesh = (id: number) => {
     if (value.meshId.get() === id) {
@@ -116,7 +119,7 @@ const PSRenderer: React.FC<PropsType> = observer(({
   }
 
   const materialId = value.materialId.get();
-  const materialError = materialManager.getRenderError(materialId);
+  const materialError = value.materialLoadError ?? materialManager.getRenderError(materialId);
   const materials = new Map<number, string>();
   for (const item of store.project.getAllItemsOfType(ProjectItemType.Material)) {
     if (item.itemId !== null && !materials.has(item.itemId)) {
@@ -172,7 +175,8 @@ const PSRenderer: React.FC<PropsType> = observer(({
         propertyPath="renderer.materialId"
       >
         <div {...materialDrop} style={{ justifySelf: 'stretch' }}>
-          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange} disabled={rendererLocked}>
+          <select aria-label="Material" value={materialId ?? ''} onChange={handleMaterialChange}
+            disabled={rendererLocked}>
             <option value="" disabled>not assigned</option>
             {materialId !== undefined && !materials.has(materialId) && (
               <option value={materialId}>{`Material #${materialId}`}</option>
@@ -191,7 +195,9 @@ const PSRenderer: React.FC<PropsType> = observer(({
       >
         <PSRenderAlignmentSelector
           value={value.renderAlignment.get()}
-          onChange={(alignment) => setRendererField('renderAlignment', value.renderAlignment, RenderAlignment.View, alignment)}
+          onChange={alignment => setRendererField(
+            'renderAlignment', value.renderAlignment, RenderAlignment.View, alignment,
+          )}
           disabled={rendererLocked}
         />
       </Property>

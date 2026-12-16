@@ -1,18 +1,16 @@
 import type { EmitterSettings } from './Emitter';
 import type ParticleRuntime from './ParticleRuntime';
 import type { Authored } from '../../Animation/Bindings';
-import { mat4, vec3, vec4 } from 'wgpu-matrix'
-import type {
-  ParticleSystemInterface} from '../Types';
-import {
-  ComponentType,
-} from '../Types';
+import { mat4, vec4 } from 'wgpu-matrix'
+import { ComponentType, type ParticleSystemInterface } from '../Types';
 import { degToRad, gravity } from '../Math';
 import Particle from './Particle';
+import ParticleResources, { type ParticleBatch } from './ParticleResources';
+import ParticleOrientation from './ParticleOrientation';
 import RenderNode from '../Drawables/SceneNodes/RenderNode';
 import Component from '../Drawables/Component';
 import type { ParticleSystemPropsInterface } from './ParticleSystemPropsInterface';
-import { burstValidators, RenderAlignment, RenderMode, SpaceType } from './Types';
+import { burstValidators, RenderMode, SpaceType } from './Types';
 import type Camera from '../Camera';
 
 // Bound catch-up work for very dense schedules after a long frame.
@@ -24,6 +22,11 @@ const lane = { gravity: 0, speed: 1, rotation: 2, color: 5, size: 6 };
 class ParticleSystem extends Component implements ParticleSystemInterface {
   readonly runtime: ParticleRuntime;
   private overlay?: Authored;
+  private resources?: ParticleResources;
+  private orientation?: ParticleOrientation;
+  private presented?: ParticleBatch;
+  private lastMode = RenderMode.Billboard;
+  private presentationId = 0;
   // Synchronous sampling only. Particle-owned birth values never alias these buffers.
   private readonly vector: [number, number, number] = [0, 0, 0];
   private readonly tint = [1, 1, 1, 1];
@@ -175,7 +178,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       // Update existing particles
       for (const [, particle] of this.particles) {
-        await this.updateParticle(particle, time, camera);
+        this.updateParticle(particle, time);
       }
 
       // Keep advancing lastTime while disabled so missed bursts and births aren't replayed.
@@ -188,27 +191,21 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
           || this.lastTime < this.startTime + emitterDuration
         )
       ) {
-        await this.emit(time, emitter, camera)
-        try {
-          await this.burst(time, emitter, camera);
-        } finally {
-          // Burst particles have already been spawned, even if drawable setup failed.
-          this.lastTime = time;
-        }
+        this.emit(time, emitter);
+        this.burst(time, emitter);
       }
-
       this.lastTime = time;
+      if (!this.fixed) await this.present(camera);
     }
   }
 
-  private async burst(time: number, emitter: EmitterSettings, camera: Camera) {
+  private burst(time: number, emitter: EmitterSettings) {
     const emitterDuration = emitter.durationMs;
     const bursts = this.runtime.samplers.bursts;
     if (!bursts.length || time <= this.lastTime) return;
 
     const maxParticles = emitter.maxPoints;
     if (this.particles.size >= maxParticles) return;
-    const emissions: Promise<void>[] = [];
     const loop = emitter.loop;
     const firstPeriod = Math.max(0, Math.floor((this.lastTime - this.startTime) / emitterDuration));
     rows: for (const burst of bursts) {
@@ -244,26 +241,17 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
           const sample = burst.count((birth - start) / emitterDuration, this.random);
           const count = Math.min(Math.max(0, Math.round(sample)), maxParticles - this.particles.size, birthsLeft);
           for (let i = 0; i < count; i++) {
-            emissions.push(this.emitOne(birth, time, emitter, camera));
+            this.emitOne(birth, time, emitter);
           }
-          // emitOne inserts live particles before awaiting drawable setup.
           if (this.particles.size >= maxParticles) break rows;
           birthsLeft -= count;
           if (!birthsLeft) continue rows;
         }
       }
     }
-
-    if (emissions.length > 0) {
-      const results = await Promise.allSettled(emissions);
-      const failure = results.find((result) => result.status === 'rejected');
-      if (failure) {
-        throw failure.reason;
-      }
-    }
   }
 
-  private async emit(time: number, emitter: EmitterSettings, camera: Camera) {
+  private emit(time: number, emitter: EmitterSettings) {
     const emitterDuration = emitter.durationMs;
     const sampled = this.overlay?.emissionRate?.[0];
     const rate = sampled ?? this.runtime.emissionRate;
@@ -282,7 +270,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         const birth = i < initial ? start : end - (count - i - 1 + this.emissionFraction) * 1000 / rate;
         if (birth <= previous) break;
         previous = birth;
-        await this.emitOne(birth, time, emitter, camera);
+        this.emitOne(birth, time, emitter);
       }
       return;
     }
@@ -303,11 +291,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       const birth = index === 0 ? this.startTime : this.startTime + index * spacing;
       if (birth <= previous || birth > time || birth >= end) break;
       previous = birth;
-      if (birth > this.lastTime) await this.emitOne(birth, time, emitter, camera);
+      if (birth > this.lastTime) this.emitOne(birth, time, emitter);
     }
   }
 
-  private async emitOne(particleStartTime: number, time: number, emitter: EmitterSettings, camera: Camera) {
+  private emitOne(particleStartTime: number, time: number, emitter: EmitterSettings) {
     const emitterDuration = emitter.durationMs;
     const elapsedSinceParticleStart = particleStartTime - this.startTime;
 
@@ -357,12 +345,11 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       this.particles.set(particle.id, particle)
 
-      // await this.renderParticle(particle, 0, camera);
-      await this.updateParticle(particle, time, camera)
+      this.updateParticle(particle, time);
     }
   }
 
-  private async updateParticle(particle: Particle, time: number, camera: Camera) {
+  private updateParticle(particle: Particle, time: number) {
     const lifetimeT = (time - particle.startTime) / (particle.lifetime * 1000);
 
     if (lifetimeT > 1.0 || lifetimeT < 0.0) {
@@ -416,7 +403,6 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       // Transform position back into local space.
       vec4.transformMat4(particle.position, this.rootNode.inverseTransform, particle.position)
 
-      if (!this.fixed) await this.renderParticle(particle, lifetimeT, camera);
 
       particle.lastUpdateTime = time;
     }
@@ -425,34 +411,47 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   // Rebuild billboard matrices after the final scene pose, including paused
   // camera movement. Rendering must never consume simulation randomness.
   async present(camera: Camera) {
-    for (const particle of this.particles.values()) {
-      const age = (particle.lastUpdateTime - particle.startTime) / (particle.lifetime * 1000);
-      await this.renderParticle(particle, age, camera);
+    const pass = ++this.presentationId;
+    if (!this.renderNode || !this.particles.size) return;
+    const assets = this.runtime.assets;
+    if (!this.runtime.renderer.enabled || assets.geometry === undefined) {
+      this.resources?.cancel();
+      // Scene traversal skips the whole branch. Keep nodes and components paired.
+      this.rootNode.enabled = false;
+      return;
     }
-  }
 
-  private async renderParticle(particle: Particle, lifetimeT: number, camera: Camera) {
-    if (this.props.renderer.enabled.get() && this.renderNode) {
-      if (particle.renderNode === null) {
-        particle.renderNode = new RenderNode(true);
+    const resources = this.resources ??= new ParticleResources(this.runtime);
+    const pending = resources.prepare();
+    if (pending) await pending;
+    const batch = resources.active;
+    const renderer = this.runtime.renderer;
+    if (!batch || pass !== this.presentationId || !this.renderNode || !renderer.enabled
+      || assets !== this.runtime.assets) return;
+
+    const orientation = this.orientation ??= new ParticleOrientation();
+    // Keep the previous geometry's orientation while its replacement loads.
+    this.rootNode.enabled = true;
+    if (batch.assets.geometry === assets.geometry) this.lastMode = renderer.mode;
+    orientation.prepare(this.lastMode, renderer.renderAlignment, this.renderNode.transform, camera);
+    const replace = this.presented !== batch;
+    const modules = this.runtime.modules;
+    const samples = this.runtime.samplers;
+    const parent = this.rootNode.transform;
+    for (const particle of this.particles.values()) {
+      const lifetimeT = (particle.lastUpdateTime - particle.startTime) / (particle.lifetime * 1000);
+      const node = particle.renderNode ??= new RenderNode(true);
+      if (replace || !particle.drawable) {
+        if (particle.drawable) node.removeComponent(particle.drawable);
+        particle.drawable = batch.create();
+        particle.drawable.emitter = this;
+        node.addComponent(particle.drawable);
       }
-
-      if (particle.drawable === null) {
-        const drawable = await this.props.renderer.createDrawableComponent();
-        if (!drawable || !particle.renderNode || !this.renderNode) {
-          return;
-        }
-        particle.drawable = drawable;
-        particle.renderNode.addComponent(particle.drawable);
-      }
-
-      particle.drawable.emitter = this;
       particle.drawable.materialPose = this.preview;
 
-      const modules = this.runtime.modules;
       const lifetimeColor = this.tint;
       if (modules.colorEnabled) {
-        this.runtime.samplers.color(lifetimeT, this.factors(particle, lane.color), lifetimeColor);
+        samples.color(lifetimeT, this.factors(particle, lane.color), lifetimeColor);
       } else {
         lifetimeColor.fill(1);
       }
@@ -462,135 +461,30 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       particle.drawable.color[2] = lifetimeColor[2] * particle.startColor[2];
       particle.drawable.color[3] = lifetimeColor[3] * particle.startColor[3];
 
-      // If the particle's render node does not yet have a parent (its not attached to the scene graph)
-      // then add it ot the particle system's root node and update the node's transforms.
-      if (particle.renderNode.parentNode === null) {
-        this.rootNode?.addNode(particle.renderNode);
-      }
-      particle.renderNode.beginBillboard(this.rootNode.transform, particle.position);
-
-      const cameraPosition = vec4.create(
-        camera.viewTransform[3 * 4 + 0],
-        camera.viewTransform[3 * 4 + 1],
-        camera.viewTransform[3 * 4 + 2],
-        camera.viewTransform[3 * 4 + 3],
-      )
-
-      // Transform the position into world space to allow for gravity effect
-      // and collision detection.
-      //const position = vec4.transformMat4(particle.position, this.rootNode.transform)
-      const position = vec4.create(
-        particle.renderNode.transform[3 * 4 + 0],
-        particle.renderNode.transform[3 * 4 + 1],
-        particle.renderNode.transform[3 * 4 + 2],
-        particle.renderNode.transform[3 * 4 + 3],
-      )
-
-      const transform = mat4.identity()
-
-      if (this.props.renderer.renderAlignment.get() === RenderAlignment.View) {
-        let lookAt = vec3.normalize(vec4.subtract(cameraPosition, position))
-
-        switch (this.props.renderer.mode.get()) {
-          case RenderMode.Billboard: {
-            let up = vec3.create(0, 1, 0);
-            let right = vec3.create(1, 0, 0)
-
-            right = vec3.normalize(vec3.cross(up, lookAt));
-            up = vec3.normalize(vec3.cross(lookAt, right));
-
-            mat4.setAxis(transform, right, 0, transform)
-            mat4.setAxis(transform, up, 1, transform)
-            mat4.setAxis(transform, lookAt, 2, transform)
-
-            break;
-          }
-
-          case RenderMode.StretchedBillboard: {
-            const up = vec3.normalize(particle.velocity)
-            const right = vec3.normalize(vec3.cross(up, lookAt));
-            lookAt = vec3.normalize(vec3.cross(right, up));
-
-            mat4.setAxis(transform, right, 0, transform)
-            mat4.setAxis(transform, up, 1, transform)
-            mat4.setAxis(transform, lookAt, 2, transform)
-
-            mat4.scale(transform, vec3.create(1, vec3.length(particle.velocity), 1), transform)
-
-            break;
-          }
-
-          case RenderMode.HorizontalBillboard: {
-            const zAxis = vec3.create(0, 1, 0)
-
-            const xAxis = vec3.normalize(vec3.cross(zAxis, lookAt));
-            const yAxis = vec3.normalize(vec3.cross(xAxis, zAxis));
-
-            mat4.setAxis(transform, xAxis, 0, transform)
-            mat4.setAxis(transform, yAxis, 1, transform)
-            mat4.setAxis(transform, zAxis, 2, transform)
-
-            break;
-          }
-
-          case RenderMode.VerticalBillboard: {
-            const yAxis = vec3.create(0, 1, 0);
-
-            const xAxis = vec3.normalize(vec3.cross(yAxis, lookAt));
-            const zAxis = vec3.normalize(vec3.cross(xAxis, yAxis));
-
-            mat4.setAxis(transform, xAxis, 0, transform)
-            mat4.setAxis(transform, yAxis, 1, transform)
-            mat4.setAxis(transform, zAxis, 2, transform)
-
-            break;
-          }
-        }
-      }
-      else if (this.props.renderer.renderAlignment.get() === RenderAlignment.Local) {
-        const right = vec3.create(1, 0, 0)
-        const up = vec3.create(0, 1, 0);
-        const lookAt = vec3.create(0, 1, 0);
-
-        mat4.getAxis(this.renderNode.transform, 0, right)
-        mat4.getAxis(this.renderNode.transform, 1, up)
-        mat4.getAxis(this.renderNode.transform, 2, lookAt)
-
-        vec3.normalize(right, right)
-        vec3.normalize(up, up)
-        vec3.normalize(lookAt, lookAt)
-
-        mat4.setAxis(transform, right, 0, transform)
-        mat4.setAxis(transform, up, 1, transform)
-        mat4.setAxis(transform, lookAt, 2, transform)
-      }
-
-      mat4.multiply(particle.renderNode.transform, transform, particle.renderNode.transform);
-
-      // Rotate using starting and lifeimte rotation.
+      if (!node.parentNode) this.rootNode.addNode(node);
+      node.beginBillboard(parent, particle.position);
+      const world = node.transform;
+      orientation.apply(world, particle.velocity);
       const rotate = particle.rotation;
 
-      mat4.rotateX(particle.renderNode.transform, degToRad(rotate[0]), particle.renderNode.transform)
-      mat4.rotateY(particle.renderNode.transform, degToRad(rotate[1]), particle.renderNode.transform)
-      mat4.rotateZ(particle.renderNode.transform, degToRad(rotate[2]), particle.renderNode.transform)
+      mat4.rotateX(world, degToRad(rotate[0]), world);
+      mat4.rotateY(world, degToRad(rotate[1]), world);
+      mat4.rotateZ(world, degToRad(rotate[2]), world);
 
       // Scale using starting and lifetime size.
       let scale = particle.startSize;
       if (modules.sizeEnabled) {
         scale = this.vector;
-        this.runtime.samplers.size(lifetimeT, this.factors(particle, lane.size), scale);
+        samples.size(lifetimeT, this.factors(particle, lane.size), scale);
         scale[0] *= particle.startSize[0];
         scale[1] *= particle.startSize[1];
         scale[2] *= particle.startSize[2];
       }
 
-      mat4.scale(particle.renderNode.transform, scale, particle.renderNode.transform);
-      particle.renderNode.finishTransform();
+      mat4.scale(world, scale, world);
+      node.finishTransform();
     }
-    else if (particle.renderNode !== null) {
-      particle.renderNode.detachSelf();
-      particle.renderNode = null;
-    }
+    this.presented = batch;
   }
 
   public detachEmitter(): void {
@@ -600,6 +494,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   public removeParticles(): void {
+    this.presentationId++;
+    this.resources?.cancel();
     for (const [id, particle] of this.particles) {
       if (particle.renderNode) {
         particle.renderNode.detachSelf()

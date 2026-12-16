@@ -72,6 +72,24 @@ const emitterModule = load('src/Renderer/ParticleSystem/Emitter.ts', {
   './Types': particleTypes, 'wgpu-matrix': matrix, '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
 });
 const samplers = load('src/Renderer/ParticleSystem/Samplers.ts', { './Types': particleTypes });
+const particleBatches = {
+  async prepareBatch(drawable, materialId) {
+    return () => ({ drawable, materialId, color: [] });
+  },
+};
+const particleModels = { async getModel() {} };
+class ParticleMesh {
+  constructor(id) { this.id = id; }
+  separateBatch() { return new ParticleMesh(this.id); }
+}
+const particleResources = load('src/Renderer/ParticleSystem/ParticleResources.ts', {
+  '../Drawables/Billboard': { default: class Billboard {} },
+  '../Drawables/DrawableComponent': { default: particleBatches },
+  '../Drawables/Mesh': { default: ParticleMesh },
+  '../Drawables/SceneNodes/RenderNode': renderNodes,
+  '../Drawables/SceneNodes/utils': load('src/Renderer/Drawables/SceneNodes/utils.ts'),
+  '../Models/ModelManager': { modelManager: particleModels },
+});
 const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
   'wgpu-matrix': matrix,
   '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
@@ -80,6 +98,10 @@ const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts
   '../Types': rendererTypes,
   './Types': particleTypes,
   './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
+  './ParticleResources': particleResources,
+  './ParticleOrientation': load('src/Renderer/ParticleSystem/ParticleOrientation.ts', {
+    'wgpu-matrix': matrix, './Types': particleTypes,
+  }),
 });
 const ParticleSystem = particleSystemModule.default;
 const particleSchema = load('src/Properties/Particles.ts', {
@@ -90,6 +112,7 @@ const inheritance = load('src/Properties/Inheritance.ts', {
 });
 const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
 const cubeTint = 'material:Cube:4:color:legacy_tint';
+const particleTint = 'material:ParticleSystem:4:color:legacy_tint';
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Properties/Inheritance': inheritance,
   '../../Http/src': Http,
@@ -98,7 +121,8 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Drawables/Light': Light,
   '../../Renderer/Drawables/DrawableComponent': { default: cubeDrawables },
   '../../Renderer/Materials/MaterialManager': {
-    materialManager: { animatedValues: (slot, id) => slot === 'Cube' && id !== 3 ? { [cubeTint]: [id, 0, 0, 1] } : {} },
+    materialManager: { animatedValues: (slot, id) => id !== 3
+      ? { [slot === 'Cube' ? cubeTint : particleTint]: [id, 0, 0, 1] } : {} },
   },
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
@@ -162,7 +186,7 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
   './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts', {
-    '../../Properties/Particles': particleSchema, './Samplers': samplers, './Emitter': emitterModule,
+    '../../Properties/Particles': particleSchema, './Samplers': samplers, './Emitter': emitterModule, './Types': particleTypes,
   }),
   '../Properties/PSValue': psValue,
   '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
@@ -4316,7 +4340,10 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     assert.equal(a.emissionRate, 300);
     a.emissionRate = 500;
     a.update({ duration: 12, startSpeed: { value: [9, 9] }, lifetimeVelocity: { enabled: true } });
-    a.update({ collision: { enabled: true, bounce: 0.75, dampen: 0.25 } });
+    a.update({ collision: { enabled: true, bounce: 0.75, dampen: 0.25 },
+      renderer: { mode: 'Mesh', meshId: 55, materialId: 29 } });
+    assert.equal(b.settings.renderer.meshId, undefined);
+    assert.equal(b.settings.renderer.materialId, undefined);
     const modules = node => node.sceneObject.components.ParticleSystem.emissions.runtime.modules;
     assert.equal(modules(first).velocityEnabled, true);
     assert.equal(modules(second).collisionEnabled, false);
@@ -4332,11 +4359,15 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     assert.deepEqual([rate(first).get(), rate(second).get()], [300, 200]);
     assert.deepEqual([rate(first).override, rate(second).override], [true, false]);
     assert.equal(a.settings.duration, 12);
+    assert.equal(a.settings.renderer.meshId, 55);
+    assert.equal(a.settings.renderer.materialId, 29);
     assert.equal(modules(first).collisionEnabled, true);
     assert.equal(modules(first).velocityRetention, 0.75);
     assert.equal(a.settings.emissions.bursts[0].cycles, 0);
     playback.stop();
     assert.equal(a.settings.duration, 5);
+    assert.equal(a.settings.renderer.meshId, undefined);
+    assert.equal(a.settings.renderer.materialId, undefined);
     assert.equal(sampleSpeed(first), 1);
     assert.equal(modules(first).velocityEnabled, false);
     assert.equal(modules(first).collisionEnabled, false);
@@ -4451,18 +4482,18 @@ test('live emission writes and sampled tracks drive simulation without reading t
   const system = new ParticleSystem({ emissions });
   const runtime = system.runtime;
   const births = [];
-  system.emitOne = async time => births.push(time);
+  system.emitOne = time => births.push(time);
   emissions.rate.get = () => { throw new Error('Read authored rate during simulation'); };
-  await system.emit(500, system.runtime.emitter, {});
+  await system.emit(500, system.runtime.emitter);
   assert.deepEqual(births, [500]);
   system.lastTime = 500;
   runtime.emissionRate = 4;
-  await system.emit(750, system.runtime.emitter, {});
+  await system.emit(750, system.runtime.emitter);
   assert.deepEqual(births, [500, 750]);
   system.lastTime = 750;
   system.preview = { emissionRate: [8] };
   assert.equal(runtime.emissionRate, 4);
-  await system.emit(1000, system.runtime.emitter, {});
+  await system.emit(1000, system.runtime.emitter);
   assert.deepEqual(births, [500, 750, 875, 1000]);
   system.preview = undefined;
   assert.equal(runtime.emissionRate, 4);
@@ -4551,7 +4582,6 @@ test('simulation uses live sampler replacements without consulting editor distri
   });
   const { props, runtime } = emitter;
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(19));
-  props.renderer.createDrawableComponent = async () => ({ color: [] });
   const forbidden = () => { throw new Error('Read editor sampler'); };
   for (const field of [props.startSpeed, props.startSize, props.startRotation, props.lifetime,
     props.gravityModifier, props.lifetimeVelocity.speedModifier, props.lifetimeRotation.angularVelocity,
@@ -4580,6 +4610,224 @@ test('simulation uses live sampler replacements without consulting editor distri
   assert.equal(runtime.samplers.lifetime(0, forbidden), 8);
   emitter.resetRuntime();
   assert.equal(runtime.samplers.lifetime(0, forbidden), 30);
+});
+
+test('particle material animation follows live assignments, missing bindings and stop', async () => {
+  const object = sceneObjectModule.default.fromDescriptor({
+    id: 1, name: 'Tint', components: ['Transform', 'ParticleSystem', 'AnimationPlayer'],
+  }, new Map([
+    ['Transform', {}], ['ParticleSystem', { renderer: { materialId: 1 } }],
+    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Tint' }], autoplay: 'Tint' }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const target = { component: 'ParticleSystem', property: particleTint, nodeId: null, instancePath: [] };
+  const w = [{ time: 0, value: 0.5, interpolation: 'linear' }];
+  const clip = { duration: 2, tracks: [{ target, channels: { w } }] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  playback.seek(0);
+  const frame = () => playback.frame(1000, { updateTransforms() {}, particleSystems: new Set() }, async () => {});
+  assert.deepEqual([...node.positionPreview.components[particleTint]], [1, 0, 0, 0.5]);
+  node.particleRuntime.setMaterial(2);
+  await frame();
+  assert.deepEqual([...node.positionPreview.components[particleTint]], [2, 0, 0, 0.5]);
+  node.particleRuntime.setMaterial(3);
+  await frame();
+  assert.match(playback.warning, /missing/);
+  assert.equal(node.positionPreview, undefined);
+  node.particleRuntime.update({ renderer: { materialId: 2 } });
+  await frame();
+  assert.equal(playback.warning, '');
+  assert.equal(object.components.ParticleSystem.renderer.materialId.get(), 1);
+  playback.stop();
+  assert.equal(node.particleRuntime.settings.renderer.materialId, 1);
+});
+
+function presentationEmitter(renderer = {}) {
+  const fixture = burstEmitter([{ count: { value: [2, 2] } }], {
+    renderer: { enabled: true, ...renderer },
+    startRotation: { type: 'Constant', separateAxes: false, values: Array(3).fill({ value: [0, 0] }) },
+  });
+  fixture.emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(17));
+  const camera = { viewTransform: matrix.mat4.translation([5, 3, 10]) };
+  return { ...fixture, present: () => fixture.emitter.present(camera) };
+}
+
+test('paused particles share one batch, resume on enable and refresh live material and alignment', async t => {
+  const calls = t.mock.method(particleBatches, 'prepareBatch');
+  const { emitter, tick, present } = presentationEmitter();
+  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Read editor ' + String(key)); } });
+  await tick(0);
+  await present();
+  const [a, b] = emitter.particles.values();
+  const drawable = a.drawable;
+  const viewTransform = [...a.renderNode.transform];
+  assert.notEqual(a.drawable, b.drawable);
+  assert.equal(a.drawable.drawable, b.drawable.drawable);
+  const renderer = patch => emitter.runtime.update({ renderer: patch });
+  renderer({ enabled: false });
+  await present();
+  assert.equal(emitter.rootNode.active, false);
+  renderer({ enabled: true, renderAlignment: 'World' });
+  await present();
+  assert.equal(emitter.rootNode.active, true);
+  assert.equal(emitter.rootNode.nodes.length, 2);
+  assert.equal(a.renderNode.components.has(drawable), true);
+  assert.deepEqual([...a.renderNode.transform], [...matrix.mat4.identity()]);
+  renderer({ renderAlignment: 'Local' });
+  emitter.renderNode.transform = matrix.mat4.rotationX(0.4);
+  await present();
+  assert.ok(Math.abs(a.renderNode.transform[6] - Math.sin(0.4)) < 1e-6);
+  renderer({ renderAlignment: 'View', mode: 'Vertical Billboard' });
+  await present();
+  assert.notDeepEqual([...a.renderNode.transform], viewTransform);
+  assert.deepEqual([...a.renderNode.transform.slice(4, 7)], [0, 1, 0]);
+  renderer({ mode: 'Horizontal Billboard' });
+  await present();
+  assert.deepEqual([...a.renderNode.transform.slice(8, 11)], [0, 1, 0]);
+  a.velocity.set([0, 3, 0, 0]);
+  renderer({ mode: 'Stretched Billboard' });
+  await present();
+  assert.deepEqual([...a.renderNode.transform.slice(4, 7)], [0, 3, 0]);
+  assert.equal(a.drawable, drawable);
+  assert.equal(calls.mock.callCount(), 1);
+  emitter.runtime.setMaterial(9);
+  await present();
+  await present();
+  assert.equal(calls.mock.callCount(), 2);
+  assert.equal(a.drawable.materialId, 9);
+  assert.equal(a.drawable.drawable, drawable.drawable);
+  assert.equal(b.drawable.materialId, 9);
+  assert.equal(a.renderNode.components.size, 1);
+  assert.equal(drawable.renderNode, null);
+  assert.equal(a.lastUpdateTime, 0);
+});
+
+test('mesh replacements ignore stale requests, retain valid geometry and allow explicit retries', async t => {
+  const requests = [];
+  t.mock.method(particleModels, 'getModel', id => {
+    const deferred = Promise.withResolvers();
+    requests.push({ id, ...deferred });
+    return deferred.promise;
+  });
+  const model = id => ({ components: [{ drawable: new ParticleMesh(id) }], nodes: [] });
+  const { emitter, tick, present } = presentationEmitter();
+  await tick(0);
+  await present();
+  const [p, q] = emitter.particles.values();
+  const original = p.drawable;
+  emitter.runtime.update({ renderer: { mode: 'Mesh', meshId: 7 } });
+  await present();
+  assert.equal(p.drawable, original);
+  emitter.runtime.setMesh(8);
+  await present();
+  requests[1].resolve(model(8));
+  await delay(0);
+  await present();
+  assert.equal(p.drawable.drawable.id, 8);
+  assert.equal(q.drawable.drawable, p.drawable.drawable);
+  requests[0].reject(new Error('stale'));
+  await delay(0);
+  assert.equal(emitter.props.renderer.meshLoadError, undefined);
+  emitter.runtime.setMesh(9);
+  await present();
+  requests[2].resolve(undefined);
+  await delay(0);
+  await present();
+  assert.match(emitter.props.renderer.meshLoadError, /no usable mesh/);
+  assert.equal(requests.length, 3);
+  assert.equal(p.drawable.drawable.id, 8);
+  emitter.runtime.setMesh(9);
+  await present();
+  assert.equal(emitter.props.renderer.meshLoadError, undefined);
+  requests[3].resolve(model(9));
+  await delay(0);
+  await present();
+  assert.equal(p.drawable.drawable.id, 9);
+  emitter.runtime.setMesh();
+  await present();
+  assert.equal(emitter.rootNode.active, false);
+});
+
+test('authored mesh retry and silent replacements refresh a paused emitter', async t => {
+  let failed = false;
+  const requests = t.mock.method(particleModels, 'getModel', async id => {
+    if (!failed) { failed = true; return undefined; }
+    return { nodes: [], components: [{ drawable: new ParticleMesh(id) }] };
+  });
+  const { emitter, tick, present } = presentationEmitter({ mode: 'Mesh', meshId: 17 });
+  const { renderer } = emitter.props;
+  await tick(0);
+  await present();
+  assert.match(renderer.meshLoadError, /no usable mesh/);
+  await present();
+  assert.equal(requests.mock.callCount(), 1);
+  renderer.setMesh(17, false);
+  await present();
+  const [p] = emitter.particles.values();
+  assert.equal(p.drawable.drawable.id, 17);
+  assert.equal(renderer.meshLoadError, undefined);
+  renderer.meshId.replace(18, false);
+  await present();
+  await delay(0);
+  await present();
+  assert.equal(p.drawable.drawable.id, 18);
+  assert.equal(p.lastUpdateTime, 0);
+});
+
+test('failed material replacements retry only on demand and obsolete loads cannot overwrite a newer batch', async t => {
+  const { emitter, tick, present } = presentationEmitter({ materialId: 1 });
+  await tick(0);
+  await present();
+  const [p] = emitter.particles.values();
+  const requests = [];
+  t.mock.method(particleBatches, 'prepareBatch', (drawable, materialId) => {
+    const deferred = Promise.withResolvers();
+    requests.push({ ...deferred, create: () => ({ color: [], drawable, materialId }) });
+    return deferred.promise;
+  });
+  emitter.runtime.setMaterial(2);
+  await present();
+  emitter.runtime.setMaterial(3);
+  await present();
+  requests[1].reject(new Error('bad material'));
+  await delay(0);
+  await present();
+  assert.equal(requests.length, 2);
+  assert.equal(p.drawable.materialId, 1);
+  assert.match(emitter.props.renderer.materialLoadError, /bad material/);
+  emitter.runtime.setMaterial(3);
+  await present();
+  requests[2].resolve(requests[2].create);
+  await delay(0);
+  await present();
+  assert.equal(p.drawable.materialId, 3);
+  requests[0].resolve(requests[0].create);
+  await delay(0);
+  await present();
+  assert.equal(p.drawable.materialId, 3);
+  assert.equal(emitter.props.renderer.materialLoadError, undefined);
+});
+
+test('pending particle loads never attach after expiry, disable or emitter removal', async t => {
+  const requests = [];
+  t.mock.method(particleBatches, 'prepareBatch', () => {
+    const deferred = Promise.withResolvers();
+    requests.push(deferred);
+    return deferred.promise;
+  });
+  for (const action of ['expire', 'disable', 'detach']) {
+    const { emitter, tick, present } = presentationEmitter();
+    await tick(0);
+    const [p] = emitter.particles.values();
+    const loading = present();
+    if (action === 'expire') await tick(31000);
+    if (action === 'disable') emitter.runtime.update({ renderer: { enabled: false } });
+    if (action === 'detach') emitter.detachEmitter();
+    requests.at(-1).resolve(() => ({ color: [] }));
+    await loading;
+    assert.equal(p.renderNode, null);
+    assert.equal(emitter.rootNode.nodes.length, 0);
+  }
 });
 
 test('Lifetime samples normalized birth time after start delay and on each loop', async () => {
@@ -4908,9 +5156,7 @@ test('live collision settings use birth size and retain post-impact velocity whe
 test('paused presentation applies and removes live size and color independently of simulation', async () => {
   const { emitter, tick } = burstEmitter([{}], { renderer: { enabled: true } });
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(3));
-  const { renderer } = emitter.props;
-  renderer.createDrawableComponent = async () => ({ color: [] });
-  emitter.props = { renderer };
+  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Presentation read editor ' + String(key)); } });
   await tick(0);
   const p = emitter.particles.values().next().value;
   const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
@@ -4973,7 +5219,6 @@ test('lifetime randomness stays per particle and axis across frames, presentatio
     lifetimeSize: { enabled: true, size: vector },
     lifetimeColor: { enabled: true, color: { type: 'Random', color: [[0, 0, 0, 1], [1, 1, 1, 1]] } },
   });
-  emitter.props.renderer.createDrawableComponent = async () => ({ color: [] });
   const simulation = new Simulation();
   const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
   async function snapshot(time) {
@@ -5136,13 +5381,13 @@ test('animated particle rate carries fractional emissions across changes and res
   const system = new ParticleSystem({ emissions: new Emissions() });
   system.runtime.update({ maxPoints: 3 });
   const births = [];
-  system.emitOne = async time => {
+  system.emitOne = time => {
     births.push(time);
     system.particles.set(time, {});
   };
   async function tick(time, rate) {
     system.preview = { emissionRate: [rate] };
-    await system.emit(time, system.runtime.emitter, {});
+    await system.emit(time, system.runtime.emitter);
     system.lastTime = time;
   }
   await tick(250, 2);

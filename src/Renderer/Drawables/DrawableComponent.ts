@@ -41,6 +41,13 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
     this.color = material.color.slice();
   }
 
+  // A particle batch shares geometry and a material, but each instance has
+  // its own transform, color and scene-graph attachment.
+  static async prepareBatch(drawable: DrawableInterface, materialId?: number) {
+    const material = await materialManager.get(materialId, drawable.type, drawable.vertexProperties);
+    return () => new DrawableComponent(drawable, material);
+  }
+
   static async create(
     drawable: DrawableInterface,
     materialDescriptor?: MaterialDescriptor | number,

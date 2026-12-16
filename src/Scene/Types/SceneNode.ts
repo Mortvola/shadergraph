@@ -159,12 +159,11 @@ class SceneNode {
 
   get animatedMaterials() {
     // Only animation binding discovery observes material replacement.
-    if (this.sceneObject.components.Cube) {
-      (this.materialBinding ??= createAtom('Cube material binding')).reportObserved();
+    if (this.sceneObject.components.Cube || this.sceneObject.components.ParticleSystem) {
+      (this.materialBinding ??= createAtom('Material binding')).reportObserved();
     }
-    const particles = this.sceneObject.components.ParticleSystem as ParticleSystemProps | undefined;
     const cubeId = this.liveCube?.materialId;
-    const emitterId = particles?.renderer?.materialId.get();
+    const emitterId = this.particleSystem?.runtime.assets.materialId;
     return {
       ...(cubeId && materialManager.animatedValues('Cube', cubeId)),
       ...(emitterId && materialManager.animatedValues('ParticleSystem', emitterId)),
@@ -412,11 +411,15 @@ class SceneNode {
     const props = this.sceneObject.components[type] as ParticleSystemProps | undefined;
     if (props && !this.particleSystem) {
       this.particleSystem = new ParticleSystem(props);
+      this.particleSystem.runtime.onMaterialChange = () => this.materialBinding?.reportChanged();
       this.renderNode.addComponent(this.particleSystem);
+      this.materialBinding?.reportChanged();
     } else if (!props && this.particleSystem) {
+      this.particleSystem.runtime.onMaterialChange = undefined;
       this.renderNode.removeComponent(this.particleSystem);
       this.particleSystem.detachEmitter();
       this.particleSystem = undefined;
+      this.materialBinding?.reportChanged();
     }
   }
 

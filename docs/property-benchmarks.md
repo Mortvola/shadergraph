@@ -184,3 +184,16 @@ All five particle workloads passed the unchanged 7.0 regression limits over thre
 ### Milestone 7.4 simulation module measurements
 
 All five particle workloads passed the original 7.0 limits over three browser launches. For 2,048 particles in ground contact the median step was 0.3 ms, p95 was 0.4 ms and retained heap was 1.61 MiB. The corresponding 7.0 measurements were 0.7 ms, 0.9 ms and 1.58 MiB. Each particle now stores its collision radius. The lifetime motion workload measured 0.4 ms median and 0.5 ms p95 for 512 particles. These comparisons include the sampler and emitter changes from 7.2 and 7.3.
+
+### Milestone 7.5 presentation measurements
+
+Both benchmark suites passed all 13 workloads with unchanged limits. The final three-launch particle check measured 256 billboards per frame. The allocation figures are the suite’s sampled values.
+
+| Workload | 7.4 median ms | 7.5 median ms | 7.4 p95 ms | 7.5 p95 ms | 7.4 allocated KiB | 7.5 allocated KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| billboardPose | 0.4 | 0.2 | 0.6 | 0.3 | 570.3 | 84.9 |
+| billboardDraw | 2.1 | 1.9 | 4.6 | 5.8 | 843.2 | 348.2 |
+
+Pose preparation now reuses scratch storage and runs synchronously across the batch. The full draw includes waiting for the GPU queue. Its median improved slightly while its p95 increased from 4.6 to 5.8 ms, below the 7.0 reference of 8.8 ms.
+
+The rendering suite passed 17 frames with six lighting uploads. Four additional frames verify that a live emitter draws four billboard instances, draws none when hidden, resumes all four and switches the same particles to a separate mesh batch without advancing simulation.

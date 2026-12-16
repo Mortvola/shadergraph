@@ -1,5 +1,6 @@
 import { prepareEmitter } from './Emitter';
 import ParticleSamplers from './Samplers';
+import { RenderMode } from './Types';
 import { particleProperties, type ParticlePatch, type ParticleValues } from '../../Properties/Particles';
 
 type Snapshot<T> = { readonly [K in keyof T]: Snapshot<T[K]> };
@@ -38,9 +39,21 @@ function prepareModules(values: ParticleValues) {
   });
 }
 
+function selection(renderer: ParticleValues['renderer']) {
+  return renderer.mode === RenderMode.Mesh ? renderer.meshId : 'billboard' as const;
+}
+
+export type ParticleAssets = Readonly<{
+  geometry: ReturnType<typeof selection>;
+  materialId?: number;
+}>;
+
+export type ParticleLoadError = { kind: 'mesh' | 'material'; message: string };
+
 const defaults = freeze(particleProperties.decode());
 const defaultEmitter = prepareEmitter(defaults);
 const defaultModules = prepareModules(defaults);
+const defaultAssets: ParticleAssets = Object.freeze({ geometry: selection(defaults.renderer) });
 
 // One handle per expanded emitter. The hot rate and enablement paths have no
 // dependency on descriptor traversal, editing, observation or persistence.
@@ -51,6 +64,38 @@ export default class ParticleRuntime {
 
   get emitter() { return this.currentEmitter; }
   get modules() { return this.currentModules; }
+
+  private currentAssets = defaultAssets;
+  private failed = false;
+  onMaterialChange?: () => void;
+  onLoadError?: (error?: ParticleLoadError) => void;
+
+  get renderer(): Snapshot<ParticleValues['renderer']> { return this.state.renderer; }
+  get assets() { return this.currentAssets; }
+
+  // The request identity changes only for effective asset replacements or a retry.
+  // Billboard orientation, alignment and visibility do not require a new batch.
+  private syncAssets(retry = false) {
+    const geometry = selection(this.state.renderer);
+    const { materialId } = this.state.renderer;
+    const changed = materialId !== this.currentAssets.materialId;
+    if (!changed && geometry === this.currentAssets.geometry && !retry) return;
+    this.currentAssets = Object.freeze({ geometry, materialId });
+    if (this.failed) {
+      this.failed = false;
+      this.onLoadError?.();
+    }
+    if (changed) this.onMaterialChange?.();
+  }
+
+  reportFailure(error: ParticleLoadError) {
+    this.failed = true;
+    this.onLoadError?.(error);
+  }
+
+  retryAssets() {
+    if (this.failed) this.syncAssets(true);
+  }
 
   private prepared?: ParticleSamplers;
 
@@ -106,11 +151,13 @@ export default class ParticleRuntime {
   }
 
   setMaterial(materialId?: number) {
+    if (this.renderer.materialId === materialId) return this.retryAssets();
     const field = particleProperties.fields.renderer.fields.materialId;
     this.sync({ renderer: { materialId: field.codec.decode(materialId) } });
   }
 
   setMesh(meshId?: number) {
+    if (this.renderer.meshId === meshId) return this.retryAssets();
     const field = particleProperties.fields.renderer.fields.meshId;
     this.sync({ renderer: { meshId: field.codec.decode(meshId) } });
   }
@@ -129,6 +176,7 @@ export default class ParticleRuntime {
       this.currentModules = prepareModules(this.state);
     }
     this.prepared?.update(patch);
+    if (patch.renderer) this.syncAssets();
   }
 
   reset(rate: number) {
@@ -143,6 +191,7 @@ export default class ParticleRuntime {
     this.prepared = new ParticleSamplers(values);
     this.enabled = values.emissions.enabled;
     this.reset(values.emissions.rate);
+    this.syncAssets();
   }
 }
 

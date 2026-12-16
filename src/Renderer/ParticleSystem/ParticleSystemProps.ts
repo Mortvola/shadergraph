@@ -150,6 +150,7 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
       descriptor?.renderer,
       { enabled: PARTICLE_SYSTEM_DEFAULTS.rendererEnabled, mode: RenderMode.Billboard },
       this.handleChange,
+      this.emissions.runtime,
     );
 
     // Observe authoring only. Silent history/preview edits bypass persistence

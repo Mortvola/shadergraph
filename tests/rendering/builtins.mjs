@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { modelManager } from '../../src/Renderer/Models/ModelManager';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 import Renderer from '../../src/Renderer/Renderer';
@@ -137,6 +138,50 @@ window.verifyBuiltins = async () => {
   transform.enabled = true;
   check(pick(0), 'Re-enabled cube was not pickable');
   const enabled = await draw(0, true);
+  // Exercise actual GPU batches without advancing the particles between draws.
+  const emitter = makeNode(4, { Transform: {}, ParticleSystem: {
+    emissions: { rate: 0, bursts: [{ time: 0, count: { value: [4, 4] }, cycles: 1, probability: 1 }] },
+    shape: { type: 'Box' }, renderer: { enabled: true },
+  } });
+  renderer.scene.addNode(emitter.renderNode);
+  const system = emitter.particleSystem;
+  await system.update(0, 0, renderer.camera);
+  const particles = [...system.particles.values()];
+  check(particles.length === 4, 'Expected four particle instances');
+  const billboard = particles[0].drawable.drawable;
+  const batchDraw = async (geometry, expected) => {
+    let instances = 0;
+    const render = geometry.render;
+    geometry.render = function(pass) {
+      instances += this.numInstances;
+      return render.call(this, pass);
+    };
+    renderer.scene.updateTransforms();
+    await renderer.drawScene(++frames * 16);
+    await queue.onSubmittedWorkDone();
+    geometry.render = render;
+    check(instances === expected, 'Expected ' + expected + ' particle instances, got ' + instances);
+  };
+  await batchDraw(billboard, 4);
+  emitter.particleRuntime.update({ renderer: { enabled: false } });
+  await system.present(renderer.camera);
+  await batchDraw(billboard, 0);
+  emitter.particleRuntime.update({ renderer: { enabled: true, mode: 'Vertical Billboard' } });
+  await system.present(renderer.camera);
+  await batchDraw(billboard, 4);
+  modelManager.modelMap.set(10, box.renderNode);
+  emitter.particleRuntime.update({ renderer: { mode: 'Mesh', meshId: 10, materialId: 1 } });
+  const deadline = performance.now() + 10000;
+  do {
+    await system.present(renderer.camera);
+    if (particles[0].drawable.drawable !== billboard) break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  } while (performance.now() < deadline);
+  const mesh = particles[0].drawable.drawable;
+  check(mesh !== billboard && mesh !== box.cubeDrawable.drawable, 'Particle mesh did not get an independent batch');
+  check(particles.every(p => p.drawable.drawable === mesh && p.drawable.emitter === system),
+    'Mesh instances did not share the emitter batch');
+  await batchDraw(mesh, 4);
   const error = await device.popErrorScope();
   check(!error, error?.message);
   check(!errors.length, errors.join('\n'));
