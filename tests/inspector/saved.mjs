@@ -38,6 +38,8 @@ try {
     const components = { Transform: {} };
     if (asset === world) {
       components.Light = { lightType: 'directional' };
+    }
+    if (asset === world || asset === box) {
       components.AnimationPlayer = { clips: [{ alias: 'Slide', clipId: clip.id }], autoplay: 'Slide', speed: 1 };
     }
     if (asset === emitter) {
@@ -70,6 +72,18 @@ try {
     'select scene_object->($2::text) as props from node_modifications where scene_id = $1 and scene_object ? $2',
     [world.id, 'ParticleSystem']);
   assert.deepEqual(locals.rows, [{ props: { emissions: { enabled: false } } }]);
+  const overrides = await db.query(
+    `select scene_object from node_modifications where scene_id = $1
+      and (scene_object ? 'AnimationPlayer' or scene_object ? 'name')`, [world.id]);
+  assert.deepEqual(overrides.rows, [{ scene_object: { name: 'Lead box', AnimationPlayer: { clips: [] } } }]);
+  const players = await db.query(
+    'select props from components where scene_object_id in ($1,$2) and type=\'AnimationPlayer\'',
+    [world.objectId, box.objectId]);
+  assert.equal(players.rowCount, 2);
+  for (const { props } of players.rows) {
+    assert.deepEqual(props.clips, [{ alias: 'Slide', clipId: clip.id }]);
+    assert.equal(props.autoplay, 'Slide');
+  }
   console.log('Saved Inspector checks passed', result);
 } finally {
   await db.end();

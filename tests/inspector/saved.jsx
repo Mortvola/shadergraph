@@ -9,6 +9,7 @@ import AnimationDock from '../../src/AnimationEditor/AnimationDock';
 import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
 import { evaluate } from '../../src/Animation/Clip';
+import { verifyPersistence } from './persistence.jsx';
 import { check, settle, type, finish } from './input.mjs';
 
 window.verifySavedInspector = async ({ world, projectId, clipId }) => {
@@ -43,15 +44,15 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     pixels.drawImage(canvas, 160, 100, 1, 1, 0, 0, 1, 1);
     return pixels.getImageData(0, 0, 1, 1).data.slice(0, 3).join();
   }
-  async function menu(action, name) {
+  async function menu(action, name, current = scene) {
     label(name).click();
     await settle();
     const entry = [...document.querySelectorAll('div')].find(el => el.textContent === action);
     check(entry, 'Missing ' + action);
     entry.click();
-    await scene.pendingSaves;
+    await current.pendingSaves;
     await settle();
-    check(!scene.saveErrors.size, 'Save failed for ' + action);
+    check(!current.saveErrors.size, 'Save failed for ' + action);
   }
   async function click(name) {
     const button = [...container.querySelectorAll('button')].find(el =>
@@ -187,7 +188,10 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     check(!reopened.canUndoScene && !reopened.canRedoScene && input('X').value === '0'
       && (await Scene.fromDescriptor(world)).root.renderNode.translate.join() === '0,0,0',
       'Clip edits leaked into the scene');
-    return { background, cube, particles: 'passed', tracks: recorded.tracks.length };
+    await verifyPersistence({
+      world, project: store.project, view, container, scene: reopened, boxes, blue, click, menu,
+    });
+    return { background, cube, particles: 'passed', persistence: 'passed', tracks: recorded.tracks.length };
   } finally {
     view.unmount();
     container.remove();

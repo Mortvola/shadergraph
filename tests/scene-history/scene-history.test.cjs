@@ -6913,6 +6913,89 @@ test('a queued clip assignment excludes a rejected speed change', { timeout: 150
   assert.deepEqual(structuredClone(current.toDescriptor(true)), { autoplay: 'Run' });
 });
 
+// The browser fixtures stub the global store. Exercise the real navigation
+// methods here, with renderer and project startup isolated from the database.
+async function navigationStore() {
+  const file = 'src/State/store.ts';
+  const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const imports = {
+    mobx,
+    react: { default: { createContext: () => ({}) } },
+    '../Project/Types/types': load('src/Project/Types/types.ts'),
+    '../Project/Types/Project': { default: class {
+      clips = { canLeave: async () => true };
+      async open(id) { this.id = id; }
+    } },
+    '../Renderer/Renderer': { default: { create: async () => ({ camera: {} }) } },
+    './Modeler': { default: class {} },
+    './UndoQueue': { default: class {} },
+  };
+  const exports = {};
+  await vm.runInNewContext('(async () => {\n' + outputText + '\n})()', {
+    exports, require: id => imports[id] ?? {}, localStorage: { getItem() {}, setItem() {} },
+  }, { filename: file });
+  await mobx.when(() => !exports.store.projectLoading);
+  assert.equal(exports.store.project.id, 1);
+  return exports.store;
+}
+
+test('scene and project switches wait for later saves and ignore superseded requests', { timeout: 15000 }, async t => {
+  const editor = await navigationStore();
+  const { scene, local, load, reopened } = await nestedPersistenceScene(t);
+  const next = await load();
+  const events = [];
+  const item = target => ({ type: 'scene', getItem: async () => target });
+  scene.removeScene = () => events.push('left');
+  next.renderScene = () => events.push('opened');
+  next.removeScene = () => events.push('closed');
+  mobx.runInAction(() => { editor.scene = scene; });
+
+  const first = delayFailure(scene, 'persistOverrideEdit');
+  local.changeName('Rejected');
+  await first.ready;
+  const stale = editor.openItem(item({ renderScene() { events.push('stale'); } }));
+  await delay(0);
+  const current = editor.openItem(item(next));
+  await delay(0);
+  assert.deepEqual(events, []);
+
+  // Queue another edit after both navigation requests captured pendingSaves.
+  const gate = Promise.withResolvers();
+  const persist = scene.persistOverrideEdit.bind(scene);
+  scene.persistOverrideEdit = async (...args) => { await gate.promise; return persist(...args); };
+  local.changeName('Lead');
+  first.reject();
+  await stale;
+  await delay(0);
+  assert.deepEqual(events, []);
+  gate.resolve();
+  await current;
+  assert.deepEqual(events, ['left', 'opened']);
+  assert.equal(editor.scene, next);
+  assert.equal((await reopened())[0].sceneObject.name.get(), 'Lead');
+  assert.equal(scene.saveErrors.size, 0);
+
+  const pending = delayFailure(next, 'persistRename');
+  next.root.changeName('Rejected');
+  await pending.ready;
+  const cancelled = editor.openProject(2);
+  await delay(0);
+  const latest = editor.openProject(3);
+  await delay(0);
+  assert.equal(editor.scene, next);
+  assert.equal(editor.project.id, 1);
+  pending.reject();
+  assert.equal(await cancelled, false);
+  assert.equal(await latest, true);
+  assert.equal(next.root.sceneObject.name.get(), 'Stage');
+  assert.equal(next.saveErrors.size, 1);
+  assert.deepEqual(events, ['left', 'opened', 'closed']);
+  assert.equal(editor.project.id, 3);
+  assert.equal(editor.scene, undefined);
+});
+
 test('nested renames restore the intermediate prefab label on rejection and Revert', async t => {
   const { scene, local, sibling, reopened } = await nestedPersistenceScene(t);
   const label = local.sceneObject.name;

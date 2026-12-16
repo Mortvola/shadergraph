@@ -99,6 +99,16 @@ Run `npm run test:scene-history` to check these cases against temporary PostgreS
 - Reject a particle rate edit before a burst change. Verify that only the burst field reaches storage. The particle migration fixtures insert legacy overrides directly into the temporary database.
 - The suite also simulates material HTTP failures. Saving another material must leave the failed material's error visible until a retry succeeds.
 
+## Saved hierarchy and Animation Player checks
+
+Run `npm run test:inspector-saved`. The [browser fixture](../tests/inspector/persistence.jsx) mounts a hierarchy row for Stage and a nested Box. Escape cancels the edit. Enter trims the name and creates one history step. Undo and Redo refresh the visible row.
+
+Both Stage and Box start with Slide assigned and autoplay enabled. Unassign on Stage clears the alias, and Undo restores it. On one Box, switch Autoplay to Off and back to Slide to create an explicit local selection. Unassign removes that selection and the clip in one step. Undo restores the local selection. Redo and reopen by enclosing Rig ID. Clips should be blue, Autoplay inherited and unavailable, and the sibling unchanged.
+
+Select Slide again and reopen to verify explicit clip membership with inherited autoplay. Undo, Revert, undo Revert, Apply to Box and undo Apply. The [database check](../tests/inspector/saved.mjs) requires both source players to keep Slide and exactly one modified Box to have the name Lead box and an empty local clip list. No local autoplay key should remain.
+
+Run `npm run test:scene-history` for the [navigation test](../tests/scene-history/scene-history.test.cjs). It loads the production store with project and renderer startup stubbed. Two scene switches wait on a rejected placement rename and a successful follow-up queued during the wait. Only the latest destination opens. Two competing project switches also wait for a failed definition rename to roll back before leaving.
+
 ## Animation Player assignments and renames
 
 Run `npm run test:inspector` to reject Unassign from the mounted Animation Dock on a definition and a nested placement. The HTTP fixture checks a single failed request, restored clips and autoplay, unchanged override membership and undo depth, then a successful retry and Undo.

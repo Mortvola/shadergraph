@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.3.4 complete. Milestone 10.3.5 (persistence integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.3.5 complete. Milestone 10.4 (runtime isolation verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -807,6 +807,12 @@ A failed field write restores the confirmed value or rebases an active preview. 
 
 The [integration tests](scene-history-testing.md#scene-save-recovery) cover the affected write paths. Historical particle fixtures go directly into the temporary database so the current editor never needs to write obsolete data.
 
+## Milestone 10.3.5 — Persistence integration verification
+
+The [saved browser checks](scene-history-testing.md#saved-hierarchy-and-animation-player-checks) exercise hierarchy renames and Animation Dock assignment changes on definitions and nested placements. They reopen the scene, verify the override indicators, use Apply and Revert and inspect the stored PostgreSQL rows. The navigation regression holds two writes across competing scene switches and checks project switching after a rejected rename.
+
+On December 16, 2026 all 132 scene-history tests, 68 property, animation and budget tests, both Inspector suites, WebGPU rendering and TypeScript checks passed. All 23 workloads met their original budgets. The [additional 10.0 comparison](property-benchmarks.md#milestone-1035--persistence-integration-verification) flagged partial-channel allocation estimates twice. Finer paired sampling found no increase against the pre-10.3 control. Retain the original limits and recheck this workload during final verification.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -910,7 +916,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.3.2. Migrate Animation Player assignments | [Save clips and dependent autoplay changes](#milestone-1032--animation-player-assignment-migration) through field transactions. Preserve preview invalidation and failure recovery. |
 | [x] | 10.3.3. Consolidate renames | [Make name edits explicit](#milestone-1033--rename-consolidation). Verify definition and placement history, conflict checks and retry behavior. |
 | [x] | 10.3.4. Retire obsolete descriptor paths | [Migrate remaining test callers](#milestone-1034--retire-obsolete-descriptor-paths). Remove unused queue branches and keep recovery needed by field and transform edits. |
-| [ ] | 10.3.5. Verify persistence integration | Recheck mounted controls, database storage, conflicts, history and performance against existing references. |
+| [x] | 10.3.5. Verify persistence integration | [Recheck mounted controls, database storage, conflicts, history and performance](#milestone-1035--persistence-integration-verification) against existing references. |
 | [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |

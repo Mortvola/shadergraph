@@ -20,7 +20,9 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.3.3 update.** [Rename consolidation](property-system.md#milestone-1033--rename-consolidation) removed the scene object name callback and autosave flag. The editor now queues renames explicitly. Keep the pending write tracking shared by renames and history when retiring legacy descriptor saves in 10.3.4.
 
-**10.3.4 update.** [Descriptor cleanup](property-system.md#milestone-1034--retire-obsolete-descriptor-paths) removed `updateObjectComponent`, `saveOverride`, the optional merge mode, `queueDescriptor` and `rebaseDescriptor`. The table below records the original 10.0 audit.
+**10.3.4 update.** [Descriptor cleanup](property-system.md#milestone-1034--retire-obsolete-descriptor-paths) removed `updateObjectComponent`, `saveOverride`, the optional merge mode, `queueDescriptor` and `rebaseDescriptor`.
+
+**10.3.5 update.** [Integration verification](property-system.md#milestone-1035--persistence-integration-verification) covers the completed migration. The table below records the original 10.0 audit.
 
 ## Which writes still use snapshots?
 

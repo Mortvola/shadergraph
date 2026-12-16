@@ -533,3 +533,26 @@ Each gesture went from 32 full particle descriptors to zero over 32 preview upda
 | Billboard draw | 1.7 | 1.8 | 4.9 | 4.8 |
 
 The table uses the run against 10.0. Billboard draw measured 1.9 ms median and 4.9 ms p95 in the original-reference run. Both runs stayed within limits.
+
+## Milestone 10.3.5 — Persistence integration verification
+
+On December 16, 2026 the editor at `73f06b2` passed all 23 workloads against the original references on the [10.0 environment](#milestone-100--cleanup-baseline). Each suite used three independent Chrome launches. The [comparison code](../tests/performance/budgets.mjs) checked the same reports against the original and 10.0 references where available. Checksums matched and all budgets were unchanged.
+
+| Suite | Original reference | 10.0 reference | Selected workload | Median ms | p95 ms |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Properties | 8/8 | 8/8 | Runtime access | 0.9 | 1.0 |
+| Animation | 5/5 | 4/5 | Partial channels | 0.2 | 0.2 |
+| Particle simulation and rendering | 5/5 | 5/5 | Billboard draw | 1.7 | 3.0 |
+| Particle editing | 5/5 | Added in 10.2.0 | Size Y curve | 0.0875 | 0.1125 |
+
+### Partial-channel allocation follow-up
+
+The 10.0 limit was 35,865.97 sampled bytes per step. Two standard three-launch runs measured 41,808.4 and 36,929.2. Both passed the original reference. All other animation metrics passed both references. The [10.1 comparison](#milestone-101--transform-persistence-cleanup) also recorded variability in this estimate.
+
+For diagnosis, temporary copies of the pre-10.3 control (`48e6999`) and final editor (`73f06b2`) used a 512-byte sampling interval instead of 16,384 bytes. Both kept 20 allocation steps and three launches. Partial channels measured 29,143.6 bytes per step on the control and 28,735.4 on the final editor. All five paired workloads passed. This check found no evidence of increased allocation from persistence consolidation. Keep both standard misses on record for 10.6.
+
+### Emission-rate timing resolution
+
+Two initial particle editing checks rejected invalid emission-rate timings. In a separate valid three-launch capture, 38, 44 and 41 of 90 eight-preview samples measured zero within the browser clock resolution. That capture passed the original comparison with a median of 0.0125 ms per preview.
+
+The [timing harness](../tests/performance/particle-edits.mjs) now repeats the same eight rate previews eight times per timed sample, checks each repeat against the first checksum and divides elapsed time by 64. Each sample finishes at the same input as before. Heap and GC sampling still use individual previews. The other four gestures retain eight previews per sample. Two three-launch checks passed with a rate median of 0.0031 ms per preview and p95 values of 0.0109 and 0.0094 ms. The longer batches change timing resolution, so the difference from the shorter batches cannot establish a speedup.
