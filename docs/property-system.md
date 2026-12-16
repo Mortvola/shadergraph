@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.2.2 complete. Milestone 9.5.3 (scalar distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.3 complete. Milestone 9.5.4 (3D distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -102,7 +102,7 @@ Probability applies to the whole burst on each cycle. Zero always skips and one 
 
 [ParticleSystem.emitOne](../src/Renderer/ParticleSystem/ParticleSystem.ts) samples Lifetime at the normalized birth time within the emitter period. For example, a particle born one second into a two-second period samples the midpoint of the curve. Start delay shifts the period, and looping starts the curve over.
 
-Choose **Random between two curves** in the Inspector and open **A** or **B** to edit each curve. Both use the same output range. The [sampler](../src/Renderer/ParticleSystem/Samplers.ts) evaluates both curves at the same time, interpolates between the results using one random draw and maps that result into the range. Shared axes reuse one sample. With **3D** enabled, X, Y and Z each have a curve pair, range and independent draw. The existing `RandomCurve` descriptor stores both curves, so no migration is required.
+**Random between two curves** opens both curves on one graph through **Curves**. The shaded band shows the possible values at each time. Both use the same output range. The [sampler](../src/Renderer/ParticleSystem/Samplers.ts) evaluates both curves at the same time, interpolates between the results using one random draw and maps that result into the range. Shared axes reuse one sample. With **3D** enabled, X, Y and Z each have a curve pair, range and independent draw. The existing `RandomCurve` descriptor stores both curves, so no migration is required.
 
 ## Milestone 3.6 — Descriptor cleanup
 
@@ -601,7 +601,7 @@ Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until 
 
 - Curve commits, gradient mutations and burst count callbacks can arrive after the live value has changed. Preserve the original history snapshot and use `previewApplied` to avoid applying the edit twice. Keep this bookkeeping in the editor.
 - Milestone 9.5.2 added override menus to shape parameters. Particle color gestures still finish even when the picker reports cancellation. Address this in 9.5.5. Verify Escape, history locks and grouping on placements too.
-- The mounted baseline covers mode changes. Add pointer tests for curve and gradient keys, HDR and alpha, and cancelled drags. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+- The mounted tests cover scalar curve keys, tangents and cancelled drags. Extend pointer coverage to 3D distributions and gradient keys, including HDR and alpha. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
 
 ## Milestone 9.5.1 — Particle field bindings
 
@@ -643,6 +643,16 @@ The [scene toolbar](../src/Scene/SceneToolbar.tsx) enables Undo for a changed pr
 - [Player Speed](../src/AnimationEditor/PlayerSettings.tsx) uses `field.stage(value)` to validate the draft and update the toolbar and label while playback keeps its previous speed. Enter or blur commits. Escape discards the draft. Existing grouped definition edits retain their typing delay.
 
 Run `npm run test:inspector` for the [mounted toolbar checks](../tests/inspector/focused-undo.jsx) and [direct history commands](../tests/inspector/bindings.jsx). The toolbar checks begin with empty history and repeat with a prior override, including blur before click and cancellation with a pending Redo.
+
+## Milestone 9.5.3 — Scalar distributions and curves
+
+[Lifetime, Start Speed, Gravity Modifier and Speed Modifier](../src/Inspector/Fields/ParticleFields.ts) each bind one complete distribution. Switching modes preserves inactive bounds, curves and range. On definitions and placements, a [numeric edit](../src/Inspector/ParticleSystem/PSValueInput.tsx) previews immediately and commits once on Enter or blur. Escape or invalid input cancels the preview.
+
+In **Random between two curves**, open **Curves** and drag a key or tangent on either line. If handles overlap, click **Curve 1** or **Curve 2** in the legend to bring its handles forward. Both lines stay visible. The [graph](../src/Color/CurveGraph.tsx) draws the sampled values using linear time within each segment and the Bézier control heights. The handles retain their authored horizontal positions. Sampling and storage are unchanged.
+
+Each scalar drag captures the descriptor before the first change and commits once on release. Escape, pointer cancellation, lost capture or changing selection during a drag restores the previous state. The 3D and burst controls share this graph and retain their existing history ownership until 9.5.4 and 9.5.6.
+
+Run `npm run test:inspector` for [mode, range and history checks](../tests/inspector/particles.jsx) and [mounted curve gestures](../tests/inspector/curves.mjs), including overlapping handles, prefab feedback, cancellation, undo, redo, reload and revert.
 
 ## Remaining technical debt
 
@@ -725,8 +735,8 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.2. Migrate common particle controls | [Cover common settings, module toggles, rate, collision and shape](#milestone-952--common-particle-controls). |
 | [x] | 9.5.2.1. Show pending prefab overrides | [Update labels while editing](#milestone-9521--immediate-prefab-override-feedback) and preserve save and history timing. |
 | [x] | 9.5.2.2. Enable Undo while editing | [Track changed previews and deferred input](#milestone-9522--undo-while-editing) while preserving grouped history. |
-| [ ] | 9.5.3. Migrate scalar distributions | Preserve random bounds, curves and ranges. |
-| [ ] | 9.5.4. Migrate 3D distributions | Preserve shared and separate axes. |
+| [x] | 9.5.3. Migrate scalar distributions | [Edit both curves in one graph](#milestone-953--scalar-distributions-and-curves) with a shared range and one undo step per drag. |
+| [ ] | 9.5.4. Migrate 3D distributions | Reuse the combined curve editor for each axis. Preserve shared and separate axes. |
 | [ ] | 9.5.5. Migrate colors and gradients | Check picker and gradient gestures, cancellation and history. |
 | [ ] | 9.5.6. Migrate bursts | Preserve atomic list edits, count distributions and scheduling validation. |
 | [ ] | 9.5.7. Migrate particle renderer | Cover settings, asset selection, drops and retries. |

@@ -16,6 +16,7 @@ const PSValueTypeSelector: React.FC<PropsType> = observer(({
   onChange,
   disabled,
 }) => {
+  const id = React.useId();
   const handleSelect = (value: string | null) => {
     if (value !== null) {
       onChange(value as PSValueType)
@@ -37,7 +38,7 @@ const PSValueTypeSelector: React.FC<PropsType> = observer(({
 
   return (
     <Dropdown className={styles.options} onSelect={handleSelect}>
-      <Dropdown.Toggle variant="success" id="dropdown-basic" disabled={disabled} />
+      <Dropdown.Toggle variant="success" id={id} aria-label="Distribution mode" disabled={disabled} />
 
       <Dropdown.Menu>
         {

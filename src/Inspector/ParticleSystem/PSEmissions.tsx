@@ -8,7 +8,7 @@ import Property from '../Property';
 import styles from './PSEmissions.module.scss';
 import { Button } from 'react-bootstrap';
 import { MinusIcon, PlusIcon } from 'lucide-react';
-import PSValueInput from './PSValueInput';
+import { BurstCount } from './PSValueInput';
 import { observer } from 'mobx-react-lite';
 import type SceneNode from '../../Scene/Types/SceneNode';
 import { ComponentType } from '../../Renderer/Types';
@@ -123,7 +123,7 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
           <React.Fragment key={burst.key}>
             {renderBurstField(burst, 'time', 'Time')}
             <div onFocusCapture={() => setActiveKey(burst.key)} onPointerDownCapture={() => setActiveKey(burst.key)}>
-              <PSValueInput value={burst.count} onEditEnd={finishEdit} readOnly={locked} sceneNode={sceneNode} />
+              <BurstCount value={burst.count} onEditEnd={finishEdit} readOnly={locked} isOverride={isOverride} />
             </div>
             {burstFields.slice(1).map(([key, label]) => renderBurstField(burst, key, label))}
           </React.Fragment>

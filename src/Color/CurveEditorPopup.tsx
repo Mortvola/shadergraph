@@ -3,32 +3,16 @@ import { createPortal } from 'react-dom';
 import styles from './CurveEditor.module.scss';
 import { observer } from 'mobx-react-lite';
 import CurveGraph from './CurveGraph';
-import type PSCurve from '../Renderer/Properties/PSCurve';
+import type { CurveEditorProps } from './CurveEditor';
 import NumberInput from '../Inspector/NumberInput';
 
-type PropsType = {
-  value: PSCurve,
-  isOverride: boolean,
-  range?: [number, number],
-  onRangeChange?: (range: [number, number]) => void,
-  onRangeEditEnd?: () => void,
-  onCurveCommit?: () => void,
-  disabled?: boolean,
-  onClose: () => void,
-  anchor: HTMLElement,
-}
+type PropsType = CurveEditorProps & {
+  onClose(): void;
+  anchor: HTMLElement;
+};
 
-const CurveEditorPopup: React.FC<PropsType> = observer(({
-  value,
-  isOverride,
-  range = [0, 1],
-  onRangeChange,
-  onRangeEditEnd,
-  onCurveCommit,
-  disabled,
-  onClose,
-  anchor,
-}) => {
+const CurveEditorPopup = observer(function CurveEditorPopup({ onClose, anchor, ...editor }: PropsType) {
+  const { range, history, onRangeChange, onRangeEditEnd, disabled } = editor;
   const ref = React.useRef<HTMLDivElement>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
   const [position, setPosition] = React.useState<React.CSSProperties>({ visibility: 'hidden' });
@@ -61,66 +45,37 @@ const CurveEditorPopup: React.FC<PropsType> = observer(({
     updatePosition();
     window.addEventListener('resize', updatePosition);
     return () => window.removeEventListener('resize', updatePosition);
-  }, [anchor])
+  }, [anchor]);
 
-  const handleClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
-    event.stopPropagation();
-  }
+  React.useEffect(() => {
+    if (position.visibility !== 'hidden') popupRef.current?.querySelector('svg')?.focus({ preventScroll: true });
+  }, [position.visibility]);
 
-  const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
-    event.stopPropagation();
-    // if (event.code === 'Backspace' || event.code === 'Delete') {
-    //   if (selectedAlphaId !== undefined) {
-    //     deleteAlphaKey(selectedAlphaId)
-    //   }
-    //   else if (selectedColorId !== undefined) {
-    //     deleteColorKey(selectedColorId)
-    //   }
-    // }
-  }
+  const input = (index: 0 | 1) => (
+    <NumberInput ariaLabel={index ? 'Range end' : 'Range start'} value={range[index]} readOnly={disabled}
+      onEditCancel={history?.cancel} onInvalidInput={history?.cancel} onEditEnd={onRangeEditEnd}
+      onChange={next => {
+        const pair: [number, number] = [...range];
+        pair[index] = next;
+        onRangeChange(pair);
+      }} />
+  );
 
-  const handleMinRangeChange = (min: number) => {
-    if (onRangeChange) {
-      onRangeChange([min, range[1]])
-    }
-  }
-
-  const handleMaxRangeChange = (max: number) => {
-    if (onRangeChange) {
-      onRangeChange([range[0], max])
-    }
-  }
-
-  return (
-    createPortal(
-      <div
-        ref={ref}
-        className={styles.wrapper}
-        onClick={onClose}
-      >
-        <div
-          ref={popupRef}
-          className={styles.popup}
-          style={position}
-          onClick={handleClick}
-          onKeyDown={handleKeyDown}
-        >
-          <div className={styles.range}>
-          <NumberInput
-              value={range[1]} onChange={handleMaxRangeChange} onEditEnd={onRangeEditEnd} readOnly={disabled}
-            />
-          <NumberInput
-              value={range[0]} onChange={handleMinRangeChange} onEditEnd={onRangeEditEnd} readOnly={disabled}
-            />
-          </div>
-          <div className={styles.graph}>
-            <CurveGraph value={value} isOverride={isOverride} onCommit={onCurveCommit} disabled={disabled} />
-          </div>
-        </div>
-      </div>,
-      document.body,
-    )
-  )
-})
+  return createPortal(
+    <div ref={ref} className={styles.wrapper} onClick={onClose}>
+      <div ref={popupRef} className={styles.popup} style={position}
+        onClick={e => e.stopPropagation()} onKeyDown={e => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onClose();
+          }
+        }}>
+        <div className={styles.range}>{input(1)}{input(0)}</div>
+        <CurveGraph {...editor} />
+      </div>
+    </div>,
+    document.body,
+  );
+});
 
 export default CurveEditorPopup;

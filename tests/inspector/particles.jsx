@@ -1,15 +1,19 @@
-/* global document, Event, getComputedStyle */
+/* global document, Event, getComputedStyle, KeyboardEvent */
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
 import styles from '../../src/Inspector/ParticleSystem/ParticleSystem.module.scss';
 import { store } from '../../src/State/store';
+import { verifyCurves } from './curves.mjs';
 import { fixture } from './fixture.mjs';
 
 export async function verifyParticles({ clips, check, settle, type, finish }) {
   const previous = store.project;
   store.project = { clips, getAllItemsOfType: () => [] };
-  const server = fixture([1, 6].map(sceneObjectId => ({ sceneObjectId, type: 'ParticleSystem', props: {} })));
+  const server = fixture([
+    { sceneObjectId: 1, type: 'ParticleSystem', props: {} },
+    { sceneObjectId: 6, type: 'ParticleSystem', props: { startSpeed: { type: 'RandomCurve' } } },
+  ]);
   const container = document.body.appendChild(document.createElement('div'));
   const view = createRoot(container);
   const particles = node => node.sceneObject.components.ParticleSystem;
@@ -112,14 +116,25 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     flushSync(() => { undo = scene.stepSceneHistory('undo'); });
     check(control('Duration').readOnly && control('Bounce').readOnly && control('Radius').readOnly
       && enabled('Shape').disabled && control('Loop').disabled && control('Shape').disabled
-      && control('Space').disabled, 'History did not lock particle fields');
+      && control('Space').disabled && control('Lifetime').querySelector('input').readOnly
+      && control('Lifetime').querySelector('button').disabled, 'History did not lock particle fields');
     await undo;
     await history('redo');
 
+    await edit(control('Gravity Modifier').querySelector('input'), '-2');
     await distribution('Lifetime', 'Random between two constants');
     const bounds = () => control('Lifetime').querySelectorAll('input');
     await edit(bounds()[1], '8', '81');
     await distribution('Lifetime', 'Curve');
+    await click(control('Lifetime').querySelector('[aria-label="Curve"]'));
+    const graph = document.querySelector('svg[aria-label="Curve graph"]');
+    check(graph && !graph.querySelector('[aria-label="Curve 2 key 1"]'), 'Unexpected second curve in Curve mode');
+    await edit(document.querySelector('[aria-label="Range start"]'), '-3');
+    graph.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    check(root.lifetime.curveRange[0] === -3, 'Single curve range');
+    await history('undo');
+    check(root.lifetime.curveRange[0] === 0, 'Range did not undo separately');
     await history('undo');
     check(bounds()[0].value === '5' && bounds()[1].value === '81', 'Lifetime range lost on undo');
     await click(control('Start Size').querySelector('input[type=checkbox]'));
@@ -141,7 +156,17 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await save();
     check(aria('Probability').value === '1' && server.writes.length === before, 'Invalid burst saved');
     await edit(aria('Cycles'), '3');
-    await edit(aria('Time').parentElement.nextElementSibling.querySelector('input'), '4', '45');
+    const count = () => aria('Time').parentElement.nextElementSibling;
+    await edit(count().querySelector('input'), '4', '45');
+    await click(count().querySelector('button.dropdown-toggle'));
+    await click([...count().querySelectorAll('.dropdown-item')]
+      .find(el => el.textContent === 'Random between two curves'));
+    check(count().querySelector('[aria-label="Curves"]'), 'Missing shared burst curve editor');
+    await history('undo');
+    check(count().querySelector('input').value === '45' && aria('Cycles').value === '3',
+      'Burst count must undo through its list');
+    aria('Cycles').focus();
+    await settle();
     await click(aria('Delete selected burst'));
     check(!aria('Time'), 'Burst deletion');
     await history('undo');
@@ -163,6 +188,7 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       && saved.collision.bounce.get() === 0.4, 'Common and collision fields did not reload');
     check(saved.shape.type.get() === 'Sphere' && saved.shape.sphere.radius.get() === 4
       && saved.shape.cone.angle.get() === 33, 'Shape switch lost parameters');
+    check(saved.gravityModifier.value[0] === -2, 'Gravity Modifier reload');
     check(saved.lifetime.valueType === 'Random' && saved.lifetime.value[1] === 81
       && saved.startSize.separateAxes && saved.startSize.values[1].value[0] === 7
       && saved.startColor.style === 'RandomGradient', 'Distribution reload');
@@ -205,6 +231,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       'Escape cleared an existing override');
     await distribution('Lifetime', 'Random between two constants');
     check(blue('Duration') && blue('Lifetime'), 'Missing local particle overrides');
+    const bound = control('Lifetime').querySelector('[aria-label="First bound"]');
+    type(bound, '8');
+    await finish(bound, 'Escape');
+    check(bound.value === '5' && blue('Lifetime'), 'Bound cancellation lost override');
     await click(settings('Emissions'));
     await click(enabled('Emissions'));
     await reject('Rate over time', '-2');
@@ -270,6 +300,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     check(!blue('Duration') && document.activeElement !== focused && control('Duration').value === '5'
       && particles(first).duration.get() === 17 && server.writes.length === prior,
       'Switching nested placements retained an unfinished preview');
+    await select(first);
+    await verifyCurves({
+      scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish, select,
+    });
   } finally {
     view.unmount();
     container.remove();

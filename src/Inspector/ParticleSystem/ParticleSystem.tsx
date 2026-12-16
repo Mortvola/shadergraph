@@ -1,11 +1,10 @@
 import React from 'react';
 import { CheckboxField, EnumField, NumberField } from '../Fields/Controls';
 import { particleFields as fields, particleModules as modules } from '../Fields/ParticleFields';
-import { PARTICLE_VALUE_DEFAULTS } from '../../Renderer/ParticleSystem/Types';
 import styles from './ParticleSystem.module.scss';
 import componentStyles from '../Component.module.scss'
 import { observer } from 'mobx-react-lite';
-import PSValueInput from './PSValueInput';
+import { ScalarField } from './PSValueInput';
 import PSColorInput from './PSColorInput';
 import PSModule from './PSModule';
 import PSRenderer from './PSRenderer';
@@ -35,26 +34,8 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         <NumberField {...row} spec={fields.startDelay} />
         <CheckboxField {...row} spec={fields.loop} labelFirst />
         <NumberField {...row} spec={fields.maxPoints} />
-        <Property
-          label="Lifetime"
-          property={particleSystemProps.lifetime}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="lifetime"
-        >
-          <PSValueInput value={particleSystemProps.lifetime}
-            historyPath={['lifetime']} historyDefault={PARTICLE_VALUE_DEFAULTS.lifetime}
-            sceneNode={sceneNode} />
-        </Property>
-        <Property
-          label="Start Speed"
-          property={particleSystemProps.startSpeed}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="startSpeed"
-        >
-          <PSValueInput value={particleSystemProps.startSpeed} historyPath={['startSpeed']} sceneNode={sceneNode} />
-        </Property>
+        <ScalarField {...target} spec={fields.lifetime} />
+        <ScalarField {...target} spec={fields.startSpeed} />
         <Property
           label="Start Size"
           property={particleSystemProps.startSize}
@@ -85,20 +66,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
           <PSColorInput value={particleSystemProps.startColor} historyPath={['startColor']} sceneNode={sceneNode} />
         </Property>
         <EnumField {...row} spec={fields.space} />
-        <Property
-          label="Gravity Modifier"
-          property={particleSystemProps.gravityModifier}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="gravityModifier"
-        >
-          <PSValueInput
-            value={particleSystemProps.gravityModifier}
-            historyPath={['gravityModifier']}
-            historyDefault={PARTICLE_VALUE_DEFAULTS.gravityModifier}
-            sceneNode={sceneNode}
-          />
-        </Property>
+        <ScalarField {...target} spec={fields.gravityModifier} />
       </div>
       <PSModule {...target} spec={modules.emissions}>
         <NumberField {...row} spec={fields.rate} />
@@ -151,17 +119,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         </Property>
       </PSModule>
       <PSModule {...target} spec={modules.lifetimeVelocity}>
-        <Property
-          label="Speed Modifier"
-          property={particleSystemProps.lifetimeVelocity.speedModifier}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="lifetimeVelocity.speedModifier"
-        >
-          <PSValueInput value={particleSystemProps.lifetimeVelocity.speedModifier}
-            historyPath={['lifetimeVelocity', 'speedModifier']}
-            sceneNode={sceneNode} />
-        </Property>
+        <ScalarField {...target} spec={fields.speedModifier} />
       </PSModule>
       <PSModule {...target} spec={modules.collision}>
         <NumberField {...row} spec={fields.bounce} />

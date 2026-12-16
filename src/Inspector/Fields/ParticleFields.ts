@@ -1,5 +1,7 @@
 import { comparer, runInAction } from 'mobx';
 import { ComponentType } from '../../Renderer/Types';
+import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
+import type PSValue from '../../Renderer/Properties/PSValue';
 import type PropertyBase from '../../Renderer/Properties/PropertyBase';
 import { ShapeType } from '../../Renderer/ParticleSystem/Types';
 import type { PSColorDescriptor, PSValue3DDescriptor, PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
@@ -56,6 +58,13 @@ export const particleModules = {
     p => ({ field: p.renderer.enabled })),
 };
 
+function scalarField(
+  path: 'lifetime' | 'startSpeed' | 'gravityModifier' | 'lifetimeVelocity.speedModifier',
+  label: string, source: (owner: ParticleSystemProps) => PSValue,
+) {
+  return { ...inspectorField(particle, path, { label }, owner => descriptor(source(owner))), source };
+}
+
 export const particleFields = {
   duration: inspectorField(particle, 'duration', { label: 'Duration', unit: 's' }, p => ({ field: p.duration })),
   startDelay: inspectorField(particle, 'startDelay', { label: 'Start Delay', unit: 's' },
@@ -80,12 +89,10 @@ export const particleFields = {
   hemisphereRadius: inspectorField(particle, 'shape.hemisphere.radius', {
     label: 'Radius', visible: p => p.shape.type.get() === ShapeType.Hemisphere,
   }, p => ({ field: p.shape.hemisphere.radius })),
-  lifetime: inspectorField(particle, 'lifetime', { label: 'Lifetime' }, p => descriptor(p.lifetime)),
-  startSpeed: inspectorField(particle, 'startSpeed', { label: 'Start Speed' }, p => descriptor(p.startSpeed)),
-  gravityModifier: inspectorField(particle, 'gravityModifier', { label: 'Gravity Modifier' },
-    p => descriptor(p.gravityModifier)),
-  speedModifier: inspectorField(particle, 'lifetimeVelocity.speedModifier', { label: 'Speed Modifier' },
-    p => descriptor(p.lifetimeVelocity.speedModifier)),
+  lifetime: scalarField('lifetime', 'Lifetime', p => p.lifetime),
+  startSpeed: scalarField('startSpeed', 'Start Speed', p => p.startSpeed),
+  gravityModifier: scalarField('gravityModifier', 'Gravity Modifier', p => p.gravityModifier),
+  speedModifier: scalarField('lifetimeVelocity.speedModifier', 'Speed Modifier', p => p.lifetimeVelocity.speedModifier),
   startSize: inspectorField(particle, 'startSize', { label: 'Start Size' }, p => descriptor(p.startSize)),
   startRotation: inspectorField(particle, 'startRotation', { label: 'Start Rotation' },
     p => descriptor(p.startRotation)),
