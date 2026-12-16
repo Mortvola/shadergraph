@@ -1735,8 +1735,7 @@ test('live writes bypass authoring reactions, component snapshots and scene save
   assert.equal(registrations([]), 0);
   for (const type of ['Transform', 'Light', 'Cube', 'AnimationPlayer', 'ParticleSystem']) {
     const count = registrations([type]);
-    if (type === 'Transform' || type === 'AnimationPlayer') assert.equal(count, 0);
-    if (type === 'ParticleSystem') assert.equal(count, 1);
+    assert.equal(count, type === 'ParticleSystem' ? 1 : 0, type);
     t.diagnostic(type + ' default construction reaction registrations: ' + count);
   }
 
@@ -6583,7 +6582,7 @@ function playerControls(node) {
 
 // Use the production SceneObject so explicit renames and player field synchronization
 // follow the same paths as a scene opened by the editor.
-async function nestedPersistenceScene(t, player = false) {
+async function nestedPersistenceScene(t, player = false, components = {}) {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
     user: process.env.DB_USER, database: process.env.DB_DATABASE,
@@ -6610,6 +6609,10 @@ async function nestedPersistenceScene(t, player = false) {
     await db.query("insert into components(scene_object_id,type,props) values ($1,'AnimationPlayer',$2)",
       [actor.objectId, JSON.stringify({ clips, autoplay: 'Walk', speed: 1 })]);
   }
+  for (const [type, descriptor] of Object.entries(components)) {
+    await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
+      [actor.objectId, type, JSON.stringify(descriptor)]);
+  }
   const group = await PropertyScene.fromDescriptor(rig);
   await group.instantiatePrefab(actor.id, group.root);
   const stage = await PropertyScene.fromDescriptor(world);
@@ -6627,6 +6630,126 @@ async function nestedPersistenceScene(t, player = false) {
   }
   return { scene, local, sibling, reopened, load };
 }
+
+// Load the real material subscription registry with a preloaded shader.
+// The scene fixture substitutes drawable creation, so no GPU is needed.
+async function runtimePlacements(t) {
+  const fixture = await nestedPersistenceScene(t, true, {
+    Transform: {}, Light: { linear: 0.25 }, Cube: { materialId: 1, castShadows: true },
+    ParticleSystem: { emissions: { rate: 12 }, renderer: { materialId: 1 } },
+  });
+  const { materialManager } = load('src/Renderer/Materials/MaterialManager.ts', {
+    '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
+    '../../Animation/Material': materialFields,
+  });
+  materialManager.materialItems.set(1, {
+    shaderId: 4, properties: [],
+    shaderDescriptor: { properties: [{ name: 'tint', dataType: 'color', value: [1, 0, 0, 1] }] },
+  });
+  t.mock.method(sceneMaterials, 'resolveParameters', materialManager.resolveParameters.bind(materialManager));
+  return { ...fixture, materialManager };
+}
+
+function tintHandles(node) {
+  return [node.cubeRuntime.material.parameter('tint'), node.particleRuntime.material.parameter('tint')];
+}
+
+test('warmed runtime handles isolate all five components and both material slots from authoring', async t => {
+  const { scene, local, sibling, materialManager } = await runtimePlacements(t);
+  const [cube, emitter] = tintHandles(local);
+  const [otherCube, otherEmitter] = tintHandles(sibling);
+  const props = local.sceneObject.components;
+  const snapshot = () => Object.fromEntries(Object.entries(props).map(([type, component]) =>
+    [type, editing.snapshot(component.toDescriptor(false))]));
+  const authored = snapshot();
+  const history = [scene.sceneUndo.length, scene.sceneRedo.length];
+  const checks = [];
+  function watch(target, ...methods) {
+    for (const method of methods) checks.push([method, t.mock.method(target, method)]);
+  }
+  watch(mobx, 'reaction', 'autorun');
+  watch(editing, 'snapshot', 'propertyDefinition');
+  watch(inheritance, 'resolveFields', 'placementLayers', 'modifierChain');
+  watch(local, 'getTopLevelModifierNode', 'syncRenderComponent');
+  watch(scene.saves, 'enqueue');
+  watch(scene, 'recordSceneEdit');
+  watch(materialManager.saves, 'enqueue');
+  watch(materialManager, 'animatedValues');
+  watch(local.sceneObject, 'toDescriptor');
+  for (const component of Object.values(props)) watch(component, 'toDescriptor');
+  const probe = new mobx.Reaction('warmed handles', () => {}, error => { throw error; });
+  try {
+    probe.track(() => {
+      for (let i = 1; i <= 100; i++) {
+        local.transformRuntime.setPosition(i, 2, 3);
+        local.lightRuntime.linear = i;
+        local.cubeRuntime.castShadows = i % 2 === 1;
+        local.animationPlayerRuntime.speed = i;
+        local.particleRuntime.emissionRate = i;
+        cube.value = [0, i, 0, 1];
+        emitter.value = [0, 0, i, 1];
+        assert.equal(local.transformRuntime.worldMatrix[12], i);
+        assert.equal(local.lightRuntime.linear, i);
+        assert.equal(local.cubeRuntime.castShadows, i % 2 === 1);
+        assert.equal(local.animationPlayerRuntime.speed, i);
+        assert.equal(local.animationPlayerRuntime.autoplay, 'Walk');
+        assert.equal(local.particleRuntime.emissionRate, i);
+        assert.equal(local.cubeRuntime.material.parameter('tint').value[1], i);
+        assert.equal(local.particleRuntime.material.parameter('tint').value[2], i);
+      }
+    });
+    assert.deepEqual(mobx.getDependencyTree(probe).dependencies ?? [], []);
+  } finally {
+    probe.dispose();
+  }
+  await scene.pendingSaves;
+  for (const [name, spy] of checks) {
+    assert.equal(spy.mock.callCount(), 0, name);
+    spy.mock.restore();
+  }
+  assert.deepEqual(snapshot(), authored);
+  assert.deepEqual([scene.sceneUndo.length, scene.sceneRedo.length], history);
+  assert.equal(scene.saveErrors.size, 0);
+  const verifyDefaults = (node, slotA, slotB) => {
+    assert.equal(node.transformRuntime.position[0], 0);
+    assert.equal(node.lightRuntime.linear, 0.25);
+    assert.equal(node.cubeRuntime.castShadows, true);
+    assert.equal(node.animationPlayerRuntime.speed, 1);
+    assert.equal(node.particleRuntime.emissionRate, 12);
+    for (const handle of [slotA, slotB]) assert.deepEqual([...handle.value], [1, 0, 0, 1]);
+  };
+  verifyDefaults(sibling, otherCube, otherEmitter);
+  local.resetRuntime();
+  verifyDefaults(local, cube, emitter);
+  t.diagnostic('100 live iterations across five components and two material slots, zero authoring calls');
+});
+
+test('prefab navigation releases old material subscriptions and detaches emitters on entry and return', async t => {
+  const { scene, local, sibling, materialManager } = await runtimePlacements(t);
+  const watch = node => {
+    const handles = tintHandles(node);
+    assert.ok(handles.every(handle => handle.valid));
+    const detach = t.mock.method(node.particleSystem, 'detachEmitter');
+    return () => {
+      assert.ok(handles.every(handle => !handle.valid));
+      assert.equal(detach.mock.callCount(), 1);
+      assert.equal(materialManager.placements.size, 0);
+      assert.deepEqual(tintHandles(node), [undefined, undefined]);
+    };
+  };
+  const old = [watch(local), watch(sibling)];
+  assert.equal(materialManager.placements.get(1).size, 4);
+  assert.equal(await scene.pushTree(local.id, local.sceneId), true, scene.treeError);
+  for (const released of old) released();
+  const inner = watch(scene.root);
+  assert.equal(materialManager.placements.get(1).size, 2);
+  assert.equal(await scene.popTree(), true, scene.treeError);
+  inner();
+  const restored = scene.root.children[0].children[0];
+  assert.notEqual(restored, local);
+  assert.ok(tintHandles(restored).every(handle => handle.valid));
+  assert.equal(materialManager.placements.get(1).size, 2);
+});
 
 test('field batches remove autoplay atomically while preserving explicit Off and equal overrides', async t => {
   const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
@@ -7489,6 +7612,8 @@ test('nested animated light cubes isolate live changes from overrides, history a
       t.mock.method(node, 'getTopLevelModifierNode'),
       ...Object.values(node.sceneObject.components).map(props => t.mock.method(props, 'toDescriptor')),
     ]);
+    probes.push(t.mock.method(playback, 'compilePlayer'), t.mock.method(playback, 'rebuild'),
+      t.mock.method(bindingModule, 'descendants'), t.mock.method(inheritance, 'resolveFields'));
     playback.pause();
     a.transformRuntime.setPosition(9, 6, 0);
     a.lightRuntime.color = [0, 0.25, 0.75, 1];
@@ -7527,7 +7652,18 @@ test('nested animated light cubes isolate live changes from overrides, history a
     assert.deepEqual(settings(a), saved);
     assert.deepEqual([...a.light.props.color], [1, 1, 1, 1]);
     assert.equal(a.transformRuntime.worldMatrix[12], 4);
+    // Live writes after Stop remain local and a new session starts from authored state.
+    a.transformRuntime.setPosition(7, 8, 9);
+    a.lightRuntime.linear = 0.75;
+    a.cubeRuntime.castShadows = true;
+    a.animationPlayerRuntime.speed = 4;
+    tint.value = [0, 0, 1, 1];
+    assert.deepEqual(settings(a), [8, 0.75, true, 4]);
+    assert.deepEqual(settings(b), original);
+    assert.equal(history(), before);
+    assert.equal(writes, 0);
     playback.play();
+    assert.deepEqual(settings(a), saved);
     await frame(1000);
     await frame(1250);
     assert.equal(a.transformRuntime.worldMatrix[12], 0.5);

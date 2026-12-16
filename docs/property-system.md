@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.3.5 complete. Milestone 10.4 (runtime isolation verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.4.0 complete. Milestone 10.4.1 (live property access) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -813,6 +813,14 @@ The [saved browser checks](scene-history-testing.md#saved-hierarchy-and-animatio
 
 On December 16, 2026 all 132 scene-history tests, 68 property, animation and budget tests, both Inspector suites, WebGPU rendering and TypeScript checks passed. All 23 workloads met their original budgets. The [additional 10.0 comparison](property-benchmarks.md#milestone-1035--persistence-integration-verification) flagged partial-channel allocation estimates twice. Finer paired sampling found no increase against the pre-10.3 control. Retain the original limits and recheck this workload during final verification.
 
+## Milestone 10.4.0 — Runtime isolation baseline
+
+The [dependency audit](property-cleanup.md#runtime-boundaries) separates setup and structural changes from repeated access. The [regression probes](scene-history-testing.md#runtime-isolation-baseline) cover all five built-in components and both material slots on two nested placements. They also check playback after binding, writes after Stop and resource release on prefab entry and return.
+
+On December 16, 2026 the 100-iteration probe observed no MobX dependencies, new reactions or autoruns, inheritance lookups, authoring snapshots, history entries or queued saves on the monitored paths. Reset restored authored values and the sibling retained its own values. The WebGPU test counted six light buffer uploads over 30 frames. These checks establish behavior. They do not measure retained memory or prove that all runtime APIs are allocation-free.
+
+The next steps cover the remaining access patterns, structural invalidation, GPU writes and cached scene ownership. Keep the [partial-channel sampling discrepancy](property-benchmarks.md#partial-channel-allocation-follow-up) open for final verification. Measure retained heap and animation fan-out in 10.5.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -917,7 +925,12 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.3.3. Consolidate renames | [Make name edits explicit](#milestone-1033--rename-consolidation). Verify definition and placement history, conflict checks and retry behavior. |
 | [x] | 10.3.4. Retire obsolete descriptor paths | [Migrate remaining test callers](#milestone-1034--retire-obsolete-descriptor-paths). Remove unused queue branches and keep recovery needed by field and transform edits. |
 | [x] | 10.3.5. Verify persistence integration | [Recheck mounted controls, database storage, conflicts, history and performance](#milestone-1035--persistence-integration-verification) against existing references. |
-| [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |
+| [x] | 10.4.0. Establish runtime isolation baseline | [Audit runtime dependencies](#milestone-1040--runtime-isolation-baseline) and guard repeated live access, playback and prefab navigation. |
+| [ ] | 10.4.1. Verify live property access | Extend coverage to additional handle operations, invalid inputs, reset and writes during playback and after Stop. Verify sibling isolation and keep authoring and history out of steady-state access. |
+| [ ] | 10.4.2. Verify animation binding invalidation | Check clip, hierarchy, component and asset changes. Verify unchanged frames reuse bindings and Stop releases the session observer. |
+| [ ] | 10.4.3. Verify GPU dirty tracking | Trace live, animated and masked parameter changes through material and light uploads. Check identical values, resource replacement and paused retries. |
+| [ ] | 10.4.4. Verify scene and binding lifetimes | Distinguish cached scene switches, prefab navigation, reparenting and permanent removal. Check emitters, subscriptions, pending loads and fresh bindings on return. |
+| [ ] | 10.4.5. Verify runtime integration | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
 

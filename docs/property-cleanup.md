@@ -50,29 +50,37 @@ The former unsaved-key set had no readers after the legacy scene writers were re
 
 The [scene-history probe](../tests/scene-history/scene-history.test.cjs) counts calls to MobX `reaction` during default component construction, checking separately that an empty scene object registers zero reactions after 10.3.3. These are registrations in the model fixture. They exclude React observers, computed values, playback sessions and GPU resources. They do not measure retained objects.
 
-| Component | Registrations | What to investigate |
-| --- | ---: | --- |
-| Transform | 4 | Three vector callbacks and the enabled wrapper |
-| Light | 0 | Explicit [field synchronization](../src/Renderer/Properties/LightProps.ts) is already in place |
-| Cube | 2 | Material and shadow wrappers synchronize through [explicit application](../src/Renderer/Properties/CubeProps.ts) |
-| Animation Player | 4 | Clips, autoplay, speed and machine wrappers |
-| Particle System | 37 | Nested fields plus the component snapshot reaction |
+| Default component | 10.0 reactions | 10.4.0 reactions |
+| --- | ---: | ---: |
+| Transform | 4 | 0 |
+| Light | 0 | 0 |
+| Cube | 2 | 0 |
+| Animation Player | 4 | 0 |
+| Particle System | 37 | 1 |
 
-[Property](../src/Renderer/Properties/Property.ts) registers a reaction even without a callback. Silent replacement disables and reinstalls it. [PropertyBase](../src/Renderer/Properties/PropertyBase.ts) reads the current callback when the reaction runs. Some owners attach callbacks after construction, including [module enablement](../src/Renderer/Properties/PSModule.ts). A constructor-only callback check could silently drop notifications.
-
-One silent rate replacement produced **one full particle snapshot and one reaction registration**. [Emissions](../src/Renderer/ParticleSystem/Emissions.ts) writes rate and enablement directly during assignment. The separate particle reaction also maintains the authored snapshot used by reset and applies changed settings to prepared runtime data. It runs on authored changes, including silent previews. The component does not retain the disposer. Verify ownership and reachability before attributing a leak. Retest reset, cancellation, inherited propagation, undo and resource replacement after changing it.
+At 10.0 a silent rate replacement created a full particle snapshot and registered another reaction. At 10.4.0 both counts are zero. [Property](../src/Renderer/Properties/Property.ts) registers a reaction only while a callback is attached. The [particle authoring reaction](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) collects scalar changes and observes computed descriptors for editable distributions, gradients and bursts. It updates the authored reset snapshot and patches the runtime. The component does not retain a disposer. Check reachability during lifecycle verification before attributing a leak.
 
 ## Runtime boundaries
 
-- [SceneNode](../src/Scene/Types/SceneNode.ts) owns placement-local runtime handles. A fresh playback session and Stop restore authored state. The 100-write probe exercises transform position, world matrices and emission rate. It detected no MobX dependencies, additional reactions, component serialization, top-level modifier resolution or scene saves. The nested playback test also checks both placements after binding, across pause, live writes and resume.
-- [Playback.watch](../src/Animation/Playback.ts) owns a session autorun and computed binding plans. Rebinding and Stop release the old subscription. [Track bindings](../src/Animation/TrackBindings.ts) resolve destinations during setup. Keep discovery and structural invalidation outside repeated sampling. [Paused Inspector checks](property-system.md#milestone-96--inspector-integration-verification) run only for the selected animated node.
-- [ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts) prepares emitter settings and samplers on changes. [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) consumes prepared data during simulation and presentation. The existing dependency probe checks these loops after resource warm-up.
-- [MaterialManager](../src/Renderer/Materials/MaterialManager.ts) registers weak placement references. [MaterialRuntime.clear](../src/Renderer/Materials/MaterialRuntime.ts) unsubscribes and releases handles. [Material](../src/Renderer/Materials/Material.ts) uploads dirty uniforms. Preserve invalidation on asset changes and the paused resource retry path.
-- Removing a subtree from the scene index calls `releaseBindings`. Prefab navigation retains prior roots in `rootStack`. In 10.4 check detached emitters and material subscriptions. In 10.5 measure retained heap over repeated navigation and measure animation fan-out separately from binding refresh.
+The 10.4.0 audit covers the following paths. See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
+
+| Area | Setup or change | Repeated access |
+| --- | --- | --- |
+| [SceneNode](../src/Scene/Types/SceneNode.ts) | Each expanded placement owns live handles. Reset reads authored values at Stop and session start. | Transform, Light, Cube, Particle System and Animation Player handles hold live values. The nested probe checks both material slots as well. |
+| [Playback](../src/Animation/Playback.ts) | A session autorun observes computed player plans, addresses and layout. Rebinding and Stop dispose the previous observer. [Player settings](../src/Animation/AnimationPlayer.ts) expose clips, autoplay and the state machine to binding discovery. | Sampling uses prepared [track bindings](../src/Animation/TrackBindings.ts). Speed changes go through the command timeline. Pause, live writes and resume did not recompile the player, walk descendants or rebuild layout in the nested playback probe. |
+| [ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts) | Authored edits and explicit patches prepare settings, samplers and asset requests. Reading settings after a live scalar change can create a new frozen snapshot. | [Simulation and presentation](../src/Renderer/ParticleSystem/ParticleSystem.ts) consume prepared values. Direct rate and enablement access bypasses settings snapshot creation. |
+| [MaterialManager](../src/Renderer/Materials/MaterialManager.ts) | First successful parameter lookup registers a weak reference. Asset edits refresh handles. [Clear](../src/Renderer/Materials/MaterialRuntime.ts) unsubscribes and invalidates them. | Cached lookups use the placement's name and ID map. A vector read after a write can create a frozen copy. [UniformValues](../src/Animation/Material.ts) checks revisions and compares effective channels before [Material](../src/Renderer/Materials/Material.ts) uploads dirty uniforms. |
+| [LightBuffer](../src/Renderer/LightBuffer.ts) | Replacing a view's target buffer forces an upload. | The buffer compares packed words with the last successful upload. Unchanged frames still perform that comparison. |
+
+### Scene ownership to verify in 10.4.4
+
+- [Prefab navigation](../src/Scene/Types/Scene.ts) deindexes the old subtree and calls `releaseBindings`. The old root can remain in `rootStack`. Returning reconstructs a tree. The new probe verifies material unsubscribe, invalidation, emitter detachment and fresh handles on this route.
+- [Scene project items](../src/Project/Types/SceneProjectItem.ts) cache opened scenes. [Store](../src/State/store.ts) calls `removeScene` on departure. That operation detaches the rendered root and is also used before rendering the same scene again. Check inactive work and resource reuse separately from permanent removal. Cache retention alone does not demonstrate a leak.
+- Reparenting preserves live handles and player commands. Permanent removal clears material bindings, invalidates pending cube requests and detaches emitters. Check late resource completion, player subscriptions and repeated navigation before changing ownership. Reserve heap measurements for 10.5.
 
 ## Regression checks before retiring callbacks
 
-Run `npm run test:scene-history` with the [temporary server](scene-history-testing.md). The diagnostic counts are observations so cleanup can reduce them. The isolation and persistence assertions remain mandatory.
+Run `npm run test:scene-history` with the [temporary server](scene-history-testing.md). The reaction assertions use the 10.4.0 counts above. The isolation and persistence assertions remain mandatory.
 
 1. Reject an axis write with a newer rotation drag still open. Confirm the viewport retains the drag, reload sees the old values, and finishing creates one undoable edit. Repeat on definitions and placements. Reading `pendingSaves` flushes drafts, so the test captures the older promise before starting the drag.
 2. Reject a position write while an Inspector edit sets Scale X to zero. Verify that the scale persists through Undo, Redo and reload without resurrecting the rejected position. This replaced the legacy direct setter case in 10.1.

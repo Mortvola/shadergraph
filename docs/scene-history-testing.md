@@ -90,6 +90,17 @@ To test restructuring manually, place a prefab containing a child and grandchild
 
 The automated suite also exercises runtime-only speed and parameter writes, seeking, binding reuse and saved prefab values. The Inspector's Speed field makes an authored edit.
 
+## Runtime isolation baseline
+
+Run `npm run test:scene-history` with the temporary database. The [headless tests](../tests/scene-history/scene-history.test.cjs) use production scene objects and runtime handles. They substitute drawable creation and preload a shader in the material manager. The probes run only in tests.
+
+1. Check default reaction counts against the [dependency audit](property-cleanup.md#reaction-costs-and-ownership). Silent emission-rate replacement must register no additional reaction and build no whole particle descriptor.
+2. Resolve cube and emitter tint handles on two nested Actor placements before starting the probe. Repeat live writes and reads 100 times on one Actor. Check the MobX dependency tree, reaction and autorun registration, inheritance helpers, material discovery, descriptor and field snapshots, save queues and history. Compare authored values before and after. Verify the sibling and reset values independently.
+3. Warm the nested animated Light and Cube fixture, pause, write live values, resume and advance two frames. Check that the player plan and layout stay intact. After Stop, change live values again and verify a new session starts with the authored settings. Check reopened values, clip revision and undo/redo history.
+4. Enter the Actor prefab and return. Each transition must invalidate the previous material handles, empty the subscription registry and detach the old emitters. The reconstructed Actor must resolve usable handles again. This case does not exercise cached scene switching or measure garbage collection.
+
+Run `npm run test:rendering` for actual light and material buffer writes, and both Inspector suites for the editor-facing behavior. GPU upload counts are independent of the headless access probes.
+
 ## Scene save recovery
 
 Run `npm run test:scene-history` to check these cases against temporary PostgreSQL storage.
