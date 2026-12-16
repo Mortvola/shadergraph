@@ -80,6 +80,24 @@ export async function verifyParticleBindings(check) {
   await scene.stepSceneHistory('redo');
   check(lifetime.override && curve().points[0].y === 6, 'Curve redo');
 
+  // Reject a different field while the curve editor owns a newer preview.
+  const rate = bind('rate', first);
+  rate.begin();
+  rate.preview(17);
+  await rejectCommit(rate, () => {
+    lifetime.begin();
+    move(9);
+  });
+  check(!rate.override && rate.value === 2 && first.particleRuntime.emissionRate === 2
+    && lifetime.override && curve().points[0].y === 9, 'Rate rollback displaced the curve draft');
+  lifetime.commit();
+  await scene.pendingSaves;
+  const [saved, sibling] = placements(await server.load()).map(props);
+  check(!saved.emissions.rate.override && saved.lifetime.curve[1].points[0].y === 9
+    && sibling.lifetime.curve[1].points[0].y === 1, 'Failed rate leaked into the next placement save');
+  await scene.stepSceneHistory('undo');
+  check(curve().points[0].y === 6 && !rate.override, 'Undo restored a rejected field');
+
   const color = bind('color');
   const tint = props(scene.root).lifetimeColor.color;
   const alpha = value => tint.editWithoutAutosave(() => tint.gradients[1].alphaChange(0, value));

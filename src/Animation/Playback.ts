@@ -5,7 +5,7 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
-import { descendants, type Authored } from './Bindings';
+import { descendants } from './Bindings';
 import { Destination, type Input } from './TrackBindings';
 import {
   addressKey, constrainValue, sample, type Clip, type PropertySpec, type PropertyTrack,
@@ -723,7 +723,7 @@ export default class Playback {
       // Consumers compare previous membership when releasing a channel. Keep
       // the old masks intact until they receive the replacement overlay.
       if (!dest.overlay || layoutChanged) {
-        const components: Authored = {};
+        const components = dest.createComponents();
         let materialMasks: PositionPreview['materialMasks'];
         for (const slot of dest.slots) {
           if (!slot.written || slot === dest.translate || slot === dest.rotate || slot === dest.scale) continue;

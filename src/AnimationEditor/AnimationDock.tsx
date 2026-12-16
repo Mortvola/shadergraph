@@ -3,11 +3,12 @@ import { ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, Circle, Copy
   Diamond, Film, Redo2, Undo2, Magnet, Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
 import { computed } from 'mobx';
-import { descendants, readProperties, type Authored } from '../Animation/Bindings';
+import { descendants, pinnedParticleValues, readProperties } from '../Animation/Bindings';
 import { degToRad, radToDeg } from '../Renderer/Math';
 import { observer } from 'mobx-react-lite';
 import AnimationPlayer, { type Position, type PositionPreview } from '../Animation/AnimationPlayer';
 import { ComponentType } from '../Renderer/Types';
+import type { ParticleSystemPropsInterface } from '../Renderer/ParticleSystem/ParticleSystemPropsInterface';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { PanelTitle } from '../Widgets/PanelTitle';
 import NumberInput from '../Inspector/NumberInput';
@@ -137,10 +138,21 @@ const SceneValues = observer(function SceneValues({ playback, node, children }: 
   const pose = !editing && node && playback?.active ? playback.pose(node) : undefined;
   const fields: Partial<Record<Property, Controls>> = {};
   if (pose && node) {
-    const values: Authored = {
-      ...readProperties(node.sceneObject.components, node.animatedMaterials),
-      ...pose.components, translate: pose.position,
-    };
+    const components = node.sceneObject.components;
+    const values = readProperties(components, node.animatedMaterials);
+    // Read unkeyed script values only when publishing the selected scene pose.
+    // Distributions have no single value to display. Never sample them here.
+    const particles = components.ParticleSystem as ParticleSystemPropsInterface | undefined;
+    if (particles) {
+      const emitter = particles.emissions.runtime;
+      values.emissionRate = [emitter.emissionRate];
+      for (const property of ['startSpeed', 'lifetime', 'gravityModifier'] as const) {
+        const value = emitter.animationConstant(property);
+        values[property] = value === undefined ? undefined : [value];
+      }
+    }
+    Object.assign(values, pose.components);
+    values.translate = pose.position;
     if (pose.rotation) values.rotate = pose.rotation;
     if (pose.scale) values.scale = pose.scale;
     for (const property of Object.keys(values) as Property[]) {
@@ -693,7 +705,7 @@ const AnimationDock = observer(function AnimationDock({
     const target = { ...rootPosition, ...address };
     // The pinned pose already includes authored fallbacks and staged edits.
     // Use all its axes independently of any suspended scene playback.
-    const components: Authored = {};
+    const components = pinnedParticleValues(node, authored);
     for (const property of Object.keys(authored) as Property[]) {
       if (!authored[property] || property === 'translate' || property === 'rotate' || property === 'scale') continue;
       const dest = bind(address, property);

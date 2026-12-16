@@ -3,7 +3,7 @@ import type { MaterialKey } from './Material';
 import {
   axes, propertySpec, sample, targetKey, type Clip, type Curve, type Property, type PropertySpec, type PropertyTrack,
 } from './Clip.ts';
-import { readProperties, type Authored } from './Bindings.ts';
+import { pinnedParticleValues, readProperties, type Authored } from './Bindings.ts';
 import { activeClips, type Sequence } from './Sequence.ts';
 import type { ParticleSystemPropsInterface } from '../Renderer/ParticleSystem/ParticleSystemPropsInterface';
 import type SceneNode from '../Scene/Types/SceneNode';
@@ -74,6 +74,10 @@ export class Destination<S> {
     this.node = node;
     this.position = node.transformRuntime.position;
     this.authored = readProperties(node.sceneObject.components);
+  }
+
+  createComponents(): Authored {
+    return this.preview ? pinnedParticleValues(this.node, this.authored) : {};
   }
 
   bind(source: S, clip: Clip, track: PropertyTrack) {

@@ -359,3 +359,28 @@ The first run exceeded setup limits in all five animation workloads. Rerunning t
 | Billboard draw, p95 | 11.0 | 13.7 | 18.0 |
 
 Six of eight property workloads and two of five particle workloads passed in the final workspace run. Checksums, allocation and retained heap stayed within their budgets. All eight timing misses reproduced on the control, including plain reads. These workloads do not exercise the changed playback notification path. The comparison does not establish a cause. Keep the limits unchanged and repeat on an idle reference machine, especially the GPU draw and transform script checks, before final performance sign-off.
+
+## Milestone 9.5.8 — Particle Inspector integration
+
+On December 16, 2026, all 18 workloads passed the unchanged budgets on both the pre-migration control (`53a1000`, milestone 9.5.0) and the final workspace. The final workspace also passed with the control as its reference. The [eight timing misses from 8.7](#outstanding-timing-checks) did not recur. These measurements do not explain the earlier slowdown.
+
+The machine used an Apple M1, Darwin 25.5.0 arm64, Chrome 159.0.8154.59 and V8 15.9.128.52. Each revision ran `npm run check:properties`, `npm run check:particles` and `npm run check:animation` separately, with three independent browser launches per suite. Reports were captured to temporary files with `--capture` and checked using the harness's [compare function](../tests/performance/budgets.mjs). Environment and output checks passed. Setup, median, p95, retained heap, allocation, collection count and GC time stayed within limits.
+
+Selected property workloads and all particle and animation workloads are shown in milliseconds. Each pair gives 9.5.0 / 9.5.8.
+
+| Workload | Median | p95 | Setup |
+| --- | ---: | ---: | ---: |
+| plain | 0.9 / 0.9 | 1.2 / 1.2 | 0.1 / 0.1 |
+| runtime | 0.9 / 0.9 | 1 / 1 | 0.2 / 0.4 |
+| script | 3.3 / 3.4 | 3.5 / 3.6 | 36.2 / 36 |
+| particles | 0.4 / 0.4 | 0.5 / 0.5 | 25.8 / 25.8 |
+| burstBirths | 0.3 / 0.3 | 0.9 / 0.8 | 7.5 / 6.9 |
+| lifetimeMotion | 0.3 / 0.3 | 0.4 / 0.4 | 4 / 3.9 |
+| groundImpacts | 0.1 / 0.1 | 0.3 / 0.3 | 4.5 / 4.3 |
+| billboardPose | 0.2 / 0.2 | 0.3 / 0.3 | 17.2 / 17.1 |
+| billboardDraw | 1.7 / 1.7 | 5 / 4.4 | 5.2 / 5.2 |
+| denseTracks | 0.9 / 0.9 | 1.2 / 1.2 | 88.3 / 83.1 |
+| partialChannels | 0.2 / 0.2 | 0.3 / 0.3 | 25.7 / 25.9 |
+| layerBlend | 0.2 / 0.2 | 0.3 / 0.3 | 28.6 / 27.2 |
+| shaderParameters | 0.05 / 0.0375 | 0.0625 / 0.0625 | 137.6 / 130.3 |
+| materialSwap | 0.1 / 0.1 | 0.2 / 0.2 | 133.3 / 125.4 |

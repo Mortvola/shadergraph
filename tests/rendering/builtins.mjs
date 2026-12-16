@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { verifyParticleAnimation } from './particle-animation.jsx';
 import { verifyRendererRetry } from './particle-renderer.jsx';
 import { modelManager } from '../../src/Renderer/Models/ModelManager';
 import SceneNode from '../../src/Scene/Types/SceneNode';
@@ -281,6 +282,7 @@ window.verifyBuiltins = async () => {
   await batchDraw(mesh, 4);
   check(writes.get(instance.fragBindings.uniformsBuffer) === 1, 'Expected one upload across all particles');
   await verifyRendererRetry(renderer, box.renderNode, check);
+  await verifyParticleAnimation(renderer, check);
   const error = await device.popErrorScope();
   check(!error, error?.message);
   check(!errors.length, errors.join('\n'));

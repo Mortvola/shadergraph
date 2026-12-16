@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.7 complete. Milestone 9.5.8 (particle integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.8 complete. Milestone 9.6 (Inspector integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -599,7 +599,7 @@ Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until 
 
 ### Follow-up checks during migration
 
-- The mounted tests cover scalar and 3D curves, colors, gradient keys, HDR, alpha and burst lists. The [renderer checks](#milestone-957--particle-renderer) cover asset selection, drops and recovery. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+- The mounted tests cover scalar and 3D curves, colors, gradient keys, HDR, alpha and burst lists. The [renderer checks](#milestone-957--particle-renderer) cover asset selection, drops and recovery. See [particle integration verification](#milestone-958--particle-integration-verification) for animation and runtime checks.
 
 ## Milestone 9.5.1 — Particle field bindings
 
@@ -690,13 +690,25 @@ Click **Retry** beside an error or drop the same asset again. Load failures requ
 - `npm run test:rendering` [mounts the renderer controls](../tests/rendering/particle-renderer.jsx), assigns a model and material, then retries an unusable model with a real WebGPU mesh while the emitter stays paused.
 - `npm run test:scene-history` covers database replay, load races and paused resource replacement.
 
+## Milestone 9.5.8 — Particle integration verification
+
+Scene playback and pinned clip editing use different particle inputs. During scene playback, the read-only [Inspector](../src/AnimationEditor/AnimationDock.tsx) reads live emission rate and constant speed, lifetime and gravity when the selected pose is published. Keys take precedence. Curves and random distributions have no single live number to display. A script write alone does not trigger an Inspector refresh while paused.
+
+Pinned clip preview uses [authored particle values](../src/Animation/Bindings.ts) for unkeyed scalar channels. Both fixed simulation steps and the displayed pose use these defaults. Unpinning restores the suspended scene and its live values. Stopping scene playback clears the simulation and restores authored settings.
+
+- `npm run test:rendering` [mounts the Inspector with the animation dock](../tests/rendering/particle-animation.jsx). A scripted lifetime of seven seconds and an authored lifetime of four expose any disagreement with spawned particles. The test compares seeded billboard transforms across pause, backward seek and unpin, checks scrubbing and guards against component serialization, saves and history entries.
+- `npm run test:inspector` exercises nested placements, Apply, Revert, Undo, Redo and reload. The [binding test](../tests/inspector/particle-bindings.mjs) rejects a rate override during a lifetime curve preview. The rejected rate must stay inherited after the curve saves and reloads. Undo restores the prior curve and the sibling stays unchanged.
+- `npm run test:scene-history` covers database replay, placement isolation, runtime resets and paused pose notifications. See the [paired benchmarks](property-benchmarks.md#milestone-958--particle-inspector-integration) for runtime costs.
+
+The [authoring reaction](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) still compares component snapshots on authored changes, including silent previews. Particle updates and presentation read prepared runtime state. The Inspector builds a burst count descriptor when editing that row. [SceneObject](../src/Scene/Types/SceneObject.ts) still installs the legacy whole-component save callback. Retiring it and checking any remaining snapshot writers belongs to milestone 10.
+
 ## Remaining technical debt
 
-The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
+The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
 
 ### Performance verification
 
-- [ ] **Reproduce the five workload failures.** Plain reads, transform script writes and billboard drawing missed median and p95 limits. Burst births and billboard pose missed setup limits. All eight misses also occurred on the unchanged 8.6 control. The [paired results](property-benchmarks.md#outstanding-timing-checks) establish neither the cause nor a regression specific to 8.7. Run `npm run check:properties`, `npm run check:particles` and `npm run check:animation` separately on an idle reference machine. Record the environment and paired results, profile persistent misses and rerun against unchanged budgets before sign-off.
+- [x] **Repeat the five workload checks.** The [eight timing misses](property-benchmarks.md#outstanding-timing-checks) from 8.7 did not recur on either revision in the [9.5.8 comparison](property-benchmarks.md#milestone-958--particle-inspector-integration). All 18 workloads passed unchanged budgets. Profile these workloads if the misses recur.
 - [ ] **Account for animation setup and memory costs.** All five animation workloads passed, but setup took longer than in 8.0. Dense playback retained an extra 1.04 MiB while allocating about 96% less per step. Repeat the [comparison](property-benchmarks.md#milestone-87-integration-verification) at milestone 10, including setup, retained heap, allocation and output checksums. Use the same shader timing method on both revisions because 8.6 introduced batches of eight samples.
 
 ### Milestone 9 — Inspector
@@ -777,7 +789,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.5. Migrate colors and gradients | [Edit paired gradients together](#milestone-955--colors-and-gradients) with HDR, independent alpha keys and cancellable gestures. |
 | [x] | 9.5.6. Migrate bursts | [Edit the ordered burst list](#milestone-956--bursts) with stable row selection, count distributions and scheduling validation. |
 | [x] | 9.5.7. Migrate particle renderer | [Bind renderer settings and asset selectors](#milestone-957--particle-renderer) with independent overrides and explicit retries. |
-| [ ] | 9.5.8. Verify particle integration | Check persistence, overrides, animation and runtime performance. |
+| [x] | 9.5.8. Verify particle integration | [Check persistence, overrides, animation and runtime performance](#milestone-958--particle-integration-verification). |
 | [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |
 
