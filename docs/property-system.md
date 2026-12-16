@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.4.0 complete. Milestone 10.4.1 (live property access) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.4.1 complete. Milestone 10.4.2 (animation binding invalidation) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -210,7 +210,7 @@ The index belongs to the open editor scene. Runtime reads do not consult it. An 
 
 Each expanded Light owns a [LightRuntime](../src/Renderer/LightRuntime.ts). The Inspector and spotlight handles edit [LightProps](../src/Renderer/Properties/LightProps.ts). Authoring commands copy affected fields into live storage, including preview, cancel, rollback and prefab history. Serialization reads authored values. Existing scene descriptors and override labels are unchanged.
 
-Use `node.lightRuntime` for live reads and writes. Scalars are plain fields. Assigning a color copies its channels into a stable per-placement array. Mutating a channel in that array also works. These writes bypass MobX, history, inheritance resolution and saves. Play and stop restore current authored values. Pause and resume retain live changes. The [drawable](../src/Renderer/Drawables/Light.ts) reuses a temporary animation sample. Untracked fields read live values, and releasing a track reveals the underlying live state.
+Use `node.lightRuntime` for live reads and writes. Scalar setters check inputs before updating plain storage. Assigning RGB or RGBA copies the channels into stable per-placement storage. RGB sets alpha to 1. The first read of `color` creates a fixed-length view that also supports checked writes to individual channels. These writes bypass MobX, history, inheritance resolution and saves. Play and stop restore current authored values. Pause and resume retain live changes. The [drawable](../src/Renderer/Drawables/Light.ts) reuses a temporary animation sample. Untracked fields read live values, and releasing a track reveals the underlying live state.
 
 The renderer reevaluates light types and shadow eligibility each frame. Inspector shadow warnings use the stable runtime identity during animation. Each view [compares the packed lighting data](../src/Renderer/LightBuffer.ts) with its previous upload, including camera-relative positions and shadow slots. A changed buffer gets one upload per frame. Replacing the GPU buffer forces an initial upload. This still costs a packing pass and up to 556 word comparisons per view with the current shader layout.
 
@@ -821,6 +821,14 @@ On December 16, 2026 the 100-iteration probe observed no MobX dependencies, new 
 
 The next steps cover the remaining access patterns, structural invalidation, GPU writes and cached scene ownership. Keep the [partial-channel sampling discrepancy](property-benchmarks.md#partial-channel-allocation-follow-up) open for final verification. Measure retained heap and animation fan-out in 10.5.
 
+## Milestone 10.4.1 — Live property access
+
+Live Transform setters check all coordinates before changing any axis. Translation also checks the resulting coordinates on each moving axis. Values must be finite and within the float32 range. Transform activation and Cube shadow flags require booleans. Cached transform vectors and matrices remain read-only by contract.
+
+Light setters use the existing type, flag, distance and spot bounds. The two angles retain independent bounds because prefab layers and animation can supply them separately. Rendering still clamps the effective inner angle to the outer angle. Attenuation and color values must remain finite at float32 precision. A rejected whole-color assignment preserves all four channels. Animation and rendering read the packed channels directly.
+
+The [scene tests](scene-history-testing.md#runtime-isolation-baseline) exercise successful and rejected writes on nested placements, including both material slots. They cover active playback, pause, resume, Stop and a fresh session. The [performance checks](property-benchmarks.md#milestone-1041--live-property-access) retain the original budgets.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -926,7 +934,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.3.4. Retire obsolete descriptor paths | [Migrate remaining test callers](#milestone-1034--retire-obsolete-descriptor-paths). Remove unused queue branches and keep recovery needed by field and transform edits. |
 | [x] | 10.3.5. Verify persistence integration | [Recheck mounted controls, database storage, conflicts, history and performance](#milestone-1035--persistence-integration-verification) against existing references. |
 | [x] | 10.4.0. Establish runtime isolation baseline | [Audit runtime dependencies](#milestone-1040--runtime-isolation-baseline) and guard repeated live access, playback and prefab navigation. |
-| [ ] | 10.4.1. Verify live property access | Extend coverage to additional handle operations, invalid inputs, reset and writes during playback and after Stop. Verify sibling isolation and keep authoring and history out of steady-state access. |
+| [x] | 10.4.1. Verify live property access | [Extend coverage](#milestone-1041--live-property-access) to additional handle operations, invalid inputs, reset and writes during playback and after Stop. Verify sibling isolation and keep authoring and history out of steady-state access. |
 | [ ] | 10.4.2. Verify animation binding invalidation | Check clip, hierarchy, component and asset changes. Verify unchanged frames reuse bindings and Stop releases the session observer. |
 | [ ] | 10.4.3. Verify GPU dirty tracking | Trace live, animated and masked parameter changes through material and light uploads. Check identical values, resource replacement and paused retries. |
 | [ ] | 10.4.4. Verify scene and binding lifetimes | Distinguish cached scene switches, prefab navigation, reparenting and permanent removal. Check emitters, subscriptions, pending loads and fresh bindings on return. |

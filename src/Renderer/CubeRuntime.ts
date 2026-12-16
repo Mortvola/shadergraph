@@ -34,6 +34,7 @@ export default class CubeRuntime {
   }
 
   set castShadows(value: boolean) {
+    if (typeof value !== 'boolean') throw new TypeError('Expected boolean shadow flag');
     if (this.shadows === value) return;
     this.shadows = value;
     if (this.target) this.target.castShadows = value;

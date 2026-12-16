@@ -1,6 +1,27 @@
 import type { PositionPreview } from '../Animation/AnimationPlayer';
 import type RenderNode from './Drawables/SceneNodes/RenderNode';
 
+// Local transforms feed float32 render matrices. Validate the complete vector
+// before touching the live coordinates or invalidating derived matrices.
+const maxFloat = 3.4028234663852886e38;
+
+function checkCoordinate(value: number) {
+  if (!Number.isFinite(value) || Math.abs(value) > maxFloat) throw new RangeError('Invalid transform coordinate');
+}
+
+function translated(current: number, delta: number) {
+  checkCoordinate(delta);
+  const next = current + delta;
+  if (Math.abs(next) > maxFloat) throw new RangeError('Invalid translation');
+  return next;
+}
+
+function checkVector(x: number, y: number, z: number) {
+  checkCoordinate(x);
+  checkCoordinate(y);
+  checkCoordinate(z);
+}
+
 // Live local coordinates are independent of both authoring and the sampled pose.
 // Each mask uses bits 0, 1 and 2 for X, Y and Z respectively.
 export default class TransformRuntime {
@@ -27,11 +48,13 @@ export default class TransformRuntime {
   get active() { return this.node.active; }
   get enabled() { return this.localEnabled; }
   set enabled(value: boolean) {
+    if (typeof value !== 'boolean') throw new TypeError('Expected boolean activation');
     this.localEnabled = value;
     this.applyEnabled();
   }
 
   setPosition(x: number, y: number, z: number) {
+    checkVector(x, y, z);
     if (this.offset[0] === x && this.offset[1] === y && this.offset[2] === z) return;
     this.offset[0] = x;
     this.offset[1] = y;
@@ -41,13 +64,18 @@ export default class TransformRuntime {
 
   translateBy(x: number, y: number, z: number) {
     if (x === 0 && y === 0 && z === 0) return;
-    if (x !== 0) this.offset[0] += x;
-    if (y !== 0) this.offset[1] += y;
-    if (z !== 0) this.offset[2] += z;
+    const offset = this.offset;
+    const nextX = x === 0 ? offset[0] : translated(offset[0], x);
+    const nextY = y === 0 ? offset[1] : translated(offset[1], y);
+    const nextZ = z === 0 ? offset[2] : translated(offset[2], z);
+    if (x !== 0) offset[0] = nextX;
+    if (y !== 0) offset[1] = nextY;
+    if (z !== 0) offset[2] = nextZ;
     if (!this.positionDirty) this.applyPosition();
   }
 
   setRotation(x: number, y: number, z: number) {
+    checkVector(x, y, z);
     this.angles[0] = x;
     this.angles[1] = y;
     this.angles[2] = z;
@@ -55,6 +83,7 @@ export default class TransformRuntime {
   }
 
   setScale(x: number, y: number, z: number) {
+    checkVector(x, y, z);
     this.factors[0] = x;
     this.factors[1] = y;
     this.factors[2] = z;

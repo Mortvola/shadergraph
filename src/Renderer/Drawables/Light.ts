@@ -30,7 +30,7 @@ class LightSample implements LightPropsInterface {
 
   get color() {
     const { intensity, color } = this.values;
-    const base = this.live.color;
+    const base = this.live.colorChannels;
     const scale = intensity?.[0] ?? 1;
     for (let i = 0; i < 3; i++) {
       const sampled = color && (this.colorMask & (1 << i)) ? color[i] : undefined;
@@ -61,6 +61,10 @@ class Light extends Component implements LightInterface {
   constructor(readonly runtime: LightRuntime) {
     super(ComponentType.Light);
     this.props = runtime;
+  }
+
+  get renderColor() {
+    return this.props === this.runtime ? this.runtime.colorChannels : this.props.color;
   }
 
   get worldPosition(): Vec4 {

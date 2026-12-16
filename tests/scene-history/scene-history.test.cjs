@@ -53,7 +53,6 @@ const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
     AnimationPlayer: 'AnimationPlayer' },
 };
-const lightRuntime = load('src/Renderer/LightRuntime.ts');
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
   '../Types': rendererTypes,
@@ -153,6 +152,7 @@ const componentDefinitions = load('src/Properties/Components.ts', {
   './Schema': load('src/Properties/Schema.ts'),
   '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
 });
+const lightRuntime = load('src/Renderer/LightRuntime.ts', { '../Properties/Components': componentDefinitions });
 const lightModule = load('src/Renderer/Properties/LightProps.ts', {
   '../LightRuntime': lightRuntime,
   '../../Properties/Components': componentDefinitions,
@@ -6658,6 +6658,9 @@ test('warmed runtime handles isolate all five components and both material slots
   const { scene, local, sibling, materialManager } = await runtimePlacements(t);
   const [cube, emitter] = tintHandles(local);
   const [otherCube, otherEmitter] = tintHandles(sibling);
+  const color = local.lightRuntime.color;
+  const channels = local.lightColorChannels;
+  assert.notEqual(channels, color);
   const props = local.sceneObject.components;
   const snapshot = () => Object.fromEntries(Object.entries(props).map(([type, component]) =>
     [type, editing.snapshot(component.toDescriptor(false))]));
@@ -6681,7 +6684,18 @@ test('warmed runtime handles isolate all five components and both material slots
   try {
     probe.track(() => {
       for (let i = 1; i <= 100; i++) {
-        local.transformRuntime.setPosition(i, 2, 3);
+        const transform = local.transformRuntime;
+        transform.setPosition(i - 1, 3, 1);
+        transform.translateBy(1, -1, 2);
+        transform.setRotation(0, i, 0);
+        transform.setScale(1, 2, i);
+        transform.enabled = i % 2 === 1;
+        local.lightRuntime.lightType = 'spot';
+        local.lightRuntime.spotRange = i;
+        local.lightRuntime.spotCastShadows = true;
+        local.lightRuntime.color = [i, 0, 0];
+        color[2] = i;
+        local.particleRuntime.emissionsEnabled = i % 2 === 1;
         local.lightRuntime.linear = i;
         local.cubeRuntime.castShadows = i % 2 === 1;
         local.animationPlayerRuntime.speed = i;
@@ -6689,6 +6703,15 @@ test('warmed runtime handles isolate all five components and both material slots
         cube.value = [0, i, 0, 1];
         emitter.value = [0, 0, i, 1];
         assert.equal(local.transformRuntime.worldMatrix[12], i);
+        assert.equal(transform.rotation[1], i);
+        assert.equal(transform.scale[2], i);
+        assert.equal(transform.active, i % 2 === 1);
+        assert.equal(local.lightRuntime.color, color);
+        assert.deepEqual([...color], [i, 0, i, 1]);
+        assert.equal(local.lightColorChannels, channels);
+        assert.deepEqual([...channels], [...color]);
+        assert.equal(local.lightRuntime.spotRange, i);
+        assert.equal(local.particleRuntime.emissionsEnabled, i % 2 === 1);
         assert.equal(local.lightRuntime.linear, i);
         assert.equal(local.cubeRuntime.castShadows, i % 2 === 1);
         assert.equal(local.animationPlayerRuntime.speed, i);
@@ -6712,6 +6735,14 @@ test('warmed runtime handles isolate all five components and both material slots
   assert.equal(scene.saveErrors.size, 0);
   const verifyDefaults = (node, slotA, slotB) => {
     assert.equal(node.transformRuntime.position[0], 0);
+    assert.deepEqual([...node.transformRuntime.rotation], [0, 0, 0]);
+    assert.deepEqual([...node.transformRuntime.scale], [1, 1, 1]);
+    assert.equal(node.transformRuntime.enabled, true);
+    assert.equal(node.lightRuntime.lightType, 'point');
+    assert.equal(node.lightRuntime.spotRange, 10);
+    assert.equal(node.lightRuntime.spotCastShadows, false);
+    assert.deepEqual([...node.lightRuntime.color], [1, 1, 1, 1]);
+    assert.equal(node.particleRuntime.emissionsEnabled, true);
     assert.equal(node.lightRuntime.linear, 0.25);
     assert.equal(node.cubeRuntime.castShadows, true);
     assert.equal(node.animationPlayerRuntime.speed, 1);
@@ -6721,7 +6752,76 @@ test('warmed runtime handles isolate all five components and both material slots
   verifyDefaults(sibling, otherCube, otherEmitter);
   local.resetRuntime();
   verifyDefaults(local, cube, emitter);
+  assert.equal(local.lightRuntime.color, color);
+  assert.deepEqual([...channels], [1, 1, 1, 1]);
   t.diagnostic('100 live iterations across five components and two material slots, zero authoring calls');
+});
+
+test('invalid live writes preserve all channels, material bindings, siblings and redo', async t => {
+  const { scene, local, sibling, materialManager } = await runtimePlacements(t);
+  await scene.renameNode(local, 'Performer');
+  await scene.stepSceneHistory('undo');
+  await scene.pendingSaves;
+  assert.ok(scene.sceneRedo.length);
+  const saves = [scene, materialManager].map(owner => t.mock.method(owner.saves, 'enqueue'));
+  const { transformRuntime: transform, lightRuntime: light, cubeRuntime: cube,
+    animationPlayerRuntime: player, particleRuntime: particles } = local;
+  const handles = tintHandles(local);
+  transform.setPosition(1, 2, 3e38);
+  light.color = [2, 3, 4, 0.5];
+  const read = node => {
+    const { transformRuntime: live, lightRuntime: lamp } = node;
+    return [live.enabled, [...live.position], [...live.rotation], [...live.scale], [...live.worldMatrix],
+      lamp.lightType, lamp.castShadows, lamp.pointCastShadows, lamp.spotCastShadows, lamp.pointShadowDistance,
+      lamp.spotRange, lamp.spotInnerAngle, lamp.spotOuterAngle, lamp.constant, lamp.linear, lamp.quadratic,
+      [...lamp.color], node.cubeRuntime.castShadows, node.cubeRuntime.materialId, node.animationPlayerRuntime.speed,
+      node.particleRuntime.settings, ...tintHandles(node).map(handle => [...handle.value])];
+  };
+  const state = () => JSON.stringify([read(local), read(sibling), scene.sceneUndo, scene.sceneRedo]);
+  const before = state();
+  const invalid = [
+    () => { transform.enabled = 0; },
+    () => transform.setPosition(4, 5, NaN),
+    () => transform.setRotation(1, Infinity, 2),
+    () => transform.setScale(3, 2, 1e40),
+    () => transform.translateBy(4, '5', 6),
+    () => transform.translateBy(4, 5, 3e38),
+    () => transform.translateBy(4, 5, -4e38),
+    () => { light.lightType = 'area'; },
+    () => { light.castShadows = 1; },
+    () => { light.pointCastShadows = 'false'; },
+    () => { light.spotCastShadows = null; },
+    () => { light.pointShadowDistance = 0.1; },
+    () => { light.spotRange = 0; },
+    () => { light.spotInnerAngle = -1; },
+    () => { light.spotOuterAngle = 180; },
+    () => { light.constant = '1'; },
+    () => { light.linear = NaN; },
+    () => { light.quadratic = Infinity; },
+    () => { light.color = [1, 2]; },
+    () => { light.color = [1, 2, 3, NaN]; },
+    () => { light.color[2] = 1e40; },
+    () => { cube.castShadows = 0; },
+    () => { cube.materialId = -1; },
+    () => { player.speed = 0; },
+    () => player.play(-1),
+    () => player.setParameter('speed', Infinity),
+    () => { particles.emissionRate = -1; },
+    () => { particles.emissionsEnabled = 1; },
+    () => particles.update({ emissions: { rate: 99 }, duration: NaN }),
+    () => particles.replaceBursts([null]),
+    () => particles.setMaterial(-1),
+    () => particles.setMesh(-1),
+    ...handles.map(handle => () => { handle.value = [0, 1, 2, Infinity]; }),
+  ];
+  for (const write of invalid) {
+    assert.throws(write, String(write));
+    assert.equal(state(), before, String(write));
+  }
+  tintHandles(local).forEach((handle, index) => assert.equal(handle, handles[index]));
+  await scene.pendingSaves;
+  for (const save of saves) assert.equal(save.mock.callCount(), 0);
+  assert.equal(scene.saveErrors.size, 0);
 });
 
 test('prefab navigation releases old material subscriptions and detaches emitters on entry and return', async t => {
@@ -7614,7 +7714,17 @@ test('nested animated light cubes isolate live changes from overrides, history a
     ]);
     probes.push(t.mock.method(playback, 'compilePlayer'), t.mock.method(playback, 'rebuild'),
       t.mock.method(bindingModule, 'descendants'), t.mock.method(inheritance, 'resolveFields'));
+    a.transformRuntime.translateBy(1, 2, 0);
+    a.lightRuntime.color[1] = 0.125;
+    assert.throws(() => a.transformRuntime.translateBy(2, 3, NaN));
+    assert.equal(a.transformRuntime.worldMatrix[12], 0.5);
+    assert.equal(a.transformRuntime.worldMatrix[13], saved[0] + 2);
+    assert.equal(a.light.renderColor[1], 0.125);
+    assert.equal(b.light.renderColor[1], 1);
     playback.pause();
+    assert.throws(() => { a.animationPlayerRuntime.speed = NaN; });
+    assert.throws(() => { a.lightRuntime.color = [0, 0, Infinity]; });
+    assert.equal(a.light.renderColor[1], 0.125);
     a.transformRuntime.setPosition(9, 6, 0);
     a.lightRuntime.color = [0, 0.25, 0.75, 1];
     a.lightRuntime.linear = 0.5;

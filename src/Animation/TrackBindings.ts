@@ -97,7 +97,7 @@ export class Destination<S> {
       const base = this.preview ? authored
         : materialKey ? this.node.materialChannels(materialKey) ?? authored
         : property === 'translate' ? this.position : property === 'rotate' ? live.rotation
-        : property === 'scale' ? live.scale : property === 'color' ? this.node.lightRuntime!.color : authored;
+        : property === 'scale' ? live.scale : property === 'color' ? this.node.lightColorChannels! : authored;
       const spec = propertySpec(property);
       const readScalar = !this.preview && spec.labels.length === 1 ? scalarReader(this.node, property) : undefined;
       const row = base.slice(0, spec.labels.length);

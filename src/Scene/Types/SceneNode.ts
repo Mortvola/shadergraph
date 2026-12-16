@@ -165,6 +165,10 @@ class SceneNode {
     return this.liveCube;
   }
 
+  get lightColorChannels() {
+    return this.light?.runtime.colorChannels;
+  }
+
   materialChannels(key: MaterialKey) {
     return key.startsWith('material:Cube:') ? this.liveCube?.material.channels(key)
       : this.particleSystem?.runtime.material.channels(key);

@@ -568,12 +568,12 @@ class Renderer implements RendererInterface {
       shadowDirectionalIndex,
       directional: directionalLights.map((light) => ({
         direction: vec4.transformMat4(light.directionToLight, inverseViewtransform),
-        color: light.props.color,
+        color: light.renderColor,
       })),
       numPointLights: pointLights.length,
       pointLights: pointLights.map((light) => ({
         position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
-        color: light.props.color,
+        color: light.renderColor,
         attConstant: light.props.constant,
         attLinear: light.props.linear,
         attQuadratic: light.props.quadratic,
@@ -585,7 +585,7 @@ class Renderer implements RendererInterface {
       spotLights: spotLights.map((light) => ({
         position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
         directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, inverseViewtransform)),
-        color: light.props.color,
+        color: light.renderColor,
         range: light.props.spotRange,
         // A prefab can inherit an outer angle smaller than its authored inner angle.
         innerCosine: Math.cos(degToRad(Math.min(light.props.spotInnerAngle, light.props.spotOuterAngle) * 0.5)),

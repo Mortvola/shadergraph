@@ -556,3 +556,17 @@ For diagnosis, temporary copies of the pre-10.3 control (`48e6999`) and final ed
 Two initial particle editing checks rejected invalid emission-rate timings. In a separate valid three-launch capture, 38, 44 and 41 of 90 eight-preview samples measured zero within the browser clock resolution. That capture passed the original comparison with a median of 0.0125 ms per preview.
 
 The [timing harness](../tests/performance/particle-edits.mjs) now repeats the same eight rate previews eight times per timed sample, checks each repeat against the first checksum and divides elapsed time by 64. Each sample finishes at the same input as before. Heap and GC sampling still use individual previews. The other four gestures retain eight previews per sample. Two three-launch checks passed with a rate median of 0.0031 ms per preview and p95 values of 0.0109 and 0.0094 ms. The longer batches change timing resolution, so the difference from the shorter batches cannot establish a speedup.
+
+## Milestone 10.4.1 — Live property access
+
+On December 16, 2026 the final three-launch captures passed all eight property workloads and all five animation workloads against both the original and the 10.0 references. The budgets and stored reports are unchanged.
+
+| Workload | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Runtime reads | 0.9 | 1.0 |
+| Script translations | 3.6 | 3.8 |
+| Animation partial channels | 0.2 | 0.3 |
+
+The [script workload](../tests/performance/properties.mjs) makes 1,048,576 public `translateBy(1, 0, 0)` calls across 1,024 transforms per timed step. The first implementation checked and rewrote all three results, taking 4.5 ms median and 4.7 ms p95. Checking only moving axes brought both timings within the 10.0 limits of 3.96 and 4.5 ms. The workload measures a single moving axis and excludes the later matrix flush.
+
+An intermediate property run estimated 44,259.2 allocated bytes per step for its animation workload, above the 10.0 limit of 41,471.76. The final capture measured 35.2 KiB per step. The dedicated animation suite estimated 27.2 KiB per step for partial channels. Keep the [earlier allocation variability](#partial-channel-allocation-follow-up) in the final review.
