@@ -699,6 +699,7 @@ const AnimationDock = observer(function AnimationDock({
       if (sampled.has(id) || draft[id]?.some(v => v !== undefined)) components[property] = pose(dest);
     }
     return { node, preview: {
+      pinnedMaterials: true,
       components: Object.keys(components).length ? components : undefined,
       position: pose(target) as Position,
       rotation: pose({ ...target, property: 'rotate' }) as Position,

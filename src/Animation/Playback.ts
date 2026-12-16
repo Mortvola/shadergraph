@@ -467,6 +467,7 @@ export default class Playback {
     let conflicts = 0;
     for (const [node, dest] of this.targets) {
       const values: Partial<Record<Property, number[]>> = {};
+      let materialMasks: PositionPreview['materialMasks'];
       let active = false;
       for (const slot of dest.slots) {
         const { base, spec, inputs } = slot;
@@ -524,6 +525,7 @@ export default class Playback {
         if (written && row) {
           active = true;
           values[slot.property] = row;
+          if (slot.materialKey) (materialMasks ??= {})[slot.materialKey] = written;
         }
       }
       if (!active) {
@@ -537,7 +539,7 @@ export default class Playback {
         positionMask: dest.translate?.written ?? 0, rotationMask: dest.rotate?.written ?? 0,
         scaleMask: dest.scale?.written ?? 0, colorMask: dest.color?.written ?? 0,
         rotation: rotate as Position | undefined, scale: scale as Position | undefined,
-        components, beginDrag: ignoreDrag,
+        components, materialMasks, pinnedMaterials: dest.preview, beginDrag: ignoreDrag,
       };
       this.overlays.set(node, overlay);
       node.setPositionPreview(overlay);

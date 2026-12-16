@@ -103,6 +103,8 @@ Exposed floats, two-, three- and four-component vectors and RGBA colors support 
 
 The [material binding](../src/Animation/Material.ts) combines the renderer slot, shader ID, data type and stable property ID with the existing node address. Legacy fields use a deterministic ID based on their original name until saved. New fields receive UUIDs. A different shader or incompatible field leaves a missing track. Each animated cube or particle emitter uses separate uniforms and shares the shader pipeline and textures. All particles from one emitter use its current values. Preview and playback leave the saved material unchanged.
 
+[Live parameters](property-system.md#milestone-84-compiled-material-bindings-and-live-parameters) supply unkeyed channels during scene playback, including while paused. A key masks writes to its channel until release. For example, if the clip keys alpha, a live RGBA write changes RGB immediately and its alpha appears when the player stops. Pinned clip preview uses authored values on unkeyed channels. Stopping the scene clears live overrides.
+
 ### Milestone 8 · Runtime playback and synchronization
 
 1. Assign a saved clip to an Animation Player. Choose its alias under **Autoplay** and set **Speed** to a positive multiplier. Autoplay defaults to Off. Opening a scene leaves the players idle.

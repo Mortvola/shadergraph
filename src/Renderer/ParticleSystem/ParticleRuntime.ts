@@ -1,3 +1,4 @@
+import MaterialRuntime, { type MaterialHandle } from '../Materials/MaterialRuntime';
 import { prepareEmitter } from './Emitter';
 import ParticleSamplers from './Samplers';
 import { PSValueType, RenderMode } from './Types';
@@ -65,6 +66,9 @@ export default class ParticleRuntime {
   get emitter() { return this.currentEmitter; }
   get modules() { return this.currentModules; }
 
+  private parameters?: MaterialRuntime;
+  get material() { return this.parameters ??= new MaterialRuntime('ParticleSystem'); }
+
   private currentAssets = defaultAssets;
   private failed = false;
   onMaterialChange?: () => void;
@@ -85,7 +89,10 @@ export default class ParticleRuntime {
       this.failed = false;
       this.onLoadError?.();
     }
-    if (changed) this.onMaterialChange?.();
+    if (changed) {
+      this.parameters?.clear();
+      this.onMaterialChange?.();
+    }
   }
 
   reportFailure(error: ParticleLoadError) {
@@ -203,4 +210,5 @@ export default class ParticleRuntime {
 }
 
 export type ParticleHandle = Pick<ParticleRuntime,
-  'emissionRate' | 'emissionsEnabled' | 'settings' | 'update' | 'replaceBursts' | 'setMaterial' | 'setMesh'>;
+  'emissionRate' | 'emissionsEnabled' | 'settings' | 'update' | 'replaceBursts' | 'setMaterial' | 'setMesh'>
+  & { readonly material: MaterialHandle };

@@ -36,6 +36,16 @@ window.verifyBuiltins = async () => {
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Blue', shaderId: 1, properties: [] }));
 
+  const exposed = window.structuredClone(litDescriptor);
+  exposed.properties = [{ propertyId: 'tint', name: 'Tint', dataType: 'color', value: [1, 1, 1, 1] }];
+  const stage = exposed.graphDescriptor.fragment;
+  stage.nodes.push({ id: 2, type: 'property', name: 'Tint' });
+  stage.edges.push([{ id: 2, port: 'Tint' }, { id: 1, port: 'rgb' }]);
+  shaderManager.shaders.set(2, { id: 2, descriptor: exposed });
+  const item = new MaterialItem(materialManager, { id: 2, name: 'Live', shaderId: 2, properties: [] });
+  item.syncShader(exposed);
+  materialManager.materialItems.set(2, item);
+
   const scene = {};
   function makeNode(id, components) {
     const object = SceneObject.fromDescriptor({ id, name: 'Node ' + id, components: Object.keys(components) },
@@ -57,9 +67,11 @@ window.verifyBuiltins = async () => {
   const pick = x => box.renderNode.modelHitTest(new Float32Array([x, 1, 4, 1]), new Float32Array([0, 0, -1, 0]));
 
   let uploads = 0, frames = 0, casts;
+  const writes = new WeakMap();
   const queue = device.queue;
   const write = queue.writeBuffer.bind(queue);
   queue.writeBuffer = (buffer, ...args) => {
+    writes.set(buffer, (writes.get(buffer) ?? 0) + 1);
     if (buffer.label === 'lights') uploads++;
     return write(buffer, ...args);
   };
@@ -138,6 +150,48 @@ window.verifyBuiltins = async () => {
   transform.enabled = true;
   check(pick(0), 'Re-enabled cube was not pickable');
   const enabled = await draw(0, true);
+  const track = { ...tint.tracks[0], target: { nodeId: null, instancePath: [], component: 'Cube',
+    property: 'material:Cube:2:color:tint' } };
+  cube.materialId = 2;
+  const cached = cube.material.parameter('tint');
+  const renamed = window.structuredClone(exposed);
+  renamed.properties[0].name = 'SurfaceTint';
+  renamed.graphDescriptor.fragment.nodes[1].name = 'SurfaceTint';
+  renamed.graphDescriptor.fragment.edges[0][0].port = 'SurfaceTint';
+  item.syncShader(renamed);
+  item.properties[0].value.value = [0, 0, 1, 1];
+  materialManager.refreshMaterial(2);
+  check(cached.value[0] === 0 && cube.material.parameter('SurfaceTint') === cached, 'Cached handle missed asset edit');
+  item.syncShader(exposed);
+  item.properties[0].value.value = [1, 1, 1, 1];
+  materialManager.refreshMaterial(2);
+  await draw(0, true);
+  const motion = new Playback(box, { find: () => ({ clip: { ...tint, tracks: [track] } }) });
+  motion.play();
+  cube.materialId = 2;
+  await draw(0, true);
+  motion.seek(0.5);
+  const color = cube.material.parameter('Tint');
+  check(color && color === cube.material.parameter('tint'), 'Tint lookup failed');
+  color.value = [1, 0, 0, 1];
+  color.value = [1, 1, 0, 1];
+  expectPixel('masked material', await draw(0, true), [0, 255, 0]);
+  const buffer = box.cubeDrawable.material.fragBindings.uniformsBuffer;
+  check(writes.get(buffer) === 1, 'Expected a single coalesced material upload');
+  motion.seek(0.5);
+  color.value = [0, 1, 0, 1];
+  await draw(0, true);
+  check(writes.get(buffer) === 1, 'Masked or unchanged values triggered a write');
+  color.value = [1, 0, 1, 1];
+  expectPixel('paused live material', await draw(0, true), [0, 0, 255]);
+  box.animationPlayerRuntime.stop();
+  await motion.frame(0, renderer.scene, async () => {});
+  expectPixel('released material', await draw(0, true), [255, 0, 255]);
+  check(writes.get(buffer) === 3, 'Expected one upload per changed material');
+  motion.stop();
+  check(!color.valid, 'Stale handle after material reset');
+  expectPixel('reset material', await draw(0, true), [255, 255, 255]);
+
   // Exercise actual GPU batches without advancing the particles between draws.
   const emitter = makeNode(4, { Transform: {}, ParticleSystem: {
     emissions: { rate: 0, bursts: [{ time: 0, count: { value: [4, 4] }, cycles: 1, probability: 1 }] },
@@ -170,7 +224,7 @@ window.verifyBuiltins = async () => {
   await system.present(renderer.camera);
   await batchDraw(billboard, 4);
   modelManager.modelMap.set(10, box.renderNode);
-  emitter.particleRuntime.update({ renderer: { mode: 'Mesh', meshId: 10, materialId: 1 } });
+  emitter.particleRuntime.update({ renderer: { mode: 'Mesh', meshId: 10, materialId: 2 } });
   const deadline = performance.now() + 10000;
   do {
     await system.present(renderer.camera);
@@ -181,7 +235,12 @@ window.verifyBuiltins = async () => {
   check(mesh !== billboard && mesh !== box.cubeDrawable.drawable, 'Particle mesh did not get an independent batch');
   check(particles.every(p => p.drawable.drawable === mesh && p.drawable.emitter === system),
     'Mesh instances did not share the emitter batch');
+  emitter.particleRuntime.material.parameter('tint').value = [0, 1, 0, 1];
   await batchDraw(mesh, 4);
+  const instance = particles[0].drawable.material;
+  check(particles.every(p => p.drawable.material === instance), 'Emitter split its material instance');
+  await batchDraw(mesh, 4);
+  check(writes.get(instance.fragBindings.uniformsBuffer) === 1, 'Expected one upload across all particles');
   const error = await device.popErrorScope();
   check(!error, error?.message);
   check(!errors.length, errors.join('\n'));

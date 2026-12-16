@@ -1,5 +1,5 @@
-import { overrides, type Slot } from '../../Animation/Material';
-import type { Authored } from '../../Animation/Bindings';
+import { compileUniforms, UniformValues, type Slot } from '../../Animation/Material';
+import type MaterialRuntime from './MaterialRuntime';
 import { gpu } from '../Gpu';
 import { pipelineManager } from '../Pipelines/PipelineManager';
 import type { MaterialInterface, PipelineInterface, StageBindings } from '../Types';
@@ -33,31 +33,36 @@ class Material implements MaterialInterface {
 
   private textureIds: number[];
   private textures: (GPUTexture | undefined)[];
-  private shaderId?: number;
-  private shader?: ShaderDescriptor;
+  private defaultsRevision = 0;
   private defaults: Record<string, unknown> = {};
-  private instances = new WeakMap<object, { material: Material, pose?: Authored }>();
+  private plans: Partial<Record<Slot, ReturnType<typeof compileUniforms>>> = {};
+  private instances = new WeakMap<MaterialRuntime, { uniforms: UniformValues, material?: Material }>();
 
-  // A pipeline's structured view is shared scratch space. Always write the full
-  // material before the sampled fields, then upload into this owner's buffer.
-  instance(owner: object, slot: Slot, pose?: Authored): Material {
+  instance(runtime?: MaterialRuntime): Material {
+    if (!runtime || (!runtime.pose && (!runtime.writes || runtime.pinned))) return this;
     const bindings = this.fragBindings;
     const view = bindings?.stageBindings.structuredView;
-    if (!pose || !this.shaderId || !this.shader || !bindings || !view) return this;
-    let cached = this.instances.get(owner);
-    if (cached?.pose === pose) return cached.material;
-    const values = overrides(slot, this.shaderId, this.shader, pose);
-    if (!values) return this;
+    const plan = this.plans[runtime.slot];
+    if (!plan?.length || !bindings || !view) return this;
+    let cached = this.instances.get(runtime);
     if (!cached) {
+      cached = { uniforms: new UniformValues(plan, this.defaults) };
+      this.instances.set(runtime, cached);
+    }
+    const { uniforms } = cached;
+    uniforms.update(runtime, this.defaults, this.defaultsRevision);
+    if (!uniforms.active) return this;
+    if (!cached.material) {
       const [uniformsBuffer, bindGroup] = this.createBindGroup(bindings.stageBindings, this.textures);
       const material = Object.create(this) as Material;
       material.fragBindings = { stageBindings: bindings.stageBindings, uniformsBuffer, bindGroup };
-      cached = { material };
-      this.instances.set(owner, cached);
+      cached.material = material;
     }
-    view.set({ ...this.defaults, ...values });
-    gpu.device.queue.writeBuffer(cached.material.fragBindings!.uniformsBuffer!, 0, view.arrayBuffer);
-    cached.pose = pose;
+    if (uniforms.dirty) {
+      view.set(uniforms.values);
+      gpu.device.queue.writeBuffer(cached.material.fragBindings!.uniformsBuffer!, 0, view.arrayBuffer);
+      uniforms.dirty = false;
+    }
     return cached.material;
   }
 
@@ -70,9 +75,14 @@ class Material implements MaterialInterface {
     textures: (GPUTexture | undefined)[],
     fragProperties?: PropertyInterface[],
     vertProperties?: PropertyInterface[],
+    shaderId?: number,
   ) {
     this.pipeline = pipeline;
-    this.shader = shaderDescriptor ?? undefined;
+    if (shaderId && shaderDescriptor && pipeline.fragmentStageBindings) {
+      const { properties } = pipeline.fragmentStageBindings;
+      this.plans.Cube = compileUniforms('Cube', shaderId, shaderDescriptor, properties);
+      this.plans.ParticleSystem = compileUniforms('ParticleSystem', shaderId, shaderDescriptor, properties);
+    }
     this.textures = textures;
     this.textureIds = textureIds;
     this.hasMissingTextures = textures.includes(undefined);
@@ -120,8 +130,7 @@ class Material implements MaterialInterface {
   replaceFallback(material: Material): void {
     this.textureUpdate++;
     this.pipeline = material.pipeline;
-    this.shader = material.shader;
-    this.shaderId = material.shaderId;
+    this.plans = material.plans;
     this.textures = material.textures;
     this.defaults = material.defaults;
     this.instances = new WeakMap();
@@ -174,16 +183,15 @@ class Material implements MaterialInterface {
     const textureIds = Material.getTextureIds(pipeline.fragmentStageBindings, materialDescriptor?.properties);
     const textures = await Material.loadTextures(textureIds);
 
-    const material = new Material(
+    return new Material(
       shaderDescriptor ?? null,
       pipeline,
       textureIds,
       textures,
       materialDescriptor?.properties,
       vertexProperties,
+      materialDescriptor?.shaderId,
     );
-    material.shaderId = materialDescriptor?.shaderId;
-    return material;
   }
 
   private static getTextureIds(bindings?: StageBindings | null, properties?: PropertyInterface[]): number[] {
@@ -319,6 +327,7 @@ class Material implements MaterialInterface {
 
       if (stage === GPUShaderStage.FRAGMENT) {
         Object.assign(this.defaults, values);
+        this.defaultsRevision++;
         bindings.stageBindings.structuredView.set(this.defaults);
       } else bindings.stageBindings.structuredView.set(values);
       gpu.device.queue.writeBuffer(bindings.uniformsBuffer, 0, bindings.stageBindings.structuredView.arrayBuffer);
@@ -343,6 +352,7 @@ class Material implements MaterialInterface {
 
       if (stage === GPUShaderStage.FRAGMENT) {
         Object.assign(this.defaults, values);
+        this.defaultsRevision++;
         bindings.stageBindings.structuredView.set(this.defaults);
       } else bindings.stageBindings.structuredView.set(values);
       gpu.device.queue.writeBuffer(bindings.uniformsBuffer, 0, bindings.stageBindings.structuredView.arrayBuffer);

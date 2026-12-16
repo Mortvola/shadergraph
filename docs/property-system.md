@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–7 and 8.0–8.3 complete. Milestone 8.4 (compiled material bindings) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–7 and 8.0–8.4 complete. Milestone 8.5 (binding invalidation) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -365,7 +365,7 @@ The [animation definitions](../src/Properties/Animation.ts) describe each built-
 - `cubeEnabled`, `lightEnabled`, `intensity` and `particleEnabled` exist only in an animation pose. They do not add fields to saved scenes.
 - `ParticleSystem.emissions.rate` retains the clip ID `emissionRate`. Its component default is 2 and its clip fallback is 0. Animation limits, channel counts and interpolation rules remain independent of Inspector defaults and codec bounds.
 - Binding discovery reads authored values only for available tracks. Point and spot controls follow the light type. Only constant start speed, lifetime and gravity distributions expose scalar tracks. Reading them consumes no random samples.
-- Dynamic material keys retain the shader ID, property ID, slot and type. Clip editing shares [material channel labels](../src/Animation/Material.ts) with shader discovery. Material binding compilation remains in 8.4.
+- Dynamic material keys retain the shader ID, property ID, slot and type. Clip editing shares [material channel labels](../src/Animation/Material.ts) with shader discovery. See 8.4 for uniform destinations.
 
 When adding a built-in track, update the matching field and the game server’s clip validator. The [scene-history tests](../tests/scene-history/scene-history.test.cjs) verify one-to-one schema coverage, round-trip every built-in track and exercise server rejection of unsupported channels, out-of-range keys and continuous toggle interpolation. Existing clips require no migration.
 
@@ -376,7 +376,7 @@ When adding a built-in track, update the matching field and the game server’s 
 - The frame loop samples keyed channels and uses a per-property bit mask to detect multiple writers. It applies the same constraints before and after blending. A repeated nested clip can also conflict with itself. Other channels continue to animate.
 - Position, rotation, scale and light color refer to stable live vectors. Script writes remain visible on unkeyed channels and when tracks release. Milestone 8.3 extends this behavior to live scalar properties.
 - Pinned preview compiles its clip sequence when the document or a nested clip changes. Sampled values, unkeyed authored values and staged edits remain separate. Preview uses the same numeric channel indices and curve references as playback.
-- Material track sampling uses resolved channel metadata. Shader uniform destinations and resource invalidation remain separate work in 8.4–8.5. Playback still allocates intermediate samples and pose objects. See the [8.2 measurements](property-benchmarks.md#milestone-82-compiled-track-bindings).
+- Material track sampling uses resolved channel metadata. Milestones 8.4–8.5 cover shader uniform destinations and resource invalidation. Playback still allocates intermediate samples and pose objects. See the [8.2 measurements](property-benchmarks.md#milestone-82-compiled-track-bindings).
 
 The scene-history suite checks that frames, player commands and backward seeks reuse the bindings. It counts curve samples and mix calls, blocks descriptor reads and checks that no property metadata, scene addresses or authored values are resolved again. The [preview tests](../tests/animation-bindings.test.mjs) cover sparse alpha, clip revision replacement and overlapping nested clips.
 
@@ -394,11 +394,31 @@ Animation controls the rendered or simulated result of a keyed channel. The runt
 | Stop scene playback | Release animation and restore the latest effective authored settings. |
 | Pin an editor preview | Use authored fallbacks, samples and staged edits for preview. Unpinning restores the suspended scene pose immediately. |
 
-[Compiled bindings](../src/Animation/TrackBindings.ts) retain the runtime owner of each scalar reader. These cover object activation, spot angles and range, point attenuation, particle emission rate, lifetime, start speed and gravity. Sampling reads plain runtime fields without resolving inheritance or materializing particle settings. Animation-only controls keep their neutral defaults. Shader parameter channels still use resolved material defaults until 8.4.
+[Compiled bindings](../src/Animation/TrackBindings.ts) retain the runtime owner of each scalar reader. These cover object activation, spot angles and range, point attenuation, particle emission rate, lifetime, start speed and gravity. Sampling reads plain runtime fields without resolving inheritance or materializing particle settings. Animation-only controls keep their neutral defaults. Shader parameter channels use the live arrays described below.
 
 For example, fading a keyed emission rate of 0 halfway toward a live rate of 8 gives 4. A live write of 12 at the same time changes the next sample to 6. Stopping the player reveals 12. Neither write changes history or persistence.
 
 If a live write replaces a constant particle field with a random range or curve, there is no single value to blend toward. A single contributing key holds its full value until release. Two keys blend directly. The [mixer](../src/Animation/Machine.ts) never samples a distribution. Simulation resumes the live distribution when animation releases it, with lifetime and start speed applying to subsequent births.
+
+## Milestone 8.4 — Compiled material bindings and live parameters
+
+Resolve a handle once after the material loads. The cube and emitter APIs accept a stable shader property ID or the current display name. IDs take priority. Missing, unloaded and nonnumeric parameters return `undefined`. Look up the handle again after changing the material assignment.
+
+```ts
+const tint = node.cubeRuntime?.material.parameter('Tint');
+if (tint?.type === 'color') {
+  tint.value = [1, 0.5, 0, 1];
+  // Later, release this override and follow the latest material default.
+  tint.reset();
+}
+const gain = node.particleRuntime?.material.parameter('Gain');
+if (gain?.type === 'float') gain.value = 2;
+```
+
+- [Live parameters](../src/Renderer/Materials/MaterialRuntime.ts) belong to a single placement and renderer slot. Reads return live values even under animation. Writes accept finite float32-range numbers and arrays of the declared length. Vectors are copied on write and exposed as immutable snapshots. Repeated reads reuse the snapshot. No write changes the asset, undo history or database.
+- Track binding captures stable channels for mixing. Animation masks individual channels and release reveals the latest write. Pinned preview uses authored fallbacks and staged edits. Stopping the scene resets live values. Replacing a material or removing an exposed field invalidates its old handles. Check `valid` before reuse. Accessing an invalid value throws.
+- The [renderer](../src/Renderer/Materials/Material.ts) compiles connected fragment fields at material creation by renderer slot, shader identity, property identity and type. A placement retains its uniform values and lazily acquires a buffer and bind group. Particles in one emitter share that buffer. Vertex uniforms belong to geometry.
+- A live change, default edit or pose submission triggers a comparison of effective channels on the next material use. Changed channels dirty the buffer. A single upload flushes all pending changes. Repeated draws and fully masked writes skip uploads. With no active overrides the renderer uses the shared material. See the [measurements](property-benchmarks.md#milestone-84-material-bindings).
 
 ## Runtime access and invalidation
 
@@ -480,7 +500,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.1. Consolidate animation metadata | Connect component schemas and animation metadata while preserving clip compatibility and animation-only channels. |
 | [x] | 8.2. Compile track bindings | Resolve destinations, channels and constraints outside steady playback. |
 | [x] | 8.3. Standardize precedence | Preserve unkeyed live channels and reveal masked writes on release. Verify stop and preview behavior. |
-| [ ] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |
+| [x] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |
 | [ ] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
 | [ ] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
 | [ ] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |

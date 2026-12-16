@@ -279,3 +279,16 @@ All five animation workloads passed the unchanged 8.0 budgets and batch checksum
 | materialSwap | 2.5 → 0.9 | 3.8 → 1.6 | 711.4 → 543.6 | 40.39 → 40.45 |
 
 The dense workload retained 0.38 MiB more memory and allocated about 52% less per step. Its 9,216 keyed channels still allocate about 1 MiB per step, a target for 8.6. The comparison spans both the metadata and binding changes. Machine load also affects timing, especially for short samples.
+
+## Milestone 8.4 material bindings
+
+The material workloads compile the connected uniform fields during setup. Each timed step samples playback and updates retained placement values using the selected material's defaults. The original channel checks, batch checksums and budgets still apply. The following measurements cover three Chrome launches.
+
+| Workload | Median ms | p95 ms | Allocated KiB per step | Heap MiB |
+| --- | ---: | ---: | ---: | ---: |
+| shaderParameters | 0.1 | 0.3 | 107.3 | 40.80 |
+| materialSwap | 1.0 | 2.0 | 516.9 | 40.58 |
+
+The 25-frame WebGPU fixture checks rendered colors and counts writes to individual fragment uniform buffers. Two live writes before the first draw produce one upload. Repeating the sample and changing a masked channel produce none. A paused edit and subsequent track release each produce one. Four mesh particles share one upload across two draws. The six lighting uploads are counted separately.
+
+All five animation and five particle workloads passed. Seven of eight property workloads passed the final comparison. The transform-only `script` workload exceeded the unchanged limits on both revisions in consecutive three-launch runs. Commit `71dfede` measured 4.6 ms median and 5.0 ms p95. The 8.4 workspace measured 4.7 ms and 5.2 ms against limits of 4.2 ms and 4.625 ms. This workload calls `translateBy` on 1,024 transforms and does not access materials. Recheck it alongside the 8.6 performance work.

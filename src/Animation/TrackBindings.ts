@@ -1,3 +1,4 @@
+import type { MaterialKey } from './Material';
 import {
   axes, propertySpec, sample, targetKey, type Clip, type Curve, type Property, type PropertySpec, type PropertyTrack,
 } from './Clip.ts';
@@ -22,10 +23,11 @@ type Input<S> = Channel & { source: S, clip: Clip, others?: Map<Clip, Curve> };
 
 type Slot<S> = {
   property: Property, spec: PropertySpec, base: readonly number[], inputs: Input<S>[], written: number,
+  materialKey?: MaterialKey,
   readScalar?: () => number | undefined,
 };
 
-// Resolve runtime owners once. Virtual controls and material channels keep their binding defaults.
+// Resolve runtime owners once. Material channels use stable arrays. Virtual controls keep their defaults.
 function scalarReader(node: SceneNode, property: Property) {
   switch (property) {
     case 'enabled': {
@@ -76,7 +78,8 @@ export class Destination<S> {
     let slot = this.slots.find(entry => entry.property === property);
     if (!slot) {
       // Observe material replacement only when a clip actually references a material.
-      if (property.startsWith('material:') && !this.materialsLoaded) {
+      const materialKey = property.startsWith('material:') ? property as MaterialKey : undefined;
+      if (materialKey && !this.materialsLoaded) {
         Object.assign(this.authored, this.node.animatedMaterials);
         this.materialsLoaded = true;
       }
@@ -85,11 +88,12 @@ export class Destination<S> {
       // These runtime vectors are updated in place, including on playback reset.
       const live = this.node.transformRuntime;
       const base = this.preview ? authored
+        : materialKey ? this.node.materialChannels(materialKey) ?? authored
         : property === 'translate' ? this.position : property === 'rotate' ? live.rotation
         : property === 'scale' ? live.scale : property === 'color' ? this.node.lightRuntime!.color : authored;
       const spec = propertySpec(property);
       const readScalar = !this.preview && spec.labels.length === 1 ? scalarReader(this.node, property) : undefined;
-      slot = { property, spec, base, readScalar, inputs: [], written: 0 };
+      slot = { property, spec, base, readScalar, materialKey, inputs: [], written: 0 };
       if (property === 'translate' || property === 'rotate' || property === 'scale' || property === 'color') {
         this[property] = slot;
       }

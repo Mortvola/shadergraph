@@ -58,3 +58,13 @@ emitter.setMaterial(12);
 emitter.setMesh(34);
 // @ts-expect-error Prepared samplers are internal to simulation and presentation
 void emitter.samplers;
+
+const tint = emitter.material.parameter('Tint');
+if (tint) {
+  tint.value = [1, 0, 0, 1];
+  tint.reset();
+  // @ts-expect-error Runtime parameters accept numeric channels only
+  tint.value = 'red';
+}
+// @ts-expect-error Animation submission is internal to the renderer
+emitter.material.setPose({});

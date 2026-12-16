@@ -1,3 +1,4 @@
+import type { MaterialMasks } from '../Renderer/Materials/MaterialRuntime';
 import type { Machine } from './Machine';
 import type { Authored } from './Bindings';
 import type SceneNode from '../Scene/Types/SceneNode';
@@ -21,6 +22,8 @@ export type PositionPreview = {
   scaleMask?: number;
   colorMask?: number;
   components?: Authored;
+  materialMasks?: MaterialMasks;
+  pinnedMaterials?: boolean;
   rotation?: Position;
   scale?: Position;
   beginDrag: () => {

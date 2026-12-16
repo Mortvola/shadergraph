@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import MaterialRuntime from '../src/Renderer/Materials/MaterialRuntime.ts';
 import * as fields from '../src/Animation/Material.ts';
 import { bind, insertKey, createClip, evaluate, propertySpec, rootPosition } from '../src/Animation/Clip.ts';
 
@@ -35,16 +36,31 @@ test('a legacy override and clip survive renaming while replacement fields and s
   const key = fields.materialKey('Cube', 3, original);
   assert.equal(fields.materialValues('Cube', 3, shader, material)[key][0], 5);
   assert.equal(fields.materialValues('Cube', 3, shader, material)[fields.materialKey('Cube', 3, replacement)][0], 2);
-  assert.deepEqual(fields.overrides('Cube', 3, shader, { [key]: [8] }), { strength: 8 });
-  assert.equal(fields.overrides('Cube', 4, shader, { [key]: [8] }), undefined);
+  const runtime = new MaterialRuntime('Cube');
+  fields.materialValues('Cube', 3, { properties: [original] }, material, runtime);
+  const handle = runtime.parameter('glow');
+  handle.value = 8;
+  fields.materialValues('Cube', 3, shader, material, runtime);
+  assert.equal(runtime.parameter('strength'), handle);
+  assert.equal(runtime.parameter('glow').value, 2);
+  const plan = fields.compileUniforms('Cube', 3, shader, [{ name: 'strength', value: renamed }]);
+  assert.deepEqual(plan, [{ name: 'strength', key, size: 1 }]);
+  const state = new fields.UniformValues(plan, { strength: 5 });
+  state.update(runtime, { strength: 5 });
+  assert.equal(state.values.strength, 8);
+  fields.materialValues('Cube', 4, shader, material, runtime);
+  assert.equal(handle.valid, false);
+  assert.throws(() => { handle.value = 7; });
+  assert.equal(runtime.writes, 0);
   assert.equal(material[0].value.value, 5);
 });
 
 test('two owners share a pipeline but upload separate uniform buffers and retain unkeyed fields', () => {
+  let uploads = 0;
   const writes = new Map();
   const device = {
     createBuffer: () => ({}), createBindGroup: options => options,
-    queue: { writeBuffer: (buffer, offset, data) => writes.set(buffer, [...new Float32Array(data)]) },
+    queue: { writeBuffer: (buffer, offset, data) => { uploads++; writes.set(buffer, [...new Float32Array(data)]); } },
   };
   const exports = {};
   const source = readFileSync(new URL('../src/Renderer/Materials/Material.ts', import.meta.url), 'utf8');
@@ -63,17 +79,81 @@ test('two owners share a pipeline but upload separate uniform buffers and retain
     properties: shader.properties.map(field => ({ name: field.name, value: field })),
     structuredView: { arrayBuffer: data.buffer, set: ({ strength, tint }) => data.set([strength, ...tint]) },
   } };
-  const material = new exports.default(shader, pipeline, [], []);
-  material.shaderId = 4;
-  const a = {}, b = {};
-  const first = material.instance(a, 'Cube', { 'material:Cube:4:float:legacy_strength': [7] });
-  const second = material.instance(b, 'Cube', { 'material:Cube:4:color:legacy_tint': [0, 1, 0, 0.5] });
+  const material = new exports.default(shader, pipeline, [], [], undefined, undefined, 4);
+  const a = new MaterialRuntime('Cube'), b = new MaterialRuntime('Cube');
+  const strength = 'material:Cube:4:float:legacy_strength';
+  const tint = 'material:Cube:4:color:legacy_tint';
+  const pose = { [strength]: [7] };
+  a.setPose(pose);
+  b.setPose({ [tint]: [0, 1, 0, 0.5] });
+  const first = material.instance(a);
+  const second = material.instance(b);
   const values = m => writes.get(m.fragBindings.uniformsBuffer);
   assert.deepEqual(values(first), [7, 1, 0, 0, 1]);
   assert.deepEqual(values(second), [2, 0, 1, 0, 0.5]);
   assert.deepEqual(values(material), [2, 1, 0, 0, 1]);
   assert.equal(first.pipeline, second.pipeline);
-  assert.equal(material.instance(a, 'Cube', { 'material:Cube:4:float:legacy_strength': [3] }), first);
+  const before = uploads;
+  a.setPose({ [strength]: [7] });
+  assert.equal(material.instance(a), first);
+  assert.equal(uploads, before);
+  a.setPose(pose);
+  assert.equal(material.instance(a), first);
+  pose[strength][0] = 3;
+  a.setPose(pose);
+  assert.equal(material.instance(a), first);
   assert.deepEqual(values(first), [3, 1, 0, 0, 1]);
-  assert.equal(material.instance(a, 'Cube', undefined), material);
+  fields.materialValues('Cube', 4, shader, [], a);
+  const color = a.parameter('tint');
+  color.value = [1, 1, 0, 1];
+  color.value = [1, 0, 1, 1];
+  a.setPose({ [tint]: [0, 0, 0, 0] }, { [tint]: 1 });
+  assert.deepEqual(values(material.instance(a)), [2, 0, 0, 1, 1]);
+  color.value = [0.5, 0, 1, 1];
+  assert.equal(material.instance(a), first);
+  assert.equal(uploads, before + 2);
+  a.setPose();
+  assert.deepEqual(values(material.instance(a)), [2, 0.5, 0, 1, 1]);
+  assert.deepEqual(values(second), [2, 0, 1, 0, 0.5]);
+  material.updateProperty(2, 'strength', 8);
+  assert.equal(material.instance(a), first);
+  assert.deepEqual(values(first), [8, 0.5, 0, 1, 1]);
+  a.setPose(undefined, undefined, true);
+  assert.equal(material.instance(a), material);
+  a.setPose();
+  assert.equal(material.instance(a), first);
+  a.reset();
+  assert.equal(material.instance(a), material);
+  assert.equal(uploads, before + 5);
+});
+
+test('live parameter writes validate the entire value and retain independent channel storage', () => {
+  for (const [dataType, labels] of Object.entries(fields.labels)) {
+    const runtime = new MaterialRuntime('ParticleSystem');
+    const size = labels.length;
+    const value = size === 1 ? 1 : Array(size).fill(1);
+    const field = { propertyId: 'stable', name: 'Glow', dataType, value };
+    const key = fields.materialKey(runtime.slot, 1, field);
+    fields.materialValues(runtime.slot, 1, { properties: [field] }, [], runtime);
+    const handle = runtime.parameter('Glow');
+    assert.equal(handle, runtime.parameter('stable'));
+    const channels = runtime.channels(key);
+    const input = Array(size).fill(2);
+    handle.value = size === 1 ? 2 : input;
+    input[0] = 99;
+    assert.deepEqual(channels, Array(size).fill(2));
+    if (size > 1) assert.ok(Object.isFrozen(handle.value));
+    const revision = runtime.revision;
+    handle.value = handle.value;
+    for (const n of [NaN, Infinity, Number.MAX_VALUE]) {
+      assert.throws(() => { handle.value = size === 1 ? n : [...input.slice(1), n]; }, RangeError);
+    }
+    assert.throws(() => { handle.value = []; }, TypeError);
+    assert.equal(runtime.revision, revision);
+    handle.reset();
+    assert.deepEqual(handle.value, value);
+    assert.equal(runtime.channels(key), channels);
+    runtime.clear();
+    assert.throws(() => handle.value);
+  }
 });

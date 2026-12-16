@@ -423,6 +423,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     if (batch.assets.geometry === assets.geometry) this.lastMode = renderer.mode;
     orientation.prepare(this.lastMode, renderer.renderAlignment, this.renderNode.transform, camera);
     const replace = this.presented !== batch;
+    // A pending replacement can share the old shader but has independent values.
+    const material = batch.assets.materialId === assets.materialId ? this.runtime.material : undefined;
     const modules = this.runtime.modules;
     const samples = this.runtime.samplers;
     const parent = this.rootNode.transform;
@@ -435,8 +437,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         particle.drawable.emitter = this;
         node.addComponent(particle.drawable);
       }
-      particle.drawable.materialPose = this.preview;
 
+      particle.drawable.materialRuntime = material;
       const lifetimeColor = this.tint;
       if (modules.colorEnabled) {
         samples.color(lifetimeT, this.factors(particle, lane.color), lifetimeColor);

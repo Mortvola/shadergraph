@@ -1,3 +1,5 @@
+import type { MaterialHandle } from '../../Renderer/Materials/MaterialRuntime';
+import type { MaterialKey } from '../../Animation/Material';
 import { layerPath, modifierChain, placementLayers } from '../../Properties/Inheritance';
 import { materialManager } from '../../Renderer/Materials/MaterialManager';
 import { computed, createAtom, observable, runInAction } from 'mobx';
@@ -122,10 +124,12 @@ class SceneNode {
     if (light) light.runtime.reset(light);
     const cube = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
     cube?.resetRuntime();
+    this.liveCube?.material.reset();
     const player = this.sceneObject.components[ComponentType.AnimationPlayer] as AnimationPlayer | undefined;
     player?.resetRuntime();
     const particles = this.sceneObject.components[ComponentType.ParticleSystem] as ParticleSystemProps | undefined;
     particles?.resetRuntime();
+    this.particleSystem?.runtime.material.reset();
     this.particleSystem?.resetSimulation();
     for (const child of this.children) child.resetRuntime();
   }
@@ -155,8 +159,15 @@ class SceneNode {
   private materialBinding?: ReturnType<typeof createAtom>;
   private cubeRequest = 0;
 
-  get cubeRuntime(): Pick<CubeRuntime, 'materialId' | 'castShadows'> | undefined {
+  get cubeRuntime(): (Pick<CubeRuntime, 'materialId' | 'castShadows'> & {
+    readonly material: MaterialHandle,
+  }) | undefined {
     return this.liveCube;
+  }
+
+  materialChannels(key: MaterialKey) {
+    return key.startsWith('material:Cube:') ? this.liveCube?.material.channels(key)
+      : this.particleSystem?.runtime.material.channels(key);
   }
 
   get animatedMaterials() {
@@ -165,10 +176,11 @@ class SceneNode {
       (this.materialBinding ??= createAtom('Material binding')).reportObserved();
     }
     const cubeId = this.liveCube?.materialId;
-    const emitterId = this.particleSystem?.runtime.assets.materialId;
+    const emitter = this.particleSystem?.runtime;
+    const emitterId = emitter?.assets.materialId;
     return {
-      ...(cubeId && materialManager.animatedValues('Cube', cubeId)),
-      ...(emitterId && materialManager.animatedValues('ParticleSystem', emitterId)),
+      ...(cubeId && materialManager.animatedValues('Cube', cubeId, this.liveCube?.material)),
+      ...(emitterId && materialManager.animatedValues('ParticleSystem', emitterId, emitter.material)),
     };
   }
 
@@ -413,11 +425,17 @@ class SceneNode {
     const props = this.sceneObject.components[type] as ParticleSystemProps | undefined;
     if (props && !this.particleSystem) {
       this.particleSystem = new ParticleSystem(props.emissions.runtime);
-      this.particleSystem.runtime.onMaterialChange = () => this.materialBinding?.reportChanged();
+      const runtime = this.particleSystem.runtime;
+      runtime.material.resolve = () =>
+        materialManager.resolveParameters(runtime.assets.materialId, runtime.material);
+      runtime.onMaterialChange = () => this.materialBinding?.reportChanged();
       this.renderNode.addComponent(this.particleSystem);
       this.materialBinding?.reportChanged();
     } else if (!props && this.particleSystem) {
-      this.particleSystem.runtime.onMaterialChange = undefined;
+      const runtime = this.particleSystem.runtime;
+      runtime.material.clear();
+      runtime.material.resolve = undefined;
+      runtime.onMaterialChange = undefined;
       this.renderNode.removeComponent(this.particleSystem);
       this.particleSystem.detachEmitter();
       this.particleSystem = undefined;
@@ -430,11 +448,16 @@ class SceneNode {
     const runtime = props?.runtime;
     if (this.liveCube === runtime) return;
     if (this.liveCube) {
+      this.liveCube.material.clear();
+      this.liveCube.material.resolve = undefined;
       this.liveCube.onMaterialChange = undefined;
       this.liveCube.bindDrawable(undefined);
     }
     this.liveCube = runtime;
-    if (runtime) runtime.onMaterialChange = () => this.refreshCubeMaterial();
+    if (runtime) {
+      runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
+      runtime.onMaterialChange = () => this.refreshCubeMaterial();
+    }
     this.refreshCubeMaterial();
   }
 
@@ -461,7 +484,9 @@ class SceneNode {
       if (request !== this.cubeRequest) return;
       runtime.bindDrawable(drawable);
       drawable.enabled = this.positionPreview?.components?.cubeEnabled?.[0] !== 0;
-      drawable.materialPose = this.positionPreview?.components;
+      drawable.materialRuntime = runtime.material;
+      const preview = this.positionPreview;
+      runtime.material.setPose(preview?.components, preview?.materialMasks, preview?.pinnedMaterials);
       this.cubeDrawable = drawable;
       this.renderNode.addComponent(drawable);
     }).catch(() => {
@@ -513,10 +538,13 @@ class SceneNode {
     const values = preview?.components;
     this.liveTransform.setPreview(preview);
     this.light?.setPreview(values, preview?.colorMask);
-    if (this.particleSystem) this.particleSystem.preview = values;
+    if (this.particleSystem) {
+      this.particleSystem.preview = values;
+      this.particleSystem.runtime.material.setPose(values, preview?.materialMasks, preview?.pinnedMaterials);
+    }
+    this.liveCube?.material.setPose(values, preview?.materialMasks, preview?.pinnedMaterials);
     if (this.cubeDrawable) {
       this.cubeDrawable.enabled = values?.cubeEnabled?.[0] !== 0;
-      this.cubeDrawable.materialPose = values;
     }
   }
 

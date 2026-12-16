@@ -1,4 +1,4 @@
-import type { Authored } from '../../Animation/Bindings';
+import type MaterialRuntime from '../Materials/MaterialRuntime';
 import type Material from '../Materials/Material';
 import type { Vec4} from 'wgpu-matrix';
 import { vec4 } from 'wgpu-matrix';
@@ -15,7 +15,7 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   drawable: DrawableInterface;
 
   private shared: Material;
-  materialPose?: Authored;
+  materialRuntime?: MaterialRuntime;
   emitter?: object;
 
   set material(value: Material) {
@@ -23,7 +23,7 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   }
 
   get material(): Material {
-    return this.shared.instance(this.emitter ?? this, this.emitter ? 'ParticleSystem' : 'Cube', this.materialPose);
+    return this.shared.instance(this.materialRuntime);
   }
 
   color = new Float32Array(4);

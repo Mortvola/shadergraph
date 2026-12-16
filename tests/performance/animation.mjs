@@ -1,6 +1,6 @@
 import { runInAction } from 'mobx';
 import Playback from '../../src/Animation/Playback';
-import { materialKey, overrides } from '../../src/Animation/Material';
+import { materialKey, compileUniforms, UniformValues } from '../../src/Animation/Material';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import { check, fixture, tree, verifyAuthoring } from './scene.mjs';
 import { install } from './workloads.mjs';
@@ -127,6 +127,11 @@ async function materials(swapping) {
     track(id, materialKey(slot, 7, gain), { x: curve(id) }, slot),
   ]);
   const { playback, verify } = bind(scene, [clip(tracks)], count, swapping);
+  const plan = compileUniforms(slot, 7, shader, shader.properties.map(field => ({ name: field.name, value: field })));
+  const defaults = [1, 2, 3].map(id => ({
+    Tint: materialManager.materialItems.get(id).properties[0].value.value, Gain: gain.value,
+  }));
+  const uniforms = nodes.map(() => new UniformValues(plan, defaults[0]));
   const outputs = new Array(count);
   const replacements = [2, 3, 1];
   let tick = -1;
@@ -141,7 +146,9 @@ async function materials(swapping) {
     playback.seek(tick / 64);
     let sum = 0;
     for (let i = 0; i < count; i++) {
-      const values = overrides(slot, 7, shader, nodes[i].particleSystem.preview);
+      const state = uniforms[i];
+      state.update(nodes[i].particleRuntime.material, defaults[i === 0 ? selection - 1 : 0]);
+      const values = state.active ? state.values : undefined;
       outputs[i] = values;
       if (values) sum += values.Gain + values.Tint[0] + values.Tint[3];
     }

@@ -67,6 +67,7 @@ const renderNodes = load('src/Renderer/Drawables/SceneNodes/RenderNode.ts', {
 const SceneGraph = load('src/Renderer/Drawables/SceneNodes/SceneGraph.ts', {
   './RenderNode': renderNodes, '../../Types': rendererTypes,
 }).default;
+const materialRuntime = load('src/Renderer/Materials/MaterialRuntime.ts');
 const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
 const emitterModule = load('src/Renderer/ParticleSystem/Emitter.ts', {
   './Types': particleTypes, 'wgpu-matrix': matrix, '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
@@ -119,6 +120,7 @@ const inheritance = load('src/Properties/Inheritance.ts', {
   '../Renderer/Types': rendererTypes, './Particles': particleSchema,
 });
 const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
+const materialFields = load('src/Animation/Material.ts');
 const cubeTint = 'material:Cube:4:color:legacy_tint';
 const particleTint = 'material:ParticleSystem:4:color:legacy_tint';
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
@@ -129,8 +131,12 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Drawables/Light': Light,
   '../../Renderer/Drawables/DrawableComponent': { default: cubeDrawables },
   '../../Renderer/Materials/MaterialManager': {
-    materialManager: { animatedValues: (slot, id) => id !== 3
-      ? { [slot === 'Cube' ? cubeTint : particleTint]: [id, 0, 0, 1] } : {} },
+    materialManager: {
+      resolveParameters(id, runtime) { this.animatedValues(runtime.slot, id, runtime); },
+      animatedValues: (slot, id, runtime) => id && materialFields.materialValues(slot, 4, {
+        properties: id === 3 ? [] : [{ name: 'tint', dataType: 'color', value: [id, 0, 0, 1] }],
+      }, [], runtime),
+    },
   },
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
@@ -162,7 +168,7 @@ const properties = load('src/Renderer/Properties/Property.ts', {
 });
 const cubeModule = load('src/Renderer/Properties/CubeProps.ts', {
   '../../Properties/Components': componentDefinitions,
-  '../CubeRuntime': load('src/Renderer/CubeRuntime.ts'),
+  '../CubeRuntime': load('src/Renderer/CubeRuntime.ts', { './Materials/MaterialRuntime': materialRuntime }),
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
@@ -195,6 +201,7 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
   './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts', {
+    '../Materials/MaterialRuntime': materialRuntime,
     '../../Properties/Particles': particleSchema, './Samplers': samplers, './Emitter': emitterModule, './Types': particleTypes,
   }),
   '../Properties/PSValue': psValue,
@@ -3346,7 +3353,7 @@ test('Cube ignores stale material loads and uses the latest shadows and animated
   await flush();
   assert.deepEqual([...node.renderNode.components], [current]);
   assert.equal(current.enabled, false);
-  assert.equal(current.materialPose, pose);
+  assert.equal(current.materialRuntime.pose, pose);
   assert.equal(current.castShadows, false);
   live.castShadows = true;
   assert.equal(current.castShadows, true);
@@ -4991,7 +4998,14 @@ test('particle material animation follows live assignments, missing bindings and
   playback.seek(0);
   const frame = () => playback.frame(1000, { updateTransforms() {}, particleSystems: new Set() }, async () => {});
   assert.deepEqual([...node.positionPreview.components[particleTint]], [1, 0, 0, 0.5]);
+  const tint = node.particleRuntime.material.parameter('tint');
+  tint.value = [0, 1, 0, 1];
+  playback.seek(0.5);
+  assert.deepEqual([...node.positionPreview.components[particleTint]], [0, 1, 0, 0.5]);
+  assert.equal(node.positionPreview.materialMasks[particleTint], 8);
+  assert.deepEqual([...tint.value], [0, 1, 0, 1]);
   node.particleRuntime.setMaterial(2);
+  assert.equal(tint.valid, false);
   await frame();
   assert.deepEqual([...node.positionPreview.components[particleTint]], [2, 0, 0, 0.5]);
   node.particleRuntime.setMaterial(3);
@@ -5224,6 +5238,7 @@ test('failed material replacements retry only on demand and obsolete loads canno
   await present();
   assert.equal(requests.length, 2);
   assert.equal(p.drawable.materialId, 1);
+  assert.equal(p.drawable.materialRuntime, undefined);
   assert.match(props.renderer.materialLoadError, /bad material/);
   emitter.runtime.setMaterial(3);
   await present();
@@ -5231,6 +5246,7 @@ test('failed material replacements retry only on demand and obsolete loads canno
   await delay(0);
   await present();
   assert.equal(p.drawable.materialId, 3);
+  assert.equal(p.drawable.materialRuntime, emitter.runtime.material);
   requests[0].resolve(requests[0].create);
   await delay(0);
   await present();

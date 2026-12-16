@@ -1,3 +1,4 @@
+import type MaterialRuntime from './MaterialRuntime';
 import { materialValues, type Slot } from '../../Animation/Material';
 import { observable, runInAction } from 'mobx';
 import Http from '../../Http/src';
@@ -31,7 +32,34 @@ class MaterialManager implements MaterialManagerInterface {
   }>>();
   private readonly requestedFields = new Set<number>();
 
-  animatedValues(slot: Slot, id?: number) {
+  // Only explicit handle lookups subscribe. Asset edits are rare and must
+  // refresh cached handles even when no player is observing this material.
+  private readonly placements = new Map<number, Set<WeakRef<MaterialRuntime>>>();
+
+  resolveParameters(id: number | undefined, runtime: MaterialRuntime) {
+    if (!id || !this.animatedValues(runtime.slot, id, runtime)) return;
+    let group = this.placements.get(id);
+    if (!group) this.placements.set(id, group = new Set());
+    const ref = new WeakRef(runtime);
+    group.add(ref);
+    runtime.unsubscribe = () => {
+      group.delete(ref);
+      if (!group.size) this.placements.delete(id);
+    };
+  }
+
+  private refreshParameters(id: number) {
+    const group = this.placements.get(id);
+    if (!group) return;
+    for (const ref of group) {
+      const runtime = ref.deref();
+      if (!runtime) group.delete(ref);
+      else if (!this.animatedValues(runtime.slot, id, runtime)) runtime.clear();
+    }
+    if (!group.size) this.placements.delete(id);
+  }
+
+  animatedValues(slot: Slot, id?: number, runtime?: MaterialRuntime) {
     if (!id) return;
     const item = this.materialItems.get(id);
     if (!item || (!item.shaderDescriptor && item.shaderId > 0)) {
@@ -43,10 +71,13 @@ class MaterialManager implements MaterialManagerInterface {
       return;
     }
     this.requestedFields.delete(id);
-    if (item.shaderDescriptor) return materialValues(slot, item.shaderId, item.shaderDescriptor, item.properties);
+    if (item.shaderDescriptor) {
+      return materialValues(slot, item.shaderId, item.shaderDescriptor, item.properties, runtime);
+    }
   }
 
   refreshMaterial(id: number) {
+    this.refreshParameters(id);
     for (const { drawableType, props } of this.variants.get(id)?.values() ?? []) {
       void this.get(id, drawableType, props, true).catch(error => console.error('Could not refresh material.', error));
     }
@@ -234,6 +265,7 @@ class MaterialManager implements MaterialManagerInterface {
   }
 
   async applyPropertyValues(item: MaterialItemInterface) {
+    this.refreshParameters(item.id);
     const pending = this.saveItem(item);
     const key = JSON.stringify(item.id);
     const materials = this.materials.get(key);

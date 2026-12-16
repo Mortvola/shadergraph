@@ -1,5 +1,8 @@
+import MaterialRuntime from './Materials/MaterialRuntime';
+
 // One per expanded cube. Only a material change needs a new render binding.
 export default class CubeRuntime {
+  readonly material = new MaterialRuntime('Cube');
   private id: number | undefined;
   private shadows: boolean;
   private target?: { castShadows: boolean };
@@ -21,6 +24,7 @@ export default class CubeRuntime {
     // Zero distinguishes an explicit default in storage. Both defaults render identically.
     const id = value || undefined;
     if (this.id === id) return;
+    this.material.clear();
     this.id = id;
     this.onMaterialChange?.();
   }
