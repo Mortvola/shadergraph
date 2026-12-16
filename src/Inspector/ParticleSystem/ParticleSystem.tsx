@@ -36,26 +36,8 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         <NumberField {...row} spec={fields.maxPoints} />
         <ScalarField {...target} spec={fields.lifetime} />
         <ScalarField {...target} spec={fields.startSpeed} />
-        <Property
-          label="Start Size"
-          property={particleSystemProps.startSize}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="startSize"
-        >
-          <PSValue3DInput value={particleSystemProps.startSize} historyPath={['startSize']} sceneNode={sceneNode} />
-        </Property>
-        <Property
-          label="Start Rotation"
-          property={particleSystemProps.startRotation}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="startRotation"
-        >
-          <PSValue3DInput value={particleSystemProps.startRotation}
-            historyPath={['startRotation']}
-            sceneNode={sceneNode} />
-        </Property>
+        <PSValue3DInput {...target} spec={fields.startSize} />
+        <PSValue3DInput {...target} spec={fields.startRotation} />
         <Property
           label="Start Color"
           property={particleSystemProps.startColor}
@@ -80,30 +62,10 @@ const ParticleSystem: React.FC<PropsType> = observer(({
         <NumberField {...row} spec={fields.hemisphereRadius} />
       </PSModule>
       <PSModule {...target} spec={modules.lifetimeSize}>
-        <Property
-          label="Size"
-          property={particleSystemProps.lifetimeSize.size}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="lifetimeSize.size"
-        >
-          <PSValue3DInput value={particleSystemProps.lifetimeSize.size}
-            historyPath={['lifetimeSize', 'size']}
-            sceneNode={sceneNode} />
-        </Property>
+        <PSValue3DInput {...target} spec={fields.size} />
       </PSModule>
       <PSModule {...target} spec={modules.lifetimeRotation}>
-        <Property
-          label="Angular Velocity"
-          property={particleSystemProps.lifetimeRotation.angularVelocity}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="lifetimeRotation.angularVelocity"
-        >
-          <PSValue3DInput value={particleSystemProps.lifetimeRotation.angularVelocity}
-            historyPath={['lifetimeRotation', 'angularVelocity']}
-            sceneNode={sceneNode} />
-        </Property>
+        <PSValue3DInput {...target} spec={fields.angularVelocity} />
       </PSModule>
       <PSModule {...target} spec={modules.lifetimeColor}>
         <Property

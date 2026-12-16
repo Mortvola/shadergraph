@@ -4,6 +4,7 @@ import CurveEditor, { type CurveHistory } from '../../Color/CurveEditor';
 import { PSValueType, type PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import type PSValue from '../../Renderer/Properties/PSValue';
+import type PSValue2 from '../../Renderer/Properties/PSValue2';
 import type SceneNode from '../../Scene/Types/SceneNode';
 import { useInspectorField } from '../Fields/Binding';
 import type { particleFields } from '../Fields/ParticleFields';
@@ -19,18 +20,30 @@ type Props = {
   onEditEnd(): void;
 };
 
-const ValueInput = observer(function ValueInput({
-  value, isOverride, readOnly, onEditEnd, history, onType, onBounds, onRange,
-}: Props & {
+type DistributionProps = Omit<Props, 'value'> & {
   history?: CurveHistory;
-  onType(type: PSValueType): void;
   onBounds(bounds: Pair): void;
   onRange(range: Pair): void;
+};
+
+export const DistributionInput = observer(function DistributionInput({
+  value, mode, axis, constantLabel, isOverride, readOnly, onEditEnd, history, onBounds, onRange,
+}: DistributionProps & {
+  value: PSValue | PSValue2;
+  mode: PSValueType;
+  axis?: string;
+  constantLabel?: string;
 }) {
-  const mode = value.valueType;
+  if (mode === PSValueType.Curve || mode === PSValueType.RandomCurve) {
+    return <CurveEditor axis={axis} value={value.curve[0]}
+      secondCurve={mode === PSValueType.RandomCurve ? value.curve[1] : undefined}
+      isOverride={isOverride} disabled={readOnly} history={history} range={value.curveRange}
+      onRangeChange={onRange} onRangeEditEnd={onEditEnd} />;
+  }
   const bound = (index: 0 | 1) => (
     <NumberInput value={value.value[index]} readOnly={readOnly}
-      ariaLabel={mode === PSValueType.Constant ? 'Constant' : index === 0 ? 'First bound' : 'Second bound'}
+      ariaLabel={mode === PSValueType.Constant ? constantLabel ?? 'Constant'
+        : [axis, index === 0 ? 'First bound' : 'Second bound'].filter(Boolean).join(' ')}
       onChange={next => {
         const pair: Pair = [...value.value];
         pair[index] = next;
@@ -38,16 +51,17 @@ const ValueInput = observer(function ValueInput({
       }}
       onEditEnd={onEditEnd} onEditCancel={history?.cancel} onInvalidInput={history?.cancel} />
   );
+  return <>{bound(0)}{mode === PSValueType.Random && bound(1)}</>;
+});
+
+const ValueInput = observer(function ValueInput({ value, onType, ...props }: DistributionProps & {
+  value: PSValue;
+  onType(type: PSValueType): void;
+}) {
   return (
     <div style={{ display: 'flex', columnGap: '0.25rem' }}>
-      {mode === PSValueType.Curve || mode === PSValueType.RandomCurve ? (
-        <CurveEditor value={value.curve[0]} secondCurve={mode === PSValueType.RandomCurve ? value.curve[1] : undefined}
-          isOverride={isOverride} disabled={readOnly} history={history} range={value.curveRange}
-          onRangeChange={onRange} onRangeEditEnd={onEditEnd} />
-      ) : (
-        <>{bound(0)}{mode === PSValueType.Random && bound(1)}</>
-      )}
-      <PSValueTypeSelector value={mode} onChange={onType} disabled={readOnly} />
+      <DistributionInput {...props} value={value} mode={value.valueType} />
+      <PSValueTypeSelector value={value.valueType} onChange={onType} disabled={props.readOnly} />
     </div>
   );
 });

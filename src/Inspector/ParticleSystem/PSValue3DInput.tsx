@@ -1,139 +1,55 @@
 import React from 'react';
-import NumberInput from '../NumberInput';
-import PSValueTypeSelector from './PSValueTypeSelector';
-import {
-  PARTICLE_VALUE_3D_DEFAULT, PSValueType, type PSValue3DDescriptor, type PSValueDescriptor,
-} from '../../Renderer/ParticleSystem/Types';
-import type PSValue3D from '../../Renderer/Properties/PSValue3D';
 import { observer } from 'mobx-react-lite';
-import CurveEditor from '../../Color/CurveEditor';
-import Checkbox from '../../ShaderEditor/Controls/Checkbox';
-import RangeInput from './RangeInput';
+import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
+import type { PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
 import type SceneNode from '../../Scene/Types/SceneNode';
-import { ComponentType } from '../../Renderer/Types';
+import Checkbox from '../../ShaderEditor/Controls/Checkbox';
+import { useInspectorField } from '../Fields/Binding';
+import type { particleFields } from '../Fields/ParticleFields';
+import Property from '../Property';
+import { DistributionInput } from './PSValueInput';
+import PSValueTypeSelector from './PSValueTypeSelector';
 import styles from './PSValue3DInput.module.scss';
 
-type PropsType = {
-  value: PSValue3D,
-  sceneNode: SceneNode,
-  historyPath?: readonly string[],
-}
+const axes = [0, 1, 2] as const;
+const labels = ['X', 'Y', 'Z'] as const;
 
-type Axis = 0 | 1 | 2;
-const axisLabels = ['X', 'Y', 'Z'] as const;
-
-const PSValue3DInput: React.FC<PropsType> = observer(({ value, sceneNode, historyPath }) => {
-  const { scene } = sceneNode;
-  const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const tracked = historyPath !== undefined && !isOverride && !sceneNode.modifierNode;
-  const locked = tracked && scene.sceneHistoryPending;
-  const finishEdit = tracked ? () => scene.finishPropertyEdits() : undefined;
-  const read = () => value.toDescriptor(false) ?? PARTICLE_VALUE_3D_DEFAULT;
-
-  const saveDescriptor = (
-    changes: Partial<PSValue3DDescriptor>, grouping: 'typing' | 'discrete', previewApplied = false,
-  ) => {
-    if (!historyPath) {
-      return;
-    }
-    scene.setComponentProperty(sceneNode, {
-      componentType: ComponentType.ParticleSystem,
-      path: historyPath,
-      grouping,
-      previewApplied,
-      defaultValue: PARTICLE_VALUE_3D_DEFAULT,
-      field: { get: read, replace: (descriptor, override) => value.replaceDescriptor(descriptor, override) },
-    }, { ...read(), ...changes });
+const PSValue3DInput = observer(function PSValue3DInput({ node, owner, spec }: {
+  node: SceneNode;
+  owner: ParticleSystemProps;
+  spec: typeof particleFields.startSize;
+}) {
+  const field = useInspectorField(node, spec, owner);
+  const value = spec.source(owner);
+  const separate = value.separateAxes;
+  const preview = (axis: typeof axes[number], changes: PSValueDescriptor) => {
+    if (!field.previewing && !field.begin()) return;
+    const next = field.value;
+    next.values[axis] = { ...next.values[axis], ...changes };
+    if (!field.preview(next)) field.cancel();
   };
 
-  const saveAxis = (axis: Axis, changes: Partial<PSValueDescriptor>) => {
-    const values = read().values;
-    values[axis] = { ...values[axis], ...changes };
-    saveDescriptor({ values }, 'typing');
-  };
-
-  const changeBounds = (axis: Axis, range: [number, number]) => {
-    if (tracked) {
-      saveAxis(axis, { value: range });
-    } else {
-      value.values[axis].value = { value: range, override: isOverride };
-    }
-  };
-
-  const changeCurveRange = (axis: Axis, range: [number, number]) => {
-    if (tracked) {
-      saveAxis(axis, { curveRange: range });
-    } else {
-      value.values[axis].curveRange = { value: range, override: isOverride };
-    }
-  };
-
-  const changeAxes = (separateAxes: boolean) => {
-    if (tracked) {
-      saveDescriptor({ separateAxes }, 'discrete');
-    } else {
-      value.separateAxes = { value: separateAxes, override: isOverride };
-    }
-  };
-
-  const changeType = (type: PSValueType) => {
-    if (tracked) {
-      saveDescriptor({ type }, 'discrete');
-    } else {
-      value.style = { value: type, override: isOverride };
-    }
-  };
-
-  const renderAxis = (axis: Axis) => {
-    const field = value.values[axis];
-    switch (value.style) {
-      case PSValueType.Constant:
-        return (
-          <NumberInput
-            ariaLabel={value.separateAxes ? axisLabels[axis] : 'Shared value'}
-            value={field.value[0]}
-            onChange={(next) => changeBounds(axis, [next, field.value[1]])}
-            onEditEnd={finishEdit}
-            readOnly={locked}
-          />
-        );
-      case PSValueType.Random:
-        return (
-          <RangeInput
-            value={field}
-            isOverride={isOverride}
-            onChange={tracked ? (range) => changeBounds(axis, range) : undefined}
-            onEditEnd={finishEdit}
-            readOnly={locked}
-          />
-        );
-      case PSValueType.Curve:
-      case PSValueType.RandomCurve:
-        return (
-          <CurveEditor
-            axis={value.separateAxes ? axisLabels[axis] : undefined}
-            value={field.curve[0]}
-            secondCurve={value.style === PSValueType.RandomCurve ? field.curve[1] : undefined}
-            isOverride={isOverride}
-            range={field.curveRange}
-            onRangeChange={(range) => changeCurveRange(axis, range)}
-            onRangeEditEnd={finishEdit}
-            onCurveCommit={tracked ? () => saveDescriptor({}, 'discrete', true) : undefined}
-            disabled={locked}
-          />
-        );
-      default:
-        return null;
-    }
-  };
-
-  const axes: Axis[] = value.separateAxes ? [0, 1, 2] : [0];
   return (
-    <div className={`${styles.layout} ${value.separateAxes ? styles.triple : ''}`}>
-      <Checkbox value={value.separateAxes} label="3D" onChange={changeAxes} disabled={locked} />
-      {axes.map((axis) => <React.Fragment key={axis}>{renderAxis(axis)}</React.Fragment>)}
-      <PSValueTypeSelector value={value.style} onChange={changeType} disabled={locked} />
-    </div>
+    <Property key={field.key} label={spec.label} property={field} actions={field.actions}
+      sceneNode={node} componentType={spec.componentType} propertyPath={spec.propertyPath}>
+      <div className={styles.layout}>
+        <Checkbox value={separate} label="3D" disabled={field.readOnly}
+          onChange={separateAxes => field.set({ ...field.value, separateAxes })} />
+        {axes.map(axis => (separate || axis === 0) && (
+          <div key={axis} className={styles.axis}>
+            {separate && <span>{labels[axis]}</span>}
+            <div className={styles.inputs}>
+              <DistributionInput value={value.values[axis]} mode={value.style}
+                axis={separate ? labels[axis] : undefined} constantLabel={separate ? labels[axis] : 'Shared value'}
+                isOverride={!field.isBase} readOnly={field.readOnly} history={field} onEditEnd={field.commit}
+                onBounds={value => preview(axis, { value })} onRange={curveRange => preview(axis, { curveRange })} />
+            </div>
+          </div>
+        ))}
+        <PSValueTypeSelector value={value.style} disabled={field.readOnly}
+          onChange={type => field.set({ ...field.value, type })} />
+      </div>
+    </Property>
   );
 });
 

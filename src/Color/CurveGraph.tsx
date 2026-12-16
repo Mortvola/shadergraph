@@ -17,7 +17,6 @@ type Drag = {
   handle: Handle;
   override: boolean;
   history: CurveEditorProps['history'];
-  commit?: () => void;
   local: boolean;
 };
 
@@ -57,7 +56,7 @@ function movePoint(point: PSCurvePoint, handle: Handle, x: number, y: number): P
 }
 
 const CurveGraph = observer(function CurveGraph({
-  value, secondCurve, history, onCurveCommit, disabled, isOverride,
+  value, secondCurve, history, disabled, isOverride,
 }: CurveEditorProps) {
   const [front, setFront] = React.useState(0);
   const drag = React.useRef<Drag>();
@@ -72,9 +71,8 @@ const CurveGraph = observer(function CurveGraph({
       if (commit) history.commit();
       else history.cancel();
     } else if (!comparer.structural(original, curve.points)) {
-      // Axis and burst editors still own their respective descriptor commits.
+      // Burst counts still commit through the emissions list.
       if (!commit) curve.setPoints(original, active.override, false);
-      else if (active.commit) active.commit();
       else curve.setPoints(curve.points.slice(), active.local, true);
     }
   }, []);
@@ -93,7 +91,7 @@ const CurveGraph = observer(function CurveGraph({
     setFront(index);
     drag.current = {
       graph, pointer: event.pointerId, curve, original: curve.toDescriptor().points, point, handle,
-      history, override: curve.parent?.override ?? false, local: isOverride, commit: onCurveCommit,
+      history, override: curve.parent?.override ?? false, local: isOverride,
     };
   }
 

@@ -42,6 +42,52 @@ export async function verifyCurves({
     await settle();
   };
 
+  const size = node => node.sceneObject.components.ParticleSystem.startSize;
+  const sizeKey = (node, axis) => size(node).values[axis].curve[1].points[0].y;
+  const toggleAxes = () => click(control('Start Size').querySelector('input[type=checkbox]'));
+  const beforeSize = server.writes.length;
+  await click(control('Start Size').querySelector('[aria-label="Y Curves"]'));
+  await click([...document.querySelectorAll('button')].find(el => el.textContent === 'Curve 2'));
+  down();
+  pointer('pointermove', 0, 0.4);
+  await settle();
+  check(blue('Start Size') && !size(first).override && near(sizeKey(first, 1), 0.4)
+    && scene.undoSceneLabel.includes('Start Size'), '3D curve preview feedback');
+  escape();
+  await settle();
+  check(!blue('Start Size') && sizeKey(first, 1) === 1 && server.writes.length === beforeSize,
+    '3D curve cancellation');
+  down();
+  pointer('pointermove', 0, 0.5);
+  pointer('pointermove', 0, 0.3);
+  await release();
+  check(server.writes.length === beforeSize + 1 && size(first).override && sizeKey(second, 1) === 1
+    && near(sizeKey(first, 1), 0.3) && sizeKey(first, 0) === 1 && sizeKey(first, 2) === 1,
+    '3D drag must commit once and affect only Y');
+  await history('undo');
+  check(!blue('Start Size') && sizeKey(first, 1) === 1, '3D drag undo');
+  await history('redo');
+  await edit(range('end'), '6');
+  escape();
+  await settle();
+  await toggleAxes();
+  await click(control('Start Size').querySelector('[aria-label="Curves"]'));
+  await edit(range('end'), '8');
+  escape();
+  await settle();
+  await toggleAxes();
+  const reloaded = (await server.load()).root.children[0].children[0];
+  check(size(reloaded).separateAxes && near(sizeKey(reloaded, 1), 0.3)
+    && size(reloaded).values.map(axis => axis.curveRange[1]).join() === '8,6,1', 'Hidden axes lost on reload');
+  await menu('Start Size', 'Apply to Lamp');
+  check(!blue('Start Size') && near(sizeKey(second, 1), 0.3) && size(second).values[0].curveRange[1] === 8,
+    'Apply did not transfer the entire distribution');
+  await history('undo');
+  check(blue('Start Size') && sizeKey(second, 1) === 1, '3D apply undo');
+  await menu('Start Size', 'Revert Override');
+  check(!blue('Start Size') && sizeKey(first, 1) === 1 && size(first).values.every(axis => axis.curveRange[1] === 1),
+    '3D revert lost original distribution');
+
   await open();
   const initial = server.writes.length;
   const legend = [...document.querySelectorAll('button')].find(el => el.textContent === 'Curve 2');

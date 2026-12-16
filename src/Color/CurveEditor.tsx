@@ -20,7 +20,6 @@ export type CurveEditorProps = {
   onRangeChange(range: [number, number]): void;
   onRangeEditEnd?: () => void;
   history?: CurveHistory;
-  onCurveCommit?: () => void;
 };
 
 export default function CurveEditor(props: CurveEditorProps) {

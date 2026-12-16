@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.3 complete. Milestone 9.5.4 (3D distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.4 complete. Milestone 9.5.5 (colors and gradients) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -601,7 +601,7 @@ Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until 
 
 - Curve commits, gradient mutations and burst count callbacks can arrive after the live value has changed. Preserve the original history snapshot and use `previewApplied` to avoid applying the edit twice. Keep this bookkeeping in the editor.
 - Milestone 9.5.2 added override menus to shape parameters. Particle color gestures still finish even when the picker reports cancellation. Address this in 9.5.5. Verify Escape, history locks and grouping on placements too.
-- The mounted tests cover scalar curve keys, tangents and cancelled drags. Extend pointer coverage to 3D distributions and gradient keys, including HDR and alpha. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+- The mounted tests cover scalar and 3D curve gestures. Extend pointer coverage to gradient keys, including HDR and alpha. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
 
 ## Milestone 9.5.1 — Particle field bindings
 
@@ -650,9 +650,17 @@ Run `npm run test:inspector` for the [mounted toolbar checks](../tests/inspector
 
 In **Random between two curves**, open **Curves** and drag a key or tangent on either line. If handles overlap, click **Curve 1** or **Curve 2** in the legend to bring its handles forward. Both lines stay visible. The [graph](../src/Color/CurveGraph.tsx) draws the sampled values using linear time within each segment and the Bézier control heights. The handles retain their authored horizontal positions. Sampling and storage are unchanged.
 
-Each scalar drag captures the descriptor before the first change and commits once on release. Escape, pointer cancellation, lost capture or changing selection during a drag restores the previous state. The 3D and burst controls share this graph and retain their existing history ownership until 9.5.4 and 9.5.6.
+Each scalar drag captures the descriptor before the first change and commits once on release. Escape, pointer cancellation, lost capture or changing selection during a drag restores the previous state. Burst counts share this graph and retain list-level history through the emissions editor.
 
 Run `npm run test:inspector` for [mode, range and history checks](../tests/inspector/particles.jsx) and [mounted curve gestures](../tests/inspector/curves.mjs), including overlapping handles, prefab feedback, cancellation, undo, redo, reload and revert.
+
+## Milestone 9.5.4 — 3D distributions
+
+[Start Size, Start Rotation, Size over lifetime and Angular Velocity](../src/Inspector/ParticleSystem/PSValue3DInput.tsx) each use one binding for the mode, the **3D** checkbox and all three axes. Apply and Revert act on the entire distribution. Module enablement remains independent.
+
+With **3D** off, the shared control edits X and preserves the hidden Y and Z values. Turn **3D** on to edit each axis independently. Each axis uses the [scalar controls](../src/Inspector/ParticleSystem/PSValueInput.tsx) for constants, random bounds, curves and ranges. In **Random between two curves**, each axis opens its own pair in one graph. Numeric edits commit on Enter or blur. Each drag commits once on release. Escape cancels the active edit.
+
+Run `npm run test:inspector` for [axis switching, numeric previews and reload](../tests/inspector/particles.jsx) and [nested prefab curve edits](../tests/inspector/curves.mjs). The latter checks cancellation, Undo and Redo, hidden axis data, sibling isolation and whole-distribution Apply and Revert.
 
 ## Remaining technical debt
 
@@ -736,7 +744,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.2.1. Show pending prefab overrides | [Update labels while editing](#milestone-9521--immediate-prefab-override-feedback) and preserve save and history timing. |
 | [x] | 9.5.2.2. Enable Undo while editing | [Track changed previews and deferred input](#milestone-9522--undo-while-editing) while preserving grouped history. |
 | [x] | 9.5.3. Migrate scalar distributions | [Edit both curves in one graph](#milestone-953--scalar-distributions-and-curves) with a shared range and one undo step per drag. |
-| [ ] | 9.5.4. Migrate 3D distributions | Reuse the combined curve editor for each axis. Preserve shared and separate axes. |
+| [x] | 9.5.4. Migrate 3D distributions | [Preserve hidden axes and edit each curve pair](#milestone-954--3d-distributions) with one override per distribution. |
 | [ ] | 9.5.5. Migrate colors and gradients | Check picker and gradient gestures, cancellation and history. |
 | [ ] | 9.5.6. Migrate bursts | Preserve atomic list edits, count distributions and scheduling validation. |
 | [ ] | 9.5.7. Migrate particle renderer | Cover settings, asset selection, drops and retries. |

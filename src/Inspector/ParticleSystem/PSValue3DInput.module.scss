@@ -1,24 +1,33 @@
 .layout {
   display: flex;
   column-gap: inherit;
-  align-items: inherit;
-
-  container-name: propsValue;
-  container-type: inline-size;
-
+  align-items: center;
+  container: propsValue / inline-size;
   width: 100%;
+}
 
-  > div {
-    display: flex;
+.axis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+
+  > span {
+    font-size: 0.75rem;
   }
 }
 
-.range {
+.inputs {
   display: flex;
+  max-width: 100%;
+
+  > * {
+    min-width: 0;
+  }
 }
 
-@container propsValue (width < 340px) {
-  .triple .range {
+@container propsValue (width < 360px) {
+  .axis:has(span) .inputs {
     flex-direction: column;
   }
 }

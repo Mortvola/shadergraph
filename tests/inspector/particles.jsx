@@ -12,7 +12,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
   store.project = { clips, getAllItemsOfType: () => [] };
   const server = fixture([
     { sceneObjectId: 1, type: 'ParticleSystem', props: {} },
-    { sceneObjectId: 6, type: 'ParticleSystem', props: { startSpeed: { type: 'RandomCurve' } } },
+    { sceneObjectId: 6, type: 'ParticleSystem', props: {
+      startSpeed: { type: 'RandomCurve' },
+      startSize: { type: 'RandomCurve', separateAxes: true, values: [{}, {}, {}] },
+    } },
   ]);
   const container = document.body.appendChild(document.createElement('div'));
   const view = createRoot(container);
@@ -117,7 +120,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     check(control('Duration').readOnly && control('Bounce').readOnly && control('Radius').readOnly
       && enabled('Shape').disabled && control('Loop').disabled && control('Shape').disabled
       && control('Space').disabled && control('Lifetime').querySelector('input').readOnly
-      && control('Lifetime').querySelector('button').disabled, 'History did not lock particle fields');
+      && control('Lifetime').querySelector('button').disabled
+      && control('Start Size').querySelector('input[type=checkbox]').disabled
+      && control('Start Size').querySelector('[aria-label="Shared value"]').readOnly
+      && control('Start Size').querySelector('button').disabled, 'History did not lock particle fields');
     await undo;
     await history('redo');
 
@@ -142,6 +148,22 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await click(control('Start Size').querySelector('input[type=checkbox]'));
     await history('undo');
     check(control('Start Size').querySelector('[aria-label="Y"]').value === '7', 'Separate axis lost');
+    await distribution('Start Rotation', 'Random between two constants');
+    const rotation = label => control('Start Rotation').querySelector('[aria-label="' + label + '"]');
+    const toggleRotation = () => click(control('Start Rotation').querySelector('input[type=checkbox]'));
+    await toggleRotation();
+    await edit(rotation('Y Second bound'), '3', '32');
+    await edit(rotation('Z First bound'), '-5');
+    await toggleRotation();
+    await edit(rotation('First bound'), '4');
+    await toggleRotation();
+    check(rotation('X First bound').value === '4' && rotation('Y Second bound').value === '32'
+      && rotation('Z First bound').value === '-5', 'Shared edit overwrote hidden bounds');
+    await click(settings('Size over lifetime'));
+    await edit(control('Size').querySelector('[aria-label="Shared value"]'), '8');
+    await click(settings('Rotation over lifetime'));
+    await click(control('Angular Velocity').querySelector('input[type=checkbox]'));
+    await edit(control('Angular Velocity').querySelector('[aria-label="Z"]'), '45');
     await distribution('Start Color', 'Random between two gradients');
     await history('undo');
     check(root.startColor.style === 'Constant', 'Color mode undo');
@@ -192,6 +214,9 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     check(saved.lifetime.valueType === 'Random' && saved.lifetime.value[1] === 81
       && saved.startSize.separateAxes && saved.startSize.values[1].value[0] === 7
       && saved.startColor.style === 'RandomGradient', 'Distribution reload');
+    check(saved.startRotation.values.map(axis => axis.value.join()).join('|') === '4,1|1,32|-5,1'
+      && saved.lifetimeSize.size.values[0].value[0] === 8
+      && saved.lifetimeRotation.angularVelocity.values[2].value[0] === 45, '3D distribution reload');
     const [burst] = saved.emissions.bursts.get();
     check(saved.emissions.rate.get() === 62 && burst.cycles === 3 && burst.count.value[0] === 45,
       'Emission or atomic burst reload');
@@ -301,6 +326,16 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       && particles(first).duration.get() === 17 && server.writes.length === prior,
       'Switching nested placements retained an unfinished preview');
     await select(first);
+    const rotationInput = rotation('Shared value');
+    const beforeRotation = server.writes.length;
+    type(rotationInput, '8', '82');
+    await settle();
+    check(blue('Start Rotation') && scene.undoSceneLabel.includes('Start Rotation')
+      && !particles(first).startRotation.override && server.writes.length === beforeRotation, '3D draft feedback');
+    await finish(rotationInput, 'Escape');
+    await settle();
+    check(rotationInput.value === '1' && !blue('Start Rotation') && server.writes.length === beforeRotation,
+      '3D draft cancellation');
     await verifyCurves({
       scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish, select,
     });
