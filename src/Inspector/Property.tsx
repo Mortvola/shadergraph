@@ -11,7 +11,8 @@ type OverrideAction = { label: string, action: () => void };
 type PropsType = {
   label: string,
   htmlFor?: string,
-  property: Pick<PropertyBaseInterface, 'override'>,
+  property: Pick<PropertyBaseInterface, 'override'> & { readonly pendingOverride?: boolean },
+  draftOverride?: boolean,
   children?: React.ReactNode,
   onDragOver?: (event: React.DragEvent<HTMLLabelElement>) => void,
   onDrop?: (event: React.DragEvent<HTMLLabelElement>) => void,
@@ -26,6 +27,7 @@ const Property: React.FC<PropsType> = observer(({
   label,
   htmlFor,
   property,
+  draftOverride,
   children,
   onDragOver,
   onDrop,
@@ -66,7 +68,8 @@ const Property: React.FC<PropsType> = observer(({
       <label
         htmlFor={htmlFor}
         ref={ref}
-        className={property.override ? styles.overriden : undefined}
+        className={property.override ? styles.overriden
+          : property.pendingOverride || draftOverride ? styles.pendingOverride : undefined}
         onDragOver={onDragOver}
         onDrop={onDrop}
         onClick={handleOpenClick}

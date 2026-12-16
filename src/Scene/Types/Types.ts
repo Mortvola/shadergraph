@@ -108,6 +108,7 @@ export interface SceneInterface {
   finishTransformRotation(node: SceneNode, restore?: [number, number, number]): void;
 
   isOpenPlacement(node: SceneNode): boolean;
+  hasPendingOverride(field: object): boolean;
   finishComponentPropertyEdit(field: object): void;
   finishPropertyEdits(): void;
 

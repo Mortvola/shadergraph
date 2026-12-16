@@ -30,9 +30,10 @@ export async function verifyParticleBindings(check) {
   lifetime.begin();
   move(2);
   move(3);
-  check(!lifetime.override && !server.writes.length, 'Preview saved a placement override');
+  check(lifetime.pendingOverride && !lifetime.override && !server.writes.length, 'Applied preview feedback');
   lifetime.cancel();
-  check(curve().points[0].y === 1 && !lifetime.override && !scene.canUndoScene, 'Curve cancel');
+  check(!lifetime.pendingOverride && curve().points[0].y === 1 && !lifetime.override
+    && !scene.canUndoScene, 'Curve cancel');
 
   async function rejectCommit(field, afterCommit) {
     const put = Http.put;
@@ -50,7 +51,7 @@ export async function verifyParticleBindings(check) {
   lifetime.begin();
   move(4);
   await rejectCommit(lifetime);
-  check(curve().points[0].y === 1 && lifetime.value.value[0] === 4 && !lifetime.override
+  check(!lifetime.pendingOverride && curve().points[0].y === 1 && lifetime.value.value[0] === 4 && !lifetime.override
     && !scene.canUndoScene, 'Failed first override lost its inherited snapshot');
   lifetime.begin();
   move(4);
@@ -58,7 +59,8 @@ export async function verifyParticleBindings(check) {
     lifetime.begin();
     move(8);
   });
-  check(!lifetime.override && curve().points[0].y === 8, 'Failed write displaced a newer preview');
+  check(!lifetime.override && lifetime.pendingOverride && curve().points[0].y === 8,
+    'Failed write displaced a newer preview');
   lifetime.cancel();
   check(!lifetime.override && curve().points[0].y === 1, 'Cancelled back to a rejected override');
   lifetime.begin();

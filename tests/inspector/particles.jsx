@@ -178,15 +178,31 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await select(first);
     const duration = control('Duration');
     const start = server.writes.length;
+    const localDuration = particles(first).duration;
+    type(duration, '-1');
+    await settle();
+    check(!blue('Duration') && localDuration.get() === 5, 'Invalid duration highlighted');
     type(duration, '17');
-    check(particles(first).duration.get() === 17 && !blue('Duration'), 'Premature duration override');
+    await settle();
+    check(document.activeElement === duration && localDuration.get() === 17 && blue('Duration')
+      && !localDuration.override && server.writes.length === start, 'Expected preview feedback before blur');
+    type(duration, '5');
+    await settle();
+    check(!blue('Duration') && document.activeElement === duration, 'Inherited value still highlighted');
+    type(duration, '17');
     await finish(duration, 'Escape');
     await save();
-    check(duration.value === '5' && server.writes.length === start, 'Escape saved a particle edit');
+    check(duration.value === '5' && !blue('Duration') && server.writes.length === start, 'Escape saved an edit');
     await reject('Start Delay', '-1');
     type(duration, '1', '17');
     duration.blur();
     await save();
+    type(duration, '5');
+    await settle();
+    check(blue('Duration') && localDuration.override, 'Preview hid an existing override');
+    await finish(duration, 'Escape');
+    check(blue('Duration') && duration.value === '17' && server.writes.length === start + 1,
+      'Escape cleared an existing override');
     await distribution('Lifetime', 'Random between two constants');
     check(blue('Duration') && blue('Lifetime'), 'Missing local particle overrides');
     await click(settings('Emissions'));
@@ -194,7 +210,9 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await reject('Rate over time', '-2');
     const rate = control('Rate over time');
     type(rate, '0');
-    check(particles(first).emissions.runtime.emissionRate === 0 && !blue('Rate over time'), 'Live rate preview');
+    await settle();
+    check(particles(first).emissions.runtime.emissionRate === 0 && blue('Rate over time')
+      && !particles(first).emissions.rate.override, 'Live rate preview');
     await finish(rate, 'Escape');
     check(particles(first).emissions.runtime.emissionRate === 2 && !blue('Rate over time'), 'Rate cancel');
     await edit(rate, '3', '37');
@@ -249,7 +267,7 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     const prior = server.writes.length;
     type(focused, '123');
     await select(second);
-    check(document.activeElement !== focused && control('Duration').value === '5'
+    check(!blue('Duration') && document.activeElement !== focused && control('Duration').value === '5'
       && particles(first).duration.get() === 17 && server.writes.length === prior,
       'Switching nested placements retained an unfinished preview');
   } finally {

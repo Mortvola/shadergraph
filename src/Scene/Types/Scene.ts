@@ -286,6 +286,17 @@ class Scene implements SceneInterface {
 
   private propertyTimer?: ReturnType<typeof setTimeout>;
 
+  // Only one preview can be active. Placement-only adapters such as Light
+  // also need feedback between commit and the saved override arriving.
+  @observable.ref
+  private accessor previewOverride: object | undefined;
+
+  private readonly savingOverrides = observable.map<object, ComponentPropertyDraft>(undefined, { deep: false });
+
+  hasPendingOverride(field: object) {
+    return this.previewOverride === field || this.savingOverrides.has(field);
+  }
+
   private activePropertyEdit?: {
     key: string;
     scope: string;
@@ -679,6 +690,10 @@ class Scene implements SceneInterface {
     const component = node.sceneObject.components[target.componentType];
     let before: FieldState = binding.before;
     let draft: ComponentPropertyDraft | undefined;
+    const updatePreview = () => {
+      const changed = draft?.placement && !before.override && !comparer.structural(before.value, draft.next.value);
+      runInAction(() => { this.previewOverride = changed ? target.field : undefined; });
+    };
     const active = {
       key: binding.key, scope: binding.scope, path: binding.path,
       restore: () => {
@@ -686,6 +701,7 @@ class Scene implements SceneInterface {
         binding.confirmed.state = this.latestPropertyDrafts.get(binding.key)?.confirmed.state ?? before;
         if (draft) {
           binding.write({ value: draft.next.value, override: before.override });
+          updatePreview();
         }
       },
       rebase: (state: FieldState) => {
@@ -696,11 +712,15 @@ class Scene implements SceneInterface {
           const value = draft.next.value;
           runInAction(() => binding.write({ value, override: before.override }));
         }
+        updatePreview();
       },
       cancel: () => {
         if (this.activePropertyEdit !== active) return;
         this.activePropertyEdit = undefined;
-        if (draft) runInAction(() => binding.write(before));
+        runInAction(() => {
+          this.previewOverride = undefined;
+          if (draft) binding.write(before);
+        });
       },
     };
     this.activePropertyEdit = active;
@@ -712,7 +732,10 @@ class Scene implements SceneInterface {
         const candidate = binding.prepare(value);
         if (!candidate) return false;
         draft = candidate;
-        runInAction(() => candidate.write({ value: candidate.next.value, override: before.override }));
+        runInAction(() => {
+          candidate.write({ value: candidate.next.value, override: before.override });
+          updatePreview();
+        });
         return true;
       },
       // The editor has silently changed the live object since beginPropertyEdit.
@@ -729,6 +752,7 @@ class Scene implements SceneInterface {
         if ((target.field.override ?? false) !== before.override) {
           runInAction(() => candidate.write({ value: candidate.next.value, override: before.override }));
         }
+        updatePreview();
         return true;
       },
       cancel: active.cancel,
@@ -740,6 +764,7 @@ class Scene implements SceneInterface {
         }
         this.activePropertyEdit = undefined;
         this.stageProperties([draft], 'discrete', before.override === draft.next.override);
+        runInAction(() => { this.previewOverride = undefined; });
       },
     };
   }
@@ -784,8 +809,13 @@ class Scene implements SceneInterface {
     if (grouping === 'discrete' || this.propertyDraft?.key !== first.key) {
       this.finishPropertyEdits();
     }
-    for (const draft of drafts) {
-      this.latestPropertyDrafts.set(draft.key, draft);
+    for (const draft of drafts) this.latestPropertyDrafts.set(draft.key, draft);
+    if (first.placement) {
+      runInAction(() => {
+        // A grouped draft can be superseded by another control for the same path.
+        if (this.propertyDraft) this.savingOverrides.delete(this.propertyDraft.field);
+        for (const draft of drafts) this.savingOverrides.set(draft.field, draft);
+      });
     }
     if (grouping === 'discrete') {
       this.saveComponentPropertyDrafts(drafts);
@@ -910,10 +940,13 @@ class Scene implements SceneInterface {
         });
         throw error;
       } finally {
-        for (const draft of drafts) {
-          if (this.latestPropertyDrafts.get(draft.key) === draft) this.latestPropertyDrafts.delete(draft.key);
-        }
-        runInAction(() => { this.propertyWrites--; });
+        runInAction(() => {
+          for (const draft of drafts) {
+            if (this.latestPropertyDrafts.get(draft.key) === draft) this.latestPropertyDrafts.delete(draft.key);
+            if (this.savingOverrides.get(draft.field) === draft) this.savingOverrides.delete(draft.field);
+          }
+          this.propertyWrites--;
+        });
       }
     }, false);
   }

@@ -69,11 +69,14 @@ export async function verifyBindings() {
   const local = bindInspectorField(lamp, lightFields.linear, lamp.sceneObject.components.Light);
   const other = bindInspectorField(sibling, lightFields.linear, sibling.sceneObject.components.Light);
   check(local.begin() && !local.preview(NaN) && local.preview(7), 'Preview validation');
+  check(local.pendingOverride && !local.actions().length && !other.pendingOverride, 'Preview exposed override actions');
   linear.dispose();
   check(local.value === 7 && !local.override && other.value === 1, 'Unrelated cleanup disturbed the preview');
   local.commit();
+  check(local.pendingOverride && !local.override, 'Light feedback disappeared during save');
   await scene.pendingSaves;
   check(local.override && !other.override && other.value === 1, 'Local override membership');
+  check(!local.pendingOverride, 'Saved field still pending');
   const actions = local.actions();
   const revert = actions.find(item => item.label === 'Revert Override');
   check(revert && actions.some(item => item.label === 'Apply to Lamp'), 'Missing nested prefab actions');
@@ -82,6 +85,9 @@ export async function verifyBindings() {
   await scene.pendingSaves;
   check(!local.override && local.value === 1 && !local.actions().length, 'Revert did not restore inheritance');
   const before = server.writes.length;
+  check(local.begin() && local.preview(9) && local.pendingOverride, 'Missing pending feedback');
+  scene.finishPropertyEdits();
+  check(!local.pendingOverride && local.value === 1, 'Scene cancellation retained feedback');
   revert.action();
   check(bind(lightFields.linear, lamp.sceneObject.components.Light).readOnly, 'Stale owner accepted');
 

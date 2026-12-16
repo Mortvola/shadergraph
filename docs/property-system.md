@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.2 complete. Milestone 9.5.3 (scalar distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.2.1 complete. Milestone 9.5.3 (scalar distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -505,7 +505,7 @@ Run `npm run test:inspector` with Chrome installed. Set `CHROME_BIN` to override
 | --- | --- |
 | Type two values in Light → Linear and press Enter | One field save and one undo step. Redo restores the final value. |
 | Switch from Point to Directional and toggle Cast Shadows | Attenuation disappears. Undo the checkbox and type separately. Point retains its own shadow flag. |
-| Edit one of two nested Lamp placements | Focused edits preview locally. Escape restores the inherited value without saving. Enter commits one override and turns the associated label blue. |
+| Edit one of two nested Lamp placements | Focused edits preview locally. Escape restores the inherited value without saving. The first changed preview turns the label blue. Enter commits one override. |
 | Click the blue label | Revert restores inheritance. Undo restores the override. Apply updates the other placement. Undo and redo restore both the flag and sibling value. Reload confirms propagation. |
 | Seek paused scene playback, pin clip preview, advance a frame and unpin | The Inspector follows playback read-only. Pinned fields edit the clip. Unpin restores the paused pose. Stop restores authored values. |
 | Record Translate X, discard, record again and finish, then edit a keyed frame | Discard leaves the clip and history untouched. The finished take and keyed edit each write only the clip. Scene history stays empty. |
@@ -627,6 +627,14 @@ The [particle Inspector](../src/Inspector/ParticleSystem/ParticleSystem.tsx) use
 
 Run `npm run test:inspector` for [mounted checks](../tests/inspector/particles.jsx) covering grouped edits, validation, history locks, cancellation, nested Apply and Revert, hidden shape settings and reload. Run `npm run test:scene-history` for persistence and history replay against PostgreSQL.
 
+## Milestone 9.5.2.1 — Immediate prefab override feedback
+
+On a prefab placement, the [property label](../src/Inspector/Property.tsx) turns blue as soon as a valid preview differs from the inherited value. Returning to that value or cancelling restores the original appearance. An existing override stays blue and underlined even if its value matches the parent. The underline identifies a label with override actions.
+
+The [shared binding](../src/Inspector/Fields/Binding.ts) exposes pending feedback separately from override membership. The scene compares accepted previews against the edit snapshot and keeps feedback visible through a pending save. Animation Player Speed checks its local draft against the speed codec so typing leaves playback unchanged until commit. Label feedback creates no save, history step or runtime subscription.
+
+Run `npm run test:inspector` to check focused inputs, invalid values, cancellation, placement isolation, in-place curve edits and failed saves. As specialized particle controls migrate, use the shared binding for their labels.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -638,6 +646,7 @@ The following items remain open after milestone 8.7. Inspector work can proceed 
 
 ### Milestone 9 — Inspector
 
+- [x] **Show pending prefab changes immediately.** [Milestone 9.5.2.1](#milestone-9521--immediate-prefab-override-feedback) separates blue preview feedback from override membership and menu availability.
 - [ ] **Consolidate repeated field wiring.** Milestones 9.2–9.4 migrated Light, Cube, activation, Animation Player and Transform. Migrate the [particle controls](../src/Inspector/ParticleSystem/ParticleSystem.tsx) in 9.5. Preserve specialized editors and existing override granularity, including atomic burst lists. Verify edit grouping and cancellation through the mounted suite.
 - [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. Extend it as controls migrate. At 9.6 compare displayed values against the viewport with saved assets and verify specialized gestures, including color drag cancellation.
 
@@ -704,6 +713,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.0. Establish particle baseline | [Inventory editing behavior and mount regression checks](#milestone-950--particle-inspector-baseline). |
 | [x] | 9.5.1. Extend field bindings | [Support specialized descriptors and previews already applied by editors](#milestone-951--particle-field-bindings). |
 | [x] | 9.5.2. Migrate common particle controls | [Cover common settings, module toggles, rate, collision and shape](#milestone-952--common-particle-controls). |
+| [x] | 9.5.2.1. Show pending prefab overrides | [Update labels while editing](#milestone-9521--immediate-prefab-override-feedback) and preserve save and history timing. |
 | [ ] | 9.5.3. Migrate scalar distributions | Preserve random bounds, curves and ranges. |
 | [ ] | 9.5.4. Migrate 3D distributions | Preserve shared and separate axes. |
 | [ ] | 9.5.5. Migrate colors and gradients | Check picker and gradient gestures, cancellation and history. |

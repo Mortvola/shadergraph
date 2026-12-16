@@ -7,7 +7,11 @@
   justify-items: start;
 }
 
+.pendingOverride,
 .overriden {
   color: #6060FF;
+}
+
+.overriden {
   text-decoration: underline;
 }

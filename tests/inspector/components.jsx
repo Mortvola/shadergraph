@@ -94,9 +94,15 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     const player = first.sceneObject.components.AnimationPlayer;
     const before = server.writes.length;
     type(speed(), '0');
+    await settle();
+    check(!blue('Speed'), 'Invalid speed highlighted');
     await finish(speed());
     type(speed(), '3');
+    await settle();
+    check(blue('Speed') && document.activeElement === speed() && !player.speed.override
+      && player.speed.get() === 1, 'Speed must show the pending override without changing playback');
     await finish(speed(), 'Escape');
+    check(!blue('Speed'), 'Escape kept speed highlighted');
     check(speed().value === '1' && server.writes.length === before, 'Invalid or canceled speed persisted');
     type(speed(), '2.5');
     check(player.speed.get() === 1, 'Speed must commit on blur');

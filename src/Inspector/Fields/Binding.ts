@@ -57,6 +57,7 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
     get visible() { return visible(); },
     get readOnly() { return readOnly(); },
     get override() { return overridden(); },
+    get pendingOverride() { return !base() && definition.overridable && scene.hasPendingOverride(target.field); },
     get isBase() { return base(); },
     actions() {
       if (readOnly() || !overridden()) return [];

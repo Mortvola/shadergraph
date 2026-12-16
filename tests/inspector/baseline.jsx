@@ -93,7 +93,8 @@ window.verifyInspector = async () => {
   const start = server.writes.length;
   type(label().control, '4');
   await settle();
-  check(linear(first) === 4 && linear(second) === 1 && server.writes.length === start, 'Preview isolation');
+  check(overridden() && document.activeElement === label().control && linear(first) === 4
+    && linear(second) === 1 && server.writes.length === start, 'Light preview feedback and isolation');
   await finish(label().control, 'Escape');
   await scene.pendingSaves;
   check(linear(first) === 1 && label().control.value === '1' && !overridden()

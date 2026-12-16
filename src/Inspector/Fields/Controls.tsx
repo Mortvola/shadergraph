@@ -16,13 +16,13 @@ type Props<O extends object, T extends ComponentPropertyValue> = {
 };
 
 export function useFieldControl<O extends object, T extends ComponentPropertyValue>(
-  { node, owner, spec }: Props<O, T>,
+  { node, owner, spec }: Props<O, T>, draftKey?: number,
 ) {
   const field = useInspectorField(node, spec, owner);
   const id = React.useId();
   const label = <Property label={spec.label} htmlFor={spec.control === 'color' ? undefined : id}
     sceneNode={node} componentType={spec.componentType} propertyPath={spec.propertyPath}
-    property={field} actions={field.actions} />;
+    property={field} actions={field.actions} draftOverride={!field.isBase && draftKey === field.key} />;
   return { field, id, label };
 }
 
