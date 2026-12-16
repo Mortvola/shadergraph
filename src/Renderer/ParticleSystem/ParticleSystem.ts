@@ -6,7 +6,7 @@ import type {
 import {
   ComponentType,
 } from '../Types';
-import { degToRad, gravity, intersectionPlane } from '../Math';
+import { degToRad, gravity } from '../Math';
 import Particle from './Particle';
 import RenderNode from '../Drawables/SceneNodes/RenderNode';
 import Component from '../Drawables/Component';
@@ -16,6 +16,9 @@ import type Camera from '../Camera';
 
 // Bound catch-up work for very dense schedules after a long frame.
 const maxBurstStepsPerRow = 100_000;
+
+// Each vector reserves three consecutive lanes, even in shared-axis mode.
+const lane = { gravity: 0, speed: 1, rotation: 2, color: 5, size: 6 };
 
 class ParticleSystem extends Component implements ParticleSystemInterface {
   readonly runtime: ParticleRuntime;
@@ -40,10 +43,29 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   private random = Math.random;
   private fixed = false;
 
-  resetSimulation(random = Math.random) {
+  private seed = Math.random() * 0x100000000 >>> 0;
+  private births = 0;
+  private sampleKey = 0;
+
+  // Hash a stable particle/field/axis key. Synchronous samplers can revisit
+  // any age without allocating a closure or advancing the birth RNG.
+  private readonly nextFactor = () => {
+    let x = this.sampleKey++;
+    x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+    x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+    return ((x ^ (x >>> 16)) >>> 0) / 0x100000000;
+  };
+
+  private factors(particle: Particle, field: number) {
+    this.sampleKey = particle.randomKey + field;
+    return this.nextFactor;
+  }
+
+  resetSimulation(random: (() => number) & { seed?: number } = Math.random) {
     this.detachEmitter();
     this.random = random;
     this.fixed = random !== Math.random;
+    this.seed = random.seed ?? (this.fixed ? 0 : Math.random() * 0x100000000 >>> 0);
     this.emissionFraction = 0;
   }
 
@@ -69,103 +91,27 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   }
 
   private collided(point: Particle, elapsedTime: number): boolean {
-    if (this.props.collision.enabled.get()) {
-      const planeNormal = vec4.create(0, 1, 0, 0);
-      const planeOrigin = vec4.create(0, 0, 0, 1);
+    const { position, velocity, startSize, baseVelocity } = point;
+    if (!this.props.collision.enabled.get() || velocity[1] >= 0 || elapsedTime <= 0) return false;
 
-      // TODO: consider all start size axis
-      const sphereRadius = point.startSize[0] / 2;
+    // The ground is y=0. Enclose all three starting diameters and resolve
+    // penetration immediately, without spending time moving back to contact.
+    const radius = 0.5 * Math.max(Math.abs(startSize[0]), Math.abs(startSize[1]), Math.abs(startSize[2]));
+    const hitTime = Math.max(0, (radius - position[1]) / velocity[1]);
+    if (hitTime > elapsedTime) return false;
 
-      // Are we traveling toward the plane or away?
-      const d = vec4.dot(planeNormal, point.velocity);
-      if (d <= 0) {
-        // We are traveling toward the plane. Continue with collision detection.
-
-        // Find the point on the sphere that will collide with the plane if
-        // we travel far enough.
-        const intersectionPointOnSphere = vec4.subtract(
-          point.position,
-          vec4.scale(
-            planeNormal,
-            sphereRadius,
-          ),
-        )
-
-        // Find the point on the plane that we will collide with if we travel far enough.
-        const intersectionPointOnPlane = intersectionPlane(
-          planeOrigin, planeNormal, intersectionPointOnSphere, vec4.normalize(point.velocity),
-        );
-
-        if (intersectionPointOnPlane) {
-          // Will we travel far enough to hit the plane?
-          const distanceToCollision = vec3.distance(intersectionPointOnSphere, intersectionPointOnPlane)
-          const distanceToDestination = vec3.length(vec4.scale(point.velocity, elapsedTime))
-
-          // Compute the sphere origin to collision point distance for those cases where the sphere has already
-          // partially embedded in the plane.
-          const originToCollision = vec3.distance(point.position, intersectionPointOnPlane)
-
-          if (distanceToCollision < distanceToDestination || originToCollision < sphereRadius) {
-            // Yes, the sphere and plane will collide
-            // if (false) {
-            //   scene.removeNode(point.drawable);
-
-            //   this.points = [
-            //     ...this.points.slice(0, i),
-            //     ...this.points.slice(i + 1),
-            //   ]
-
-            //   i -= 1
-
-            //   continue
-            // }
-
-            // TODO: Improve calculation of point/time of collision and
-            // movement along new vector with remaining time.
-
-            // Compute the reflection vector and account for how much bounce.
-            // The dot product is the magnitude of the velocity projected on to the plane normal
-            // Subtracting a vector along the plane normal of that magnituted twice will give us the
-            // reflection vector. Subtracting only once will give us a vector along the plane (no bounce).
-            // Thus, the reason for scaling the vector by dot + dot * bounce factor.
-            const dot = vec4.dot(point.velocity, planeNormal);
-            vec4.subtract(
-              point.velocity,
-              vec4.scale(planeNormal, dot + dot * this.props.collision.bounce.get()),
-              point.velocity,
-            )
-
-            // Allow the collision to dampen the velocity
-            vec4.scale(point.velocity, 1 - this.props.collision.dampen.get(), point.velocity)
-
-            // Move the sphere to the intersection point
-            // offset by the radius of the sphere along the plane normal.
-            vec4.add(
-              intersectionPointOnPlane,
-              vec4.scale(
-                planeNormal,
-                sphereRadius,
-              ),
-              point.position,
-            )
-
-            const percentRemaining = 1 - distanceToCollision / distanceToDestination;
-
-            // Add remaing amount to travel
-            vec4.addScaled(
-              point.position,
-              point.velocity,
-              elapsedTime * percentRemaining,
-              point.position,
-            );
-
-            return true;
-          }
-        }
-      }
+    vec4.addScaled(position, velocity, hitTime, position);
+    position[1] = radius;
+    const bounce = this.props.collision.bounce.get();
+    const retain = 1 - this.props.collision.dampen.get();
+    velocity[1] *= -bounce;
+    vec4.scale(velocity, retain, velocity);
+    if (baseVelocity) {
+      baseVelocity[1] *= -bounce;
+      vec4.scale(baseVelocity, retain, baseVelocity);
     }
-
-    return false;
+    vec4.addScaled(position, velocity, elapsedTime - hitTime, position);
+    return true;
   }
 
   get needsPlayback() {
@@ -207,6 +153,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       if (this.initializationTime === null || this.lastTime > time) {
         this.emissionFraction = 0;
+        this.births = 0;
         this.initializationTime = time;
         this.startTime = this.initializationTime + this.props.startDelay.get() * 1000.0;
         this.lastTime = this.startTime - this.props.duration.get() * 1000;
@@ -279,7 +226,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
           if (birth <= this.lastTime) continue;
           if (probability < 1 && this.random() >= probability) continue;
 
-          const count = Math.min(burst.count.getValue(0, this.random), maxParticles - this.particles.size);
+          const sample = burst.count.getValue((birth - start) / emitterDuration, this.random);
+          const count = Math.min(Math.max(0, Math.round(sample)), maxParticles - this.particles.size);
           for (let i = 0; i < count; i++) {
             emissions.push(this.emitOne(birth, time, emitterDuration, camera));
           }
@@ -377,6 +325,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         startSize,
         startRotation,
         startColor,
+        (Math.imul(this.seed, 0x9e3779b1) + 16 * this.births++) >>> 0,
       )
 
       if (this.props.space.get() === SpaceType.World) {
@@ -411,7 +360,9 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       const elapsedSeconds = (time - particle.lastUpdateTime) / 1000.0;
 
       if (this.props.lifetimeRotation.enabled.get()) {
-        const angularVelocity = this.props.lifetimeRotation.angularVelocity.getValue(lifetimeT, this.random)
+        const angularVelocity = this.props.lifetimeRotation.angularVelocity.getValue(
+          lifetimeT, this.factors(particle, lane.rotation),
+        );
 
         particle.rotation[0] += angularVelocity[0] * elapsedSeconds
         particle.rotation[1] += angularVelocity[1] * elapsedSeconds
@@ -419,30 +370,29 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       }
 
       const gravityModifier = this.preview?.gravityModifier?.[0]
-        ?? this.props.gravityModifier.getValue(lifetimeT, this.random);
-      const gravityVector = vec4.create(0, 1, 0, 0)
+        ?? this.props.gravityModifier.getValue(lifetimeT, this.factors(particle, lane.gravity));
 
       // Transform the position into world space to allow for gravity effect
       // and collision detection.
       // Note that velocity is already in world space
       vec4.transformMat4(particle.position, this.rootNode.transform, particle.position)
 
-      // Adjust velocity with gravity
-      vec4.addScaled(
-        particle.velocity,
-        gravityVector,
-        gravityModifier * gravity * elapsedSeconds,
-        particle.velocity,
-      )
-
-      if (this.props.lifetimeVelocity.enabled.get()) {
-        particle.velocity = vec4.scale(
-          particle.velocity,
-          this.props.lifetimeVelocity.speedModifier.getValue(lifetimeT, this.random),
-        );
+      // Speed scales motion at the current age. Keep the physical velocity
+      // through zero speed and apply gravity and impacts to it only once.
+      const module = this.props.lifetimeVelocity;
+      const enabled = module.enabled.get();
+      if (enabled && !particle.baseVelocity) particle.baseVelocity = particle.velocity.slice();
+      const physical = particle.baseVelocity ?? particle.velocity;
+      physical[1] += gravityModifier * gravity * elapsedSeconds;
+      if (enabled) {
+        const speed = module.speedModifier.getValue(lifetimeT, this.factors(particle, lane.speed));
+        vec4.scale(physical, speed, particle.velocity);
+      } else if (particle.baseVelocity) {
+        vec4.copy(physical, particle.velocity);
+        particle.baseVelocity = undefined;
       }
 
-      if (!this.collided(particle,  elapsedSeconds)) {
+      if (!this.collided(particle, elapsedSeconds)) {
         // No collision occured
         // Find new position with current velocity
         vec4.addScaled(
@@ -464,14 +414,14 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   // Rebuild billboard matrices after the final scene pose, including paused
   // camera movement. Rendering must never consume simulation randomness.
-  async present(camera: Camera, random: () => number) {
+  async present(camera: Camera) {
     for (const particle of this.particles.values()) {
       const age = (particle.lastUpdateTime - particle.startTime) / (particle.lifetime * 1000);
-      await this.renderParticle(particle, age, camera, random);
+      await this.renderParticle(particle, age, camera);
     }
   }
 
-  private async renderParticle(particle: Particle, lifetimeT: number, camera: Camera, random = this.random) {
+  private async renderParticle(particle: Particle, lifetimeT: number, camera: Camera) {
     if (this.props.renderer.enabled.get() && this.renderNode) {
       if (particle.renderNode === null) {
         particle.renderNode = new RenderNode(true);
@@ -492,7 +442,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       let lifetimeColor = [1, 1, 1, 1];
 
       if (this.props.lifetimeColor.enabled.get()) {
-        lifetimeColor = this.props.lifetimeColor.color.getColor(lifetimeT, random);
+        lifetimeColor = this.props.lifetimeColor.color.getColor(lifetimeT, this.factors(particle, lane.color));
       }
 
       particle.drawable.color[0] = lifetimeColor[0] * particle.startColor[0];
@@ -616,7 +566,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       const scale = particle.startSize.slice();
 
       if (this.props.lifetimeSize.enabled.get()) {
-        const lifetimeSize = this.props.lifetimeSize.size.getValue(lifetimeT, random);
+        const lifetimeSize = this.props.lifetimeSize.size.getValue(lifetimeT, this.factors(particle, lane.size));
 
         scale[0] *= lifetimeSize[0]
         scale[1] *= lifetimeSize[1]

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { URL } from 'node:url';
-import { compare, summarize } from './budgets.mjs';
+import { compare, particleWorkloads, summarize } from './budgets.mjs';
 
 // Keep test timings independent of the reference machine and future baseline updates.
 function reference() {
@@ -91,4 +91,16 @@ test('runtime reads must meet the plain field budget even with the original base
   assert.deepEqual(compare(baseline, candidate).map(row => row.name), ['runtime']);
   delete candidate.results.runtime;
   assert.throws(() => compare(baseline, candidate), /workload count/);
+});
+
+test('particle comparisons require the full suite, seeded output and rendering budgets', () => {
+  const baseline = JSON.parse(readFileSync(new URL('./particle-baseline.json', import.meta.url), 'utf8'));
+  const candidate = JSON.parse(JSON.stringify(baseline));
+  assert.deepEqual(compare(baseline, candidate, particleWorkloads), []);
+  candidate.results.billboardDraw.p95Ms *= 2;
+  assert.deepEqual(compare(baseline, candidate, particleWorkloads).map(row => row.name), ['billboardDraw']);
+  candidate.results.lifetimeMotion.checksums[1]++;
+  assert.throws(() => compare(baseline, candidate, particleWorkloads), /Changed lifetimeMotion output/);
+  delete candidate.results.groundImpacts;
+  assert.throws(() => compare(baseline, candidate, particleWorkloads), /workload count/);
 });

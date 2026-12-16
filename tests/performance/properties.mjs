@@ -1,4 +1,4 @@
-/* global window, performance */
+import { install } from './workloads.mjs';
 import { PSNumber } from '../../src/Renderer/Properties/Property';
 import Scene from '../../src/Scene/Types/Scene';
 import SceneGraph from '../../src/Renderer/Drawables/SceneNodes/SceneGraph';
@@ -194,26 +194,4 @@ const workloads = {
 };
 
 let authoringAttempts = 0;
-let step;
-window.bench = {
-  names: Object.keys(workloads),
-  async setup(name) {
-    const start = performance.now();
-    step = await workloads[name]();
-    return performance.now() - start;
-  },
-  clear() { step = undefined; },
-  async run(count) {
-    const times = [];
-    let checksum = 0;
-    for (let i = 0; i < count; i++) {
-      const start = performance.now();
-      checksum += await step();
-      times.push((performance.now() - start) / (step.repetitions ?? 1));
-      step.verify?.();
-    }
-    check(!authoringAttempts, 'Unexpected authoring side effects');
-    check(Number.isFinite(checksum), 'Non-finite output');
-    return { times, checksum };
-  },
-};
+install(workloads, () => check(!authoringAttempts, 'Unexpected authoring side effects'));

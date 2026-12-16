@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 complete. Milestone 7 (particles) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–6 and 7.0 complete. Milestone 7.1 (particle schemas and runtime architecture) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -116,7 +116,7 @@ The migration is idempotent. Rollback keeps the normalized data because previous
 
 ## Milestone 3 findings
 
-The [particle simulation backlog](to-dos.md#particle-simulation) tracks burst count sampling and rounding, Speed Modifier behavior, random values over a particle’s lifetime, collision timing and sizing, and Box emission. Verify expected behavior before comparing seeded output and performance in milestone 7.
+The [particle simulation findings](to-dos.md#particle-simulation) are covered by the [milestone 7.0 tests and benchmarks](property-benchmarks.md#particle-migration-baseline).
 
 ### Architectural follow-ups
 
@@ -264,6 +264,18 @@ This test exposed a light color bug. A clip keyed only on red also held green an
 
 The [WebGPU regression suite](property-benchmarks.md#rendering-regression-suite) checks pixels, lighting uploads, directional shadow casters, material switching and picking. Run it separately from the CPU regression checks so GPU synchronization and pixel reads do not affect their timings.
 
+## Milestone 7.0 — Particle simulation behavior
+
+Use the following behavior when migrating [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts). Existing scenes keep their stored descriptors. Effects relying on the previous sampling, damping, collisions or stationary Box shape may look different.
+
+- Sample a burst count at the scheduled time normalized to its own emitter period, even when one update covers multiple cycles. Round to the nearest integer with positive halves rounded up. Clamp to zero and remaining capacity.
+- Speed Modifier multiplies physical velocity at the current normalized age. Gravity and impacts update physical velocity. A zero multiplier can stop movement temporarily without erasing momentum. Constant speed scales no longer compound across frames. Time-varying speed and gravity still use discrete integration. Playback uses the fixed simulation clock.
+- Lifetime gravity, speed, angular velocity, color and size each have stable random factors keyed by emitter seed, birth order, field and axis. Shared axes reuse one factor. Curves and gradients continue to evolve with age. Presentation uses no draws from the simulation generator. A backward seek with the same seed and fixed steps reproduces the same values.
+- Ground contact uses a sphere with radius equal to half the largest absolute starting size. Move to contact, reflect vertical velocity with bounce, apply damping and advance through the remaining time. An incoming embedded particle starts its rebound at contact. Tangential motion alone does not cause a bounce.
+- Box samples the volume of a unit cube centered at the emitter and emits along local +Y. Existing emitter transforms control world placement and orientation.
+
+The [particle baseline](property-benchmarks.md#particle-migration-baseline) measures the corrected implementation before replacing observable properties. Keep the original property benchmarks as a separate check.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -332,6 +344,13 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
 | [x] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |
+| [x] | 7.0. Establish simulation behavior | Correct the seven simulation findings and capture seeded CPU and WebGPU baselines. |
+| [ ] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
+| [ ] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
+| [ ] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
+| [ ] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
+| [ ] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
+| [ ] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |

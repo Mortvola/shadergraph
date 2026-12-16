@@ -128,3 +128,37 @@ The test fails on WebGPU validation errors. Its pixel probes and shadow caster c
 The WebGPU fixture passed 13 frames with six lighting buffer uploads. The final three-launch CPU check passed all eight workloads with the existing baseline, checksums and limits. Sampling 512 tracks took 0.3 ms median and 0.6 ms p95. The script workload took 3.5 ms median and 4.0 ms p95, with no sampled allocations or traced collections.
 
 Two earlier three-launch checks measured script p95 at 5.1 and 5.3 ms, exceeding the 4.625 ms limit. Isolated comparisons during the slowdown also exceeded that limit with the previous commit's runtime code. The final check followed a quiet interval. The source of this variability remains uncertain. Keep the current budget and compare both revisions under similar conditions if it recurs.
+
+## Particle migration baseline
+
+Milestone 7.0 captures the corrected simulation before the runtime migration. The [five particle workloads](../tests/performance/particles.mjs) have a [separate reference](../tests/performance/particle-baseline.json). The original eight property workloads and their reference remain in place, including the simple 10,000-particle sphere simulation. Run both checks after changing particle behavior or storage.
+
+```sh
+npm run bench:particles
+npm run check:particles
+npm run check:properties
+```
+
+The particle suite needs WebGPU-capable Chrome and uses the same disposable browser, sample counts, heap profiling, collection tracing and regression limits described above. Run benchmarks one at a time. To compare on another machine, first run `npm run check:particles -- --capture /tmp/particles-before.json` on unchanged code. After the change run `npm run check:particles -- --baseline /tmp/particles-before.json`.
+
+### Captured values
+
+Three independent Chrome 159 launches on Apple M1 gave the following medians across launches. Time is milliseconds per step. Heap is retained JS memory after warmup. Allocations are sampled JS heap estimates per step. The collector counts cover a separate 20-step run.
+
+| Workload | Median ms | p95 ms | Heap MiB | Allocated KiB | Collections |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| burstBirths | 2.7 | 3.5 | 1.04 | 1,333.4 | 11 |
+| lifetimeMotion | 8.8 | 9.0 | 0.79 | 989.6 | 19 |
+| groundImpacts | 0.7 | 0.9 | 1.58 | 498.3 | 10 |
+| billboardPose | 4.2 | 4.4 | 1.41 | 1,250.4 | 25 |
+| billboardDraw | 6.2 | 8.8 | 1.38 | 1,504.8 | 31 |
+
+Each fixture uses seed 17 and a Box emitter. The suite checks live counts and compares three batches of deterministic sample checksums. See the [simulation tests](../tests/scene-history/scene-history.test.cjs) for expected values and replay assertions.
+
+- **burstBirths** resets the simulation and creates 512 particles at once with random start speed and separate-axis size curves.
+- **lifetimeMotion** advances 512 particles one 60 Hz tick with random curves for gravity, speed and three-axis angular velocity.
+- **groundImpacts** advances 2,048 particles resting on the ground under gravity with zero bounce, exercising contact resolution each tick.
+- **billboardPose** updates 256 particles and prepares camera-facing matrices, separate-axis size curves and random color gradients. Setup creates the drawables.
+- **billboardDraw** runs the same update and presentation, submits a 320 × 200 frame, verifies the instance count and waits for the GPU queue. This is elapsed time including synchronization. It does not isolate GPU execution time or measure viewport FPS. Both billboard workloads check WebGPU validation.
+
+A fresh three-launch comparison passed all five workloads. Start profiling with lifetime curves and presentation. The workload sizes and module combinations differ, so compare each row against itself as migration proceeds.

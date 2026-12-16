@@ -4,10 +4,10 @@ export const tickRate = 60;
 
 export function seededRandom(seed: number) {
   let state = seed >>> 0;
-  return () => {
+  return Object.assign(() => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0;
     return state / 4294967296;
-  };
+  }, { seed: state });
 }
 
 export class Simulation {

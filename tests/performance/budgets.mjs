@@ -9,7 +9,10 @@ export const budgets = {
   gcMs: [0.50, 2],
 };
 
-const workloads = ['plain', 'property', 'runtime', 'instantiate', 'staticScene', 'animation', 'script', 'particles'];
+export const particleWorkloads = ['burstBirths', 'lifetimeMotion', 'groundImpacts', 'billboardPose', 'billboardDraw'];
+const propertyWorkloads = [
+  'plain', 'property', 'runtime', 'instantiate', 'staticScene', 'animation', 'script', 'particles',
+];
 const environment = ['product', 'jsVersion', 'platform', 'release', 'arch', 'cpu'];
 
 export function checkEnvironment(reference, report) {
@@ -21,7 +24,7 @@ export function checkEnvironment(reference, report) {
   }
 }
 
-function validate(report) {
+function validate(report, workloads) {
   if (Object.keys(report.results).length !== workloads.length) throw new Error('Unexpected workload count');
   for (const name of workloads) {
     const row = report.results[name];
@@ -35,7 +38,7 @@ function validate(report) {
   }
 }
 
-function checkOutputs(reference, report) {
+function checkOutputs(reference, report, workloads) {
   for (const name of workloads) {
     const expected = reference.results[name].checksums;
     if (report.results[name].checksums.some((value, index) => value !== expected[index])) {
@@ -44,7 +47,7 @@ function checkOutputs(reference, report) {
   }
 }
 
-export function summarize(reports) {
+export function summarize(reports, workloads = propertyWorkloads) {
   if (reports.length !== 3) throw new Error('Expected three independent browser launches');
   const summary = { results: {} };
   for (const key of environment) summary[key] = reports[0][key];
@@ -59,10 +62,10 @@ export function summarize(reports) {
       }
       results[name] = { ...row, checksums: row.runs.map(run => run.checksum) };
     }
-    validate({ results });
+    validate({ results }, workloads);
     return { results };
   });
-  for (const sample of samples.slice(1)) checkOutputs(samples[0], sample);
+  for (const sample of samples.slice(1)) checkOutputs(samples[0], sample, workloads);
   for (const name of workloads) {
     const row = { checksums: samples[0].results[name].checksums };
     for (const metric of Object.keys(budgets)) {
@@ -74,14 +77,15 @@ export function summarize(reports) {
   return summary;
 }
 
-export function compare(baseline, current) {
+export function compare(baseline, current, workloads = propertyWorkloads) {
   // The new runtime accessor must meet the direct-field budget, including
   // when checking against a pre-migration baseline without a runtime row.
-  const reference = { ...baseline, results: { ...baseline.results, runtime: baseline.results.plain } };
+  const reference = workloads.includes('runtime')
+    ? { ...baseline, results: { ...baseline.results, runtime: baseline.results.plain } } : baseline;
   checkEnvironment(reference, current);
-  validate(reference);
-  validate(current);
-  checkOutputs(reference, current);
+  validate(reference, workloads);
+  validate(current, workloads);
+  checkOutputs(reference, current, workloads);
   const failures = [];
   for (const name of workloads) {
     for (const [metric, [fraction, floor]] of Object.entries(budgets)) {

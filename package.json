@@ -41,6 +41,8 @@
     "eslint": "clear && eslint .",
     "madge": "clear && madge -c ./src/index.tsx",
     "knip": "clear && knip",
+    "bench:particles": "node tests/performance/run.mjs --particles",
+    "check:particles": "node tests/performance/check.mjs --particles",
     "bench:properties": "node tests/performance/run.mjs",
     "check:properties": "node tests/performance/check.mjs",
     "test:properties": "tsc -p tests/properties && node --test tests/properties/*.test.mjs"

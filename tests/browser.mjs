@@ -111,3 +111,11 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife') {
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 }
+
+export const omitFont = {
+  // The 3D scene needs no editor font atlas or server.
+  name: 'omit-editor-font',
+  enforce: 'pre',
+  resolveId(id) { if (id.endsWith('/Font')) return '\0font'; },
+  load(id) { if (id === '\0font') return 'export const font = {}; export default class Font {}'; },
+};

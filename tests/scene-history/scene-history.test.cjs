@@ -70,7 +70,7 @@ const SceneGraph = load('src/Renderer/Drawables/SceneNodes/SceneGraph.ts', {
 const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
 const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
   'wgpu-matrix': matrix,
-  '../Math': { gravity: -9.81 },
+  '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
   '../Drawables/Component': { default: class {} },
   '../Drawables/SceneNodes/RenderNode': renderNodes,
   '../Types': rendererTypes,
@@ -158,9 +158,12 @@ const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', 
 });
 
 const { default: PSColor } = load('src/Renderer/Properties/PSColor.ts', {
+  '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
   '../ParticleSystem/Types': particleTypes,
   './PropertyBase': propertyBase,
-  '../ParticleSystem/Gradient': load('src/Renderer/ParticleSystem/Gradient.ts'),
+  '../ParticleSystem/Gradient': load('src/Renderer/ParticleSystem/Gradient.ts', {
+    '../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
+  }),
 });
 
 const shapeImports = {
@@ -4423,6 +4426,123 @@ test('random Lifetime and start size reproduce seeded values after seeking backw
   }
   await snapshot(0.25);
   assert.deepEqual(await snapshot(1), forward);
+});
+
+test('burst counts sample each scheduled age, round half up and restart each period', async () => {
+  const count = { type: 'Curve', curve: [particleCurve(0, 1)], curveRange: [1, 5] };
+  const { tick, births } = burstEmitter([{ count, cycles: 2, interval: 1 }], {
+    duration: 2, loop: true, startDelay: 0.25,
+  });
+  await tick(0);
+  await tick(3300);
+  assert.deepEqual(births(), [250, 1250, 1250, 1250, 2250, 3250, 3250, 3250]);
+  const fractional = burstEmitter([
+    { count: { value: [0, 0] } },
+    { time: 0.1, count: { value: [2.1, 2.1] } },
+    { time: 0.2, count: { type: 'Curve', curve: [particleCurve(0, 0)], curveRange: [1.5, 3] } },
+    { time: 0.3, count: { type: 'Random', value: [1.1, 1.3] } },
+    { time: 0.4, count: { value: [5, 5] } },
+  ], { maxPoints: 6 });
+  await fractional.tick(0);
+  await fractional.tick(500);
+  assert.deepEqual(fractional.births(), [100, 100, 200, 200, 300, 400]);
+});
+
+test('Box spawns throughout a centered unit volume with local +Y motion and repeatable seeds', () => {
+  const { seededRandom } = load('src/Animation/Simulation.ts');
+  const box = new Shape({ type: 'Box' });
+  const sample = seed => {
+    const random = seededRandom(seed);
+    return Array.from({ length: 32 }, () => {
+      const [p, d] = box.getPositionAndDirection(random);
+      assert.deepEqual([...d], [0, 1, 0, 0]);
+      assert.equal(p[3], 1);
+      assert.ok(p.slice(0, 3).every(v => Math.abs(v) <= 0.5));
+      return [...p];
+    });
+  };
+  const points = sample(42);
+  assert.deepEqual(points, sample(42));
+  assert.notDeepEqual(points, sample(43));
+  for (let i = 0; i < 3; i++) assert.ok(points.some(p => p[i] > 0) && points.some(p => p[i] < 0));
+});
+
+test('Speed Modifier scales physical velocity once at any step size and recovers from zero', async () => {
+  async function run(speedModifier, steps) {
+    const { emitter, tick } = burstEmitter([{}], {
+      shape: { type: 'Box' }, startSpeed: { value: [8, 8] }, lifetime: { value: [2, 2] },
+      lifetimeVelocity: { enabled: true, speedModifier },
+    });
+    await tick(0);
+    const p = emitter.particles.values().next().value;
+    const start = p.position[1];
+    for (let i = 1; i <= steps; i++) await tick(1000 * i / steps);
+    return [p.velocity[1], p.position[1] - start];
+  }
+  for (const steps of [1, 10, 60]) {
+    const [speed, distance] = await run({ value: [0.5, 0.5] }, steps);
+    assert.equal(speed, 4);
+    assert.ok(Math.abs(distance - 4) < 0.00001);
+    const [animated] = await run({ type: 'Curve', curve: [particleCurve(0, 1)], curveRange: [0, 2] }, steps);
+    assert.equal(animated, 8);
+  }
+});
+
+test('ground impacts use the remaining time, largest starting axis and persistent bounce', async () => {
+  async function impact(size, times, height = 1.5, vy = -2) {
+    const { emitter, tick } = burstEmitter([{}], {
+      collision: { enabled: true, bounce: 0.5, dampen: 0.25 },
+      lifetimeVelocity: { enabled: true, speedModifier: { value: [0.5, 0.5] } },
+    });
+    await tick(0);
+    const p = emitter.particles.values().next().value;
+    p.startSize = size;
+    p.position.set([0, height, 0, 1]);
+    p.baseVelocity.set([4, vy * 2, 0, 0]);
+    for (const time of times) await tick(time);
+    return [p.position[0], p.position[1], p.velocity[0], p.velocity[1]];
+  }
+  for (const size of [[2, 1, 1], [1, 2, 1], [1, 1, 2], [2, 2, 2]]) {
+    const result = await impact(size, [1000]);
+    assert.deepEqual(result, [1.625, 1.5625, 1.5, 0.75]);
+    assert.deepEqual(await impact(size, [250, 1000]), result);
+  }
+  assert.deepEqual(await impact([2, 2, 2], [250]), [0.5, 1, 1.5, 0.75]);
+  assert.deepEqual(await impact([2, 2, 2], [1000], 1, 0), [2, 1, 2, 0]);
+  for (const height of [1, 0.75]) {
+    assert.deepEqual(await impact([2, 2, 2], [1000], height), [1.5, 1.75, 1.5, 0.75]);
+  }
+});
+
+test('lifetime randomness stays per particle and axis across frames, presentation and backward seeks', async () => {
+  const { Simulation, seededRandom } = load('src/Animation/Simulation.ts');
+  const range = { value: [0.25, 1] };
+  const vector = { type: 'Random', separateAxes: true, values: [range, range, range] };
+  const { emitter, tick } = burstEmitter([{ count: { value: [2, 2] } }], {
+    shape: { type: 'Box' }, renderer: { enabled: true },
+    startRotation: { type: 'Constant', separateAxes: false, values: Array(3).fill({ value: [0, 0] }) },
+    lifetimeVelocity: { enabled: true, speedModifier: { type: 'Random', ...range } },
+    lifetimeRotation: { enabled: true, angularVelocity: vector },
+    lifetimeSize: { enabled: true, size: vector },
+    lifetimeColor: { enabled: true, color: { type: 'Random', color: [[0, 0, 0, 1], [1, 1, 1, 1]] } },
+  });
+  emitter.props.renderer.createDrawableComponent = async () => ({ color: [] });
+  const simulation = new Simulation();
+  const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
+  async function snapshot(time) {
+    await simulation.advance(time, () => emitter.resetSimulation(seededRandom(11)), seconds => tick(seconds * 1000));
+    await emitter.present(camera);
+    return [...emitter.particles.values()].map(p => {
+      const m = p.renderNode.transform;
+      return [p.velocity[1], ...p.drawable.color, ...p.rotation.map(v => v / time),
+        ...[0, 4, 8].map(i => Math.hypot(m[i], m[i + 1], m[i + 2]))].map(v => +v.toFixed(5));
+    });
+  }
+  const first = await snapshot(0.5);
+  assert.notDeepEqual(first[0], first[1]);
+  assert.notEqual(first[0][5], first[0][6]);
+  assert.deepEqual(await snapshot(1), first);
+  assert.deepEqual(await snapshot(0.5), first);
 });
 
 test('burst cycles start at the delayed time and include each scheduled tick exactly once', async () => {

@@ -60,6 +60,10 @@ class Shape extends PSModule {
   getPositionAndDirection(random = Math.random): [Vec4, Vec4] {
     if (this.enabled.get()) {
       switch (this.type.get()) {
+        case ShapeType.Box:
+          // Uniform volume in emitter space, with the same forward axis as the cone.
+          return [vec4.create(random() - 0.5, random() - 0.5, random() - 0.5, 1), vec4.create(0, 1, 0, 0)];
+
         case ShapeType.Sphere:
           return this.sphere.getPositionAndDirection(random);
 

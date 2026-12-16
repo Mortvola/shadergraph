@@ -1,0 +1,80 @@
+{
+  "results": {
+    "burstBirths": {
+      "checksums": [
+        33.56564573768992,
+        33.56564573768992,
+        33.56564573768992
+      ],
+      "medianMs": 2.7,
+      "p95Ms": 3.5,
+      "setupMs": 6.4,
+      "retainedBytes": 1090816,
+      "allocatedBytesPerStep": 1365447.6,
+      "collections": 11,
+      "gcMs": 3.439
+    },
+    "lifetimeMotion": {
+      "checksums": [
+        -24.029392319023053,
+        -156.2447085393074,
+        -332.3295623455943
+      ],
+      "medianMs": 8.8,
+      "p95Ms": 9,
+      "setupMs": 8,
+      "retainedBytes": 828076,
+      "allocatedBytesPerStep": 1013311.6,
+      "collections": 19,
+      "gcMs": 1.979
+    },
+    "groundImpacts": {
+      "checksums": [
+        15,
+        15,
+        15
+      ],
+      "medianMs": 0.7,
+      "p95Ms": 0.9,
+      "setupMs": 8.6,
+      "retainedBytes": 1656916,
+      "allocatedBytesPerStep": 510230.4,
+      "collections": 10,
+      "gcMs": 0.702
+    },
+    "billboardPose": {
+      "checksums": [
+        10.821232570335269,
+        12.513121351599693,
+        14.32392330467701
+      ],
+      "medianMs": 4.2,
+      "p95Ms": 4.4,
+      "setupMs": 20.4,
+      "retainedBytes": 1481392,
+      "allocatedBytesPerStep": 1280381.6,
+      "collections": 25,
+      "gcMs": 1.871
+    },
+    "billboardDraw": {
+      "checksums": [
+        10.821232570335269,
+        12.513121351599693,
+        14.32392330467701
+      ],
+      "medianMs": 6.2,
+      "p95Ms": 8.8,
+      "setupMs": 9,
+      "retainedBytes": 1445988,
+      "allocatedBytesPerStep": 1540961.6,
+      "collections": 31,
+      "gcMs": 3.023
+    }
+  },
+  "product": "Chrome/159.0.8154.59",
+  "jsVersion": "15.9.128.52",
+  "platform": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M1"
+}

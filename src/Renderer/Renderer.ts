@@ -1,5 +1,4 @@
 import type Playback from '../Animation/Playback';
-import { seededRandom } from '../Animation/Simulation';
 import type ParticleSystem from './ParticleSystem/ParticleSystem';
 
 import type { Mat4, Vec4 } from 'wgpu-matrix';
@@ -402,7 +401,7 @@ class Renderer implements RendererInterface {
         if (playback && (playback.active || playback.solo)) {
           this.synchronized = true;
           await playback.frame(timestamp, this.scene, (ms, dt) => this.updateParticles(ms, dt));
-          await this.forParticles((ps, index) => ps.present(this.camera, seededRandom(index + 1)));
+          await this.forParticles(ps => ps.present(this.camera));
         } else {
           if (this.synchronized) {
             for (const ps of this.scene.particleSystems) ps.resetSimulation();

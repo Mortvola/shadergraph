@@ -11,6 +11,9 @@ class Particle {
 
   velocity: Vec4;
 
+  // Allocated only when a lifetime multiplier needs an unscaled velocity.
+  baseVelocity?: Vec4;
+
   startTime: number;
 
   lastUpdateTime: number;
@@ -35,6 +38,7 @@ class Particle {
     startSize: [number, number, number],
     startRotation: [number, number,  number],
     startColor: Vec4,
+    readonly randomKey: number,
   ) {
     this.id = id;
     id += 1;

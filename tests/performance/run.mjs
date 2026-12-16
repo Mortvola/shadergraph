@@ -1,7 +1,7 @@
 import console from 'node:console';
 import process from 'node:process';
 import { arch, cpus, platform, release } from 'node:os';
-import { runBrowser } from '../browser.mjs';
+import { omitFont, runBrowser } from '../browser.mjs';
 
 function stats(values) {
   const sorted = values.slice().sort((a, b) => a - b);
@@ -56,4 +56,8 @@ async function measure({ page, evaluate, traceGC, product, jsVersion }) {
   }
 }
 
-await runBrowser('tests/performance/properties.mjs', measure);
+if (process.argv.includes('--particles')) {
+  await runBrowser('tests/performance/particles.mjs', measure, [omitFont], 'es');
+} else {
+  await runBrowser('tests/performance/properties.mjs', measure);
+}
