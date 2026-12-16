@@ -12,6 +12,8 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.2.4 update.** [Integration verification](property-system.md#milestone-1024--particle-integration-verification) completed the particle work. The saved Inspector now verifies rate propagation and sparse local overrides against PostgreSQL. Keep these checks when consolidating the remaining scene save paths in 10.3.
 
+**10.3.0 update.** The [persistence baseline](scene-history-testing.md#animation-player-assignments-and-renames) covers assignment and rename failures before caller migration. The historical paths below describe 10.0.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.
@@ -30,7 +32,9 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 [SaveQueue](../src/State/SaveQueue.ts) orders requests. Ordering alone cannot repair a descriptor captured while an older edit is optimistic. `queueDescriptor` records paths owned by pending field edits, previews and transform drafts before flushing them. [rebaseDescriptor](../src/Properties/Editing.ts) computes the requested changes against confirmed storage when the request runs. On failure, `restoreDescriptor` can rebuild the component and reapply newer drafts. These recovery paths also serve field-only failures.
 
-In 10.3 recheck all callers of `updateObjectComponent`, `saveOverride`, `queueDescriptor` and `restoreDescriptor`. No production call passing `mergeProperties = true` was found. Remove that option only after checking callers and tests. Keep [inheritance resolution](../src/Properties/Inheritance.ts) on the editing side. An omitted placement field means inheritance even when a local value would equal the parent.
+At 10.3.0 the production component caller of `queueDescriptor` is Animation Player clip assignment on a placement. Definition clip assignments use field edits. Name writes take the separate Self branches. The scene history suite still calls `saveOverride` directly for fixture setup, including legacy migrations and the optional merge path. Keep these fixtures meaningful when replacing direct calls. Transform failure recovery also invokes `restoreDescriptor` independently of the descriptor queue.
+
+In 10.3.4 recheck all callers of `updateObjectComponent`, `saveOverride`, `queueDescriptor` and `restoreDescriptor`. No production call passing `mergeProperties = true` was found. Remove that option only after checking callers and tests. Keep [inheritance resolution](../src/Properties/Inheritance.ts) on the editing side. An omitted placement field means inheritance even when a local value would equal the parent.
 
 ## Reaction costs and ownership
 

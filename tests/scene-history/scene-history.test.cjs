@@ -6528,6 +6528,215 @@ function playerControls(node) {
   };
 }
 
+// Use the production SceneObject so name callbacks and player field synchronization
+// follow the same paths as a scene opened by the editor.
+async function nestedPersistenceScene(t, player = false) {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  t.after(() => db.end());
+  const actor = await createScene(db, 'Actor');
+  const rig = await createScene(db, 'Rig');
+  const world = await createScene(db, 'Stage');
+  if (player) {
+    const project = await expectSuccess(request('POST', '/api/projects'));
+    for (const asset of [actor, rig, world]) {
+      await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
+        [asset.name, asset === world ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
+    }
+    const clips = [];
+    for (const alias of ['Walk', 'Run']) {
+      const { clip } = await expectSuccess(request('POST', '/api/animation-clips', {
+        name: alias, parentId: project.rootFolder, projectId: project.id,
+        descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
+      }));
+      clips.push({ alias, clipId: clip.id });
+    }
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'AnimationPlayer',$2)",
+      [actor.objectId, JSON.stringify({ clips, autoplay: 'Walk', speed: 1 })]);
+  }
+  const group = await PropertyScene.fromDescriptor(rig);
+  await group.instantiatePrefab(actor.id, group.root);
+  const stage = await PropertyScene.fromDescriptor(world);
+  await stage.instantiatePrefab(rig.id, stage.root);
+  await stage.instantiatePrefab(rig.id, stage.root);
+  const load = () => PropertyScene.fromDescriptor(world);
+  const scene = await load();
+  const [first, other] = scene.root.children;
+  const local = first.children[0];
+  const sibling = other.children[0];
+  async function reopened() {
+    const fresh = await load();
+    return [first, other].map(rig =>
+      fresh.root.children.find(node => node.actualNodeId === rig.actualNodeId).children[0]);
+  }
+  return { scene, local, sibling, reopened, load };
+}
+
+test('clip assignments preserve valid and muted autoplay and remove invalid aliases in one edit', async t => {
+  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
+  const player = node => node.sceneObject.components.AnimationPlayer;
+  const current = player(local);
+  const [walk, run] = structuredClone(current.toDescriptor(false).clips);
+  const assign = clips => current.setOverride(local, 'clips', clips);
+  const verify = async (overrides, effective) => {
+    const [saved, other] = await reopened();
+    for (const node of [local, saved]) {
+      assert.deepEqual(structuredClone(player(node).toDescriptor(true)), overrides);
+      assert.equal(player(node).effectiveAutoplay, effective);
+    }
+    for (const node of [sibling, other]) {
+      assert.equal(player(node).hasOverrides, false);
+      assert.equal(player(node).effectiveAutoplay, 'Walk');
+      assert.deepEqual(structuredClone(player(node).clips.toDescriptor(false)), [walk, run]);
+    }
+  };
+  await playerControls(local).speed(2);
+  await playerControls(local).autoplay('Run');
+  await assign([run, walk]);
+  await verify({ speed: 2, autoplay: 'Run', clips: [run, walk] }, 'Run');
+  current.previewClipId = run.clipId;
+  const before = scene.sceneUndo.length;
+  await assign([walk]);
+  assert.equal(current.previewClipId, undefined);
+  assert.equal(scene.sceneUndo.length, before + 1);
+  await verify({ speed: 2, clips: [walk] }, 'Walk');
+  await scene.stepSceneHistory('undo');
+  await verify({ speed: 2, autoplay: 'Run', clips: [run, walk] }, 'Run');
+  await scene.stepSceneHistory('redo');
+  await verify({ speed: 2, clips: [walk] }, 'Walk');
+  await playerControls(local).autoplay('');
+  await assign([run]);
+  await verify({ speed: 2, autoplay: null, clips: [run] }, null);
+  await assign([walk]);
+  await verify({ speed: 2, autoplay: null, clips: [walk] }, null);
+  assert.equal(scene.saveErrors.size, 0);
+});
+
+test('rejected clip assignments restore the local alias and preserve a queued speed edit', { timeout: 15000 }, async t => {
+  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
+  const player = node => node.sceneObject.components.AnimationPlayer;
+  await playerControls(local).autoplay('Run');
+  const [walk] = player(local).clips.toDescriptor(false);
+  const before = scene.sceneUndo.length;
+  const failure = delayFailure(scene, 'persistOverrideEdit');
+  const assignment = player(local).setOverride(local, 'clips', [walk]);
+  await failure.ready;
+  assert.equal(player(local).autoplay.override, false);
+  const newer = playerControls(local).speed(3);
+  failure.reject();
+  await Promise.all([assignment, newer]);
+  await scene.pendingSaves;
+  assert.equal(scene.sceneUndo.length, before + 1);
+  assert.equal(scene.hasUnsavedEdits, false);
+  const verify = async speed => {
+    const [saved, other] = await reopened();
+    for (const node of [local, saved]) {
+      assert.deepEqual(structuredClone(player(node).toDescriptor(true)),
+        speed === 1 ? { autoplay: 'Run' } : { autoplay: 'Run', speed });
+      assert.equal(player(node).effectiveAutoplay, 'Run');
+      assert.equal(node.animationPlayerRuntime.speed, speed);
+    }
+    for (const node of [sibling, other]) assert.equal(player(node).hasOverrides, false);
+  };
+  await verify(3);
+  await scene.stepSceneHistory('undo');
+  await verify(1);
+  await scene.stepSceneHistory('redo');
+  await verify(3);
+});
+
+test('a queued clip assignment excludes a rejected speed change', { timeout: 15000 }, async t => {
+  const { scene, local, reopened } = await nestedPersistenceScene(t, true);
+  const current = local.sceneObject.components.AnimationPlayer;
+  await playerControls(local).autoplay('Run');
+  const [walk] = current.clips.toDescriptor(false);
+  const failure = delayFailure(scene, 'persistOverrideEdit');
+  const speed = playerControls(local).speed(4);
+  await failure.ready;
+  const assignment = current.setOverride(local, 'clips', [walk]);
+  failure.reject();
+  await Promise.all([speed, assignment]);
+  await scene.pendingSaves;
+  assert.equal(scene.hasUnsavedEdits, false);
+  const [saved] = await reopened();
+  for (const node of [local, saved]) {
+    const player = node.sceneObject.components.AnimationPlayer;
+    assert.deepEqual(structuredClone(player.toDescriptor(true)), { clips: [walk] });
+    assert.equal(player.effectiveAutoplay, 'Walk');
+    assert.equal(node.animationPlayerRuntime.speed, 1);
+  }
+  await scene.stepSceneHistory('undo');
+  assert.deepEqual(structuredClone(current.toDescriptor(true)), { autoplay: 'Run' });
+});
+
+for (const placement of [false, true]) {
+  test(`rename recovery and history on a ${placement ? 'nested placement' : 'definition'}`, { timeout: 15000 }, async t => {
+    const { scene, local, sibling, reopened, load } = await nestedPersistenceScene(t);
+    const node = placement ? local : scene.root;
+    const original = placement ? 'Actor' : 'Stage';
+    const next = 'Lead';
+    async function savedName() {
+      if (!placement) return (await load()).root.sceneObject.name.get();
+      const [saved, other] = await reopened();
+      assert.equal(other.sceneObject.name.get(), 'Actor');
+      assert.equal(other.sceneObject.name.override, false);
+      return saved.sceneObject.name.get();
+    }
+    const failure = delayFailure(scene, placement ? 'persistOverrideEdit' : 'persistRename');
+    node.changeName('Rejected');
+    await failure.ready;
+    assert.equal(await savedName(), original);
+    failure.reject();
+    await scene.pendingSaves;
+    assert.equal(scene.sceneUndo.length, 0);
+    assert.equal(scene.saveErrors.size, 1);
+    assert.equal(await savedName(), original);
+    // Placement labels are optimistic drafts. Definitions wait for confirmation.
+    assert.equal(scene.hasUnsavedEdits, placement);
+    assert.equal(node.sceneObject.name.get(), placement ? 'Rejected' : original);
+    node.changeName(placement ? next : '  Lead  ');
+    await scene.pendingSaves;
+    assert.equal(scene.hasUnsavedEdits, false);
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal(scene.sceneUndo.length, 1);
+    assert.equal(scene.undoSceneLabel, 'Undo Rename ' + original);
+    async function verify(expected) {
+      assert.equal(node.sceneObject.name.get(), expected);
+      assert.equal(node.sceneObject.name.override, placement && expected !== original);
+      assert.equal(sibling.sceneObject.name.get(), 'Actor');
+      assert.equal(await savedName(), expected);
+    }
+    await verify(next);
+    node.changeName(next);
+    await scene.pendingSaves;
+    assert.equal(scene.sceneUndo.length, 1);
+    await scene.stepSceneHistory('undo');
+    await verify(original);
+    await scene.stepSceneHistory('redo');
+    await verify(next);
+
+    if (placement) {
+      // Another open scene has advanced the stored placement name.
+      const [concurrent] = await reopened();
+      concurrent.changeName('Newer');
+      await concurrent.scene.pendingSaves;
+      assert.equal(await savedName(), 'Newer');
+    } else {
+      // Definition replay checks the open hierarchy against its expected name.
+      node.sceneObject.name.replace('Newer');
+    }
+    await scene.stepSceneHistory('undo');
+    assert.ok(scene.saveErrors.has('scene-history'));
+    assert.equal(scene.sceneUndo.length, 1);
+    assert.equal(scene.canRedoScene, false);
+    assert.equal(await savedName(), placement ? 'Newer' : next);
+    assert.equal(node.sceneObject.name.get(), placement ? next : 'Newer');
+  });
+}
+
 test('nested player overrides inherit independently, undo, reload and protect assigned clips', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),

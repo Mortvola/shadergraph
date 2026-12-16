@@ -1,5 +1,6 @@
 /* global document, Event, getComputedStyle */
 import { createRoot } from 'react-dom/client';
+import Http from '../../src/Http/src';
 import Playback from '../../src/Animation/Playback';
 import Inspector from '../../src/Inspector/Inspector';
 import AnimationDock from '../../src/AnimationEditor/AnimationDock';
@@ -54,6 +55,29 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     control.value = value;
     control.dispatchEvent(new Event('change', { bubbles: true }));
     await save();
+  }
+  async function rejectUnassign(node, method) {
+    const player = node.sceneObject.components.AnimationPlayer;
+    const before = JSON.stringify(player.toDescriptor(true));
+    const undo = scene.sceneUndo.length;
+    const send = Http[method];
+    let attempts = 0;
+    Http[method] = async () => {
+      attempts++;
+      throw new Error('Rejected clip removal');
+    };
+    try {
+      button('Unassign').click();
+      await save();
+    } finally {
+      Http[method] = send;
+    }
+    check(attempts === 1 && [...scene.saveErrors.values()].some(error => error.includes('Rejected clip removal')),
+      'Expected a single rejected clip removal');
+    check(scene.sceneUndo.length === undo && !scene.hasUnsavedEdits
+      && JSON.stringify(player.toDescriptor(true)) === before && player.clips.get()[0]?.alias === 'Slide'
+      && player.effectiveAutoplay === 'Slide' && input('Autoplay').value === 'Slide',
+    'Rejected clip removal changed the player, its local overrides or history');
   }
   async function revert(name) {
     field(name).click();
@@ -116,6 +140,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await choose(input('Autoplay'), '');
     await choose(input('Autoplay'), 'Slide');
     check(blue('Autoplay'), 'Matching an inherited alias cleared the local override');
+    await rejectUnassign(first, 'put');
     const beforeUnassign = server.writes.length;
     button('Unassign').click();
     await save();
@@ -130,6 +155,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
       && sibling.sceneObject.components.AnimationPlayer.speed.get() === 1, 'Nested player speed persistence');
     await select(scene.root);
     check(button('State machine…'), 'Definition must expose the machine editor');
+    await rejectUnassign(scene.root, 'patch');
     const count = server.writes.length;
     button('Unassign').click();
     await save();

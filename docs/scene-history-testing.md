@@ -90,6 +90,16 @@ To test restructuring manually, place a prefab containing a child and grandchild
 
 The automated suite also exercises runtime-only speed and parameter writes, seeking, binding reuse and saved prefab values. The Inspector's Speed field makes an authored edit.
 
+## Animation Player assignments and renames
+
+Run `npm run test:inspector` to reject Unassign from the mounted Animation Dock on a definition and a nested placement. The HTTP fixture checks a single failed request, restored clips and autoplay, unchanged override membership and undo depth, then a successful retry and Undo.
+
+Run `npm run test:scene-history` for the PostgreSQL cases. Two Rig placements share an Actor. Reopen the scene by Rig placement ID after each operation so the two nested Actors remain distinguishable.
+
+- Give one Actor a local speed and autoplay Run. Reordering Walk and Run preserves Run. Removing Run restores inherited Walk, clears the preview choice and adds one undo step. Undo restores both assignments and the local Run alias. Redo restores inheritance. Set Autoplay to Off and change clips again. The local null must survive.
+- Hold and reject a clip assignment while a speed edit queues, then reverse the order in a fresh scene. Only the successful edit should survive in the live player, storage and history. The sibling must retain its inherited settings.
+- Reject a definition rename and a nested placement rename. Check the visible label, unsaved state and reopened name separately. A successful follow-up clears the error and creates one rename step from the confirmed name. Repeating the same name adds no step. Exercise Undo and Redo, then verify that stale Undo leaves the stack intact. The definition check changes the open label. The placement check writes through a second open scene.
+
 ## Mixed property saves
 
 The PostgreSQL suite holds a save in progress, queues another edit, then rejects the first save. It runs the same cases on a particle definition and a prefab placement. It checks the live emitter, local override flags, sibling placement, undo and redo, and data reopened from storage. The transform case rejects a translation while a newer Enabled change is queued.

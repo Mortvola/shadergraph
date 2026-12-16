@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.2 complete. Milestone 10.3 (persistence consolidation) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.3.0 complete. Milestone 10.3.1 (atomic override removal) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -771,6 +771,14 @@ The 119 scene history checks include rejected writes during previews, nested pla
 
 This completes particle persistence cleanup. The next persistence work covers object names and Animation Player placements. The existing questions about clearing inherited assets and releasing bindings during prefab navigation remain open.
 
+## Milestone 10.3.0 — Persistence regression baseline
+
+The [persistence checks](scene-history-testing.md#animation-player-assignments-and-renames) exercise the current save paths before consolidation. They cover failed clip edits from the mounted Animation Dock, persisted assignments on nested players, both orderings of a rejected write and a newer edit, and definition and placement renames. The tests distinguish confirmed storage from optimistic values.
+
+On a placement, removing a clip that invalidates a local autoplay alias removes the alias override in the same undo step. The inherited alias becomes effective if the new list contains it. Explicit Off persists as a local null even when an inherited alias is available. A valid local alias survives changes to the list. Preserve these three outcomes when adding removal to field batches. Keep definition clip changes and dependent autoplay updates atomic.
+
+Definition renames trim input and wait for confirmation. Placement renames update the label immediately. A rejected placement rename leaves an unsaved draft until a successful edit. These are observed behaviors for review in 10.3.3. See the [queue audit](property-cleanup.md#failure-ordering) before removing shared recovery logic.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -869,7 +877,12 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.2.2. Synchronize particle fields | [Batch changed fields](#milestone-1022--particle-field-synchronization) while preserving live values and authored resets. |
 | [x] | 10.2.3. Remove redundant reactions | [Retain one component reaction](#milestone-1023--particle-reaction-cleanup) and observe shared fields only while a callback is attached. |
 | [x] | 10.2.4. Verify particle integration | [Verify persistence, preview, replay and reset](#milestone-1024--particle-integration-verification) and compare editing and simulation against their baselines. |
-| [ ] | 10.3. Consolidate persistence | Preserve player clip and autoplay dependencies, rename behavior and recovery. Remove obsolete queue branches after their last callers migrate. |
+| [x] | 10.3.0. Establish persistence coverage | [Verify clip assignment, dependent overrides, renames and rejected saves](#milestone-1030--persistence-regression-baseline). |
+| [ ] | 10.3.1. Support atomic override removal | Allow a field batch to remove a local value and restore inheritance. Preserve explicit null and single-step history. |
+| [ ] | 10.3.2. Migrate Animation Player assignments | Save clips and dependent autoplay changes through field transactions. Preserve preview invalidation and failure recovery. |
+| [ ] | 10.3.3. Consolidate renames | Make name edits explicit. Verify definition and placement history, conflict checks and retry behavior. |
+| [ ] | 10.3.4. Retire obsolete descriptor paths | Migrate remaining test callers. Remove unused queue branches and keep recovery needed by field and transform edits. |
+| [ ] | 10.3.5. Verify persistence integration | Recheck mounted controls, database storage, conflicts, history and performance against existing references. |
 | [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
