@@ -1,6 +1,6 @@
 import {
   assetReference, codec, collection, color, defineComponent, enumeration, field, flag, group, nullable,
-  numeric, optional, PropertyRegistry, record, text,
+  numeric, optional, PropertyRegistry, record, text, vector3,
 } from './Schema';
 import { defaultPointShadowDistance, minPointShadowDistance } from '../Renderer/PointShadowSettings';
 import type { Machine } from '../Animation/Machine';
@@ -21,6 +21,13 @@ export const lightProperties = defineComponent('Light', {
   constant: field(numeric(), 1, animated),
   linear: field(numeric(), 0.09, animated),
   quadratic: field(numeric(), 0.032, animated),
+});
+
+export const transformProperties = defineComponent('Transform', {
+  enabled: field(flag, true, animated),
+  translate: field(vector3, [0, 0, 0], animated),
+  rotate: field(vector3, [0, 0, 0], animated),
+  scale: field(vector3, [1, 1, 1], animated),
 });
 
 export const cubeProperties = defineComponent('Cube', {
@@ -73,6 +80,7 @@ export function createPropertyRegistry() {
   const registry = new PropertyRegistry();
   registry.register(lightProperties);
   registry.register(cubeProperties);
+  registry.register(transformProperties);
   registry.register(playerProperties);
   registry.register(particleProperties);
   return registry;

@@ -31,17 +31,21 @@ export interface RenderNodeInterface {
 
   name: string;
 
-  translate: Vec3;
+  readonly translate: readonly number[];
+  readonly scale: Readonly<Vec3>;
+  readonly qRotate: Readonly<Quat>;
+  readonly angles: readonly number[];
+  readonly transform: Mat4;
+  readonly inverseTransform: Mat4;
+  readonly invertible: boolean;
 
-  scale: Vec3;
-
-  qRotate: Quat;
-
-  angles: number[];
-
-  transform: Mat4;
-
-  inverseTransform: Mat4;
+  invalidateWorld(): void;
+  markBranch(): void;
+  updateTransforms(): void;
+  beginBillboard(parent: Mat4, position: Vec4): void;
+  finishTransform(): void;
+  setPosition(x: number, y: number, z: number): void;
+  setScale(x: number, y: number, z: number): void;
 
   sceneGraph: SceneGraphInterface | null;
 

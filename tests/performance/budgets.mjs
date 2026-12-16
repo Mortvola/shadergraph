@@ -67,7 +67,7 @@ export function summarize(reports) {
     const row = { checksums: samples[0].results[name].checksums };
     for (const metric of Object.keys(budgets)) {
       const values = samples.map(sample => sample.results[name][metric]).sort((a, b) => a - b);
-      row[metric] = Number(values[1].toFixed(4));
+      row[metric] = Number(values[1].toFixed(name === 'staticScene' && metric.endsWith('Ms') ? 9 : 4));
     }
     summary.results[name] = row;
   }

@@ -7,7 +7,6 @@ import componentStyles from './Component.module.scss';
 import Property from './Property';
 import { observer } from 'mobx-react-lite';
 import { degToRad, radToDeg } from '../Renderer/Math';
-import { vec3n } from 'wgpu-matrix';
 import type SceneNode from '../Scene/Types/SceneNode';
 import type { TransformChannel } from '../Scene/Types/Types';
 import { ComponentType } from '../Renderer/Types';
@@ -23,22 +22,12 @@ const Transform: React.FC<PropsType> = observer(({
 }) => {
   const previews = useTransformPreview();
   const { scene } = sceneNode;
-  const isOverride = !sceneNode.sceneObject.isTopLevel;
-  const trackTransform = isOverride
-    ? sceneNode.getTopLevelModifierNode()?.modifierNode !== undefined
-    : !sceneNode.modifierNode;
-  const readOnly = trackTransform ? scene.sceneHistoryPending : scene.transformSavePending;
+  const base = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
+  const readOnly = scene.sceneHistoryPending || (!base && !sceneNode.getTopLevelModifierNode()?.modifierNode);
 
   const changeAxis = (channel: TransformChannel, axis: 0 | 1 | 2, displayed: number) => {
     const value = channel === 'rotate' ? degToRad(displayed) : displayed;
-    if (trackTransform) {
-      scene.setTransformAxis(sceneNode, channel, axis, value);
-    } else {
-      const property = transformProps[channel];
-      const axes = vec3n.create(...property.get());
-      axes[axis] = value;
-      property.set(axes, isOverride);
-    }
+    scene.setTransformAxis(sceneNode, channel, axis, value);
   };
 
   return (
@@ -74,9 +63,9 @@ const Transform: React.FC<PropsType> = observer(({
                     } : {
                       value: channel === 'rotate' ? radToDeg(value) : value,
                       readOnly,
-                      title: trackTransform ? 'Edits save after a pause. Each saved change can be undone.' : undefined,
+                      title: 'Edits save after a pause. Each saved change can be undone.',
                       onChange: (next: number) => changeAxis(channel, axis, next),
-                      onEditEnd: trackTransform ? () => scene.finishPropertyEdits() : undefined,
+                      onEditEnd: () => scene.finishPropertyEdits(),
                     })}
                     ariaLabel={label + ' ' + 'XYZ'[axis]}
                   />

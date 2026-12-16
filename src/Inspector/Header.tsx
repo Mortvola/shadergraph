@@ -2,7 +2,7 @@ import { TransformKeyButton, useTransformPreview } from '../AnimationEditor/Anim
 import React from 'react'
 import { type HeaderInterface } from '../Scene/Types/Types'
 import Property from './Property'
-import OverrideApplyButton from './OverrideApplyButton'
+import { transformProperties } from '../Properties/Components'
 import { ComponentType, type TransformPropsInterface } from '../Renderer/Types'
 import type SceneNode from '../Scene/Types/SceneNode'
 import { observer } from 'mobx-react-lite'
@@ -22,6 +22,7 @@ const Header: React.FC<PropsType> = observer(({
   const { scene, sceneObject } = sceneNode;
   const transform = sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
   const enabled = transform?.enabled;
+  const enabledId = React.useId();
   const preview = useTransformPreview()?.enabled;
   const modifier = sceneNode.getTopLevelModifierNode()?.modifierNode;
   const base = sceneObject.isTopLevel && !sceneNode.modifierNode;
@@ -32,23 +33,18 @@ const Header: React.FC<PropsType> = observer(({
       return;
     }
 
-    if (base) {
-      scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.Transform,
-        path: ['enabled'],
-        grouping: 'discrete',
-        defaultValue: true,
-        field: {
-          get: () => enabled.get(),
-          replace: (next, override) =>
-            sceneObject.updateComponent(ComponentType.Transform, { enabled: next }, override),
-        },
-      }, value);
-    } else if (modifier) {
-      scene.finishPropertyEdits();
-      sceneObject.updateComponent(ComponentType.Transform, { enabled: value }, true);
-      void scene.saveOverride(sceneNode, ComponentType.Transform, transform.toDescriptor(true));
-    }
+    scene.setComponentProperty(sceneNode, {
+      owner: transform,
+      componentType: ComponentType.Transform,
+      path: ['enabled'],
+      grouping: 'discrete',
+      defaultValue: transformProperties.fields.enabled.defaultValue,
+      field: {
+        get: () => enabled.get(),
+        get override() { return enabled.override; },
+        replace: (next, override) => sceneObject.updateComponent(ComponentType.Transform, { enabled: next }, override),
+      },
+    }, value);
   }
 
   return (
@@ -58,14 +54,16 @@ const Header: React.FC<PropsType> = observer(({
           title={inheritedInactive ? 'Inactive because a parent is disabled' : undefined}>
           <input
             type="checkbox"
+            id={enabledId}
             aria-label="Enabled"
             checked={preview ? !!preview.values[0] : enabled.get()}
             disabled={preview ? preview.readOnly : scene.sceneHistoryPending || (!base && !modifier)}
             onChange={e => preview ? preview.edit(0, Number(e.target.checked)) : setEnabled(e.target.checked)}
           />
           {preview && <TransformKeyButton controls={preview} />}
-          {!preview && enabled.override && (
-            <OverrideApplyButton sceneNode={sceneNode} componentType={ComponentType.Transform} propertyPath="enabled" />
+          {!preview && (
+            <Property label="Enabled" htmlFor={enabledId} property={enabled} sceneNode={sceneNode}
+              componentType={ComponentType.Transform} propertyPath="enabled" />
           )}
         </div>
       )}

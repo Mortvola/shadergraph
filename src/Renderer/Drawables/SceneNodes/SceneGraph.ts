@@ -1,4 +1,3 @@
-import { type Mat4, mat4 } from 'wgpu-matrix';
 import type ParticleSystem from '../../ParticleSystem/ParticleSystem';
 import type { RenderNodeInterface, RendererInterface, SceneGraphInterface} from '../../Types';
 import { ComponentType } from '../../Types';
@@ -23,7 +22,6 @@ class SceneGraph implements SceneGraphInterface {
 
   addNode(node: RenderNodeInterface) {
     this.rootRenderNode.addNode(node);
-    this.nodeAdded(node);
   }
 
   nodeAdded(node: RenderNodeInterface) {
@@ -73,7 +71,6 @@ class SceneGraph implements SceneGraphInterface {
 
   removeNode(node: RenderNodeInterface) {
     this.rootRenderNode.removeNode(node);
-    this.nodeRemoved(node);
   }
 
   nodeRemoved(node: RenderNodeInterface) {
@@ -98,22 +95,7 @@ class SceneGraph implements SceneGraphInterface {
   }
 
   updateTransforms() {
-    let stack: {
-      node: RenderNodeInterface,
-      transform: Mat4,
-    }[] = [{
-      node: this.rootRenderNode,
-      transform: mat4.identity(),
-    }];
-
-    while (stack.length > 0) {
-      const { node, transform } = stack[0];
-      stack = stack.slice(1);
-
-      node.computeTransform(transform);
-
-      stack.push(...node.nodes.map((child) => ({ node: child, transform: node.transform })))
-    }
+    this.rootRenderNode.updateTransforms();
   }
 
   addInstanceInfo(renderer: RendererInterface) {

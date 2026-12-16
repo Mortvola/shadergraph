@@ -1,3 +1,4 @@
+import { transformProperties } from '../../Properties/Components';
 import { observable, runInAction } from 'mobx';
 import {
   type ComponentPropsDescriptor,
@@ -25,10 +26,6 @@ export type ComponentMap = Map<string, ComponentPropsDescriptor>
 let particleDefaults: ParticleSystemPropsDescriptor | undefined;
 
 export function legacyDefault(type: ComponentType, path: string): unknown {
-  if (type === ComponentType.Transform) {
-    if (path === 'enabled') return true;
-    return path === 'scale' ? [1, 1, 1] : [0, 0, 0];
-  }
   if (type === ComponentType.ParticleSystem) {
     particleDefaults ??= new ParticleSystemProps().toDescriptor(false);
     let value: unknown = particleDefaults;
@@ -102,8 +99,8 @@ class SceneObject implements SceneObjectInterface {
           descriptor as TransformPropsDescriptor,
         );
 
-        props.onChange = () => {
-          this.node?.transformChanged()
+        props.onChange = channel => {
+          this.node?.transformChanged(channel && { [channel]: props[channel].get() })
           this.saveComponent(componentType, props)
         }
 
@@ -158,11 +155,11 @@ class SceneObject implements SceneObjectInterface {
             const descriptor = componentDescriptor as TransformPropsDescriptor;
             (component as TransformProps).applyModifications(
               reset
-                ? { enabled: true, translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1], ...descriptor }
+                ? { ...transformProperties.decode(), ...descriptor }
                 : descriptor,
               override,
             )
-            this.node?.transformChanged();
+            this.node?.transformChanged(reset ? undefined : descriptor);
             break;
           }
 

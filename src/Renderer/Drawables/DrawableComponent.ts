@@ -1,7 +1,7 @@
 import type { Authored } from '../../Animation/Bindings';
 import type Material from '../Materials/Material';
 import type { Vec4} from 'wgpu-matrix';
-import { mat4, vec4 } from 'wgpu-matrix';
+import { vec4 } from 'wgpu-matrix';
 import type DrawableInterface from './DrawableInterface';
 import type { DrawableComponentInterface } from '../Types';
 import { ComponentType } from '../Types';
@@ -51,9 +51,9 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   }
 
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null {
-    if (this.enabled && this.renderNode) {
+    if (this.enabled && this.renderNode?.invertible) {
       // Transform origin and ray into model space.
-      const inverseTransform = mat4.inverse(this.renderNode.getTransform());
+      const inverseTransform = this.renderNode.inverseTransform;
       const localVector = vec4.transformMat4(vector, inverseTransform);
       const localOrigin = vec4.transformMat4(origin, inverseTransform);
 

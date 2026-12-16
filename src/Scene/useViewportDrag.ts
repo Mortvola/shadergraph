@@ -53,6 +53,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     }
 
     const parent = node.renderNode.parentNode;
+    if (parent && !parent.invertible) return;
     const localToClip = parent ? mat4.multiply(viewProjection, parent.transform) : viewProjection;
     const clipToLocal = mat4.inverse(localToClip);
     const clip = vec4.transformMat4(worldAnchor, viewProjection);

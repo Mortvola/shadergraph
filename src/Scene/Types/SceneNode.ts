@@ -5,7 +5,7 @@ import type { PositionPreview } from '../../Animation/AnimationPlayer';
 import RenderNode from '../../Renderer/Drawables/SceneNodes/RenderNode';
 import {
   type SceneObjectInterface, type SceneInterface, type SceneItemType,
-  type ModificationEntry,
+  type ModificationEntry, type TransformPropsDescriptor,
 } from './Types';
 import Light from '../../Renderer/Drawables/Light';
 import type CubeRuntime from '../../Renderer/CubeRuntime';
@@ -21,7 +21,7 @@ import DrawableComponent from '../../Renderer/Drawables/DrawableComponent';
 import Mesh from '../../Renderer/Drawables/Mesh';
 import { cube } from '../../Renderer/Drawables/Shapes/cube';
 import { litDescriptor } from '../../Renderer/shaders/descriptors/LitDescriptor';
-import { vec3 } from 'wgpu-matrix';
+import TransformRuntime from '../../Renderer/TransformRuntime';
 import Http from '../../Http/src';
 import type ModifierNode from './ModifierNode';
 
@@ -88,6 +88,12 @@ class SceneNode {
   // }
 
   renderNode = new RenderNode();
+  private readonly liveTransform = new TransformRuntime(this.renderNode);
+  private activation?: ReturnType<typeof createAtom>;
+
+  get transformRuntime(): Omit<TransformRuntime, 'setPreview' | 'positionDirty'> {
+    return this.liveTransform;
+  }
 
   private light?: Light;
 
@@ -103,12 +109,33 @@ class SceneNode {
   }
 
   resetRuntime() {
+    this.transformChanged();
     const light = this.sceneObject.components[ComponentType.Light] as LightProps | undefined;
     if (light) light.runtime.reset(light);
     const cube = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
     cube?.resetRuntime();
     this.particleSystem?.resetRuntime();
     for (const child of this.children) child.resetRuntime();
+  }
+
+  private cubeBounds?: { revision: number; min: number[]; max: number[] };
+
+  // The built-in cube spans [-0.5, 0.5] on every axis. Project its half extents
+  // through the world basis, including shear from non-uniform parent scales.
+  get cubeWorldBounds() {
+    if (!this.liveCube) return;
+    const bounds = this.cubeBounds ??= { revision: -1, min: [0, 0, 0], max: [0, 0, 0] };
+    const revision = this.renderNode.worldRevision;
+    if (bounds.revision !== revision) {
+      const m = this.renderNode.transform;
+      for (let i = 0; i < 3; i++) {
+        const extent = (Math.abs(m[i]) + Math.abs(m[i + 4]) + Math.abs(m[i + 8])) * 0.5;
+        bounds.min[i] = m[i + 12] - extent;
+        bounds.max[i] = m[i + 12] + extent;
+      }
+      bounds.revision = revision;
+    }
+    return bounds;
   }
 
   private cubeDrawable?: DrawableComponent;
@@ -347,6 +374,7 @@ class SceneNode {
   }
 
   syncRenderComponent(type: ComponentType) {
+    if (type === ComponentType.Transform) return this.transformChanged();
     if (type === ComponentType.Light) {
       const props = this.sceneObject.components[type] as LightProps | undefined;
       if (props && !this.light) {
@@ -450,40 +478,44 @@ class SceneNode {
   }
 
   get active(): boolean {
-    return (this.previewEnabled ?? this.enabledProperty?.get() ?? true) && (this.parent?.active ?? true);
+    if (!this.activation) {
+      const atom = this.activation = createAtom('Node enabled');
+      this.renderNode.onEnabledChange = () => atom.reportChanged();
+    }
+    this.activation.reportObserved();
+    return this.renderNode.enabled && (this.parent?.active ?? true);
   }
-
-  // This overlay is local to one expanded instance. It bypasses observable
-  // transform setters, which record history and persist scene or prefab edits.
-  @observable
-  private accessor previewEnabled: boolean | undefined;
 
   positionPreview?: PositionPreview;
 
   setPositionPreview(preview?: PositionPreview) {
     this.positionPreview = preview;
     const values = preview?.components;
-    const enabled = values?.enabled?.[0];
-    const active = enabled === undefined ? undefined : !!enabled;
-    if (active !== this.previewEnabled) runInAction(() => { this.previewEnabled = active; });
+    this.liveTransform.setPreview(preview);
     this.light?.setPreview(values);
     if (this.particleSystem) this.particleSystem.preview = values;
     if (this.cubeDrawable) {
       this.cubeDrawable.enabled = values?.cubeEnabled?.[0] !== 0;
       this.cubeDrawable.materialPose = values;
     }
-    this.transformChanged();
   }
 
-  transformChanged() {
-    const transform = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface
-
-    this.renderNode.enabled = this.previewEnabled ?? transform?.enabled?.get() ?? true;
-    if (transform) {
-      vec3.copy(this.positionPreview?.position ?? transform.translate.get(), this.renderNode.translate)
-      const rotation = this.positionPreview?.rotation ?? transform.rotate.get()
-      this.renderNode.setFromAngles(rotation[0], rotation[1], rotation[2])
-      vec3.copy(this.positionPreview?.scale ?? transform.scale.get(), this.renderNode.scale)
+  // Editor synchronization is sparse so an unrelated edit never resets a live channel.
+  transformChanged(patch?: TransformPropsDescriptor) {
+    const props = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
+    const live = this.liveTransform;
+    if (!patch || patch.enabled !== undefined) live.enabled = props?.enabled.get() ?? true;
+    if (!patch || patch.translate) {
+      const v = props?.translate.get();
+      live.setPosition(v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0);
+    }
+    if (!patch || patch.rotate) {
+      const v = props?.rotate.get();
+      live.setRotation(v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0);
+    }
+    if (!patch || patch.scale) {
+      const v = props?.scale.get();
+      live.setScale(v?.[0] ?? 1, v?.[1] ?? 1, v?.[2] ?? 1);
     }
   }
 

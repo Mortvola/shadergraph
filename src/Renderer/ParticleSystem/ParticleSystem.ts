@@ -59,7 +59,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   private emissionFraction = 0;
 
-  private rootNode = new RenderNode();
+  private rootNode = new RenderNode(true);
 
   constructor(props: ParticleSystemPropsInterface) {
     super(ComponentType.ParticleSystem)
@@ -195,18 +195,15 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       // Make sure the root node has the correct translate value
       // based on rendering space.
       if (this.props.space.get() === SpaceType.Local) {
-        vec3.set(
-          this.renderNode.transform[3 * 4 + 0],
-          this.renderNode.transform[3 * 4 + 1],
-          this.renderNode.transform[3 * 4 + 2],
-          this.rootNode.translate,
-        )
-      }
-      else {
-        vec3.set(0, 0, 0, this.rootNode.translate)
+        const world = this.renderNode.transform;
+        this.rootNode.setPosition(world[12], world[13], world[14]);
+      } else {
+        this.rootNode.setPosition(0, 0, 0);
       }
 
       this.rootNode.computeTransform(this.rootNode.parentNode?.transform)
+
+      if (!this.rootNode.invertible) return;
 
       if (this.initializationTime === null || this.lastTime > time) {
         this.emissionFraction = 0;
@@ -477,7 +474,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   private async renderParticle(particle: Particle, lifetimeT: number, camera: Camera, random = this.random) {
     if (this.props.renderer.enabled.get() && this.renderNode) {
       if (particle.renderNode === null) {
-        particle.renderNode = new RenderNode();
+        particle.renderNode = new RenderNode(true);
       }
 
       if (particle.drawable === null) {
@@ -491,7 +488,6 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       particle.drawable.emitter = this;
       particle.drawable.materialPose = this.preview;
-      vec3.copy(particle.position, particle.renderNode.translate);
 
       let lifetimeColor = [1, 1, 1, 1];
 
@@ -509,7 +505,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       if (particle.renderNode.parentNode === null) {
         this.rootNode?.addNode(particle.renderNode);
       }
-      particle.renderNode.computeTransform(this.rootNode.transform)
+      particle.renderNode.beginBillboard(this.rootNode.transform, particle.position);
 
       const cameraPosition = vec4.create(
         camera.viewTransform[3 * 4 + 0],
@@ -627,7 +623,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         scale[2] *= lifetimeSize[2]
       }
 
-      mat4.scale(particle.renderNode.transform, scale, particle.renderNode.transform)
+      mat4.scale(particle.renderNode.transform, scale, particle.renderNode.transform);
+      particle.renderNode.finishTransform();
     }
     else if (particle.renderNode !== null) {
       particle.renderNode.detachSelf();

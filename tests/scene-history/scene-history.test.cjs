@@ -60,18 +60,19 @@ const Light = load('src/Renderer/Drawables/Light.ts', {
   'wgpu-matrix': require('wgpu-matrix'),
 });
 const matrix = require('wgpu-matrix');
+const renderNodes = load('src/Renderer/Drawables/SceneNodes/RenderNode.ts', {
+  'wgpu-matrix': matrix, '../../Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
+  './utils': load('src/Renderer/Drawables/SceneNodes/utils.ts'),
+});
+const SceneGraph = load('src/Renderer/Drawables/SceneNodes/SceneGraph.ts', {
+  './RenderNode': renderNodes, '../../Types': rendererTypes,
+}).default;
 const particleTypes = load('src/Renderer/ParticleSystem/Types.ts');
 const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts', {
   'wgpu-matrix': matrix,
   '../Math': { gravity: -9.81 },
   '../Drawables/Component': { default: class {} },
-  '../Drawables/SceneNodes/RenderNode': { default: class {
-    transform = matrix.mat4.identity();
-    inverseTransform = matrix.mat4.identity();
-    translate = matrix.vec3.create();
-    computeTransform() {}
-    detachSelf() {}
-  } },
+  '../Drawables/SceneNodes/RenderNode': renderNodes,
   '../Types': rendererTypes,
   './Types': particleTypes,
   './Particle': load('src/Renderer/ParticleSystem/Particle.ts'),
@@ -93,21 +94,9 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
   'wgpu-matrix': require('wgpu-matrix'),
-  '../../Renderer/Drawables/SceneNodes/RenderNode': {
-    default: class {
-      translate = new Float32Array(3);
-      scale = new Float32Array([1, 1, 1]);
-      components = new Set();
-      addComponent(component) { this.components.add(component); }
-      removeComponent(component) { this.components.delete(component); }
-      enabled = true;
-      parentNode = null;
-      get active() { return this.enabled && (this.parentNode?.active ?? true); }
-      addNode(node) { node.parentNode = this; }
-      removeNode(node) { node.parentNode = null; }
-      setFromAngles(...angles) { this.angles = angles; }
-    },
-  },
+  '../../Renderer/TransformRuntime': load('src/Renderer/TransformRuntime.ts'),
+  '../../Renderer/Drawables/SceneNodes/RenderNode': renderNodes,
+
 });
 
 const propertyTypes = load('src/Renderer/Properties/Types.ts');
@@ -329,8 +318,8 @@ class HeadlessSceneObject {
         for (const [channel, axes] of Object.entries(reset ? { ...defaults, ...descriptor } : descriptor)) {
           values[channel] = axes;
           transform[channel].override = override;
-          if (channel === 'enabled') this.node?.transformChanged();
         }
+        this.node?.transformChanged(reset ? undefined : descriptor);
       },
     };
   }
@@ -339,6 +328,7 @@ class HeadlessSceneObject {
 const store = {};
 const editing = load('src/Properties/Editing.ts', { './Components': componentDefinitions, '../Renderer/Types': rendererTypes });
 const sceneImports = {
+  '../../Properties/Components': componentDefinitions,
   '../../Properties/Inheritance': inheritance,
   '../../Properties/Editing': editing,
   '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
@@ -358,6 +348,7 @@ const sceneImports = {
   './ModifierNode': load('src/Scene/Types/ModifierNode.ts'),
 };
 const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
+  '../../Properties/Components': componentDefinitions,
   '../../Animation/AnimationPlayer': { default: AnimationPlayer },
   '../../Renderer/ParticleSystem/ParticleSystemProps': load('src/Renderer/ParticleSystem/ParticleSystemProps.ts', {
     ...lifetimeImports,
@@ -379,6 +370,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Renderer/Properties/LightProps': lightModule,
   '../../Renderer/Properties/CubeProps': cubeModule,
   '../../Renderer/Properties/TransformProps': load('src/Renderer/Properties/TransformProps.ts', {
+    '../../Properties/Components': componentDefinitions,
     './Property': properties, './Types': propertyTypes, './PropsBase': propsBase, 'wgpu-matrix': require('wgpu-matrix'),
   }),
 });
@@ -1138,6 +1130,159 @@ test('descriptor snapshots stay independent of live property, light, particle an
     color.gradients[0].colorKeys[0].value[0] = 0;
   });
   assert.equal(JSON.stringify(snapshots), original);
+});
+
+test('Transform schema preserves atomic channels, zero scale and explicit disablement', () => {
+  const schema = componentDefinitions.createPropertyRegistry().find('Transform');
+  assert.ok(schema.entries.every(field => field.animatable && field.scriptReadable && field.scriptWritable));
+  const patch = { scale: [0, 1, -2], enabled: false };
+  const sparse = schema.encodeOverrides(schema.decodeOverrides(patch));
+  assert.deepEqual(JSON.parse(JSON.stringify(sparse)), patch);
+  assert.throws(() => schema.decode({ translate: [1, 2] }), /Transform.translate/);
+  assert.throws(() => schema.decode({ rotate: [NaN, 0, 0] }), /Transform.rotate/);
+  assert.deepEqual([...schema.decode().scale], [1, 1, 1]);
+});
+
+function transformNode(id, transform = {}, extra = {}) {
+  const components = { Transform: transform, ...extra };
+  const object = sceneObjectModule.default.fromDescriptor(
+    { id, name: 'Object', components: Object.keys(components) }, new Map(Object.entries(components)),
+  );
+  return new SceneNode.default(id, 1, object, {});
+}
+
+test('world queries coalesce writes, skip unchanged branches and refresh cube bounds after a move', () => {
+  const graph = new SceneGraph();
+  const a = transformNode(1, { translate: [3, 0, 0] });
+  const b = transformNode(2, { translate: [20, 0, 0] });
+  const child = transformNode(3, { translate: [2, 0, 0] }, { Cube: {} });
+  a.addNode(child);
+  graph.addNode(a.renderNode);
+  graph.addNode(b.renderNode);
+  graph.updateTransforms();
+  const nodes = [a, child, b].map(n => n.renderNode);
+  const revisions = () => nodes.map(n => n.worldRevision);
+  assert.deepEqual(revisions(), [1, 1, 1]);
+  const live = child.transformRuntime;
+  const matrixRef = live.worldMatrix;
+  assert.equal(matrixRef[12], 5);
+  const bounds = child.cubeWorldBounds;
+  assert.deepEqual([...bounds.min], [4.5, -0.5, -0.5]);
+  a.transformRuntime.setPosition(3, 0, 0);
+  live.setScale(1, 1, 1);
+  live.setRotation(0, 0, 0);
+  graph.updateTransforms();
+  assert.deepEqual(revisions(), [1, 1, 1]);
+  a.transformRuntime.translateBy(1, 0, 0);
+  a.transformRuntime.translateBy(1, 0, 0);
+  live.translateBy(1, 0, 0);
+  assert.equal(live.worldMatrix[12], 8);
+  assert.equal(live.worldInverse[12], -8);
+  assert.equal(live.worldMatrix, matrixRef);
+  graph.updateTransforms();
+  assert.deepEqual(revisions(), [2, 2, 1]);
+  a.transformRuntime.setScale(-2, 3, 1);
+  graph.updateTransforms();
+  assert.equal(matrixRef[12], -1);
+  assert.equal(child.cubeWorldBounds, bounds);
+  assert.deepEqual([...bounds.min], [-2, -1.5, -0.5]);
+  assert.deepEqual([...bounds.max], [0, 1.5, 0.5]);
+  a.transformRuntime.setRotation(0, 0, Math.PI / 2);
+  assert.ok(Math.abs(child.cubeWorldBounds.min[0] - 3.5) < 1e-5);
+  assert.ok(Math.abs(child.cubeWorldBounds.max[1] + 5) < 1e-5);
+  b.addNode(child);
+  assert.equal(live.worldMatrix[12], 23);
+  assert.equal(child.cubeWorldBounds.min[0], 22.5);
+  child.detachSelf();
+  assert.equal(live.worldMatrix[12], 3);
+  b.addNode(child);
+  graph.updateTransforms();
+  b.transformRuntime.setPosition(-6, 0, 0);
+  graph.updateTransforms();
+  assert.equal(matrixRef[12], -3);
+});
+
+test('post transforms participate in picking and singular parents invalidate the inverse until restored', () => {
+  const Drawable = load('src/Renderer/Drawables/DrawableComponent.ts', {
+    './Component': { default: class {} }, '../Types': rendererTypes, 'wgpu-matrix': matrix,
+  }).default;
+  const parent = transformNode(1);
+  const node = transformNode(2);
+  parent.addNode(node);
+  const post = matrix.mat4.translation([4, 0, 0]);
+  node.renderNode.addPostTransform(post);
+  post[12] = 100;
+  let queries = 0;
+  const mesh = { hitTest(origin) {
+    queries++;
+    assert.equal(origin[0], 0);
+    return { t: 1, point: matrix.vec4.create(0, 0, 0, 1) };
+  } };
+  node.renderNode.addComponent(new Drawable(mesh, { color: new Float32Array(4) }));
+  const pick = () => node.renderNode.modelHitTest(matrix.vec4.create(4, 0, 1, 1), matrix.vec4.create(0, 0, -1, 0));
+  assert.equal(pick().point[0], 4);
+  parent.transformRuntime.setScale(0, 2, 1);
+  assert.equal(node.transformRuntime.worldInverse, undefined);
+  assert.equal(node.renderNode.inverseTransform.every(Number.isFinite), true);
+  assert.equal(pick(), null);
+  assert.equal(queries, 1);
+  parent.transformRuntime.setScale(1, 1, 1);
+  assert.equal(pick().point[0], 4);
+  assert.equal(queries, 2);
+});
+
+test('manual particle matrices retain billboard rotation and size across scene updates', () => {
+  const graph = new SceneGraph();
+  const billboard = new renderNodes.default(true);
+  graph.addNode(billboard);
+  billboard.beginBillboard(graph.rootRenderNode.transform, matrix.vec4.create(2, 3, 4, 1));
+  matrix.mat4.scale(billboard.transform, [2, 3, 4], billboard.transform);
+  billboard.finishTransform();
+  graph.updateTransforms();
+  assert.equal(billboard.transform[0], 2);
+  assert.equal(billboard.inverseTransform[0], 0.5);
+  assert.equal(billboard.inverseTransform[12], -1);
+  billboard.beginBillboard(graph.rootRenderNode.transform, matrix.vec4.create(2, 3, 4, 1));
+  matrix.mat4.scale(billboard.transform, [1, 0, 1], billboard.transform);
+  billboard.finishTransform();
+  assert.equal(billboard.invertible, false);
+  assert.ok(billboard.inverseTransform.every(Number.isFinite));
+});
+
+test('sparse transform tracks mask only keyed axes while paused and reset live state on stop', async () => {
+  const node = transformNode(1, { translate: [3, 4, 5] }, {
+    AnimationPlayer: { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' },
+  });
+  const track = (property, axis, value) => ({
+    target: { component: 'Transform', property, nodeId: null, instancePath: [] },
+    channels: { [axis]: [{ time: 0, value, interpolation: 'linear' }] },
+  });
+  const clip = { duration: 2, tracks: [track('translate', 'x', 7), track('rotate', 'z', 2), track('scale', 'y', 3)] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  const live = node.transformRuntime;
+  live.setPosition(100, 0, 0);
+  playback.seek(0);
+  assert.deepEqual([...live.position], [3, 4, 5]);
+  live.setPosition(9, 10, 11);
+  live.setRotation(1, 2, 3);
+  live.setScale(4, 5, 6);
+  const verify = () => {
+    assert.deepEqual([...node.renderNode.translate], [7, 10, 11]);
+    assert.deepEqual([...node.renderNode.angles], [1, 2, 2]);
+    assert.deepEqual([...node.renderNode.scale], [4, 3, 6]);
+  };
+  verify();
+  playback.play();
+  await playback.frame(1000, { updateTransforms() {}, particleSystems: new Set() }, async () => {});
+  verify();
+  playback.control(node.sceneObject.components.AnimationPlayer, 'stop');
+  assert.deepEqual([...node.renderNode.translate], [9, 10, 11]);
+  assert.deepEqual([...node.renderNode.angles], [1, 2, 3]);
+  assert.deepEqual([...node.renderNode.scale], [4, 5, 6]);
+  playback.stop();
+  assert.deepEqual([...live.position], [3, 4, 5]);
+  assert.deepEqual([...node.renderNode.scale], [1, 1, 1]);
+  assert.deepEqual([...node.renderNode.angles], [0, 0, 0]);
 });
 
 test('zero scale survives construction and rebuild and transform writes leave the name alone', () => {
@@ -3249,6 +3394,103 @@ test('a dragged position saves as one edit after release and can be cancelled', 
   }
 });
 
+test('Transform runtime is isolated across placements, field propagation, playback and history', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Live transforms');
+    const prefab = await createScene(db, 'Marker');
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'Transform',$2)",
+      [prefab.objectId, JSON.stringify({ translate: [1, 2, 3] })]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, second] = scene.root.children;
+    const a = first.transformRuntime;
+    const b = second.transformRuntime;
+    assert.notEqual(a, b);
+    assert.equal(mobx.isObservable(a), false);
+    const header = load('src/Inspector/Header.tsx', {
+      react: { default: { ...require('react'), useId: () => 'enabled' } },
+      'mobx-react-lite': { observer: component => component },
+      '../AnimationEditor/AnimationDock': { useTransformPreview: () => undefined },
+      '../Renderer/Types': rendererTypes, '../Properties/Components': componentDefinitions,
+      './Inspector.module.scss': { default: {} }, './Property': { default: 'property-label' },
+    }).default;
+    const controls = () => header({ sceneNode: first, header: first.sceneObject }).props.children[0].props.children;
+    const setEnabled = checked => controls()[0].props.onChange({ target: { checked } });
+    const read = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
+      [main.id, first.actualNodeId],
+    )).rows[0]?.scene_object ?? {};
+    scene.setTransformAxis(first, 'translate', 0, 6);
+    setEnabled(false);
+    await scene.pendingSaves;
+    assert.deepEqual(await read(), { Transform: { translate: [6, 2, 3], enabled: false } });
+    assert.equal(controls()[2].type, 'property-label');
+    assert.equal(controls()[2].props.property.override, true);
+    assert.deepEqual([a.active, b.active], [false, true]);
+    await scene.stepSceneHistory('undo');
+    assert.equal(a.active, true);
+    assert.equal(controls()[2].props.property.override, false);
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const saved = await read();
+    let writes = 0;
+    const enqueue = scene.saves.enqueue;
+    scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    const player = new playbackModule.default(scene.root, {});
+    a.translateBy(4, 0, 0);
+    player.play();
+    assert.deepEqual([...a.position], [6, 2, 3]);
+    a.setPosition(8, 9, 10);
+    a.setRotation(0, Math.PI, 0);
+    a.setScale(0, 1, 2);
+    a.enabled = false;
+    player.pause();
+    player.play();
+    assert.equal(a.worldMatrix[12], 8);
+    assert.equal(a.worldInverse, undefined);
+    assert.equal(first.active, false);
+    assert.deepEqual([...b.position], [1, 2, 3]);
+    assert.equal(b.active, true);
+    assert.deepEqual([...first.sceneObject.components.Transform.translate.get()], [6, 2, 3]);
+    player.stop();
+    assert.equal(a.active, true);
+    assert.equal(a.worldInverse[12], -6);
+    assert.deepEqual([...a.rotation], [0, 0, 0]);
+    assert.deepEqual([...a.scale], [1, 1, 1]);
+    await scene.pendingSaves;
+    scene.saves.enqueue = enqueue;
+    assert.equal(writes, 0);
+    assert.equal(history(), before);
+    assert.deepEqual(await read(), saved);
+    await scene.stepSceneHistory('redo');
+    assert.equal(a.active, false);
+    b.setScale(2, 3, 4);
+    scene.getApplyTargets(first, 'Transform', 'translate')[0].action();
+    await scene.pendingSaves;
+    await delay(0);
+    assert.deepEqual([...b.position], [6, 2, 3]);
+    assert.deepEqual([...b.scale], [2, 3, 4]);
+    assert.deepEqual(await read(), { Transform: { enabled: false } });
+    await scene.revertOverride(first, first.modifierNode, 'Transform', 'enabled');
+    assert.equal(a.active, true);
+    assert.deepEqual(await read(), {});
+    const reopened = await PropertyScene.fromDescriptor(main);
+    for (const child of reopened.root.children) {
+      assert.deepEqual([...child.transformRuntime.position], [6, 2, 3]);
+      assert.deepEqual([...child.transformRuntime.scale], [1, 1, 1]);
+      assert.equal(child.active, true);
+    }
+  } finally {
+    await db.end();
+  }
+});
+
 test('node activation is inherited, persisted and replayable, including prefab overrides', { timeout: 30_000 }, async () => {
   const db = new Client({
     host: process.env.DB_HOST,
@@ -3302,7 +3544,7 @@ test('node activation is inherited, persisted and replayable, including prefab o
     assert.equal(instance.active, false);
     assert.equal(scene.saveErrors.size, 0);
 
-    // Header changes submit the entire transform while an axis may still be saving.
+    // A legacy full descriptor can still arrive while an axis is saving.
     const persist = scene.persistOverrideEdit;
     scene.persistOverrideEdit = async () => {
       scene.persistOverrideEdit = persist;
@@ -3435,14 +3677,14 @@ test('animation player presence persists but preview transforms stay on a single
     assert.deepEqual([...first.renderNode.translate], [4, 5, 6]);
     assert.deepEqual([...first.sceneObject.components.Transform.translate.get()], original);
     assert.deepEqual([...second.renderNode.translate], original);
-    assert.deepEqual(first.renderNode.angles, [0, 4 * Math.PI, 0]);
+    assert.deepEqual([...first.renderNode.angles], [0, 4 * Math.PI, 0]);
     assert.deepEqual([...first.renderNode.scale], [1, 2, 3]);
-    assert.deepEqual(second.renderNode.angles, angles);
+    assert.deepEqual([...second.renderNode.angles], angles);
     assert.deepEqual([...second.renderNode.scale], scale);
     assert.deepEqual([...first.sceneObject.components.Transform.rotate.get()], angles);
     assert.deepEqual([...first.sceneObject.components.Transform.scale.get()], scale);
     first.setPositionPreview();
-    assert.deepEqual(first.renderNode.angles, angles);
+    assert.deepEqual([...first.renderNode.angles], angles);
     assert.deepEqual([...first.renderNode.scale], scale);
     assert.deepEqual([...first.renderNode.translate], original);
     await scene.pendingSaves;

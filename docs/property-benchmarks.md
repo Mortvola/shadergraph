@@ -19,9 +19,9 @@ The [runner](../tests/performance/run.mjs) builds an in-memory production bundle
 | property | Repeat the same loop and checksum using 1,024 MobX-backed `PSNumber.get()` fields outside a reaction. |
 | runtime | Repeat the plain loop using 1,024 live `ParticleRuntime.emissionRate` accessors. This workload was added in milestone 2. |
 | instantiate | Populate a fresh scene cache from prepared descriptors and expand 64 placements through four prefab levels with inherited scale and placement-specific translation. Each placement has 16 nodes, for 1,024 expanded nodes. |
-| staticScene | Update world transforms for an unchanged 2,048-node tree with eight children per branch. |
+| staticScene | Check an unchanged 2,048-node tree with eight children per branch. Since 6.3 the clean root skips traversal. Time 131,072 calls per sample and report time per call to accommodate browser clock resolution. |
 | animation | Advance one looping player by a 60 Hz tick, sample 512 bound linear translation tracks and update the 513-node hierarchy. |
-| script | Perform 1,048,576 read-modify-writes through cached live translation vectors across 1,024 nodes. This estimates direct access cost. A future script host, API checks and matrix updates would add work. |
+| script | Call `translateBy(1, 0, 0)` 1,048,576 times across 1,024 cached live transforms. Timing includes invalidation. After each sample, update the hierarchy and verify world positions outside the timed loop. There is no script host overhead. |
 | particles | Simulate one 60 Hz tick with 10,000 live particles, seed 3, sphere emission, 60-second lifetime and collisions disabled. Setup fills the emitter. Presentation is excluded. |
 
 The suite checks outputs including inheritance, track binding count, sampled positions, particle count, checksums and isolation of live edits. Scene fixtures guard against entering the save queue or recording history. After initialization the tree workloads guard against calling `Scene.getModifiers` and playback guards against rebuilding bindings. These checks cover those specific entry points. Update them when replacing the underlying APIs.
@@ -56,7 +56,7 @@ Heap is the difference in used JavaScript heap after forced collection before se
 | script | 12.46 | 0.8 | 0 | 0 |
 | particles | 5.97 | 3,675.6 | 73 | 4.27 |
 
-Allocation estimates include the full measured workload and harness. In particular, investigate the traversal and matrix work in [SceneGraph.updateTransforms](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) before attributing static-scene allocations to properties. Use allocation call stacks to establish causes before optimizing.
+Allocation estimates include the full measured workload and harness. These original measurements predate the clean-tree shortcut in [SceneGraph.updateTransforms](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) and used direct vector increments for the script workload. Use allocation call stacks to establish causes before optimizing.
 
 ## Milestone 2 verification
 
@@ -100,3 +100,8 @@ For example, the 10,000-particle reference has a 3.7 ms median and 4.0 ms p95. T
 Keep ordinary scalar reads allocation-free. The sampling allowance accounts for the harness and profiler. Review hot paths and investigate allocation stacks if sampling detects a repeatable increase. Verify GPU invalidation and uploads in a rendered test when introducing runtime setters.
 
 Run `node --test tests/performance/budgets.test.mjs` to exercise the comparison logic without launching Chrome.
+
+
+## Milestone 6.3 verification
+
+All eight workloads met the existing budgets across three headless Chrome 159 launches on Apple M1. The median script sample took 3.5 ms and the 95th percentile took 3.8 ms. The animation workload, including hierarchy updates, measured 0.3 ms and 0.6 ms respectively. Neither the script nor the unchanged tree workload recorded sampled allocations or collections during measurement. These CPU timings exclude rendering and do not predict frame rate.

@@ -15,6 +15,9 @@ export type Position = [number, number, number];
 
 export type PositionPreview = {
   position: Position;
+  positionMask?: number;
+  rotationMask?: number;
+  scaleMask?: number;
   components?: Authored;
   rotation?: Position;
   scale?: Position;

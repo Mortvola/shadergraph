@@ -699,6 +699,15 @@ const AnimationDock = observer(function AnimationDock({
   // are reflected on unkeyed axes, even while paused.
   const overlays = bound ? bindings.map(({ address, node, authored }) => {
     const target = { ...rootPosition, ...address };
+    function mask(property: 'translate' | 'rotate' | 'scale') {
+      const id = targetKey({ ...target, property });
+      const keys = sampled.get(id);
+      let bits = 0;
+      for (let i = 0; i < 3; i++) {
+        if (keys?.[i] !== undefined || draft[id]?.[i] !== undefined) bits |= 1 << i;
+      }
+      return bits;
+    }
     const components: Authored = {};
     for (const property of Object.keys(authored) as Property[]) {
       if (!authored[property] || property === 'translate' || property === 'rotate' || property === 'scale') continue;
@@ -709,6 +718,7 @@ const AnimationDock = observer(function AnimationDock({
     return { node, preview: {
       components: Object.keys(components).length ? components : undefined,
       position: pose(target) as Position,
+      positionMask: mask('translate'), rotationMask: mask('rotate'), scaleMask: mask('scale'),
       rotation: pose({ ...target, property: 'rotate' }) as Position,
       scale: pose({ ...target, property: 'scale' }) as Position,
       beginDrag: () => beginDrag(target),

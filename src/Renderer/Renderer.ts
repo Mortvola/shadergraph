@@ -233,7 +233,7 @@ class Renderer implements RendererInterface {
       floor = new RenderNode();
       const component = await DrawableComponent.create(quad, { shaderDescriptor: litDescriptor })
       floor.addComponent(component)
-      floor.postTransforms.push(mat4.fromQuat(quat.fromEuler(degToRad(270), 0, 0, 'xyz')))
+      floor.addPostTransform(mat4.fromQuat(quat.fromEuler(degToRad(270), 0, 0, 'xyz')))
     }
 
     return new Renderer(bindGroups.getBindGroupLayout0(), floor);

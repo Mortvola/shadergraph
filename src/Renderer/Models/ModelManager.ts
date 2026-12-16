@@ -1,4 +1,3 @@
-import { vec3 } from 'wgpu-matrix';
 import { downloadFbx } from '../../Fbx/LoadFbx';
 import { type FbxNodeInterface, isFbxContainerNode, isFbxGeometryNode } from '../../Fbx/types';
 import { type NodeMaterials } from '../../State/types';
@@ -57,10 +56,9 @@ const parseFbxModel = async (
   if (isFbxContainerNode(node)) {
     const container = new RenderNode();
 
-    vec3.copy(node.scale, container.scale);
-    vec3.copy(node.translate, container.translate);
-    container.qRotate = node.qRotate;
-    container.angles = node.angles.map((a) => a);
+    container.setScale(node.scale[0], node.scale[1], node.scale[2]);
+    container.setPosition(node.translate[0], node.translate[1], node.translate[2]);
+    container.setQRotate(node.qRotate);
 
     for (const n of node.nodes) {
       const newNode = await parseFbxModel(n, name, nodeMaterials);
@@ -112,10 +110,9 @@ const parseFbxModel = async (
     drawableNode.addComponent(drawable);
 
     drawableNode.name = node.name;
-    vec3.copy(node.scale, drawableNode.scale);
-    vec3.copy(node.translate, drawableNode.translate);
-    drawableNode.qRotate = node.qRotate;
-    drawableNode.angles = node.angles.map((a) => a);
+    drawableNode.setScale(node.scale[0], node.scale[1], node.scale[2]);
+    drawableNode.setPosition(node.translate[0], node.translate[1], node.translate[2]);
+    drawableNode.setQRotate(node.qRotate);
 
     return drawableNode;
   }

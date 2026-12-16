@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–5, 6.1 and 6.2 complete. Milestone 6.3 (Transform) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–5 and 6.1–6.3 complete. Milestone 6.4 (Animation Player) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -31,7 +31,7 @@ if (emitter) emitter.emissionRate = 500
 
 ## Milestone 3 implementation
 
-[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Cube, Animation Player and the particle emission rate and enabled flag. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
+[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Cube, Transform, Animation Player and the particle emission rate and enabled flag. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
 
 A project can register a user-defined component with the same API as built-in components.
 
@@ -236,6 +236,16 @@ Each placement exposes [live values](../src/Renderer/CubeRuntime.ts) through `no
 
 Changing `castShadows` updates the bound drawable directly. A material switch starts asynchronous binding only when the effective ID changes. [SceneNode](../src/Scene/Types/SceneNode.ts) ignores obsolete completions and attaches the latest shadow flag, visibility and animated material pose when the new drawable arrives. Animation discovers material channels from the live assignment. A compatible replacement supplies new defaults for unkeyed channels. An incompatible shader leaves the track missing until a compatible material returns.
 
+## Milestone 6.3 — Transform runtime
+
+Transform retains the stored fields `translate`, `rotate`, `scale` and `enabled`. Existing scenes need no migration. The Inspector displays degrees and stores radians. Each vector has one prefab override, so applying or reverting Translate affects all three axes. Enabled has its own blue label and menu. Axis edits retain their existing history grouping and a viewport drag commits once on release. Editing a field synchronizes only that field to live state.
+
+Each placement exposes a [live transform](../src/Renderer/TransformRuntime.ts) through `node.transformRuntime`. Read the local XYZ vectors through `position`, `rotation` (radians) and `scale`. Treat these views as read-only. Use `setPosition(x, y, z)`, `translateBy(dx, dy, dz)`, `setRotation(x, y, z)` and `setScale(x, y, z)` to trigger invalidation. Set `enabled` locally and read `active` for effective activation through the hierarchy.
+
+Live writes bypass prefab resolution, saves and undo history. Animation masks only keyed axes. Removing a track exposes the latest live values. Pause and resume preserve live changes. Starting and stopping scene playback restore authored values.
+
+[RenderNode](../src/Renderer/Drawables/SceneNodes/RenderNode.ts) coalesces changes and skips clean branches. Reading `worldMatrix` or `worldInverse` resolves pending ancestor changes and the current animation pose immediately. Treat these cached matrices as read-only and copy them for snapshots. A singular transform returns an undefined inverse and picking skips it until it becomes invertible again. `node.cubeWorldBounds` caches the transformed unit cube bounds by world revision. Imported model geometry needs separate bounds. Particles retain their direct billboard matrix path.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -300,7 +310,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
 | [x] | 6.1. Light | Separate authored and live values, preserve prefab and animation behavior, and skip unchanged lighting uploads. |
 | [x] | 6.2. Cube | Migrate shadow and material settings. Preserve inheritance, explicit default material ID zero and positive asset IDs. |
-| [ ] | 6.3. Transform | Migrate transform channels and invalidate dependent matrices and bounds. |
+| [x] | 6.3. Transform | Migrate transform channels and invalidate dependent matrices and bounds. |
 | [ ] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
 | [ ] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |
 | [ ] | 7. Migrate particles | Remove observable reads from particle loops. Compare seeded output, frame cost, allocation and memory with the baseline. |

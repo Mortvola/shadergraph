@@ -1,9 +1,11 @@
-import { vec3n } from 'wgpu-matrix';
+import { transformProperties } from '../../Properties/Components';
 import type { TransformPropsInterface } from '../Types';
-import type { TransformPropsDescriptor } from '../../Scene/Types/Types';
+import type { TransformChannel, TransformPropsDescriptor } from '../../Scene/Types/Types';
 import { removeUndefinedKeys } from './Types';
 import PropsBase from './PropsBase';
 import { PSBoolean, PSVec3Type } from './Property';
+
+const fields = transformProperties.fields;
 
 class TransformProps extends PropsBase implements TransformPropsInterface {
   enabled: PSBoolean;
@@ -14,7 +16,7 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
 
   scale: PSVec3Type;
 
-  onChange?: () => void;
+  onChange?: (channel?: TransformChannel) => void;
 
   constructor(
     descriptor?: Partial<TransformPropsDescriptor>,
@@ -24,25 +26,15 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
 
     this.onChange = onChange
 
-    this.enabled = new PSBoolean(descriptor?.enabled, true);
-
-    this.translate = new PSVec3Type(
-      descriptor?.translate ? vec3n.create(...descriptor.translate) : undefined,
-      vec3n.create(0, 0, 0),
-      () => { this.handleChange() },
-    )
-
-    this.rotate = new PSVec3Type(
-      descriptor?.rotate ? vec3n.create(...descriptor.rotate) : undefined,
-      vec3n.create(0, 0, 0),
-      () => { this.handleChange() },
-    )
-
-    this.scale = new PSVec3Type(
-      descriptor?.scale ? vec3n.create(...descriptor.scale) : undefined,
-      vec3n.create(1, 1, 1),
-      () => { this.handleChange() },
-    )
+    this.enabled = new PSBoolean(descriptor?.enabled, fields.enabled.defaultValue);
+    const channel = (name: TransformChannel) => {
+      const field = fields[name];
+      const value = descriptor?.[name];
+      return new PSVec3Type(value && field.codec.decode(value), field.defaultValue, () => this.handleChange(name));
+    };
+    this.translate = channel('translate');
+    this.rotate = channel('rotate');
+    this.scale = channel('scale');
   }
 
   applyModifications(descriptor: TransformPropsDescriptor, override: boolean) {
@@ -76,9 +68,9 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
     return removeUndefinedKeys(descriptor)
   }
 
-  handleChange() {
+  handleChange(channel?: TransformChannel) {
     if (this.onChange) {
-      this.onChange()
+      this.onChange(channel)
     }
   }
 }

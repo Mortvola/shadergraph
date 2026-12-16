@@ -110,12 +110,17 @@ const workloads = {
   },
   async staticScene() {
     const { graph, nodes } = await tree(2048);
-    return () => {
-      graph.updateTransforms();
+    graph.updateTransforms();
+    // A clean root can exit faster than the browser clock resolution.
+    const repetitions = 131072;
+    const update = () => {
+      for (let i = 0; i < repetitions; i++) graph.updateTransforms();
       const x = nodes.at(-1).renderNode.transform[12];
       check(x > 2048, 'World transforms');
       return x;
     };
+    update.repetitions = repetitions;
+    return update;
   },
   async animation() {
     const { root, graph, nodes, scene } = await tree(513, true);
@@ -140,18 +145,26 @@ const workloads = {
     };
   },
   async script() {
-    const { nodes, scene } = await tree(1024);
-    const positions = nodes.map(node => node.renderNode.translate);
-    return () => {
-      // Model script access through cached live references, without a language host.
-      const before = positions[0][0];
-      for (let i = 0; i < 1048576; i++) positions[i & 1023][0] += 1;
+    const { graph, nodes, scene } = await tree(1024);
+    graph.updateTransforms();
+    const transforms = nodes.map(node => node.transformRuntime);
+    const write = () => {
+      // Use the public mutation path, including matrix invalidation.
+      const before = transforms[0].position[0];
+      for (let i = 0; i < 1048576; i++) transforms[i & 1023].translateBy(1, 0, 0);
       check(!scene.canUndoScene && !scene.canRedoScene
         && nodes[0].sceneObject.components.Transform.translate.get()[0] === 1,
         'Runtime writes escaped into authored state');
-      check(positions[0][0] === before + 1024, 'Runtime write count');
-      return positions[0][0];
+      check(transforms[0].position[0] === before + 1024, 'Runtime write count');
+      return transforms[0].position[0];
     };
+    // Keep the script budget scoped to writes. Flush between samples so each
+    // batch starts clean and checks the resulting world coordinates.
+    write.verify = () => {
+      graph.updateTransforms();
+      check(transforms[0].worldMatrix[12] === transforms[0].position[0], 'Stale world matrix');
+    };
+    return write;
   },
   async particles() {
     const props = new ParticleSystemProps({ maxPoints: 10000, duration: 60, lifetime: { value: [60, 60] },
@@ -188,7 +201,8 @@ window.bench = {
     for (let i = 0; i < count; i++) {
       const start = performance.now();
       checksum += await step();
-      times.push(performance.now() - start);
+      times.push((performance.now() - start) / (step.repetitions ?? 1));
+      step.verify?.();
     }
     check(!authoringAttempts, 'Unexpected authoring side effects');
     check(Number.isFinite(checksum), 'Non-finite output');

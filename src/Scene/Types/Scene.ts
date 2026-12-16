@@ -1,4 +1,5 @@
 import { comparer, observable, runInAction } from 'mobx';
+import { transformProperties } from '../../Properties/Components';
 import { patchProperty, propertyDefinition, propertyValue, rebaseDescriptor, snapshot } from '../../Properties/Editing';
 import { store } from '../../State/store';
 import Http from '../../Http/src';
@@ -923,11 +924,12 @@ class Scene implements SceneInterface {
   private setTransformDraft(
     node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2 | undefined, values: number[],
   ): void {
-    if (this.sceneHistoryPending || node.scene !== this || !values.every(Number.isFinite)) {
+    if (this.sceneHistoryPending || !this.isOpenPlacement(node) || !values.every(Number.isFinite)) {
       return;
     }
-    const modifier = node.sceneObject.isTopLevel ? undefined : node.getTopLevelModifierNode()?.modifierNode;
-    if (!modifier && (!node.sceneObject.isTopLevel || node.modifierNode)) {
+    const base = node.sceneObject.isTopLevel && !node.modifierNode;
+    const modifier = base ? undefined : node.getTopLevelModifierNode()?.modifierNode;
+    if (!base && !modifier) {
       return;
     }
     const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
@@ -1248,7 +1250,8 @@ class Scene implements SceneInterface {
     if (!transform) {
       throw new Error('The scene object no longer has a transform.');
     }
-    const axes = [0, 1, 2].map((index) => transform[channel]?.[index] ?? (channel === 'scale' ? 1 : 0));
+    const field = transformProperties.fields[channel];
+    const axes = field.codec.decode(transform[channel] ?? field.defaultValue);
     const indices = axis === undefined ? [0, 1, 2] : [axis];
     const before = indices.map((index) => axes[index]);
     if (expected && !comparer.structural(before, expected)) {
@@ -1256,7 +1259,11 @@ class Scene implements SceneInterface {
     }
     if (!comparer.structural(before, values)) {
       indices.forEach((index, i) => { axes[index] = values[i]; });
-      await this.persistObjectComponent(objectId, type, { ...transform, [channel]: axes });
+      const path = [channel];
+      await this.persistComponentProperties({
+        kind: 'component-property', objectId, componentType: type,
+        changes: [{ path, before: this.savedComponentProperty(objectId, type, path), after: { value: axes } }],
+      }, false);
     }
     return before;
   }
@@ -1611,8 +1618,8 @@ class Scene implements SceneInterface {
     }
     const fields = resolveFields(ComponentType.Transform, base, placementLayers(node));
     const prior = fields.get(channel)?.value as number[] | undefined;
-    const fallback = channel === 'scale' ? 1 : 0;
-    const axes = [0, 1, 2].map((index) => prior?.[index] ?? fallback);
+    const field = transformProperties.fields[channel];
+    const axes = field.codec.decode(prior ?? field.defaultValue);
     const indices = axis === undefined ? [0, 1, 2] : [axis];
     if (indices.every((index, i) => axes[index] === values[i])) {
       return false;

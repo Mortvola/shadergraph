@@ -59,6 +59,9 @@ The integration tests exercise previews, cancellation, invalid input, one-step h
 3. Place two instances of a particle prefab. On one, set the emission rate to zero and disable emission. Reload and verify both edits survived on that instance alone. Revert the rate and check that emission remains disabled.
 4. Place a prefab with a custom Cube material twice. Choose **Default lit** on one instance and clear **Cast Shadows**. Reopen the scene and check that both labels are blue only on that instance. Revert Material and check that Cast Shadows stays overridden. Apply Cast Shadows to the prefab, check the sibling and undo.
 5. Switch rapidly between two materials and toggle Cast Shadows while the material loads. Check that the final selection renders with the latest shadow setting. Preview a material parameter track and stop. The original material values should return.
+6. Place two instances of a prefab with a child Cube. Edit Translate X on one child and disable it. Reload and verify both blue labels. Revert Enabled, then apply Translate and verify the sibling moves. Undo the apply and confirm the original instance retains its override.
+7. Drag a parent in the viewport. Check that the child follows and can be picked at its new location. Undo once to restore the whole drag. Set the parent’s X scale to zero, verify the collapsed child cannot be picked, then restore the scale and pick it again.
+8. Preview a track keyed only on Translate X. Check that Y and Z retain their values. Stop playback and check that the authored position returns.
 
 ## Prefab path identity
 

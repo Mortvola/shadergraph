@@ -403,10 +403,15 @@ export default class Playback {
     for (const [node, { authored, bindings }] of this.targets) {
       const values: Partial<Record<Property, number[]>> = {};
       const written = new Set<string>();
+      let positionMask = 0;
+      let rotationMask = 0;
+      let scaleMask = 0;
       for (const { source, property, tracks } of bindings) {
         const state = states.get(source);
         if (!state) continue;
-        const base = authored[property]!;
+        const live = node.transformRuntime;
+        const base = property === 'translate' ? live.position : property === 'rotate' ? live.rotation
+          : property === 'scale' ? live.scale : authored[property]!;
         axes.forEach((axis, i) => {
           const result = mix(base[i], propertySpec(property).discrete, state.parts, state.layers, part => {
             let value: number | undefined;
@@ -422,6 +427,9 @@ export default class Playback {
             return value;
           });
           if (result === undefined) return;
+          if (property === 'translate') positionMask |= 1 << i;
+          if (property === 'rotate') rotationMask |= 1 << i;
+          if (property === 'scale') scaleMask |= 1 << i;
           const row = values[property] ??= [...base];
           const id = property + axis;
           if (written.has(id)) {
@@ -438,7 +446,8 @@ export default class Playback {
       }
       const { translate, rotate, scale, ...components } = values;
       const overlay = {
-        position: (translate ?? authored.translate) as Position,
+        position: (translate ?? node.transformRuntime.position) as Position,
+        positionMask, rotationMask, scaleMask,
         rotation: rotate as Position | undefined, scale: scale as Position | undefined,
         components, beginDrag: ignoreDrag,
       };

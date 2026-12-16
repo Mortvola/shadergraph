@@ -31,8 +31,9 @@ type Drag = {
 function aimAction(scene: SceneInterface, node: SceneNode, origin: Vec4, direction: Vec4): DragAction | undefined {
   const transform = node.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
   const parent = node.renderNode.parentNode;
-  const worldToParent = parent ? mat4.inverse(parent.transform) : mat4.identity();
-  if (!transform || !worldToParent.every(Number.isFinite)) return;
+  if (parent && !parent.invertible) return;
+  const worldToParent = parent?.inverseTransform ?? mat4.identity();
+  if (!transform) return;
 
   const [x, y, z] = transform.rotate.get();
   const start: [number, number, number] = [x, y, z];

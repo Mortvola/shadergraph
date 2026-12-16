@@ -13,6 +13,7 @@ export type HitTestResult = {
   point: Vec4,
 }
 
+const identity = mat4.identity();
 const rotationOrder: RotationOrder = 'xyz';
 
 class RenderNode implements RenderNodeInterface {
@@ -20,7 +21,15 @@ class RenderNode implements RenderNodeInterface {
 
   parentNode: RenderNodeInterface | null = null;
 
-  enabled = true;
+  private localEnabled = true;
+  onEnabledChange?: () => void;
+
+  get enabled() { return this.localEnabled; }
+  set enabled(value: boolean) {
+    if (value === this.localEnabled) return;
+    this.localEnabled = value;
+    this.onEnabledChange?.();
+  }
 
   get active(): boolean {
     return this.enabled && (this.parentNode?.active ?? true);
@@ -30,62 +39,175 @@ class RenderNode implements RenderNodeInterface {
 
   name = '';
 
-  transform = mat4.identity();
+  private readonly world = mat4.identity();
+  private readonly inverse = mat4.identity();
+  private validInverse = true;
+  private dirty = true;
+  private branchDirty = true;
+  private revision = 0;
+  private readonly postTransforms: Mat4[] = [];
 
-  inverseTransform = mat4.identity();
-
-  postTransforms: Mat4[] = [];
-
-  translate = vec3.create(0, 0, 0)
-
-  scale = vec3.create(1, 1, 1)
-
-  qRotate = quat.fromEuler(0, 0, 0, rotationOrder);
-
-  angles: number[];
-
+  private positionSource?: { positionDirty: boolean };
+  private translation = [0, 0, 0];
+  private readonly scaling = vec3.create(1, 1, 1);
+  private readonly rotation = quat.identity();
+  private readonly euler = [0, 0, 0];
   sceneGraph: SceneGraphInterface | null = null;
 
-  constructor() {
-    this.angles = getEulerAngles(this.qRotate);
+  // Particle billboards compose their final matrices explicitly during presentation.
+  constructor(private readonly manual = false) {}
+
+  get translate(): readonly number[] { return this.translation; }
+  get scale() { return this.scaling as Readonly<typeof this.scaling>; }
+  get qRotate() { return this.rotation as Readonly<Quat>; }
+  get angles(): readonly number[] { return this.euler; }
+
+  get transform() {
+    if (this.dirty) this.computeTransform(this.parentNode?.transform);
+    return this.world;
+  }
+
+  get inverseTransform() {
+    if (this.dirty) this.computeTransform(this.parentNode?.transform);
+    return this.inverse;
+  }
+
+  get invertible(): boolean {
+    if (this.dirty) this.computeTransform(this.parentNode?.transform);
+    return this.validInverse;
+  }
+
+  get worldRevision() {
+    if (this.dirty) this.computeTransform(this.parentNode?.transform);
+    return this.revision;
   }
 
   getTransform(): Mat4 {
-    return this.transform
+    return this.transform;
   }
 
   getRotation(): Mat4 {
-    return mat4.fromQuat(this.qRotate);
+    return mat4.fromQuat(this.rotation);
+  }
+
+  // Dirty descendants once, so any world-space read can take the clean fast path.
+  invalidateWorld() {
+    if (this.dirty || this.manual) return;
+    this.dirty = true;
+    this.branchDirty = true;
+    for (let i = 0; i < this.nodes.length; i++) this.nodes[i].invalidateWorld();
+  }
+
+  markBranch() {
+    if (this.branchDirty || this.manual) return;
+    this.branchDirty = true;
+    this.parentNode?.markBranch();
+  }
+
+  private changed() {
+    if (this.dirty || this.manual) return;
+    this.invalidateWorld();
+    this.parentNode?.markBranch();
+  }
+
+  updateTransforms() {
+    if (!this.branchDirty || this.manual) return;
+    if (this.dirty) this.computeTransform(this.parentNode?.transform);
+    this.branchDirty = false;
+    for (let i = 0; i < this.nodes.length; i++) this.nodes[i].updateTransforms();
+  }
+
+  // The runtime owns the local position. Only a preview needs a second vector.
+  bindPosition(position: number[], source?: { positionDirty: boolean }) {
+    this.positionSource = source;
+    this.translation = position;
+    this.changed();
+  }
+
+  positionChanged() {
+    if (!this.dirty) this.changed();
+  }
+
+  setPosition(x: number, y: number, z: number) {
+    // Match the float32 matrix precision for sampled poses and loop endpoints.
+    x = Math.fround(x);
+    y = Math.fround(y);
+    z = Math.fround(z);
+    const v = this.translation;
+    if (v[0] === x && v[1] === y && v[2] === z) return;
+    v[0] = x;
+    v[1] = y;
+    v[2] = z;
+    this.changed();
+  }
+
+  setScale(x: number, y: number, z: number) {
+    const v = this.scaling;
+    if (v[0] === Math.fround(x) && v[1] === Math.fround(y) && v[2] === Math.fround(z)) return;
+    vec3.set(x, y, z, v);
+    this.changed();
   }
 
   rotate(x: number, y: number, z: number) {
-    const q = quat.fromEuler(x, y, z, rotationOrder);
-
-    this.qRotate = quat.multiply(this.qRotate, q);
-
-    this.angles = getEulerAngles(this.qRotate);
+    this.setQRotate(quat.multiply(this.rotation, quat.fromEuler(x, y, z, rotationOrder)));
   }
 
   setFromAngles(x: number, y: number, z: number): void {
-    this.qRotate = quat.fromEuler(x, y, z, rotationOrder);
-    this.angles = [x, y, z];
+    const a = this.euler;
+    if (a[0] === x && a[1] === y && a[2] === z) return;
+    quat.fromEuler(x, y, z, rotationOrder, this.rotation);
+    a[0] = x;
+    a[1] = y;
+    a[2] = z;
+    this.changed();
   }
 
   setQRotate(q: Quat) {
-    this.qRotate = q;
-    this.angles = getEulerAngles(this.qRotate);
+    quat.copy(q, this.rotation);
+    const angles = getEulerAngles(q);
+    for (let i = 0; i < 3; i++) this.euler[i] = angles[i];
+    this.changed();
   }
 
-  computeTransform(transform = mat4.identity()) {
-    mat4.translate(transform, this.translate, this.transform);
-    mat4.multiply(this.transform, this.getRotation(), this.transform);
-    mat4.scale(this.transform, this.scale, this.transform);
+  addPostTransform(value: Mat4) {
+    this.postTransforms.push(mat4.copy(value));
+    this.changed();
+  }
 
-    mat4.inverse(this.transform, this.inverseTransform)
+  // Billboards append rotation and size before finishing the inverse once.
+  beginBillboard(parent: Mat4, position: Vec4) {
+    mat4.translate(parent, position, this.world);
+    this.dirty = false;
+  }
 
-    for (const t of this.postTransforms) {
-      mat4.multiply(this.transform, t, this.transform)
+  computeTransform(parent = identity) {
+    mat4.translate(parent, this.translation, this.world);
+    if (this.positionSource) this.positionSource.positionDirty = false;
+    mat4.fromQuat(this.rotation, this.inverse);
+    mat4.multiply(this.world, this.inverse, this.world);
+    mat4.scale(this.world, this.scaling, this.world);
+    for (let i = 0; i < this.postTransforms.length; i++) {
+      mat4.multiply(this.world, this.postTransforms[i], this.world);
     }
+    this.dirty = false;
+    this.finishTransform();
+  }
+
+  finishTransform() {
+    this.revision++;
+    const s = this.scaling;
+    this.validInverse = s[0] !== 0 && s[1] !== 0 && s[2] !== 0 && (this.parentNode?.invertible ?? true);
+    if (this.validInverse) {
+      mat4.inverse(this.world, this.inverse);
+      for (let i = 0; i < 16; i++) {
+        if (!Number.isFinite(this.inverse[i])) {
+          this.validInverse = false;
+          break;
+        }
+      }
+    }
+    // Keep GPU normal data finite. Operations requiring a real inverse check invertible.
+    if (!this.validInverse) mat4.identity(this.inverse);
   }
 
   computeCentroid(): Vec4 {
@@ -95,6 +217,8 @@ class RenderNode implements RenderNodeInterface {
   addNode(node: RenderNodeInterface) {
     this.nodes.push(node);
     node.parentNode = this;
+    node.invalidateWorld();
+    this.markBranch();
 
     this.sceneGraph?.nodeAdded(node);
   }
@@ -110,6 +234,7 @@ class RenderNode implements RenderNodeInterface {
     }
 
     node.parentNode = null;
+    node.invalidateWorld();
 
     node.sceneGraph?.nodeRemoved(node)
   }
