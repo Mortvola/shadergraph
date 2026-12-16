@@ -9,6 +9,7 @@ export const budgets = {
   gcMs: [0.50, 2],
 };
 
+export const animationWorkloads = ['denseTracks', 'partialChannels', 'layerBlend', 'shaderParameters', 'materialSwap'];
 export const particleWorkloads = ['burstBirths', 'lifetimeMotion', 'groundImpacts', 'billboardPose', 'billboardDraw'];
 const propertyWorkloads = [
   'plain', 'property', 'runtime', 'instantiate', 'staticScene', 'animation', 'script', 'particles',

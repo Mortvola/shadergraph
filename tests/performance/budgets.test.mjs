@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { URL } from 'node:url';
-import { compare, particleWorkloads, summarize } from './budgets.mjs';
+import { animationWorkloads, compare, particleWorkloads, summarize } from './budgets.mjs';
 
 // Keep test timings independent of the reference machine and future baseline updates.
 function reference() {
@@ -103,4 +103,18 @@ test('particle comparisons require the full suite, seeded output and rendering b
   assert.throws(() => compare(baseline, candidate, particleWorkloads), /Changed lifetimeMotion output/);
   delete candidate.results.groundImpacts;
   assert.throws(() => compare(baseline, candidate, particleWorkloads), /workload count/);
+});
+
+test('animation checks require complete playback, material output and allocation budgets', () => {
+  const baseline = JSON.parse(readFileSync(new URL('./animation-baseline.json', import.meta.url), 'utf8'));
+  const candidate = JSON.parse(JSON.stringify(baseline));
+  assert.deepEqual(compare(baseline, candidate, animationWorkloads), []);
+  candidate.results.denseTracks.allocatedBytesPerStep += 10000000;
+  candidate.results.materialSwap.p95Ms += 100;
+  assert.deepEqual(compare(baseline, candidate, animationWorkloads).map(row => [row.name, row.metric]),
+    [['denseTracks', 'allocatedBytesPerStep'], ['materialSwap', 'p95Ms']]);
+  candidate.results.shaderParameters.checksums[2]++;
+  assert.throws(() => compare(baseline, candidate, animationWorkloads), /Changed shaderParameters output/);
+  delete candidate.results.partialChannels;
+  assert.throws(() => compare(baseline, candidate, animationWorkloads), /workload count/);
 });

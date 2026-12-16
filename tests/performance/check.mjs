@@ -3,24 +3,27 @@ import process from 'node:process';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
-import { checkEnvironment, compare, particleWorkloads, summarize } from './budgets.mjs';
+import { animationWorkloads, checkEnvironment, compare, particleWorkloads, summarize } from './budgets.mjs';
 
 const args = process.argv.slice(2);
-const particles = args[0] === '--particles';
-if (particles) args.shift();
-const workloads = particles ? particleWorkloads : undefined;
-const suite = particles ? 'particles' : 'properties';
+const flag = ['--animation', '--particles'].includes(args[0]) ? args.shift() : undefined;
+const suite = flag?.slice(2) ?? 'properties';
+const { workloads, reference } = {
+  properties: { reference: './baseline.json' },
+  particles: { workloads: particleWorkloads, reference: './particle-baseline.json' },
+  animation: { workloads: animationWorkloads, reference: './animation-baseline.json' },
+}[suite];
 if (args.length && (args.length !== 2 || !['--baseline', '--capture'].includes(args[0]))) {
   throw new Error('Usage: npm run check:' + suite + ' -- [--baseline FILE | --capture FILE]');
 }
 const capture = args[0] === '--capture';
-const file = args[1] ?? new URL(particles ? './particle-baseline.json' : './baseline.json', import.meta.url);
+const file = args[1] ?? new URL(reference, import.meta.url);
 const baseline = capture ? undefined : JSON.parse(readFileSync(file, 'utf8'));
 const runner = fileURLToPath(new URL('./run.mjs', import.meta.url));
 const reports = [];
 for (let i = 1; i <= 3; i++) {
   console.log(`${suite} benchmarks, browser launch ${i}/3`);
-  const command = particles ? [runner, '--particles', '--json'] : [runner, '--json'];
+  const command = flag ? [runner, flag, '--json'] : [runner, '--json'];
   const report = JSON.parse(execFileSync(process.execPath, command, { encoding: 'utf8', stdio: 'pipe' }));
   if (baseline) checkEnvironment(baseline, report);
   reports.push(report);

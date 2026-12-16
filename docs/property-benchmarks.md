@@ -228,3 +228,40 @@ Median time, p95 and sampled allocation fell in all five workloads over the migr
 | particles | 3.7 → 0.4 | 4 → 0.6 | 153.5 → 28.3 | 5.97 → 6.30 | 3697.3 → 320.6 | 73 → 6 | 4.267 → 0.719 |
 
 The runtime accessor uses the plain field reference. Both measured 0.9 ms for 1,048,576 reads. The 10,000-particle fixture retained 0.33 MiB more heap while reducing sampled allocation from 3,697.3 to 320.6 KiB per step. Prefab creation spent more time in GC within its allowance. The static scene result is amortized per clean-root check as described above.
+
+## Milestone 8.0 animation and material baselines
+
+Run these commands one at a time. The first shows a single launch. The second compares three independent launches with the [8.0 reference](../tests/performance/animation-baseline.json) using the same [regression checks](#regression-checks) as the property suite.
+
+```sh
+npm run bench:animation
+npm run check:animation
+```
+
+On another machine or Chrome version, capture a local reference on unchanged code with `npm run check:animation -- --capture /tmp/animation-before.json`. After the change use `npm run check:animation -- --baseline /tmp/animation-before.json`. Capture requires a new file.
+
+The [workloads](../tests/performance/animation.mjs) build scenes from cached descriptors and play clips through the production animation player. Each step advances by 1/64 second so the linear curves evaluate at exactly representable times. Setup includes constructing the scene and binding the clips. Each transform step includes a playback frame and scene transform update.
+
+| Workload | Timed operation |
+| --- | --- |
+| denseTracks | Evaluate 3,072 position, rotation and scale tracks on 1,024 nodes, covering 9,216 channels. |
+| partialChannels | Write live XYZ positions to 512 nodes and animate X only. Verify Y and Z survive, the masked X remains readable and releasing the track reveals it. |
+| layerBlend | Blend 512 position X tracks with a second clip on a state machine layer at 25% weight. Each layer value is 40 units above the base, giving a 10-unit offset. |
+| shaderParameters | Sample 128 particle material placements with one float and one color alpha track each. Resolve per-placement overrides by shader field name and verify the three unkeyed color channels. |
+| materialSwap | Repeat the shader workload, changing one placement per step. Cycle through a compatible material with different defaults, an incompatible shader and the original assignment. Verify the missing pose and warning, recovery and sibling isolation. |
+
+The two material workloads use the material manager’s in-memory cache and playback seeking to isolate CPU sampling and binding. They exclude particle simulation, asset loading, shader compilation, GPU uploads and drawing. Use `npm run test:rendering` for GPU coverage. Material setup and retained heap include all 128 particle systems.
+
+Every step checks the results across all targets outside the timer. The allocation and collection runs include those checks. Stable playback must avoid clip lookups. All workloads guard against prefab resolution, saves and history changes, and check restoration on stop. Each measured batch also contributes a checksum that must match across launches and against the reference.
+
+### Initial measurements
+
+Chrome 159 on Apple M1, median across three launches at editor revision `90bae56`. Times are milliseconds. Heap is retained MiB after warmup, allocation is sampled KiB per step and GC covers a separate 20 steps.
+
+| Workload | Median | p95 | Setup | Heap | Allocated | Collections | GC ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| denseTracks | 4.1 | 5.1 | 119.5 | 15.94 | 2176.9 | 18 | 6.091 |
+| partialChannels | 0.5 | 0.8 | 35.5 | 7.13 | 383.1 | 4 | 0.992 |
+| layerBlend | 0.8 | 1.4 | 41.1 | 7.21 | 773.1 | 9 | 2.378 |
+| shaderParameters | 0.4 | 1.0 | 223.5 | 40.72 | 373.5 | 8 | 1.493 |
+| materialSwap | 2.5 | 3.8 | 210.9 | 40.39 | 711.4 | 9 | 4.265 |

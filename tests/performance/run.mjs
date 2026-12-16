@@ -56,7 +56,9 @@ async function measure({ page, evaluate, traceGC, product, jsVersion }) {
   }
 }
 
-if (process.argv.includes('--particles')) {
+if (process.argv.includes('--animation')) {
+  await runBrowser('tests/performance/animation.mjs', measure);
+} else if (process.argv.includes('--particles')) {
   await runBrowser('tests/performance/particles.mjs', measure, [omitFont], 'es');
 } else {
   await runBrowser('tests/performance/properties.mjs', measure);

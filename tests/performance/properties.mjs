@@ -1,36 +1,12 @@
 import { install } from './workloads.mjs';
 import { PSNumber } from '../../src/Renderer/Properties/Property';
-import Scene from '../../src/Scene/Types/Scene';
-import SceneGraph from '../../src/Renderer/Drawables/SceneNodes/SceneGraph';
+import { cache, check, fixture, tree, verifyAuthoring } from './scene.mjs';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
 import ParticleRuntime from '../../src/Renderer/ParticleSystem/ParticleRuntime';
 import ParticleSystem from '../../src/Renderer/ParticleSystem/ParticleSystem';
 import ParticleSystemProps from '../../src/Renderer/ParticleSystem/ParticleSystemProps';
 import Playback from '../../src/Animation/Playback';
 import { seededRandom } from '../../src/Animation/Simulation';
-
-function check(ok, message) {
-  if (!ok) throw new Error(message);
-}
-
-// Feed the same cached descriptors as a scene load, excluding network and database time.
-function fixture(count, animated = false) {
-  const data = { nodes: [], components: [], objects: [] };
-  for (let id = 1; id <= count; id++) {
-    const parent = Math.floor((id - 2) / 8);
-    if (id > 1) data.nodes[parent].children.push(id);
-    data.nodes.push({ sceneId: 1, id, sceneObjectId: id, children: [] });
-    data.objects.push({ id, name: 'Node ' + id, components: ['Transform'] });
-    data.components.push({ sceneObjectId: id, type: 'Transform', props: { translate: [id, 0, 0] } });
-  }
-  if (animated) {
-    data.objects[0].components.push('AnimationPlayer');
-    data.components.push({ sceneObjectId: 1, type: 'AnimationPlayer', props: {
-      clips: [{ alias: 'move', clipId: 1 }], autoplay: 'move', speed: 1,
-    } });
-  }
-  return data;
-}
 
 function prefabs() {
   const data = fixture(16);
@@ -46,27 +22,6 @@ function prefabs() {
     }
   }
   return data;
-}
-
-function cache(data) {
-  const scene = new Scene(1);
-  // Fail on any attempted persistence, even if an async operation swallows the error.
-  scene.saves.enqueue = () => { authoringAttempts++; throw new Error('Unexpected save'); };
-  scene.recordSceneEdit = () => { authoringAttempts++; throw new Error('Unexpected history entry'); };
-  scene.processNodeResponse(data);
-  return scene;
-}
-
-async function tree(count, animated = false) {
-  const scene = cache(fixture(count, animated));
-  const root = await scene.createTree(1, 1);
-  const graph = new SceneGraph();
-  graph.addNode(root.renderNode);
-  const nodes = [root];
-  for (const node of nodes) nodes.push(...node.children);
-  check(nodes.length === count, 'Incomplete hierarchy');
-  scene.getModifiers = () => { throw new Error('Unexpected prefab resolution during playback'); };
-  return { scene, root, graph, nodes };
 }
 
 function reads(wrapped) {
@@ -109,7 +64,7 @@ const workloads = {
     };
   },
   async staticScene() {
-    const { graph, nodes } = await tree(2048);
+    const { graph, nodes } = await tree(fixture(2048));
     graph.updateTransforms();
     // A clean root can exit faster than the browser clock resolution.
     const repetitions = 131072;
@@ -123,7 +78,7 @@ const workloads = {
     return update;
   },
   async animation() {
-    const { root, graph, nodes, scene } = await tree(513, true);
+    const { root, graph, nodes, scene } = await tree(fixture(513, true));
     const clip = { duration: 1, loop: true, tracks: nodes.slice(1).map(({ id }) => ({
       target: { nodeId: id, instancePath: [], component: 'Transform', property: 'translate' },
       channels: { x: [{ time: 0, value: 0, interpolation: 'linear' },
@@ -153,7 +108,7 @@ const workloads = {
     };
   },
   async script() {
-    const { graph, nodes, scene } = await tree(1024);
+    const { graph, nodes, scene } = await tree(fixture(1024));
     graph.updateTransforms();
     const transforms = nodes.map(node => node.transformRuntime);
     const write = () => {
@@ -193,5 +148,4 @@ const workloads = {
   },
 };
 
-let authoringAttempts = 0;
-install(workloads, () => check(!authoringAttempts, 'Unexpected authoring side effects'));
+install(workloads, verifyAuthoring);
