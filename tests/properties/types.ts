@@ -15,6 +15,12 @@ light.color = [1, 0, 0];
 light.spotRange = 'Near';
 // @ts-expect-error Definitions cannot be changed per instance
 lightProperties.fields.color.animatable = false;
+declare function expectEmissionId(id: 'emissionRate'): void;
+expectEmissionId(particleProperties.fields.emissions.fields.rate.animation.id);
+// @ts-expect-error Animation metadata requires an animatable field
+field(flag, false, { animatable: false, animation: lightProperties.fields.color.animation });
+// @ts-expect-error Channel labels are shared and immutable
+lightProperties.fields.color.animation.labels[0] = 'X';
 // @ts-expect-error Default must match the codec
 field(flag, 1);
 
@@ -51,4 +57,4 @@ emitter.replaceBursts([]);
 emitter.setMaterial(12);
 emitter.setMesh(34);
 // @ts-expect-error Prepared samplers are internal to simulation and presentation
-emitter.samplers;
+void emitter.samplers;

@@ -87,7 +87,7 @@ Speed, lifetime and gravity are available when configured as constants. Random r
 
 For a quick check, add a spotlight and an Animation Player. On frame 0, add **Light · Intensity** and set it to 0. Enable Auto-key, move to frame 30 and enter 2. With linear interpolation, frame 15 uses the light's original brightness. Stop and confirm the saved color is unchanged.
 
-The [property registry](../src/Animation/Clip.ts) defines component identity, channel labels, limits and interpolation constraints. [Bindings](../src/Animation/Bindings.ts) read supported values from each expanded instance. Scalars use the x slot, RGB uses x/y/z, and activation uses 0 or 1. A removed or incompatible component leaves a missing track that can be rebound. Extend the game server's animation validation alongside any new registry entry.
+The [animation definitions](../src/Properties/Animation.ts) supply both the component schemas and the [clip registry](../src/Animation/Clip.ts) with component identity, channel labels, limits and interpolation constraints. [Bindings](../src/Animation/Bindings.ts) use the same definitions to read supported values from each expanded instance. Scalars use the x slot, RGB uses x/y/z, and activation uses 0 or 1. A removed or incompatible component leaves a missing track that can be rebound. Extend the game server's animation validation alongside any new registry entry.
 
 ### Milestone 7 · Material and shader animation
 

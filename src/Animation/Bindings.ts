@@ -1,6 +1,5 @@
 import type { Address, Property } from './Clip';
-import type { LightPropsInterface, TransformPropsInterface } from '../Renderer/Types';
-import type { ParticleSystemPropsInterface } from '../Renderer/ParticleSystem/ParticleSystemPropsInterface';
+import { readChannels } from '../Properties/Animation.ts';
 import type { SceneObjectComponents } from '../Scene/Types/Types';
 import type SceneNode from '../Scene/Types/SceneNode';
 
@@ -22,41 +21,8 @@ export function descendants(root: SceneNode) {
 
 export type Authored = Partial<Record<Property, readonly number[]>>;
 
-// Read only supported fields. In particular, sampling a random particle range
-// here would consume randomness and replace the emitter's own distribution.
 export function readProperties(components: SceneObjectComponents, materials?: Authored): Authored {
-  const transform = components.Transform as TransformPropsInterface | undefined;
-  const light = components.Light as LightPropsInterface | undefined;
-  const particles = components.ParticleSystem as ParticleSystemPropsInterface | undefined;
   const values: Authored = { ...materials };
-  if (transform) {
-    values.translate = Array.from(transform.translate.get());
-    values.rotate = Array.from(transform.rotate.get());
-    values.scale = Array.from(transform.scale.get());
-    values.enabled = [Number(transform.enabled.get())];
-  }
-  if (components.Cube) values.cubeEnabled = [1];
-  if (light) {
-    values.lightEnabled = [1];
-    values.intensity = [1];
-    values.color = light.color.slice(0, 3);
-    if (light.lightType === 'spot') {
-      values.spotRange = [light.spotRange];
-      values.spotInnerAngle = [light.spotInnerAngle];
-      values.spotOuterAngle = [light.spotOuterAngle];
-    } else if (light.lightType === 'point') {
-      values.constant = [light.constant];
-      values.linear = [light.linear];
-      values.quadratic = [light.quadratic];
-    }
-  }
-  if (particles) {
-    values.particleEnabled = [1];
-    values.emissionRate = [particles.emissions.rate.get()];
-    for (const name of ['startSpeed', 'gravityModifier', 'lifetime'] as const) {
-      const field = particles[name];
-      if (field.valueType === 'Constant') values[name] = [field.value[0]];
-    }
-  }
+  readChannels(components, values);
   return values;
 }

@@ -110,7 +110,9 @@ const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts
   }),
 });
 const ParticleSystem = particleSystemModule.default;
+const animationFields = load('src/Properties/Animation.ts');
 const particleSchema = load('src/Properties/Particles.ts', {
+  './Animation': animationFields,
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/ParticleSystem/Types': particleTypes,
 });
 const inheritance = load('src/Properties/Inheritance.ts', {
@@ -141,6 +143,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
 const propertyTypes = load('src/Renderer/Properties/Types.ts');
 const propsBase = load('src/Renderer/Properties/PropsBase.ts', { './Types': propertyTypes });
 const componentDefinitions = load('src/Properties/Components.ts', {
+  './Animation': animationFields,
   './Particles': particleSchema,
   './Schema': load('src/Properties/Schema.ts'),
   '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
@@ -3839,13 +3842,41 @@ test('animation player presence persists but preview transforms stay on a single
 });
 
 const delivered = [];
+const clipModule = load('src/Animation/Clip.ts', {
+  '../Properties/Animation.ts': animationFields, './Material.ts': load('src/Animation/Material.ts'),
+});
 const playbackModule = load('src/Animation/Playback.ts', {
   './AnimationPlayer': { default: AnimationPlayer },
   './Machine': load('src/Animation/Machine.ts'),
   './Sequence': { ...load('src/Animation/Sequence.ts'), dispatchCrossing: hit => delivered.push(hit.cue.name) },
-  './Clip': load('src/Animation/Clip.ts'),
-  './Bindings': load('src/Animation/Bindings.ts'),
+  './Clip': clipModule,
+  './Bindings': load('src/Animation/Bindings.ts', { '../Properties/Animation.ts': animationFields }),
   './Simulation': load('src/Animation/Simulation.ts'),
+});
+
+test('component schemas cover every persisted animation field exactly once', () => {
+  const { registry } = clipModule;
+  const components = componentDefinitions.createPropertyRegistry();
+  const ids = new Set();
+  for (const component of ['Transform', 'Light', 'Cube', 'ParticleSystem', 'AnimationPlayer']) {
+    for (const entry of components.find(component).entries) {
+      assert.equal(entry.animatable, !!entry.animation, entry.id);
+      if (!entry.animation) continue;
+      const { id } = entry.animation;
+      assert.equal(entry.animation, registry[id]);
+      assert.equal(entry.animation.component, component);
+      assert.equal(entry.path.join('.'), id === 'emissionRate' ? 'emissions.rate' : id);
+      assert.ok(!ids.has(id), id);
+      ids.add(id);
+    }
+  }
+  assert.equal(ids.size, 15);
+  assert.deepEqual(Object.keys(registry).filter(id => !ids.has(id)),
+    ['cubeEnabled', 'lightEnabled', 'intensity', 'particleEnabled']);
+  assert.equal(componentDefinitions.emissionRate.defaultValue, 2);
+  assert.equal(registry.emissionRate.base, 0);
+  assert.equal(componentDefinitions.lightProperties.fields.linear.defaultValue, 0.09);
+  assert.equal(registry.linear.base, 0);
 });
 
 test('shared clips play independently on a common clock, with local pause, seek, conflict and stop', async () => {
@@ -5698,6 +5729,42 @@ test('component preview affects only the local renderer and restores the authore
   assert.equal(light.props, first.lightRuntime);
   assert.deepEqual([...light.props.color], [...authored.color]);
   assert.equal(JSON.stringify(authored.toDescriptor()), before);
+});
+
+test('server accepts all built-in clip channels and enforces animation limits', async () => {
+  const project = await expectSuccess(request('POST', '/api/projects'));
+  const tracks = Object.entries(clipModule.registry).map(([property, spec]) => {
+    const channels = {};
+    for (const axis of clipModule.axes.slice(0, spec.labels.length)) {
+      const values = [Number.isFinite(spec.min) ? spec.min : -1, spec.base, Number.isFinite(spec.max) ? spec.max : 181];
+      channels[axis] = values.map((value, time) => ({
+        id: property + axis + time, time, value, interpolation: spec.discrete ? 'step' : 'linear',
+      }));
+    }
+    return { id: property, kind: 'property', channels,
+      target: { component: spec.component, nodeId: null, instancePath: [], property } };
+  });
+  const descriptor = { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks };
+  const post = data => request('POST', '/api/animation-clips', {
+    name: 'Built-in channels', parentId: project.rootFolder, projectId: project.id, descriptor: data,
+  });
+  const { clip } = await expectSuccess(post(descriptor));
+  assert.deepEqual(clip.descriptor, descriptor);
+  await expectSuccess(request('DELETE', '/api/animation-clips/' + clip.id));
+  for (const track of tracks) {
+    const { property } = track.target;
+    const spec = clipModule.registry[property];
+    const reject = async channels => {
+      const result = await post({ ...descriptor, tracks: [{ ...track, channels }] });
+      assert.equal(result.status, 422, property);
+    };
+    const key = track.channels.x[0];
+    const extra = clipModule.axes[spec.labels.length];
+    if (extra) await reject({ [extra]: [key] });
+    if (Number.isFinite(spec.min)) await reject({ x: [{ ...key, value: spec.min - 1 }] });
+    if (Number.isFinite(spec.max)) await reject({ x: [{ ...key, value: spec.max + 1 }] });
+    if (spec.discrete) await reject({ x: [{ ...key, interpolation: 'linear' }] });
+  }
 });
 
 test('project clips enforce revision, project ownership, player references and deletion', async () => {

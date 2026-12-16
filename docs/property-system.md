@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–7 and 8.0 complete. Milestone 8.1 (animation metadata) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–7 and 8.0–8.1 complete. Milestone 8.2 (compiled track bindings) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -120,7 +120,7 @@ The [particle simulation findings](to-dos.md#particle-simulation) are covered by
 
 ### Architectural follow-ups
 
-The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Milestone 5 centralized inheritance and field propagation. Complete typed field coverage and consistent validation in 6–7, including removing observable reads from particle loops in 7. Consolidate duplicate animation binding metadata in 8 and repeated Inspector controls in 9.
+The [migration milestones](#migration-milestones) already cover the remaining structural issues. Milestone 4 introduced a shared editing API. Milestone 5 centralized inheritance and field propagation. Milestones 6–7 expanded typed field coverage and removed observable reads from particle loops. Milestone 8.1 consolidated built-in animation metadata. Milestone 9 will consolidate repeated Inspector controls.
 
 ## Ownership and data flow
 
@@ -358,6 +358,17 @@ The [animation benchmarks](property-benchmarks.md#milestone-80-animation-and-mat
 
 The CPU measurements separate steady playback from material replacement. They include resolving sampled channels to shader field names. GPU buffer updates, drawing and particle simulation are outside these timings. Continue to run the rendering and scene-history suites for integration coverage.
 
+## Milestone 8.1 — Shared animation metadata
+
+The [animation definitions](../src/Properties/Animation.ts) describe each built-in track once. Fifteen fields in the [component](../src/Properties/Components.ts) and [particle](../src/Properties/Particles.ts) schemas expose the same frozen definitions through their `animation` metadata. The [clip registry](../src/Animation/Clip.ts) indexes those definitions by stable clip ID at module initialization and includes four additional pose controls. The module can load in headless clip tools without starting the renderer.
+
+- `cubeEnabled`, `lightEnabled`, `intensity` and `particleEnabled` exist only in an animation pose. They do not add fields to saved scenes.
+- `ParticleSystem.emissions.rate` retains the clip ID `emissionRate`. Its component default is 2 and its clip fallback is 0. Animation limits, channel counts and interpolation rules remain independent of Inspector defaults and codec bounds.
+- Binding discovery reads authored values only for available tracks. Point and spot controls follow the light type. Only constant start speed, lifetime and gravity distributions expose scalar tracks. Reading them consumes no random samples.
+- Dynamic material keys retain the shader ID, property ID, slot and type. Clip editing shares [material channel labels](../src/Animation/Material.ts) with shader discovery. Material binding compilation remains in 8.4.
+
+When adding a built-in track, update the matching field and the game server’s clip validator. The [scene-history tests](../tests/scene-history/scene-history.test.cjs) verify one-to-one schema coverage, round-trip every built-in track and exercise server rejection of unsupported channels, out-of-range keys and continuous toggle interpolation. Existing clips require no migration.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -435,7 +446,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
 | [x] | 8.0. Establish baselines | Capture dense tracks, partial-channel writes, layer blending, exposed shader parameters and material invalidation. |
-| [ ] | 8.1. Consolidate animation metadata | Connect component schemas and animation metadata while preserving clip compatibility and animation-only channels. |
+| [x] | 8.1. Consolidate animation metadata | Connect component schemas and animation metadata while preserving clip compatibility and animation-only channels. |
 | [ ] | 8.2. Compile track bindings | Resolve destinations, channels and constraints outside steady playback. |
 | [ ] | 8.3. Standardize precedence | Preserve unkeyed live channels and reveal masked writes on release. Verify stop and preview behavior. |
 | [ ] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |

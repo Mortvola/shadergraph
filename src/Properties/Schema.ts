@@ -106,14 +106,20 @@ const defaults = {
   serializable: true, overridable: true, animatable: false, scriptReadable: false, scriptWritable: false,
 } as const;
 type Options = Partial<Record<keyof typeof defaults, boolean>>;
+export type AnimationMetadata = Readonly<{ id: string, component: string, label: string, labels: readonly string[],
+  min: number, max: number, base: number, discrete: boolean }>;
 
-export function field<C extends Codec<unknown, unknown>, const O extends Options = Record<never, never>>(
+type FieldOptions = Options & (
+  { animation?: undefined } | { animatable: true, animation: AnimationMetadata }
+);
+
+export function field<C extends Codec<unknown, unknown>, const O extends FieldOptions = Record<never, never>>(
   type: C, initial: ReturnType<C['decode']>, options?: O,
 ) {
   const serialized = type.encode(initial);
   const flags = { ...defaults, ...options } as {
     [K in keyof typeof defaults]: O[K] extends boolean ? O[K] : typeof defaults[K]
-  };
+  } & Pick<O, Extract<keyof O, 'animation'>>;
   return Object.freeze({
     ...flags,
     codec: Object.freeze(type),
@@ -121,7 +127,9 @@ export function field<C extends Codec<unknown, unknown>, const O extends Options
   });
 }
 
-type Field = Readonly<Required<Options> & { codec: Codec<unknown, unknown>, defaultValue: unknown }>;
+type Field = Readonly<Required<Options> & {
+  animation?: AnimationMetadata, codec: Codec<unknown, unknown>, defaultValue: unknown,
+}>;
 type Entry = Field & { readonly id: string, readonly path: readonly string[] };
 type Fields = { readonly [key: string]: Field | { readonly fields: Fields } };
 
@@ -200,6 +208,7 @@ export function defineComponent<const F extends Fields>(id: string, fields: F) {
         id: [id, ...next].join('.'), path: Object.freeze(next), codec: entry.codec,
         get defaultValue() { return entry.defaultValue; },
         serializable: entry.serializable, overridable: entry.overridable, animatable: entry.animatable,
+        animation: entry.animation,
         scriptReadable: entry.scriptReadable, scriptWritable: entry.scriptWritable,
       }));
     }

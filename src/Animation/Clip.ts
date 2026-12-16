@@ -1,4 +1,7 @@
-import type { MaterialKey } from './Material';
+import { labels, type MaterialKey } from './Material.ts';
+import { registry, type Component } from '../Properties/Animation.ts';
+
+export { registry };
 
 export const axes = ['x', 'y', 'z', 'w'] as const;
 export type Axis = typeof axes[number];
@@ -8,47 +11,12 @@ export type Tangent = { mode: 'linked', slope: number } | { mode: 'broken', inco
 export type Key = { id: string, time: number, value: number, interpolation: Interpolation, tangent?: Tangent };
 export type Curve = readonly Key[];
 
-type Component = 'Transform' | 'Light' | 'ParticleSystem' | 'Cube';
-const xyz = ['X', 'Y', 'Z'];
-const rgb = ['R', 'G', 'B'];
-const scalar = ['Value'];
-const boolean = ['On'];
-function spec(component: Component, label: string, labels = scalar, min = -Infinity, max = Infinity, base = 0) {
-  return { component, label, labels, min, max, base, discrete: labels === boolean };
-}
-function toggle(component: Component, label: string) {
-  return spec(component, label, boolean, 0, 1, 1);
-}
-
-// Scalar properties use the x slot. RGB shares the existing three curve slots.
-export const registry = {
-  translate: spec('Transform', 'Position', xyz),
-  rotate: spec('Transform', 'Rotation', xyz),
-  scale: spec('Transform', 'Scale', xyz, -Infinity, Infinity, 1),
-  enabled: toggle('Transform', 'Object active'),
-  cubeEnabled: toggle('Cube', 'Cube active'),
-  lightEnabled: toggle('Light', 'Light active'),
-  intensity: spec('Light', 'Intensity', scalar, 0, Infinity, 1),
-  color: spec('Light', 'Color', rgb, 0, Infinity, 1),
-  spotRange: spec('Light', 'Spot range', scalar, 0.1, Infinity, 10),
-  spotInnerAngle: spec('Light', 'Inner angle', scalar, 0, 179, 30),
-  spotOuterAngle: spec('Light', 'Outer angle', scalar, 1, 179, 60),
-  constant: spec('Light', 'Constant', scalar, 0, Infinity, 1),
-  linear: spec('Light', 'Linear', scalar, 0),
-  quadratic: spec('Light', 'Quadratic', scalar, 0),
-  particleEnabled: toggle('ParticleSystem', 'Particles active'),
-  emissionRate: spec('ParticleSystem', 'Emission rate', scalar, 0),
-  startSpeed: spec('ParticleSystem', 'Start speed'),
-  lifetime: spec('ParticleSystem', 'Lifetime', scalar, 0),
-  gravityModifier: spec('ParticleSystem', 'Gravity'),
-};
 export type Property = keyof typeof registry | MaterialKey;
 export function propertySpec(property: Property) {
   if (!property.startsWith('material:')) return registry[property as keyof typeof registry];
   const [, slot, , type, id] = property.split(':');
-  const labels = type === 'color' ? ['R', 'G', 'B', 'A']
-    : type === 'vec4f' ? [...xyz, 'W'] : type === 'vec3f' ? xyz : type === 'vec2f' ? ['X', 'Y'] : scalar;
-  return spec(slot as Component, id, labels);
+  return { component: slot as Component, label: id, labels: labels[type as keyof typeof labels] ?? labels.float,
+    min: -Infinity, max: Infinity, base: 0, discrete: false };
 }
 export const properties = Object.keys(registry) as Property[];
 export type Address = { instancePath: readonly number[], nodeId: number | null };

@@ -19,7 +19,7 @@ export function frameValues(tracks: Curve[]): Bounds {
 }
 
 type Props = {
-  focus?: number, labels: string[], tracks: Curve[], duration: number, selection: KeySet, height: number,
+  focus?: number, labels: readonly string[], tracks: Curve[], duration: number, selection: KeySet, height: number,
   x: (time: number) => number, y: (value: number) => number,
 };
 

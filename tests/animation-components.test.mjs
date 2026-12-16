@@ -74,3 +74,21 @@ test('property availability follows light type and preserves random and curve pa
   assert.equal(point.spotRange, undefined);
   assert.deepEqual(point.quadratic, [0.4]);
 });
+
+test('built-in clip IDs, channel order and virtual controls remain stable', () => {
+  assert.deepEqual(properties, [
+    'translate', 'rotate', 'scale', 'enabled', 'cubeEnabled', 'lightEnabled', 'intensity', 'color',
+    'spotRange', 'spotInnerAngle', 'spotOuterAngle', 'constant', 'linear', 'quadratic',
+    'particleEnabled', 'emissionRate', 'startSpeed', 'lifetime', 'gravityModifier',
+  ]);
+  assert.deepEqual(registry.color.labels, ['R', 'G', 'B']);
+  for (const id of ['translate', 'rotate', 'scale']) assert.deepEqual(registry[id].labels, ['X', 'Y', 'Z']);
+  assert.ok(Object.isFrozen(registry));
+  for (const id of properties) {
+    assert.ok(Object.isFrozen(registry[id]) && Object.isFrozen(registry[id].labels));
+  }
+  const light = { lightType: 'directional', color: [1, 2, 3, 0.4] };
+  assert.deepEqual(readProperties({ Cube: {}, Light: light }), {
+    cubeEnabled: [1], lightEnabled: [1], intensity: [1], color: [1, 2, 3],
+  });
+});

@@ -1,3 +1,4 @@
+import { animated, particleAnimation } from './Animation';
 import {
   assetReference, codec, collection, color, defineComponent, enumeration, field, flag, group,
   numeric, optional, record, vector3, type Codec, type OverridesOf, type ValuesOf,
@@ -9,7 +10,6 @@ import {
 } from '../Renderer/ParticleSystem/Types';
 
 const live = { scriptReadable: true, scriptWritable: true } as const;
-const animated = { ...live, animatable: true } as const;
 function options<T extends string>(values: T[]) {
   return enumeration(values[0], ...values.slice(1));
 }
@@ -102,15 +102,15 @@ export const particleProperties = defineComponent('ParticleSystem', {
   loop: field(flag, defaults.loop, live),
   maxPoints: field(integer, defaults.maxPoints, live),
   space: field(options(Object.values(SpaceType)), defaults.space, live),
-  lifetime: field(scalar, PARTICLE_VALUE_DEFAULTS.lifetime, animated),
-  startSpeed: field(scalar, PARTICLE_VALUE_DEFAULTS.startSpeed, animated),
-  gravityModifier: field(scalar, PARTICLE_VALUE_DEFAULTS.gravityModifier, animated),
+  lifetime: field(scalar, PARTICLE_VALUE_DEFAULTS.lifetime, animated(particleAnimation.lifetime)),
+  startSpeed: field(scalar, PARTICLE_VALUE_DEFAULTS.startSpeed, animated(particleAnimation.startSpeed)),
+  gravityModifier: field(scalar, PARTICLE_VALUE_DEFAULTS.gravityModifier, animated(particleAnimation.gravityModifier)),
   startSize: vectorField,
   startRotation: vectorField,
   startColor: colorField,
   emissions: group({
     enabled: field(flag, true, live),
-    rate: field(numeric(0), 2, animated),
+    rate: field(numeric(0), 2, animated(particleAnimation.rate)),
     bursts: field(codec('bursts', burstList, burstList), [], live),
   }),
   shape: group({
