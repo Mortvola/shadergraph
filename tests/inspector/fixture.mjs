@@ -34,7 +34,7 @@ export function fixture(extra = []) {
   }
   const writes = [];
   const response = body => ({ ok: true, body: async () => structuredClone(body) });
-  const light = id => data.components.find(c => c.sceneObjectId === id && c.type === 'Light').props;
+  const base = type => data.components.find(c => c.sceneObjectId === 6 && c.type === type).props;
   const placement = data.nodes.find(n => n.id === 2);
   let applied;
   Http.get = async url => {
@@ -69,28 +69,31 @@ export function fixture(extra = []) {
       throw new Error('Unexpected override ' + JSON.stringify(body));
     }
     const modifications = { ...placement.modifications[0]?.sceneObject };
-    const local = modifications.Light;
+    const key = change?.key ?? remove?.key ?? apply?.key ?? applied?.key;
     let next;
     if (change) next = change.value;
     else if (remove) {
-      next = { ...modifications[remove.key] };
+      next = { ...modifications[key] };
       delete next[remove.propertyPath];
-      if (!Object.keys(next).length) next = undefined;
-    } else if (replayApply?.token === 'apply-linear') {
+    } else if (replayApply?.token === 'apply-field') {
       const undo = replayApply.direction === 'undo';
-      light(6).linear = undo ? applied.before : applied.after;
-      if (undo) next = { linear: applied.after };
+      Object.assign(base(key), undo ? applied.before : applied.after);
+      next = undo ? applied.local : applied.remaining;
     } else {
-      if (apply?.key !== 'Light' || apply.propertyPath !== 'linear') throw new Error('Expected Light.linear');
-      applied = { before: light(6).linear, after: local.linear };
-      light(6).linear = local.linear;
+      const path = apply?.propertyPath;
+      const local = modifications[key];
+      if (!path || !Object.hasOwn(local, path)) throw new Error('Expected a local field to apply');
+      next = { ...local };
+      delete next[path];
+      applied = { key, before: { [path]: base(key)[path] }, after: { [path]: local[path] }, local, remaining: next };
+      Object.assign(base(key), applied.after);
     }
-    const key = change?.key ?? remove?.key ?? 'Light';
+    if (next && !Object.keys(next).length) next = undefined;
     if (next) modifications[key] = next;
     else delete modifications[key];
     placement.modifications = Object.keys(modifications).length
       ? [{ pathId, sceneObject: modifications, addedNodes: [] }] : [];
-    return response({ modifications, base: light(6), applyToken: apply ? 'apply-linear' : undefined });
+    return response({ modifications, base: base(key), applyToken: apply ? 'apply-field' : undefined });
   };
   return {
     writes,

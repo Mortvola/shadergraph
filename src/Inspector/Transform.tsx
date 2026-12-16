@@ -1,84 +1,30 @@
 import React from 'react';
 import { TransformKeyButton, useTransformPreview } from '../AnimationEditor/AnimationDock';
-import NumberInput from './NumberInput';
 import type TransformProps from '../Renderer/Properties/TransformProps';
-import styles from './Inspector.module.scss'
-import componentStyles from './Component.module.scss';
-import Property from './Property';
-import { observer } from 'mobx-react-lite';
-import { degToRad, radToDeg } from '../Renderer/Math';
 import type SceneNode from '../Scene/Types/SceneNode';
-import type { TransformChannel } from '../Scene/Types/Types';
-import { ComponentType } from '../Renderer/Types';
+import { transformFields } from './Fields/TransformFields';
+import { Vector3Field } from './Fields/Vector3Field';
+import styles from './Inspector.module.scss';
+import componentStyles from './Component.module.scss';
 
 type PropsType = {
   transformProps: TransformProps,
   sceneNode: SceneNode,
 }
 
-const Transform: React.FC<PropsType> = observer(({
-  transformProps,
-  sceneNode,
-}) => {
+const Transform: React.FC<PropsType> = ({ transformProps, sceneNode }) => {
   const previews = useTransformPreview();
-  const { scene } = sceneNode;
-  const base = sceneNode.sceneObject.isTopLevel && !sceneNode.modifierNode;
-  const readOnly = scene.sceneHistoryPending || (!base && !sceneNode.getTopLevelModifierNode()?.modifierNode);
-
-  const changeAxis = (channel: TransformChannel, axis: 0 | 1 | 2, displayed: number) => {
-    const value = channel === 'rotate' ? degToRad(displayed) : displayed;
-    scene.setTransformAxis(sceneNode, channel, axis, value);
-  };
-
   return (
     <div className={componentStyles.properties}>
-      {([
-        ['translate', 'Translate'],
-        ['rotate', 'Rotate'],
-        ['scale', 'Scale'],
-      ] as const).map(([channel, label]) => {
-        const preview = previews?.[channel];
-        return (
-          <Property
-            key={channel}
-            label={label}
-            property={transformProps[channel]}
-            sceneNode={sceneNode}
-            componentType={ComponentType.Transform}
-            propertyPath={channel}
-          >
-            <div className={styles.transform} data-preview={!!preview || undefined}>
-              {([0, 1, 2] as const).map((axis) => {
-                const value = transformProps[channel].get()[axis];
-                return (
-                  <NumberInput
-                    key={axis}
-                    {...(preview ? {
-                      value: Number(preview.values[axis].toFixed(3)),
-                      readOnly: preview.readOnly,
-                      title: preview.readOnly ? 'Scene playback' : 'Animation preview. Edits affect the clip only.',
-                      onFocus: preview.beginEdit,
-                      onChange: (next: number) => preview.edit(axis, next),
-                      onEditEnd: preview.endEdit,
-                    } : {
-                      value: channel === 'rotate' ? radToDeg(value) : value,
-                      readOnly,
-                      title: 'Edits save after a pause. Each saved change can be undone.',
-                      onChange: (next: number) => changeAxis(channel, axis, next),
-                      onEditEnd: () => scene.finishPropertyEdits(),
-                    })}
-                    ariaLabel={label + ' ' + 'XYZ'[axis]}
-                  />
-                );
-              })}
-              {preview && <TransformKeyButton controls={preview} />}
-            </div>
-          </Property>
-        );
+      {transformFields.map(spec => {
+        const preview = previews?.[spec.propertyPath];
+        return <Vector3Field key={spec.propertyPath} node={sceneNode} owner={transformProps} spec={spec}
+          className={styles.transform} preview={preview}>
+          {preview && <TransformKeyButton controls={preview} />}
+        </Vector3Field>;
       })}
     </div>
   );
-
-})
+};
 
 export default Transform;

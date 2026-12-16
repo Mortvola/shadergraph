@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.3 complete. Milestone 9.4 (Transform controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.4 complete. Milestone 9.5 (particle controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -563,6 +563,20 @@ The [component field declarations](../src/Inspector/Fields/ComponentFields.ts) s
 
 Run `npm run test:inspector` for the [mounted component checks](../tests/inspector/components.jsx). They use in-memory persistence and substitute mesh and material loading. The [scene history suite](scene-history-testing.md) exercises the control callbacks with PostgreSQL, including nested player overrides. Run `npm run test:rendering` separately for WebGPU output.
 
+## Milestone 9.4 — Transform controls
+
+The [Transform Inspector](../src/Inspector/Transform.tsx) renders one [Vector3Field](../src/Inspector/Fields/Vector3Field.tsx) for each of Translate, Rotate and Scale. The [field declarations](../src/Inspector/Fields/TransformFields.ts) supply the labels, units, display conversion and axis editing commands. A vector has one override label. Apply and Revert operate on all three axes of that channel and preserve other local overrides.
+
+| Editing context | Behavior |
+| --- | --- |
+| Authored scene or prefab | Read the effective vector and pass only the edited axis to `Scene.setTransformAxis`. Rotation displays degrees and stores radians. Scale accepts zero and negative values. |
+| Pinned clip or recording | Use Animation Dock's display values, gesture callbacks and key button. The dock owns rotation conversion. Preview values display up to three decimal places. |
+| Scene playback | Follow the sampled pose read-only, including paused seeks. Stop restores the authored values. |
+
+Changing selection or switching editing modes ends the original gesture and resets the focused input, including between nested placements with the same source ID. `Scene.finishTransformAxis` checks the node, channel and axis before flushing. A late blur cannot commit another axis or a viewport drag. The existing 250 ms typing delay, transform history, failed-save recovery and runtime matrix invalidation remain in place.
+
+Run `npm run test:inspector` for [axis editing and nested overrides](../tests/inspector/transform.mjs) and [recording and key insertion](../tests/inspector/baseline.jsx). The 9.4 sequence adds a rotation key to the original 9.0 recording checks. Run `npm run test:scene-history` to check persistence and viewport gestures with PostgreSQL.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -574,7 +588,7 @@ The following items remain open after milestone 8.7. Inspector work can proceed 
 
 ### Milestone 9 — Inspector
 
-- [ ] **Consolidate repeated field wiring.** Compare [Light](../src/Inspector/Light.tsx), [Transform](../src/Inspector/Transform.tsx) and [particle emissions](../src/Inspector/ParticleSystem/PSEmissions.tsx). Move common field selection, edit grouping, override labels and recording behavior into shared controls driven by field definitions. Keep specialized editors and existing override granularity, including atomic burst lists. Verify that typing or dragging creates one undo step and cancellation restores the prior value and override flag.
+- [ ] **Consolidate repeated field wiring.** Milestones 9.2–9.4 migrated Light, Cube, activation, Animation Player and Transform. Migrate the [particle controls](../src/Inspector/ParticleSystem/ParticleSystem.tsx) in 9.5. Preserve specialized editors and existing override granularity, including atomic burst lists. Verify edit grouping and cancellation through the mounted suite.
 - [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. Extend it as controls migrate. At 9.6 compare displayed values against the viewport with saved assets and verify specialized gestures, including color drag cancellation.
 
 ### Milestone 10 — Persistence and runtime boundaries
@@ -636,7 +650,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.1. Define Inspector metadata and shared editing | Reuse field definitions. Keep presentation, subscriptions and edit gestures in the editor. |
 | [x] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
 | [x] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
-| [ ] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
+| [x] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
 | [ ] | 9.5. Migrate particles | Share common fields and retain specialized distribution, gradient and burst editors. |
 | [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |

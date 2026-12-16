@@ -3508,6 +3508,8 @@ test('a dragged position saves as one edit after release and can be cancelled', 
     const live = () => Array.from(light.sceneObject.components.Transform.translate.get());
 
     scene.setTransformPosition(light, [1, 2, 3]);
+    // A late Inspector blur must not commit a viewport drag.
+    scene.finishTransformAxis(light, 'translate', 0);
     await delay(300);
     assert.deepEqual(await saved(), [0, 0, 0]);
     assert.deepEqual(live(), [1, 2, 3]);
@@ -3534,6 +3536,7 @@ test('a dragged position saves as one edit after release and can be cancelled', 
       "select props from components where scene_object_id = $1 and type = 'Transform'", [light.sceneObject.id],
     )).rows[0].props.rotate;
     scene.setTransformRotation(light, [0.1, 0.2, 0.3]);
+    scene.finishTransformAxis(light, 'rotate', 1);
     await delay(300);
     assert.deepEqual(await readRotation(), initialRotation);
     scene.setTransformRotation(light, [0.4, 0.5, 0.6]);

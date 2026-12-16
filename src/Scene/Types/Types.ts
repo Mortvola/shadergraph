@@ -97,6 +97,8 @@ export interface SceneInterface {
 
   setTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2, value: number): void;
 
+  finishTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2): void;
+
   setTransformPosition(node: SceneNode, position: [number, number, number]): void;
 
   finishTransformPosition(node: SceneNode, restore?: [number, number, number]): void;

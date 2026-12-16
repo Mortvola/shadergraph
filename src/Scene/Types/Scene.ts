@@ -901,6 +901,13 @@ class Scene implements SceneInterface {
     this.setTransformDraft(node, channel, axis, [value]);
   }
 
+  finishTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2) {
+    const group = this.transformGroup;
+    if (group?.node !== node || group.channel !== channel || group.axis !== axis) return;
+    this.transformGroup = undefined;
+    this.flushTransformDraft();
+  }
+
   setTransformPosition(node: SceneNode, position: [number, number, number]): void {
     this.setTransformDraft(node, 'translate', undefined, position);
   }

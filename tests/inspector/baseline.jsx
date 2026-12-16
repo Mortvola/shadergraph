@@ -7,6 +7,7 @@ import AnimationDock from '../../src/AnimationEditor/AnimationDock';
 import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
 import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
+import { verifyTransform } from './transform.mjs';
 import { verifyComponents } from './components.jsx';
 import { verifyBindings } from './bindings.jsx';
 import { store } from '../../src/State/store';
@@ -121,9 +122,11 @@ window.verifyInspector = async () => {
   const lightScene = await server.load();
   await select(lightScene.root);
   await verifyLight(lightScene, server.writes, field);
+  await verifyTransform({ select, check, settle, field, type, finish });
   view.unmount();
   await verifyComponents({ clips, check, settle, field, type, finish });
-  return { sceneWrites, clipWrites, light: 'passed', components: 'passed', bindings: await verifyBindings() };
+  return { sceneWrites, clipWrites, light: 'passed', components: 'passed', transform: 'passed',
+    bindings: await verifyBindings() };
 };
 
 async function verifyLight(scene, writes, field) {
@@ -226,9 +229,12 @@ async function verifyAnimation(scene, playback, doc, writes) {
     button.click();
     await settle();
   }
+  const rotation = () => document.querySelector('input[aria-label="Rotate Z"]');
+  const scale = () => document.querySelector('input[aria-label="Scale Y"]');
   const enabled = () => document.querySelector('input[aria-label="Enabled"]');
   playback.seek(0);
   await settle();
+  check(rotation().readOnly && scale().readOnly, 'Playback allowed vector edits');
   check(enabled().disabled, 'Activation must be read-only during scene playback');
   check(input().readOnly && input().value === '2', 'Paused playback must show the first key read-only');
   playback.seek(2);
@@ -259,20 +265,35 @@ async function verifyAnimation(scene, playback, doc, writes) {
   await click('Record');
   type(input(), '41');
   await finish(input());
+  type(rotation(), '90');
+  await finish(rotation());
+  type(scale(), '-2');
+  await finish(scale());
   await click('Finish recording');
   await doc.flush();
   check(doc.canUndo && !doc.dirty && doc.clip.tracks[0].channels.x.some(key => key.value === 41),
     'Finished take did not commit the Inspector edit');
+  const recorded = name => doc.clip.tracks.find(t => t.target.property === name);
+  check(recorded('rotate')?.channels.z.some(k => Math.abs(k.value - Math.PI / 2) < 1e-6)
+    && recorded('scale')?.channels.y.some(k => k.value === -2), 'Recording lost rotation units or signed scale');
   check(writes.length === start + 1 && writes[start] === '/api/animation-clips/1', 'Expected one clip write');
   await click('First frame');
   type(input(), '15');
   await finish(input());
   await doc.flush();
   check(evaluate(doc.clip, 0).x === 15 && !doc.dirty, 'Editing a keyed frame must update the clip');
+  check(writes.length === start + 2, 'Expected one additional write for the keyed edit');
+  type(rotation(), '45');
+  await finish(rotation());
+  await click('Key preview rotation XYZ at frame 0');
+  await doc.flush();
+  check(Math.abs(recorded('rotate').channels.z[0].value - Math.PI / 4) < 1e-6 && rotation().value === '45',
+    'Rotation key must convert between degrees and radians exactly once');
   await click('Stop');
   await scene.pendingSaves;
   check(input().value === '0' && !scene.canUndoScene && !scene.canRedoScene
-    && writes.length === start + 2 && writes.at(-1) === '/api/animation-clips/1',
+    && rotation().value === '0' && scale().value === '1'
+    && writes.slice(start).every(url => url === '/api/animation-clips/1'),
     'Preview or recording contaminated the scene');
 }
 

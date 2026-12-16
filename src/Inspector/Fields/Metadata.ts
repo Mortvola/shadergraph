@@ -34,7 +34,7 @@ type EditorValue<F> = F extends { defaultValue: infer V extends ComponentPropert
 export type Presentation<Owner> = {
   label: string;
   tooltip?: string;
-  control?: 'number' | 'checkbox' | 'select' | 'color' | 'custom';
+  control?: 'number' | 'checkbox' | 'select' | 'color' | 'vector3' | 'custom';
   unit?: string;
   step?: number;
   precision?: number;
@@ -69,7 +69,7 @@ export function inspectorField<C extends keyof Components, P extends Paths<Compo
   if (!definition) throw new TypeError(`Unknown Inspector field ${componentType}.${propertyPath}`);
   const kind = definition.codec.kind;
   const control = presentation.control ?? (kind === 'boolean' ? 'checkbox' : kind === 'enum' ? 'select'
-    : kind === 'number' || kind === 'integer' ? 'number' : kind === 'color' ? 'color' : 'custom');
+    : kind === 'number' || kind === 'integer' ? 'number' : kind === 'color' || kind === 'vector3' ? kind : 'custom');
   type Value = EditorValue<Leaf<Components[C][0]['fields'], P>>;
   const target = (owner: Components[C][1], node: SceneNode): ComponentPropertyTarget<Value> => {
     const source = adapter(owner, propertyPath, node);
