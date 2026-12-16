@@ -123,6 +123,12 @@ const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.
 const materialFields = load('src/Animation/Material.ts');
 const cubeTint = 'material:Cube:4:color:legacy_tint';
 const particleTint = 'material:ParticleSystem:4:color:legacy_tint';
+const sceneMaterials = {
+  resolveParameters(id, runtime) { this.animatedValues(runtime.slot, id, runtime); },
+  animatedValues: (slot, id, runtime) => id && materialFields.materialValues(slot, 4, {
+    properties: id === 3 ? [] : [{ name: 'tint', dataType: 'color', value: [id, 0, 0, 1] }],
+  }, [], runtime),
+};
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Properties/Inheritance': inheritance,
   '../../Http/src': Http,
@@ -130,14 +136,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/ParticleSystem/ParticleSystem': particleSystemModule,
   '../../Renderer/Drawables/Light': Light,
   '../../Renderer/Drawables/DrawableComponent': { default: cubeDrawables },
-  '../../Renderer/Materials/MaterialManager': {
-    materialManager: {
-      resolveParameters(id, runtime) { this.animatedValues(runtime.slot, id, runtime); },
-      animatedValues: (slot, id, runtime) => id && materialFields.materialValues(slot, 4, {
-        properties: id === 3 ? [] : [{ name: 'tint', dataType: 'color', value: [id, 0, 0, 1] }],
-      }, [], runtime),
-    },
-  },
+  '../../Renderer/Materials/MaterialManager': { materialManager: sceneMaterials },
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
   'wgpu-matrix': require('wgpu-matrix'),
@@ -6388,7 +6387,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
   }
 });
 
-test('nested animated light cubes isolate live changes from overrides, history and sibling placements', async () => {
+test('nested animated light cubes isolate live changes from overrides, history and sibling placements', async t => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
     user: process.env.DB_USER, database: process.env.DB_DATABASE,
@@ -6403,11 +6402,24 @@ test('nested animated light cubes isolate live changes from overrides, history a
       await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
         [asset.name, asset === world ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
     }
+    // A legacy shader and saved material have names but no property IDs.
+    const properties = [{ name: 'tint', value: { dataType: 'color', value: [1, 0, 0, 1] } }];
+    const { rows: [material] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Signal', 4, $1) returning id, properties",
+      [JSON.stringify(properties)],
+    );
+    const shader = { properties: [{ name: 'tint', dataType: 'color', value: [1, 1, 1, 1] }] };
+    t.mock.method(sceneMaterials, 'animatedValues', (slot, id, runtime) =>
+      id === material.id && materialFields.materialValues(slot, 4, shader, material.properties, runtime));
     const descriptor = { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [{
       id: 'position', kind: 'property',
       target: { nodeId: null, instancePath: [], component: 'Transform', property: 'translate' },
       channels: { x: [{ id: 'start', time: 0, value: 0, interpolation: 'linear' },
         { id: 'end', time: 2, value: 2, interpolation: 'linear' }] },
+    }, {
+      id: 'alpha', kind: 'property',
+      target: { nodeId: null, instancePath: [], component: 'Cube', property: cubeTint },
+      channels: { w: [{ id: 'alpha-start', time: 0, value: 0.5, interpolation: 'step' }] },
     }, {
       id: 'red', kind: 'property',
       target: { nodeId: null, instancePath: [], component: 'Light', property: 'color' },
@@ -6417,7 +6429,7 @@ test('nested animated light cubes isolate live changes from overrides, history a
       name: 'Flash', parentId: project.rootFolder, projectId: project.id, descriptor,
     }));
     const components = {
-      Transform: { translate: [4, 0, 0] }, Light: { color: [1, 1, 1, 1] }, Cube: {},
+      Transform: { translate: [4, 0, 0] }, Light: { color: [1, 1, 1, 1] }, Cube: { materialId: material.id },
       AnimationPlayer: { clips: [{ clipId: clip.id, alias: 'Flash' }], autoplay: 'Flash', speed: 1 },
     };
     for (const [type, props] of Object.entries(components)) {
@@ -6470,8 +6482,11 @@ test('nested animated light cubes isolate live changes from overrides, history a
     const enqueue = scene.saves.enqueue;
     let writes = 0;
     scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    const readClip = () => expectSuccess(request('GET', '/api/animation-clips/' + clip.id));
+    const persisted = await readClip();
+    assert.deepEqual(persisted.descriptor, descriptor);
     const playback = new playbackModule.default(scene.root,
-      { find: id => id === clip.id ? { clip: descriptor } : undefined });
+      { find: id => id === clip.id ? { clip: persisted.descriptor } : undefined });
     const graph = new SceneGraph();
     graph.addNode(scene.root.renderNode);
     const frame = ms => playback.frame(ms, graph, async () => {});
@@ -6487,6 +6502,12 @@ test('nested animated light cubes isolate live changes from overrides, history a
     a.lightRuntime.linear = 0.5;
     a.cubeRuntime.castShadows = true;
     a.animationPlayerRuntime.speed = 3;
+    const tint = a.cubeRuntime.material.parameter('tint');
+    assert.equal(tint, a.cubeRuntime.material.parameter('legacy_tint'));
+    tint.value = [0, 1, 0, 0.25];
+    await frame(250);
+    assert.deepEqual([...a.positionPreview.components[cubeTint]], [0, 1, 0, 0.5]);
+    assert.deepEqual([...b.positionPreview.components[cubeTint]], [1, 0, 0, 0.5]);
     assert.deepEqual([...a.light.props.color], [0.5, 0.25, 0.75, 1]);
     assert.deepEqual([...b.light.props.color], [0.5, 1, 1, 1]);
     playback.play();
@@ -6502,6 +6523,8 @@ test('nested animated light cubes isolate live changes from overrides, history a
     assert.equal(a.animationPlayerRuntime.speed, 3);
     a.animationPlayerRuntime.stop();
     assert.equal(a.transformRuntime.worldMatrix[12], 9);
+    assert.equal(a.positionPreview, undefined);
+    assert.deepEqual([...tint.value], [0, 1, 0, 0.25]);
     assert.deepEqual([...a.light.props.color], [0, 0.25, 0.75, 1]);
     playback.stop();
     assert.deepEqual(settings(a), saved);
@@ -6516,6 +6539,13 @@ test('nested animated light cubes isolate live changes from overrides, history a
     scene.saves.enqueue = enqueue;
     assert.equal(writes, 0);
     assert.equal(history(), before);
+    assert.deepEqual([...tint.value], [1, 0, 0, 1]);
+    assert.deepEqual(persisted.descriptor, descriptor);
+    assert.deepEqual(await readClip(), persisted);
+    assert.deepEqual(material.properties, properties);
+    const stored = await db.query('select properties from materials where id = $1', [material.id]);
+    assert.deepEqual(stored.rows[0].properties, properties);
+    assert.deepEqual([...(await reopen()).cubeRuntime.material.parameter('tint').value], [1, 0, 0, 1]);
     assert.deepEqual(settings(await reopen()), saved);
     await scene.stepSceneHistory('redo');
     assert.deepEqual(settings(await reopen()), [3, 0.25, true, 2]);
@@ -6717,4 +6747,61 @@ test('repeated evaluation reuses rows, keeps paused live channels current and re
   assert.deepEqual([...node.renderNode.scale], [1, 1, 1]);
   assert.deepEqual([...node.renderNode.translate], [7, 8, 9]);
   playback.stop();
+});
+
+test('paused particle replay publishes the final pose to the Inspector once, including live channels', async t => {
+  // Capture the same read-only context the Inspector receives. Run its render
+  // under MobX tracking without mounting the editor or the viewport.
+  let SceneValues;
+  load('src/AnimationEditor/AnimationDock.tsx', {
+    react: { default: require('react'), useContext: () => null },
+    'mobx-react-lite': { observer(component) {
+      if (component.name === 'SceneValues') SceneValues = component;
+      return component;
+    } },
+    '../Animation/Bindings': bindingModule,
+    '../Renderer/Math': load('src/Renderer/Math.ts', { 'wgpu-matrix': matrix }),
+    '../Animation/Clip': clipModule,
+    '../Renderer/Types': rendererTypes,
+  });
+  const object = sceneObjectModule.default.fromDescriptor({
+    id: 1, name: 'Emitter', components: ['Transform', 'ParticleSystem', 'AnimationPlayer'],
+  }, new Map([
+    ['Transform', {}], ['ParticleSystem', { renderer: { materialId: 1 } }],
+    ['AnimationPlayer', { clips: [{ alias: 'Show', clipId: 1 }], autoplay: 'Show' }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const graph = new SceneGraph();
+  graph.addNode(node.renderNode);
+  assert.equal(graph.particleSystems.size, 1);
+  const clip = { duration: 2, loop: true, tracks: [
+    { target: clipModule.rootPosition, channels: { x: [{ time: 0, value: 4, interpolation: 'step' }] } },
+    { target: clipModule.bind(clipModule.rootPosition, particleTint),
+      channels: { w: [{ time: 0, value: 0.5, interpolation: 'step' }] } },
+  ] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  playback.seek(0.5);
+  const frames = [];
+  t.after(mobx.autorun(() => {
+    frames.push(SceneValues({ node, playback }).props.value);
+  }));
+  const initial = frames.at(-1);
+  assert.equal(initial[particleTint].readOnly, true);
+  assert.deepEqual([...initial.translate.values], [4, 0, 0]);
+  node.transformRuntime.setPosition(9, 2, 3);
+  node.particleRuntime.material.parameter('tint').value = [0, 1, 0, 1];
+  let ticks = 0;
+  const frame = () => playback.frame(100, graph, async () => { ticks++; });
+  await frame();
+  assert.equal(ticks, 31);
+  assert.deepEqual([...node.renderNode.translate], [4, 2, 3]);
+  assert.deepEqual([...frames.at(-1).translate.values], [4, 2, 3]);
+  assert.deepEqual([...frames.at(-1)[particleTint].values], [0, 1, 0, 0.5]);
+  assert.deepEqual([...initial.translate.values], [4, 0, 0]);
+  assert.equal(frames.length, 2);
+  await frame();
+  assert.equal(frames.length, 2);
+  assert.equal(ticks, 31);
+  playback.stop();
+  assert.equal(frames.at(-1), null);
 });

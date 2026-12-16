@@ -120,6 +120,9 @@ The [fixture](../tests/rendering/builtins.mjs) renders a cube under a directiona
 - The directional shadow pass includes or excludes the cube according to the light, the Cube shadow setting and object activation.
 - Changing materials replaces the drawable. Parent movement, zero scale, recovery and disabling the cube update picking.
 - Player speed affects the rendered position. A partial color track leaves unkeyed light channels live while paused. Scene stop restores the authored image.
+- Two cubes can share a pipeline while using different material buffers. Removing one leaves the surviving cube's color and upload count unchanged.
+- A pinned material preview masks live writes. Unpinning restores scene animation, and stopping the player reveals the latest live color.
+- Four particles share a single emitter upload across two mesh draws.
 
 The test fails on WebGPU validation errors. Its pixel probes and shadow caster checks cover specific regressions. It does not compare full images or measure GPU frame time.
 
@@ -323,3 +326,36 @@ The dense workload allocated about 90% less per step than the recorded 8.5 run (
 Individual shader parameter samples sometimes measured zero at Chrome's clock resolution. The timed batches now average eight distinct, evenly spaced evaluations ending at each original checksum position. The reported p95 is for these normalized batches. Earlier single-step percentiles are less directly comparable. Warmup, allocation sampling and GC tracing still use single evaluations.
 
 The transform-only script workload measured 3.6 ms median and 4.1 ms p95, with no sampled allocation or traced collections. Isolated trials of alternative array storage and translation updates showed no consistent advantage. The existing transform implementation and budgets remain unchanged. Prior misses and variation between runs warrant monitoring in 8.7.
+
+## Milestone 8.7 integration verification
+
+Comparison with the [8.0 baseline](../tests/performance/animation-baseline.json) on Apple M1 and Chrome 159. Each cell shows 8.0 → 8.7. The final animation check passed all five workloads across three launches with the original limits, environment checks and batch checksums.
+
+| Workload | Median ms | p95 ms | Setup ms | Allocated KiB per step | Retained MiB | Collections per 20 steps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| denseTracks | 4.1 → 1.7 | 5.1 → 2.2 | 119.5 → 142.6 | 2,176.9 → 97.7 | 15.94 → 16.98 | 18 → 2 |
+| partialChannels | 0.5 → 0.3 | 0.8 → 0.5 | 35.5 → 47.5 | 383.1 → 30.4 | 7.13 → 7.42 | 4 → 0 |
+| layerBlend | 0.8 → 0.4 | 1.4 → 0.5 | 41.1 → 55.0 | 773.1 → 56.9 | 7.21 → 7.59 | 9 → 0 |
+| shaderParameters | 0.4 → 0.075 | 1.0 → 0.1125 | 223.5 → 234.5 | 373.5 → 27.2 | 40.72 → 40.91 | 8 → 0 |
+| materialSwap | 2.5 → 0.2 | 3.8 → 0.4 | 210.9 → 226.2 | 711.4 → 64.1 | 40.39 → 40.57 | 9 → 1 |
+
+Dense playback took about 59% less time at the median and allocated about 96% less per step. Retaining bindings and rows increased dense heap use by 1.04 MiB. Setup took longer in all five workloads. The shader timing method changed in 8.6 to accommodate browser clock precision. Its percentiles compare single steps with normalized batches of eight distinct samples. Allocation sampling still measures individual steps.
+
+The [integration checks](property-system.md#milestone-87-integration-verification) passed 112 scene history tests, 64 animation and budget tests, three property tests and a 30-frame WebGPU fixture. The new rendering checks verify isolated placement writes and pinned preview restoration. The lighting buffer still received six uploads.
+
+### Outstanding timing checks
+
+The first run exceeded setup limits in all five animation workloads. Rerunning the suite separately after the build and integration tests produced the passing measurements above. Property and particle timings also varied. Two isolated property runs measured the transform script at 6.1 and 5.6 ms median. A final paired run used the unmodified 8.6 commit `f5d0ff6` followed by the 8.7 workspace, with three Chrome launches per revision per suite. These are all the 8.7 misses in that comparison, in milliseconds.
+
+| Workload and metric | Limit | 8.6 control | 8.7 |
+| --- | ---: | ---: | ---: |
+| Plain field reads, median | 1.6 | 2.1 | 1.9 |
+| Plain field reads, p95 | 1.8 | 2.3 | 2.0 |
+| Transform script, median | 4.2 | 5.9 | 5.4 |
+| Transform script, p95 | 4.625 | 6.3 | 6.2 |
+| Burst births, setup | 8.96 | 14.0 | 15.0 |
+| Billboard pose, setup | 28.56 | 32.3 | 28.8 |
+| Billboard draw, median | 7.44 | 8.2 | 9.9 |
+| Billboard draw, p95 | 11.0 | 13.7 | 18.0 |
+
+Six of eight property workloads and two of five particle workloads passed in the final workspace run. Checksums, allocation and retained heap stayed within their budgets. All eight timing misses reproduced on the control, including plain reads. These workloads do not exercise the changed playback notification path. The comparison does not establish a cause. Keep the limits unchanged and repeat on an idle reference machine, especially the GPU draw and transform script checks, before final performance sign-off.

@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–7 and 8.0–8.6 complete. Milestone 8.7 (integration verification) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 complete. Milestone 9 (shared Inspector controls) is next.** The [8.7 verification report](property-benchmarks.md#milestone-87-integration-verification) records outstanding timing budget misses. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -448,6 +448,14 @@ Each [destination](../src/Animation/TrackBindings.ts) owns its numeric rows. A s
 
 See the [allocation profiles and timing measurements](property-benchmarks.md#milestone-86-evaluation-performance).
 
+## Milestone 8.7 — Integration verification
+
+The [scene history suite](../tests/scene-history/scene-history.test.cjs) loads a saved clip and a legacy material into two nested prefab placements. The clip keys position X, light red and material alpha. Live writes to one placement remain isolated during playback, seeking, player stop and scene restart. The test checks the saved clip revision and descriptor, stored material values, reopened overrides, save count and undo/redo history. The headless fixture supplies the shader definition. The [WebGPU suite](../tests/rendering/builtins.mjs) checks the compiled shader separately.
+
+A fixed simulation step can update a reused channel row before the display pass sees it. Playback now remembers that change until the final pass. A regression test observes the Inspector's read-only values through 31 particle simulation ticks at a paused playhead. It checks that the final pose reaches the Inspector once and a repeated frame causes no additional update.
+
+The rendering suite checks two cubes using one material and separate uniform buffers. Removing one cube preserves the other's live handle and buffer. Pinning a preview masks live edits. Unpinning restores scene animation and releasing the track reveals the latest live value. See the [8.0 comparison and remaining performance risks](property-benchmarks.md#milestone-87-integration-verification).
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -523,7 +531,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
 | [x] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
 | [x] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
-| [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
+| [x] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |
 | [x] | 8.0. Establish baselines | Capture dense tracks, partial-channel writes, layer blending, exposed shader parameters and material invalidation. |
 | [x] | 8.1. Consolidate animation metadata | Connect component schemas and animation metadata while preserving clip compatibility and animation-only channels. |
 | [x] | 8.2. Compile track bindings | Resolve destinations, channels and constraints outside steady playback. |
@@ -531,7 +539,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.4. Compile material bindings | Resolve exposed shader parameters and per-instance destinations ahead of sampling. |
 | [x] | 8.5. Manage invalidation | Refresh stale destinations on hierarchy, component, clip, material and shader changes. Release obsolete bindings. |
 | [x] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
-| [ ] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
+| [x] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
 | [ ] | 9. Generate common Inspector controls | Use shared definitions for common fields, retain custom controls and verify override and recording behavior. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |
 

@@ -184,10 +184,48 @@ window.verifyBuiltins = async () => {
   check(writes.get(buffer) === 1, 'Masked or unchanged values triggered a write');
   color.value = [1, 0, 1, 1];
   expectPixel('paused live material', await draw(0, true), [0, 0, 255]);
+  // Two placements share one asset. Switch visibility to read the same
+  // pixel from each while retaining both GPU allocations.
+  const sibling = makeNode(5, { Transform: {}, Cube: { materialId: 2, castShadows: false } });
+  parent.addNode(sibling);
+  const siblingColor = sibling.cubeRuntime.material.parameter('Tint');
+  siblingColor.value = [1, 0, 0, 1];
+  const readyBy = performance.now() + 10000;
+  while (!sibling.cubeDrawable && !scene.treeError && performance.now() < readyBy) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  check(sibling.cubeDrawable, scene.treeError || 'Timed out loading sibling material');
+  transform.enabled = false;
+  expectPixel('independent sibling material', await draw(0, false), [255, 0, 0]);
+  const siblingMaterial = sibling.cubeDrawable.material;
+  const siblingBuffer = siblingMaterial.fragBindings.uniformsBuffer;
+  check(siblingMaterial.pipeline === box.cubeDrawable.material.pipeline && siblingBuffer !== buffer,
+    'Expected a shared pipeline with independent placement buffers');
+  check(writes.get(siblingBuffer) === 1 && writes.get(buffer) === 2, 'Sibling contaminated material uploads');
+  sibling.detachSelf();
+  sibling.releaseBindings();
+  check(!siblingColor.valid && color.valid, 'Removing a placement released the wrong handle');
+  transform.enabled = true;
+  expectPixel('original after sibling removal', await draw(0, true), [0, 0, 255]);
+  check(writes.get(buffer) === 2, 'Unchanged original material was uploaded again');
+
+  const preview = { position: [0, 0, 0], pinnedMaterials: true,
+    components: { [track.target.property]: [1, 1, 0, 1] } };
+  motion.pin({ node: box, clip: { ...tint, tracks: [track] }, time: 0, overlays: [{ node: box, preview }] });
+  await motion.frame(0, renderer.scene, async () => {});
+  expectPixel('pinned material', await draw(0, true), [255, 255, 0]);
+  color.value = [1, 1, 0, 1];
+  await motion.frame(0, renderer.scene, async () => {});
+  expectPixel('pinned material after live write', await draw(0, true), [255, 255, 0]);
+  check(writes.get(buffer) === 3, 'Pinned preview uploaded unchanged values');
+  motion.pin();
+  expectPixel('unpin restores masked material', await draw(0, true), [0, 255, 0]);
+  check(writes.get(buffer) === 4, 'Restoring the suspended pose did not update its buffer');
+  color.value = [1, 0, 1, 1];
   box.animationPlayerRuntime.stop();
   await motion.frame(0, renderer.scene, async () => {});
   expectPixel('released material', await draw(0, true), [255, 0, 255]);
-  check(writes.get(buffer) === 3, 'Expected one upload per changed material');
+  check(writes.get(buffer) === 5, 'Expected one upload per changed material');
   motion.stop();
   check(!color.valid, 'Stale handle after material reset');
   expectPixel('reset material', await draw(0, true), [255, 255, 255]);

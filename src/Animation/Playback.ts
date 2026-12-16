@@ -200,6 +200,7 @@ export default class Playback {
   private overlays = new Map<SceneNode, PositionPreview>();
   private emitters: unknown[] = [];
   private displayedTime?: number;
+  private pendingPoseChange = false;
 
   constructor(private root: SceneNode, private library: ClipLibrary) {
     makeObservable(this, {
@@ -627,6 +628,7 @@ export default class Playback {
   }
 
   private release() {
+    this.pendingPoseChange = false;
     this.displayedTime = undefined;
     for (const [node, value] of this.overlays) {
       if (node.positionPreview === value) node.setPositionPreview();
@@ -649,7 +651,7 @@ export default class Playback {
       repeated = false;
     }
     let conflicts = 0;
-    let changed = this.displayedTime !== time;
+    let changed = this.pendingPoseChange;
     for (let d = 0; d < this.destinations.length; d++) {
       const dest = this.destinations[d];
       const node = dest.node;
@@ -744,8 +746,11 @@ export default class Playback {
         changed = true;
       }
     }
+    // Simulation can update a reused row before the display pass samples
+    // the same tick. Publish that change once, even while paused.
+    this.pendingPoseChange = intermediate && changed;
     if (intermediate) return;
-    if (changed) this.notify();
+    if (changed || this.displayedTime !== time) this.notify();
     this.displayedTime = time;
     runInAction(() => {
       this.warning = conflicts ? conflicts + ' conflicting channels left unanimated'

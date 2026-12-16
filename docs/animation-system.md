@@ -93,7 +93,7 @@ The [animation definitions](../src/Properties/Animation.ts) supply both the comp
 
 [Binding invalidation](property-system.md#milestone-85-binding-invalidation) also runs while paused. Removing a target releases its pose and shows a missing-target warning. Restoring the matching component, clip or shader field reapplies the pose at the current playhead. Moving an object within the same prefab boundary preserves its live material handles. Deleting the placement invalidates them.
 
-The [evaluation loop](property-system.md#milestone-86-evaluation-performance) reuses pose and channel storage. Consumers that hold a value beyond the current sample should copy it. During a pause, live writes still update unkeyed channels and blends. Changing the active clip at the same time releases channels that the new clip leaves unkeyed.
+The [evaluation loop](property-system.md#milestone-86-evaluation-performance) reuses pose and channel storage. Consumers that hold a value beyond the current sample should copy it. During a pause, live writes still update unkeyed channels and blends. When particle replay runs multiple simulation ticks, the Inspector receives the final pose even if the playhead stays at the same time. Changing the active clip at the same time releases channels that the new clip leaves unkeyed.
 
 ### Milestone 7 · Material and shader animation
 
