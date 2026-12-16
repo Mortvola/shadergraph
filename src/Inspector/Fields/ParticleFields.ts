@@ -27,15 +27,10 @@ function descriptor<T extends Descriptor>(property: PropertyBase & {
         // or gradient alive. Rebuilding it would detach the popup's selection.
         const same = comparer.structural(get(), value);
         if (same && property.override === override) return;
-        property.disableReaction();
-        try {
-          runInAction(() => {
-            if (!same) property.applyDescriptor(value);
-            property.override = override;
-          });
-        } finally {
-          property.enableReaction();
-        }
+        runInAction(() => {
+          if (!same) property.applyDescriptor(value);
+          property.override = override;
+        });
       },
     },
   };

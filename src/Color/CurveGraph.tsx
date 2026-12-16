@@ -96,7 +96,7 @@ const CurveGraph = observer(function CurveGraph({
     const index = curve.points.findIndex(p => p.id === point.id);
     if (index < 0) return;
     const next = movePoint(point, handle, clamp(pos.x / width), clamp(1 - pos.y / height));
-    curve.updatePoint(index, next, override, false);
+    curve.updatePoint(index, next, override);
     if (!active.history.previewApplied()) finish(false);
   }
 

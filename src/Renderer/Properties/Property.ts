@@ -1,4 +1,4 @@
-import { comparer, observable, runInAction, toJS } from 'mobx';
+import { comparer, observable, reaction, runInAction, toJS } from 'mobx';
 import { RenderAlignment, RenderMode, ShapeType, SpaceType } from '../ParticleSystem/Types';
 import PropertyBase from './PropertyBase';
 import { vec3n, type Vec3n } from 'wgpu-matrix';
@@ -65,6 +65,25 @@ export class AuthoredProperty<T, D = T> extends PropertyBase {
 
 // Legacy fields can receive a callback after construction.
 export class Property<T, D = T> extends AuthoredProperty<T, D> {
+  private callback?: () => void;
+  private disposeChange?: () => void;
+
+  get onChange() { return this.callback; }
+
+  set onChange(callback: (() => void) | undefined) {
+    if (callback === this.callback) return;
+    this.callback = callback;
+    if (!callback) {
+      this.disposeChange?.();
+      this.disposeChange = undefined;
+    } else if (!this.disposeChange) {
+      this.disposeChange = reaction(
+        () => ({ value: this.value, override: this.override }),
+        () => this.callback?.(),
+      );
+    }
+  }
+
   // Editor synchronization also runs for silent replacements.
   onAssign?: (value: unknown) => void;
 
@@ -76,7 +95,6 @@ export class Property<T, D = T> extends AuthoredProperty<T, D> {
   constructor(value: T | undefined, defaultValue: T, onChange?: () => void) {
     super(value, defaultValue);
     this.onChange = onChange;
-    this.reactOnChange(() => ({ value: this.value, override: this.override }));
   }
 
   set(value?: T, override = false) {
@@ -84,11 +102,15 @@ export class Property<T, D = T> extends AuthoredProperty<T, D> {
   }
 
   replace(value: T, override = false) {
-    this.disableReaction();
+    const callback = this.onChange;
+    if (!callback) return super.replace(value, override);
+
+    // Loading and replay must stay silent even inside a larger MobX action.
+    this.onChange = undefined;
     try {
       super.replace(value, override);
     } finally {
-      this.enableReaction();
+      this.onChange = callback;
     }
   }
 }

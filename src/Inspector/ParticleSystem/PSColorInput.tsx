@@ -1,4 +1,5 @@
 import React from 'react';
+import { runInAction } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import ColorPicker from '../../Color/ColorPicker';
 import GradientEditor, { type GradientHistory } from '../../Color/GradientEditor';
@@ -27,7 +28,7 @@ const PSColorInput = observer(function PSColorInput({ node, owner, spec }: {
     },
     edit(mutation, discrete = false) {
       if (field.readOnly || (!field.previewing && !field.begin())) return;
-      const result = value.editWithoutAutosave(mutation);
+      const result = runInAction(mutation);
       if (!field.previewApplied()) {
         field.cancel();
         return;

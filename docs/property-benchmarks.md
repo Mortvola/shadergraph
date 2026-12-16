@@ -493,3 +493,19 @@ On December 16, 2026 the [field synchronization change](property-system.md#miles
 | Second burst count curve | 0.2250 | 0.0625 | 0.0875 | 110.5 | 39.3 |
 
 The first implementation built the initial descriptor twice. Burst birth setup measured 9.2 ms against an 8.96 ms limit. Reusing the first field pass to initialize both snapshots eliminated the duplicate work. Setup measured 7.3 ms in the final run. Allocation values are sampled estimates.
+
+## Milestone 10.2.3 — Particle reaction cleanup
+
+The [scene history probe](../tests/scene-history/scene-history.test.cjs) measured one reaction registration for a default particle component, down from 37. Silent rate replacement went from one registration to zero. The scene name still registers one callback. Default Cube and Animation Player components now register zero reactions, down from two and four respectively. These counts exclude computed values and React observers.
+
+On December 16, 2026 both particle suites passed all five workloads each with unchanged budgets and three browser launches per suite. The table compares the 10.2.2 and 10.2.3 editing runs. Setup includes loading the nested prefab fixture and opening the gesture. Retained heap includes the entire warmed fixture. Allocations are sampled estimates.
+
+| Gesture | Setup ms 10.2.2 | Setup ms 10.2.3 | Heap MiB 10.2.2 | Heap MiB 10.2.3 | KiB/step 10.2.2 | KiB/step 10.2.3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Emission rate | 12.6 | 12.4 | 1.31 | 1.23 | 7.2 | 7.2 |
+| Lifetime curve | 6.5 | 5.6 | 0.97 | 0.93 | 28.1 | 22.4 |
+| Size Y curve | 5.4 | 5.4 | 0.93 | 0.86 | 56.2 | 52.9 |
+| Gradient opacity key | 5.7 | 5.2 | 0.91 | 0.81 | 37.0 | 33.8 |
+| Second burst count curve | 5.5 | 5.3 | 0.96 | 0.88 | 39.3 | 39.3 |
+
+The median lifetime preview fell from 0.0500 to 0.0375 ms. Other preview medians and all five simulation medians matched the preceding run at the measured precision. All five Inspector gestures still produced zero full component snapshots in 32 updates.

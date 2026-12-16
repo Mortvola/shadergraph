@@ -44,7 +44,6 @@ class PSValue3D extends PropertyBase {
   constructor(
     descriptor?: PSValue3DDescriptor,
     defaultDescriptor?: PSValue3DDescriptor,
-    onChange?: () => void,
   ) {
     super()
 
@@ -54,15 +53,6 @@ class PSValue3D extends PropertyBase {
     if (d) {
       this.applyDescriptor(d)
     }
-
-    this.onChange = onChange;
-
-    this.reactOnChange(() => ({
-      override: this.override,
-      separateAxes: this._separateAxes,
-      style: this._style,
-      values: this.values.map((v) => v.observables()),
-    }))
   }
 
   update(descriptor?: PSValue3DDescriptor, override = false) {
@@ -71,15 +61,6 @@ class PSValue3D extends PropertyBase {
         this.applyDescriptor(descriptor);
         this.override = override;
       });
-    }
-  }
-
-  replaceDescriptor(descriptor: PSValue3DDescriptor, override: boolean) {
-    this.disableReaction();
-    try {
-      this.update(descriptor, override);
-    } finally {
-      this.enableReaction();
     }
   }
 

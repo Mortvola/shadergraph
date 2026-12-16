@@ -1,12 +1,8 @@
 import { observable, runInAction } from 'mobx';
-import type PropertyBase from './PropertyBase';
 import PSCurve from './PSCurve';
 import { type PropertyType } from './Types';
 
-type PSValue2Parent = Pick<
-  PropertyBase,
-  'override' | 'disableReaction' | 'enableReaction'
->;
+type PSValue2Parent = { override: boolean };
 
 class PSValue2 {
   @observable
@@ -49,17 +45,6 @@ class PSValue2 {
     this.parent = parent;
 
     this.curve = [new PSCurve(parent), new PSCurve(parent)]
-  }
-
-  observables() {
-    return ({
-      value: this._value,
-      curveRange: this._curveRange,
-      curve: [
-        { points: this.curve[0].points },
-        { points: this.curve[1].points },
-      ],
-    })
   }
 }
 

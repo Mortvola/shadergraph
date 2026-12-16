@@ -19,7 +19,7 @@ export async function verifyParticleBindings(check) {
   const curve = () => props(first).lifetime.curve[1];
   const move = y => {
     const live = curve();
-    live.updatePoint(0, { ...live.points[0], y }, lifetime.override, false);
+    live.updatePoint(0, { ...live.points[0], y }, lifetime.override);
     check(lifetime.previewApplied() && curve() === live, 'Applied curve preview rebuilt the editor');
   };
   check(!lifetime.previewApplied() && lifetime.begin(), 'Applied preview requires an active edit');
@@ -100,7 +100,7 @@ export async function verifyParticleBindings(check) {
 
   const color = bind('color');
   const tint = props(scene.root).lifetimeColor.color;
-  const alpha = value => tint.editWithoutAutosave(() => tint.gradients[1].alphaChange(0, value));
+  const alpha = value => tint.gradients[1].alphaChange(0, value);
   const before = server.writes.length;
   color.begin();
   alpha(64);
@@ -134,7 +134,7 @@ export async function verifyParticleBindings(check) {
   const row = props(first).emissions.bursts.get()[0];
   bursts.begin();
   const count = row.count.curve[0];
-  count.updatePoint(0, { ...count.points[0], y: 9 }, false, false);
+  count.updatePoint(0, { ...count.points[0], y: 9 }, false);
   check(bursts.previewApplied(), 'Burst count preview');
   bursts.commit();
   await scene.pendingSaves;

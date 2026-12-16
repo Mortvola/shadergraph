@@ -73,9 +73,9 @@ export async function particleGesture(name) {
   function move(n) {
     if (name === 'rate') return field.preview(expected(n));
     if (name === 'startColor') {
-      props.startColor.editWithoutAutosave(() => active.moveAlphaKey(1, 0.25 + n / 128));
+      active.moveAlphaKey(1, 0.25 + n / 128);
     } else {
-      active.updatePoint(0, { ...active.points[0], y: n / 64 }, field.override, false);
+      active.updatePoint(0, { ...active.points[0], y: n / 64 }, field.override);
     }
     return field.previewApplied();
   }

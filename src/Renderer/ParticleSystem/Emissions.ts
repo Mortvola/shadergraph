@@ -83,7 +83,7 @@ class Emissions extends PSModule {
         row.interval = descriptor.interval ?? 1;
         row.probability = descriptor.probability;
         if (!comparer.structural(packed[index].count, descriptor.count)) {
-          row.count.replaceDescriptor(descriptor.count ?? {}, false);
+          row.count.update(descriptor.count ?? {}, false);
         }
         return row;
       });

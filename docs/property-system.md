@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.2.2 complete. Milestone 10.2.3 (redundant particle reactions) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.2.3 complete. Milestone 10.2.4 (particle integration verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -755,7 +755,13 @@ At 10.2.1 the synchronization reaction still built 32 descriptors per 32 preview
 
 The editor merges the patch independently into the authored reset state and [live settings](../src/Renderer/ParticleSystem/ParticleRuntime.ts). Unchanged branches retain their identity. Equal authored values leave unrelated live edits intact. Emission rate and enablement continue to update their runtime scalars directly on assignment. Clearing a mesh or material carries an explicit undefined value in the internal patch. Stored overrides keep their existing semantics.
 
-The [Inspector checks](../tests/inspector/particle-gestures.mjs) now require zero whole-component snapshots during all five drags. [Scene history tests](../tests/scene-history/scene-history.test.cjs) cover batched scalar and nested mutations, equal replacements, asset clearing, sampler identity and reset parity. See the [measurements](property-benchmarks.md#milestone-1022--particle-field-synchronization). Milestone 10.2.3 can remove redundant callback reactions while preserving the component reaction and its tracking of in-place edits.
+The [Inspector checks](../tests/inspector/particle-gestures.mjs) now require zero whole-component snapshots during all five drags. [Scene history tests](../tests/scene-history/scene-history.test.cjs) cover batched scalar and nested mutations, equal replacements, asset clearing, sampler identity and reset parity. See the [measurements](property-benchmarks.md#milestone-1022--particle-field-synchronization).
+
+## Milestone 10.2.3 — Particle reaction cleanup
+
+A default [particle component](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) registers one MobX reaction, down from 37. That reaction batches authored changes and tracks in-place edits through the cached descriptors introduced in 10.2.2. Silent rate replacements, burst creation, curve drags and gradient edits need no new reaction registrations. The Inspector still groups related changes in MobX actions. The field transaction owns preview, cancellation and persistence.
+
+[Shared properties](../src/Renderer/Properties/Property.ts) create a reaction when a callback is attached, including after construction. Swapping the callback reuses the reaction and clearing it releases the observer. Replacements remain silent for callback-backed properties such as scene names. The [regression tests](../tests/scene-history/scene-history.test.cjs) cover late callback assignment, silent replacement, disposal and reaction counts. See the [benchmark comparison](property-benchmarks.md#milestone-1023--particle-reaction-cleanup).
 
 ## Remaining technical debt
 
@@ -853,7 +859,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.2.0. Establish particle authoring coverage | [Measure continuous editing](#milestone-1020--particle-authoring-baseline) and exercise field-only save failures. |
 | [x] | 10.2.1. Remove particle autosave callbacks | [Keep particle persistence explicit](#milestone-1021--particle-autosave-removal) and verify direct mutations leave storage and history untouched. |
 | [x] | 10.2.2. Synchronize particle fields | [Batch changed fields](#milestone-1022--particle-field-synchronization) while preserving live values and authored resets. |
-| [ ] | 10.2.3. Remove redundant reactions | Retire particle reactions once explicit synchronization covers their callers. |
+| [x] | 10.2.3. Remove redundant reactions | [Retain one component reaction](#milestone-1023--particle-reaction-cleanup) and observe shared fields only while a callback is attached. |
 | [ ] | 10.2.4. Verify particle integration | Recheck persistence, prefab overrides, preview, replay and reset. Compare editing and simulation against their baselines. |
 | [ ] | 10.3. Consolidate persistence | Preserve player clip and autoplay dependencies, rename behavior and recovery. Remove obsolete queue branches after their last callers migrate. |
 | [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |

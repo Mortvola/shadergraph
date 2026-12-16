@@ -6,7 +6,9 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.2.1 update.** [Particle cleanup](property-system.md#milestone-1021--particle-autosave-removal) removed particle save callbacks and `SceneObject.saveComponent`. The runtime synchronization reaction remains active. Name changes and Animation Player placement edits still use the shared descriptor queue.
 
-**10.2.2 update.** [Particle field synchronization](property-system.md#milestone-1022--particle-field-synchronization) reduced the silent rate edit to zero component snapshots. A default particle component still registers 37 reactions and silent rate replacement re-registers one. In 10.2.3 remove redundant callback reactions while retaining nested edit tracking and batched synchronization.
+**10.2.2 update.** [Particle field synchronization](property-system.md#milestone-1022--particle-field-synchronization) reduced the silent rate edit to zero component snapshots. At that point a default particle component still registered 37 reactions and silent rate replacement re-registered one.
+
+**10.2.3 update.** [Particle reaction cleanup](property-system.md#milestone-1023--particle-reaction-cleanup) reduced those counts to one and zero respectively. The remaining component reaction tracks in-place edits and batches runtime patches. Shared fields attach an observer only while they have a callback. The tables below preserve the 10.0 measurements.
 
 ## Which writes still use snapshots?
 

@@ -1,7 +1,7 @@
 import { observable, runInAction } from 'mobx';
 import type { PSCurveDescriptor, PSCurvePoint } from '../ParticleSystem/Types';
 
-type ParentType = { override: boolean, disableReaction: () => void, enableReaction: () => void };
+type ParentType = { override: boolean };
 
 function copyPoint({ id, x, y, leftCtrl, rightCtrl }: PSCurvePoint): PSCurvePoint {
   return {
@@ -124,33 +124,25 @@ class PSCurve {
     }
   }
 
-  setPoints(points: PSCurvePoint[], override?: boolean, persist?: boolean) {
+  setPoints(points: PSCurvePoint[], override?: boolean) {
     runInAction(() => {
       if (this.parent){
         this.parent.override = override ?? this.parent.override
       }
 
-      if (!persist) {
-        this.parent?.disableReaction()
-      }
-
       this.points = points;
       this.sanitize();
-
-      if (!persist) {
-        this.parent?.enableReaction()
-      }
     })
   }
 
-  updatePoint(index: number, updatedPoint: PSCurvePoint, override: boolean, persist: boolean) {
+  updatePoint(index: number, updatedPoint: PSCurvePoint, override: boolean) {
     const points = [
       ...this.points.slice(0, index),
       updatedPoint,
       ...this.points.slice(index + 1),
     ]
 
-    this.setPoints(points, override, persist)
+    this.setPoints(points, override)
   }
 }
 

@@ -11,8 +11,6 @@ export const isModule = (r: unknown): r is PSModuleInterface => (
 
 export interface PropertyBaseInterface {
   override: boolean
-
-  reactOnChange(observables: () => unknown): void
 }
 
 export const removeUndefinedKeys = <T extends Record<string, unknown>>(obj: T): T | undefined => {

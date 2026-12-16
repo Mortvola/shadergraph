@@ -43,9 +43,7 @@ class PSColor extends PropertyBase {
   @observable.ref
   accessor gradients: [Gradient, Gradient];
 
-  constructor(
-    descriptor?: PSColorDescriptor, onChange?: () => void,
-  ) {
+  constructor(descriptor?: PSColorDescriptor) {
     super();
 
     this.gradients = [new Gradient(this), new Gradient(this)]
@@ -53,24 +51,6 @@ class PSColor extends PropertyBase {
     if (descriptor) {
       this.applyDescriptor(descriptor)
     }
-
-    this.onChange = onChange;
-
-    this.reactOnChange(() => ({
-      override: this.override,
-      type: this._type,
-      color: this._color,
-      gradients: [
-        {
-          alphaKeys: this.gradients[0].alphaKeys,
-          colorKeys: this.gradients[0].colorKeys,
-        },
-        {
-          alphaKeys: this.gradients[1].alphaKeys,
-          colorKeys: this.gradients[1].colorKeys,
-        },
-      ],
-    }));
   }
 
   update(descriptor?: PSColorDescriptor, override = false) {
@@ -79,15 +59,6 @@ class PSColor extends PropertyBase {
         this.applyDescriptor(descriptor);
         this.override = override;
       });
-    }
-  }
-
-  editWithoutAutosave<T>(edit: () => T): T {
-    this.disableReaction();
-    try {
-      return runInAction(edit);
-    } finally {
-      this.enableReaction();
     }
   }
 

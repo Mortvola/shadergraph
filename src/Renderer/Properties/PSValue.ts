@@ -64,7 +64,6 @@ class PSValue extends PropertyBase {
   constructor(
     descriptor?: PSValueDescriptor,
     defaultDescriptor?: PSValueDescriptor,
-    onChange?: () => void,
   ) {
     super()
 
@@ -74,19 +73,6 @@ class PSValue extends PropertyBase {
     if (d) {
       this.applyDescriptor(d)
     }
-
-    this.onChange = onChange;
-
-    this.reactOnChange(() => ({
-      override: this.override,
-      type: this._type,
-      value: this._value,
-      curveRange: this._curveRange,
-      curve: [
-        { points: this.curve[0].points },
-        { points: this.curve[1].points },
-      ],
-    }))
   }
 
   update(descriptor?: PSValueDescriptor, override = false) {
@@ -95,15 +81,6 @@ class PSValue extends PropertyBase {
         this.applyDescriptor(descriptor);
         this.override = override;
       });
-    }
-  }
-
-  replaceDescriptor(descriptor: PSValueDescriptor, override: boolean) {
-    this.disableReaction();
-    try {
-      this.update(descriptor, override);
-    } finally {
-      this.enableReaction();
     }
   }
 

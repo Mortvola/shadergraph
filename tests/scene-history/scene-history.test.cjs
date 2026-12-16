@@ -1680,9 +1680,29 @@ test('failed property writes restore the confirmed value without overwriting a n
   }
 });
 
+test('shared properties observe callbacks only while attached and keep replacements silent', t => {
+  const reactions = t.mock.method(mobx, 'reaction');
+  const field = new properties.PSNumber(2);
+  const changes = [];
+  field.replace(3);
+  assert.equal(reactions.mock.callCount(), 0);
+  field.onChange = () => changes.push(field.get());
+  field.set(4);
+  field.onChange = () => changes.push(-field.get());
+  field.set(5);
+  assert.equal(reactions.mock.callCount(), 1);
+  mobx.runInAction(() => field.replace(6));
+  field.set(7);
+  field.onChange = undefined;
+  field.set(8);
+  assert.equal(mobx.getObserverTree(field, 'override').observers?.length ?? 0, 0);
+  field.onChange = () => changes.push(field.get());
+  field.set(9);
+  assert.deepEqual(changes, [4, -5, -7, 9]);
+});
+
 test('live writes bypass authoring reactions, component snapshots and scene saves', t => {
-  // Count registrations, not retained observers. Report the cost without
-  // making the existing number of authoring reactions a requirement.
+  // Subtract the scene name callback to isolate component registrations.
   const reactions = t.mock.method(mobx, 'reaction');
   const make = components => sceneObjectModule.default.fromDescriptor(
     { id: 1, name: 'Probe', components }, new Map(components.map(type => [type, {}])),
@@ -1693,9 +1713,11 @@ test('live writes bypass authoring reactions, component snapshots and scene save
     return reactions.mock.callCount() - before;
   };
   const name = registrations([]);
+  assert.equal(name, 1);
   for (const type of ['Transform', 'Light', 'Cube', 'AnimationPlayer', 'ParticleSystem']) {
     const count = registrations([type]) - name;
-    if (type === 'Transform') assert.equal(count, 0);
+    if (type === 'Transform' || type === 'AnimationPlayer') assert.equal(count, 0);
+    if (type === 'ParticleSystem') assert.equal(count, 1);
     t.diagnostic(type + ' default construction reaction registrations: ' + count);
   }
 
@@ -1746,8 +1768,19 @@ test('live writes bypass authoring reactions, component snapshots and scene save
   assert.equal(saves.mock.callCount(), 0);
   assert.equal(snapshots.mock.callCount(), 0);
   assert.equal(speed.mock.callCount(), 0);
+  assert.equal(reactions.mock.callCount(), before);
   t.diagnostic('Silent rate edit: ' + snapshots.mock.callCount() + ' particle snapshots, '
     + (reactions.mock.callCount() - before) + ' reaction registrations');
+
+  particles.emissions.replaceBursts([{ time: 0, cycles: 1, interval: 1, probability: 1 }]);
+  const count = particles.emissions.bursts.get()[0].count;
+  count.curve[0].updatePoint(0, { ...count.curve[0].points[0], y: 0.5 }, false);
+  particles.startColor.gradients[0].alphaChange(0, 0);
+  assert.equal(node.particleRuntime.settings.emissions.bursts[0].count.curve[0].points[0].y, 0.5);
+  assert.equal(node.particleRuntime.settings.startColor.gradients[0].alphaKeys[0].value, 0);
+  assert.equal(reactions.mock.callCount(), before);
+  assert.equal(snapshots.mock.callCount(), 0);
+  assert.equal(saves.mock.callCount(), 0);
 });
 
 // Hold exactly one request. Restore the real method as soon as it starts so
@@ -2738,7 +2771,7 @@ test('particle value descriptors replay type changes, separate bounds, and commi
       scene.setComponentProperty(node, {
         componentType: 'ParticleSystem', path: [property], grouping, previewApplied,
         defaultValue: particleTypes.PARTICLE_VALUE_DEFAULTS[property],
-        field: { get: read, replace: (descriptor, override) => field.replaceDescriptor(descriptor, override) },
+        field: { get: read, replace: (descriptor, override) => field.update(descriptor, override) },
       }, { ...read(), ...changes });
     }
     async function saved() {
@@ -2776,10 +2809,10 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     edit('startSpeed', { type: Curve });
     await scene.pendingSaves;
     const point = startSpeed.curve[0].points[0];
-    startSpeed.curve[0].updatePoint(0, { ...point, y: 0.5 }, false, false);
+    startSpeed.curve[0].updatePoint(0, { ...point, y: 0.5 }, false);
     await delay(300);
     assert.equal((await saved()).startSpeed.curve[0].points[0].y, 1);
-    startSpeed.curve[0].updatePoint(0, { ...point, y: 0.25 }, false, false);
+    startSpeed.curve[0].updatePoint(0, { ...point, y: 0.25 }, false);
     edit('startSpeed', {}, 'discrete', true);
     await scene.pendingSaves;
     assert.equal((await saved()).startSpeed.curve[0].points[0].y, 0.25);
@@ -2794,7 +2827,7 @@ test('particle value descriptors replay type changes, separate bounds, and commi
     edit('startSpeed', { type: 'RandomCurve', curveRange: [2, 10] });
     await scene.pendingSaves;
     const second = startSpeed.curve[1];
-    second.updatePoint(0, { ...second.points[0], y: 0.75 }, false, false);
+    second.updatePoint(0, { ...second.points[0], y: 0.75 }, false);
     edit('startSpeed', {}, 'discrete', true);
     await scene.pendingSaves;
     await step('undo');
@@ -2833,7 +2866,7 @@ test('particle size and rotation history restores axis mode, individual axes, an
       scene.setComponentProperty(node, {
         componentType: 'ParticleSystem', path: [property], grouping, previewApplied,
         defaultValue: particleTypes.PARTICLE_VALUE_3D_DEFAULT,
-        field: { get: read, replace: (descriptor, override) => field.replaceDescriptor(descriptor, override) },
+        field: { get: read, replace: (descriptor, override) => field.update(descriptor, override) },
       }, { ...read(), ...changes });
     }
     function editAxis(index, bound) {
@@ -2880,10 +2913,10 @@ test('particle size and rotation history restores axis mode, individual axes, an
     await scene.pendingSaves;
     const curve = startRotation.values[2].curve[0];
     const point = curve.points[0];
-    curve.updatePoint(0, { ...point, y: 0.45 }, false, false);
+    curve.updatePoint(0, { ...point, y: 0.45 }, false);
     await delay(300);
     assert.equal((await saved()).startRotation.values[2].curve[0].points[0].y, 1);
-    curve.updatePoint(0, { ...point, y: 0.3 }, false, false);
+    curve.updatePoint(0, { ...point, y: 0.3 }, false);
     edit('startRotation', {}, 'discrete', true);
     await scene.pendingSaves;
     assert.equal((await saved()).startRotation.values[2].curve[0].points[0].y, 0.3);
@@ -2897,7 +2930,7 @@ test('particle size and rotation history restores axis mode, individual axes, an
     edit('startRotation', { type: 'RandomCurve' });
     await scene.pendingSaves;
     const second = startRotation.values[2].curve[1];
-    second.updatePoint(0, { ...second.points[0], y: 0.7 }, false, false);
+    second.updatePoint(0, { ...second.points[0], y: 0.7 }, false);
     edit('startRotation', {}, 'discrete', true);
     await scene.pendingSaves;
     await step('undo');
@@ -2932,13 +2965,13 @@ test('particle start color restores gradient key edits and preserves other prope
     const { startColor } = node.sceneObject.components.ParticleSystem;
     const descriptor = () => startColor.toDescriptor(false);
     function edit(mutation, grouping) {
-      startColor.editWithoutAutosave(mutation);
+      mobx.runInAction(mutation);
       scene.setComponentProperty(node, {
         componentType: 'ParticleSystem', path: ['startColor'], grouping, previewApplied: true,
         defaultValue: {},
         field: {
           get: descriptor,
-          replace: (value) => startColor.editWithoutAutosave(() => startColor.applyDescriptor(value)),
+          replace: (value) => startColor.update(value),
         },
       }, descriptor());
     }
@@ -3175,16 +3208,7 @@ test('over-lifetime history preserves curves, colors, axes, and values when togg
         componentType: 'ParticleSystem', path, grouping, previewApplied, defaultValue,
         field: {
           get: read,
-          replace: (descriptor, override) => {
-            if (field instanceof PSColor) {
-              field.editWithoutAutosave(() => {
-                field.applyDescriptor(descriptor);
-                field.override = override;
-              });
-            } else {
-              field.replaceDescriptor(descriptor, override);
-            }
-          },
+          replace: (descriptor, override) => field.update(descriptor, override),
         },
       }, { ...read(), ...changes });
     }
@@ -3204,7 +3228,7 @@ test('over-lifetime history preserves curves, colors, axes, and values when togg
     await scene.pendingSaves;
     const sizeCurve = lifetimeSize.size.values[0].curve[0];
     const sizePoint = sizeCurve.points[0];
-    sizeCurve.updatePoint(0, { ...sizePoint, y: 0.25 }, false, false);
+    sizeCurve.updatePoint(0, { ...sizePoint, y: 0.25 }, false);
     assert.deepEqual((await saved()).lifetimeSize.size, baseSize);
     edit(['lifetimeSize', 'size'], lifetimeSize.size, particleTypes.PARTICLE_VALUE_3D_DEFAULT, {}, 'discrete', true);
     enable('lifetimeSize', lifetimeSize, false);
@@ -3228,8 +3252,7 @@ test('over-lifetime history preserves curves, colors, axes, and values when togg
       particleTypes.PARTICLE_VALUE_3D_DEFAULT, { separateAxes: true });
     enable('lifetimeColor', lifetimeColor, true);
     edit(['lifetimeColor', 'color'], lifetimeColor.color, {}, { type: particleTypes.PSColorType.Gradient });
-    let alphaId;
-    lifetimeColor.color.editWithoutAutosave(() => { alphaId = lifetimeColor.color.gradients[0].addAlphaKey(0.5).id; });
+    const alphaId = lifetimeColor.color.gradients[0].addAlphaKey(0.5).id;
     edit(['lifetimeColor', 'color'], lifetimeColor.color, {}, {}, 'discrete', true);
     enable('lifetimeVelocity', lifetimeVelocity, true);
     edit(['lifetimeVelocity', 'speedModifier'], lifetimeVelocity.speedModifier, {}, { value: [2, 1] }, 'typing');
@@ -3300,7 +3323,7 @@ test('remaining particle controls replay in order and preserve renderer asset as
       const field = particle.gravityModifier;
       edit(['gravityModifier'], {
         get: () => field.toDescriptor(false),
-        replace: (descriptor, override) => field.replaceDescriptor(descriptor, override),
+        replace: (descriptor, override) => field.update(descriptor, override),
       }, particleTypes.PARTICLE_VALUE_DEFAULTS.gravityModifier,
       { ...field.toDescriptor(false), value: [next, 0] }, 'typing');
     }
