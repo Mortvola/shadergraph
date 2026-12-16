@@ -1,0 +1,112 @@
+import {
+  axes, propertySpec, sample, targetKey, type Clip, type Curve, type Property, type PropertySpec, type PropertyTrack,
+} from './Clip.ts';
+import { readProperties, type Authored } from './Bindings.ts';
+import { activeClips, type Sequence } from './Sequence.ts';
+import type SceneNode from '../Scene/Types/SceneNode';
+
+type Channel = { index: number, bit: number, curve: Curve };
+
+// Curves belong to immutable clip revisions. A lone alpha curve still writes channel 3.
+export function compileChannels(track: PropertyTrack, spec: PropertySpec) {
+  const channels: Channel[] = [];
+  for (let index = 0; index < spec.labels.length; index++) {
+    const curve = track.channels[axes[index]];
+    if (curve?.length) channels.push({ index, bit: 1 << index, curve });
+  }
+  return channels;
+}
+
+type Input<S> = Channel & { source: S, clip: Clip, others?: Map<Clip, Curve> };
+
+type Slot<S> = {
+  property: Property, spec: PropertySpec, base: readonly number[], inputs: Input<S>[], written: number,
+};
+
+// A slot groups all players writing the same property on this placement.
+// Its four bits are local to the property, independent of how many shader fields exist.
+export class Destination<S> {
+  readonly slots: Slot<S>[] = [];
+  readonly position: readonly number[];
+  translate?: Slot<S>;
+  rotate?: Slot<S>;
+  scale?: Slot<S>;
+  color?: Slot<S>;
+  private readonly authored: Authored;
+  private materialsLoaded = false;
+
+  private readonly node: SceneNode;
+
+  constructor(node: SceneNode) {
+    this.node = node;
+    this.position = node.transformRuntime.position;
+    this.authored = readProperties(node.sceneObject.components);
+  }
+
+  bind(source: S, clip: Clip, track: PropertyTrack) {
+    const property = track.target.property;
+    let slot = this.slots.find(entry => entry.property === property);
+    if (!slot) {
+      // Observe material replacement only when a clip actually references a material.
+      if (property.startsWith('material:') && !this.materialsLoaded) {
+        Object.assign(this.authored, this.node.animatedMaterials);
+        this.materialsLoaded = true;
+      }
+      const authored = this.authored[property];
+      if (!authored) return false;
+      // These runtime vectors are updated in place, including on playback reset.
+      const live = this.node.transformRuntime;
+      const base = property === 'translate' ? this.position : property === 'rotate' ? live.rotation
+        : property === 'scale' ? live.scale : property === 'color' ? this.node.lightRuntime!.color : authored;
+      slot = { property, spec: propertySpec(property), base, inputs: [], written: 0 };
+      if (property === 'translate' || property === 'rotate' || property === 'scale' || property === 'color') {
+        this[property] = slot;
+      }
+      this.slots.push(slot);
+    }
+    // Mix once per player and channel. Most channels have only one contributing clip.
+    for (const { index, bit, curve } of compileChannels(track, slot.spec)) {
+      const input = slot.inputs.find(entry => entry.source === source && entry.index === index);
+      if (!input) slot.inputs.push({ index, bit, curve, source, clip });
+      else if (input.clip === clip) input.curve = curve;
+      else (input.others ??= new Map()).set(clip, curve);
+    }
+    return true;
+  }
+}
+
+// Pinned editor previews use the same curve layout. Keep draft edits and authored
+// fallbacks in the editor so paused edits don't require recompiling a sequence.
+export function compilePreview(tree: { root: Sequence, sequences: Map<number, Sequence> }) {
+  type Track = { id: string, spec: PropertySpec, channels: Channel[] };
+  type Row = { spec: PropertySpec, values: number[], conflicts: number };
+  const tracks = new Map<Clip, Track[]>();
+  for (const { clip } of tree.sequences.values()) {
+    tracks.set(clip, clip.tracks.map(track => {
+      const spec = propertySpec(track.target.property);
+      return { id: targetKey(track.target), spec, channels: compileChannels(track, spec) };
+    }));
+  }
+  return (time: number) => {
+    const sampled = new Map<string, Row>();
+    let conflicts = 0;
+    for (const [clip, times] of activeClips(tree.root, time)) {
+      for (const track of tracks.get(clip)!) {
+        let row = sampled.get(track.id);
+        if (!row) {
+          row = { spec: track.spec, values: [], conflicts: 0 };
+          sampled.set(track.id, row);
+        }
+        for (const { index, bit, curve } of track.channels) {
+          if (row.conflicts & bit) continue;
+          if (row.values[index] !== undefined || times.length > 1) {
+            row.conflicts |= bit;
+            conflicts++;
+          }
+          row.values[index] = sample(curve, times[0])!;
+        }
+      }
+    }
+    return { sampled, conflicts };
+  };
+}

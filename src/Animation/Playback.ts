@@ -3,9 +3,10 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
-import { descendants, readProperties, type Authored } from './Bindings';
+import { descendants } from './Bindings';
+import { Destination } from './TrackBindings';
 import {
-  addressKey, axes, constrain, propertySpec, sample, type Clip, type PropertyTrack, type Property,
+  addressKey, constrainValue, sample, type Clip, type Property,
 } from './Clip';
 import { activeClips, compileSequence, crossings, dispatchCrossing, type Sequence } from './Sequence';
 import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Machine';
@@ -18,8 +19,6 @@ type PlayerCommand = {
 type Source = {
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
-type Binding = { source: Source, property: Property, tracks: Map<Clip, PropertyTrack> };
-type Destination = { authored: Authored, bindings: Binding[], materialsLoaded?: boolean };
 export type Solo = {
   node: SceneNode, clip: Clip, time: number, playing: boolean,
   seek: (time: number) => void, toggle: () => void, stop: () => void,
@@ -70,7 +69,8 @@ function samplesAt(source: Source, time: number) {
     const tree = source.sequences.get(part.clipId);
     if (tree) samples.set(part, activeClips(tree, part.holdEnd ? tree.clip.duration : localTime(tree.clip, part.time)));
   }
-  return { parts, layers, samples };
+  const singlePart = parts.length === 1 && !layers.length ? samples.get(parts[0]) : undefined;
+  return { parts, layers, samples, singlePart };
 }
 
 const ignoreDrag = () => ({ move() {}, finish() {} });
@@ -102,7 +102,7 @@ export default class Playback {
   private finished = false;
   private sources = new Map<AnimationPlayer, Source>();
   private revision = observable.box(0);
-  private targets = new Map<SceneNode, Destination>();
+  private targets = new Map<SceneNode, Destination<Source>>();
   private simulation = new Simulation();
   private dispose?: () => void;
   private overlays = new Map<SceneNode, PositionPreview>();
@@ -119,7 +119,7 @@ export default class Playback {
   private rebuild(solo?: Solo) {
     const old = this.sources;
     const sources = new Map<AnimationPlayer, Source>();
-    const targets = new Map<SceneNode, Destination>();
+    const targets = new Map<SceneNode, Destination<Source>>();
     let missing = 0;
     for (const { node } of solo ? [solo] : descendants(this.root)) {
       const player = node.sceneObject.components.AnimationPlayer;
@@ -174,22 +174,8 @@ export default class Playback {
         for (const track of clip.tracks) {
           const target = nodes.get(addressKey(track.target));
           if (!target) { missing++; continue; }
-          const dest: Destination = targets.get(target) ?? {
-            authored: readProperties(target.sceneObject.components), bindings: [],
-          };
-          const property = track.target.property;
-          // Material swaps should only invalidate playback when a track uses the binding.
-          if (property.startsWith('material:') && !dest.materialsLoaded) {
-            Object.assign(dest.authored, target.animatedMaterials);
-            dest.materialsLoaded = true;
-          }
-          if (!dest.authored[property]) { missing++; continue; }
-          let binding = dest.bindings.find(b => b.source === source && b.property === property);
-          if (!binding) {
-            binding = { source, property, tracks: new Map() };
-            dest.bindings.push(binding);
-          }
-          binding.tracks.set(clip, track);
+          const dest = targets.get(target) ?? new Destination<Source>(target);
+          if (!dest.bind(source, clip, track)) { missing++; continue; }
           targets.set(target, dest);
         }
       }
@@ -469,56 +455,63 @@ export default class Playback {
   private apply(time: number, intermediate = false) {
     const states = new Map([...this.sources.values()].map(source => [source, samplesAt(source, time)]));
     let conflicts = 0;
-    for (const [node, { authored, bindings }] of this.targets) {
+    for (const [node, dest] of this.targets) {
       const values: Partial<Record<Property, number[]>> = {};
-      const written = new Set<string>();
-      let positionMask = 0;
-      let rotationMask = 0;
-      let scaleMask = 0;
-      let colorMask = 0;
-      for (const { source, property, tracks } of bindings) {
-        const state = states.get(source);
-        if (!state) continue;
-        const live = node.transformRuntime;
-        const base = property === 'translate' ? live.position : property === 'rotate' ? live.rotation
-          : property === 'scale' ? live.scale : property === 'color' ? node.lightRuntime!.color : authored[property]!;
-        axes.forEach((axis, i) => {
-          const result = mix(base[i], propertySpec(property).discrete, state.parts, state.layers, part => {
+      let active = false;
+      for (const slot of dest.slots) {
+        const { base, spec, inputs } = slot;
+        let row: number[] | undefined;
+        let written = 0;
+        for (const input of inputs) {
+          const state = states.get(input.source);
+          if (!state || (!input.others && state.singlePart && !state.singlePart.has(input.clip))) continue;
+          const { index: i, bit } = input;
+          const result = mix(base[i], spec.discrete, state.parts, state.layers, part => {
             let value: number | undefined;
-            for (const [clip, times] of state.samples.get(part) ?? []) {
-              const curve = tracks.get(clip)?.channels[axis];
+            const samples = state.samples.get(part);
+            if (!samples) return;
+            if (!input.others) {
+              const times = samples.get(input.clip);
+              if (!times) return;
+              if (times.length === 1) return constrainValue(spec, sample(input.curve, times[0])!);
+              conflicts++;
+              return base[i];
+            }
+            for (const [clip, times] of samples) {
+              const curve = clip === input.clip ? input.curve : input.others.get(clip);
               if (!curve) continue;
               if (value !== undefined || times.length > 1) {
                 conflicts++;
                 return base[i];
               }
-              value = constrain(property, sample(curve, times[0])!);
+              value = constrainValue(spec, sample(curve, times[0])!);
             }
             return value;
           });
-          if (result === undefined) return;
-          if (property === 'translate') positionMask |= 1 << i;
-          if (property === 'rotate') rotationMask |= 1 << i;
-          if (property === 'scale') scaleMask |= 1 << i;
-          if (property === 'color') colorMask |= 1 << i;
-          const row = values[property] ??= property === 'color' ? [base[0], base[1], base[2]] : [...base];
-          const id = property + axis;
-          if (written.has(id)) {
+          if (result === undefined) continue;
+          row ??= base.slice(0, spec.labels.length);
+          if (written & bit) {
             row[i] = base[i];
             conflicts++;
-          } else row[i] = constrain(property, result);
-          written.add(id);
-        });
+          } else row[i] = constrainValue(spec, result);
+          written |= bit;
+        }
+        slot.written = written;
+        if (row) {
+          active = true;
+          values[slot.property] = row;
+        }
       }
-      if (!written.size) {
+      if (!active) {
         if (this.overlays.has(node)) node.setPositionPreview();
         this.overlays.delete(node);
         continue;
       }
       const { translate, rotate, scale, ...components } = values;
       const overlay = {
-        position: (translate ?? node.transformRuntime.position) as Position,
-        positionMask, rotationMask, scaleMask, colorMask,
+        position: (translate ?? dest.position) as Position,
+        positionMask: dest.translate?.written ?? 0, rotationMask: dest.rotate?.written ?? 0,
+        scaleMask: dest.scale?.written ?? 0, colorMask: dest.color?.written ?? 0,
         rotation: rotate as Position | undefined, scale: scale as Position | undefined,
         components, beginDrag: ignoreDrag,
       };

@@ -13,13 +13,14 @@ import { PanelTitle } from '../Widgets/PanelTitle';
 import NumberInput from '../Inspector/NumberInput';
 import type Project from '../Project/Types/Project';
 import {
-  axes as channels, addressKey, createClip, sample, properties, rebindTrack, removeTrack, rootPosition, targetKey,
-  propertySpec, bind, constrain, insertKey, keyTime, moveSelection, copyTracks, pasteTracks, deleteSelection,
+  axes as channels, addressKey, createClip, constrainValue, properties, rebindTrack, removeTrack, rootPosition,
+  targetKey, propertySpec, bind, constrain, insertKey, keyTime, moveSelection, copyTracks, pasteTracks, deleteSelection,
   applyPreset, setTangents, editSelection, selectedTracks, recordTake, type Take,
   type CopiedTrack, type Key, type TangentMode, type Side, type Preset,
   type Clip, type Curve, type Property, type Target,
 } from '../Animation/Clip';
-import { activeClips, compileSequence, crossings, dispatchCrossing } from '../Animation/Sequence';
+import { compilePreview } from '../Animation/TrackBindings';
+import { compileSequence, crossings, dispatchCrossing } from '../Animation/Sequence';
 import { SequenceTools, label, cueStyle, replaceCue } from './SequenceEditor';
 import type { Cue } from '../Animation/Clip';
 import { fieldId } from '../Animation/Material';
@@ -546,30 +547,19 @@ const AnimationDock = observer(function AnimationDock({
     if (scroll.current) scroll.current.scrollLeft = 0;
   }
 
-  const sampled = new Map<string, (number | undefined)[]>();
-  const conflicts = new Set<string>();
-  for (const [source, times] of activeClips(tree.root, playing ? time : at)) {
-    for (const track of source.tracks) {
-      const id = targetKey(track.target);
-      const row = sampled.get(id) ?? [];
-      channels.forEach((axis, i) => {
-        const curve = track.channels[axis];
-        if (!curve) return;
-        if (row[i] !== undefined || times.length > 1) conflicts.add(id + axis);
-        row[i] = sample(curve, times[0]);
-      });
-      sampled.set(id, row);
-    }
-  }
+  const samplePreview = React.useMemo(() => compilePreview(tree), [tree]);
+  const { sampled, conflicts } = samplePreview(playing ? time : at);
   const poses = new Map<string, number[]>();
   function pose(target: Target) {
     const id = targetKey(target);
     const cached = poses.get(id);
     if (cached) return cached;
     const authored = byAddress.get(addressKey(target))?.authored[target.property];
-    const values = channelNames(target.property).map((axis, i) => constrain(target.property, draft[id]?.[i]
-      ?? (conflicts.has(id + axis) ? undefined : sampled.get(id)?.[i])
-      ?? authored?.[i] ?? propertySpec(target.property).base));
+    const row = sampled.get(id);
+    const spec = row?.spec ?? propertySpec(target.property);
+    const values = spec.labels.map((_, i) => constrainValue(spec, draft[id]?.[i]
+      ?? (row && (row.conflicts & (1 << i)) ? undefined : row?.values[i])
+      ?? authored?.[i] ?? spec.base));
     poses.set(id, values);
     return values;
   }
@@ -701,7 +691,7 @@ const AnimationDock = observer(function AnimationDock({
     const target = { ...rootPosition, ...address };
     function mask(property: 'translate' | 'rotate' | 'scale' | 'color') {
       const id = targetKey(bind(address, property));
-      const keys = sampled.get(id);
+      const keys = sampled.get(id)?.values;
       let bits = 0;
       for (let i = 0; i < 3; i++) {
         if (keys?.[i] !== undefined || draft[id]?.[i] !== undefined) bits |= 1 << i;
@@ -1280,7 +1270,7 @@ const AnimationDock = observer(function AnimationDock({
           </>}
           {lastEvent && <span role="status">Event · {lastEvent}</span>}
           {!!tree.missing && <span role="alert">Missing or circular nested clip</span>}
-          {!!conflicts.size && <span role="status">{conflicts.size} conflicting channels held at authored values</span>}
+          {!!conflicts && <span role="status">{conflicts} conflicting channels held at authored values</span>}
           {!sequencing && !recording && <>
             <label>Record at <select aria-label="Recording frame rate" value={rate}
               onChange={e => setRate(Number(e.target.value))}>

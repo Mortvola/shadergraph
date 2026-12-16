@@ -3845,12 +3845,18 @@ const delivered = [];
 const clipModule = load('src/Animation/Clip.ts', {
   '../Properties/Animation.ts': animationFields, './Material.ts': load('src/Animation/Material.ts'),
 });
+const bindingModule = load('src/Animation/Bindings.ts', { '../Properties/Animation.ts': animationFields });
+const trackBindings = load('src/Animation/TrackBindings.ts', {
+  './Clip.ts': clipModule, './Bindings.ts': bindingModule, './Sequence.ts': load('src/Animation/Sequence.ts'),
+});
+const playbackMachine = load('src/Animation/Machine.ts');
 const playbackModule = load('src/Animation/Playback.ts', {
+  './TrackBindings': trackBindings,
   './AnimationPlayer': { default: AnimationPlayer },
-  './Machine': load('src/Animation/Machine.ts'),
+  './Machine': playbackMachine,
   './Sequence': { ...load('src/Animation/Sequence.ts'), dispatchCrossing: hit => delivered.push(hit.cue.name) },
   './Clip': clipModule,
-  './Bindings': load('src/Animation/Bindings.ts', { '../Properties/Animation.ts': animationFields }),
+  './Bindings': bindingModule,
   './Simulation': load('src/Animation/Simulation.ts'),
 });
 
@@ -3877,6 +3883,52 @@ test('component schemas cover every persisted animation field exactly once', () 
   assert.equal(registry.emissionRate.base, 0);
   assert.equal(componentDefinitions.lightProperties.fields.linear.defaultValue, 0.09);
   assert.equal(registry.linear.base, 0);
+});
+
+test('steady playback reuses sparse bindings and reads live vectors without resolving descriptors', async t => {
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Actor' }, new Map([
+    ['Transform', { translate: [10, 20, 30] }],
+    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Slide' }, { clipId: 2, alias: 'Turn' }],
+      autoplay: 'Slide', speed: 1 }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const makeClip = (axis, value) => ({ duration: 2, loop: true, tracks: [{
+    target: clipModule.rootPosition, channels: { [axis]: [{ time: 0, value, interpolation: 'linear' }] },
+  }] });
+  const clips = [makeClip('z', 7), makeClip('x', 8)];
+  const playback = new playbackModule.default(node, { find: id => ({ clip: clips[id - 1] }) });
+  const graph = { particleSystems: new Set(), updateTransforms() {} };
+  playback.play();
+  const targets = playback.targets;
+  assert.equal(targets.size, 1);
+  const guards = [
+    [clipModule, 'propertySpec'], [clipModule, 'constrain'], [clipModule, 'addressKey'],
+    [bindingModule, 'descendants'], [bindingModule, 'readProperties'], [playback, 'rebuild'],
+  ].map(([owner, key]) => t.mock.method(owner, key));
+  const mixes = t.mock.method(playbackMachine, 'mix');
+  const samples = t.mock.method(clipModule, 'sample');
+  for (const clip of clips) {
+    const track = clip.tracks[0];
+    Object.defineProperty(track, 'channels', { get() { throw new Error('Read channels after binding'); } });
+    Object.defineProperty(track, 'target', { get() { throw new Error('Resolved target after binding'); } });
+  }
+  for (let i = 0; i < 3; i++) {
+    node.transformRuntime.setPosition(i, i + 1, i + 2);
+    await playback.frame(i * 100, graph, async () => {});
+    assert.deepEqual([...node.renderNode.translate], [i, i + 1, 7]);
+    assert.equal(node.positionPreview.positionMask, 4);
+  }
+  playback.control(object.components.AnimationPlayer, 'play', 2);
+  assert.deepEqual([...node.renderNode.translate], [8, 3, 4]);
+  assert.equal(node.positionPreview.positionMask, 1);
+  playback.seek(0.1);
+  assert.deepEqual([...node.renderNode.translate], [2, 3, 7]);
+  assert.equal(mixes.mock.callCount(), 5);
+  assert.equal(samples.mock.callCount(), 5);
+  assert.equal(playback.targets, targets);
+  for (const guard of guards) assert.equal(guard.mock.callCount(), 0);
+  playback.stop();
+  assert.deepEqual([...node.renderNode.translate], [10, 20, 30]);
 });
 
 test('shared clips play independently on a common clock, with local pause, seek, conflict and stop', async () => {

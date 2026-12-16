@@ -265,3 +265,17 @@ Chrome 159 on Apple M1, median across three launches at editor revision `90bae56
 | layerBlend | 0.8 | 1.4 | 41.1 | 7.21 | 773.1 | 9 | 2.378 |
 | shaderParameters | 0.4 | 1.0 | 223.5 | 40.72 | 373.5 | 8 | 1.493 |
 | materialSwap | 2.5 | 3.8 | 210.9 | 40.39 | 711.4 | 9 | 4.265 |
+
+### Milestone 8.2 compiled track bindings
+
+All five animation workloads passed the unchanged 8.0 budgets and batch checksums across three Chrome launches. Each cell shows the 8.0 reference → 8.2 measurement. Allocation is sampled per step. Heap is retained after warmup.
+
+| Workload | Median ms | p95 ms | Allocated KiB | Heap MiB |
+| --- | ---: | ---: | ---: | ---: |
+| denseTracks | 4.1 → 1.2 | 5.1 → 1.8 | 2176.9 → 1043.1 | 15.94 → 16.32 |
+| partialChannels | 0.5 → 0.2 | 0.8 → 0.4 | 383.1 → 265.9 | 7.13 → 7.18 |
+| layerBlend | 0.8 → 0.2 | 1.4 → 0.4 | 773.1 → 401.3 | 7.21 → 7.23 |
+| shaderParameters | 0.4 → 0.1 | 1.0 → 0.2 | 373.5 → 136.9 | 40.72 → 40.68 |
+| materialSwap | 2.5 → 0.9 | 3.8 → 1.6 | 711.4 → 543.6 | 40.39 → 40.45 |
+
+The dense workload retained 0.38 MiB more memory and allocated about 52% less per step. Its 9,216 keyed channels still allocate about 1 MiB per step, a target for 8.6. The comparison spans both the metadata and binding changes. Machine load also affects timing, especially for short samples.

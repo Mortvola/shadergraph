@@ -27,7 +27,12 @@ export function bind(address: Address, property: Property): Target {
 }
 
 export function constrain(property: Property, value: number) {
-  const { min, max, discrete } = propertySpec(property);
+  return constrainValue(propertySpec(property), value);
+}
+
+export type PropertySpec = ReturnType<typeof propertySpec>;
+
+export function constrainValue({ min, max, discrete }: PropertySpec, value: number) {
   return discrete ? Number(value >= 0.5) : Math.max(min, Math.min(max, value));
 }
 

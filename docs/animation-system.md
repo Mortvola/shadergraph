@@ -89,6 +89,8 @@ For a quick check, add a spotlight and an Animation Player. On frame 0, add **Li
 
 The [animation definitions](../src/Properties/Animation.ts) supply both the component schemas and the [clip registry](../src/Animation/Clip.ts) with component identity, channel labels, limits and interpolation constraints. [Bindings](../src/Animation/Bindings.ts) use the same definitions to read supported values from each expanded instance. Scalars use the x slot, RGB uses x/y/z, and activation uses 0 or 1. A removed or incompatible component leaves a missing track that can be rebound. Extend the game server's animation validation alongside any new registry entry.
 
+[Compiled bindings](../src/Animation/TrackBindings.ts) associate each keyed channel with its destination, constraints and curve when playback binds a clip. Players that target the same property share a conflict mask for that placement. Preview prepares the channels for each reachable clip revision and combines their samples with current authored values and staged edits. Replacing a clip rebuilds the affected preview plan.
+
 ### Milestone 7 · Material and shader animation
 
 1. Create a shader with a **Color** property named `Tint`. Connect the property to the Display color input and save. Create a material using that shader and give it a red tint with alpha 1.
