@@ -95,20 +95,17 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     this.runtime = props.emissions.runtime;
   }
 
-  private collided(point: Particle, elapsedTime: number): boolean {
-    const { position, velocity, startSize, baseVelocity } = point;
-    if (!this.props.collision.enabled.get() || velocity[1] >= 0 || elapsedTime <= 0) return false;
+  private collided(point: Particle, elapsedTime: number, modules: ParticleRuntime['modules']): boolean {
+    const { position, velocity, collisionRadius: radius, baseVelocity } = point;
+    if (velocity[1] >= 0 || elapsedTime <= 0) return false;
 
-    // The ground is y=0. Enclose all three starting diameters and resolve
-    // penetration immediately, without spending time moving back to contact.
-    const radius = 0.5 * Math.max(Math.abs(startSize[0]), Math.abs(startSize[1]), Math.abs(startSize[2]));
+    // Resolve penetration immediately, without spending time moving back to contact.
     const hitTime = Math.max(0, (radius - position[1]) / velocity[1]);
     if (hitTime > elapsedTime) return false;
 
     vec4.addScaled(position, velocity, hitTime, position);
     position[1] = radius;
-    const bounce = this.props.collision.bounce.get();
-    const retain = 1 - this.props.collision.dampen.get();
+    const { bounce, velocityRetention: retain } = modules;
     velocity[1] *= -bounce;
     vec4.scale(velocity, retain, velocity);
     if (baseVelocity) {
@@ -382,7 +379,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       const elapsedSeconds = (time - particle.lastUpdateTime) / 1000.0;
 
       const samples = this.runtime.samplers;
-      if (this.props.lifetimeRotation.enabled.get()) {
+      const modules = this.runtime.modules;
+      if (modules.rotationEnabled) {
         const angularVelocity = this.vector;
         samples.angularVelocity(lifetimeT, this.factors(particle, lane.rotation), angularVelocity);
         particle.rotation[0] += angularVelocity[0] * elapsedSeconds
@@ -400,11 +398,10 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       // Speed scales motion at the current age. Keep the physical velocity
       // through zero speed and apply gravity and impacts to it only once.
-      const enabled = this.props.lifetimeVelocity.enabled.get();
-      if (enabled && !particle.baseVelocity) particle.baseVelocity = particle.velocity.slice();
+      if (modules.velocityEnabled && !particle.baseVelocity) particle.baseVelocity = particle.velocity.slice();
       const physical = particle.baseVelocity ?? particle.velocity;
       physical[1] += gravityModifier * gravity * elapsedSeconds;
-      if (enabled) {
+      if (modules.velocityEnabled) {
         const speed = samples.speedModifier(lifetimeT, this.factors(particle, lane.speed));
         vec4.scale(physical, speed, particle.velocity);
       } else if (particle.baseVelocity) {
@@ -412,15 +409,8 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
         particle.baseVelocity = undefined;
       }
 
-      if (!this.collided(particle, elapsedSeconds)) {
-        // No collision occured
-        // Find new position with current velocity
-        vec4.addScaled(
-          particle.position,
-          particle.velocity,
-          elapsedSeconds,
-          particle.position,
-        );
+      if (!modules.collisionEnabled || !this.collided(particle, elapsedSeconds, modules)) {
+        vec4.addScaled(particle.position, particle.velocity, elapsedSeconds, particle.position);
       }
 
       // Transform position back into local space.
@@ -459,8 +449,9 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       particle.drawable.emitter = this;
       particle.drawable.materialPose = this.preview;
 
+      const modules = this.runtime.modules;
       const lifetimeColor = this.tint;
-      if (this.props.lifetimeColor.enabled.get()) {
+      if (modules.colorEnabled) {
         this.runtime.samplers.color(lifetimeT, this.factors(particle, lane.color), lifetimeColor);
       } else {
         lifetimeColor.fill(1);
@@ -585,7 +576,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
       // Scale using starting and lifetime size.
       let scale = particle.startSize;
-      if (this.props.lifetimeSize.enabled.get()) {
+      if (modules.sizeEnabled) {
         scale = this.vector;
         this.runtime.samplers.size(lifetimeT, this.factors(particle, lane.size), scale);
         scale[0] *= particle.startSize[0];

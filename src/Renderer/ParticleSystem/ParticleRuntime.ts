@@ -26,16 +26,31 @@ function merge(base: Group, patch: Group, prefix = ''): Group {
   return Object.freeze(next);
 }
 
+function prepareModules(values: ParticleValues) {
+  return Object.freeze({
+    rotationEnabled: values.lifetimeRotation.enabled,
+    velocityEnabled: values.lifetimeVelocity.enabled,
+    colorEnabled: values.lifetimeColor.enabled,
+    sizeEnabled: values.lifetimeSize.enabled,
+    collisionEnabled: values.collision.enabled,
+    bounce: values.collision.bounce,
+    velocityRetention: 1 - values.collision.dampen,
+  });
+}
+
 const defaults = freeze(particleProperties.decode());
 const defaultEmitter = prepareEmitter(defaults);
+const defaultModules = prepareModules(defaults);
 
 // One handle per expanded emitter. The hot rate and enablement paths have no
 // dependency on descriptor traversal, editing, observation or persistence.
 export default class ParticleRuntime {
   private state = defaults;
   private currentEmitter = defaultEmitter;
+  private currentModules = defaultModules;
 
   get emitter() { return this.currentEmitter; }
+  get modules() { return this.currentModules; }
 
   private prepared?: ParticleSamplers;
 
@@ -108,6 +123,11 @@ export default class ParticleRuntime {
       || patch.loop !== undefined || patch.maxPoints !== undefined || patch.space !== undefined) {
       this.currentEmitter = prepareEmitter(this.state, patch.shape ? undefined : this.currentEmitter.sampleShape);
     }
+    if (patch.collision
+      || patch.lifetimeRotation?.enabled !== undefined || patch.lifetimeVelocity?.enabled !== undefined
+      || patch.lifetimeColor?.enabled !== undefined || patch.lifetimeSize?.enabled !== undefined) {
+      this.currentModules = prepareModules(this.state);
+    }
     this.prepared?.update(patch);
   }
 
@@ -119,6 +139,7 @@ export default class ParticleRuntime {
   restore(values: ParticleValues) {
     this.state = freeze(values);
     this.currentEmitter = prepareEmitter(values);
+    this.currentModules = prepareModules(values);
     this.prepared = new ParticleSamplers(values);
     this.enabled = values.emissions.enabled;
     this.reset(values.emissions.rate);

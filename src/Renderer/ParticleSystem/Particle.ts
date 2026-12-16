@@ -24,7 +24,9 @@ class Particle {
 
   drawable: DrawableComponent | null = null;
 
-  startSize: [number, number, number];
+  readonly startSize: [number, number, number];
+
+  readonly collisionRadius: number;
 
   rotation: [number, number, number];
 
@@ -49,6 +51,8 @@ class Particle {
     this.lastUpdateTime = startTime;
     this.lifetime = lifetime;
     this.startSize = startSize;
+    // Collision can be enabled after birth. Visual scaling never changes the bounds.
+    this.collisionRadius = 0.5 * Math.max(Math.abs(startSize[0]), Math.abs(startSize[1]), Math.abs(startSize[2]));
     this.rotation = startRotation;
     this.startColor = startColor;
   }

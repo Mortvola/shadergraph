@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–6 and 7.0–7.3 complete. Milestone 7.4 (simulation modules) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–6 and 7.0–7.4 complete. Milestone 7.5 (particle presentation) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -321,7 +321,16 @@ Fixed-rate births are indexed from the emitter start. The scheduler stops at cap
 
 The cone samples a ring using one azimuth draw and a prepared angle. Its direction is computed directly, so small floating-point differences from the old matrix calculation are expected. Sphere and hemisphere use two draws, Box uses three and a disabled shape uses none. Position and direction are written into the new particle’s own buffers.
 
-**Remaining consumers** — Lifetime module flags and collisions remain for 7.4. Renderer settings and resource loading remain for 7.5.
+## Milestone 7.4 — Lifetime and collision modules
+
+[ParticleRuntime](../src/Renderer/ParticleSystem/ParticleRuntime.ts) prepares the lifetime flags, collision flag, bounce and velocity retention from the effective settings. Edits, live replacements and playback resets synchronize this data outside the simulation loop. Changes to module flags reuse the existing distribution samplers and random factors.
+
+- Rotation stops accumulating when disabled. Re-enabling resumes from the current orientation.
+- Speed scaling retains the underlying physical velocity through gravity and impacts. Disabling the module restores that velocity on the next simulation step, including after a zero multiplier.
+- Color and size use the current particle age on each presentation. Disabling either restores its birth value even when playback is paused.
+- Collision changes affect the next simulation step. Each particle caches half the largest absolute starting diameter at birth, even if collisions are disabled then. Later size animation leaves that radius unchanged. Damping retains a fraction of velocity equal to `1 - dampen`.
+
+Tests block editor property access during simulation and allow only renderer access during presentation. They cover live toggles on existing particles, animated gravity precedence, impact response, playback reset and placement isolation. Renderer settings and resource loading remain for 7.5.
 
 ## Runtime access and invalidation
 
@@ -395,7 +404,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 7.1. Particle schemas and runtime architecture | Complete typed field coverage and define live state, synchronization and reset behavior. |
 | [x] | 7.2. Samplers | Migrate scalar, vector, curve, gradient and random sampling. |
 | [x] | 7.3. Emitters | Migrate emitter settings, emission rates, bursts and shapes. |
-| [ ] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
+| [x] | 7.4. Simulation modules | Migrate lifetime and collision settings. |
 | [ ] | 7.5. Presentation | Migrate renderer settings and particle presentation. |
 | [ ] | 7.6. Integration | Verify scripting access, playback, inheritance, zero observable reads in loops and performance. |
 | [ ] | 8. Bind animation and materials | Reuse resolved destinations, invalidate stale bindings and verify script-like writes alongside playback without saves or history changes. |

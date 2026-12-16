@@ -1119,8 +1119,13 @@ test('particle settings synchronize by field and detach nested live replacements
   assert.ok(Object.isFrozen(live.settings.startSpeed.value));
   assert.equal(mobx.isObservable(live.settings), false);
   assert.equal(live.settings.startRotation, initial.startRotation);
+  props.collision.dampen.replace(0.25, true);
+  assert.equal(live.modules.collisionEnabled, true);
+  assert.equal(live.modules.velocityRetention, 0.75);
   const current = live.settings;
+  const modules = live.modules;
   assert.throws(() => live.update({ duration: 11, collision: { bounce: Infinity } }));
+  assert.equal(live.modules, modules);
   assert.equal(live.settings, current);
   props.shape.cone.originRadius.replace(4, true);
   assert.equal(live.settings.shape.cone.originRadius, 4);
@@ -1142,6 +1147,8 @@ test('particle settings synchronize by field and detach nested live replacements
   assert.equal(live.settings.renderer.meshId, undefined);
   assert.equal(live.settings.renderer.materialId, 5);
   props.resetRuntime();
+  assert.equal(live.modules.collisionEnabled, false);
+  assert.equal(live.modules.velocityRetention, 0.75);
   assert.equal(live.settings.shape.cone.angle, 25);
   live.emitter.sampleShape(() => 0, position, direction);
   assert.ok(Math.abs(direction[1] - Math.cos(25 * Math.PI / 180)) < 1e-6);
@@ -4309,6 +4316,10 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     assert.equal(a.emissionRate, 300);
     a.emissionRate = 500;
     a.update({ duration: 12, startSpeed: { value: [9, 9] }, lifetimeVelocity: { enabled: true } });
+    a.update({ collision: { enabled: true, bounce: 0.75, dampen: 0.25 } });
+    const modules = node => node.sceneObject.components.ParticleSystem.emissions.runtime.modules;
+    assert.equal(modules(first).velocityEnabled, true);
+    assert.equal(modules(second).collisionEnabled, false);
     const sampleSpeed = node => node.sceneObject.components.ParticleSystem.emissions.runtime.samplers.startSpeed(0);
     assert.equal(sampleSpeed(first), 9);
     assert.equal(sampleSpeed(second), 1);
@@ -4321,10 +4332,15 @@ test('nested prefab emission rates isolate live writes and restore authored valu
     assert.deepEqual([rate(first).get(), rate(second).get()], [300, 200]);
     assert.deepEqual([rate(first).override, rate(second).override], [true, false]);
     assert.equal(a.settings.duration, 12);
+    assert.equal(modules(first).collisionEnabled, true);
+    assert.equal(modules(first).velocityRetention, 0.75);
     assert.equal(a.settings.emissions.bursts[0].cycles, 0);
     playback.stop();
     assert.equal(a.settings.duration, 5);
     assert.equal(sampleSpeed(first), 1);
+    assert.equal(modules(first).velocityEnabled, false);
+    assert.equal(modules(first).collisionEnabled, false);
+    assert.equal(modules(first).velocityRetention, 1);
     assert.equal(a.settings.lifetimeVelocity.enabled, false);
     assert.equal(a.settings.emissions.bursts.length, 0);
     assert.deepEqual([a.emissionRate, b.emissionRate], [300, 200]);
@@ -4819,21 +4835,121 @@ test('Speed Modifier scales physical velocity once at any step size and recovers
   }
 });
 
+test('live lifetime toggles preserve momentum, accumulated rotation and animated gravity precedence', async () => {
+  const { emitter, tick, births } = burstEmitter([{}], {
+    shape: { type: 'Box' }, startSpeed: { value: [8, 8] },
+  });
+  emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(21));
+  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Simulation read editor ' + String(key)); } });
+  await tick(0);
+  const p = emitter.particles.values().next().value;
+  const initial = p.rotation[0];
+  const { runtime } = emitter;
+  const angularVelocity = { type: 'Constant', separateAxes: false, values: Array(3).fill({ value: [12, 12] }) };
+  runtime.update({
+    lifetimeVelocity: { enabled: true, speedModifier: { value: [0, 0] } },
+    lifetimeRotation: { enabled: true, angularVelocity }, gravityModifier: { value: [1, 1] },
+  });
+  emitter.preview = { gravityModifier: [0] };
+  await tick(500);
+  assert.equal(p.rotation[0], initial + 6);
+  assert.equal(p.velocity[1], 0);
+  assert.equal(p.baseVelocity[1], 8);
+  emitter.preview = undefined;
+  await tick(1000);
+  assert.equal(p.velocity[1], 0);
+  const physical = Math.fround(8 - 9.81 * 0.5);
+  assert.equal(p.baseVelocity[1], physical);
+  runtime.update({
+    lifetimeVelocity: { enabled: false }, lifetimeRotation: { enabled: false }, gravityModifier: { value: [0, 0] },
+  });
+  await tick(1500);
+  assert.equal(p.velocity[1], physical);
+  assert.equal(p.baseVelocity, undefined);
+  assert.equal(p.rotation[0], initial + 12);
+  runtime.update({ lifetimeRotation: { enabled: true } });
+  await tick(1750);
+  assert.equal(p.rotation[0], initial + 15);
+  assert.deepEqual(births(), [0]);
+});
+
+test('live collision settings use birth size and retain post-impact velocity when speed scaling stops', async () => {
+  const vector = n => ({ type: 'Constant', separateAxes: false, values: Array(3).fill({ value: [n, n] }) });
+  const { emitter, tick } = burstEmitter([{}], {
+    startSize: vector(2), lifetimeSize: { enabled: true, size: vector(5) },
+  });
+  emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(9));
+  emitter.props = new Proxy({}, { get(_, key) { throw new Error('Simulation read editor ' + String(key)); } });
+  await tick(0);
+  const p = emitter.particles.values().next().value;
+  p.position.set([0, 2, 0, 1]);
+  p.velocity.set([4, -4, 0, 0]);
+  emitter.runtime.update({ startSize: vector(8), lifetimeVelocity: { enabled: true, speedModifier: { value: [0.5, 0.5] } } });
+  await tick(250);
+  assert.equal(p.position[1], 1.5);
+  emitter.runtime.update({ collision: { enabled: true, bounce: 0.5, dampen: 0.25 } });
+  await tick(500);
+  assert.equal(p.position[1], 1);
+  assert.deepEqual([...p.velocity], [1.5, 0.75, 0, 0]);
+  emitter.runtime.update({ lifetimeVelocity: { enabled: false } });
+  await tick(750);
+  assert.deepEqual([...p.velocity], [3, 1.5, 0, 0]);
+  assert.equal(p.position[1], 1.375);
+  emitter.runtime.update({ collision: { bounce: 1, dampen: 0 } });
+  p.velocity[1] = -1.5;
+  await tick(1000);
+  assert.deepEqual([...p.velocity], [3, 1.5, 0, 0]);
+  emitter.runtime.update({ collision: { enabled: false } });
+  p.velocity[1] = -1.5;
+  await tick(1250);
+  assert.equal(p.position[1], 0.625);
+});
+
+test('paused presentation applies and removes live size and color independently of simulation', async () => {
+  const { emitter, tick } = burstEmitter([{}], { renderer: { enabled: true } });
+  emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(3));
+  const { renderer } = emitter.props;
+  renderer.createDrawableComponent = async () => ({ color: [] });
+  emitter.props = { renderer };
+  await tick(0);
+  const p = emitter.particles.values().next().value;
+  const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
+  const scale = () => Math.hypot(...p.renderNode.transform.slice(0, 3));
+  const tint = [0.25, 0.5, 0.75, 0.5];
+  const { runtime } = emitter;
+  runtime.update({
+    lifetimeSize: { enabled: true, size: { type: 'Constant', separateAxes: false, values: Array(3).fill({ value: [3, 3] }) } },
+    lifetimeColor: { enabled: true, color: { ...runtime.settings.startColor, color: [tint, tint] } },
+  });
+  await emitter.present(camera);
+  assert.ok(Math.abs(scale() - 3) < 1e-5);
+  assert.deepEqual([...p.drawable.color], tint);
+  runtime.update({ lifetimeColor: { enabled: false } });
+  await emitter.present(camera);
+  assert.deepEqual([...p.drawable.color], [...p.startColor]);
+  assert.ok(Math.abs(scale() - 3) < 1e-5);
+  runtime.update({ lifetimeSize: { enabled: false } });
+  await emitter.present(camera);
+  assert.ok(Math.abs(scale() - 1) < 1e-5);
+  assert.equal(p.lastUpdateTime, 0);
+});
+
 test('ground impacts use the remaining time, largest starting axis and persistent bounce', async () => {
   async function impact(size, times, height = 1.5, vy = -2) {
     const { emitter, tick } = burstEmitter([{}], {
+      startSize: { type: 'Constant', separateAxes: true, values: size.map(v => ({ value: [v, v] })) },
       collision: { enabled: true, bounce: 0.5, dampen: 0.25 },
       lifetimeVelocity: { enabled: true, speedModifier: { value: [0.5, 0.5] } },
     });
     await tick(0);
     const p = emitter.particles.values().next().value;
-    p.startSize = size;
+    assert.equal(p.collisionRadius, 1);
     p.position.set([0, height, 0, 1]);
     p.baseVelocity.set([4, vy * 2, 0, 0]);
     for (const time of times) await tick(time);
     return [p.position[0], p.position[1], p.velocity[0], p.velocity[1]];
   }
-  for (const size of [[2, 1, 1], [1, 2, 1], [1, 1, 2], [2, 2, 2]]) {
+  for (const size of [[2, 1, 1], [1, 2, 1], [1, 1, 2], [2, 2, 2], [-2, 1, 1]]) {
     const result = await impact(size, [1000]);
     assert.deepEqual(result, [1.625, 1.5625, 1.5, 0.75]);
     assert.deepEqual(await impact(size, [250, 1000]), result);

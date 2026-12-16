@@ -180,3 +180,7 @@ The largest reduction was in lifetime motion, where the simulation now samples p
 ### Milestone 7.3 emitter measurements
 
 All five particle workloads passed the unchanged 7.0 regression limits over three browser launches. The 512-particle Box burst measured 0.4 ms median, 1.3 ms p95, 7.1 ms setup and 621.7 KiB allocated. The 7.2 measurements were 0.5 ms median, 1.2 ms p95, 8.0 ms setup and 686.7 KiB allocated. The small timing differences are within the regression tolerances. This fixture exercises Box emission. The cone, sphere and hemisphere have separate seeded geometry tests.
+
+### Milestone 7.4 simulation module measurements
+
+All five particle workloads passed the original 7.0 limits over three browser launches. For 2,048 particles in ground contact the median step was 0.3 ms, p95 was 0.4 ms and retained heap was 1.61 MiB. The corresponding 7.0 measurements were 0.7 ms, 0.9 ms and 1.58 MiB. Each particle now stores its collision radius. The lifetime motion workload measured 0.4 ms median and 0.5 ms p95 for 512 particles. These comparisons include the sampler and emitter changes from 7.2 and 7.3.
