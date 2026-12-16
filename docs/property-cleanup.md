@@ -18,6 +18,8 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.3.2 update.** [Animation Player assignment migration](property-system.md#milestone-1032--animation-player-assignment-migration) removed `AnimationPlayer.setOverride`. Both definitions and placements use one field batch for clips and dependent autoplay changes. Name writes and direct scene test fixtures remain for 10.3.3 and 10.3.4.
 
+**10.3.3 update.** [Rename consolidation](property-system.md#milestone-1033--rename-consolidation) removed the scene object name callback and autosave flag. The editor now queues renames explicitly. Keep the pending write tracking shared by renames and history when retiring legacy descriptor saves in 10.3.4.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.
@@ -36,13 +38,13 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 [SaveQueue](../src/State/SaveQueue.ts) orders requests. Ordering alone cannot repair a descriptor captured while an older edit is optimistic. `queueDescriptor` records paths owned by pending field edits, previews and transform drafts before flushing them. [rebaseDescriptor](../src/Properties/Editing.ts) computes the requested changes against confirmed storage when the request runs. On failure, `restoreDescriptor` can rebuild the component and reapply newer drafts. These recovery paths also serve field-only failures.
 
-At 10.3.0 placement clip assignments used `queueDescriptor`. Since 10.3.2 both placement and definition assignments use field edits. Name writes take the separate Self branches. The scene history suite still calls `saveOverride` directly for fixture setup, including legacy migrations and the optional merge path. Keep these fixtures meaningful when replacing direct calls. Transform failure recovery also invokes `restoreDescriptor` independently of the descriptor queue.
+At 10.3.0 placement clip assignments used `queueDescriptor`. Since 10.3.2 both placement and definition assignments use field edits. Since 10.3.3 name writes go through `renameNode`. The scene history suite still calls `saveOverride` directly for fixture setup, including legacy migrations and the optional merge path. Keep these fixtures meaningful when replacing direct calls. Transform failure recovery also invokes `restoreDescriptor` independently of the descriptor queue.
 
 In 10.3.4 recheck all callers of `updateObjectComponent`, `saveOverride`, `queueDescriptor` and `restoreDescriptor`. No production call passing `mergeProperties = true` was found. Remove that option only after checking callers and tests. Keep [inheritance resolution](../src/Properties/Inheritance.ts) on the editing side. An omitted placement field means inheritance even when a local value would equal the parent.
 
 ## Reaction costs and ownership
 
-The [scene-history probe](../tests/scene-history/scene-history.test.cjs) counts calls to MobX `reaction` during default component construction, subtracting the cost of the name on an empty object. These are registrations in the model fixture. They exclude React observers, computed values, playback sessions and GPU resources. They do not measure retained objects.
+The [scene-history probe](../tests/scene-history/scene-history.test.cjs) counts calls to MobX `reaction` during default component construction, checking separately that an empty scene object registers zero reactions after 10.3.3. These are registrations in the model fixture. They exclude React observers, computed values, playback sessions and GPU resources. They do not measure retained objects.
 
 | Component | Registrations | What to investigate |
 | --- | ---: | --- |

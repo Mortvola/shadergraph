@@ -23,7 +23,7 @@ export type ComponentMap = Map<string, ComponentPropsDescriptor>
 class SceneObject implements SceneObjectInterface {
   id: number
 
-  name = new PSString()
+  readonly name: PSString
 
   @observable
   accessor components: SceneObjectComponents = {}
@@ -33,8 +33,6 @@ class SceneObject implements SceneObjectInterface {
   get isTopLevel(): boolean {
     return this.node?.sceneId === this.node?.scene.root?.sceneId
   }
-
-  autosave = true;
 
   get hasOverrides(): boolean {
     for (const t in this.components) {
@@ -46,21 +44,16 @@ class SceneObject implements SceneObjectInterface {
     return false;
   }
 
-  constructor(id: number) {
-    this.id = id
+  constructor(id: number, name?: string) {
+    this.id = id;
+    this.name = new PSString(name);
   }
 
   static fromDescriptor(
     descriptor: SceneObjectDescriptor,
     components: ComponentMap,
   ) {
-    const object = new SceneObject(descriptor.id);
-    object.autosave = false;
-
-    object.name = new PSString(
-      descriptor.name,
-      object.onChange,
-    )
+    const object = new SceneObject(descriptor.id, descriptor.name);
 
     for (const componentType of descriptor.components) {
       const componentDescriptor = components.get(componentType)
@@ -69,8 +62,6 @@ class SceneObject implements SceneObjectInterface {
         object.createComponent(componentType as ComponentType, componentDescriptor)
       }
     }
-
-    object.autosave = true;
 
     return object;
   }
@@ -153,18 +144,6 @@ class SceneObject implements SceneObjectInterface {
           }
         }
       }
-    }
-  }
-
-  onChange = async () => {
-    if (!this.autosave || !this.node) {
-      return;
-    }
-
-    if (this.isTopLevel) {
-      await this.node.scene.updateObjectComponent(this.id, ComponentType.Self, this.toDescriptor(false));
-    } else {
-      await this.node.scene.saveOverride(this.node, ComponentType.Self, this.name.toDescriptor(true));
     }
   }
 

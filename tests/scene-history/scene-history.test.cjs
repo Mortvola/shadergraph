@@ -1702,7 +1702,6 @@ test('shared properties observe callbacks only while attached and keep replaceme
 });
 
 test('live writes bypass authoring reactions, component snapshots and scene saves', t => {
-  // Subtract the scene name callback to isolate component registrations.
   const reactions = t.mock.method(mobx, 'reaction');
   const make = components => sceneObjectModule.default.fromDescriptor(
     { id: 1, name: 'Probe', components }, new Map(components.map(type => [type, {}])),
@@ -1712,10 +1711,9 @@ test('live writes bypass authoring reactions, component snapshots and scene save
     make(components);
     return reactions.mock.callCount() - before;
   };
-  const name = registrations([]);
-  assert.equal(name, 1);
+  assert.equal(registrations([]), 0);
   for (const type of ['Transform', 'Light', 'Cube', 'AnimationPlayer', 'ParticleSystem']) {
-    const count = registrations([type]) - name;
+    const count = registrations([type]);
     if (type === 'Transform' || type === 'AnimationPlayer') assert.equal(count, 0);
     if (type === 'ParticleSystem') assert.equal(count, 1);
     t.diagnostic(type + ' default construction reaction registrations: ' + count);
@@ -2455,7 +2453,7 @@ test('particle descriptor migration preserves speed distributions and sparse ren
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const [first, second] = scene.root.children;
-    await scene.saveOverride(first, 'name', 'Custom');
+    await scene.renameNode(first, 'Custom');
     await scene.saveOverride(first, 'ParticleSystem', {
       startVelocity: customSpeed, renderer: { mode: 'FlatBillboard', renderAlignment: 'World,' },
     });
@@ -2511,7 +2509,7 @@ test('particle value migration preserves curves, existing axes and sparse inheri
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const [first, second] = scene.root.children;
-    await scene.saveOverride(first, 'name', 'Custom');
+    await scene.renameNode(first, 'Custom');
     await scene.saveOverride(second, 'ParticleSystem', { lifetimeSize: { enabled: false } });
     const axis = { value: [2, 7], curve: [particleCurve(0, 1), particleCurve(1, 0)], curveRange: [2, 10] };
     const scalar = { type: 'RandomCurve', ...axis };
@@ -2603,7 +2601,7 @@ test('particle rate migration preserves settings, prefab inheritance and history
     await scene.instantiatePrefab(prefab.id, scene.root);
     await scene.instantiatePrefab(prefab.id, scene.root);
     const [first, second] = scene.root.children;
-    await scene.saveOverride(first, 'name', 'Custom');
+    await scene.renameNode(first, 'Custom');
     await scene.saveOverride(first, 'ParticleSystem', { rate: 0, emissions: { enabled: true } });
     await scene.saveOverride(second, 'ParticleSystem', { rate: 1, emissions: { rate: 35 } });
     const read = async node => (await db.query(
@@ -3504,7 +3502,7 @@ test('applying a prefab root name updates the Project entry through undo and red
     await scene.instantiatePrefab(prefab.id, scene.root);
     const instance = scene.root.children[0];
     const overrideName = 'New Beacon';
-    await scene.saveOverride(instance, 'name', overrideName);
+    await scene.renameNode(instance, overrideName);
     scene.getApplyTargets(instance, 'name')[0].action();
     await scene.pendingSaves;
     assert.equal(scene.saveErrors.size, 0);
@@ -6549,7 +6547,7 @@ function playerControls(node) {
   };
 }
 
-// Use the production SceneObject so name callbacks and player field synchronization
+// Use the production SceneObject so explicit renames and player field synchronization
 // follow the same paths as a scene opened by the editor.
 async function nestedPersistenceScene(t, player = false) {
   const db = new Client({
@@ -6881,7 +6879,103 @@ test('a queued clip assignment excludes a rejected speed change', { timeout: 150
   assert.deepEqual(structuredClone(current.toDescriptor(true)), { autoplay: 'Run' });
 });
 
+test('nested renames restore the intermediate prefab label on rejection and Revert', async t => {
+  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t);
+  const label = local.sceneObject.name;
+  async function menu(action) {
+    const item = scene.getApplyTargets(local, 'name').find(item => item.label === action);
+    assert.ok(item, action);
+    item.action();
+    await scene.pendingSaves;
+    assert.equal(scene.saveErrors.size, 0);
+  }
+  await scene.renameNode(local, 'Performer');
+  await menu('Apply as override in Rig');
+  assert.equal(label.override, false);
+  assert.equal(sibling.sceneObject.name.get(), 'Performer');
+  const failure = delayFailure(scene, 'persistOverrideEdit');
+  local.changeName('Rejected');
+  await failure.ready;
+  failure.reject();
+  await scene.pendingSaves;
+  assert.equal(label.get(), 'Performer');
+  assert.equal(label.override, false);
+  await scene.renameNode(local, 'Solo');
+  assert.equal(scene.undoSceneLabel, 'Undo Rename Performer');
+  await menu('Revert Override');
+  assert.equal(label.get(), 'Performer');
+  assert.equal(label.override, false);
+  await scene.stepSceneHistory('undo');
+  const [saved, other] = await reopened();
+  assert.equal(saved.sceneObject.name.get(), 'Solo');
+  assert.equal(saved.sceneObject.name.override, true);
+  assert.equal(other.sceneObject.name.get(), 'Performer');
+});
+
+test('scene-owned attachments rename as definitions and replay under a prefab', async t => {
+  const { scene, local, load } = await nestedPersistenceScene(t);
+  const child = await scene.addChild(undefined, 'Attachment', local);
+  assert.ok(child);
+  await scene.renameNode(child, 'Socket');
+  assert.equal(child.sceneObject.name.get(), 'Socket');
+  assert.equal(child.sceneObject.name.override, false);
+  assert.equal(scene.undoSceneLabel, 'Undo Rename Attachment');
+  await scene.stepSceneHistory('undo');
+  assert.equal(child.sceneObject.name.get(), 'Attachment');
+  await scene.stepSceneHistory('redo');
+  const fresh = await load();
+  const rig = fresh.root.children.find(node => node.actualNodeId === local.parent.actualNodeId);
+  assert.equal(rig.children[0].children[0].sceneObject.name.get(), 'Socket');
+  assert.equal(scene.saveErrors.size, 0);
+});
+
 for (const placement of [false, true]) {
+  test(`queued renames preserve the latest label on a ${placement ? 'placement' : 'definition'}`, async t => {
+    const { scene, local, load, reopened } = await nestedPersistenceScene(t);
+    const node = placement ? local : scene.root;
+    const label = node.sceneObject.name;
+    const original = label.get();
+    const method = placement ? 'persistOverrideEdit' : 'persistRename';
+    const first = delayFailure(scene, method);
+    node.changeName('Rejected');
+    await first.ready;
+    const changes = [];
+    const dispose = mobx.reaction(() => label.get(), value => changes.push(value));
+    node.changeName('Lead');
+    first.reject();
+    await scene.pendingSaves;
+    dispose();
+    assert.deepEqual(changes, ['Lead']);
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal(scene.sceneUndo.length, 1);
+    assert.equal(scene.undoSceneLabel, 'Undo Rename ' + original);
+    node.changeName('Second');
+    node.changeName('Third');
+    assert.equal(label.get(), 'Third');
+    await scene.pendingSaves;
+    assert.equal(scene.sceneUndo.length, 3);
+    assert.equal(scene.undoSceneLabel, 'Undo Rename Second');
+    const last = delayFailure(scene, method);
+    node.changeName('Rejected');
+    await last.ready;
+    const undo = scene.stepSceneHistory('undo');
+    last.reject();
+    await undo;
+    assert.equal(scene.sceneUndo.length, 3);
+    assert.equal(label.get(), 'Third');
+    assert.equal(label.override, placement);
+    assert.equal(scene.hasUnsavedEdits, false);
+    const saved = placement ? (await reopened())[0] : (await load()).root;
+    assert.equal(saved.sceneObject.name.get(), 'Third');
+    await scene.stepSceneHistory('undo');
+    assert.equal(label.get(), 'Second');
+    await scene.stepSceneHistory('undo');
+    assert.equal(label.get(), 'Lead');
+    await scene.stepSceneHistory('undo');
+    assert.equal(label.get(), original);
+    assert.equal(label.override, false);
+  });
+
   test(`rename recovery and history on a ${placement ? 'nested placement' : 'definition'}`, { timeout: 15000 }, async t => {
     const { scene, local, sibling, reopened, load } = await nestedPersistenceScene(t);
     const node = placement ? local : scene.root;
@@ -6895,7 +6989,14 @@ for (const placement of [false, true]) {
       return saved.sceneObject.name.get();
     }
     const failure = delayFailure(scene, placement ? 'persistOverrideEdit' : 'persistRename');
-    node.changeName('Rejected');
+    const legacy = t.mock.method(scene, 'saveOverride');
+    const descriptors = t.mock.method(scene, 'updateObjectComponent');
+    node.changeName('   ');
+    assert.equal(node.sceneObject.name.get(), original);
+    node.changeName('  Rejected  ');
+    assert.equal(node.sceneObject.name.get(), 'Rejected');
+    assert.equal(node.sceneObject.name.override, placement);
+    assert.equal(scene.canUndoScene, true);
     await failure.ready;
     assert.equal(await savedName(), original);
     failure.reject();
@@ -6903,10 +7004,11 @@ for (const placement of [false, true]) {
     assert.equal(scene.sceneUndo.length, 0);
     assert.equal(scene.saveErrors.size, 1);
     assert.equal(await savedName(), original);
-    // Placement labels are optimistic drafts. Definitions wait for confirmation.
-    assert.equal(scene.hasUnsavedEdits, placement);
-    assert.equal(node.sceneObject.name.get(), placement ? 'Rejected' : original);
-    node.changeName(placement ? next : '  Lead  ');
+    assert.equal(scene.hasUnsavedEdits, false);
+    assert.equal(node.sceneObject.name.get(), original);
+    assert.equal(node.sceneObject.name.override, false);
+    node.changeName('  Lead  ');
+    assert.equal(node.sceneObject.name.get(), next);
     await scene.pendingSaves;
     assert.equal(scene.hasUnsavedEdits, false);
     assert.equal(scene.saveErrors.size, 0);
@@ -6919,7 +7021,9 @@ for (const placement of [false, true]) {
       assert.equal(await savedName(), expected);
     }
     await verify(next);
-    node.changeName(next);
+    assert.equal(legacy.mock.callCount(), 0);
+    assert.equal(descriptors.mock.callCount(), 0);
+    node.changeName('  Lead ');
     await scene.pendingSaves;
     assert.equal(scene.sceneUndo.length, 1);
     await scene.stepSceneHistory('undo');

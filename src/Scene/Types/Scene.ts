@@ -318,7 +318,7 @@ class Scene implements SceneInterface {
 
   private readonly latestPropertyDrafts = new Map<string, ComponentPropertyDraft>();
 
-  private readonly pendingOverrideWrites = observable.map<string, number>();
+  private readonly pendingObjectWrites = observable.map<string, number>();
 
   private transformGroup?: TransformGroup;
 
@@ -336,12 +336,12 @@ class Scene implements SceneInterface {
 
   get canUndoScene() {
     return !this.sceneHistoryPending && (!!this.changedPreview || this.sceneUndo.length > 0 || this.transformSavePending
-      || this.propertySavePending || this.pendingOverrideWrites.size > 0);
+      || this.propertySavePending || this.pendingObjectWrites.size > 0);
   }
 
   get canRedoScene() {
     return !this.changedPreview && !this.transformSavePending && !this.propertySavePending
-      && this.pendingOverrideWrites.size === 0 && this.sceneRedo.length > 0;
+      && this.pendingObjectWrites.size === 0 && this.sceneRedo.length > 0;
   }
 
   get undoSceneLabel() {
@@ -354,7 +354,7 @@ class Scene implements SceneInterface {
       const { channel, modifier } = this.transformDraft.group;
       return 'Undo Change ' + transformLabels[channel] + (modifier ? ' Override' : '');
     }
-    if (!this.sceneHistoryPending && (this.transformWrites || this.propertyWrites || this.pendingOverrideWrites.size)) {
+    if (!this.sceneHistoryPending && (this.transformWrites || this.propertyWrites || this.pendingObjectWrites.size)) {
       return 'Undo scene edit';
     }
     const edit = this.sceneUndo.at(-1);
@@ -1205,57 +1205,79 @@ class Scene implements SceneInterface {
     }
   }
 
-  private *ordinaryNodes(sceneId: number) {
-    const pending = this.root?.sceneId === sceneId ? [this.root] : [];
-    for (let entry = pending.pop(); entry; entry = pending.pop()) {
-      if (entry.sceneId !== sceneId || entry.modifierNode || entry.parentModifierNode) {
-        continue;
-      }
-      yield entry;
-      pending.push(...entry.children);
-    }
+  private beginObjectWrite(key: string) {
+    runInAction(() => { this.pendingObjectWrites.set(key, (this.pendingObjectWrites.get(key) ?? 0) + 1); });
+  }
+
+  private endObjectWrite(key: string) {
+    runInAction(() => {
+      const count = this.pendingObjectWrites.get(key);
+      if (count === 1) this.pendingObjectWrites.delete(key);
+      else if (count) this.pendingObjectWrites.set(key, count - 1);
+    });
   }
 
   async renameNode(node: SceneNode, name: string): Promise<void> {
-    if (this.sceneHistoryPending) {
-      return;
-    }
     const after = name.trim();
-    if (after === node.sceneObject.name.get()) {
-      return;
-    }
+    if (!after || this.sceneHistoryPending || !this.isOpenPlacement(node)
+      || after === node.sceneObject.name.get()) return;
 
+    const { sceneId, id: nodeId, sceneObject: { id: objectId } } = node;
+    const object = this.objects.get(objectId);
+    const modifier = node.getTopLevelModifierNode()?.modifierNode;
+    if (!object || (!modifier && !node.sceneObject.isTopLevel)) return;
+    const type = ComponentType.Self;
+    const address = modifier && Scene.overrideAddress(node, modifier);
+    const key = address ? Scene.overrideSaveKey(address, type) : `base:${objectId}:${type}`;
+    const confirmedName = () => resolveFields(type, object.descriptor.name, placementLayers(node)).get('');
     this.finishPropertyEdits();
-    runInAction(() => { this.sceneHistoryPending = true; });
-    try {
-      await this.saves.enqueue('scene-rename', 'Could not rename the scene node.', async () => {
-        const { sceneId, id: nodeId, sceneObject: { id: objectId } } = node;
-        const before = this.objects.get(objectId)?.descriptor.name;
-        if (before === undefined) {
-          throw new Error('The scene object is unavailable.');
+    this.beginObjectWrite(key);
+    node.sceneObject.updateComponent(type, after, !!modifier);
+
+    await this.saves.enqueue(key, 'Could not rename the scene node.', async () => {
+      try {
+        if (!this.isOpenPlacement(node)) throw new Error('The scene node is no longer open.');
+        // Read the confirmed label after earlier saves settle, including any
+        // intermediate prefab name beneath the editable placement.
+        const prior = confirmedName();
+        if (!prior || typeof prior.value !== 'string') throw new Error('The scene name is unavailable.');
+        if (prior.value === after) return;
+        if (address && modifier) {
+          const edit: OverrideEdit = {
+            kind: 'override', address, target: { nodeId, sceneId }, objectId, componentType: type,
+            before: this.savedOverride(modifier, address.pathId, type), after,
+          };
+          await this.persistOverrideEdit(edit, modifier, false);
+          this.recordSceneEdit(edit, 'Rename ' + prior.value);
+        } else {
+          const edit: RenameEdit = { kind: 'rename', sceneId, nodeId, objectId, before: prior.value, after };
+          await this.persistRename(edit, false, node);
+          this.recordSceneEdit(edit, 'Rename ' + prior.value);
         }
-        if (before !== after) {
-          const edit: RenameEdit = { kind: 'rename', sceneId, nodeId, objectId, before, after };
-          const propagate = this.preparePropagation(objectId, ComponentType.Self);
-          await this.persistRename(edit, false);
-          this.recordSceneEdit(edit, 'Rename ' + before);
-          propagate();
+      } finally {
+        this.endObjectWrite(key);
+        // A later queued rename owns the visible label until it settles.
+        if (!this.pendingObjectWrites.has(key) && this.isOpenPlacement(node)) {
+          const confirmed = confirmedName();
+          if (typeof confirmed?.value === 'string') {
+            node.sceneObject.updateComponent(type, confirmed.value, confirmed.local);
+          }
         }
-      }, false);
-    } finally {
-      runInAction(() => { this.sceneHistoryPending = false; });
-    }
+      }
+    }, false);
   }
 
-  private async persistRename(edit: RenameEdit, reverting: boolean) {
+  private async persistRename(edit: RenameEdit, reverting: boolean, optimistic?: SceneNode) {
     const { sceneId, nodeId, objectId } = edit;
     const descriptor = this.objects.get(objectId)?.descriptor;
     const expected = reverting ? edit.after : edit.before;
     if (!descriptor || descriptor.name !== expected) {
       throw new Error('The saved name has changed since this history step.');
     }
-    for (const node of this.ordinaryNodes(sceneId)) {
-      if (node.id === nodeId && node.sceneObject.id === objectId && node.sceneObject.name.get() === expected) {
+    for (const node of this.placements.get(objectId) ?? []) {
+      if (node.sceneId !== sceneId || node.id !== nodeId || node.getTopLevelModifierNode()) continue;
+      // During replay there is no optimistic label. Reject a stale history step.
+      if (optimistic ? node === optimistic : node.sceneObject.name.get() === expected) {
         await this.persistObjectComponent(objectId, ComponentType.Self, {
           ...descriptor, name: reverting ? edit.before : edit.after,
         });
@@ -1317,14 +1339,14 @@ class Scene implements SceneInterface {
     const prior = this.sceneUndo.at(-1);
     const wasSaving = this.transformSavePending;
     const wasSavingProperty = this.propertySavePending;
-    const pendingOverrides = [...this.pendingOverrideWrites.keys()];
+    const pendingObjects = [...this.pendingObjectWrites.keys()];
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
       await this.saves.enqueue('scene-history', `Could not ${direction} the scene edit.`, async () => {
         if ((wasSaving && this.saves.errors.has('transform-edit'))
           || (wasSavingProperty && this.saves.errors.has('component-property-edit'))
-          || pendingOverrides.some((key) => this.saves.errors.has(key))) {
+          || pendingObjects.some((key) => this.saves.errors.has(key))) {
           return;
         }
         const from = direction === 'undo' ? this.sceneUndo : this.sceneRedo;
@@ -1449,26 +1471,20 @@ class Scene implements SceneInterface {
             const key = Scene.overrideSaveKey({
               sceneId: modifier.sceneId, modifierNodeId: modifier.id, pathId: owner.pathId,
             }, type);
-            if (this.pendingOverrideWrites.has(key) || this.saves.unsaved.has(key)) continue;
+            if (this.pendingObjectWrites.has(key) || this.saves.unsaved.has(key)) continue;
           }
           const after = resolveFields(type, base(), layers);
           const target = node.sceneObject;
-          const autosave = target.autosave;
-          target.autosave = false;
-          try {
-            Scene.applyFields(target, type, changedFields(before, after, fallback));
-            if (type === ComponentType.AnimationPlayer) {
-              const player = target.components[type] as AnimationPlayer;
-              for (const [path, field] of after) {
-                const prior = before.get(path);
-                if (field.local && (!prior?.local || !comparer.structural(field.inherited, prior.inherited))) {
-                  const inherited = field.inherited === undefined ? fallback(path) : field.inherited;
-                  player.refreshInherited(path, snapshot(inherited));
-                }
+          Scene.applyFields(target, type, changedFields(before, after, fallback));
+          if (type === ComponentType.AnimationPlayer) {
+            const player = target.components[type] as AnimationPlayer;
+            for (const [path, field] of after) {
+              const prior = before.get(path);
+              if (field.local && (!prior?.local || !comparer.structural(field.inherited, prior.inherited))) {
+                const inherited = field.inherited === undefined ? fallback(path) : field.inherited;
+                player.refreshInherited(path, snapshot(inherited));
               }
             }
-          } finally {
-            target.autosave = autosave;
           }
         }
       } catch {
@@ -1678,42 +1694,35 @@ class Scene implements SceneInterface {
       const editableModifier = node.getTopLevelModifierNode()?.modifierNode;
       if (preserveOverrideDrafts && editableModifier) {
         const key = Scene.overrideSaveKey(Scene.overrideAddress(node, editableModifier), componentType);
-        if (this.pendingOverrideWrites.has(key) || this.saves.unsaved.has(key)) {
+        if (this.pendingObjectWrites.has(key) || this.saves.unsaved.has(key)) {
           continue;
         }
       }
 
-      const autosave = node.sceneObject.autosave;
-      node.sceneObject.autosave = false;
-      try {
-        if (componentType === ComponentType.Self) {
-          node.sceneObject.updateComponent(componentType, object.descriptor.name, false)
-        } else {
-          const descriptor = object.components.get(componentType)
+      if (componentType === ComponentType.Self) {
+        node.sceneObject.updateComponent(componentType, object.descriptor.name, false)
+      } else {
+        const descriptor = object.components.get(componentType)
 
-          if (descriptor === undefined) {
-            runInAction(() => {
-              node.sceneObject.removeComponent(componentType);
-              node.syncRenderComponent(componentType);
-            });
-            continue;
-          }
-
-          // Publish a new component together with its runtime owner. Existing
-          // fields must flush their reactions while autosave is suppressed.
-          if (node.sceneObject.components[componentType] === undefined) {
-            runInAction(() => {
-              node.sceneObject.updateComponent(componentType, descriptor, false, true);
-              node.syncRenderComponent(componentType);
-            });
-          } else node.sceneObject.updateComponent(componentType, descriptor, false, true);
+        if (descriptor === undefined) {
+          runInAction(() => {
+            node.sceneObject.removeComponent(componentType);
+            node.syncRenderComponent(componentType);
+          });
+          continue;
         }
 
-        for (const { updates } of resolvedOverrides(placementLayers(node), componentType)) {
-          Scene.applyFields(node.sceneObject, componentType, updates);
-        }
-      } finally {
-        node.sceneObject.autosave = autosave;
+        // Publish a new component together with its runtime owner.
+        if (node.sceneObject.components[componentType] === undefined) {
+          runInAction(() => {
+            node.sceneObject.updateComponent(componentType, descriptor, false, true);
+            node.syncRenderComponent(componentType);
+          });
+        } else node.sceneObject.updateComponent(componentType, descriptor, false, true);
+      }
+
+      for (const { updates } of resolvedOverrides(placementLayers(node), componentType)) {
+        Scene.applyFields(node.sceneObject, componentType, updates);
       }
     }
   }
@@ -1807,7 +1816,7 @@ class Scene implements SceneInterface {
     const requested: OverrideValue = JSON.parse(JSON.stringify(value ?? null));
     const key = Scene.overrideSaveKey(address, componentType);
     const failure = `Could not save override on "${node.sceneObject.name.get()}".`;
-    runInAction(() => { this.pendingOverrideWrites.set(key, (this.pendingOverrideWrites.get(key) ?? 0) + 1); });
+    this.beginObjectWrite(key);
 
     const savedValue = () => this.savedOverride(modifier, address.pathId, componentType);
     const persist = async (value: unknown) => {
@@ -1842,16 +1851,7 @@ class Scene implements SceneInterface {
         key, node.sceneObject.id, componentType, requested, failure, savedValue, persist, node,
       );
     }
-    return save.finally(() => {
-      runInAction(() => {
-        const count = this.pendingOverrideWrites.get(key);
-        if (count === 1) {
-          this.pendingOverrideWrites.delete(key);
-        } else if (count) {
-          this.pendingOverrideWrites.set(key, count - 1);
-        }
-      });
-    });
+    return save.finally(() => this.endObjectWrite(key));
   }
 
   private async revertOverride(

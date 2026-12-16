@@ -165,8 +165,6 @@ export interface SceneObjectInterface {
 
   node?: SceneNode;
 
-  autosave: boolean;
-
   get isTopLevel(): boolean;
 
   updateComponent(

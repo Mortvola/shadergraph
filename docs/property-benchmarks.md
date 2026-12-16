@@ -496,7 +496,7 @@ The first implementation built the initial descriptor twice. Burst birth setup m
 
 ## Milestone 10.2.3 — Particle reaction cleanup
 
-The [scene history probe](../tests/scene-history/scene-history.test.cjs) measured one reaction registration for a default particle component, down from 37. Silent rate replacement went from one registration to zero. The scene name still registers one callback. Default Cube and Animation Player components now register zero reactions, down from two and four respectively. These counts exclude computed values and React observers.
+The [scene history probe](../tests/scene-history/scene-history.test.cjs) measured one reaction registration for a default particle component, down from 37. Silent rate replacement went from one registration to zero. Scene object names registered one reaction at 10.2.3. The same probe verifies zero after [rename consolidation](property-system.md#milestone-1033--rename-consolidation). Default Cube and Animation Player components now register zero reactions, down from two and four respectively. These counts exclude computed values and React observers.
 
 On December 16, 2026 both particle suites passed all five workloads each with unchanged budgets and three browser launches per suite. The table compares the 10.2.2 and 10.2.3 editing runs. Setup includes loading the nested prefab fixture and opening the gesture. Retained heap includes the entire warmed fixture. Allocations are sampled estimates.
 

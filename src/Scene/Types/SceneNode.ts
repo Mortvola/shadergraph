@@ -590,13 +590,7 @@ class SceneNode {
   }
 
   changeName(name: string) {
-    if (this.isTopLevel && !this.parentModifierNode && !this.getTopLevelModifierNode()) {
-      void this.scene.renameNode(this, name);
-      return;
-    }
-    runInAction(() => {
-      this.sceneObject.name.set(name, !(this.isTopLevel && this.modifierNode === undefined))
-    })
+    void this.scene.renameNode(this, name);
   }
 
   cancelNewItem() {

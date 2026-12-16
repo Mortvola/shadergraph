@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.3.2 complete. Milestone 10.3.3 (rename consolidation) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.3.3 complete. Milestone 10.3.4 (retire obsolete descriptor paths) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -743,7 +743,7 @@ Every 32-update gesture called the full particle descriptor builder 32 times. Th
 
 ## Milestone 10.2.1 — Particle autosave removal
 
-Particle Inspector edits use explicit scene field transactions for persistence, override membership and history. [ParticleSystemProps](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) and its modules no longer forward save callbacks. Removing the last caller also retired `SceneObject.saveComponent`. Object names and Animation Player placement writes still use the shared descriptor queue.
+Particle Inspector edits use explicit scene field transactions for persistence, override membership and history. [ParticleSystemProps](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) and its modules no longer forward save callbacks. Removing the last caller also retired `SceneObject.saveComponent`. At this stage, names and Animation Player placements still used descriptor saves.
 
 Direct authored setters update the in-memory model and live emitter without queuing a save or creating history. They **change the authored reset value**. Scripts and playback should continue to write to the particle runtime for temporary changes. The [PostgreSQL tests](scene-history-testing.md#mixed-property-saves) verify both definitions and placements, including edits rejected while a newer preview is active.
 
@@ -761,7 +761,7 @@ The [Inspector checks](../tests/inspector/particle-gestures.mjs) now require zer
 
 A default [particle component](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) registers one MobX reaction, down from 37. That reaction batches authored changes and tracks in-place edits through the cached descriptors introduced in 10.2.2. Silent rate replacements, burst creation, curve drags and gradient edits need no new reaction registrations. The Inspector still groups related changes in MobX actions. The field transaction owns preview, cancellation and persistence.
 
-[Shared properties](../src/Renderer/Properties/Property.ts) create a reaction when a callback is attached, including after construction. Swapping the callback reuses the reaction and clearing it releases the observer. Replacements remain silent for callback-backed properties such as scene names. The [regression tests](../tests/scene-history/scene-history.test.cjs) cover late callback assignment, silent replacement, disposal and reaction counts. See the [benchmark comparison](property-benchmarks.md#milestone-1023--particle-reaction-cleanup).
+[Shared properties](../src/Renderer/Properties/Property.ts) create a reaction when a callback is attached, including after construction. Swapping the callback reuses the reaction and clearing it releases the observer. Replacements remain silent for callback-backed properties. The [regression tests](../tests/scene-history/scene-history.test.cjs) cover late callback assignment, silent replacement, disposal and reaction counts. See the [benchmark comparison](property-benchmarks.md#milestone-1023--particle-reaction-cleanup).
 
 ## Milestone 10.2.4 — Particle integration verification
 
@@ -769,15 +769,15 @@ The [saved Inspector test](scene-history-testing.md) now edits one of two nested
 
 The 119 scene history checks include rejected writes during previews, nested playback and reset, paused renderer updates, stale mesh loads and simulation without MobX dependencies. The mounted Inspector confirmed zero full snapshots across five drags. The WebGPU suite exercised billboard and mesh rendering separately. See the [final particle comparison](property-benchmarks.md#milestone-1024--particle-integration-verification).
 
-This completes particle persistence cleanup. The next persistence work covers object names and Animation Player placements. The existing questions about clearing inherited assets and releasing bindings during prefab navigation remain open.
+This completes particle persistence cleanup. The following milestones cover object names and Animation Player placements. The existing questions about clearing inherited assets and releasing bindings during prefab navigation remain open.
 
 ## Milestone 10.3.0 — Persistence regression baseline
 
-The [persistence checks](scene-history-testing.md#animation-player-assignments-and-renames) exercise the current save paths before consolidation. They cover failed clip edits from the mounted Animation Dock, persisted assignments on nested players, both orderings of a rejected write and a newer edit, and definition and placement renames. The tests distinguish confirmed storage from optimistic values.
+The [persistence checks](scene-history-testing.md#animation-player-assignments-and-renames) established the baseline before consolidation. They cover failed clip edits from the mounted Animation Dock, persisted assignments on nested players, both orderings of a rejected write and a newer edit, and definition and placement renames. The tests distinguish confirmed storage from optimistic values.
 
 On a placement, removing a clip that invalidates a local autoplay alias removes the alias override in the same undo step. The inherited alias becomes effective if the new list contains it. Explicit Off persists as a local null even when an inherited alias is available. A valid local alias survives changes to the list.
 
-Definition renames trim input and wait for confirmation. Placement renames update the label immediately. A rejected placement rename leaves an unsaved draft until a successful edit. These are observed behaviors for review in 10.3.3. See the [queue audit](property-cleanup.md#failure-ordering) before removing shared recovery logic.
+Before 10.3.3, definition renames waited for confirmation and rejected placement renames left unsaved drafts. See the [queue audit](property-cleanup.md#failure-ordering) before removing shared recovery logic.
 
 ## Milestone 10.3.1 — Atomic field override removal
 
@@ -796,6 +796,14 @@ The [Animation Dock](../src/AnimationEditor/AnimationDock.tsx) orders the assign
 When a selected alias disappears, a definition sets Autoplay to null and a placement removes its local selection to restore inheritance. An unavailable inherited alias remains inherited and playback treats it as Off until it becomes available again. Valid selections and explicit Off survive clip changes.
 
 The editor no longer calls the descriptor queue for clip assignments. The [assignment tests](scene-history-testing.md#animation-player-assignments-and-renames) verify single-step Undo, sparse overrides and recovery when either a clip or speed edit fails. Playback and rendering are unchanged.
+
+## Milestone 10.3.3 — Rename consolidation
+
+[Scene.renameNode](../src/Scene/Types/Scene.ts) handles scene hierarchy names for definitions, scene-owned attachments and prefab placements. It trims the submitted name, ignores blank or unchanged input and updates the label immediately. Definitions still use the scene object endpoint. Placements write a name override with the expected previous value.
+
+Each save reads the confirmed name when its turn arrives. A rejected rename reports an error and restores the confirmed label and override membership unless a newer rename is pending. Only successful changes create history steps. Undo requested during a failed save leaves the earlier step intact. The [rename tests](scene-history-testing.md#animation-player-assignments-and-renames) cover consecutive edits, inherited labels, rollback, retries and stale history.
+
+[SceneObject](../src/Scene/Types/SceneObject.ts) keeps the name observable without a save callback. This removes one MobX reaction per scene object and the need to suppress autosave during propagation or replay.
 
 ## Remaining technical debt
 
@@ -898,7 +906,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.3.0. Establish persistence coverage | [Verify clip assignment, dependent overrides, renames and rejected saves](#milestone-1030--persistence-regression-baseline). |
 | [x] | 10.3.1. Support atomic override removal | [Restore inheritance in a field batch](#milestone-1031--atomic-field-override-removal) while preserving explicit null and single-step history. |
 | [x] | 10.3.2. Migrate Animation Player assignments | [Save clips and dependent autoplay changes](#milestone-1032--animation-player-assignment-migration) through field transactions. Preserve preview invalidation and failure recovery. |
-| [ ] | 10.3.3. Consolidate renames | Make name edits explicit. Verify definition and placement history, conflict checks and retry behavior. |
+| [x] | 10.3.3. Consolidate renames | [Make name edits explicit](#milestone-1033--rename-consolidation). Verify definition and placement history, conflict checks and retry behavior. |
 | [ ] | 10.3.4. Retire obsolete descriptor paths | Migrate remaining test callers. Remove unused queue branches and keep recovery needed by field and transform edits. |
 | [ ] | 10.3.5. Verify persistence integration | Recheck mounted controls, database storage, conflicts, history and performance against existing references. |
 | [ ] | 10.4. Verify runtime isolation | Audit reactions, structural invalidation, GPU dirty tracking and binding release across scene changes. |
