@@ -2,6 +2,19 @@
 import Scene from '../../src/Scene/Types/Scene';
 import Http from '../../src/Http/src';
 
+// A descriptor or list at the end of a path is one atomic field.
+function writeField(target, [key, ...rest], value) {
+  if (rest.length) {
+    const child = target[key] ??= {};
+    writeField(child, rest, value);
+    if (!Object.keys(child).length) delete target[key];
+  } else if (value === undefined) {
+    delete target[key];
+  } else {
+    target[key] = structuredClone(value);
+  }
+}
+
 // Simulate persistence at the HTTP boundary. Reload through the normal scene loader
 // with a fresh copy so optimistic edits cannot mutate the saved fixture.
 export function fixture(extra = []) {
@@ -56,9 +69,7 @@ export function fixture(extra = []) {
     }[type]) throw new Error('Unexpected batch ' + fields);
     const saved = data.components.find(c => c.sceneObjectId === 1 && c.type === type).props;
     for (const change of changes) {
-      const field = change.path.join('.');
-      if (change.value === null) delete saved[field];
-      else saved[field] = change.value.value;
+      writeField(saved, change.path, change.value?.value);
     }
     return response(saved);
   };
@@ -71,22 +82,24 @@ export function fixture(extra = []) {
     const modifications = { ...placement.modifications[0]?.sceneObject };
     const key = change?.key ?? remove?.key ?? apply?.key ?? applied?.key;
     let next;
-    if (change) next = change.value;
+    if (change) next = structuredClone(change.value);
     else if (remove) {
-      next = { ...modifications[key] };
-      delete next[remove.propertyPath];
+      next = structuredClone(modifications[key]);
+      writeField(next, remove.propertyPath.split('.'), undefined);
     } else if (replayApply?.token === 'apply-field') {
       const undo = replayApply.direction === 'undo';
-      Object.assign(base(key), undo ? applied.before : applied.after);
+      writeField(base(key), applied.path, undo ? applied.before : applied.after);
       next = undo ? applied.local : applied.remaining;
     } else {
-      const path = apply?.propertyPath;
+      const path = apply.propertyPath.split('.');
+      const read = target => path.reduce((parent, field) => parent?.[field], target);
       const local = modifications[key];
-      if (!path || !Object.hasOwn(local, path)) throw new Error('Expected a local field to apply');
-      next = { ...local };
-      delete next[path];
-      applied = { key, before: { [path]: base(key)[path] }, after: { [path]: local[path] }, local, remaining: next };
-      Object.assign(base(key), applied.after);
+      const after = read(local);
+      if (after === undefined) throw new Error('Expected a local field to apply');
+      next = structuredClone(local);
+      writeField(next, path, undefined);
+      applied = { key, path, before: read(base(key)), after, local, remaining: next };
+      writeField(base(key), path, after);
     }
     if (next && !Object.keys(next).length) next = undefined;
     if (next) modifications[key] = next;

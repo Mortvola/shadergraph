@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.4 complete. Milestone 9.5 (particle controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.0 complete. Milestone 9.5.1 (particle field bindings) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -577,6 +577,31 @@ Changing selection or switching editing modes ends the original gesture and rese
 
 Run `npm run test:inspector` for [axis editing and nested overrides](../tests/inspector/transform.mjs) and [recording and key insertion](../tests/inspector/baseline.jsx). The 9.4 sequence adds a rotation key to the original 9.0 recording checks. Run `npm run test:scene-history` to check persistence and viewport gestures with PostgreSQL.
 
+## Milestone 9.5.0 — Particle Inspector baseline
+
+The [mounted particle checks](../tests/inspector/particles.jsx) exercise the existing [Inspector](../src/Inspector/ParticleSystem/ParticleSystem.tsx) before migrating its controls. Run `npm run test:inspector` in Chrome. The fixture persists nested fields in memory, replaces descriptors and arrays atomically and reloads a fresh scene. Run `npm run test:scene-history` for [database persistence, simulation and history replay](scene-history-testing.md).
+
+### Editing inventory
+
+Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until the edit ends or the typing delay expires. Toggles, choices and list operations are discrete. On placements, module enablement and emission rate already use this same API. Most other controls mutate the property directly and rely on `SceneObject.saveComponent` to save the component's sparse overrides. Those saves have override history, but typing groups and history locks differ between paths.
+
+| Controls | Unit of persistence and override | Mounted checks |
+| --- | --- | --- |
+| Duration, Start Delay, Loop, Max Particles, Space | One field each. Max Particles maps to `maxPoints`. | Duration grouping, default restoration, redo, Loop off and a placement edit |
+| [Module headers](../src/Inspector/ParticleSystem/PSModule.tsx) and Rate over time | Each module owns its `enabled` flag. `emissions.rate` is independent and updates the live emitter. | Disable Velocity over lifetime without losing speed. Revert and apply rate on one nested placement, undo and check its sibling. |
+| Collision and [Shape](../src/Inspector/ParticleSystem/Shapes/ShapeModule.tsx) | Bounce, Dampen, shape type and each shape parameter are separate fields. Hidden parameters survive type changes. | Bounce, cone angle, switch to sphere, radius and reload |
+| [Scalar values](../src/Inspector/ParticleSystem/PSValueInput.tsx) — Lifetime, Start Speed, Gravity Modifier, Speed Modifier | One descriptor per field includes mode, both bounds, curves and range. | Edit the second random bound, switch to Curve, undo, reload and check placement isolation |
+| [3D values](../src/Inspector/ParticleSystem/PSValue3DInput.tsx) — Start Size, Start Rotation, Size, Angular Velocity | One descriptor includes the mode, separate axes flag and all three axis values. | Edit Start Size Y, return to shared axes, undo and reload |
+| [Colors](../src/Inspector/ParticleSystem/PSColorInput.tsx) — Start Color and Color over lifetime | One descriptor includes mode, both colors and both gradients. | Switch to two gradients, undo, redo and reload |
+| [Bursts](../src/Inspector/ParticleSystem/PSEmissions.tsx) | The entire `emissions.bursts` list includes each row's count distribution, time, cycles, interval and probability. Selection uses transient row keys. | Add, reject invalid probability, edit cycles and count, delete the selected row, undo and reload |
+| [Renderer](../src/Inspector/ParticleSystem/PSRenderer.tsx) | Mode, alignment, mesh ID and material ID are independent. Reassigning a failed asset can retry its load. | Switch to Mesh, check the unassigned state, edit alignment and reload |
+
+### Follow-up checks during migration
+
+- Curve commits, gradient mutations and burst count callbacks can arrive after the live value has changed. Preserve the original history snapshot and use `previewApplied` to avoid applying the edit twice. Keep this bookkeeping in the editor.
+- Shape parameter labels currently lack the override menu. Particle color gestures finish even when the picker reports cancellation. Cover these gaps as the respective controls migrate. Verify Escape, history locks and grouping on placements too.
+- The mounted baseline covers mode changes. Add pointer tests for curve and gradient keys, HDR and alpha, and cancelled drags. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -651,7 +676,15 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
 | [x] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
 | [x] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
-| [ ] | 9.5. Migrate particles | Share common fields and retain specialized distribution, gradient and burst editors. |
+| [x] | 9.5.0. Establish particle baseline | [Inventory editing behavior and mount regression checks](#milestone-950--particle-inspector-baseline). |
+| [ ] | 9.5.1. Extend field bindings | Support specialized descriptors and previews already applied by editors. |
+| [ ] | 9.5.2. Migrate common particle controls | Cover common settings, module toggles, rate, collision and shape. |
+| [ ] | 9.5.3. Migrate scalar distributions | Preserve random bounds, curves and ranges. |
+| [ ] | 9.5.4. Migrate 3D distributions | Preserve shared and separate axes. |
+| [ ] | 9.5.5. Migrate colors and gradients | Check picker and gradient gestures, cancellation and history. |
+| [ ] | 9.5.6. Migrate bursts | Preserve atomic list edits, count distributions and scheduling validation. |
+| [ ] | 9.5.7. Migrate particle renderer | Cover settings, asset selection, drops and retries. |
+| [ ] | 9.5.8. Verify particle integration | Check persistence, overrides, animation and runtime performance. |
 | [ ] | 9.6. Verify Inspector integration | Check consistency, persistence, overrides, recording and runtime performance. |
 | [ ] | 10. Remove legacy paths and verify | Remove redundant reactions and persistence routes. Check runtime dependencies, rerun correctness tests and publish before/after measurements. |
 
