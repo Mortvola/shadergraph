@@ -1,4 +1,5 @@
 /* global document, Event, getComputedStyle */
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
 import styles from '../../src/Inspector/ParticleSystem/ParticleSystem.module.scss';
@@ -16,9 +17,13 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
   const panel = () => container.querySelector('.' + styles.particle);
   const find = selector => panel().querySelector(selector);
   const labels = name => [...panel().querySelectorAll('label')].filter(el => el.textContent === name + ':');
-  const control = name => labels(name).at(-1).nextElementSibling;
-  const header = name => labels(name).find(el => el.querySelector('input[type=checkbox]'));
+  const control = name => {
+    const label = labels(name).at(-1);
+    return label?.control ?? label?.nextElementSibling;
+  };
+  const enabled = name => labels(name).find(label => label.control?.type === 'checkbox').control;
   const aria = name => find('[aria-label="' + name + '"]');
+  const settings = name => aria(name + ' settings');
   const blue = name => getComputedStyle(labels(name).at(-1)).color === 'rgb(96, 96, 255)';
 
   try {
@@ -45,6 +50,15 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       await finish(input);
       await save();
       check(server.writes.length === start + 1, 'Expected one grouped save for ' + values);
+    }
+    async function reject(name, value) {
+      const start = server.writes.length;
+      const input = control(name);
+      const accepted = input.value;
+      type(input, value);
+      await finish(input);
+      await save();
+      check(input.value === accepted && server.writes.length === start, 'Invalid ' + name + ' accepted');
     }
     async function choose(name, value) {
       const select = control(name);
@@ -76,15 +90,31 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     check(root.duration.get() === 5 && control('Duration').value === '5', 'Duration undo lost default');
     await history('redo');
     check(root.duration.get() === 12, 'Duration redo');
+    await reject('Duration', '0');
+    await reject('Max Particles', '1.5');
+    await edit(control('Max Particles'), '84');
+    await edit(control('Start Delay'), '0.5');
+    await choose('Space', 'World');
     await click(control('Loop'));
-    await click(header('Collision').querySelector('input'));
-    await click(header('Collision').parentElement);
-    await edit(aria('Bounce'), '0.4');
-    await click(header('Shape').parentElement);
-    await edit(aria('Angle'), '33');
+    await click(enabled('Collision'));
+    check(settings('Collision').getAttribute('aria-expanded') === 'false', 'Toggle expanded Collision');
+    await click(settings('Collision'));
+    await reject('Bounce', '1.1');
+    await edit(control('Dampen'), '0.2');
+    await edit(control('Bounce'), '0.4');
+    await click(settings('Shape'));
+    await edit(control('Angle'), '33');
     await choose('Shape', 'Sphere');
-    check(!aria('Angle'), 'Cone controls visible for sphere');
-    await edit(aria('Radius'), '4');
+    check(!control('Angle'), 'Cone controls visible for sphere');
+    await edit(control('Radius'), '4');
+
+    let undo;
+    flushSync(() => { undo = scene.stepSceneHistory('undo'); });
+    check(control('Duration').readOnly && control('Bounce').readOnly && control('Radius').readOnly
+      && enabled('Shape').disabled && control('Loop').disabled && control('Shape').disabled
+      && control('Space').disabled, 'History did not lock particle fields');
+    await undo;
+    await history('redo');
 
     await distribution('Lifetime', 'Random between two constants');
     const bounds = () => control('Lifetime').querySelectorAll('input');
@@ -102,7 +132,7 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     check(root.startColor.style === 'Constant', 'Color mode undo');
     await history('redo');
 
-    await click(header('Emissions').parentElement);
+    await click(settings('Emissions'));
     await edit(control('Rate over time'), '6', '62');
     await click(aria('Add burst'));
     const before = server.writes.length;
@@ -116,17 +146,19 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     check(!aria('Time'), 'Burst deletion');
     await history('undo');
     check(aria('Cycles').value === '3', 'Burst undo lost schedule');
-    const velocity = () => header('Velocity over lifetime').querySelector('input');
+    const velocity = () => enabled('Velocity over lifetime');
     await click(velocity());
-    await click(header('Velocity over lifetime').parentElement);
+    await click(settings('Velocity over lifetime'));
     await edit(control('Speed Modifier').querySelector('input'), '9');
     await click(velocity());
-    await click(header('Renderer').parentElement);
+    await click(settings('Renderer'));
     await choose('Render Mode', 'Mesh');
     check(control('Mesh').textContent === 'not assigned', 'Mesh selector missing');
     await choose('Render Alignment', 'World');
 
     const saved = particles((await server.load()).root);
+    check(saved.startDelay.get() === 0.5 && saved.maxPoints.get() === 84 && saved.space.get() === 'World'
+      && saved.collision.dampen.get() === 0.2, 'Delay, capacity, space or dampen lost on reload');
     check(saved.duration.get() === 12 && !saved.loop.get() && saved.collision.enabled.get()
       && saved.collision.bounce.get() === 0.4, 'Common and collision fields did not reload');
     check(saved.shape.type.get() === 'Sphere' && saved.shape.sphere.radius.get() === 4
@@ -144,16 +176,28 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
 
     const [first, second] = placements(scene);
     await select(first);
-    // These placement controls currently autosave on change. Blur also ends a grouped edit after migration.
     const duration = control('Duration');
+    const start = server.writes.length;
     type(duration, '17');
+    check(particles(first).duration.get() === 17 && !blue('Duration'), 'Premature duration override');
+    await finish(duration, 'Escape');
+    await save();
+    check(duration.value === '5' && server.writes.length === start, 'Escape saved a particle edit');
+    await reject('Start Delay', '-1');
+    type(duration, '1', '17');
     duration.blur();
     await save();
     await distribution('Lifetime', 'Random between two constants');
     check(blue('Duration') && blue('Lifetime'), 'Missing local particle overrides');
-    await click(header('Emissions').parentElement);
-    await click(header('Emissions').querySelector('input'));
-    await edit(control('Rate over time'), '3', '37');
+    await click(settings('Emissions'));
+    await click(enabled('Emissions'));
+    await reject('Rate over time', '-2');
+    const rate = control('Rate over time');
+    type(rate, '0');
+    check(particles(first).emissions.runtime.emissionRate === 0 && !blue('Rate over time'), 'Live rate preview');
+    await finish(rate, 'Escape');
+    check(particles(first).emissions.runtime.emissionRate === 2 && !blue('Rate over time'), 'Rate cancel');
+    await edit(rate, '3', '37');
     check(particles(first).emissions.runtime.emissionRate === 37 && particles(second).emissions.rate.get() === 2,
       'Particle override leaked across placements');
     await menu('Rate over time', 'Revert Override');
@@ -168,6 +212,46 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
       'Particle placement edits lost or leaked after apply');
     await history('undo');
     check(blue('Rate over time') && particles(second).emissions.rate.get() === 2, 'Rate apply undo');
+
+    await menu('Emissions', 'Revert Override');
+    check(enabled('Emissions').checked && settings('Emissions').getAttribute('aria-expanded') === 'true'
+      && blue('Rate over time'), 'Module menu collapsed settings or changed rate');
+    await click(settings('Collision'));
+    await reject('Dampen', '-0.1');
+    await edit(control('Bounce'), '0.3');
+    await click(settings('Shape'));
+    await reject('Radius', '-1');
+    await edit(control('Angle'), '3', '39');
+    await edit(control('Radius'), '2');
+    await menu('Angle', 'Apply to Lamp');
+    check(!blue('Angle') && blue('Radius') && particles(second).shape.cone.angle.get() === 39
+      && particles(second).shape.cone.originRadius.get() === 1, 'Applying angle changed cone radius');
+    await history('undo');
+    check(blue('Angle') && particles(second).shape.cone.angle.get() === 25, 'Shape apply undo');
+    await menu('Radius', 'Revert Override');
+    check(!blue('Radius') && blue('Angle') && control('Radius').value === '1', 'Cone radius revert');
+    await choose('Shape', 'Sphere');
+    await edit(control('Radius'), '4');
+    await choose('Shape', 'Hemisphere');
+    check(!blue('Radius') && control('Radius').value === '1', 'Sphere override leaked into hemisphere');
+    await edit(control('Radius'), '6');
+    await menu('Radius', 'Revert Override');
+    await choose('Shape', 'Box');
+    check(!control('Radius') && !control('Angle'), 'Box exposed another shape’s parameters');
+    await choose('Shape', 'Sphere');
+    check(blue('Radius') && control('Radius').value === '4', 'Hidden sphere radius lost');
+    const [changed, unchanged] = placements(await server.load()).map(particles);
+    check(changed.shape.cone.angle.get() === 39 && changed.shape.sphere.radius.get() === 4
+      && changed.collision.bounce.get() === 0.3 && unchanged.shape.type.get() === 'Cone'
+      && !unchanged.collision.bounce.override, 'Shape or collision placement reload');
+
+    const focused = control('Duration');
+    const prior = server.writes.length;
+    type(focused, '123');
+    await select(second);
+    check(document.activeElement !== focused && control('Duration').value === '5'
+      && particles(first).duration.get() === 17 && server.writes.length === prior,
+      'Switching nested placements retained an unfinished preview');
   } finally {
     view.unmount();
     container.remove();

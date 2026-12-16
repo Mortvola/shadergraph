@@ -1,83 +1,33 @@
-import { observer } from 'mobx-react-lite';
 import React from 'react';
-import Checkbox from '../../ShaderEditor/Controls/Checkbox';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { CheckboxField } from '../Fields/Controls';
+import type { InspectorField } from '../Fields/Metadata';
+import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
+import type SceneNode from '../../Scene/Types/SceneNode';
 import styles from './PSModule.module.scss';
 import componentStyles from '../Component.module.scss';
-import type PSModuleData from '../../Renderer/Properties/PSModule';
-import Property from '../Property';
-import type SceneNode from '../../Scene/Types/SceneNode';
-import { ComponentType } from '../../Renderer/Types';
 
-type PropsType = {
-  module: PSModuleData,
-  title: string,
-  propertyPath: string,
-  children?: React.ReactNode,
-  sceneNode: SceneNode,
-  historyDefaultEnabled?: boolean,
-}
+type Props = {
+  node: SceneNode;
+  owner: ParticleSystemProps;
+  spec: InspectorField<ParticleSystemProps, boolean>;
+  children: React.ReactNode;
+};
 
-const PSModule: React.FC<PropsType> = observer(({
-  module,
-  title,
-  propertyPath,
-  children,
-  sceneNode,
-  historyDefaultEnabled,
-}) => {
-  const isOverride = !sceneNode.sceneObject.isTopLevel;
-
-  const tracked = historyDefaultEnabled !== undefined;
-
-  const [open, setOpen] = React.useState<boolean>(false);
-
-  const handleOpenClick = () => {
-    setOpen((prev) => !prev)
-  }
-
-  const handleEnableChange = (value: boolean) => {
-    if (tracked) {
-      sceneNode.scene.setComponentProperty(sceneNode, {
-        componentType: ComponentType.ParticleSystem,
-        path: [...propertyPath.split('.'), 'enabled'],
-        grouping: 'discrete',
-        field: module.enabled,
-        defaultValue: historyDefaultEnabled,
-      }, value);
-    } else {
-      module.enabled.set(value, isOverride);
-    }
-  }
+export default function PSModule({ children, ...target }: Props) {
+  const [open, setOpen] = React.useState(false);
+  const Chevron = open ? ChevronDown : ChevronRight;
 
   return (
     <div className={styles.layout}>
-      <div onClick={handleOpenClick}>
-        <Checkbox
-          label={
-            <Property
-              label={title}
-              property={module.enabled}
-              sceneNode={sceneNode}
-              componentType={ComponentType.ParticleSystem}
-              propertyPath={`${propertyPath}.enabled`}
-            />
-          }
-          value={module.enabled.get()}
-          onChange={handleEnableChange}
-          disabled={tracked && sceneNode.scene.sceneHistoryPending}
-        />
+      <div className={styles.header}>
+        <CheckboxField {...target} className={styles.enabled} />
+        <button type="button" aria-label={target.spec.label + ' settings'} aria-expanded={open}
+          onClick={() => setOpen(previous => !previous)}>
+          <Chevron size={16} />
+        </button>
       </div>
-      {
-        open
-          ? (
-            <div className={componentStyles.properties}>
-              {children}
-            </div>
-          )
-          : null
-      }
+      {open && <div className={componentStyles.properties}>{children}</div>}
     </div>
-  )
-})
-
-export default PSModule;
+  );
+}

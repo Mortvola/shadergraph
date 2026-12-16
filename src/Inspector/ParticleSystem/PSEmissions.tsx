@@ -1,6 +1,6 @@
 import React from 'react';
 import { comparer } from 'mobx';
-import { EMISSIONS_DEFAULTS, type default as Emissions } from '../../Renderer/ParticleSystem/Emissions';
+import type Emissions from '../../Renderer/ParticleSystem/Emissions';
 import { burstValidators } from '../../Renderer/ParticleSystem/Types';
 import { PSBursts, type Burst } from '../../Renderer/Properties/PSBursts';
 import NumberInput from '../NumberInput';
@@ -75,16 +75,6 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
     }
   }, [emissions, saveBursts, tracked]);
 
-  const handleRateChange = (value: number) => {
-    scene.setComponentProperty(sceneNode, {
-      componentType: ComponentType.ParticleSystem,
-      path: ['emissions', 'rate'],
-      grouping: 'typing',
-      defaultValue: EMISSIONS_DEFAULTS.rate,
-      field: emissions.rate,
-    }, value);
-  };
-
   const rows = emissions.bursts.get();
   const handleAddClick = () => {
     const burst = emissions.createBurst();
@@ -117,48 +107,36 @@ const PSEmissions: React.FC<PropsType> = observer(({ emissions, sceneNode }) => 
   );
 
   return (
-    <>
+    <div className={styles.bursts}>
       <Property
-        label="Rate over time"
-        property={emissions.rate}
+        label="Bursts"
+        property={emissions.bursts}
         sceneNode={sceneNode}
         componentType={ComponentType.ParticleSystem}
-        propertyPath="emissions.rate"
-      >
-        <NumberInput value={emissions.rate.get()} onChange={handleRateChange}
-          onEditEnd={() => scene.finishPropertyEdits()} readOnly={locked} />
-      </Property>
-      <div className={styles.bursts}>
-        <Property
-          label="Bursts"
-          property={emissions.bursts}
-          sceneNode={sceneNode}
-          componentType={ComponentType.ParticleSystem}
-          propertyPath="emissions.bursts"
-        />
-        <div className={styles.table}>
-          <div className={styles.title}>Time</div>
-          <div className={styles.title}>Count</div>
-          {burstFields.slice(1).map(([key, label]) => <div className={styles.title} key={key}>{label}</div>)}
-          {rows.map((burst) => (
-            <React.Fragment key={burst.key}>
-              {renderBurstField(burst, 'time', 'Time')}
-              <div onFocusCapture={() => setActiveKey(burst.key)} onPointerDownCapture={() => setActiveKey(burst.key)}>
-                <PSValueInput value={burst.count} onEditEnd={finishEdit} readOnly={locked} sceneNode={sceneNode} />
-              </div>
-              {burstFields.slice(1).map(([key, label]) => renderBurstField(burst, key, label))}
-            </React.Fragment>
-          ))}
-        </div>
-        <Button className={styles.iconButton} aria-label="Add burst" onClick={handleAddClick} disabled={locked}>
-          <PlusIcon size={12} />
-        </Button>
-        <Button className={styles.iconButton} aria-label="Delete selected burst" onClick={handleDeleteClick}
-          disabled={locked || !rows.some(({ key }) => key === activeKey)}>
-          <MinusIcon size={12} />
-        </Button>
+        propertyPath="emissions.bursts"
+      />
+      <div className={styles.table}>
+        <div className={styles.title}>Time</div>
+        <div className={styles.title}>Count</div>
+        {burstFields.slice(1).map(([key, label]) => <div className={styles.title} key={key}>{label}</div>)}
+        {rows.map((burst) => (
+          <React.Fragment key={burst.key}>
+            {renderBurstField(burst, 'time', 'Time')}
+            <div onFocusCapture={() => setActiveKey(burst.key)} onPointerDownCapture={() => setActiveKey(burst.key)}>
+              <PSValueInput value={burst.count} onEditEnd={finishEdit} readOnly={locked} sceneNode={sceneNode} />
+            </div>
+            {burstFields.slice(1).map(([key, label]) => renderBurstField(burst, key, label))}
+          </React.Fragment>
+        ))}
       </div>
-    </>
+      <Button className={styles.iconButton} aria-label="Add burst" onClick={handleAddClick} disabled={locked}>
+        <PlusIcon size={12} />
+      </Button>
+      <Button className={styles.iconButton} aria-label="Delete selected burst" onClick={handleDeleteClick}
+        disabled={locked || !rows.some(({ key }) => key === activeKey)}>
+        <MinusIcon size={12} />
+      </Button>
+    </div>
   );
 });
 

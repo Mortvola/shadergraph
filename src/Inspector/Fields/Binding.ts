@@ -3,6 +3,10 @@ import type SceneNode from '../../Scene/Types/SceneNode';
 import type { ComponentPropertyValue, PropertyEdit } from '../../Scene/Types/Types';
 import type { InspectorField } from './Metadata';
 
+// Nested placements can share a source node ID. Give each binding a
+// distinct key so stateful inputs reset when their editing target changes.
+let nextBindingId = 0;
+
 export function bindInspectorField<Owner extends object, T extends ComponentPropertyValue>(
   node: SceneNode, spec: InspectorField<Owner, T>, owner: NoInfer<Owner>,
 ) {
@@ -47,6 +51,7 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
 
   return {
     spec,
+    key: ++nextBindingId,
     get previewing() { return edit !== undefined; },
     get value() { return target.field.get(); },
     get visible() { return visible(); },

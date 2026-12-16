@@ -1,6 +1,7 @@
 import { comparer, runInAction } from 'mobx';
 import { ComponentType } from '../../Renderer/Types';
 import type PropertyBase from '../../Renderer/Properties/PropertyBase';
+import { ShapeType } from '../../Renderer/ParticleSystem/Types';
 import type { PSColorDescriptor, PSValue3DDescriptor, PSValueDescriptor } from '../../Renderer/ParticleSystem/Types';
 import { inspectorField } from './Metadata';
 
@@ -36,7 +37,49 @@ function descriptor<T extends Descriptor>(property: PropertyBase & {
   };
 }
 
+export const particleModules = {
+  emissions: inspectorField(particle, 'emissions.enabled', { label: 'Emissions' },
+    p => ({ field: p.emissions.enabled })),
+  shape: inspectorField(particle, 'shape.enabled', { label: 'Shape' },
+    p => ({ field: p.shape.enabled })),
+  lifetimeSize: inspectorField(particle, 'lifetimeSize.enabled', { label: 'Size over lifetime' },
+    p => ({ field: p.lifetimeSize.enabled })),
+  lifetimeRotation: inspectorField(particle, 'lifetimeRotation.enabled', { label: 'Rotation over lifetime' },
+    p => ({ field: p.lifetimeRotation.enabled })),
+  lifetimeColor: inspectorField(particle, 'lifetimeColor.enabled', { label: 'Color over lifetime' },
+    p => ({ field: p.lifetimeColor.enabled })),
+  lifetimeVelocity: inspectorField(particle, 'lifetimeVelocity.enabled', { label: 'Velocity over lifetime' },
+    p => ({ field: p.lifetimeVelocity.enabled })),
+  collision: inspectorField(particle, 'collision.enabled', { label: 'Collision' },
+    p => ({ field: p.collision.enabled })),
+  renderer: inspectorField(particle, 'renderer.enabled', { label: 'Renderer' },
+    p => ({ field: p.renderer.enabled })),
+};
+
 export const particleFields = {
+  duration: inspectorField(particle, 'duration', { label: 'Duration', unit: 's' }, p => ({ field: p.duration })),
+  startDelay: inspectorField(particle, 'startDelay', { label: 'Start Delay', unit: 's' },
+    p => ({ field: p.startDelay })),
+  loop: inspectorField(particle, 'loop', { label: 'Loop' }, p => ({ field: p.loop })),
+  maxPoints: inspectorField(particle, 'maxPoints', { label: 'Max Particles' }, p => ({ field: p.maxPoints })),
+  space: inspectorField(particle, 'space', { label: 'Space' }, p => ({ field: p.space })),
+  rate: inspectorField(particle, 'emissions.rate', { label: 'Rate over time', unit: 'particles/s' },
+    p => ({ field: p.emissions.rate })),
+  bounce: inspectorField(particle, 'collision.bounce', { label: 'Bounce' }, p => ({ field: p.collision.bounce })),
+  dampen: inspectorField(particle, 'collision.dampen', { label: 'Dampen' }, p => ({ field: p.collision.dampen })),
+  shape: inspectorField(particle, 'shape.type', { label: 'Shape' }, p => ({ field: p.shape.type })),
+  coneAngle: inspectorField(particle, 'shape.cone.angle', {
+    label: 'Angle', visible: p => p.shape.type.get() === ShapeType.Cone,
+  }, p => ({ field: p.shape.cone.angle })),
+  coneRadius: inspectorField(particle, 'shape.cone.originRadius', {
+    label: 'Radius', visible: p => p.shape.type.get() === ShapeType.Cone,
+  }, p => ({ field: p.shape.cone.originRadius })),
+  sphereRadius: inspectorField(particle, 'shape.sphere.radius', {
+    label: 'Radius', visible: p => p.shape.type.get() === ShapeType.Sphere,
+  }, p => ({ field: p.shape.sphere.radius })),
+  hemisphereRadius: inspectorField(particle, 'shape.hemisphere.radius', {
+    label: 'Radius', visible: p => p.shape.type.get() === ShapeType.Hemisphere,
+  }, p => ({ field: p.shape.hemisphere.radius })),
   lifetime: inspectorField(particle, 'lifetime', { label: 'Lifetime' }, p => descriptor(p.lifetime)),
   startSpeed: inspectorField(particle, 'startSpeed', { label: 'Start Speed' }, p => descriptor(p.startSpeed)),
   gravityModifier: inspectorField(particle, 'gravityModifier', { label: 'Gravity Modifier' },

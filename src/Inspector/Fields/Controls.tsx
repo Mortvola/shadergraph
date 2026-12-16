@@ -33,7 +33,7 @@ export const NumberField = observer(function NumberField<O extends object>(
   if (!field.visible) return null;
   const { conversion, precision, tooltip } = props.spec;
   const value = props.displayValue ?? conversion?.toDisplay(field.value) ?? field.value;
-  return <div className={props.className}>
+  return <div key={field.key} className={props.className}>
     {label}
     <NumberInput id={id} title={tooltip} readOnly={field.readOnly}
       value={precision === undefined ? value : Number(value.toFixed(precision))}
@@ -50,6 +50,7 @@ export const NumberField = observer(function NumberField<O extends object>(
 
 export const CheckboxField = observer(function CheckboxField<O extends object>(
   props: Props<O, boolean> & {
+    labelFirst?: boolean;
     ariaLabel?: string;
     title?: string;
   },
@@ -57,9 +58,10 @@ export const CheckboxField = observer(function CheckboxField<O extends object>(
   const { field, id, label } = useFieldControl(props);
   if (!field.visible) return null;
   return <div className={props.className} title={props.title}>
+    {props.labelFirst && label}
     <input id={id} aria-label={props.ariaLabel} type="checkbox" title={props.spec.tooltip} checked={field.value}
       disabled={field.readOnly} onChange={event => field.set(event.target.checked)} />
-    {label}
+    {!props.labelFirst && label}
   </div>;
 });
 
