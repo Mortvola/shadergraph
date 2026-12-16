@@ -475,12 +475,13 @@ export default class Playback {
       let positionMask = 0;
       let rotationMask = 0;
       let scaleMask = 0;
+      let colorMask = 0;
       for (const { source, property, tracks } of bindings) {
         const state = states.get(source);
         if (!state) continue;
         const live = node.transformRuntime;
         const base = property === 'translate' ? live.position : property === 'rotate' ? live.rotation
-          : property === 'scale' ? live.scale : authored[property]!;
+          : property === 'scale' ? live.scale : property === 'color' ? node.lightRuntime!.color : authored[property]!;
         axes.forEach((axis, i) => {
           const result = mix(base[i], propertySpec(property).discrete, state.parts, state.layers, part => {
             let value: number | undefined;
@@ -499,7 +500,8 @@ export default class Playback {
           if (property === 'translate') positionMask |= 1 << i;
           if (property === 'rotate') rotationMask |= 1 << i;
           if (property === 'scale') scaleMask |= 1 << i;
-          const row = values[property] ??= [...base];
+          if (property === 'color') colorMask |= 1 << i;
+          const row = values[property] ??= property === 'color' ? [base[0], base[1], base[2]] : [...base];
           const id = property + axis;
           if (written.has(id)) {
             row[i] = base[i];
@@ -516,7 +518,7 @@ export default class Playback {
       const { translate, rotate, scale, ...components } = values;
       const overlay = {
         position: (translate ?? node.transformRuntime.position) as Position,
-        positionMask, rotationMask, scaleMask,
+        positionMask, rotationMask, scaleMask, colorMask,
         rotation: rotate as Position | undefined, scale: scale as Position | undefined,
         components, beginDrag: ignoreDrag,
       };

@@ -9,6 +9,7 @@ import { ComponentType } from '../Types';
 // Read untracked channels from live state even while playback is paused.
 // The sample and its color storage are reused across frames.
 class LightSample implements LightPropsInterface {
+  colorMask = 7;
   private readonly rgba = [0, 0, 0, 1];
 
   constructor(private readonly live: LightRuntime, public values: Authored) {}
@@ -31,7 +32,10 @@ class LightSample implements LightPropsInterface {
     const { intensity, color } = this.values;
     const base = this.live.color;
     const scale = intensity?.[0] ?? 1;
-    for (let i = 0; i < 3; i++) this.rgba[i] = (color?.[i] ?? base[i]) * scale;
+    for (let i = 0; i < 3; i++) {
+      const sampled = color && (this.colorMask & (1 << i)) ? color[i] : undefined;
+      this.rgba[i] = (sampled ?? base[i]) * scale;
+    }
     this.rgba[3] = base[3];
     return this.rgba;
   }
@@ -42,7 +46,7 @@ class Light extends Component implements LightInterface {
   props: LightPropsInterface;
   enabled = true;
 
-  setPreview(values?: Authored) {
+  setPreview(values?: Authored, colorMask = 7) {
     this.enabled = values?.lightEnabled?.[0] !== 0;
     if (!values) {
       this.props = this.runtime;
@@ -50,6 +54,7 @@ class Light extends Component implements LightInterface {
     }
     if (this.sample) this.sample.values = values;
     else this.sample = new LightSample(this.runtime, values);
+    this.sample.colorMask = colorMask;
     this.props = this.sample;
   }
 

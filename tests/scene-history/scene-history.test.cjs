@@ -5095,3 +5095,140 @@ test('nested player overrides inherit independently, undo, reload and protect as
     await db.end();
   }
 });
+
+test('nested animated light cubes isolate live changes from overrides, history and sibling placements', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const project = await expectSuccess(request('POST', '/api/projects'));
+    const leaf = await createScene(db, 'Beacon');
+    const group = await createScene(db, 'Rig');
+    const world = await createScene(db, 'Stage');
+    for (const asset of [leaf, group, world]) {
+      await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
+        [asset.name, asset === world ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
+    }
+    const descriptor = { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [{
+      id: 'position', kind: 'property',
+      target: { nodeId: null, instancePath: [], component: 'Transform', property: 'translate' },
+      channels: { x: [{ id: 'start', time: 0, value: 0, interpolation: 'linear' },
+        { id: 'end', time: 2, value: 2, interpolation: 'linear' }] },
+    }, {
+      id: 'red', kind: 'property',
+      target: { nodeId: null, instancePath: [], component: 'Light', property: 'color' },
+      channels: { x: [{ id: 'red-start', time: 0, value: 0.5, interpolation: 'step' }] },
+    }] };
+    const { clip } = await expectSuccess(request('POST', '/api/animation-clips', {
+      name: 'Flash', parentId: project.rootFolder, projectId: project.id, descriptor,
+    }));
+    const components = {
+      Transform: { translate: [4, 0, 0] }, Light: { color: [1, 1, 1, 1] }, Cube: {},
+      AnimationPlayer: { clips: [{ clipId: clip.id, alias: 'Flash' }], autoplay: 'Flash', speed: 1 },
+    };
+    for (const [type, props] of Object.entries(components)) {
+      await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
+        [leaf.objectId, type, JSON.stringify(props)]);
+    }
+    const rig = await PropertyScene.fromDescriptor(group);
+    await rig.instantiatePrefab(leaf.id, rig.root);
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(group.id, scene.root);
+    await scene.instantiatePrefab(group.id, scene.root);
+    const [a, b] = scene.root.children.map(root => root.children[0]);
+    const settings = node => [node.transformRuntime.position[1], node.lightRuntime.linear,
+      node.cubeRuntime.castShadows, node.animationPlayerRuntime.speed];
+    const original = settings(b);
+    const saved = [3, 0.25, false, 2];
+    const reopen = async () => {
+      const reloaded = await PropertyScene.fromDescriptor(world);
+      return reloaded.root.children.find(n => n.actualNodeId === a.parent.actualNodeId).children[0];
+    };
+    scene.setTransformAxis(a, 'translate', 1, 3);
+    scene.finishPropertyEdits();
+    await scene.pendingSaves;
+    scene.setComponentProperty(a, editing.lightTarget(a.sceneObject.components.Light, 'linear'), 0.25);
+    await scene.pendingSaves;
+    cubeControls(a).shadows(false);
+    await scene.pendingSaves;
+    await a.sceneObject.components.AnimationPlayer.setOverride(a, 'speed', 2);
+    assert.deepEqual(settings(await reopen()), saved);
+    assert.deepEqual(settings(b), original);
+    async function menu(type, key, label) {
+      const option = scene.getApplyTargets(a, type, key).find(item => item.label === label);
+      assert.ok(option, label);
+      option.action();
+      await scene.pendingSaves;
+      await delay(0);
+      assert.equal(scene.saveErrors.size, 0);
+    }
+    await menu('AnimationPlayer', 'speed', 'Apply as override in Rig');
+    assert.equal(b.animationPlayerRuntime.speed, 2);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(settings(b), original);
+    await menu('Cube', 'castShadows', 'Revert Override');
+    assert.equal(a.cubeRuntime.castShadows, true);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(settings(a), saved);
+
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const enqueue = scene.saves.enqueue;
+    let writes = 0;
+    scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    const playback = new playbackModule.default(scene.root,
+      { find: id => id === clip.id ? { clip: descriptor } : undefined });
+    const graph = new SceneGraph();
+    graph.addNode(scene.root.renderNode);
+    const frame = ms => playback.frame(ms, graph, async () => {});
+    playback.play();
+    await frame(0);
+    await frame(250);
+    assert.equal(playback.warning, '');
+    assert.equal(a.transformRuntime.worldMatrix[12], 0.5);
+    assert.equal(b.transformRuntime.worldMatrix[12], 0.25);
+    playback.pause();
+    a.transformRuntime.setPosition(9, 6, 0);
+    a.lightRuntime.color = [0, 0.25, 0.75, 1];
+    a.lightRuntime.linear = 0.5;
+    a.cubeRuntime.castShadows = true;
+    a.animationPlayerRuntime.speed = 3;
+    assert.deepEqual([...a.light.props.color], [0.5, 0.25, 0.75, 1]);
+    assert.deepEqual([...b.light.props.color], [0.5, 1, 1, 1]);
+    playback.play();
+    await frame(500);
+    await frame(750);
+    assert.equal(a.transformRuntime.worldMatrix[12], 1.25);
+    assert.equal(a.transformRuntime.worldMatrix[13], 6);
+    assert.deepEqual(settings(a), [6, 0.5, true, 3]);
+    assert.deepEqual(settings(b), original);
+    playback.seek(0);
+    assert.equal(a.animationPlayerRuntime.speed, 2);
+    playback.seek(0.5);
+    assert.equal(a.animationPlayerRuntime.speed, 3);
+    a.animationPlayerRuntime.stop();
+    assert.equal(a.transformRuntime.worldMatrix[12], 9);
+    assert.deepEqual([...a.light.props.color], [0, 0.25, 0.75, 1]);
+    playback.stop();
+    assert.deepEqual(settings(a), saved);
+    assert.deepEqual([...a.light.props.color], [1, 1, 1, 1]);
+    assert.equal(a.transformRuntime.worldMatrix[12], 4);
+    playback.play();
+    await frame(1000);
+    await frame(1250);
+    assert.equal(a.transformRuntime.worldMatrix[12], 0.5);
+    playback.stop();
+    await scene.pendingSaves;
+    scene.saves.enqueue = enqueue;
+    assert.equal(writes, 0);
+    assert.equal(history(), before);
+    assert.deepEqual(settings(await reopen()), saved);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual(settings(await reopen()), [3, 0.25, true, 2]);
+    assert.deepEqual(settings(b), original);
+  } finally {
+    await db.end();
+  }
+});

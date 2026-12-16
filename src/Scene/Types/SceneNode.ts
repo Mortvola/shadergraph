@@ -506,7 +506,7 @@ class SceneNode {
     this.positionPreview = preview;
     const values = preview?.components;
     this.liveTransform.setPreview(preview);
-    this.light?.setPreview(values);
+    this.light?.setPreview(values, preview?.colorMask);
     if (this.particleSystem) this.particleSystem.preview = values;
     if (this.cubeDrawable) {
       this.cubeDrawable.enabled = values?.cubeEnabled?.[0] !== 0;

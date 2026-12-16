@@ -105,3 +105,26 @@ Run `node --test tests/performance/budgets.test.mjs` to exercise the comparison 
 ## Milestone 6.3 verification
 
 All eight workloads met the existing budgets across three headless Chrome 159 launches on Apple M1. The median script sample took 3.5 ms and the 95th percentile took 3.8 ms. The animation workload, including hierarchy updates, measured 0.3 ms and 0.6 ms respectively. Neither the script nor the unchanged tree workload recorded sampled allocations or collections during measurement. These CPU timings exclude rendering and do not predict frame rate.
+
+## Rendering regression suite
+
+Run from the editor repository with a WebGPU-capable Chrome installation. The [shared browser launcher](../tests/browser.mjs) honors `CHROME_BIN` and uses a disposable profile. An unavailable adapter fails the test. No project server or database is needed.
+
+```sh
+npm run test:rendering
+```
+
+The [fixture](../tests/rendering/builtins.mjs) renders a cube under a directional light with the production WebGPU renderer. It supplies material and shader records in memory and omits editor store startup and font loading. It checks center pixels with a tolerance of 25 per RGB channel to allow for differences between graphics backends. It also checks the following behavior.
+
+- The lighting buffer receives one upload when its contents change and none on unchanged frames. Multiple lighting edits before a draw coalesce.
+- The directional shadow pass includes or excludes the cube according to the light, the Cube shadow setting and object activation.
+- Changing materials replaces the drawable. Parent movement, zero scale, recovery and disabling the cube update picking.
+- Player speed affects the rendered position. A partial color track leaves unkeyed light channels live while paused. Scene stop restores the authored image.
+
+The test fails on WebGPU validation errors. Its pixel probes and shadow caster checks cover specific regressions. It does not compare full images or measure GPU frame time.
+
+## Milestone 6.5 verification
+
+The WebGPU fixture passed 13 frames with six lighting buffer uploads. The final three-launch CPU check passed all eight workloads with the existing baseline, checksums and limits. Sampling 512 tracks took 0.3 ms median and 0.6 ms p95. The script workload took 3.5 ms median and 4.0 ms p95, with no sampled allocations or traced collections.
+
+Two earlier three-launch checks measured script p95 at 5.1 and 5.3 ms, exceeding the 4.625 ms limit. Isolated comparisons during the slowdown also exceeded that limit with the previous commit's runtime code. The final check followed a quiet interval. The source of this variability remains uncertain. Keep the current budget and compare both revisions under similar conditions if it recurs.

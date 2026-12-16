@@ -19,6 +19,7 @@ export type PositionPreview = {
   positionMask?: number;
   rotationMask?: number;
   scaleMask?: number;
+  colorMask?: number;
   components?: Authored;
   rotation?: Position;
   scale?: Position;
