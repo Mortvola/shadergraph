@@ -1,24 +1,10 @@
 /* global document, PointerEvent, KeyboardEvent, DOMPoint */
 
-export async function verifyCurves({
-  scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish, select,
-}) {
-  const speed = node => node.sceneObject.components.ParticleSystem.startSpeed;
-  const local = speed(first);
+export function curveControls({ scene, check, settle }) {
   const graph = () => document.querySelector('svg[aria-label="Curve graph"]');
   const range = end => document.querySelector('[aria-label="Range ' + end + '"]');
   const key = name => graph().querySelector('[aria-label="' + name + '"]');
   const escape = () => graph().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  const y = index => local.curve[index].points[0].y;
-  const near = (a, b) => Math.abs(a - b) < 0.01;
-  const open = async () => {
-    const triggers = control('Start Speed').querySelectorAll('button[aria-label="Curves"]');
-    check(triggers.length === 1, 'Expected one trigger for both curves');
-    await click(triggers[0]);
-    check(graph() && key('Curve 1 key 1') && key('Curve 2 key 1')
-      && graph().querySelector('path[fill-rule="evenodd"]'), 'Missing shared shaded graph');
-  };
-
   // Synthetic pointer events do not establish browser capture. Hit test the
   // actual SVG, then deliver the remaining events to its capture target.
   function pointer(name, x = 0, y = 0, expected) {
@@ -40,6 +26,25 @@ export async function verifyCurves({
     pointer('pointerup');
     await scene.pendingSaves;
     await settle();
+  };
+
+  return { graph, range, key, escape, pointer, down, release };
+}
+
+export async function verifyCurves({
+  scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish, select,
+}) {
+  const speed = node => node.sceneObject.components.ParticleSystem.startSpeed;
+  const local = speed(first);
+  const { graph, range, key, escape, pointer, down, release } = curveControls({ scene, check, settle });
+  const y = index => local.curve[index].points[0].y;
+  const near = (a, b) => Math.abs(a - b) < 0.01;
+  const open = async () => {
+    const triggers = control('Start Speed').querySelectorAll('button[aria-label="Curves"]');
+    check(triggers.length === 1, 'Expected one trigger for both curves');
+    await click(triggers[0]);
+    check(graph() && key('Curve 1 key 1') && key('Curve 2 key 1')
+      && graph().querySelector('path[fill-rule="evenodd"]'), 'Missing shared shaded graph');
   };
 
   const size = node => node.sceneObject.components.ParticleSystem.startSize;

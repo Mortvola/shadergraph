@@ -5,6 +5,7 @@ import Inspector from '../../src/Inspector/Inspector';
 import styles from '../../src/Inspector/ParticleSystem/ParticleSystem.module.scss';
 import { store } from '../../src/State/store';
 import { verifyGradients } from './gradients.mjs';
+import { verifyBursts } from './bursts.mjs';
 import { verifyCurves } from './curves.mjs';
 import { fixture } from './fixture.mjs';
 
@@ -14,6 +15,9 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
   const server = fixture([
     { sceneObjectId: 1, type: 'ParticleSystem', props: {} },
     { sceneObjectId: 6, type: 'ParticleSystem', props: {
+      emissions: { bursts: [0, 1].map(() => ({
+        time: 0, count: { type: 'RandomCurve' }, cycles: 1, interval: 1, probability: 1,
+      })) },
       startSpeed: { type: 'RandomCurve' },
       lifetimeColor: { color: { type: 'Gradient', gradients: [0, 1].map(() => ({
         alphaKeys: [0, 0.5, 1].map((position, id) => ({ id, position, value: 1 })),
@@ -355,6 +359,10 @@ export async function verifyParticles({ clips, check, settle, type, finish }) {
     await verifyGradients({
       scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish,
       select, distribution, settings, save,
+    });
+    await verifyBursts({
+      scene, server, first, second, blue, check, settle, click, history, menu, edit, type, finish,
+      select, settings, save, aria,
     });
     await verifyCurves({
       scene, server, first, second, control, blue, check, settle, click, history, menu, edit, type, finish, select,

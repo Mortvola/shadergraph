@@ -41,7 +41,7 @@ const PSValue3DInput = observer(function PSValue3DInput({ node, owner, spec }: {
             <div className={styles.inputs}>
               <DistributionInput value={value.values[axis]} mode={value.style}
                 axis={separate ? labels[axis] : undefined} constantLabel={separate ? labels[axis] : 'Shared value'}
-                isOverride={!field.isBase} readOnly={field.readOnly} history={field} onEditEnd={field.commit}
+                readOnly={field.readOnly} history={field}
                 onBounds={value => preview(axis, { value })} onRange={curveRange => preview(axis, { curveRange })} />
             </div>
           </div>

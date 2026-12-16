@@ -1,6 +1,5 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
-import { comparer } from 'mobx';
 import type { PSCurvePoint } from '../Renderer/ParticleSystem/Types';
 import type PSCurve from '../Renderer/Properties/PSCurve';
 import type { CurveEditorProps } from './CurveEditor';
@@ -12,12 +11,10 @@ type Drag = {
   pointer: number;
   graph: SVGSVGElement;
   curve: PSCurve;
-  original: PSCurvePoint[];
   point: PSCurvePoint;
   handle: Handle;
   override: boolean;
   history: CurveEditorProps['history'];
-  local: boolean;
 };
 
 const width = 360;
@@ -56,7 +53,7 @@ function movePoint(point: PSCurvePoint, handle: Handle, x: number, y: number): P
 }
 
 const CurveGraph = observer(function CurveGraph({
-  value, secondCurve, history, disabled, isOverride,
+  value, secondCurve, history, disabled,
 }: CurveEditorProps) {
   const [front, setFront] = React.useState(0);
   const drag = React.useRef<Drag>();
@@ -65,16 +62,10 @@ const CurveGraph = observer(function CurveGraph({
     const active = drag.current;
     if (!active || (pointer !== undefined && pointer !== active.pointer)) return;
     drag.current = undefined;
-    const { graph, curve, original, history } = active;
+    const { graph, history } = active;
     if (graph.hasPointerCapture(active.pointer)) graph.releasePointerCapture(active.pointer);
-    if (history) {
-      if (commit) history.commit();
-      else history.cancel();
-    } else if (!comparer.structural(original, curve.points)) {
-      // Burst counts still commit through the emissions list.
-      if (!commit) curve.setPoints(original, active.override, false);
-      else curve.setPoints(curve.points.slice(), active.local, true);
-    }
+    if (commit) history.commit();
+    else history.cancel();
   }, []);
 
   React.useLayoutEffect(() => () => finish(false), [value, secondCurve, disabled, finish]);
@@ -86,12 +77,12 @@ const CurveGraph = observer(function CurveGraph({
     // Finish any focused range input before taking the gesture snapshot.
     event.preventDefault();
     graph.focus({ preventScroll: true });
-    if (history && !history.begin()) return;
+    if (!history.begin()) return;
     graph.setPointerCapture(event.pointerId);
     setFront(index);
     drag.current = {
-      graph, pointer: event.pointerId, curve, original: curve.toDescriptor().points, point, handle,
-      history, override: curve.parent?.override ?? false, local: isOverride,
+      graph, pointer: event.pointerId, curve, point, handle,
+      history, override: curve.parent?.override ?? false,
     };
   }
 
@@ -106,7 +97,7 @@ const CurveGraph = observer(function CurveGraph({
     if (index < 0) return;
     const next = movePoint(point, handle, clamp(pos.x / width), clamp(1 - pos.y / height));
     curve.updatePoint(index, next, override, false);
-    if (active.history && !active.history.previewApplied()) finish(false);
+    if (!active.history.previewApplied()) finish(false);
   }
 
   const curves = secondCurve ? [value, secondCurve] : [value];

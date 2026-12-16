@@ -1,4 +1,4 @@
-import { comparer } from 'mobx';
+import { comparer, runInAction } from 'mobx';
 import { v4 as uuidv4 } from 'uuid';
 import { emissionRate, emissionsEnabled } from '../../Properties/Components';
 import ParticleRuntime from './ParticleRuntime';
@@ -44,8 +44,6 @@ class Emissions extends PSModule {
 
   bursts: PSBursts;
 
-  onBurstCountChange?: (grouping: 'typing' | 'discrete') => void;
-
   constructor(descriptor?: EmissionsDescriptor, onChange?: () => void) {
     const runtime = new ParticleRuntime(
       emissionRate.codec.decode(descriptor?.rate ?? EMISSIONS_DEFAULTS.rate),
@@ -60,19 +58,7 @@ class Emissions extends PSModule {
   createBurst(descriptor: BurstDescriptor = {
     time: 0, count: { value: [1, 1] }, cycles: 1, interval: 1, probability: 1,
   }): Burst {
-    const count = new PSValue(descriptor.count);
-    let type = count.valueType;
-    let points = count.curve.map((curve) => curve.points);
-    count.onChange = () => {
-      const discrete = type !== count.valueType || count.curve.some((curve, index) => curve.points !== points[index]);
-      type = count.valueType;
-      points = count.curve.map((curve) => curve.points);
-      if (this.onBurstCountChange) {
-        this.onBurstCountChange(discrete ? 'discrete' : 'typing');
-      } else {
-        this.onChange?.();
-      }
-    };
+    const count = new PSValue(descriptor.count, undefined, this.onChange);
     return {
       key: uuidv4(), count, time: descriptor.time, cycles: descriptor.cycles,
       interval: descriptor.interval ?? 1, probability: descriptor.probability,
@@ -85,8 +71,24 @@ class Emissions extends PSModule {
     if (comparer.structural(packed, descriptors) && this.bursts.override === override) {
       return;
     }
-    this.bursts.replace(descriptors.map((descriptor, index) =>
-      comparer.structural(packed[index], descriptor) ? current[index] : this.createBurst(descriptor)), override);
+    // During a field edit the list shape is stable. Keep the observable row
+    // and its temporary key so previews and rollback never remount the input.
+    runInAction(() => {
+      const rows = descriptors.map((descriptor, index) => {
+        if (comparer.structural(packed[index], descriptor)) return current[index];
+        if (current.length !== descriptors.length) return this.createBurst(descriptor);
+        const row = current[index];
+        row.time = descriptor.time;
+        row.cycles = descriptor.cycles;
+        row.interval = descriptor.interval ?? 1;
+        row.probability = descriptor.probability;
+        if (!comparer.structural(packed[index].count, descriptor.count)) {
+          row.count.replaceDescriptor(descriptor.count ?? {}, false);
+        }
+        return row;
+      });
+      this.bursts.replace(rows, override);
+    });
   }
 
   update(descriptor?: EmissionsDescriptor, override = false, reset = false) {

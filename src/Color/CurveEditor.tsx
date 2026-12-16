@@ -14,12 +14,10 @@ export type CurveEditorProps = {
   value: PSCurve;
   secondCurve?: PSCurve;
   axis?: string;
-  isOverride: boolean;
   disabled?: boolean;
   range: [number, number];
   onRangeChange(range: [number, number]): void;
-  onRangeEditEnd?: () => void;
-  history?: CurveHistory;
+  history: CurveHistory;
 };
 
 export default function CurveEditor(props: CurveEditorProps) {

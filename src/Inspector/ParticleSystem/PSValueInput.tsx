@@ -13,21 +13,15 @@ import Property from '../Property';
 import PSValueTypeSelector from './PSValueTypeSelector';
 
 type Pair = [number, number];
-type Props = {
-  value: PSValue;
-  isOverride: boolean;
+type DistributionProps = {
   readOnly: boolean;
-  onEditEnd(): void;
-};
-
-type DistributionProps = Omit<Props, 'value'> & {
-  history?: CurveHistory;
+  history: CurveHistory;
   onBounds(bounds: Pair): void;
   onRange(range: Pair): void;
 };
 
 export const DistributionInput = observer(function DistributionInput({
-  value, mode, axis, constantLabel, isOverride, readOnly, onEditEnd, history, onBounds, onRange,
+  value, mode, axis, constantLabel, readOnly, history, onBounds, onRange,
 }: DistributionProps & {
   value: PSValue | PSValue2;
   mode: PSValueType;
@@ -37,8 +31,8 @@ export const DistributionInput = observer(function DistributionInput({
   if (mode === PSValueType.Curve || mode === PSValueType.RandomCurve) {
     return <CurveEditor axis={axis} value={value.curve[0]}
       secondCurve={mode === PSValueType.RandomCurve ? value.curve[1] : undefined}
-      isOverride={isOverride} disabled={readOnly} history={history} range={value.curveRange}
-      onRangeChange={onRange} onRangeEditEnd={onEditEnd} />;
+      disabled={readOnly} history={history} range={value.curveRange}
+      onRangeChange={onRange} />;
   }
   const bound = (index: 0 | 1) => (
     <NumberInput value={value.value[index]} readOnly={readOnly}
@@ -49,12 +43,12 @@ export const DistributionInput = observer(function DistributionInput({
         pair[index] = next;
         onBounds(pair);
       }}
-      onEditEnd={onEditEnd} onEditCancel={history?.cancel} onInvalidInput={history?.cancel} />
+      onEditEnd={history.commit} onEditCancel={history.cancel} onInvalidInput={history.cancel} />
   );
   return <>{bound(0)}{mode === PSValueType.Random && bound(1)}</>;
 });
 
-const ValueInput = observer(function ValueInput({ value, onType, ...props }: DistributionProps & {
+export const ValueInput = observer(function ValueInput({ value, onType, ...props }: DistributionProps & {
   value: PSValue;
   onType(type: PSValueType): void;
 }) {
@@ -79,19 +73,10 @@ export const ScalarField = observer(function ScalarField({ node, owner, spec }: 
   return (
     <Property key={field.key} label={spec.label} property={field} actions={field.actions}
       sceneNode={node} componentType={spec.componentType} propertyPath={spec.propertyPath}>
-      <ValueInput value={spec.source(owner)} isOverride={!field.isBase} readOnly={field.readOnly}
+      <ValueInput value={spec.source(owner)} readOnly={field.readOnly}
         onType={type => field.set({ ...field.value, type })}
         onBounds={value => preview({ value })} onRange={curveRange => preview({ curveRange })}
-        history={field} onEditEnd={field.commit} />
+        history={field} />
     </Property>
   );
 });
-
-// The emissions editor owns the entire list, including each count distribution.
-export function BurstCount(props: Props) {
-  const { value, isOverride: override } = props;
-  return <ValueInput {...props}
-    onType={type => { value.valueType = { value: type, override }; }}
-    onBounds={pair => { value.value = { value: pair, override }; }}
-    onRange={range => { value.curveRange = { value: range, override }; }} />;
-}

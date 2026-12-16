@@ -2353,19 +2353,19 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     }, 'Emitter', scene.root);
     const emissions = node.sceneObject.components.ParticleSystem.emissions;
 
-    function edit(property, field, defaultValue, value, grouping, previewApplied = false) {
+    function edit(property, field, defaultValue, value, grouping) {
       scene.setComponentProperty(node, {
-        componentType: 'ParticleSystem', path: ['emissions', property], field, defaultValue, grouping, previewApplied,
+        componentType: 'ParticleSystem', path: ['emissions', property], field, defaultValue, grouping,
       }, value);
     }
-    function saveBursts(rows, grouping = 'discrete', previewApplied = false) {
-      edit('bursts', {
-        get: () => PSBursts.describe(emissions.bursts.get()),
-        replace: (value) => emissions.replaceBursts(value),
-      }, [], PSBursts.describe(rows), grouping, previewApplied);
-    }
     const rows = () => emissions.bursts.get();
-    emissions.onBurstCountChange = (grouping) => saveBursts(rows(), grouping, true);
+    const bursts = {
+      get: () => PSBursts.describe(rows()),
+      replace: value => emissions.replaceBursts(value),
+    };
+    function saveBursts(next, grouping = 'discrete') {
+      edit('bursts', bursts, [], PSBursts.describe(next), grouping);
+    }
 
     async function saved() {
       const { rows: [{ props }] } = await db.query(
@@ -2387,9 +2387,17 @@ test('emissions history replays toggles, grouped rate edits, and ordered burst c
     saveBursts(rows().map((row, index) => index === 0 ? { ...row, time: 1 } : row), 'typing');
     saveBursts(rows().map((row, index) => index === 0 ? { ...row, time: 12 } : row), 'typing');
     scene.finishPropertyEdits();
-    rows()[0].count.value = { value: [3, 1] };
-    rows()[0].count.value = { value: [32, 1] };
-    scene.finishPropertyEdits();
+    const countEdit = scene.beginPropertyEdit(node, {
+      componentType: 'ParticleSystem', path: ['emissions', 'bursts'], field: bursts, defaultValue: [],
+    });
+    const first = rows()[0];
+    for (const value of [3, 32]) {
+      const draft = bursts.get();
+      draft[0].count.value = [value, 1];
+      assert.ok(countEdit.preview(draft));
+      assert.equal(rows()[0], first);
+    }
+    countEdit.commit();
     saveBursts(rows().slice(0, 1));
     await scene.pendingSaves;
     assert.equal(scene.saveErrors.size, 0);

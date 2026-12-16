@@ -12,7 +12,7 @@ type PropsType = CurveEditorProps & {
 };
 
 const CurveEditorPopup = observer(function CurveEditorPopup({ onClose, anchor, ...editor }: PropsType) {
-  const { range, history, onRangeChange, onRangeEditEnd, disabled } = editor;
+  const { range, history, onRangeChange, disabled } = editor;
   const ref = React.useRef<HTMLDivElement>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
   const [position, setPosition] = React.useState<React.CSSProperties>({ visibility: 'hidden' });
@@ -53,7 +53,7 @@ const CurveEditorPopup = observer(function CurveEditorPopup({ onClose, anchor, .
 
   const input = (index: 0 | 1) => (
     <NumberInput ariaLabel={index ? 'Range end' : 'Range start'} value={range[index]} readOnly={disabled}
-      onEditCancel={history?.cancel} onInvalidInput={history?.cancel} onEditEnd={onRangeEditEnd}
+      onEditCancel={history.cancel} onInvalidInput={history.cancel} onEditEnd={history.commit}
       onChange={next => {
         const pair: [number, number] = [...range];
         pair[index] = next;

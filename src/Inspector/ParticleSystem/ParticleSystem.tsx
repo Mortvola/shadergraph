@@ -42,7 +42,7 @@ const ParticleSystem: React.FC<PropsType> = observer(({
       </div>
       <PSModule {...target} spec={modules.emissions}>
         <NumberField {...row} spec={fields.rate} />
-        <PSEmissions emissions={particleSystemProps.emissions} sceneNode={sceneNode} />
+        <PSEmissions {...target} />
       </PSModule>
       <PSModule {...target} spec={modules.shape}>
         <EnumField {...row} spec={fields.shape} />
