@@ -29,21 +29,22 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
   store.mainView = { hasPointShadowSlot: () => true, hasSpotShadowSlot: () => true };
   const scene = await Scene.fromDescriptor(world);
   check(scene.root, scene.treeError);
-  const boxes = scene => scene.root.children.map(rig => rig.children[0]);
+  const boxes = scene => scene.root.children.map(rig => rig.children.find(node => node.sceneObject.components.Cube));
   const [first, sibling] = boxes(scene);
   const container = document.body.appendChild(document.createElement('div'));
   const view = createRoot(container);
   const input = axis => container.querySelector('input[aria-label="Translate ' + axis + '"]');
-  const label = () => [...container.querySelectorAll('label')].find(el => el.textContent === 'Translate:');
-  const blue = () => getComputedStyle(label()).color === 'rgb(96, 96, 255)';
+  const label = (name = 'Translate') =>
+    [...container.querySelectorAll('label')].find(el => el.textContent === name + ':');
+  const blue = name => getComputedStyle(label(name)).color === 'rgb(96, 96, 255)';
   async function center() {
     renderer.scene.updateTransforms();
     await renderer.drawScene(performance.now());
     pixels.drawImage(canvas, 160, 100, 1, 1, 0, 0, 1, 1);
     return pixels.getImageData(0, 0, 1, 1).data.slice(0, 3).join();
   }
-  async function menu(action) {
-    label().click();
+  async function menu(action, name) {
+    label(name).click();
     await settle();
     const entry = [...document.querySelectorAll('div')].find(el => el.textContent === action);
     check(entry, 'Missing ' + action);
@@ -58,6 +59,63 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     check(button && !button.disabled, 'Missing or disabled ' + name);
     button.click();
     await settle();
+  }
+  async function verifyEmitter() {
+    // The nested emitter ID is shared. Match the enclosing Rig placement on reload.
+    const emitter = rig => rig.children.find(node => node.particleRuntime);
+    const [local, other] = scene.root.children.map(emitter);
+    const [localId, otherId] = scene.root.children.map(rig => rig.actualNodeId);
+    view.render(<Inspector key="emitter" selectedNode={local} />);
+    await settle();
+    await click('Emissions settings');
+    const name = 'Rate over time';
+    const rate = () => label(name).control;
+    const live = local.particleRuntime;
+    const inherited = other.particleRuntime;
+    const fields = local.sceneObject.components.ParticleSystem.emissions;
+    const verifySaved = async applied => {
+      await scene.pendingSaves;
+      check(!scene.saveErrors.size, 'Particle save failed');
+      const loaded = await Scene.fromDescriptor(world);
+      check(loaded.root, loaded.treeError);
+      const find = id => emitter(loaded.root.children.find(rig => rig.actualNodeId === id));
+      const edited = find(localId);
+      const sibling = find(otherId);
+      const saved = edited.sceneObject.components.ParticleSystem.emissions;
+      check(edited.particleRuntime.emissionRate === 37 && saved.rate.override === !applied
+        && saved.enabled.override && !edited.particleRuntime.emissionsEnabled, 'Reload lost local emission settings');
+      check(sibling.particleRuntime.emissionRate === (applied ? 37 : 12) && sibling.particleRuntime.emissionsEnabled,
+        'Reload changed the sibling emission settings');
+    };
+
+    type(rate(), '0');
+    await settle();
+    check(blue(name) && !fields.rate.override && live.emissionRate === 0 && inherited.emissionRate === 12,
+      'Focused particle preview lost isolation');
+    await finish(rate(), 'Escape');
+    check(!blue(name) && live.emissionRate === 12, 'Cancelled rate remained active');
+    label('Emissions').control.click();
+    await scene.pendingSaves;
+    await settle();
+    type(rate(), '3', '37');
+    await finish(rate());
+    await verifySaved(false);
+
+    await menu('Revert Override', name);
+    check(!blue(name) && live.emissionRate === 12 && !live.emissionsEnabled, 'Revert changed another field');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    check(blue(name) && live.emissionRate === 37, 'Undo did not restore the particle override');
+    await menu('Apply to Emitter', name);
+    check(!blue(name) && inherited.emissionRate === 37, 'Apply did not propagate the particle rate');
+    await verifySaved(true);
+    await scene.stepSceneHistory('undo');
+    await verifySaved(false);
+    await scene.stepSceneHistory('redo');
+    await verifySaved(true);
+    live.emissionRate = 99;
+    local.resetRuntime();
+    check(live.emissionRate === 37 && !live.emissionsEnabled, 'Reset lost applied rate or local enablement');
   }
   try {
     renderer.scene.addNode(scene.root.renderNode);
@@ -89,6 +147,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     await settle();
     check(blue() && sibling.renderNode.translate[0] === 3, 'Undo Apply lost local membership');
     await scene.stepSceneHistory('redo');
+    await verifyEmitter();
     const reopened = await Scene.fromDescriptor(world);
     check(boxes(reopened).every(n => n.renderNode.translate[0] === 0), 'Redo Apply lost on reload');
 
@@ -128,7 +187,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     check(!reopened.canUndoScene && !reopened.canRedoScene && input('X').value === '0'
       && (await Scene.fromDescriptor(world)).root.renderNode.translate.join() === '0,0,0',
       'Clip edits leaked into the scene');
-    return { background, cube, tracks: recorded.tracks.length };
+    return { background, cube, particles: 'passed', tracks: recorded.tracks.length };
   } finally {
     view.unmount();
     container.remove();

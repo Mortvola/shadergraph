@@ -509,3 +509,27 @@ On December 16, 2026 both particle suites passed all five workloads each with un
 | Second burst count curve | 5.5 | 5.3 | 0.96 | 0.88 | 39.3 | 39.3 |
 
 The median lifetime preview fell from 0.0500 to 0.0375 ms. Other preview medians and all five simulation medians matched the preceding run at the measured precision. All five Inspector gestures still produced zero full component snapshots in 32 updates.
+
+## Milestone 10.2.4 — Particle integration verification
+
+On December 16, 2026 all five editing workloads passed `npm run check:particle-edits` against the [10.2.0 reference](../tests/performance/particle-edits-baseline.json). All five simulation and rendering workloads passed `npm run check:particles` against the original reference and a separate `npm run check:particles -- --baseline tests/performance/milestone-10/particles.json` against [10.0](../tests/performance/milestone-10/particles.json). Each comparison used three independent browser launches on the 10.0 environment. Checksums matched and budgets stayed unchanged.
+
+| Editing gesture | 10.2.0 median ms | Final median ms | 10.2.0 KiB/step | Final KiB/step |
+| --- | ---: | ---: | ---: | ---: |
+| Emission rate | 0.1750 | 0.0125 | 89.8 | 7.2 |
+| Lifetime curve | 0.2125 | 0.0375 | 95.3 | 24.8 |
+| Size Y curve | 0.2375 | 0.0875 | 123.3 | 52.9 |
+| Gradient opacity key | 0.2125 | 0.0625 | 99.2 | 37.0 |
+| Second burst count curve | 0.2250 | 0.0625 | 110.5 | 36.9 |
+
+Each gesture went from 32 full particle descriptors to zero over 32 preview updates. The model timings exclude painting and database latency. Heap allocations are sampled estimates.
+
+| Simulation or rendering workload | 10.0 median ms | Final median ms | 10.0 p95 ms | Final p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Burst births | 0.3 | 0.3 | 0.8 | 0.8 |
+| Lifetime motion | 0.3 | 0.3 | 0.4 | 0.4 |
+| Ground impacts | 0.1 | 0.1 | 0.3 | 0.3 |
+| Billboard pose | 0.2 | 0.2 | 0.3 | 0.3 |
+| Billboard draw | 1.7 | 1.8 | 4.9 | 4.8 |
+
+The table uses the run against 10.0. Billboard draw measured 1.9 ms median and 4.9 ms p95 in the original-reference run. Both runs stayed within limits.

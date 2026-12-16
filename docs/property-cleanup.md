@@ -10,6 +10,8 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.2.3 update.** [Particle reaction cleanup](property-system.md#milestone-1023--particle-reaction-cleanup) reduced those counts to one and zero respectively. The remaining component reaction tracks in-place edits and batches runtime patches. Shared fields attach an observer only while they have a callback. The tables below preserve the 10.0 measurements.
 
+**10.2.4 update.** [Integration verification](property-system.md#milestone-1024--particle-integration-verification) completed the particle work. The saved Inspector now verifies rate propagation and sparse local overrides against PostgreSQL. Keep these checks when consolidating the remaining scene save paths in 10.3.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.

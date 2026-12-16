@@ -1,4 +1,5 @@
 /* global fetch */
+import assert from 'node:assert/strict';
 import console from 'node:console';
 import process from 'node:process';
 import { createRequire } from 'node:module';
@@ -26,17 +27,21 @@ try {
   const world = await createScene(db, 'Stage');
   const rig = await createScene(db, 'Rig');
   const box = await createScene(db, 'Box');
+  const emitter = await createScene(db, 'Emitter');
   const { clip } = await post('animation-clips', {
     name: 'Slide', parentId: project.rootFolder, projectId: project.id,
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
-  for (const asset of [world, rig, box]) {
+  for (const asset of [world, rig, box, emitter]) {
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
       [asset.name, asset === world ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
     const components = { Transform: {} };
     if (asset === world) {
       components.Light = { lightType: 'directional' };
       components.AnimationPlayer = { clips: [{ alias: 'Slide', clipId: clip.id }], autoplay: 'Slide', speed: 1 };
+    }
+    if (asset === emitter) {
+      components.ParticleSystem = { emissions: { rate: 12 }, renderer: { enabled: false } };
     }
     if (asset === box) {
       components.Transform.translate = [3, 1, 0];
@@ -51,11 +56,20 @@ try {
     parentNodeId: parent.rootNodeId, modifierNodeId: null, pathId: null, subSceneId: prefab.id,
   });
   await place(rig, box);
+  await place(rig, emitter);
   await place(world, rig);
   await place(world, rig);
   const args = JSON.stringify({ world, projectId: project.id, clipId: clip.id });
   const result = await runBrowser('tests/inspector/saved.jsx',
     ({ evaluate }) => evaluate('window.verifySavedInspector(' + args + ')'), [omitFont], 'es', origin);
+  const source = await db.query(
+    'select props from components where scene_object_id = $1 and type = $2', [emitter.objectId, 'ParticleSystem']);
+  assert.equal(source.rows[0].props.emissions.rate, 37);
+  assert.equal(source.rows[0].props.renderer.enabled, false);
+  const locals = await db.query(
+    'select scene_object->($2::text) as props from node_modifications where scene_id = $1 and scene_object ? $2',
+    [world.id, 'ParticleSystem']);
+  assert.deepEqual(locals.rows, [{ props: { emissions: { enabled: false } } }]);
   console.log('Saved Inspector checks passed', result);
 } finally {
   await db.end();
