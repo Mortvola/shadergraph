@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–5 and 6.1 complete. Milestone 6.2 (Cube) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–5, 6.1 and 6.2 complete. Milestone 6.3 (Transform) is next.** The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -31,7 +31,7 @@ if (emitter) emitter.emissionRate = 500
 
 ## Milestone 3 implementation
 
-[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Animation Player and the particle emission rate and enabled flag. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
+[Schema.ts](../src/Properties/Schema.ts) defines shared component metadata and codecs without React or MobX. [Components.ts](../src/Properties/Components.ts) declares Light, Cube, Animation Player and the particle emission rate and enabled flag. A component ID and its nested field names form the persisted identity, for example `ParticleSystem.emissions.rate`. Keep these keys stable when changing Inspector labels. A rename needs a migration.
 
 A project can register a user-defined component with the same API as built-in components.
 
@@ -220,6 +220,22 @@ Use `node.lightRuntime` for live reads and writes. Scalars are plain fields. Ass
 
 The renderer reevaluates light types and shadow eligibility each frame. Inspector shadow warnings use the stable runtime identity during animation. Each view [compares the packed lighting data](../src/Renderer/LightBuffer.ts) with its previous upload, including camera-relative positions and shadow slots. A changed buffer gets one upload per frame. Replacing the GPU buffer forces an initial upload. This still costs a packing pass and up to 556 word comparisons per view with the current shader layout.
 
+## Milestone 6.2 — Cube runtime
+
+The [Cube Inspector](../src/Inspector/Cube.tsx) sends Material and Cast Shadows through the same field edits for definitions and prefab instances. Each override has its own blue label with Apply and Revert actions. The stored material ID retains its existing meaning.
+
+| Stored material ID | Meaning |
+| --- | --- |
+| Absent | Inherit the parent assignment. Use Default lit if no layer supplies a material. |
+| Zero | Explicitly select Default lit, even if the parent assigns a material. |
+| Positive integer | Reference the material asset. |
+
+Only the Cube material codec opts into zero. No stored data needs conversion. [CubeProps](../src/Renderer/Properties/CubeProps.ts) keeps the authored values and override flags. A field edit or history step synchronizes only the affected settings.
+
+Each placement exposes [live values](../src/Renderer/CubeRuntime.ts) through `node.cubeRuntime`. Both zero and undefined select Default lit at runtime, where the effective ID reads back as undefined. Runtime writes leave the authored scene, overrides and history alone. Play and stop restore the current authored settings. Pause and resume retain live changes.
+
+Changing `castShadows` updates the bound drawable directly. A material switch starts asynchronous binding only when the effective ID changes. [SceneNode](../src/Scene/Types/SceneNode.ts) ignores obsolete completions and attaches the latest shadow flag, visibility and animated material pose when the new drawable arrives. Animation discovers material channels from the live assignment. A compatible replacement supplies new defaults for unkeyed channels. An incompatible shader leaves the track missing until a compatible material returns.
+
 ## Runtime access and invalidation
 
 Use plain fields for simple values. Use small setters or explicit methods when a write must invalidate derived state. Compare inexpensive values before marking work dirty. Coalesce repeated writes until the next consumer needs the result.
@@ -283,7 +299,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 5. Centralize inheritance | Verify nested apply, revert, propagation, equal-value policy and sibling independence after reopening. Runtime reads perform no inheritance work. |
 | [ ] | 6. Migrate built-in components | Move Light first, then Cube, Transform and Animation Player. Verify existing scenes, override menus and runtime invalidation for each. |
 | [x] | 6.1. Light | Separate authored and live values, preserve prefab and animation behavior, and skip unchanged lighting uploads. |
-| [ ] | 6.2. Cube | Migrate shadow and material settings. Preserve inheritance, explicit default material ID zero and positive asset IDs. |
+| [x] | 6.2. Cube | Migrate shadow and material settings. Preserve inheritance, explicit default material ID zero and positive asset IDs. |
 | [ ] | 6.3. Transform | Migrate transform channels and invalidate dependent matrices and bounds. |
 | [ ] | 6.4. Animation Player | Migrate player settings and verify playback updates and resets. |
 | [ ] | 6.5. Verify built-in components | Test combined scenes, overrides, play transitions, rendered output and runtime performance. |

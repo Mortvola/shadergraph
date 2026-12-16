@@ -57,6 +57,8 @@ The integration tests exercise previews, cancellation, invalid input, one-step h
 1. Drag a Light color slider slowly, pausing for a second before release. Verify the scene previews the change. Release, undo once and redo once. Repeat with a spotlight cone handle.
 2. On a prefab instance, edit an inherited Light attenuation value. Press Escape and verify the original value returns without a blue label. Edit again and tab out. Click the blue label and revert the field.
 3. Place two instances of a particle prefab. On one, set the emission rate to zero and disable emission. Reload and verify both edits survived on that instance alone. Revert the rate and check that emission remains disabled.
+4. Place a prefab with a custom Cube material twice. Choose **Default lit** on one instance and clear **Cast Shadows**. Reopen the scene and check that both labels are blue only on that instance. Revert Material and check that Cast Shadows stays overridden. Apply Cast Shadows to the prefab, check the sibling and undo.
+5. Switch rapidly between two materials and toggle Cast Shadows while the material loads. Check that the final selection renders with the latest shadow setting. Preview a material parameter track and stop. The original material values should return.
 
 ## Prefab path identity
 

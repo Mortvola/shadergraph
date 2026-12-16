@@ -29,7 +29,6 @@ export function legacyDefault(type: ComponentType, path: string): unknown {
     if (path === 'enabled') return true;
     return path === 'scale' ? [1, 1, 1] : [0, 0, 0];
   }
-  if (type === ComponentType.Cube && path === 'castShadows') return true;
   if (type === ComponentType.ParticleSystem) {
     particleDefaults ??= new ParticleSystemProps().toDescriptor(false);
     let value: unknown = particleDefaults;
@@ -173,14 +172,7 @@ class SceneObject implements SceneObjectInterface {
             break;
 
           case ComponentType.Cube: {
-            const { castShadows, materialId } = componentDescriptor as CubePropsDescriptor;
-            if (reset || Object.hasOwn(componentDescriptor as CubePropsDescriptor, 'materialId')) {
-              (component as CubeProps).materialId.replace(materialId, override);
-            }
-            (component as CubeProps).castShadows.applyModifications(
-              castShadows ?? (reset ? true : undefined), override,
-            );
-            this.node?.syncRenderComponent(componentType);
+            (component as CubeProps).applyModifications(componentDescriptor as CubePropsDescriptor, override, reset);
             break;
           }
 

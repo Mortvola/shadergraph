@@ -35,9 +35,9 @@ export function enumeration<const T extends readonly [string, ...string[]]>(...v
   });
 }
 
-export function assetReference(asset: string) {
+export function assetReference(asset: string, { allowZero = false } = {}) {
   const id = checked('asset', (v): v is number =>
-    typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 2147483647);
+    typeof v === 'number' && Number.isInteger(v) && (v > 0 || (allowZero && v === 0)) && v <= 2147483647);
   return Object.freeze({ ...id, asset });
 }
 

@@ -23,6 +23,11 @@ export const lightProperties = defineComponent('Light', {
   quadratic: field(numeric(), 0.032, animated),
 });
 
+export const cubeProperties = defineComponent('Cube', {
+  castShadows: field(flag, true, live),
+  materialId: field(optional(assetReference('Material', { allowZero: true })), undefined, live),
+});
+
 const clipId = assetReference('AnimationClip');
 const clips = collection(record({ alias: text, clipId }));
 function assignments(input: unknown) {
@@ -67,6 +72,7 @@ export const { enabled: emissionsEnabled, rate: emissionRate } = particlePropert
 export function createPropertyRegistry() {
   const registry = new PropertyRegistry();
   registry.register(lightProperties);
+  registry.register(cubeProperties);
   registry.register(playerProperties);
   registry.register(particleProperties);
   return registry;

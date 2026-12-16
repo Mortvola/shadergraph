@@ -19,7 +19,7 @@ type Source = {
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], speed: number,
 };
 type Binding = { source: Source, property: Property, tracks: Map<Clip, PropertyTrack> };
-type Destination = { authored: Authored, bindings: Binding[] };
+type Destination = { authored: Authored, bindings: Binding[], materialsLoaded?: boolean };
 export type Solo = {
   node: SceneNode, clip: Clip, time: number, playing: boolean,
   seek: (time: number) => void, toggle: () => void, stop: () => void,
@@ -160,11 +160,16 @@ export default class Playback {
         for (const track of clip.tracks) {
           const target = nodes.get(addressKey(track.target));
           if (!target) { missing++; continue; }
-          const dest = targets.get(target) ?? {
-            authored: readProperties(target.sceneObject.components, target.animatedMaterials), bindings: [],
+          const dest: Destination = targets.get(target) ?? {
+            authored: readProperties(target.sceneObject.components), bindings: [],
           };
-          if (!dest.authored[track.target.property]) { missing++; continue; }
           const property = track.target.property;
+          // Material swaps should only invalidate playback when a track uses the binding.
+          if (property.startsWith('material:') && !dest.materialsLoaded) {
+            Object.assign(dest.authored, target.animatedMaterials);
+            dest.materialsLoaded = true;
+          }
+          if (!dest.authored[property]) { missing++; continue; }
           let binding = dest.bindings.find(b => b.source === source && b.property === property);
           if (!binding) {
             binding = { source, property, tracks: new Map() };

@@ -78,14 +78,17 @@ const particleSystemModule = load('src/Renderer/ParticleSystem/ParticleSystem.ts
 });
 const ParticleSystem = particleSystemModule.default;
 const inheritance = load('src/Properties/Inheritance.ts', { '../Renderer/Types': rendererTypes });
+const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
+const cubeTint = 'material:Cube:4:color:legacy_tint';
 const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Properties/Inheritance': inheritance,
   '../../Http/src': Http,
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/ParticleSystem/ParticleSystem': particleSystemModule,
   '../../Renderer/Drawables/Light': Light,
-  '../../Renderer/Drawables/DrawableComponent': {
-    default: { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) },
+  '../../Renderer/Drawables/DrawableComponent': { default: cubeDrawables },
+  '../../Renderer/Materials/MaterialManager': {
+    materialManager: { animatedValues: (slot, id) => slot === 'Cube' && id !== 3 ? { [cubeTint]: [id, 0, 0, 1] } : {} },
   },
   '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
   '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
@@ -124,6 +127,11 @@ const { default: LightProps, LIGHT_DEFAULT_ATTENUATION, SPOT_LIGHT_DEFAULTS } = 
 const propertyBase = load('src/Renderer/Properties/PropertyBase.ts');
 const properties = load('src/Renderer/Properties/Property.ts', {
   '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase, 'wgpu-matrix': require('wgpu-matrix'),
+});
+const cubeModule = load('src/Renderer/Properties/CubeProps.ts', {
+  '../../Properties/Components': componentDefinitions,
+  '../CubeRuntime': load('src/Renderer/CubeRuntime.ts'),
+  './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
   '../Properties/Components': componentDefinitions,
@@ -240,10 +248,7 @@ class HeadlessSceneObject {
         ...(components.has('Transform') && { Transform: transform }),
         ...(components.has('ParticleSystem') && { ParticleSystem: makeParticle(components.get('ParticleSystem')) }),
         ...(components.has('Light') && { Light: new LightProps(components.get('Light')) }),
-        ...(components.has('Cube') && { Cube: {
-          castShadows: makeProperty(components.get('Cube').castShadows ?? true),
-          materialId: makeProperty(components.get('Cube').materialId),
-        } }),
+        ...(components.has('Cube') && { Cube: new cubeModule.default(components.get('Cube')) }),
       },
       get isTopLevel() { return this.node?.sceneId === this.node?.scene.root?.sceneId; },
       removeComponent(type) { delete this.components[type]; },
@@ -315,13 +320,7 @@ class HeadlessSceneObject {
           return;
         }
         if (type === 'Cube') {
-          if (reset || Object.hasOwn(descriptor, 'materialId')) {
-            this.components.Cube.materialId.replace(descriptor.materialId);
-          }
-          if (reset || descriptor.castShadows !== undefined) {
-            this.components.Cube.castShadows.replace(descriptor.castShadows ?? true);
-          }
-          this.node?.syncRenderComponent(type);
+          this.components.Cube.applyModifications(descriptor, override, reset);
           return;
         }
         if (type !== 'Transform') {
@@ -378,6 +377,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/Properties/Property': properties,
   '../../Renderer/Properties/LightProps': lightModule,
+  '../../Renderer/Properties/CubeProps': cubeModule,
   '../../Renderer/Properties/TransformProps': load('src/Renderer/Properties/TransformProps.ts', {
     './Property': properties, './Types': propertyTypes, './PropsBase': propsBase, 'wgpu-matrix': require('wgpu-matrix'),
   }),
@@ -2919,6 +2919,201 @@ test('applying a prefab root name updates the Project entry through undo and red
   }
 });
 
+test('Cube definitions distinguish inheritance, Default lit and assigned materials', () => {
+  const cube = componentDefinitions.createPropertyRegistry().find('Cube');
+  assert.ok(cube.entries.every(entry => entry.scriptReadable && entry.scriptWritable));
+  assert.equal(cube.decode().castShadows, true);
+  for (const patch of [{}, { materialId: 0, castShadows: false }, { materialId: 17 }]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(cube.encodeOverrides(cube.decodeOverrides(patch)))), patch);
+  }
+  for (const materialId of [-1, null, 1.1, '4', 2147483648]) {
+    assert.throws(() => cube.decode({ materialId }), /Cube.materialId/);
+  }
+  assert.throws(() => componentDefinitions.playerProperties.decode({ clips: [{ alias: 'Bad', clipId: 0 }] }));
+});
+
+function cubeControls(sceneNode) {
+  const inspector = load('src/Inspector/Cube.tsx', {
+    react: { default: { ...require('react'), useId: () => 'cube-' } },
+    'mobx-react-lite': { observer: component => component },
+    '../Properties/Editing': editing,
+    '../Renderer/Types': rendererTypes,
+    '../Renderer/Materials/MaterialManager': { materialManager: { getRenderError() {} } },
+    '../State/store': { useStores: () => ({ project: { getAllItemsOfType: () => [] } }) },
+    '../Project/Types/types': { ProjectItemType: { Material: 'Material' } },
+    './Property': { default: 'property-label' },
+  }).default;
+  const rows = inspector({ sceneNode, props: sceneNode.sceneObject.components.Cube }).props.children;
+  const controls = rows.flatMap(row => row.props.children).filter(element => element?.props);
+  const change = (type, target) => controls.find(element => element.type === type).props.onChange({ target });
+  return {
+    material: value => change('select', { value }),
+    shadows: checked => change('input', { checked }),
+    overrides: () => controls.filter(el => el.type === 'property-label' && el.props.property.override)
+      .map(el => el.props.propertyPath),
+  };
+}
+
+test('Cube Inspector edits, playback and prefab history preserve independent live and stored settings', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Cube placements');
+    const prefab = await createScene(db, 'Block');
+    const { rows: [{ id }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Block material', 1, '[]') returning id",
+    );
+    await db.query("insert into components(scene_object_id, type, props) values ($1, 'Cube', $2)",
+      [prefab.objectId, JSON.stringify({ materialId: id })]);
+    const scene = await PropertyScene.fromDescriptor(main);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    await scene.instantiatePrefab(prefab.id, scene.root);
+    const [first, other] = scene.root.children;
+    const controls = cubeControls(first);
+    const a = first.cubeRuntime;
+    const b = other.cubeRuntime;
+    assert.notEqual(a, b);
+    assert.equal(mobx.isObservable(a), false);
+    assert.deepEqual([a.materialId, b.materialId], [id, id]);
+    const read = async () => (await db.query(
+      'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
+      [main.id, first.actualNodeId],
+    )).rows[0]?.scene_object ?? {};
+    controls.material('');
+    controls.shadows(false);
+    await scene.pendingSaves;
+    assert.deepEqual(controls.overrides(), ['materialId', 'castShadows']);
+    assert.deepEqual(await read(), { Cube: { materialId: 0, castShadows: false } });
+    assert.deepEqual([a.materialId, a.castShadows, b.materialId, b.castShadows], [undefined, false, id, true]);
+    const reopened = await PropertyScene.fromDescriptor(main);
+    const restored = reopened.root.children.find(n => n.actualNodeId === first.actualNodeId);
+    assert.deepEqual(cubeControls(restored).overrides(), ['materialId', 'castShadows']);
+    assert.equal(restored.sceneObject.components.Cube.materialId.get(), 0);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(controls.overrides(), ['materialId']);
+    assert.equal(a.castShadows, true);
+
+    const before = JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const enqueue = scene.saves.enqueue;
+    let writes = 0;
+    scene.saves.enqueue = (...args) => { writes++; return enqueue.apply(scene.saves, args); };
+    const playback = new playbackModule.default(scene.root, {});
+    a.materialId = id;
+    playback.play();
+    assert.equal(a.materialId, undefined);
+    a.castShadows = false;
+    a.materialId = id;
+    playback.pause();
+    playback.play();
+    assert.deepEqual([a.materialId, a.castShadows, b.castShadows], [id, false, true]);
+    assert.equal(first.sceneObject.components.Cube.materialId.get(), 0);
+    assert.equal(first.sceneObject.components.Cube.castShadows.get(), true);
+    playback.stop();
+    assert.deepEqual([a.materialId, a.castShadows], [undefined, true]);
+    await scene.pendingSaves;
+    scene.saves.enqueue = enqueue;
+    assert.equal(writes, 0);
+    assert.equal(JSON.stringify([scene.sceneUndo, scene.sceneRedo]), before);
+    assert.deepEqual(await read(), { Cube: { materialId: 0 } });
+    await scene.stepSceneHistory('redo');
+    assert.equal(a.castShadows, false);
+
+    async function menu(label) {
+      scene.getApplyTargets(first, 'Cube', 'materialId').find(item => item.label === label).action();
+      await scene.pendingSaves;
+      await delay(0);
+    }
+    await menu('Apply to Block');
+    assert.equal(b.materialId, undefined);
+    assert.deepEqual(controls.overrides(), ['castShadows']);
+    await scene.stepSceneHistory('undo');
+    assert.equal(b.materialId, id);
+    assert.equal(a.materialId, undefined);
+    await menu('Revert Override');
+    assert.equal(a.materialId, id);
+    assert.deepEqual(await read(), { Cube: { castShadows: false } });
+    assert.equal(a.castShadows, false);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Cube ignores stale material loads and uses the latest shadows and animated pose', async t => {
+  const requests = [];
+  t.mock.method(cubeDrawables, 'create', (_, material) => new Promise((resolve, reject) => {
+    requests.push({ material, resolve, reject });
+  }));
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Cube' }, new Map([
+    ['Transform', {}], ['Cube', { materialId: 1 }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const live = node.cubeRuntime;
+  const flush = () => new Promise(setImmediate);
+  await flush();
+  live.materialId = 2;
+  live.materialId = 2;
+  live.castShadows = false;
+  const pose = { cubeEnabled: [0], [cubeTint]: [0, 1, 0, 1] };
+  node.setPositionPreview({ position: [0, 0, 0], components: pose });
+  await flush();
+  assert.deepEqual(requests.map(r => r.material), [1, 2]);
+  const current = {};
+  requests[1].resolve(current);
+  await flush();
+  requests[0].resolve({});
+  await flush();
+  assert.deepEqual([...node.renderNode.components], [current]);
+  assert.equal(current.enabled, false);
+  assert.equal(current.materialPose, pose);
+  assert.equal(current.castShadows, false);
+  live.castShadows = true;
+  assert.equal(current.castShadows, true);
+  assert.throws(() => { live.materialId = -1; }, RangeError);
+  assert.equal(live.materialId, 2);
+  live.materialId = 0;
+  live.materialId = undefined;
+  await flush();
+  assert.equal(requests.length, 3);
+  object.removeComponent('Cube');
+  node.syncRenderComponent('Cube');
+  requests[2].reject(new Error('Obsolete material'));
+  await flush();
+  assert.equal(node.renderNode.components.size, 0);
+  assert.equal(node.scene.treeError, undefined);
+  assert.equal(node.cubeRuntime, undefined);
+});
+
+test('material animation binds the live Cube shader and refreshes unkeyed channels', async () => {
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Tint' }, new Map([
+    ['Transform', {}], ['Cube', { materialId: 1 }],
+    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Tint' }], autoplay: 'Tint' }],
+  ]));
+  const node = new SceneNode.default(1, 1, object, {});
+  const target = { component: 'Cube', property: cubeTint, nodeId: null, instancePath: [] };
+  const w = [{ time: 0, value: 0.5, interpolation: 'linear' }];
+  const clip = { duration: 2, tracks: [{ target, channels: { w } }] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  playback.seek(0);
+  const frame = () => playback.frame(1000, { updateTransforms() {}, particleSystems: new Set() }, async () => {});
+  assert.deepEqual([...node.positionPreview.components[cubeTint]], [1, 0, 0, 0.5]);
+  node.cubeRuntime.materialId = 2;
+  await frame();
+  assert.deepEqual([...node.positionPreview.components[cubeTint]], [2, 0, 0, 0.5]);
+  node.cubeRuntime.materialId = 3;
+  await frame();
+  assert.equal(node.positionPreview, undefined);
+  assert.match(playback.warning, /missing/);
+  node.cubeRuntime.materialId = 1;
+  await frame();
+  assert.equal(playback.warning, '');
+  assert.deepEqual([...node.positionPreview.components[cubeTint]], [1, 0, 0, 0.5]);
+  playback.stop();
+});
+
 test('created cubes persist and return with the same node after undo and redo', { timeout: 30_000 }, async () => {
   const db = new Client({
     host: process.env.DB_HOST,
@@ -2929,7 +3124,7 @@ test('created cubes persist and return with the same node after undo and redo', 
   await db.connect();
   try {
     const descriptor = await createScene(db, 'Cube scene');
-    const scene = await Scene.fromDescriptor(descriptor);
+    const scene = await PropertyScene.fromDescriptor(descriptor);
     const node = await scene.addChild({ type: 'Cube', props: { toDescriptor: () => ({}) } }, 'Cube', scene.root);
     async function verify(parent) {
       const cube = parent.children[0];
@@ -2946,21 +3141,15 @@ test('created cubes persist and return with the same node after undo and redo', 
     await scene.stepSceneHistory('redo');
     assert.equal(scene.saveErrors.size, 0);
     await verify(scene.root);
-    const reopened = await Scene.fromDescriptor(descriptor);
+    const reopened = await PropertyScene.fromDescriptor(descriptor);
     await verify(reopened.root);
 
     const live = scene.root.children[0];
-    const castShadows = live.sceneObject.components.Cube.castShadows;
-    scene.setComponentProperty(live, {
-      componentType: 'Cube', path: ['castShadows'], grouping: 'discrete', defaultValue: true,
-      field: {
-        get: () => castShadows.get(),
-        replace: (value, override) => live.sceneObject.updateComponent('Cube', { castShadows: value }, override),
-      },
-    }, false);
+    const controls = cubeControls(live);
+    controls.shadows(false);
     await scene.pendingSaves;
     assert.equal([...live.renderNode.components][0].castShadows, false);
-    assert.equal((await Scene.fromDescriptor(descriptor)).root.children[0].sceneObject.components.Cube.castShadows.get(), false);
+    assert.equal((await PropertyScene.fromDescriptor(descriptor)).root.children[0].sceneObject.components.Cube.castShadows.get(), false);
     await scene.stepSceneHistory('undo');
     assert.equal([...live.renderNode.components][0].castShadows, true);
     await scene.stepSceneHistory('redo');
@@ -2968,15 +3157,9 @@ test('created cubes persist and return with the same node after undo and redo', 
     const { rows: [{ id: materialId }] } = await db.query(
       "insert into materials(name, shader_id, properties) values ('Cube material', 1, '[]') returning id",
     );
-    scene.setComponentProperty(live, {
-      componentType: 'Cube', path: ['materialId'], grouping: 'discrete', defaultValue: undefined,
-      field: {
-        get: () => live.sceneObject.components.Cube.materialId.get(),
-        replace: value => live.sceneObject.updateComponent('Cube', { materialId: value }, false),
-      },
-    }, materialId);
+    controls.material(String(materialId));
     await scene.pendingSaves;
-    const material = async () => (await Scene.fromDescriptor(descriptor)).root.children[0]
+    const material = async () => (await PropertyScene.fromDescriptor(descriptor)).root.children[0]
       .sceneObject.components.Cube.materialId.get();
     assert.equal(await material(), materialId);
     await scene.stepSceneHistory('undo');
@@ -2984,6 +3167,16 @@ test('created cubes persist and return with the same node after undo and redo', 
     await scene.stepSceneHistory('redo');
     assert.equal(await material(), materialId);
     assert.equal([...live.renderNode.components][0].material, materialId);
+    live.cubeRuntime.castShadows = true;
+    controls.material('');
+    await scene.pendingSaves;
+    assert.equal(await material(), undefined);
+    assert.equal(live.cubeRuntime.materialId, undefined);
+    assert.equal(live.cubeRuntime.castShadows, true);
+    assert.equal(live.sceneObject.components.Cube.castShadows.get(), false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(live.cubeRuntime.materialId, materialId);
+    assert.equal(live.cubeRuntime.castShadows, true);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();

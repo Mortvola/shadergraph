@@ -1,6 +1,6 @@
 import { layerPath, modifierChain, placementLayers } from '../../Properties/Inheritance';
 import { materialManager } from '../../Renderer/Materials/MaterialManager';
-import { computed, observable, runInAction } from 'mobx';
+import { computed, createAtom, observable, runInAction } from 'mobx';
 import type { PositionPreview } from '../../Animation/AnimationPlayer';
 import RenderNode from '../../Renderer/Drawables/SceneNodes/RenderNode';
 import {
@@ -8,6 +8,7 @@ import {
   type ModificationEntry,
 } from './Types';
 import Light from '../../Renderer/Drawables/Light';
+import type CubeRuntime from '../../Renderer/CubeRuntime';
 import type CubeProps from '../../Renderer/Properties/CubeProps';
 import type LightProps from '../../Renderer/Properties/LightProps';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
@@ -104,18 +105,28 @@ class SceneNode {
   resetRuntime() {
     const light = this.sceneObject.components[ComponentType.Light] as LightProps | undefined;
     if (light) light.runtime.reset(light);
+    const cube = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
+    cube?.resetRuntime();
     this.particleSystem?.resetRuntime();
     for (const child of this.children) child.resetRuntime();
   }
 
   private cubeDrawable?: DrawableComponent;
-  private cubeMaterialId?: number;
+  private liveCube?: CubeRuntime;
+  private materialBinding?: ReturnType<typeof createAtom>;
   private cubeRequest = 0;
 
+  get cubeRuntime(): Pick<CubeRuntime, 'materialId' | 'castShadows'> | undefined {
+    return this.liveCube;
+  }
+
   get animatedMaterials() {
-    const cube = this.sceneObject.components.Cube as CubeProps | undefined;
+    // Only animation binding discovery observes material replacement.
+    if (this.sceneObject.components.Cube) {
+      (this.materialBinding ??= createAtom('Cube material binding')).reportObserved();
+    }
     const particles = this.sceneObject.components.ParticleSystem as ParticleSystemProps | undefined;
-    const cubeId = cube?.materialId?.get();
+    const cubeId = this.liveCube?.materialId;
     const emitterId = particles?.renderer?.materialId.get();
     return {
       ...(cubeId && materialManager.animatedValues('Cube', cubeId)),
@@ -368,43 +379,48 @@ class SceneNode {
 
   private syncCube() {
     const props = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
-    const materialId = props?.materialId?.get();
-    if (!props || materialId !== this.cubeMaterialId) {
-      this.cubeRequest++;
-      this.cubeMaterialId = materialId;
-      if (this.cubeDrawable) {
-        this.renderNode.removeComponent(this.cubeDrawable);
-        this.cubeDrawable = undefined;
-      }
-      if (!props) return;
+    const runtime = props?.runtime;
+    if (this.liveCube === runtime) return;
+    if (this.liveCube) {
+      this.liveCube.onMaterialChange = undefined;
+      this.liveCube.bindDrawable(undefined);
     }
-    if (this.cubeDrawable) {
-      this.cubeDrawable.castShadows = props.castShadows.get();
-      return;
-    }
+    this.liveCube = runtime;
+    if (runtime) runtime.onMaterialChange = () => this.refreshCubeMaterial();
+    this.refreshCubeMaterial();
+  }
 
+  private refreshCubeMaterial() {
+    const request = ++this.cubeRequest;
+    const runtime = this.liveCube;
+    if (this.cubeDrawable) {
+      runtime?.bindDrawable(undefined);
+      this.renderNode.removeComponent(this.cubeDrawable);
+      this.cubeDrawable = undefined;
+    }
+    this.materialBinding?.reportChanged();
+    if (!runtime) return;
+    const materialId = runtime.materialId;
     cubeMesh ??= Mesh.create(cube(), 0).catch((error: unknown) => {
       cubeMesh = undefined;
       throw error;
     });
-    const request = ++this.cubeRequest;
-    void cubeMesh.then(mesh => materialId
-      ? DrawableComponent.create(mesh.separateBatch(), materialId)
-      : DrawableComponent.create(mesh, { shaderDescriptor: litDescriptor }))
-      .then((drawable) => {
-        if (request === this.cubeRequest && this.sceneObject.components[ComponentType.Cube] === props) {
-          drawable.castShadows = props.castShadows.get();
-          drawable.enabled = this.positionPreview?.components?.cubeEnabled?.[0] !== 0;
-          drawable.materialPose = this.positionPreview?.components;
-          this.cubeDrawable = drawable;
-          this.renderNode.addComponent(drawable);
-        }
-      })
-      .catch(() => {
-        if (request === this.cubeRequest && this.sceneObject.components[ComponentType.Cube] === props) {
-          runInAction(() => { this.scene.treeError = 'Could not render the cube. Reopen the scene to retry.'; });
-        }
-      });
+    void cubeMesh.then(async mesh => {
+      if (request !== this.cubeRequest) return;
+      const drawable = await (materialId
+        ? DrawableComponent.create(mesh.separateBatch(), materialId)
+        : DrawableComponent.create(mesh, { shaderDescriptor: litDescriptor }));
+      if (request !== this.cubeRequest) return;
+      runtime.bindDrawable(drawable);
+      drawable.enabled = this.positionPreview?.components?.cubeEnabled?.[0] !== 0;
+      drawable.materialPose = this.positionPreview?.components;
+      this.cubeDrawable = drawable;
+      this.renderNode.addComponent(drawable);
+    }).catch(() => {
+      if (request === this.cubeRequest) {
+        runInAction(() => { this.scene.treeError = 'Could not render the cube. Reopen the scene to retry.'; });
+      }
+    });
   }
 
   detachSelf() {

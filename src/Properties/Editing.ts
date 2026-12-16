@@ -1,7 +1,8 @@
+import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { comparer } from 'mobx';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
-import { createPropertyRegistry, lightProperties } from './Components';
+import { createPropertyRegistry, cubeProperties, lightProperties } from './Components';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../Scene/Types/Types';
 
 const definitions = createPropertyRegistry();
@@ -46,6 +47,24 @@ export function patchProperty(
     throw new Error('The saved property path is no longer a group.');
   }
   return { ...source, [key]: patchProperty((child ?? {}) as Record<string, unknown>, rest, value) };
+}
+
+export function cubeTarget<K extends keyof typeof cubeProperties.fields>(
+  props: CubeProps, key: K,
+): ComponentPropertyTarget<ReturnType<CubeProps[K]['get']>> {
+  type Value = ReturnType<CubeProps[K]['get']>;
+  const field = props[key];
+  return {
+    componentType: ComponentType.Cube,
+    owner: props,
+    path: [key],
+    defaultValue: cubeProperties.fields[key].defaultValue as Value,
+    field: {
+      get: () => field.get() as Value,
+      get override() { return field.override; },
+      replace: (value, override) => props.applyModifications({ [key]: value }, override),
+    },
+  };
 }
 
 export function lightTarget<K extends keyof LightPropsInterface>(
