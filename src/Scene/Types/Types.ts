@@ -105,6 +105,8 @@ export interface SceneInterface {
 
   finishTransformRotation(node: SceneNode, restore?: [number, number, number]): void;
 
+  isOpenPlacement(node: SceneNode): boolean;
+  finishComponentPropertyEdit(field: object): void;
   finishPropertyEdits(): void;
 
   setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;

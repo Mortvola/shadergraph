@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0 complete. Milestone 9.1 (Inspector metadata and field editing) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.1 complete. Milestone 9.2 (common controls and Light migration) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -512,6 +512,35 @@ Run `npm run test:inspector` with Chrome installed. Set `CHROME_BIN` to override
 
 The complete sequence produced 13 scene writes including history replay and two clip writes. Run the [scene history suite](scene-history-testing.md) for server persistence and the [rendering suite](property-benchmarks.md#rendering-regression-suite) for WebGPU output. This baseline exercises DOM events and computed label color. It does not compare viewport pixels or measure frame time.
 
+## Milestone 9.1 — Inspector metadata and field editing
+
+Declare [Inspector metadata](../src/Inspector/Fields/Metadata.ts) once outside React components. The component and leaf path identify the schema entry. Its codec supplies validation, numeric limits and enum choices. Defaults, animation metadata and override eligibility also come from that entry. The presentation can specify labels, tooltips, units, conversion, precision, step, control choice and visibility or enablement conditions. Presentation conversion belongs at the control boundary. All edit methods take authored values.
+
+[Light fields](../src/Inspector/Fields/LightFields.ts) provide the reference declarations. Existing controls remain in place until 9.2. A custom editor can supply a field adapter with `get`, `replace` and optional override membership and validation. A list, color or curve remains one field. Only schema groups expose nested paths.
+
+```ts
+const rate = inspectorField(ComponentType.ParticleSystem, 'emissions.rate',
+  { label: 'Rate over time', unit: 'particles/s' },
+  owner => ({ field: owner.emissions.rate }))
+
+// Inside a mounted observer
+const binding = useInspectorField(sceneNode, rate, particleSystemProps)
+```
+
+Use [useInspectorField](../src/Inspector/Fields/Binding.ts) in an observer and read its getters during render. The binding creates no reactions. The hook cancels previews and finishes its own grouped writes on selection change or unmount. Outside React, call `bindInspectorField` and dispose the binding when done.
+
+| Interaction | Binding behavior |
+| --- | --- |
+| Display | Read `value`, `visible`, `readOnly`, `isBase` and `override`. Explicit membership is independent of value equality. |
+| Toggle or choose | Call `set(value)` for one discrete edit. |
+| Group committed changes | Call `set(value, 'typing')` or `set(value, 'gesture')` and `finish()`. Typing retains the scene debounce. Finishing one control cannot flush another control's draft. |
+| Preview a cancellable edit | Call `begin()`, then `preview(value)` and finally `commit()` or `cancel()`. A rejected preview returns false. |
+| Open an override menu | Use `actions()` for the scene's Apply and Revert targets. The binding checks editability and override membership again on invocation. |
+
+The API edits authored component fields. Preserve the animation routing and transform axis commands when migrating those controls. No editor metadata is imported by simulation, rendering or playback. The scene tracks field identity on authoring drafts only.
+
+Run `npm run test:inspector` for [type checks](../tests/inspector/types.ts), the mounted baseline and [binding tests](../tests/inspector/bindings.jsx). The tests cover adapter and path types, conditional fields, codec and cross-field validation, grouped history, nested overrides, cleanup and observer lifetime.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -582,7 +611,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.6. Optimize evaluation | Reduce per-frame allocation and repeated work using the measured workloads. |
 | [x] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
 | [x] | 9.0. Establish Inspector baselines | Mount the Inspector and Animation Dock and verify editing, history, overrides and recording. |
-| [ ] | 9.1. Define Inspector metadata and shared editing | Reuse field definitions. Keep presentation, subscriptions and edit gestures in the editor. |
+| [x] | 9.1. Define Inspector metadata and shared editing | Reuse field definitions. Keep presentation, subscriptions and edit gestures in the editor. |
 | [ ] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
 | [ ] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
 | [ ] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |

@@ -5,6 +5,7 @@ import AnimationDock from '../../src/AnimationEditor/AnimationDock';
 import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
 import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
+import { verifyBindings } from './bindings.jsx';
 import { fixture } from './fixture.mjs';
 
 function check(condition, message) {
@@ -113,7 +114,7 @@ window.verifyInspector = async () => {
   const sceneWrites = server.writes.length;
   await verifyAnimation(reopened, playback, clips.find(1), server.writes);
   view.unmount();
-  return { sceneWrites, clipWrites: server.writes.length - sceneWrites };
+  return { sceneWrites, clipWrites: server.writes.length - sceneWrites, bindings: await verifyBindings() };
 };
 
 async function verifyAnimation(scene, playback, doc, writes) {

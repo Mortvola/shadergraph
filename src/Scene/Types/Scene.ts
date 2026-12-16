@@ -107,6 +107,7 @@ type ComponentPropertyEdit = {
 type FieldState = { value: ComponentPropertyValue; override: boolean };
 
 type ComponentPropertyDraft = {
+  field: object;
   key: string;
   objectId: number;
   componentType: ComponentType;
@@ -613,7 +614,7 @@ class Scene implements SceneInterface {
     object.descriptor = { ...object.descriptor, components: [...object.components.keys()] };
   }
 
-  private isOpenPlacement(node: SceneNode) {
+  isOpenPlacement(node: SceneNode) {
     if (node.scene !== this) return false;
     for (let current = node; current !== this.root; current = current.parent) {
       if (!current.parent?.children.includes(current)) return false;
@@ -661,7 +662,7 @@ class Scene implements SceneInterface {
         throw error;
       }
       return {
-        key, scope, objectId, componentType, path, defaultValue, placement, confirmed, read, write,
+        field, key, scope, objectId, componentType, path, defaultValue, placement, confirmed, read, write,
         next: { value: converted.live, override: !!placement },
         value: converted.stored === undefined ? null : { value: converted.stored },
       };
@@ -779,6 +780,11 @@ class Scene implements SceneInterface {
         for (const draft of drafts) draft.write(draft.next);
       });
     }
+  }
+
+  // A late blur or unmount must not finish another control's edit.
+  finishComponentPropertyEdit(field: object) {
+    if (this.propertyDraft?.field === field) this.flushComponentPropertyDraft();
   }
 
   private flushComponentPropertyDraft() {
