@@ -91,8 +91,7 @@ export async function particleGesture(name) {
   };
 }
 
-// Count whole-component snapshots separately from timing. The count is a
-// diagnostic so later implementations can reduce it without changing the test.
+// Guard the preview path separately from timing. Setup and persistence may still serialize the component.
 export async function verifyParticleGestures(check) {
   const counts = {};
   for (const name of Object.keys(gestures)) {
@@ -121,6 +120,7 @@ export async function verifyParticleGestures(check) {
     } finally {
       props.toDescriptor = serialize;
     }
+    check(counts[name] === 0, name + ' serialized the whole component during a drag');
     field.cancel();
     await scene.pendingSaves;
     check(matches(original) && unchanged() && !field.override && !field.pendingOverride

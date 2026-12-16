@@ -6,6 +6,8 @@ Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, re
 
 **10.2.1 update.** [Particle cleanup](property-system.md#milestone-1021--particle-autosave-removal) removed particle save callbacks and `SceneObject.saveComponent`. The runtime synchronization reaction remains active. Name changes and Animation Player placement edits still use the shared descriptor queue.
 
+**10.2.2 update.** [Particle field synchronization](property-system.md#milestone-1022--particle-field-synchronization) reduced the silent rate edit to zero component snapshots. A default particle component still registers 37 reactions and silent rate replacement re-registers one. In 10.2.3 remove redundant callback reactions while retaining nested edit tracking and batched synchronization.
+
 ## Which writes still use snapshots?
 
 [SceneObject](../src/Scene/Types/SceneObject.ts) installs two component save callbacks. Both call `saveComponent`. A definition serializes the effective component and a placement serializes its local component overrides. A separate callback handles names. The [scene save queue](../src/Scene/Types/Scene.ts) also accepts complete placement overrides from the Animation Player.
@@ -56,7 +58,7 @@ Run `npm run test:scene-history` with the [temporary server](scene-history-testi
 
 1. Reject an axis write with a newer rotation drag still open. Confirm the viewport retains the drag, reload sees the old values, and finishing creates one undoable edit. Repeat on definitions and placements. Reading `pendingSaves` flushes drafts, so the test captures the older promise before starting the drag.
 2. Reject a position write while an Inspector edit sets Scale X to zero. Verify that the scale persists through Undo, Redo and reload without resurrecting the rejected position. This replaced the legacy direct setter case in 10.1.
-3. [10.2.0](property-system.md#milestone-1020--particle-authoring-baseline) exercised delayed and rejected saves for rate, emission enablement and bursts on definitions and placements through both mixed and field-only edits. Starting a second field edit cancels an active preview. 10.2.1 retired the mixed particle fixtures and kept the field-only cases. Direct mutation tests now check for zero queued writes and unchanged history. All five measured gestures built 32 particle descriptors for 32 updates. Compare this count again after replacing snapshot synchronization.
+3. [10.2.0](property-system.md#milestone-1020--particle-authoring-baseline) exercised delayed and rejected saves for rate, emission enablement and bursts on definitions and placements through both mixed and field-only edits. Starting a second field edit cancels an active preview. 10.2.1 retired the mixed particle fixtures and kept the field-only cases. Direct mutation tests now check for zero queued writes and unchanged history. All five measured gestures went from 32 particle descriptors for 32 updates to zero in 10.2.2.
 4. Run `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering` for mounted controls, real prefab and clip storage, pixels, materials and GPU uploads. Verify [performance](property-benchmarks.md#milestone-100--cleanup-baseline) separately.
 
 Explicit clearing of inherited particle assets remains a separate storage decision. This audit introduces no new meaning for null or omitted IDs.

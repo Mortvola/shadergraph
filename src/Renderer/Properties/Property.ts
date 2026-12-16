@@ -65,6 +65,14 @@ export class AuthoredProperty<T, D = T> extends PropertyBase {
 
 // Legacy fields can receive a callback after construction.
 export class Property<T, D = T> extends AuthoredProperty<T, D> {
+  // Editor synchronization also runs for silent replacements.
+  onAssign?: (value: unknown) => void;
+
+  protected override assign(value: T, override: boolean) {
+    super.assign(value, override);
+    this.onAssign?.(value);
+  }
+
   constructor(value: T | undefined, defaultValue: T, onChange?: () => void) {
     super(value, defaultValue);
     this.onChange = onChange;

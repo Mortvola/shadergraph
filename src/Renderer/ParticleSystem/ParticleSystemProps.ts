@@ -1,6 +1,6 @@
-import { comparer, reaction, runInAction } from 'mobx';
+import { comparer, computed, observable, reaction, runInAction } from 'mobx';
 import { particleProperties, type ParticleValues, type ParticlePatch } from '../../Properties/Particles';
-import { PSBoolean, PSNumber, PSSpace } from '../Properties/Property';
+import { Property, PSBoolean, PSNumber, PSSpace } from '../Properties/Property';
 import { removeUndefinedKeys } from '../Properties/Types';
 import PropsBase from '../Properties/PropsBase';
 import Collision from './Collision';
@@ -18,23 +18,23 @@ import {
 } from './Types';
 import type { ParticleSystemPropsInterface } from './ParticleSystemPropsInterface';
 import Emissions from './Emissions';
+import { patchParticleValues } from './ParticleRuntime';
 import LifetimeRotation from './LifetimeRotation';
 
-function changedSettings(next: ParticleValues, previous: ParticleValues): ParticlePatch {
-  const patch: Record<string, unknown> = {};
-  for (const { path } of particleProperties.entries) {
-    let a: unknown = next;
-    let b: unknown = previous;
-    for (const key of path) {
-      a = (a as Record<string, unknown>)[key];
-      b = (b as Record<string, unknown>)[key];
-    }
-    if (comparer.structural(a, b)) continue;
-    let dest = patch;
-    for (const key of path.slice(0, -1)) dest = (dest[key] ??= {}) as Record<string, unknown>;
-    dest[path[path.length - 1]] = a;
+type FieldPath = readonly string[];
+
+function readField(source: unknown, path: FieldPath) {
+  for (const key of path) source = (source as Record<string, unknown>)[key];
+  return source;
+}
+
+function addField(patch: ParticlePatch, path: FieldPath, value: unknown) {
+  let dest: Record<string, unknown> = patch;
+  for (let i = 0; i < path.length - 1; i++) {
+    dest = (dest[path[i]] ??= {}) as Record<string, unknown>;
   }
-  return patch;
+  // An explicit undefined clears a mesh or material selection.
+  dest[path[path.length - 1]] = value;
 }
 
 class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterface {
@@ -105,11 +105,58 @@ class ParticleSystemProps extends PropsBase implements ParticleSystemPropsInterf
       this.emissions.runtime,
     );
 
-    // Keep previews and history replay live. Scene field edits own persistence.
-    reaction(() => this.toDescriptor(false) as ParticleValues, (next, previous) => {
-      this.authored = next;
-      if (!previous) this.resetRuntime();
-      else this.emissions.runtime.sync(changedSettings(next, previous));
+    this.bindRuntime();
+  }
+
+  private bindRuntime() {
+    // Resolve schema paths once. Scalar assignments enqueue only the affected
+    // field, including replacements for history and inherited changes.
+    const pending = new Map<FieldPath, unknown>();
+    const revision = observable.box(0);
+    const atoms: { path: FieldPath, value: { get(): unknown } }[] = [];
+    for (const { path } of particleProperties.entries) {
+      const field = readField(this, path) as boolean | Property<unknown> | PSValue | PSValue3D | PSColor;
+      if (typeof field === 'boolean') {
+        // The two shape hemisphere flags are fixed descriptor metadata.
+        pending.set(path, field);
+      } else if (field instanceof Property && field !== this.emissions.bursts) {
+        const initial = field.get();
+        if (initial !== undefined) pending.set(path, initial);
+        field.onAssign = value => {
+          // One wakeup per action, with the final value of each scalar.
+          if (!pending.size) revision.set(revision.get() + 1);
+          pending.set(path, value);
+        };
+      } else {
+        // A popup can edit a point, gradient key or burst count in place.
+        // Cache each atomic descriptor independently so only a changed
+        // distribution/list is read again at the end of the MobX action.
+        const value = computed(() => field.toDescriptor(false), { equals: comparer.structural });
+        atoms.push({ path, value });
+      }
+    }
+
+    reaction(() => ({
+      revision: revision.get(),
+      values: atoms.map(atom => atom.value.get()),
+    }), ({ values }, previous) => {
+      const patch: ParticlePatch = {};
+      for (const [path, value] of pending) {
+        if (!previous || !Object.is(value, readField(this.authored, path))) addField(patch, path, value);
+      }
+      pending.clear();
+      for (let i = 0; i < values.length; i++) {
+        if (!previous || values[i] !== previous.values[i]) addField(patch, atoms[i].path, values[i]);
+      }
+      if (!previous) {
+        // The first pass visits every field. Reuse it for reset and live
+        // state instead of serializing all the distributions a second time.
+        this.authored = patch as ParticleValues;
+        this.resetRuntime();
+      } else if (Object.keys(patch).length) {
+        this.authored = patchParticleValues(this.authored, patch);
+        this.emissions.runtime.sync(patch);
+      }
     }, { fireImmediately: true });
   }
 

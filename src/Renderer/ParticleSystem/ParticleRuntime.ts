@@ -28,6 +28,12 @@ function merge(base: Group, patch: Group, prefix = ''): Group {
   return Object.freeze(next);
 }
 
+// Both snapshots can share detached atomic values, but a live write must
+// never become part of the authored reset state.
+export function patchParticleValues(base: ParticleValues, patch: ParticlePatch): ParticleValues {
+  return merge(base, patch) as ParticleValues;
+}
+
 function prepareModules(values: ParticleValues) {
   return Object.freeze({
     rotationEnabled: values.lifetimeRotation.enabled,
@@ -179,7 +185,7 @@ export default class ParticleRuntime {
   // Internal editor adapter. The emissions fields synchronize their own
   // scalars on assignment, including silent replacements and equal overrides.
   sync(patch: ParticlePatch) {
-    this.state = merge(this.state, patch) as ParticleValues;
+    this.state = patchParticleValues(this.state, patch);
     if (patch.shape || patch.duration !== undefined || patch.startDelay !== undefined
       || patch.loop !== undefined || patch.maxPoints !== undefined || patch.space !== undefined) {
       this.currentEmitter = prepareEmitter(this.state, patch.shape ? undefined : this.currentEmitter.sampleShape);

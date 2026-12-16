@@ -194,15 +194,16 @@ const { default: PSValue3D } = load('src/Renderer/Properties/PSValue3D.ts', {
   './PSCurve': psCurve,
   './PSValue2': load('src/Renderer/Properties/PSValue2.ts', { './PSCurve': psCurve }),
 });
+const particleRuntimeModule = load('src/Renderer/ParticleSystem/ParticleRuntime.ts', {
+  '../Materials/MaterialRuntime': materialRuntime,
+  '../../Properties/Particles': particleSchema, './Samplers': samplers, './Emitter': emitterModule, './Types': particleTypes,
+});
 const { default: Emissions } = load('src/Renderer/ParticleSystem/Emissions.ts', {
   '../../Properties/Components': componentDefinitions,
   '../Properties/Property': properties,
   '../Properties/PSModule': moduleProps,
   '../Properties/PSBursts': { PSBursts },
-  './ParticleRuntime': load('src/Renderer/ParticleSystem/ParticleRuntime.ts', {
-    '../Materials/MaterialRuntime': materialRuntime,
-    '../../Properties/Particles': particleSchema, './Samplers': samplers, './Emitter': emitterModule, './Types': particleTypes,
-  }),
+  './ParticleRuntime': particleRuntimeModule,
   '../Properties/PSValue': psValue,
   '../Properties/Types': load('src/Renderer/Properties/Types.ts'),
   uuid: require('uuid'),
@@ -416,6 +417,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
     '../Properties/Property': properties,
     './Collision': { default: Collision },
     './Emissions': { default: Emissions },
+    './ParticleRuntime': particleRuntimeModule,
     './Shapes/Shape': { default: Shape },
     './Renderer': load('src/Renderer/ParticleSystem/Renderer.ts', {
       ...lifetimeImports, '../Properties/Property': properties,
@@ -1194,6 +1196,59 @@ test('particle settings synchronize by field and detach nested live replacements
   assert.equal(live.emitter.durationMs, 5000);
 });
 
+test('particle edits batch changed paths and keep the authored reset state separate', t => {
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const props = sceneObjectModule.default.fromDescriptor(
+    { id: 1, name: 'Emitter', components: ['ParticleSystem'] },
+    new Map([['ParticleSystem', {
+      renderer: { materialId: 5 }, emissions: { bursts: [
+        { time: 0, cycles: 1, probability: 1, count: { value: [3, 3] } },
+      ] },
+    }]]),
+  ).components.ParticleSystem;
+  const runtime = props.emissions.runtime;
+  const initial = runtime.settings;
+  assert.deepEqual(plain(initial), plain(props.toDescriptor(false)));
+  runtime.update({ startSpeed: { value: [17, 17] }, duration: 7 });
+  const speed = runtime.samplers.startSpeed;
+  const authoredSpeed = props.startSpeed.toDescriptor(false);
+  const sync = t.mock.method(runtime, 'sync');
+  const whole = t.mock.method(props, 'toDescriptor');
+  const unrelated = t.mock.method(props.startSize, 'toDescriptor');
+
+  mobx.runInAction(() => {
+    props.duration.replace(9);
+    props.duration.replace(initial.duration);
+    props.startSpeed.update(authoredSpeed, true);
+  });
+  assert.equal(sync.mock.callCount(), 0, 'equal overrides and reverted changes must preserve live values');
+
+  mobx.runInAction(() => {
+    props.shape.cone.angle.replace(17);
+    props.shape.cone.angle.replace(23);
+    props.collision.dampen.replace(0.25);
+    props.renderer.materialId.replace(undefined);
+    props.emissions.bursts.get()[0].count.value[0] = 6;
+    props.lifetimeSize.size.values[1].curve[0].points[0].y = 0.5;
+  });
+  assert.equal(sync.mock.callCount(), 1);
+  const [patch] = sync.mock.calls[0].arguments;
+  assert.deepEqual(Object.keys(patch).sort(), ['collision', 'emissions', 'lifetimeSize', 'renderer', 'shape']);
+  assert.deepEqual(plain(patch.shape), { cone: { angle: 23 } });
+  assert.ok(Object.hasOwn(patch.renderer, 'materialId'));
+  assert.equal(runtime.renderer.materialId, undefined);
+  assert.equal(runtime.settings.emissions.bursts[0].count.value[0], 6);
+  assert.equal(runtime.settings.lifetimeSize.size.values[1].curve[0].points[0].y, 0.5);
+  assert.equal(runtime.settings.duration, 7);
+  assert.equal(runtime.samplers.startSpeed, speed);
+  assert.equal(initial.emissions.bursts[0].count.value[0], 3);
+  assert.equal(initial.renderer.materialId, 5);
+  props.resetRuntime();
+  assert.equal(whole.mock.callCount(), 0);
+  assert.equal(unrelated.mock.callCount(), 0);
+  assert.deepEqual(plain(runtime.settings), plain(props.toDescriptor(false)));
+});
+
 test('emissions schema uses live field paths and preserves sparse descriptors', () => {
   const { particleProperties: particles } = componentDefinitions;
   const plain = value => JSON.parse(JSON.stringify(value));
@@ -1684,11 +1739,13 @@ test('live writes bypass authoring reactions, component snapshots and scene save
   assert.equal(transforms.mock.callCount(), 0);
   assert.equal(saves.mock.callCount(), 0);
 
-  // A silent authored change must still synchronize the emitter. This
-  // measures the snapshot cost targeted by 10.2 without requiring it.
+  // Silent changes must reach the emitter without reading unrelated fields.
+  const speed = t.mock.method(particles.startSpeed, 'toDescriptor');
   particles.emissions.rate.replace(17);
   assert.equal(node.particleRuntime.emissionRate, 17);
   assert.equal(saves.mock.callCount(), 0);
+  assert.equal(snapshots.mock.callCount(), 0);
+  assert.equal(speed.mock.callCount(), 0);
   t.diagnostic('Silent rate edit: ' + snapshots.mock.callCount() + ' particle snapshots, '
     + (reactions.mock.callCount() - before) + ' reaction registrations');
 });

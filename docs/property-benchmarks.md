@@ -479,3 +479,17 @@ Use `npm run test:inspector` to inspect `particleSnapshotsPerDrag`. Each gesture
 ## Milestone 10.2.1 — Particle autosave removal
 
 After [removing particle save callbacks](property-system.md#milestone-1021--particle-autosave-removal), all five workloads passed the unchanged 10.2.0 checks across three browser launches. Median preview times matched the baseline at the measured precision. The largest p95 change was the second burst count curve, from 0.2625 to 0.3250 ms per preview. Each gesture still built 32 full descriptors for 32 updates. Use the original 10.2.0 reference for the field synchronization comparison.
+
+## Milestone 10.2.2 — Particle field synchronization
+
+On December 16, 2026 the [field synchronization change](property-system.md#milestone-1022--particle-field-synchronization) passed all five editing and five simulation workloads with unchanged references and budgets. Each suite ran in three browser launches. The Inspector measured zero full particle snapshots in 32 previews for each gesture, down from 32. Timings cover the model and sampler work described in the [10.2.0 baseline](#milestone-1020--particle-authoring-baseline).
+
+| Gesture | Baseline median ms | New median ms | New p95 ms | Baseline KiB/step | New KiB/step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Emission rate | 0.1750 | 0.0125 | 0.0250 | 89.8 | 7.2 |
+| Lifetime curve | 0.2125 | 0.0500 | 0.0750 | 95.3 | 28.1 |
+| Size Y curve | 0.2375 | 0.0875 | 0.1125 | 123.3 | 56.2 |
+| Gradient opacity key | 0.2125 | 0.0625 | 0.0875 | 99.2 | 37.0 |
+| Second burst count curve | 0.2250 | 0.0625 | 0.0875 | 110.5 | 39.3 |
+
+The first implementation built the initial descriptor twice. Burst birth setup measured 9.2 ms against an 8.96 ms limit. Reusing the first field pass to initialize both snapshots eliminated the duplicate work. Setup measured 7.3 ms in the final run. Allocation values are sampled estimates.
