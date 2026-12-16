@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.0 complete. Milestone 9.5.1 (particle field bindings) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.1 complete. Milestone 9.5.2 (common particle controls) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -535,6 +535,7 @@ Use [useInspectorField](../src/Inspector/Fields/Binding.ts) in an observer and r
 | Toggle or choose | Call `set(value)` for one discrete edit. |
 | Group committed changes | Call `set(value, 'typing')` or `set(value, 'gesture')` and `finish()`. Typing retains the scene debounce. Finishing one control cannot flush another control's draft. |
 | Preview a cancellable edit | Call `begin()`, then `preview(value)` and finally `commit()` or `cancel()`. A rejected preview returns false. |
+| Preview an in-place mutation | Call `begin()` before the first silent mutation. Call `previewApplied()` immediately after each change, then `commit()` or `cancel()`. |
 | Open an override menu | Use `actions()` for the scene's Apply and Revert targets. The binding checks editability and override membership again on invocation. |
 
 The API edits authored component fields. Preserve the animation routing and transform axis commands when migrating those controls. No editor metadata is imported by simulation, rendering or playback. The scene tracks field identity on authoring drafts only.
@@ -601,6 +602,20 @@ Definitions use `Scene.setComponentProperty`. Numeric typing groups edits until 
 - Curve commits, gradient mutations and burst count callbacks can arrive after the live value has changed. Preserve the original history snapshot and use `previewApplied` to avoid applying the edit twice. Keep this bookkeeping in the editor.
 - Shape parameter labels currently lack the override menu. Particle color gestures finish even when the picker reports cancellation. Cover these gaps as the respective controls migrate. Verify Escape, history locks and grouping on placements too.
 - The mounted baseline covers mode changes. Add pointer tests for curve and gradient keys, HDR and alpha, and cancelled drags. Exercise asset selection, drag and drop, failed loads and retries with real assets. Compare animation preview and playback against the viewport and check runtime cost in 9.5.8.
+
+## Milestone 9.5.1 — Particle field bindings
+
+[Particle field declarations](../src/Inspector/Fields/ParticleFields.ts) bind scalar and 3D distributions, colors and burst lists to their schema paths. Each field edits a complete descriptor. A curve belongs to its distribution, a gradient belongs to its color and a burst count belongs to the list. Read `binding.value` for a detached descriptor. Use `set` for discrete or grouped changes and `preview(value)` when the binding should install the proposed value.
+
+For an editor that changes a live object in place, use the [applied preview API](../src/Inspector/Fields/Binding.ts).
+
+1. Call `begin()` before changing anything. Stop if it returns false. The scene captures the value and override membership at this point.
+2. Make each mutation with legacy autosave suppressed. Preserve the current override flag. Immediately call `previewApplied()` to validate and capture the live descriptor. On rejection, read the field again because restoring the last accepted value can replace nested editor objects.
+3. Call `commit()` once at gesture end or `cancel()` on cancellation. A changed gesture produces one history step. Promoting an inherited preview to a local override preserves the active curve or gradient. A failed save restores the confirmed state and leaves a newer preview visible.
+
+The editor must supply the begin and preview events when migrating a control that currently only reports completion. The original value cannot be recovered from a callback that first runs after mutation. Existing controls still use their original paths until milestones 9.5.2–9.5.7. These bindings add no per-frame work.
+
+Run `npm run test:inspector` for [type checks](../tests/inspector/types.ts), [descriptor binding tests](../tests/inspector/particle-bindings.mjs) and the mounted baseline. The binding tests inject failed placement saves and check cancellation, replay, nested ownership, snapshot isolation and reload.
 
 ## Remaining technical debt
 
@@ -677,7 +692,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
 | [x] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
 | [x] | 9.5.0. Establish particle baseline | [Inventory editing behavior and mount regression checks](#milestone-950--particle-inspector-baseline). |
-| [ ] | 9.5.1. Extend field bindings | Support specialized descriptors and previews already applied by editors. |
+| [x] | 9.5.1. Extend field bindings | [Support specialized descriptors and previews already applied by editors](#milestone-951--particle-field-bindings). |
 | [ ] | 9.5.2. Migrate common particle controls | Cover common settings, module toggles, rate, collision and shape. |
 | [ ] | 9.5.3. Migrate scalar distributions | Preserve random bounds, curves and ranges. |
 | [ ] | 9.5.4. Migrate 3D distributions | Preserve shared and separate axes. |

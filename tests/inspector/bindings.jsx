@@ -8,6 +8,7 @@ import { bindInspectorField, useInspectorField } from '../../src/Inspector/Field
 import { inspectorField } from '../../src/Inspector/Fields/Metadata';
 import { lightTarget } from '../../src/Properties/Editing';
 import { lightProperties } from '../../src/Properties/Components';
+import { verifyParticleBindings } from './particle-bindings.mjs';
 import { fixture } from './fixture.mjs';
 
 function check(condition, message) {
@@ -109,5 +110,6 @@ export async function verifyBindings() {
   container.remove();
   await scene.pendingSaves;
   check(other.value === 1 && server.writes.length === before, 'Unmount or stale action saved changes');
+  await verifyParticleBindings(check);
   return 'passed';
 }

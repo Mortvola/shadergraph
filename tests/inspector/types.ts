@@ -1,3 +1,5 @@
+import { particleFields } from '../../src/Inspector/Fields/ParticleFields';
+import type ParticleSystemProps from '../../src/Renderer/ParticleSystem/ParticleSystemProps';
 import { ComponentType } from '../../src/Renderer/Types';
 import type SceneNode from '../../src/Scene/Types/SceneNode';
 import type LightProps from '../../src/Renderer/Properties/LightProps';
@@ -31,3 +33,23 @@ inspectorField(ComponentType.ParticleSystem, 'emissions.rate', { label: 'Rate' }
 }));
 // @ts-expect-error A group is not a writable leaf
 inspectorField(ComponentType.ParticleSystem, 'emissions', { label: 'Emissions' }, () => { throw new Error(); });
+
+declare const particles: ParticleSystemProps;
+const lifetime = bindInspectorField(node, particleFields.lifetime, particles);
+const size = bindInspectorField(node, particleFields.size, particles);
+const color = bindInspectorField(node, particleFields.startColor, particles);
+const bursts = bindInspectorField(node, particleFields.bursts, particles);
+lifetime.set({ value: [1, 2] });
+size.preview({ ...size.value, separateAxes: true });
+color.set({ ...color.value, gradients: color.value.gradients });
+bursts.set([{ time: 0, count: lifetime.value, cycles: 1, probability: 1 }]);
+// @ts-expect-error A scalar range must have two bounds
+lifetime.set({ value: [1] });
+// @ts-expect-error A scalar distribution cannot replace an axis descriptor
+size.set(lifetime.value);
+// @ts-expect-error A gradient is part of the color descriptor
+color.preview(color.value.gradients[0]);
+// @ts-expect-error Burst rows are edited as one atomic list
+bursts.set(bursts.value[0]);
+// @ts-expect-error The nested count is not an independent schema field
+inspectorField(ComponentType.ParticleSystem, 'emissions.bursts.count', { label: 'Count' }, () => { throw Error(); });

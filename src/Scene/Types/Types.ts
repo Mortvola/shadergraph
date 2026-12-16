@@ -242,6 +242,7 @@ export type ComponentPropertyValue = number | boolean | string | readonly unknow
 
 export type PropertyEdit<T> = {
   preview(value: T): boolean;
+  previewApplied(): boolean;
   commit(): void;
   cancel(): void;
 };

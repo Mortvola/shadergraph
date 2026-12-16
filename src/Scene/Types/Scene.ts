@@ -689,8 +689,13 @@ class Scene implements SceneInterface {
         }
       },
       rebase: (state: FieldState) => {
+        const membershipChanged = before.override !== state.override;
         before = state;
         if (!draft) runInAction(() => binding.write(before));
+        else if (membershipChanged) {
+          const value = draft.next.value;
+          runInAction(() => binding.write({ value, override: before.override }));
+        }
       },
       cancel: () => {
         if (this.activePropertyEdit !== active) return;
@@ -708,6 +713,22 @@ class Scene implements SceneInterface {
         if (!candidate) return false;
         draft = candidate;
         runInAction(() => candidate.write({ value: candidate.next.value, override: before.override }));
+        return true;
+      },
+      // The editor has silently changed the live object since beginPropertyEdit.
+      // Use the original binding for rollback, even on the first placement edit.
+      previewApplied: () => {
+        if (!current()) return false;
+        const candidate = binding.prepare(target.field.get());
+        if (!candidate) {
+          const value = draft ? draft.next.value : before.value;
+          runInAction(() => binding.write({ value, override: before.override }));
+          return false;
+        }
+        draft = candidate;
+        if ((target.field.override ?? false) !== before.override) {
+          runInAction(() => candidate.write({ value: candidate.next.value, override: before.override }));
+        }
         return true;
       },
       cancel: active.cancel,
