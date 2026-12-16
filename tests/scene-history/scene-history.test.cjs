@@ -1445,29 +1445,39 @@ test('zero scale survives construction and rebuild and transform writes leave th
 
 // Exercise the Inspector callbacks with real scene objects and no browser or WebGPU context.
 function lightControls(sceneNode, showPresets = false) {
+  const hooks = {
+    ...require('react'),
+    useMemo: (create) => create(),
+    useLayoutEffect: () => {},
+    useId: () => 'light-test-',
+    useState: (initial) => [showPresets ? { x: 0, y: 0 } : initial, () => {}],
+  };
+  const react = { ...hooks, default: hooks };
+  const observer = { observer: (component) => component };
+  const binding = load('src/Inspector/Fields/Binding.ts', { react });
+  const metadata = load('src/Inspector/Fields/Metadata.ts', { '../../Properties/Editing': editing });
+  const fields = load('src/Inspector/Fields/LightFields.ts', {
+    './Metadata': metadata, '../../Properties/Components': componentDefinitions,
+    '../../Properties/Editing': editing, '../../Renderer/Types': rendererTypes,
+  });
+  const controls = load('src/Inspector/Fields/Controls.tsx', {
+    react, 'mobx-react-lite': observer, './Binding': binding,
+    '../../Color/ColorPicker': { default: 'color-picker' },
+    '../NumberInput': { default: 'number-input' },
+    '../Property': { default: 'property-label' },
+  });
   const Inspector = load('src/Inspector/Light.tsx', {
-    '../Properties/Editing': editing,
-    react: { default: {
-      ...require('react'),
-      useEffect: () => {},
-      useId: () => 'light-test-',
-      useRef: (current) => ({ current }),
-      useState: (initial) => [showPresets ? { x: 0, y: 0 } : initial, () => {}],
-    } },
+    react, 'mobx-react-lite': observer, './Fields/Binding': binding,
+    './Fields/Controls': controls, './Fields/LightFields': fields,
     '../ContextMenu/ContextMenu': { default: 'preset-menu' },
-    'mobx-react-lite': { observer: (component) => component },
     '../State/store': { useStores: () => ({ mainView: { hasPointShadowSlot: () => true } }) },
-    '../Renderer/Properties/LightProps': lightModule,
-    '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
     '../Renderer/Types': rendererTypes,
     './Inspector.module.scss': { default: {} },
-    '../Color/ColorPicker': { default: 'color-picker' },
-    './NumberInput': { default: 'number-input' },
-    './Property': { default: 'property-label' },
   }).default;
   const elements = [];
   function collect(element) {
     if (Array.isArray(element)) element.forEach(collect);
+    else if (typeof element?.type === 'function') collect(element.type(element.props));
     else if (element?.props) {
       elements.push(element);
       collect(element.props.children);

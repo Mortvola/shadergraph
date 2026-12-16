@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.1 complete. Milestone 9.2 (common controls and Light migration) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.2 complete. Milestone 9.3 (Cube, activation and Animation Player) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -516,7 +516,7 @@ The complete sequence produced 13 scene writes including history replay and two 
 
 Declare [Inspector metadata](../src/Inspector/Fields/Metadata.ts) once outside React components. The component and leaf path identify the schema entry. Its codec supplies validation, numeric limits and enum choices. Defaults, animation metadata and override eligibility also come from that entry. The presentation can specify labels, tooltips, units, conversion, precision, step, control choice and visibility or enablement conditions. Presentation conversion belongs at the control boundary. All edit methods take authored values.
 
-[Light fields](../src/Inspector/Fields/LightFields.ts) provide the reference declarations. Existing controls remain in place until 9.2. A custom editor can supply a field adapter with `get`, `replace` and optional override membership and validation. A list, color or curve remains one field. Only schema groups expose nested paths.
+[Light fields](../src/Inspector/Fields/LightFields.ts) provide the reference declarations. The Light Inspector uses these declarations as of 9.2. A custom editor can supply a field adapter with `get`, `replace` and optional override membership and validation. A list, color or curve remains one field. Only schema groups expose nested paths.
 
 ```ts
 const rate = inspectorField(ComponentType.ParticleSystem, 'emissions.rate',
@@ -540,6 +540,17 @@ Use [useInspectorField](../src/Inspector/Fields/Binding.ts) in an observer and r
 The API edits authored component fields. Preserve the animation routing and transform axis commands when migrating those controls. No editor metadata is imported by simulation, rendering or playback. The scene tracks field identity on authoring drafts only.
 
 Run `npm run test:inspector` for [type checks](../tests/inspector/types.ts), the mounted baseline and [binding tests](../tests/inspector/bindings.jsx). The tests cover adapter and path types, conditional fields, codec and cross-field validation, grouped history, nested overrides, cleanup and observer lifetime.
+
+## Milestone 9.2 — Shared controls and Light Inspector
+
+The [Light Inspector](../src/Inspector/Light.tsx) arranges [shared field controls](../src/Inspector/Fields/Controls.tsx) in the existing layout. Each control receives the scene node, component owner and field declaration. The binding supplies visibility, editability, effective values and guarded override actions. [Property](../src/Inspector/Property.tsx) keeps the blue label menu and accepts binding actions alongside the existing scene lookup for unmigrated controls.
+
+- Number fields group definition edits while typing. On prefab placements, focus starts a local preview, Escape cancels and blur or Enter commits. The displayed inner spot angle stays bounded by the outer angle. The existing adapter validates both angles.
+- Checkboxes and schema-derived enum choices submit discrete edits. Each light type retains its own shadow flag. Shadow slot warnings stay in the Light layout.
+- Color fields reuse the color picker. Pointer input previews one gesture, cancellation restores the previous color and release commits one edit. Numeric entry uses typing groups. The popup routes undo and redo to scene history.
+- Attenuation presets submit Constant, Linear and Quadratic together through `setComponentProperties`. One history step restores all three fields and their prior override membership.
+
+Run `npm run test:inspector` to check the original 9.0 sequence and the additional [mounted Light interactions](../tests/inspector/baseline.jsx). The Light checks exercise the preset menu, history locks, shadow warnings, spot validation, color drag cancellation and popup history shortcuts. The [scene history suite](scene-history-testing.md) exercises shared control callbacks with real prefab persistence. No changes to stored descriptors or per-frame evaluation are required.
 
 ## Remaining technical debt
 
@@ -612,7 +623,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 8.7. Verify integration | Check compatibility, persistence isolation and rendering. Compare final measurements with 8.0. |
 | [x] | 9.0. Establish Inspector baselines | Mount the Inspector and Animation Dock and verify editing, history, overrides and recording. |
 | [x] | 9.1. Define Inspector metadata and shared editing | Reuse field definitions. Keep presentation, subscriptions and edit gestures in the editor. |
-| [ ] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
+| [x] | 9.2. Migrate Light | Establish common controls and verify conditional fields, presets and color gestures. |
 | [ ] | 9.3. Migrate Cube, activation and Animation Player | Preserve asset selection, override menus and specialized player settings. |
 | [ ] | 9.4. Migrate Transform | Preserve axis editing, units, recording and read-only playback. |
 | [ ] | 9.5. Migrate particles | Share common fields and retain specialized distribution, gradient and burst editors. |

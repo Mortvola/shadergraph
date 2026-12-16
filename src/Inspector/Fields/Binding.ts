@@ -47,6 +47,7 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
 
   return {
     spec,
+    get previewing() { return edit !== undefined; },
     get value() { return target.field.get(); },
     get visible() { return visible(); },
     get readOnly() { return readOnly(); },

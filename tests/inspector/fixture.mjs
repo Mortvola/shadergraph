@@ -42,13 +42,15 @@ export function fixture() {
     if (url === '/api/animation-clips/1') {
       return response({ id: 1, revision: body.expectedRevision + 1, descriptor: body.descriptor });
     }
-    const field = body.path.join('.');
-    if (url !== '/api/scene-objects/1/components/Light/property'
-      || !['linear', 'lightType', 'castShadows'].includes(field)) {
-      throw new Error('Unexpected patch ' + url);
+    const batch = url === '/api/scene-objects/1/components/Light/properties';
+    const changes = batch ? body.changes : [body];
+    if (batch ? changes.map(c => c.path.join('.')).join(',') !== 'constant,linear,quadratic'
+      : url !== '/api/scene-objects/1/components/Light/property') throw new Error('Unexpected patch ' + url);
+    for (const change of changes) {
+      const field = change.path.join('.');
+      if (change.value === null) delete light(1)[field];
+      else light(1)[field] = change.value.value;
     }
-    if (body.value === null) delete light(1)[field];
-    else light(1)[field] = body.value.value;
     return response(light(1));
   };
   Http.put = async (url, body) => {

@@ -6,6 +6,8 @@ import type { PropertyBaseInterface } from '../Renderer/Properties/Types';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { type ComponentType } from '../Renderer/Types';
 
+type OverrideAction = { label: string, action: () => void };
+
 type PropsType = {
   label: string,
   htmlFor?: string,
@@ -17,6 +19,7 @@ type PropsType = {
   sceneNode: SceneNode,
   componentType: ComponentType,
   propertyPath: string,
+  actions?: () => OverrideAction[],
 }
 
 const Property: React.FC<PropsType> = observer(({
@@ -29,25 +32,22 @@ const Property: React.FC<PropsType> = observer(({
   sceneNode,
   componentType,
   propertyPath,
+  actions,
 }) => {
-  const [open, setOpen] = React.useState<DOMRect | null>(null);
+  const [open, setOpen] = React.useState<{
+    rect: DOMRect;
+    options: OverrideAction[];
+  } | null>(null);
   const ref = React.useRef<HTMLLabelElement>(null);
-
-  const applyOptions = () => sceneNode.scene.getApplyTargets(sceneNode, componentType, propertyPath)
 
   const handleOpenClick: React.MouseEventHandler<HTMLLabelElement> = (event) => {
     if (htmlFor && !property.override) return;
     event.stopPropagation();
     event.preventDefault();
 
-    if (property.override) {
-      const element = ref.current;
-
-      if (element) {
-        const rect = element.getBoundingClientRect();
-
-        setOpen(rect);
-      }
+    if (property.override && ref.current) {
+      const options = actions?.() ?? sceneNode.scene.getApplyTargets(sceneNode, componentType, propertyPath);
+      if (options.length) setOpen({ rect: ref.current.getBoundingClientRect(), options });
     }
   }
 
@@ -80,8 +80,8 @@ const Property: React.FC<PropsType> = observer(({
             <Select
               onSelect={onSelect}
               onClose={handleClose}
-              rect={open}
-              options={applyOptions()}
+              rect={open.rect}
+              options={open.options}
             />
           )
           : null

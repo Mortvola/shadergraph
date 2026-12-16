@@ -1,4 +1,6 @@
-/* global window, document, requestAnimationFrame, HTMLInputElement, Event, KeyboardEvent, getComputedStyle */
+/* global window, document, requestAnimationFrame, HTMLInputElement, Event, KeyboardEvent, PointerEvent */
+/* global getComputedStyle */
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
 import AnimationDock from '../../src/AnimationEditor/AnimationDock';
@@ -6,6 +8,7 @@ import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
 import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
 import { verifyBindings } from './bindings.jsx';
+import { store } from '../../src/State/store';
 import { fixture } from './fixture.mjs';
 
 function check(condition, message) {
@@ -113,9 +116,103 @@ window.verifyInspector = async () => {
   await select(reopened.root, playback);
   const sceneWrites = server.writes.length;
   await verifyAnimation(reopened, playback, clips.find(1), server.writes);
+  const clipWrites = server.writes.length - sceneWrites;
+  const lightScene = await server.load();
+  await select(lightScene.root);
+  await verifyLight(lightScene, server.writes, field);
   view.unmount();
-  return { sceneWrites, clipWrites: server.writes.length - sceneWrites, bindings: await verifyBindings() };
+  return { sceneWrites, clipWrites, light: 'passed', bindings: await verifyBindings() };
 };
+
+async function verifyLight(scene, writes, field) {
+  const light = scene.root.sceneObject.components.Light;
+  const initial = writes.length;
+  const preset = [...document.querySelectorAll('button')].find(el => el.textContent === 'Presets');
+  preset.click();
+  await settle();
+  const option = [...document.querySelectorAll('div')].find(el => !el.childElementCount && el.textContent === '100');
+  check(option, 'Missing preset menu');
+  option.click();
+  await settle();
+  await scene.pendingSaves;
+  check(writes.length === initial + 1 && writes.at(-1).endsWith('/properties')
+    && light.constant === 1 && light.linear === 0.045 && light.quadratic === 0.0075, 'Preset must save one batch');
+  let undo;
+  flushSync(() => { undo = scene.stepSceneHistory('undo'); });
+  const swatch = field('Color').nextElementSibling;
+  check(field('Linear').control.readOnly && field('Type').control.disabled && field('Cast Shadows').control.disabled
+    && preset.disabled && swatch.getAttribute('aria-disabled') === 'true', 'History must lock every Light control');
+  swatch.click();
+  await undo;
+  await settle();
+  check(![...document.querySelectorAll('option')].some(el => el.textContent === 'RGB 0-255'), 'Locked picker opened');
+  check(!scene.canUndoScene && light.linear === 23 && light.quadratic === 0.032, 'Preset undo was not atomic');
+
+  store.mainView = { hasPointShadowSlot: () => false, hasSpotShadowSlot: () => false };
+  field('Cast Shadows').control.click();
+  await settle();
+  check(field('Shadow Distance') && document.body.textContent.includes('Waiting for a point shadow slot'),
+    'Missing point shadow controls');
+  const kind = field('Type').control;
+  check([...kind.options].map(o => o.text).join(',') === 'Point,Directional,Spot', 'Unexpected Light options');
+  kind.value = 'spot';
+  kind.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  check(!field('Linear') && !field('Shadow Distance') && field('Range') && !field('Cast Shadows').control.checked,
+    'Point fields or flags carried into Spot');
+  field('Cast Shadows').control.click();
+  await settle();
+  check(document.body.textContent.includes('Waiting for a spot shadow slot'), 'Missing spot shadow warning');
+  await scene.pendingSaves;
+  const beforeAngles = writes.length;
+  const inner = field('Inner Angle (°)').control;
+  const outer = field('Outer Angle (°)').control;
+  type(inner, '75');
+  await finish(inner);
+  type(outer, '12');
+  await finish(outer);
+  await scene.pendingSaves;
+  check(inner.value === '30' && outer.value === '60' && writes.length === beforeAngles,
+    'Invalid cone angles must reset without saving');
+  type(inner, '45');
+  await finish(inner);
+  await scene.pendingSaves;
+  check(light.spotInnerAngle === 45 && writes.length === beforeAngles + 1, 'Valid inner angle was rejected');
+
+  const beforeColor = writes.length;
+  field('Color').nextElementSibling.click();
+  await settle();
+  const popup = document.activeElement;
+  const slider = popup.querySelector('label > div');
+  check(slider, 'Color popup did not open and receive focus');
+  const pointer = (name, fraction) => {
+    const rect = slider.getBoundingClientRect();
+    slider.dispatchEvent(new PointerEvent(name, {
+      pointerId: 1, pointerType: 'mouse', bubbles: true, clientX: rect.left + rect.width * fraction,
+    }));
+  };
+  pointer('pointerdown', 0.1);
+  pointer('pointermove', 0.4);
+  await settle();
+  check(Math.abs(light.color[0] - 0.4) < 0.01 && writes.length === beforeColor, 'Color preview isolation');
+  pointer('pointercancel', 0.4);
+  await settle();
+  check(light.color[0] === 1 && writes.length === beforeColor, 'Canceled color drag changed storage');
+  pointer('pointerdown', 0.2);
+  pointer('pointermove', 0.3);
+  pointer('pointerup', 0.5);
+  await settle();
+  await scene.pendingSaves;
+  check(Math.abs(light.color[0] - 0.5) < 0.01 && writes.length === beforeColor + 1, 'Expected one color gesture');
+  for (const shiftKey of [false, true]) {
+    popup.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey, bubbles: true }));
+    await scene.pendingSaves;
+    await settle();
+    check(Math.abs(light.color[0] - (shiftKey ? 0.5 : 1)) < 0.01, 'Color history shortcut failed');
+  }
+  popup.parentElement.click();
+  await settle();
+}
 
 async function verifyAnimation(scene, playback, doc, writes) {
   const start = writes.length;

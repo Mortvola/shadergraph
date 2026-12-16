@@ -8,6 +8,7 @@ import { observer } from 'mobx-react-lite';
 
 type PropsType = ColorGestureHandlers & {
   value: number[],
+  disabled?: boolean,
   useHdr?: boolean,
   useAlpha?: boolean,
   onChange: (value: number[]) => void,
@@ -16,6 +17,7 @@ type PropsType = ColorGestureHandlers & {
 
 const ColorPicker: React.FC<PropsType> = observer(({
   value,
+  disabled = false,
   useHdr = false,
   useAlpha = false,
   onChange,
@@ -44,7 +46,7 @@ const ColorPicker: React.FC<PropsType> = observer(({
 
     const element = ref.current;
 
-    if (element) {
+    if (element && !disabled) {
       const rect = element.getBoundingClientRect();
 
       setOpen(rect);
@@ -56,6 +58,7 @@ const ColorPicker: React.FC<PropsType> = observer(({
       <div
         ref={ref}
         className={styles.sample}
+        aria-disabled={disabled || undefined}
         style={{ backgroundColor: `color(srgb-linear ${hdr[0]} ${hdr[1]} ${hdr[2]})` }}
         onClick={handleOpenClick}
       />
