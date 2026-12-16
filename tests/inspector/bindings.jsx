@@ -84,6 +84,13 @@ export async function verifyBindings() {
   check(local.readOnly && !local.begin(), 'Editing was not locked during Revert');
   await scene.pendingSaves;
   check(!local.override && local.value === 1 && !local.actions().length, 'Revert did not restore inheritance');
+  check(local.begin() && local.preview(8), 'Direct undo preview');
+  await scene.stepSceneHistory('undo');
+  local.commit();
+  check(local.value === 1 && !local.override && scene.canRedoScene, 'Direct Undo skipped the active edit');
+  await scene.stepSceneHistory('redo');
+  check(local.value === 8 && local.override, 'Direct Redo lost the preview');
+  await scene.stepSceneHistory('undo');
   const before = server.writes.length;
   check(local.begin() && local.preview(9) && local.pendingOverride, 'Missing pending feedback');
   scene.finishPropertyEdits();

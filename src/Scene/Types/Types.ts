@@ -115,7 +115,7 @@ export interface SceneInterface {
   setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
-    node: SceneNode, target: ComponentPropertyTarget<T>,
+    node: SceneNode, target: ComponentPropertyTarget<T>, mode?: 'live' | 'deferred',
   ): PropertyEdit<T> | undefined;
 
   setComponentProperty<T extends ComponentPropertyValue>(

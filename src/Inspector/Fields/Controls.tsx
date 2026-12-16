@@ -16,13 +16,13 @@ type Props<O extends object, T extends ComponentPropertyValue> = {
 };
 
 export function useFieldControl<O extends object, T extends ComponentPropertyValue>(
-  { node, owner, spec }: Props<O, T>, draftKey?: number,
+  { node, owner, spec }: Props<O, T>,
 ) {
   const field = useInspectorField(node, spec, owner);
   const id = React.useId();
   const label = <Property label={spec.label} htmlFor={spec.control === 'color' ? undefined : id}
     sceneNode={node} componentType={spec.componentType} propertyPath={spec.propertyPath}
-    property={field} actions={field.actions} draftOverride={!field.isBase && draftKey === field.key} />;
+    property={field} actions={field.actions} />;
   return { field, id, label };
 }
 
@@ -39,10 +39,14 @@ export const NumberField = observer(function NumberField<O extends object>(
       value={precision === undefined ? value : Number(value.toFixed(precision))}
       onFocus={field.isBase ? undefined : field.begin}
       onEditCancel={field.isBase ? undefined : field.cancel}
+      onInvalidInput={field.isBase ? undefined : field.cancel}
       onChange={next => {
         const authored = conversion?.fromDisplay(next) ?? next;
         if (field.isBase) field.set(authored, 'typing');
-        else field.preview(authored);
+        else {
+          if (!field.previewing && !field.begin()) return;
+          if (!field.preview(authored)) field.cancel();
+        }
       }}
       onEditEnd={field.isBase ? field.finish : field.commit} />
   </div>;

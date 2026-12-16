@@ -28,9 +28,7 @@ export const PlayerClipSelector = observer(function PlayerClipSelector({ node, p
 
 export default observer(function PlayerSettings({ instance, assets, node, player, editable, playback, clipId }: Props) {
   const clips = player.clips.get();
-  // Speed stays local until blur. Associate feedback with this exact placement.
-  const [speedDraft, setSpeedDraft] = React.useState<number>();
-  const speed = useFieldControl({ node, owner: player, spec: playerFields.speed }, speedDraft);
+  const speed = useFieldControl({ node, owner: player, spec: playerFields.speed });
   const machineField = useInspectorField(node, playerFields.machine, player);
   const machine = machineField.value;
   const [editing, setEditing] = React.useState(false);
@@ -56,21 +54,22 @@ export default observer(function PlayerSettings({ instance, assets, node, player
       {speed.label}
       <span><input id={speed.id} key={speed.field.key + ':' + speed.field.value} type="number" aria-label="Player speed"
         defaultValue={speed.field.value} disabled={!editable || speed.field.readOnly} min={0} step="any"
-        onChange={e => {
-          const next = e.currentTarget.valueAsNumber;
-          setSpeedDraft(next !== speed.field.value && playerFields.speed.definition.codec.accepts(next)
-            ? speed.field.key : undefined);
-        }}
+        onChange={e => speed.field.stage(e.currentTarget.valueAsNumber)}
         onKeyDown={e => {
-          if (e.key === 'Escape') e.currentTarget.value = String(speed.field.value);
+          if (e.key === 'Escape') {
+            speed.field.cancel();
+            e.currentTarget.value = String(speed.field.value);
+          }
           if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
         }}
         onBlur={e => {
-          setSpeedDraft(undefined);
           const next = e.currentTarget.valueAsNumber;
-          if (editable && next !== speed.field.value && playerFields.speed.definition.codec.accepts(next)) {
-            speed.field.set(next);
-          } else e.currentTarget.value = String(speed.field.value);
+          if (editable && next !== speed.field.value && speed.field.stage(next)) {
+            speed.field.commit();
+          } else {
+            speed.field.cancel();
+            e.currentTarget.value = String(speed.field.value);
+          }
         }} />{playerFields.speed.unit}</span>
     </div>
     {playback && !playback.solo && (machine?.enabled || clips.length > 0) && <>

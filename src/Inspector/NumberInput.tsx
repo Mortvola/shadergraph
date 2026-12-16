@@ -9,6 +9,7 @@ type PropsType = {
   onBlur?: () => void,
   onEditEnd?: () => void,
   onEditCancel?: () => void,
+  onInvalidInput?: () => void,
   readOnly?: boolean,
   title?: string,
   ariaLabel?: string,
@@ -22,6 +23,7 @@ const NumberInput: React.FC<PropsType> = ({
   onBlur,
   onEditEnd,
   onEditCancel,
+  onInvalidInput,
   readOnly,
   title,
   ariaLabel,
@@ -36,13 +38,13 @@ const NumberInput: React.FC<PropsType> = ({
   }, [value, onEditEnd]);
 
   const handleChange: React.ChangeEventHandler<HTMLInputElement> = (event) => {
-    setStringValue(event.target.value)
+    const text = event.target.value;
+    setStringValue(text);
 
-    const newValue = parseFloat(event.target.value);
-
-    if (onChange && Number.isFinite(newValue)) {
-      onChange(newValue)
-    }
+    // Cancellable drafts must not keep a valid prefix when the text is incomplete.
+    const next = onInvalidInput ? Number(text) : parseFloat(text);
+    if (text.trim() && Number.isFinite(next)) onChange?.(next);
+    else onInvalidInput?.();
   }
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {

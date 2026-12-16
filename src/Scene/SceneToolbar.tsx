@@ -79,7 +79,11 @@ const SceneToolbar: React.FC<PropsType> = observer(({
         aria-label={undoLabel}
         title={undoLabel}
         disabled={!scene?.canUndoScene}
-        onClick={() => void scene?.stepSceneHistory('undo')}
+        onClick={event => {
+          // Some browsers leave the previous input focused when clicking a button.
+          event.currentTarget.focus({ preventScroll: true });
+          void scene?.stepSceneHistory('undo');
+        }}
       >
         <Undo2 size={14} aria-hidden="true" />
       </button>

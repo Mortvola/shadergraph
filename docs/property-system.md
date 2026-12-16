@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–8 and 9.0–9.5.2.1 complete. Milestone 9.5.3 (scalar distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–8 and 9.0–9.5.2.2 complete. Milestone 9.5.3 (scalar distributions) is next.** [Remaining technical debt](#remaining-technical-debt) includes open performance checks from 8.7. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -635,6 +635,15 @@ The [shared binding](../src/Inspector/Fields/Binding.ts) exposes pending feedbac
 
 Run `npm run test:inspector` to check focused inputs, invalid values, cancellation, placement isolation, in-place curve edits and failed saves. As specialized particle controls migrate, use the shared binding for their labels.
 
+## Milestone 9.5.2.2 — Undo while editing
+
+The [scene toolbar](../src/Scene/SceneToolbar.tsx) enables Undo for a changed property preview and names the field. Returning to the starting value, cancelling or entering invalid text in a shared prefab number field restores the previous history availability. A pending change temporarily disables Redo. Native text undo shortcuts still belong to the focused input.
+
+- The [scene](../src/Scene/Types/Scene.ts) compares the accepted draft with the original snapshot, including for existing overrides. Undo commits the current edit once and replays it through normal scene history. If blur already committed it, the toolbar uses the queued save. Redo restores the edited value and its override membership.
+- [Player Speed](../src/AnimationEditor/PlayerSettings.tsx) uses `field.stage(value)` to validate the draft and update the toolbar and label while playback keeps its previous speed. Enter or blur commits. Escape discards the draft. Existing grouped definition edits retain their typing delay.
+
+Run `npm run test:inspector` for the [mounted toolbar checks](../tests/inspector/focused-undo.jsx) and [direct history commands](../tests/inspector/bindings.jsx). The toolbar checks begin with empty history and repeat with a prior override, including blur before click and cancellation with a pending Redo.
+
 ## Remaining technical debt
 
 The following items remain open after milestone 8.7. Inspector work can proceed while timing checks are repeated. Final performance sign-off remains open.
@@ -646,6 +655,7 @@ The following items remain open after milestone 8.7. Inspector work can proceed 
 
 ### Milestone 9 — Inspector
 
+- [x] **Enable Undo while a changed input still has focus.** [Milestone 9.5.2.2](#milestone-9522--undo-while-editing) covers active previews and deferred Speed edits, including toolbar focus changes and Redo.
 - [x] **Show pending prefab changes immediately.** [Milestone 9.5.2.1](#milestone-9521--immediate-prefab-override-feedback) separates blue preview feedback from override membership and menu availability.
 - [ ] **Consolidate repeated field wiring.** Milestones 9.2–9.4 migrated Light, Cube, activation, Animation Player and Transform. Migrate the [particle controls](../src/Inspector/ParticleSystem/ParticleSystem.tsx) in 9.5. Preserve specialized editors and existing override granularity, including atomic burst lists. Verify edit grouping and cancellation through the mounted suite.
 - [x] **Exercise the mounted editor.** The [9.0 baseline](#milestone-90--mounted-inspector-baseline) covers nested prefab menus and animation routing. Extend it as controls migrate. At 9.6 compare displayed values against the viewport with saved assets and verify specialized gestures, including color drag cancellation.
@@ -714,6 +724,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 9.5.1. Extend field bindings | [Support specialized descriptors and previews already applied by editors](#milestone-951--particle-field-bindings). |
 | [x] | 9.5.2. Migrate common particle controls | [Cover common settings, module toggles, rate, collision and shape](#milestone-952--common-particle-controls). |
 | [x] | 9.5.2.1. Show pending prefab overrides | [Update labels while editing](#milestone-9521--immediate-prefab-override-feedback) and preserve save and history timing. |
+| [x] | 9.5.2.2. Enable Undo while editing | [Track changed previews and deferred input](#milestone-9522--undo-while-editing) while preserving grouped history. |
 | [ ] | 9.5.3. Migrate scalar distributions | Preserve random bounds, curves and ranges. |
 | [ ] | 9.5.4. Migrate 3D distributions | Preserve shared and separate axes. |
 | [ ] | 9.5.5. Migrate colors and gradients | Check picker and gradient gestures, cancellation and history. |

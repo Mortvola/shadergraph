@@ -8,6 +8,7 @@ import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
 import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
 import { verifyTransform } from './transform.mjs';
+import { verifyFocusedUndo } from './focused-undo.jsx';
 import { verifyParticles } from './particles.jsx';
 import { verifyComponents } from './components.jsx';
 import { verifyBindings } from './bindings.jsx';
@@ -128,7 +129,9 @@ window.verifyInspector = async () => {
   view.unmount();
   await verifyComponents({ clips, check, settle, field, type, finish });
   await verifyParticles({ clips, check, settle, type, finish });
-  return { sceneWrites, clipWrites, particles: 'passed', light: 'passed', components: 'passed', transform: 'passed',
+  await verifyFocusedUndo({ clips, check, settle, type, finish });
+  return { sceneWrites, clipWrites, focusedUndo: 'passed',
+    particles: 'passed', light: 'passed', components: 'passed', transform: 'passed',
     bindings: await verifyBindings() };
 };
 

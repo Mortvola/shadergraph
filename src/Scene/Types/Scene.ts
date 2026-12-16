@@ -289,12 +289,17 @@ class Scene implements SceneInterface {
   // Only one preview can be active. Placement-only adapters such as Light
   // also need feedback between commit and the saved override arriving.
   @observable.ref
-  private accessor previewOverride: object | undefined;
+  private accessor changedPreview: {
+    field: object;
+    componentType: ComponentType;
+    path: readonly string[];
+    commit(): boolean;
+  } | undefined;
 
   private readonly savingOverrides = observable.map<object, ComponentPropertyDraft>(undefined, { deep: false });
 
   hasPendingOverride(field: object) {
-    return this.previewOverride === field || this.savingOverrides.has(field);
+    return this.changedPreview?.field === field || this.savingOverrides.has(field);
   }
 
   private activePropertyEdit?: {
@@ -327,17 +332,19 @@ class Scene implements SceneInterface {
   }
 
   get canUndoScene() {
-    return !this.sceneHistoryPending && (this.sceneUndo.length > 0 || this.transformSavePending
+    return !this.sceneHistoryPending && (!!this.changedPreview || this.sceneUndo.length > 0 || this.transformSavePending
       || this.propertySavePending || this.pendingOverrideWrites.size > 0);
   }
 
   get canRedoScene() {
-    return !this.transformSavePending && !this.propertySavePending && this.pendingOverrideWrites.size === 0 && this.sceneRedo.length > 0;
+    return !this.changedPreview && !this.transformSavePending && !this.propertySavePending
+      && this.pendingOverrideWrites.size === 0 && this.sceneRedo.length > 0;
   }
 
   get undoSceneLabel() {
-    if (this.propertyDraft) {
-      const { path, componentType } = this.propertyDraft;
+    const pending = this.changedPreview ?? this.propertyDraft;
+    if (pending) {
+      const { path, componentType } = pending;
       return 'Undo ' + componentEditLabel([path], componentType);
     }
     if (this.transformDraft) {
@@ -682,7 +689,7 @@ class Scene implements SceneInterface {
   }
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
-    node: SceneNode, target: ComponentPropertyTarget<T>,
+    node: SceneNode, target: ComponentPropertyTarget<T>, mode: 'live' | 'deferred' = 'live',
   ): PropertyEdit<T> | undefined {
     this.finishPropertyEdits();
     const binding = this.bindProperty(node, target);
@@ -690,9 +697,26 @@ class Scene implements SceneInterface {
     const component = node.sceneObject.components[target.componentType];
     let before: FieldState = binding.before;
     let draft: ComponentPropertyDraft | undefined;
+    const live = mode === 'live';
+    // Reuse the same identity across keystrokes. Only a transition to or
+    // from a changed value needs to invalidate the toolbar.
+    const preview = {
+      field: target.field, componentType: target.componentType, path: binding.path,
+      commit: () => {
+        if (!current() || !draft || !this.isOpenPlacement(node)
+          || comparer.structural(before.value, draft.next.value)) {
+          active.cancel();
+          return false;
+        }
+        this.activePropertyEdit = undefined;
+        this.stageProperties([draft], 'discrete', live && before.override === draft.next.override);
+        runInAction(() => { this.changedPreview = undefined; });
+        return true;
+      },
+    };
     const updatePreview = () => {
-      const changed = draft?.placement && !before.override && !comparer.structural(before.value, draft.next.value);
-      runInAction(() => { this.previewOverride = changed ? target.field : undefined; });
+      const changed = draft && !comparer.structural(before.value, draft.next.value);
+      runInAction(() => { this.changedPreview = changed ? preview : undefined; });
     };
     const active = {
       key: binding.key, scope: binding.scope, path: binding.path,
@@ -700,14 +724,14 @@ class Scene implements SceneInterface {
         before = binding.read();
         binding.confirmed.state = this.latestPropertyDrafts.get(binding.key)?.confirmed.state ?? before;
         if (draft) {
-          binding.write({ value: draft.next.value, override: before.override });
+          if (live) binding.write({ value: draft.next.value, override: before.override });
           updatePreview();
         }
       },
       rebase: (state: FieldState) => {
         const membershipChanged = before.override !== state.override;
         before = state;
-        if (!draft) runInAction(() => binding.write(before));
+        if (!draft || !live) runInAction(() => binding.write(before));
         else if (membershipChanged) {
           const value = draft.next.value;
           runInAction(() => binding.write({ value, override: before.override }));
@@ -718,8 +742,8 @@ class Scene implements SceneInterface {
         if (this.activePropertyEdit !== active) return;
         this.activePropertyEdit = undefined;
         runInAction(() => {
-          this.previewOverride = undefined;
-          if (draft) binding.write(before);
+          this.changedPreview = undefined;
+          if (draft && live) binding.write(before);
         });
       },
     };
@@ -733,7 +757,7 @@ class Scene implements SceneInterface {
         if (!candidate) return false;
         draft = candidate;
         runInAction(() => {
-          candidate.write({ value: candidate.next.value, override: before.override });
+          if (live) candidate.write({ value: candidate.next.value, override: before.override });
           updatePreview();
         });
         return true;
@@ -741,7 +765,7 @@ class Scene implements SceneInterface {
       // The editor has silently changed the live object since beginPropertyEdit.
       // Use the original binding for rollback, even on the first placement edit.
       previewApplied: () => {
-        if (!current()) return false;
+        if (!live || !current()) return false;
         const candidate = binding.prepare(target.field.get());
         if (!candidate) {
           const value = draft ? draft.next.value : before.value;
@@ -756,16 +780,7 @@ class Scene implements SceneInterface {
         return true;
       },
       cancel: active.cancel,
-      commit: () => {
-        if (!current() || !draft || !this.isOpenPlacement(node)
-          || comparer.structural(before.value, draft.next.value)) {
-          active.cancel();
-          return;
-        }
-        this.activePropertyEdit = undefined;
-        this.stageProperties([draft], 'discrete', before.override === draft.next.override);
-        runInAction(() => { this.previewOverride = undefined; });
-      },
+      commit: preview.commit,
     };
   }
 
@@ -1241,6 +1256,11 @@ class Scene implements SceneInterface {
     if (direction === 'undo' ? !this.canUndoScene : !this.canRedoScene) {
       return;
     }
+    // A toolbar click may already have committed on blur. Direct commands
+    // must commit the focused edit once before replaying the save queue.
+    const preview = this.changedPreview;
+    if (preview && !preview.commit()) return;
+    const prior = this.sceneUndo.at(-1);
     const wasSaving = this.transformSavePending;
     const wasSavingProperty = this.propertySavePending;
     const pendingOverrides = [...this.pendingOverrideWrites.keys()];
@@ -1256,7 +1276,7 @@ class Scene implements SceneInterface {
         const from = direction === 'undo' ? this.sceneUndo : this.sceneRedo;
         const to = direction === 'undo' ? this.sceneRedo : this.sceneUndo;
         const edit = from.at(-1);
-        if (!edit) {
+        if (!edit || (preview && edit === prior)) {
           return;
         }
         const reverting = direction === 'undo';

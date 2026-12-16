@@ -77,6 +77,14 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
       edit = scene.beginPropertyEdit(node, target);
       return !!edit;
     },
+    // Validate a local input draft without changing the live component.
+    stage(value: T) {
+      if (readOnly()) return false;
+      edit ??= scene.beginPropertyEdit(node, target, 'deferred');
+      if (edit?.preview(value)) return true;
+      cancel();
+      return false;
+    },
     preview(value: T) { return !readOnly() && !!edit?.preview(value); },
     // Begin before the first silent mutation. Report each applied preview
     // immediately so cancellation and failed saves can restore the original.
