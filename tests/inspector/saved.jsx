@@ -4,6 +4,7 @@ import { AlignmentViewport } from '../../src/Scene/CameraAuthoring';
 import { RenderView } from '../../src/Renderer/RenderView';
 import Inspector from '../../src/Inspector/Inspector';
 import { verifyViewportLifecycle } from './viewportLifecycle.jsx';
+import { verifyMeshInspector } from './mesh.jsx';
 import { verifyCameraCreation } from './cameraCreation.jsx';
 import { verifyCameraPreview } from './cameraPreview.jsx';
 import { verifyCameraMarkers, verifyCameraNavigation } from './cameraMarkers.jsx';
@@ -18,7 +19,7 @@ import { evaluate } from '../../src/Animation/Clip';
 import { verifyPersistence } from './persistence.jsx';
 import { check, settle, type, finish } from './input.mjs';
 
-window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) => {
+window.verifySavedInspector = async ({ world, legacyBox, projectId, clipId }, dragOutside) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const renderer = await Renderer.create();
   const canvas = document.createElement('canvas');
@@ -240,6 +241,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips, dragOutside);
+    await verifyMeshInspector({ world, legacyBox, view, click, label });
     await verifyCameraCreation({ world, renderer, view, click, clips });
     await verifyAlignment();
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');

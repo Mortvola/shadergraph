@@ -9,7 +9,7 @@ import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ParticleSystemProps from '../Renderer/ParticleSystem/ParticleSystemProps';
 import AnimationPlayer from '../Animation/AnimationPlayer';
-import { cameraProperties } from '../Properties/Components';
+import { cameraProperties, meshProperties } from '../Properties/Components';
 import LightProps from '../Renderer/Properties/LightProps';
 import PopupButton from './PopupButton';
 import Overrides from './Overrides';
@@ -153,6 +153,7 @@ const SceneObject: React.FC<PropsType> = observer(({
   const sceneNode = sceneObject.node;
   const canEditComponents = sceneNode && sceneObject.isTopLevel && !sceneNode.modifierNode;
   const componentEditPending = sceneNode?.scene.sceneHistoryPending;
+  const hasShape = !!(sceneObject.components.Mesh || sceneObject.components.Cube);
   const menuItems = (): MenuItemLike[] => {
     if (!canEditComponents || componentEditPending) {
       return [];
@@ -161,6 +162,7 @@ const SceneObject: React.FC<PropsType> = observer(({
       { type: ComponentType.AnimationPlayer, name: 'Animation Player',
         create: () => new AnimationPlayer().toDescriptor(false) },
       { type: ComponentType.Camera, name: 'Camera', create: () => cameraProperties.decode() },
+      { type: ComponentType.Mesh, name: 'Mesh', create: () => meshProperties.decode() },
       { type: ComponentType.Light, name: 'Light', create: () => new LightProps().toDescriptor() },
       {
         type: ComponentType.ParticleSystem, name: 'Particle System',
@@ -168,6 +170,8 @@ const SceneObject: React.FC<PropsType> = observer(({
       },
     ].filter(({ type }) => !sceneObject.components[type]).map(({ type, name, create }) => ({
       name,
+      disabled: type === ComponentType.Mesh && hasShape,
+      description: type === ComponentType.Mesh && hasShape ? 'This object already has a Cube.' : undefined,
       action: async () => {
         const props = create();
         if (props) {
@@ -216,7 +220,7 @@ const SceneObject: React.FC<PropsType> = observer(({
               disabled={componentEditPending || (
                 !!sceneObject.components[ComponentType.AnimationPlayer] && !!sceneObject.components[ComponentType.Light]
                 && !!sceneObject.components[ComponentType.ParticleSystem]
-                && !!sceneObject.components[ComponentType.Camera]
+                && !!sceneObject.components[ComponentType.Camera] && hasShape
               )}
               onClick={handleAddClick}
             >

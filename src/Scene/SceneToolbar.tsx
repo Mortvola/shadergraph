@@ -10,7 +10,7 @@ import { AnimationPreviewActive } from '../AnimationEditor/AnimationDock';
 import { AlignmentViewport, cameraWriteRestriction, placementName } from './CameraAuthoring';
 import { CameraPoseConversion } from '../Renderer/CameraPoseConversion';
 import CameraProps from '../Renderer/Properties/CameraProps';
-import CubeProps from '../Renderer/Properties/CubeProps';
+import MeshProps from '../Renderer/Properties/MeshProps';
 
 type PropsType = {
   scene?: SceneInterface,
@@ -95,12 +95,12 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       name: 'Create Camera from View', action: createCameraFromView, disabled: !!blocked,
       description: blocked ?? (parent ? 'Create a camera under ' + placementName(parent) + '.' : undefined),
     },
-    { name: 'Create cube', action: async () => {
+    { name: 'Create Box', action: async () => {
       const parent = scene?.selectedNode ?? scene?.root;
       if (scene && parent) {
-        const cube = await scene.addChild({ type: ComponentType.Cube, props: new CubeProps() }, 'Cube', parent);
-        if (cube) {
-          scene.setSelected(cube);
+        const box = await scene.addChild({ type: ComponentType.Mesh, props: new MeshProps() }, 'Box', parent);
+        if (box) {
+          scene.setSelected(box);
         }
       }
     } },

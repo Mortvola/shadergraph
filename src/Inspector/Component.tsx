@@ -6,6 +6,8 @@ import ParticleSystem from './ParticleSystem/ParticleSystem'
 import Camera from './Camera';
 import type CameraProps from '../Renderer/Properties/CameraProps';
 import LightComponent from './Light'
+import Mesh from './Mesh';
+import type MeshProps from '../Renderer/Properties/MeshProps';
 import Cube from './Cube'
 import type CubeProps from '../Renderer/Properties/CubeProps'
 import type TransformProps from '../Renderer/Properties/TransformProps'
@@ -40,8 +42,8 @@ const Component: React.FC<PropsType> = ({
       case ComponentType.Transform:
         return <Transform transformProps={(component as TransformProps)} sceneNode={sceneNode} />
 
-      // case ComponentType.Mesh:
-      //   return <ModelTree modelItem={item.item as ModelItem} onChange={handleModelChange} />
+      case ComponentType.Mesh:
+        return <Mesh owner={component as MeshProps} node={sceneNode} />;
 
       case ComponentType.ParticleSystem:
         return <ParticleSystem particleSystemProps={(component as ParticleSystemProps)} sceneNode={sceneNode} />

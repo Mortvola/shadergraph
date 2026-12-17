@@ -1,5 +1,8 @@
 import type CameraProps from '../Renderer/Properties/CameraProps';
 import { validClipRange, type CameraSettings } from '../Renderer/CameraRuntime';
+import type MeshProps from '../Renderer/Properties/MeshProps';
+import type { MeshGeometry } from './Mesh';
+import { resolveBoxDefinition } from '../Renderer/Drawables/Shapes/BoxDefinition';
 import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
@@ -68,6 +71,34 @@ export function removeProperty(source: Record<string, unknown>, path: readonly s
   }
   delete result[key];
   return result;
+}
+
+export type BoxField = Exclude<keyof MeshGeometry, 'type'>;
+
+export function boxEditError(owner: MeshProps, key: BoxField, value: number) {
+  try {
+    resolveBoxDefinition({ ...owner.geometry.settings, [key]: value });
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return error.message;
+  }
+}
+
+export function boxTarget(key: BoxField) {
+  return (owner: MeshProps) => {
+    const property = owner.geometry[key];
+    return {
+      path: ['geometry', key],
+      validate: (value: number) => !boxEditError(owner, key, value),
+      field: {
+        get: () => property.get(),
+        get override() { return property.override; },
+        // Rollback may restore an inherited precision conflict.
+        replace: (value: number, override: boolean) =>
+          owner.applyModifications({ geometry: { [key]: value } }, override, false, true),
+      },
+    };
+  };
 }
 
 export function cubeTarget<K extends keyof typeof cubeProperties.fields>(

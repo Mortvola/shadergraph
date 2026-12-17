@@ -110,6 +110,21 @@
   padding: 0.35rem 0;
 }
 
+.meshRow {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  min-height: 1.6rem;
+  gap: 0.25rem;
+
+  > input[type="text"], > select {
+    width: 100%;
+    max-width: 12rem;
+    box-sizing: border-box;
+  }
+}
+
 .lightRow {
   display: flex;
   align-items: center;

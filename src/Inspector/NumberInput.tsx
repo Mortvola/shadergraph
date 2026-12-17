@@ -11,6 +11,7 @@ type PropsType = {
   onEditCancel?: () => void,
   onInvalidInput?: () => void,
   readOnly?: boolean,
+  disabled?: boolean,
   title?: string,
   ariaLabel?: string,
 }
@@ -25,6 +26,7 @@ const NumberInput: React.FC<PropsType> = ({
   onEditCancel,
   onInvalidInput,
   readOnly,
+  disabled,
   title,
   ariaLabel,
 }) => {
@@ -77,6 +79,7 @@ const NumberInput: React.FC<PropsType> = ({
       className={styles.input}
       value={stringValue}
       readOnly={readOnly}
+      disabled={disabled}
       title={title}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
