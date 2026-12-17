@@ -47,8 +47,8 @@ export async function verifyParticleAnimation(renderer, check) {
     await settle();
   }
   async function frame(now) {
-    await playback.frame(now, graph, (ms, delta) => system.update(ms, delta, renderer.camera));
-    await system.present(renderer.camera);
+    await playback.frame(now, graph, (ms, delta) => system.update(ms, delta, renderer.view));
+    await system.present(renderer.view);
     await settle();
     const field = input('emission rate');
     check(field && field.readOnly === !playback.solo

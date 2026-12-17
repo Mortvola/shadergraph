@@ -35,7 +35,7 @@ const LightBillboards = observer(function LightBillboards(
   const nextMarkerId = React.useRef(0);
   const selectedNode = scene.selectedNode?.renderNode;
 
-  React.useEffect(() => renderer.addFrameListener((viewProjection) => {
+  React.useEffect(() => renderer.addFrameListener(({ viewProjection }) => {
     projection.current = viewProjection;
     const next: Marker[] = [];
     const selectedNode = scene.selectedNode?.renderNode;

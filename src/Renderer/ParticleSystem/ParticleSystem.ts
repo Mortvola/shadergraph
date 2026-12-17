@@ -10,7 +10,7 @@ import ParticleOrientation from './ParticleOrientation';
 import RenderNode from '../Drawables/SceneNodes/RenderNode';
 import Component from '../Drawables/Component';
 import { burstValidators, RenderMode, SpaceType } from './Types';
-import type Camera from '../Camera';
+import type { ParticleView } from '../RenderView';
 
 // Bound catch-up work for very dense schedules after a long frame.
 const maxCatchUpSteps = 100_000;
@@ -115,7 +115,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       || this.lastTime < this.startTime + emitter.durationMs;
   }
 
-  public async update(time: number, elapsedTime: number, camera: Camera): Promise<void> {
+  public async update(time: number, elapsedTime: number, camera: ParticleView): Promise<void> {
     if (this.renderNode && (!this.renderNode.active || this.preview?.particleEnabled?.[0] === 0)) {
       if (this.initializationTime !== null) {
         this.detachEmitter();
@@ -398,7 +398,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
 
   // Rebuild billboard matrices after the final scene pose, including paused
   // camera movement. Rendering must never consume simulation randomness.
-  async present(camera: Camera) {
+  async present(camera: ParticleView) {
     const pass = ++this.presentationId;
     if (!this.renderNode || !this.particles.size) return;
     const assets = this.runtime.assets;

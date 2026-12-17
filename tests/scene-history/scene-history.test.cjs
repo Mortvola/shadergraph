@@ -5002,7 +5002,7 @@ test('nested animated particle placements replay current live settings and keep 
       target, channels: { x: [{ time: 0, value: 8, interpolation: 'step' }] },
     }] };
     const playback = new playbackModule.default(scene.root, { find: () => ({ clip }) });
-    const camera = { viewTransform: matrix.mat4.translation([0, 0, 8]) };
+    const camera = { cameraToWorld: matrix.mat4.translation([0, 0, 8]) };
     async function frame(now) {
       await playback.frame(now, graph, async (ms, dt) => {
         for (const system of graph.particleSystems) await system.update(ms, dt, camera);
@@ -5340,7 +5340,7 @@ test('simulation uses live sampler replacements without consulting editor distri
   await tick(1000);
   assert.deepEqual(births(), [0, 0, 1000, 1000]);
   assert.deepEqual([...emitter.particles.values()].map(p => p.lifetime), [4, 4, 2, 2]);
-  await emitter.present({ viewTransform: matrix.mat4.translation([0, 0, 10]) });
+  await emitter.present({ cameraToWorld: matrix.mat4.translation([0, 0, 10]) });
   emitter.preview = undefined;
   assert.equal(runtime.samplers.lifetime(0, forbidden), 8);
   props.resetRuntime();
@@ -5390,7 +5390,7 @@ function presentationEmitter(renderer = {}) {
     startRotation: { type: 'Constant', separateAxes: false, values: Array(3).fill({ value: [0, 0] }) },
   });
   fixture.emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(17));
-  const camera = { viewTransform: matrix.mat4.translation([5, 3, 10]) };
+  const camera = { cameraToWorld: matrix.mat4.translation([5, 3, 10]) };
   return { ...fixture, present: () => fixture.emitter.present(camera) };
 }
 
@@ -5405,7 +5405,7 @@ test('steady particle simulation, playback completion and presentation have zero
     lifetimeColor: { enabled: true }, lifetimeSize: { enabled: true, size: vector },
     collision: { enabled: true }, renderer: { enabled: true },
   });
-  const camera = { viewTransform: matrix.mat4.translation([2, 1, 5]) };
+  const camera = { cameraToWorld: matrix.mat4.translation([2, 1, 5]) };
   emitter.resetSimulation(seededRandom(35));
   emitter.runtime.emissionRate = 8;
   await tick(0);
@@ -5467,7 +5467,7 @@ test('reparenting keeps in-flight loads and commands, permanent removal rejects 
   const source = playback.sources.get(player);
   const handles = tintHandles(actor);
   const emitter = actor.particleSystem;
-  const camera = { viewTransform: matrix.mat4.identity() };
+  const camera = { cameraToWorld: matrix.mat4.identity() };
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(17));
   await emitter.update(0, 0, camera);
   const loading = emitter.present(camera);
@@ -6093,7 +6093,7 @@ test('paused presentation applies and removes live size and color independently 
   emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(3));
   await tick(0);
   const p = emitter.particles.values().next().value;
-  const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
+  const camera = { cameraToWorld: matrix.mat4.translation([0, 0, 10]) };
   const scale = () => Math.hypot(...p.renderNode.transform.slice(0, 3));
   const tint = [0.25, 0.5, 0.75, 0.5];
   const { runtime } = emitter;
@@ -6154,7 +6154,7 @@ test('lifetime randomness stays per particle and axis across frames, presentatio
     lifetimeColor: { enabled: true, color: { type: 'Random', color: [[0, 0, 0, 1], [1, 1, 1, 1]] } },
   });
   const simulation = new Simulation();
-  const camera = { viewTransform: matrix.mat4.translation([0, 0, 10]) };
+  const camera = { cameraToWorld: matrix.mat4.translation([0, 0, 10]) };
   async function snapshot(time) {
     await simulation.advance(time, () => emitter.resetSimulation(seededRandom(11)), seconds => tick(seconds * 1000));
     await emitter.present(camera);

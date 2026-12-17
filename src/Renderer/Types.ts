@@ -16,7 +16,7 @@ import type CubeProps from './Properties/CubeProps';
 import type { AuthoredProperty, PSVec3Type } from './Properties/Property';
 import type { ValueType } from './ShaderBuilder/GraphDescriptor';
 import type { TransformPropsDescriptor } from '../Scene/Types/Types';
-import type Camera from './Camera';
+import type { ParticleView } from './RenderView';
 import { type PropsBaseInterface } from './Properties/Types';
 import type TransformProps from './Properties/TransformProps';
 
@@ -159,7 +159,7 @@ export interface PipelineManagerInterface {
 }
 
 export interface ParticleSystemInterface extends ComponentInterface {
-  update(time: number, elapsedTime: number, camera: Camera): Promise<void>
+  update(time: number, elapsedTime: number, camera: ParticleView): Promise<void>
 
   removeParticles(): void
 }

@@ -41,13 +41,13 @@ export async function verifyRendererRetry(renderer, model, check) {
     check(node.particleRuntime.assets.geometry === 10 && node.particleRuntime.assets.materialId === 2,
       'Inspector assignments did not reach the emitter');
     const system = node.particleSystem;
-    await system.update(0, 0, renderer.camera);
+    await system.update(0, 0, renderer.view);
     await new Promise(resolve => requestAnimationFrame(resolve));
     check(find('Retry Mesh') && owner.renderer.meshLoadError.includes('no usable mesh'), 'Missing model error');
     const writes = server.writes.length;
     modelManager.modelMap.set(10, model);
     flushSync(() => find('Retry Mesh').click());
-    await system.present(renderer.camera);
+    await system.present(renderer.view);
     await scene.pendingSaves;
     const [particle] = system.particles.values();
     check(particle.drawable?.drawable instanceof Mesh && particle.drawable.material

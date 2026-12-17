@@ -1,4 +1,7 @@
 /* global window, document, performance, setTimeout */
+import { mat4 } from 'wgpu-matrix';
+import { RenderView } from '../../src/Renderer/RenderView';
+import { verifyCamera } from './camera.mjs';
 import { verifyParticleAnimation } from './particle-animation.jsx';
 import { verifyRendererRetry } from './particle-renderer.jsx';
 import { modelManager } from '../../src/Renderer/Models/ModelManager';
@@ -18,6 +21,7 @@ function check(condition, message) {
 }
 
 window.verifyBuiltins = async () => {
+  verifyCamera(check);
   check(await gpu.ready(), 'WebGPU adapter unavailable. Run with a WebGPU-enabled Chrome.');
   const device = gpu.device;
   const errors = [];
@@ -119,8 +123,16 @@ window.verifyBuiltins = async () => {
     return rgb;
   }
 
+  const cameraWrites = expected => {
+    const counts = renderer.frameBindGroup.buffer.slice(0, 5).map(buffer => writes.get(buffer) ?? 0);
+    check(counts.join() === expected.join(), 'Unexpected camera writes ' + counts + ' expected ' + expected);
+  };
+  let submitted;
+  const unsubscribe = renderer.addFrameListener(view => { submitted = view; });
   const white = await draw(1, true);
   const repeat = await draw(0, true);
+  cameraWrites([1, 1, 1, 1, 1]);
+  check(submitted && submitted.viewProjection !== renderer.view.viewProjection, 'Missing submitted snapshot');
   const originalLights = renderer.frameBindGroup.buffer[5];
   renderer.createCameraBindGroups(bindGroups.getBindGroupLayout0());
   const lights = renderer.frameBindGroup.buffer[5];
@@ -128,12 +140,12 @@ window.verifyBuiltins = async () => {
   await draw(1, true);
   await draw(0, true);
   check(writes.get(originalLights) === 1 && writes.get(lights) === 1, 'Replacement light initialization');
+  cameraWrites([1, 1, 1, 1, 1]);
   renderer.camera.rotateY = 15;
-  renderer.camera.computeViewTransform();
   await draw(1, true);
   await draw(0, true);
+  cameraWrites([1, 2, 2, 2, 1]);
   renderer.camera.rotateY = 0;
-  renderer.camera.computeViewTransform();
   await draw(1, true);
   light.castShadows = false;
   await draw(1, undefined);
@@ -151,6 +163,7 @@ window.verifyBuiltins = async () => {
   check(transform.worldMatrix[12] === 2 && !pick(0) && pick(2), 'Stale parent transform');
   cube.materialId = undefined;
   const background = await draw(0, undefined);
+  cameraWrites([1, 3, 3, 3, 1]);
   parent.transformRuntime.setScale(0, 1, 1);
   check(!transform.worldInverse && !pick(2), 'Singular cube was pickable');
   await draw(0, undefined);
@@ -305,7 +318,7 @@ window.verifyBuiltins = async () => {
   } });
   renderer.scene.addNode(emitter.renderNode);
   const system = emitter.particleSystem;
-  await system.update(0, 0, renderer.camera);
+  await system.update(0, 0, renderer.view);
   const particles = [...system.particles.values()];
   check(particles.length === 4, 'Expected four particle instances');
   const billboard = particles[0].drawable.drawable;
@@ -324,16 +337,16 @@ window.verifyBuiltins = async () => {
   };
   await batchDraw(billboard, 4);
   emitter.particleRuntime.update({ renderer: { enabled: false } });
-  await system.present(renderer.camera);
+  await system.present(renderer.view);
   await batchDraw(billboard, 0);
   emitter.particleRuntime.update({ renderer: { enabled: true, mode: 'Vertical Billboard' } });
-  await system.present(renderer.camera);
+  await system.present(renderer.view);
   await batchDraw(billboard, 4);
   modelManager.modelMap.set(10, box.renderNode);
   emitter.particleRuntime.update({ renderer: { mode: 'Mesh', meshId: 10, materialId: 2 } });
   const deadline = performance.now() + 10000;
   do {
-    await system.present(renderer.camera);
+    await system.present(renderer.view);
     if (particles[0].drawable.drawable !== billboard) break;
     await new Promise(resolve => setTimeout(resolve, 10));
   } while (performance.now() < deadline);
@@ -360,6 +373,35 @@ window.verifyBuiltins = async () => {
   check(writes.get(cubeBuffer) === cubeWrites && writes.get(buffer) === 5, 'Emitter edit affected a cube buffer');
   await verifyRendererRetry(renderer, box.renderNode, check);
   await verifyParticleAnimation(renderer, check);
+  const oldFrame = [...submitted.viewProjection];
+  renderer.camera.position[0] += 1;
+  await rejectOnce(renderer.frameBindGroup.buffer[2], () => renderer.drawScene(1000));
+  check(submitted.viewProjection.every((v, i) => v === oldFrame[i]), 'Failed frame changed picking');
+  cameraWrites([1, 4, 3, 3, 1]);
+  await renderer.drawScene(1001);
+  cameraWrites([1, 4, 4, 4, 1]);
+  renderer.view.lens.verticalFov = 50;
+  await renderer.drawScene(1002);
+  cameraWrites([2, 4, 4, 4, 1]);
+  canvas.width = 400;
+  await renderer.drawScene(1003);
+  cameraWrites([3, 4, 4, 4, 2]);
+  const external = new RenderView();
+  const pose = mat4.translation([0, 0, 1.4]);
+  external.setPose({ cameraToWorld: pose, poseRevision: 1 });
+  await renderer.drawScene(1004, external);
+  cameraWrites([4, 5, 5, 5, 3]);
+  const externalProjection = [...submitted.viewProjection];
+  renderer.camera.changeRotation(15, 0);
+  await renderer.drawScene(1005, external);
+  check(submitted.viewProjection.every((v, i) => v === externalProjection[i]),
+    'Editor navigation changed external view');
+  cameraWrites([4, 5, 5, 5, 3]);
+  mat4.rotateY(pose, 0.4, pose);
+  external.setPose({ cameraToWorld: pose, poseRevision: 2 });
+  await renderer.drawScene(1006, external);
+  cameraWrites([4, 6, 6, 5, 3]);
+  unsubscribe();
   const error = await device.popErrorScope();
   check(!error, error?.message);
   check(!errors.length, errors.join('\n'));

@@ -1,18 +1,21 @@
-import type { Vec4, Mat4} from 'wgpu-matrix';
+import type { Vec4 } from 'wgpu-matrix';
 import { vec4, mat4, quat, vec3 } from 'wgpu-matrix';
 import { normalizeDegrees, degToRad, radToDeg } from './Math';
 import { observable, runInAction } from 'mobx';
+import type { CameraPose } from './RenderView';
 
-export type ProjectionType = 'Perspective' | 'Orthographic';
-
-class Camera {
-  projection: ProjectionType = 'Perspective';
-
-  perspectiveTransform = mat4.identity();
-
-  orthographicTransform = mat4.identity();
-
-  viewTransform = mat4.identity();
+export default class EditorCamera implements CameraPose {
+  readonly cameraToWorld = mat4.identity();
+  poseRevision = 0;
+  private readonly previous = {
+    position: vec3.create(), pivot: vec3.create(),
+    finalRotateY: 0, rotateY: 0, rotateX: 0, offset: NaN,
+  };
+  private readonly translation = vec3.create();
+  private readonly movement = vec4.create();
+  private readonly yaw = quat.identity();
+  private readonly movementRotation = mat4.identity();
+  private previousYaw = 0;
 
   @observable
   accessor offset = 5;
@@ -26,10 +29,6 @@ class Camera {
 
   @observable
   accessor finalRotateY = 0;
-
-  near = 0.125;
-
-  far = 2000;
 
   moveDirection = vec4.create(0, 0, 0, 0);
 
@@ -57,25 +56,29 @@ class Camera {
       this.moveCameraStartTime = timestamp;
     }
 
-    const cameraQuat = quat.fromEuler(degToRad(0), degToRad(this.rotateY), degToRad(0), 'yxz');
-    const rotationMatrix = mat4.fromQuat(cameraQuat);
-
-    const deltaVector = vec4.subtract(vec4.mulScalar(this.moveDirection, this.maxVelocity), this.currentVelocity);
-
-    // const direction = vec4.mulScalar(this.moveDirection, elapsedTime * this.maxVelocity);
-    this.currentVelocity = vec4.add(this.currentVelocity, vec4.mulScalar(deltaVector, elapsedTime * 10));
-
-    const change = vec4.mulScalar(this.currentVelocity, elapsedTime);
-
-    const direction = vec4.transformMat4(change, rotationMatrix)
-
-    this.position[0] += direction[0];
-    this.position[2] += direction[2];
+    const velocity = this.currentVelocity;
+    if (this.moveDirection[0] || this.moveDirection[2] || velocity[0] || velocity[2]) {
+      if (this.previousYaw !== this.rotateY) {
+        quat.fromEuler(0, degToRad(this.rotateY), 0, 'yxz', this.yaw);
+        mat4.fromQuat(this.yaw, this.movementRotation);
+        this.previousYaw = this.rotateY;
+      }
+      const delta = this.movement;
+      vec4.mulScalar(this.moveDirection, this.maxVelocity, delta);
+      vec4.subtract(delta, velocity, delta);
+      vec4.mulScalar(delta, elapsedTime * 10, delta);
+      vec4.add(velocity, delta, velocity);
+      vec4.mulScalar(velocity, elapsedTime, delta);
+      vec4.transformMat4(delta, this.movementRotation, delta);
+      this.position[0] += delta[0];
+      this.position[2] += delta[2];
+    }
 
     if (this.moveCameraTo) {
-      const direction = vec4.normalize(vec4.subtract(this.moveCameraTo, this.position));
+      const direction = vec4.subtract(this.moveCameraTo, this.position, this.movement);
+      vec4.normalize(direction, direction);
 
-      const change = vec4.mulScalar(direction, elapsedTime * 30);
+      const change = vec4.mulScalar(direction, elapsedTime * 30, direction);
 
       this.position[0] += change[0];
       this.position[2] += change[2];
@@ -85,11 +88,11 @@ class Camera {
       }
     }
 
-    this.computeViewTransform();
+    this.updatePose();
   }
 
   computeRotationInfo() {
-    const p1 = vec4.transformMat4(vec4.create(0, 0, 0, 1), this.viewTransform)
+    const p1 = vec4.transformMat4(vec4.create(0, 0, 0, 1), this.cameraToWorld)
 
     const transform = mat4.identity()
     mat4.translate(transform, this.finalTranslate, transform)
@@ -129,22 +132,33 @@ class Camera {
       this.rotateX = normalizeDegrees(this.rotateX + deltaY);
     })
 
-    this.computeViewTransform();
+    this.updatePose();
   }
 
-  computeViewTransform() {
-    this.viewTransform = mat4.identity()
+  updatePose() {
+    // Navigation and preference restoration can mutate the vectors in place.
+    const last = this.previous;
+    const p = this.position;
+    const pivot = this.finalTranslate;
+    if (vec3.equals(last.position, p) && vec3.equals(last.pivot, pivot)
+      && last.finalRotateY === this.finalRotateY && last.rotateY === this.rotateY
+      && last.rotateX === this.rotateX && last.offset === this.offset) return;
+    vec3.copy(p, last.position);
+    vec3.copy(pivot, last.pivot);
+    last.finalRotateY = this.finalRotateY;
+    last.rotateY = this.rotateY;
+    last.rotateX = this.rotateX;
+    last.offset = this.offset;
 
-    mat4.translate(this.viewTransform, this.finalTranslate, this.viewTransform)
-    mat4.rotateY(this.viewTransform, degToRad(this.finalRotateY), this.viewTransform)
-    mat4.translate(this.viewTransform, vec3.negate(this.finalTranslate), this.viewTransform)
-
-    mat4.translate(this.viewTransform, this.position, this.viewTransform)
-    mat4.rotateY(this.viewTransform, degToRad(this.rotateY), this.viewTransform)
-    mat4.rotateX(this.viewTransform, degToRad(this.rotateX), this.viewTransform)
-    mat4.translate(this.viewTransform, vec4.create(0, 0, this.offset, 1), this.viewTransform)
-
-    // this.updateListener();
+    const pose = this.cameraToWorld;
+    mat4.translation(pivot, pose);
+    mat4.rotateY(pose, degToRad(this.finalRotateY), pose);
+    mat4.translate(pose, vec3.negate(pivot, this.translation), pose);
+    mat4.translate(pose, p, pose);
+    mat4.rotateY(pose, degToRad(this.rotateY), pose);
+    mat4.rotateX(pose, degToRad(this.rotateX), pose);
+    mat4.translate(pose, vec3.set(0, 0, this.offset, this.translation), pose);
+    this.poseRevision++;
   }
 
   changeOffset(delta: number) {
@@ -152,70 +166,6 @@ class Camera {
       this.offset *= (1 + (delta / 16));
     })
 
-    this.computeViewTransform();
-  }
-
-  updateListener() {
-    // const listener = audioContext.listener;
-
-    // const listenerPosition = vec4.transformMat4(
-    //   vec4.create(0, 0, 0, 1),
-    //   this.viewTransform,
-    // )
-
-    // listener.positionX.value = listenerPosition[0];
-    // listener.positionY.value = listenerPosition[1];
-    // listener.positionZ.value = listenerPosition[2];
-
-    // const listenerOrientation = vec4.transformMat4(
-    //   vec4.create(0, 0, -1, 0),
-    //   this.viewTransform,
-    // )
-
-    // listener.forwardX.value = listenerOrientation[0];
-    // listener.forwardY.value = listenerOrientation[1];
-    // listener.forwardZ.value = listenerOrientation[2];
-
-    // listener.upX.value = 0;
-    // listener.upY.value = 1;
-    // listener.upZ.value = 0;
-  }
-
-  ndcToCameraSpace(x: number, y: number) {
-    let inverseMatrix: Mat4;
-    if (this.projection === 'Perspective') {
-      inverseMatrix = mat4.inverse(this.perspectiveTransform);
-    }
-    else {
-      inverseMatrix = mat4.inverse(this.orthographicTransform);
-    }
-
-    // Transform point from NDC to camera space.
-    let point = vec4.create(x, y, 0, 1);
-    point = vec4.transformMat4(point, inverseMatrix);
-    point = vec4.divScalar(point, point[3])
-
-    return point;
-  }
-
-  // Returns ray and origin in world space coordinates.
-  computeHitTestRay(x: number, y: number): { ray: Vec4, origin: Vec4 } {
-    let point = this.ndcToCameraSpace(x, y);
-
-    // Transform point and camera to world space.
-    point = vec4.transformMat4(point, this.viewTransform)
-    const origin = vec4.transformMat4(vec4.create(0, 0, 0, 1), this.viewTransform);
-
-    // Compute ray from camera through point
-    let ray = vec4.subtract(point, origin);
-    ray[3] = 0;
-    ray = vec4.normalize(ray);
-
-    return ({
-      ray,
-      origin,
-    })
+    this.updatePose();
   }
 }
-
-export default Camera;

@@ -19,7 +19,8 @@ import NavDropdown from 'react-bootstrap/NavDropdown';
 import Modal from 'react-bootstrap/Modal';
 import OpenProjectDialog from './OpenProjectDialog';
 import { Container } from 'react-bootstrap';
-import { mat4, vec4, type Mat4 } from 'wgpu-matrix';
+import { vec4 } from 'wgpu-matrix';
+import type { SubmittedView } from './Renderer/RenderView';
 import Playback from './Animation/Playback';
 import SceneTransport from './AnimationEditor/SceneTransport';
 
@@ -64,7 +65,7 @@ const MainView: React.FC = observer(() => {
   }, [mainView, floorCastShadows]);
 
   const dialogRequestedSwitch = React.useRef(false);
-  const viewProjection = React.useRef<Mat4>();
+  const submitted = React.useRef<SubmittedView>();
   const meshDrag = useViewportDrag(scene, !graph);
 
   const selectedRenderNode = scene?.selectedNode?.renderNode;
@@ -74,14 +75,14 @@ const MainView: React.FC = observer(() => {
   }, [mainView, graph, selectedRenderNode, showSelectionOutline]);
 
   React.useLayoutEffect(() => {
-    viewProjection.current = undefined;
+    submitted.current = undefined;
     if (scene && !graph) {
-      return mainView.addFrameListener((matrix) => { viewProjection.current = matrix; });
+      return mainView.addFrameListener((view) => { submitted.current = view; });
     }
   }, [mainView, scene, graph]);
 
   const handleViewportPointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
-    if (!scene?.root || !viewProjection.current || event.button !== 0 || meshDrag.isDragging()) {
+    if (!scene?.root || !submitted.current || event.button !== 0 || meshDrag.isDragging()) {
       return;
     }
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -90,7 +91,7 @@ const MainView: React.FC = observer(() => {
     }
     const x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
     const y = 1 - (event.clientY - bounds.top) / bounds.height * 2;
-    const inverse = mat4.inverse(viewProjection.current);
+    const inverse = submitted.current.inverseViewProjection;
     const near = vec4.transformMat4(vec4.create(x, y, 0, 1), inverse);
     const far = vec4.transformMat4(vec4.create(x, y, 1, 1), inverse);
     if (!near[3] || !far[3]) {
@@ -104,7 +105,7 @@ const MainView: React.FC = observer(() => {
       for (let node = pending.pop(); node; node = pending.pop()) {
         if (node.renderNode === hit.node) {
           scene.setSelected(node);
-          meshDrag.startDrag(event, event.currentTarget, node, viewProjection.current, hit.point, 3);
+          meshDrag.startDrag(event, event.currentTarget, node, submitted.current.viewProjection, hit.point, 3);
           return;
         }
         pending.push(...node.children);

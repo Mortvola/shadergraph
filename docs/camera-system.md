@@ -1,0 +1,203 @@
+# Camera system design and implementation plan
+
+**Status — C1 complete. C2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+
+**Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
+
+## Progress
+
+Check off each milestone when its acceptance checks pass. Record the implementation date, verification results, remaining issues and any changes to the design under that milestone.
+
+- [x] [C1 — Separate editor navigation from rendering](#c1)
+- [ ] [C2 — Author and persist camera components](#c2)
+- [ ] [C3 — Select a default camera and resolve prefab instances](#c3)
+- [ ] [C4 — Draw and select camera guides](#c4)
+- [ ] [C5 — Switch between Scene, Camera and Game views](#c5)
+- [ ] [C6 — Align, create and pilot cameras](#c6)
+- [ ] [C7 — Animate and record cameras](#c7)
+- [ ] [C8 — Render multiple views and camera previews](#c8)
+- [ ] [C9 — Support render targets, viewport rectangles and culling masks](#c9)
+- [ ] [C10 — Sequence shots and add advanced controls](#c10)
+
+## Proposed design
+
+### Ownership and lifetime
+
+| State | Owner | Behavior |
+| --- | --- | --- |
+| Editor camera | Editor viewport | Navigate without a scene. Preserve existing local navigation preferences and keep movement out of scene history. |
+| Camera component | Scene object | Transform supplies position and orientation. Camera supplies projection settings. Both participate in normal authoring, inheritance and undo. |
+| Default camera | Saved scene | Reference one camera placement. Changing the selection is one undoable scene edit. |
+| Active camera | Running scene | Initialize from the default. Scripts and sequences can switch shots without changing the saved selection. |
+| Preview camera | Editor viewport | Inspect any camera independently of the default and active cameras. |
+
+Prefer one scene reference over an active flag on each component. Two placements of the same prefab can contain the same camera definition, and selecting one should never edit the other. Keep priority-based selection as a possible gameplay feature. See [project and scene identity](project-and-scene-elements.md).
+
+### Runtime and rendering
+
+The editor navigation controller and a scene camera's live runtime can each supply a pose and lens settings. A render view combines these with its own viewport dimensions. This lets one camera render into targets of different sizes without overwriting another view's projection.
+
+| Responsibility | Proposed interface |
+| --- | --- |
+| Navigation | `EditorCamera` handles orbit, zoom, movement and editor preferences. |
+| Lens | `CameraProjection` calculates perspective or orthographic matrices from settings and dimensions. |
+| Live scene camera | `CameraRuntime` holds validated lens values per expanded placement and reads the live Transform. |
+| Rendering | `RenderView` provides stable matrix storage, world position, clip information, dimensions and revisions to render consumers. |
+
+Resolve inheritance on authored changes. Read direct live values during rendering. Runtime writes invalidate only affected data and must never create overrides, issue database mutations or change undo or redo history. Stopping playback restores authored state. Keep inactive cameras out of per-frame evaluation unless another consumer needs them.
+
+Use the object's world position, including displacement from its parent. Compose rotations to obtain a rigid camera orientation. Parent or local scale must never stretch the image or change the lens. Cover rotated children under nonuniform parent scale in tests.
+
+Keep lens and framing controls on the camera. Keep environment lighting, skybox, fog and the default camera on the scene. Consider reusable rendering profiles for anti-aliasing, shadow quality, bloom, ambient occlusion and color processing. A security camera could use a cheaper profile than the main view.
+
+## Milestones
+
+<a id="c1"></a>
+### C1 — Separate editor navigation from rendering
+
+**Scope.** Preserve existing editor behavior and establish a common render view. Scene components, persistence, new UI, camera selection and simultaneous views belong to later milestones.
+
+#### Work checklist
+
+- [x] Capture baseline behavior before refactoring. Extend [WebGPU regression coverage](../tests/rendering/builtins.mjs) and record representative navigation and particle measurements.
+- [x] Extract navigation from [Camera.ts](../src/Renderer/Camera.ts). Preserve [stored preferences](../src/State/store.ts), main viewport controls, inline shader previews and the dedicated shader preview.
+- [x] Move projection calculation out of [Renderer.ts](../src/Renderer/Renderer.ts). Preserve the current 45° vertical perspective, near and far defaults of 0.125 and 2000, and editor orthographic half-extents of rounded viewport pixels divided by 80 with depth bounds of −200 and 200. Keep viewport pixels distinct from scaled render dimensions.
+- [x] Give the renderer an explicit render view. Use the same evaluated view for GPU uniforms, lighting, shadow fitting, billboard orientation, picking, dragging and projected guides. Keep frame listeners synchronized with the submitted frame.
+- [x] Remove the concrete editor camera dependency from [particle presentation](../src/Renderer/ParticleSystem/ParticleSystem.ts) and [billboard orientation](../src/Renderer/ParticleSystem/ParticleOrientation.ts). Pass only the data they need. Preserve paused presentation, simulation timing and existing update order.
+- [x] Track pose, projection and viewport changes. Reuse matrix and vector storage. Track GPU uploads per destination so a new or replaced buffer receives its initial data even when the camera is stationary.
+
+#### Matrix conventions
+
+C1 renamed the former `Camera.viewTransform` to `cameraToWorld`. The shader buffer layout is unchanged.
+
+| Matrix | Meaning | Recalculate when |
+| --- | --- | --- |
+| `cameraToWorld` | Camera space to world space | Pose changes |
+| `worldToCamera` | Inverse of the camera pose | Pose changes |
+| `projection` | Camera space to clip space | Lens or relevant dimensions change |
+| `viewProjection` | `projection × worldToCamera` | Either input changes |
+| `inverseViewProjection` | Clip space to world space | On demand after the combined matrix changes |
+
+Picking uses WebGPU depth endpoints 0 and 1. Verify that consumers retaining a matrix across frames, especially a drag in progress, see the intended frame when storage is reused.
+
+#### Acceptance checks
+
+| Exercise | Expected result |
+| --- | --- |
+| Orbit, move, zoom and restore preferences | Same framing and navigation as the baseline, including motion settling |
+| Switch projection, resize and change render scale | Perspective aspect and orthographic framing remain correct, including shader previews |
+| Pick and drag a mesh or spotlight handle | Object hits, outlines, light icons and guides stay aligned |
+| Move the camera during animation and while paused | Billboards face the correct camera, lighting and directional shadows remain consistent |
+| Render unchanged frames after warm-up, including unrelated object motion | Zero redundant camera matrix calculations and camera uniform uploads |
+| Change only pose, lens or dimensions | Recompute affected matrices and upload only changed camera data |
+| Replace a GPU buffer or initialize another view | First use receives valid camera data despite unchanged revisions |
+
+Instrument matrix evaluations and buffer writes separately. Frame rate alone cannot prove that unchanged work was skipped. Run `npm run test:rendering`, `npm run bench:navigation` and `npm run bench:particles`. Record hardware, browser, viewport, render scale and before/after results alongside the [performance methodology](property-benchmarks.md). Compare the same Music Room pose before and after C1 as a manual check. Automated tests should remain independent of personal projects.
+
+#### Implementation and verification — December 16, 2026
+
+[EditorCamera](../src/Renderer/Camera.ts) owns navigation. [RenderView](../src/Renderer/RenderView.ts) copies the pose before particle presentation, caches the inverse pose and combines it with the target projection. The renderer can also draw an independently supplied view. Each camera uniform tracks the last successful write for its destination. The submitted matrix used by picking and guides advances only after submission. A drag retains the inverse calculated at pointer-down.
+
+- [Camera checks](../tests/rendering/camera.mjs) exercised orbit, zoom, movement, restored settings, preview pose, picking depth, spotlight guides and both projections. Thirty stationary updates after warm-up produced zero pose, lens or combined matrix revisions.
+- [WebGPU checks](../tests/rendering/builtins.mjs) counted writes to all five camera bindings. Repeated frames and unrelated scene edits produced zero camera writes. Replacing the bindings initialized each buffer once. An interrupted upload retried the unwritten data without republishing a failed frame. A separate view stayed fixed under editor navigation.
+- The Music Room overview and piano composition each matched the pre-C1 capture with zero differing pixels at 1400 × 1082 and 100% render scale. The scene is a local visual reference only.
+- TypeScript, Inspector, saved Inspector and 150 scene-history tests passed.
+
+Measurements from Chrome 159.0.8154.59 on Apple M1, macOS arm64. The particle fixture renders 256 billboards at 320 × 200. The navigation benchmark measures scene switching and memory lifetime. The camera tests above cover viewport navigation.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Billboard pose median | 0.20 ms | 0.20 ms |
+| Billboard draw median | 1.90 ms | 1.90 ms |
+| 512-node prefab navigation after 200 cycles | 14.172 MiB | 14.174 MiB |
+| 512-node cached switching after 200 cycles | 8.766 MiB | 8.765 MiB |
+
+These samples show comparable timings. The measured improvement is the elimination of repeated camera work on unchanged frames. No performance thresholds were changed.
+
+**Runtime benchmark caveat.** `npm run check:runtime` passed all 23 original comparisons and 17 of 18 additional milestone 10 comparisons. Shader parameter allocation measured 28,686 bytes per step against 27,864.4 allowed. Repeating the animation suite against the same reference passed that check but measured 36,081.8 bytes per step for partial channels against 35,865.97 allowed. Both runs passed the timing limits. These animation workloads [evaluate tracks without drawing a camera view](../tests/performance/animation.mjs). Track the variation with the [property benchmark results](property-benchmarks.md#milestone-106--cleanup-verification).
+
+<a id="c2"></a>
+### C2 — Author and persist camera components
+
+Add Camera through the existing component registry, Inspector, serialization, server validation and live runtime path. Support adding, removing, duplicating, reloading and editing a camera on any transform-bearing object. Use normal blue override labels, apply/revert actions and history grouping.
+
+| Inspector field | Proposed initial value | Rule |
+| --- | --- | --- |
+| Projection | Perspective | Perspective or orthographic |
+| Vertical field of view | 45° | Finite, between 0° and 180° exclusive |
+| Orthographic size | 5 | Positive half-height in world units. Size 5 shows 10 units vertically. |
+| Near clip | 0.1 | Positive for perspective |
+| Far clip | 1000 | Finite and greater than near clip |
+| Aspect ratio | Automatic | Derive from the target by default. Consider fixed framing in C5. |
+
+Preserve hidden lens settings when switching modes. Verify nested prefab overrides, independent runtime values, undo/redo, reload, parent motion and nonuniform scale. Confirm invalid values cannot produce singular matrices. Check scenes created before cameras existed.
+
+<a id="c3"></a>
+### C3 — Select a default camera and resolve prefab instances
+
+Implement **Make Active Camera** as an authored change to the scene default. Clearly distinguish it from previewing or temporarily switching cameras. Reuse the existing placement identity and ambiguity checks where possible. Resolve references when selection or hierarchy changes.
+
+Verify two instances of the same nested prefab, rename, reparent, deletion, component removal, disablement, undo, redo and reload. An invalid reference must never silently select a different instance. Decide how Game View reports a missing camera before implementation. Preserve editor navigation even when no scene camera exists.
+
+<a id="c4"></a>
+### C4 — Draw and select camera guides
+
+Draw selectable camera icons and a selected camera's perspective frustum or orthographic box, including near and far planes. Derive guides from the actual projection. Verify alignment after lens, parent transform and viewport changes. Keep guides out of game output.
+
+<a id="c5"></a>
+### C5 — Switch between Scene, Camera and Game views
+
+| Mode | View source | Interaction |
+| --- | --- | --- |
+| Scene | Editor camera | Free navigation and normal scene editing |
+| Camera | Selected preview camera | Locked by default. Show the framing boundary and mask unused space for a fixed aspect ratio. |
+| Game | Active camera during play, default camera at rest | Clean output without icons, outlines, handles, guides or the editor ground plane |
+
+Switching modes must preserve the prior editor pose, scene history and runtime selection. Game View must work without starting simulation. Test picking within a letterboxed viewport and switching scenes while previewing. Consider target resolution presets, background color and skybox selection here.
+
+<a id="c6"></a>
+### C6 — Align, create and pilot cameras
+
+- **Align Camera to View** writes the editor pose to the camera in parent-local coordinates.
+- **Align View to Camera** matches the editor view to the selected camera without editing the scene.
+- **Create Camera from View** creates a camera with matching pose and projection in one undo step.
+- **Pilot Camera** explicitly unlocks navigation for authored Transform edits. Group each continuous gesture into one undo operation.
+
+Verify composition under parent transforms, cancellation, prefab apply/revert, persistence and undo. Define a clear failure path for a noninvertible parent. Exercise the opening Music Room example.
+
+<a id="c7"></a>
+### C7 — Animate and record cameras
+
+Reuse Transform tracks for movement and rotation. Add lens tracks for vertical field of view, orthographic size and clipping planes. Integrate piloting with existing recording and take controls. Validate the effective clip range even when two channels interpolate independently.
+
+Test pans, tracking shots, zooms and a dolly zoom. Scrub, pause, stop and discard a take without unintended saves, prefab overrides or history changes. Verify that committed keys update the intended clip. Keep projection switching as a possible discrete channel.
+
+<a id="c8"></a>
+### C8 — Render multiple views and camera previews
+
+Advance scripts when available, animation, transforms and particle simulation once per simulation step. Present the resulting state separately for each view. Account for view-dependent billboard transforms, lighting buffers, shadow cascades, aspect ratio and target lifetime.
+
+Start with a small live preview of the selected camera in Scene View. Compare one and two views at the same simulation time. Confirm identical simulation state, independent framing, no cross-view buffer corruption and resource release when the preview closes. Measure the extra rendering cost.
+
+<a id="c9"></a>
+### C9 — Support render targets, viewport rectangles and culling masks
+
+Add texture outputs, normalized viewport X/Y/width/height and layer visibility. Exercise split-screen, picture-in-picture, minimaps, security monitors and rearview mirrors. Define render ordering, clear behavior, target resizing and feedback-loop prevention. Consider camera stacking and reflection probes separately.
+
+<a id="c10"></a>
+### C10 — Sequence shots and add advanced controls
+
+Explore a dedicated camera track for cuts followed by blends. Verify deterministic seeking across shot boundaries and restoration of the prior active camera after playback. Use a wide room shot, a piano closeup and a return to the wide shot as the first sequence.
+
+Consider follow and look-at controls, priority-based temporary cameras, exposure, aperture, focus distance and depth of field. Expose appropriate live controls to future scripts without requiring a scripting language decision for the earlier milestones.
+
+## Decisions to revisit
+
+| Before | Question |
+| --- | --- |
+| C2 | Which scene lens defaults, orthographic depth limits and invalid-range editing behavior should ship? |
+| C3 | How should saved placement references survive hierarchy edits, and what should happen when a camera is disabled or missing? |
+| C5 | Which aspect presets, background settings and framing controls belong in the initial UI? |
+| C6 | Should aligning an existing camera copy lens settings as well as pose? |
+| C8 | What preview resolution, refresh policy and shadow budget keep the editor responsive? |
+| C10 | How should scripts, sequences and temporary gameplay cameras arbitrate active camera changes? |

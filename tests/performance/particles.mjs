@@ -48,8 +48,8 @@ async function billboards(draw) {
     lifetimeSize: { enabled: true, size: vector },
   });
   renderer.scene.addNode(system.renderNode);
-  await system.update(0, 0, renderer.camera);
-  await system.present(renderer.camera);
+  await system.update(0, 0, renderer.view);
+  await system.present(renderer.view);
   const particle = first(system, 256);
   const drawable = particle.drawable.drawable;
   let instances = 0;
@@ -61,8 +61,8 @@ async function billboards(draw) {
   let tick = 0;
   const step = async () => {
     const time = ++tick * 1000 / 60;
-    await system.update(time, 1 / 60, renderer.camera);
-    await system.present(renderer.camera);
+    await system.update(time, 1 / 60, renderer.view);
+    await system.present(renderer.view);
     if (draw) {
       instances = 0;
       renderer.scene.updateTransforms();

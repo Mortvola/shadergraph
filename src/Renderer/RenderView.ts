@@ -1,0 +1,162 @@
+import { mat4, vec4, type Mat4 } from 'wgpu-matrix';
+import { degToRad } from './Math';
+
+export interface CameraPose {
+  readonly cameraToWorld: Mat4;
+  readonly poseRevision: number;
+}
+
+export type ParticleView = Pick<CameraPose, 'cameraToWorld'>;
+
+export class CameraProjection {
+  mode: 'Perspective' | 'Orthographic' = 'Perspective';
+  verticalFov = 45;
+  near = 0.125;
+  far = 2000;
+
+  readonly matrix = mat4.identity();
+  revision = 0;
+  private previousMode?: CameraProjection['mode'];
+  private previousFov = 0;
+  private previousNear = 0;
+  private previousFar = 0;
+  private previousAspect = 0;
+  private previousWidth = 0;
+  private previousHeight = 0;
+
+  update(aspect: number, width: number, height: number) {
+    const sameMode = this.previousMode === this.mode;
+    if (this.mode === 'Perspective') {
+      if (sameMode && this.previousFov === this.verticalFov && this.previousAspect === aspect
+        && this.previousNear === this.near && this.previousFar === this.far) return;
+      mat4.perspective(degToRad(this.verticalFov), aspect, this.near, this.far, this.matrix);
+      this.previousFov = this.verticalFov;
+      this.previousNear = this.near;
+      this.previousFar = this.far;
+      this.previousAspect = aspect;
+    } else {
+      // Editor orthographic zoom is defined in viewport pixels, independent of render scale.
+      if (sameMode && this.previousWidth === width && this.previousHeight === height) return;
+      const x = width / 80;
+      const y = height / 80;
+      mat4.ortho(-x, x, -y, y, -200, 200, this.matrix);
+      this.previousWidth = width;
+      this.previousHeight = height;
+    }
+    this.previousMode = this.mode;
+    this.revision++;
+  }
+}
+
+// One per render target. Copy the pose before particle presentation so navigation
+// during asynchronous work cannot change the matrices used by the same frame.
+export class RenderView {
+  readonly cameraToWorld = mat4.identity();
+  readonly worldToCamera = mat4.identity();
+  readonly position = vec4.create(0, 0, 0, 1);
+  readonly lens = new CameraProjection();
+  readonly aspect = new Float32Array(1);
+  readonly viewProjection = mat4.identity();
+  poseRevision = 0;
+  positionRevision = 0;
+  viewportRevision = 0;
+  revision = 0;
+  width = 0;
+  height = 0;
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private source?: CameraPose;
+  private sourceRevision = -1;
+  private combinedPose = -1;
+  private combinedProjection = -1;
+
+  setPose(source: CameraPose) {
+    if (source === this.source && source.poseRevision === this.sourceRevision) return;
+    this.source = source;
+    this.sourceRevision = source.poseRevision;
+    const pose = source.cameraToWorld;
+    mat4.copy(pose, this.cameraToWorld);
+    mat4.inverse(pose, this.worldToCamera);
+    this.poseRevision++;
+    if (pose[12] !== this.position[0] || pose[13] !== this.position[1] || pose[14] !== this.position[2]) {
+      vec4.set(pose[12], pose[13], pose[14], 1, this.position);
+      this.positionRevision++;
+    }
+  }
+
+  clearViewportPixelSize() {
+    this.viewportWidth = 0;
+    this.viewportHeight = 0;
+  }
+
+  setViewportPixelSize(width: number, height: number) {
+    this.viewportWidth = Math.max(1, Math.round(width));
+    this.viewportHeight = Math.max(1, Math.round(height));
+  }
+
+  update(width: number, height: number) {
+    if (this.width !== width || this.height !== height) {
+      this.width = width;
+      this.height = height;
+      this.aspect[0] = width / height;
+      this.viewportRevision++;
+    }
+    this.lens.update(this.aspect[0], this.viewportWidth || width, this.viewportHeight || height);
+    if (this.combinedPose === this.poseRevision && this.combinedProjection === this.lens.revision) return;
+    mat4.multiply(this.lens.matrix, this.worldToCamera, this.viewProjection);
+    this.combinedPose = this.poseRevision;
+    this.combinedProjection = this.lens.revision;
+    this.revision++;
+  }
+}
+
+// Picking and guides must keep seeing the submitted frame until the next submission succeeds.
+export class SubmittedView {
+  readonly viewProjection = mat4.identity();
+  private readonly inverse = mat4.identity();
+  private inverseDirty = true;
+  private source?: RenderView;
+  private revision = -1;
+
+  capture(view: RenderView) {
+    if (this.source === view && this.revision === view.revision) return;
+    mat4.copy(view.viewProjection, this.viewProjection);
+    this.source = view;
+    this.revision = view.revision;
+    this.inverseDirty = true;
+  }
+
+  get inverseViewProjection() {
+    if (this.inverseDirty) {
+      mat4.inverse(this.viewProjection, this.inverse);
+      this.inverseDirty = false;
+    }
+    return this.inverse;
+  }
+}
+
+// Each slot remembers its own successful write. Replacing a binding or retrying
+// a partial upload must not leave a camera uniform uninitialized.
+export class CameraUniforms {
+  private readonly destinations: GPUBuffer[] = [];
+  private readonly sources: RenderView[] = [];
+  private readonly revisions: number[] = [];
+
+  upload(queue: GPUQueue, buffers: readonly GPUBuffer[], view: RenderView) {
+    this.write(queue, buffers, view, 0, view.lens.revision, view.lens.matrix);
+    this.write(queue, buffers, view, 1, view.poseRevision, view.worldToCamera);
+    this.write(queue, buffers, view, 2, view.poseRevision, view.cameraToWorld);
+    this.write(queue, buffers, view, 3, view.positionRevision, view.position);
+    this.write(queue, buffers, view, 4, view.aspect[0], view.aspect);
+  }
+
+  private write(queue: GPUQueue, buffers: readonly GPUBuffer[], view: RenderView, slot: number,
+    revision: number, data: Float32Array) {
+    if (this.destinations[slot] === buffers[slot] && this.sources[slot] === view
+      && this.revisions[slot] === revision) return;
+    queue.writeBuffer(buffers[slot], 0, data);
+    this.destinations[slot] = buffers[slot];
+    this.sources[slot] = view;
+    this.revisions[slot] = revision;
+  }
+}

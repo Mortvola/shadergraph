@@ -1,13 +1,14 @@
 import type Playback from '../Animation/Playback';
 import type ParticleSystem from './ParticleSystem/ParticleSystem';
 
-import type { Mat4, Vec4 } from 'wgpu-matrix';
+import type { Vec4 } from 'wgpu-matrix';
 import { mat4, quat, vec4 } from 'wgpu-matrix';
 import {
   makeShaderDataDefinitions,
   makeStructuredView,
 } from 'webgpu-utils';
-import Camera from './Camera';
+import EditorCamera from './Camera';
+import { CameraUniforms, RenderView, SubmittedView } from './RenderView';
 import { degToRad } from './Math';
 import RenderNode from './Drawables/SceneNodes/RenderNode';
 import DeferredRenderPass from './RenderPasses/DeferredRenderPass';
@@ -96,20 +97,19 @@ class Renderer implements RendererInterface {
     };
   }
 
-  private readonly frameListeners = new Set<(viewProjection: Mat4) => void>();
+  private readonly frameListeners = new Set<(view: SubmittedView) => void>();
 
-  addFrameListener(listener: (viewProjection: Mat4) => void): () => void {
+  addFrameListener(listener: (view: SubmittedView) => void): () => void {
     this.frameListeners.add(listener);
     return () => { this.frameListeners.delete(listener); };
   }
 
-  camera = new Camera();
-
-  aspectRatio = new Float32Array(1);
+  readonly camera = new EditorCamera();
+  readonly view = new RenderView();
+  private readonly submitted = new SubmittedView();
+  private readonly cameraUniforms = new CameraUniforms();
 
   context: GPUCanvasContext | null = null;
-
-  private hasViewportPixelSize = false;
 
   albedoTextureView: GPUTextureView | null = null;
 
@@ -184,10 +184,6 @@ class Renderer implements RendererInterface {
   constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNodeInterface) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
-    // this.reticle = reticle;
-
-    this.aspectRatio[0] = 1.0;
-
     if (floor) {
       const depthPass = new ShadowDepthPass();
       this.directionalShadows = new DirectionalShadowPass(depthPass);
@@ -256,27 +252,20 @@ class Renderer implements RendererInterface {
       colorSpace: 'display-p3',
     });
 
-    this.camera.computeViewTransform();
+    this.editorView();
 
     this.scene2d.setCanvasDimensions(canvas.width, canvas.height);
   }
 
   setViewportPixelSize(width: number, height: number) {
-    this.hasViewportPixelSize = true;
-    this.updateOrthographicProjection(width, height);
-  }
-
-  private updateOrthographicProjection(width: number, height: number) {
-    const halfWidth = Math.max(1, Math.round(width)) / 80;
-    const halfHeight = Math.max(1, Math.round(height)) / 80;
-    this.camera.orthographicTransform = mat4.ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -200, 200);
+    this.view.setViewportPixelSize(width, height);
   }
 
   clearCanvas(canvas: HTMLCanvasElement): void {
     if (this.context?.canvas === canvas) {
       this.context.unconfigure();
       this.context = null;
-      this.hasViewportPixelSize = false;
+      this.view.clearViewportPixelSize();
       this.outlinePass?.destroy();
       this.outlinePass = null;
     }
@@ -291,13 +280,13 @@ class Renderer implements RendererInterface {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const viewTransformBuffer = gpu.device.createBuffer({
+    const worldToCameraBuffer = gpu.device.createBuffer({
       label: 'view Matrix',
       size: matrixBufferSize,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const inverseViewTransformBuffer = gpu.device.createBuffer({
+    const cameraToWorldBuffer = gpu.device.createBuffer({
       label: 'inverse view Matrix',
       size: matrixBufferSize,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -338,8 +327,8 @@ class Renderer implements RendererInterface {
       layout: frameBindGroupLayout,
       entries: [
         { binding: 0, resource: { buffer: projectionTransformBuffer }},
-        { binding: 1, resource: { buffer: viewTransformBuffer }},
-        { binding: 2, resource: { buffer: inverseViewTransformBuffer }},
+        { binding: 1, resource: { buffer: worldToCameraBuffer }},
+        { binding: 2, resource: { buffer: cameraToWorldBuffer }},
         { binding: 3, resource: { buffer: cameraPosBuffer }},
         { binding: 4, resource: { buffer: aspectRatioBuffer }},
         { binding: 5, resource: { buffer: lightsBuffer }},
@@ -352,8 +341,8 @@ class Renderer implements RendererInterface {
       bindGroup: frameBindGroup,
       buffer: [
           projectionTransformBuffer,
-          viewTransformBuffer,
-          inverseViewTransformBuffer,
+          worldToCameraBuffer,
+          cameraToWorldBuffer,
           cameraPosBuffer,
           aspectRatioBuffer,
           lightsBuffer,
@@ -397,11 +386,12 @@ class Renderer implements RendererInterface {
 
         this.clock.update(timestamp);
         this.camera.updatePosition(Math.min(0.1, wallDelta), timestamp);
+        this.view.setPose(this.camera);
         const playback = this.playback;
         if (playback && (playback.active || playback.solo)) {
           this.synchronized = true;
           await playback.frame(timestamp, this.scene, (ms, dt) => this.updateParticles(ms, dt));
-          await this.forParticles(ps => ps.present(this.camera));
+          await this.forParticles(ps => ps.present(this.view));
         } else {
           if (this.synchronized) {
             for (const ps of this.scene.particleSystems) ps.resetSimulation();
@@ -412,7 +402,7 @@ class Renderer implements RendererInterface {
         }
 
         if (this.context) {
-          await this.drawScene(timestamp);
+          await this.drawScene(timestamp, this.view);
           this.framesRendered += 1;
         }
       }
@@ -424,7 +414,7 @@ class Renderer implements RendererInterface {
   };
 
   private updateParticles(ms: number, delta: number) {
-    return this.forParticles(ps => ps.update(ms, delta, this.camera));
+    return this.forParticles(ps => ps.update(ms, delta, this.view));
   }
 
   private async forParticles(update: (ps: ParticleSystem, i: number) => Promise<void>) {
@@ -455,7 +445,13 @@ class Renderer implements RendererInterface {
     this.render = false;
   }
 
-  async drawScene(timestamp: number) {
+  private editorView() {
+    this.camera.updatePose();
+    this.view.setPose(this.camera);
+    return this.view;
+  }
+
+  async drawScene(timestamp: number, view = this.editorView()) {
     const context = this.context;
     if (!context) {
       return;
@@ -464,9 +460,6 @@ class Renderer implements RendererInterface {
     if (!this.frameBindGroup) {
       throw new Error('uniformBuffer is not set');
     }
-
-    // this.cursor.translate[0] = this.camera.position[0];
-    // this.cursor.translate[2] = this.camera.position[2];
 
     if (context.canvas.width !== this.renderedDimensions[0]
       || context.canvas.height !== this.renderedDimensions[1]
@@ -504,37 +497,12 @@ class Renderer implements RendererInterface {
       this.outlinePass?.destroy();
       this.outlinePass = null;
 
-      this.aspectRatio[0] = context.canvas.width / context.canvas.height;
-
-      this.camera.perspectiveTransform = mat4.perspective(
-        degToRad(45), // settings.fieldOfView,
-        this.aspectRatio[0],
-        this.camera.near, // zNear
-        this.camera.far, // zFar
-      );
-
-      if (!this.hasViewportPixelSize) {
-        this.updateOrthographicProjection(context.canvas.width, context.canvas.height);
-      }
-
       this.renderedDimensions = [context.canvas.width, context.canvas.height];
     }
 
-    const projection = this.camera.projection === 'Perspective'
-      ? this.camera.perspectiveTransform
-      : this.camera.orthographicTransform;
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[0], 0, projection as Float32Array);
-
-    const cameraToWorld = this.camera.viewTransform;
-    const inverseViewtransform = mat4.inverse(cameraToWorld);
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[1], 0, inverseViewtransform as Float32Array);
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[2], 0, this.camera.viewTransform as Float32Array);
-
-    // Write the camera position
-
-    const cameraPosition = vec4.transformMat4(vec4.create(0, 0, 0, 1), this.camera.viewTransform);
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[3], 0, cameraPosition as Float32Array);
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[4], 0, this.aspectRatio as Float32Array);
+    view.update(context.canvas.width, context.canvas.height);
+    this.cameraUniforms.upload(gpu.device.queue, this.frameBindGroup.buffer, view);
+    const { worldToCamera } = view;
 
     const lights = this.scene.getLights();
     const directionalLights = lights.filter((light) => light.props.lightType === 'directional').slice(0, maxDirectionalLights);
@@ -567,12 +535,12 @@ class Renderer implements RendererInterface {
       numDirectional: directionalLights.length,
       shadowDirectionalIndex,
       directional: directionalLights.map((light) => ({
-        direction: vec4.transformMat4(light.directionToLight, inverseViewtransform),
+        direction: vec4.transformMat4(light.directionToLight, worldToCamera),
         color: light.renderColor,
       })),
       numPointLights: pointLights.length,
       pointLights: pointLights.map((light) => ({
-        position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
+        position: vec4.transformMat4(light.worldPosition, worldToCamera),
         color: light.renderColor,
         attConstant: light.props.constant,
         attLinear: light.props.linear,
@@ -583,8 +551,8 @@ class Renderer implements RendererInterface {
       numSpotLights: spotLights.length,
       shadowSpotIndex: spotOwner ? spotLights.indexOf(spotOwner) : -1,
       spotLights: spotLights.map((light) => ({
-        position: vec4.transformMat4(light.worldPosition, inverseViewtransform),
-        directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, inverseViewtransform)),
+        position: vec4.transformMat4(light.worldPosition, worldToCamera),
+        directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, worldToCamera)),
         color: light.renderColor,
         range: light.props.spotRange,
         // A prefab can inherit an outer angle smaller than its authored inner angle.
@@ -622,12 +590,12 @@ class Renderer implements RendererInterface {
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
-      this.submitRenderPasses(projection, cameraToWorld, shadowDirection, pointShadowLights, spotShadowLight);
+      this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight);
 
       if (this.frameListeners.size) {
-        const viewProjection = mat4.multiply(projection, inverseViewtransform);
+        this.submitted.capture(view);
         for (const listener of this.frameListeners) {
-          listener(viewProjection);
+          listener(this.submitted);
         }
       }
     }
@@ -636,8 +604,7 @@ class Renderer implements RendererInterface {
   // Note: do not place any awaits in the method as it can cause microtasks to execute
   // which can impact the rendering process.
   private submitRenderPasses(
-    projection: Mat4,
-    cameraToWorld: Mat4,
+    view: RenderView,
     shadowDirection: Vec4 | undefined,
     pointShadowLights: readonly ({ name: string | undefined; position: Vec4; distance: number } | undefined)[],
     spotShadowLight: SpotShadowLight | undefined,
@@ -670,8 +637,8 @@ class Renderer implements RendererInterface {
       else {
         if (shadows && shadowCasters && shadowDirection) {
           shadows.render(
-            commandEncoder, shadowCasters, projection, cameraToWorld, shadowDirection,
-            this.camera.near, Math.min(this.camera.far, this.directionalShadowDistance),
+            commandEncoder, shadowCasters, view.lens.matrix, view.cameraToWorld, shadowDirection,
+            view.lens.near, Math.min(view.lens.far, this.directionalShadowDistance),
             this.fitShadowCascadesToView ? {
               view: this.positionTextureView!,
               width: this.context.canvas.width,

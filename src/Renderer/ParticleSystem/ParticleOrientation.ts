@@ -1,6 +1,6 @@
 import { mat4, vec3, type Mat4, type Vec4 } from 'wgpu-matrix';
 import { RenderAlignment, RenderMode } from './Types';
-import type Camera from '../Camera';
+import type { ParticleView } from '../RenderView';
 
 // Scratch storage is used synchronously by a single presentation pass.
 export default class ParticleOrientation {
@@ -12,7 +12,7 @@ export default class ParticleOrientation {
   private readonly stretch = vec3.create(1, 1, 1);
   private viewMode?: RenderMode;
 
-  prepare(mode: RenderMode, alignment: RenderAlignment, emitter: Mat4, camera: Camera) {
+  prepare(mode: RenderMode, alignment: RenderAlignment, emitter: Mat4, camera: ParticleView) {
     const { transform, right, up, forward } = this;
     mat4.identity(transform);
     this.viewMode = undefined;
@@ -23,7 +23,7 @@ export default class ParticleOrientation {
       this.setAxes();
     } else if (alignment === RenderAlignment.View && mode !== RenderMode.Mesh) {
       this.viewMode = mode;
-      mat4.getTranslation(camera.viewTransform, this.cameraPosition);
+      mat4.getTranslation(camera.cameraToWorld, this.cameraPosition);
     }
   }
 
