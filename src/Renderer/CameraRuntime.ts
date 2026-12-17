@@ -96,6 +96,12 @@ export default class CameraRuntime implements CameraPose {
   // Only requested cameras evaluate their pose. Scale affects position, never the optical axes.
   prepareView(view: RenderView) {
     if (!this.active) return false;
+    this.evaluateView(view);
+    return true;
+  }
+
+  // Editor guides need the same optical pose and lens even for inactive placements.
+  evaluateView(view: RenderView) {
     const revision = this.node.worldRevision;
     if (revision !== this.revision) {
       worldRotation(this.node, this.rotation);
@@ -113,6 +119,5 @@ export default class CameraRuntime implements CameraPose {
     view.lens.orthographicSize = this.orthographicSize;
     view.lens.near = this.nearClip;
     view.lens.far = this.farClip;
-    return true;
   }
 }

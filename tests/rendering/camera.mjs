@@ -1,4 +1,5 @@
 import { mat4, vec4 } from 'wgpu-matrix';
+import { CameraGuide } from '../../src/Scene/cameraGuide';
 import { projectPoint, projectSegment } from '../../src/Scene/guideProjection';
 import { projectSpotLightGuide } from '../../src/Scene/spotLightGuide';
 import CameraProps from '../../src/Renderer/Properties/CameraProps';
@@ -6,7 +7,59 @@ import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
 import EditorCamera from '../../src/Renderer/Camera';
 import { RenderView, SubmittedView } from '../../src/Renderer/RenderView';
 
+function verifyCameraGuide(check) {
+  const parent = new RenderNode();
+  const node = new RenderNode();
+  parent.addNode(node);
+  const camera = new CameraProps({ fieldOfView: 90, nearClip: 1, farClip: 3 }).bind(node);
+  const guide = new CameraGuide();
+  const editor = new RenderView();
+  const frame = new SubmittedView();
+  Object.assign(editor.lens, { mode: 'Orthographic', orthographicSize: 5, near: -20, far: 20 });
+  const draw = (width = 400, height = 200) => {
+    editor.update(width, height);
+    frame.capture(editor);
+    return guide.project(camera, frame);
+  };
+
+  const initial = draw();
+  check(initial.near.startsWith('M40.000 40.000L60.000 40.000')
+    && initial.far.startsWith('M20.000 20.000L80.000 20.000'), 'Perspective guide clip planes');
+  check(initial.sides.startsWith('M40.000 40.000L20.000 20.000')
+    && initial.rays.startsWith('M50.000 50.000L40.000 40.000')
+    && initial.up.includes('50.000 38.000'), 'Perspective edges, rays and up');
+  for (let i = 0; i < 30; i++) check(draw() === initial, 'Stationary guide rebuilt');
+  check(draw(800, 400) === initial, 'Render scale invalidated the guide');
+
+  parent.setScale(0, 3, -2);
+  parent.setPosition(1, 0, 0);
+  parent.setFromAngles(0, 0, Math.PI / 2);
+  parent.enabled = false;
+  check(!camera.prepareView(new RenderView()), 'Disabled camera became renderable');
+  const rotated = draw();
+  check(rotated.near.startsWith('M50.000 70.000L50.000 30.000')
+    && rotated.up.includes('49.000 50.000'), 'Disabled camera guide lost parent pose or inherited scale');
+  editor.setPose({ cameraToWorld: mat4.translation([1, 0, 0]), poseRevision: 1 });
+  check(draw().near.startsWith('M45.000 70.000'), 'Editor navigation did not reproject guide');
+  check(draw(200, 200).near.startsWith('M40.000 60.000'), 'Guide aspect did not follow viewport');
+  camera.fieldOfView = 60;
+  check(draw().near.startsWith('M47.113 61.547'), 'Live FOV change was ignored');
+
+  camera.setLens({ projection: 'Orthographic', orthographicSize: 2, nearClip: -2, farClip: 4 });
+  parent.setFromAngles(0, Math.PI / 2, 0);
+  const box = draw();
+  check(!box.rays && box.near.startsWith('M60.000 30.000') && box.far.startsWith('M30.000 30.000'),
+    'Negative orthographic near plane or box depth');
+  camera.orthographicSize = 1;
+  check(draw().far.startsWith('M30.000 40.000'), 'Orthographic size change');
+  camera.setLens({ projection: 'Perspective', nearClip: 1e-8, farClip: 6 });
+  const extreme = draw();
+  check(extreme.far.startsWith('M20.000 15.359') && !/NaN|Infinity/.test(Object.values(extreme).join('')),
+    'Distant finite far plane was lost at extreme clip ratio');
+}
+
 export function verifyCamera(check) {
+  verifyCameraGuide(check);
   const corner = projectPoint([-2, 2, 0, 2]);
   check(corner?.x === 0 && corner.y === 0, 'Top-left near corner');
   const opposite = projectPoint([2, -2, 2, 2]);

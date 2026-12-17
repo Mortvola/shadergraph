@@ -131,13 +131,19 @@ export class SubmittedView {
   private readonly inverse = mat4.identity();
   private inverseDirty = true;
   private source?: RenderView;
-  private revision = -1;
+  private sourceRevision = -1;
+  revision = 0;
+  width = 0;
+  height = 0;
 
   capture(view: RenderView) {
-    if (this.source === view && this.revision === view.revision) return;
+    this.width = view.width;
+    this.height = view.height;
+    if (this.source === view && this.sourceRevision === view.revision) return;
     mat4.copy(view.viewProjection, this.viewProjection);
     this.source = view;
-    this.revision = view.revision;
+    this.sourceRevision = view.revision;
+    this.revision++;
     this.inverseDirty = true;
   }
 

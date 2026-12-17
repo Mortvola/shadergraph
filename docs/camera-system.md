@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4.2 complete. C4.3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4.3 complete. C4.4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -171,7 +171,7 @@ Draw selectable camera icons and a selected camera's perspective frustum or orth
 
 - [x] **C4.1** — Shared projection and clipping utilities and camera placement tracking. Completed December 17, 2026.
 - [x] **C4.2** — Camera icons, selection, dragging and distinct default and disabled states. Completed December 17, 2026.
-- [ ] **C4.3** — Draw the selected camera’s perspective or orthographic guide with near and far planes and an orientation indicator. Use the current viewport aspect until output presets are available.
+- [x] **C4.3** — Selected camera frustum, near and far planes, and up indicator using the current viewport aspect. Completed December 17, 2026.
 - [ ] **C4.4** — Verify interaction, alignment, performance and separation from game output. Document the controls.
 
 [Guide projection](../src/Scene/guideProjection.ts) accepts clip coordinates from the submitted editor view. Light markers and spotlight handles share point visibility and percentage positioning. Lines clip against all six WebGPU planes before perspective division. The rendering suite covers depth boundaries, edge margins, behind-eye segments and invalid inputs.
@@ -181,6 +181,10 @@ Use `scene.cameraPlacements` in the editor frame listener. This stable, read-onl
 The [Scene overlay](../src/Scene/SceneOverlay.tsx) draws a 24-pixel blue video camera icon at each visible camera origin, even through geometry. A star marks the scene default. Click an icon to select that placement and inspect its settings. The selected icon fills in. Selection leaves the editor viewpoint and saved default unchanged. A camera and light on the same object appear side by side. Icons on separate objects can still overlap.
 
 Drag at least three CSS pixels to move the object at its starting depth. A completed edit uses the existing Transform history and prefab override behavior. Inactive cameras have muted, dashed icons and remain editable. A non-invertible parent transform allows selection only. Camera icons use world translation and the submitted editor projection, so drawing them requires no camera lens evaluation or additional render pass.
+
+Select a camera to see its [frustum](../src/Scene/cameraGuide.ts). Perspective guides include thin rays from the origin to the near plane. Orthographic guides form a box. The triangle marks the top of the frame. Inactive cameras use muted dashed lines. The guide ignores clicks and stays in the editor overlay. The editor clips lines to its own view, so a distant far plane may be outside the visible area.
+
+The guide evaluates the live optical pose even when `prepareView` rejects a disabled camera for rendering. It derives plane extents from the lens matrix and uses effective clip distances directly, preserving negative orthographic distances and avoiding inverse depth precision loss. Lens changes rebuild local geometry, pose changes update world coordinates, and editor navigation reprojects the cached points. The [camera checks](../tests/rendering/camera.mjs) verify reuse over 30 stationary frames and same-aspect render scale changes. The [browser checks](../tests/inspector/cameraMarkers.jsx) cover selection, live projection changes and disabled styling.
 
 <a id="c5"></a>
 ### C5 — Switch between Scene, Camera and Game views

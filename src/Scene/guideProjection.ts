@@ -1,4 +1,4 @@
-import { vec4, type Vec4 } from 'wgpu-matrix';
+import { vec4, type Vec4, type Vec4d } from 'wgpu-matrix';
 
 // Clip coordinates from the submitted view map to a top-left, 0–100 overlay.
 // Handles can reserve a margin at the edges without shrinking the depth range.
@@ -17,7 +17,7 @@ const clipPlanes = [
   [0, 0, 1, 0], [0, 0, -1, 1],
 ];
 
-export function projectSegment(from: Vec4, to: Vec4): string {
+export function projectSegment(from: Vec4 | Vec4d, to: Vec4 | Vec4d): string {
   if (!from.every(Number.isFinite) || !to.every(Number.isFinite)) return '';
 
   // Clip in homogeneous coordinates before dividing by w so the guide
@@ -33,9 +33,15 @@ export function projectSegment(from: Vec4, to: Vec4): string {
     if (start > end) return '';
   }
 
-  const first = vec4.lerp(from, to, start);
-  const last = vec4.lerp(from, to, end);
-  if (first[3] <= 0 || last[3] <= 0) return '';
-  const point = ([x, y, , w]: Vec4) => `${((1 + x / w) * 50).toFixed(3)} ${((1 - y / w) * 50).toFixed(3)}`;
-  return `M${point(first)}L${point(last)}`;
+  // Interpolate in double precision without allocating two vectors per edge.
+  const point = (t: number) => {
+    const w = (1 - t) * from[3] + t * to[3];
+    if (w <= 0) return;
+    const x = (1 - t) * from[0] + t * to[0];
+    const y = (1 - t) * from[1] + t * to[1];
+    return `${((1 + x / w) * 50).toFixed(3)} ${((1 - y / w) * 50).toFixed(3)}`;
+  };
+  const first = point(start);
+  const last = point(end);
+  return first && last ? `M${first}L${last}` : '';
 }

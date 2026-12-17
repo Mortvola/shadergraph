@@ -6,6 +6,7 @@ import type SceneNode from './Types/SceneNode';
 import type Renderer from '../Renderer/Renderer';
 import type Light from '../Renderer/Drawables/Light';
 import useViewportDrag from './useViewportDrag';
+import { CameraGuide, type CameraPaths } from './cameraGuide';
 import { projectPoint } from './guideProjection';
 import { projectSpotLightGuide } from './spotLightGuide';
 import useSpotLightDrag from './useSpotLightDrag';
@@ -21,6 +22,34 @@ function cameraPosition(node: SceneNode, out = vec4.create()) {
   const world = node.renderNode.transform;
   return vec4.set(world[12], world[13], world[14], 1, out);
 }
+
+const CameraFrustum = observer(function CameraFrustum({ renderer, node }: { renderer: Renderer; node: SceneNode }) {
+  const [paths, setPaths] = React.useState<CameraPaths>();
+  const camera = node.cameraRuntime;
+  React.useLayoutEffect(() => {
+    setPaths(undefined);
+    if (!camera) return;
+    const guide = new CameraGuide();
+    let previous: CameraPaths | undefined;
+    return renderer.addFrameListener(frame => {
+      const next = guide.project(camera, frame);
+      if (previous !== next) setPaths(next);
+      previous = next;
+    });
+  }, [renderer, camera]);
+
+  if (!paths) return null;
+  return (
+    <svg className={styles.cameraFrustum} data-inactive={!node.active} viewBox="0 0 100 100"
+      preserveAspectRatio="none" aria-hidden="true">
+      <path data-plane="near" d={paths.near} />
+      <path data-plane="far" d={paths.far} />
+      <path d={paths.sides} />
+      {paths.rays && <path className={styles.cameraRays} d={paths.rays} />}
+      <path className={styles.cameraUp} d={paths.up} />
+    </svg>
+  );
+});
 
 type SpotGuide = NonNullable<ReturnType<typeof projectSpotLightGuide>> & { light: Light };
 
@@ -141,6 +170,9 @@ const SceneOverlay = observer(function SceneOverlay(
       onLostPointerCapture={(event) => dragHandlers().onLostPointerCapture(event)}
       onWheel={(event) => { if (isDragging() || currentHandle()) event.stopPropagation(); }}
     >
+      {scene.selectedNode?.sceneObject.components.Camera && (
+        <CameraFrustum renderer={renderer} node={scene.selectedNode} />
+      )}
       {spotGuide && (
         <svg className={styles.spotLightGuide} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path className={styles.spotLightOuterCone} d={spotGuide.outer} />

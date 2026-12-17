@@ -29,10 +29,25 @@ export async function verifyCameraMarkers(scene, renderer, first, sibling, draw)
     await scene.stepSceneHistory('undo');
     await settle();
     check(selected.querySelectorAll('svg').length === 2, 'Undo failed to restore the star');
+    const nearPlane = () => host.querySelector('path[data-plane="near"]');
+    check(!nearPlane(), 'Unselected default camera showed a guide');
     other.click();
     await settle();
     check(scene.selectedNode === sibling && scene.defaultCameraNode === first
       && other.getAttribute('aria-pressed') === 'true', 'Camera selection changed default or chose sibling');
+    await frame();
+    const guide = nearPlane().ownerSVGElement;
+    const perspective = nearPlane().getAttribute('d');
+    check(perspective && getComputedStyle(guide).pointerEvents === 'none'
+      && guide.querySelectorAll('path').length === 5, 'Missing or interactive perspective guide');
+    sibling.cameraRuntime.setLens({ projection: 'Orthographic', nearClip: -1, farClip: 3, orthographicSize: 0.5 });
+    await frame();
+    check(nearPlane().getAttribute('d') !== perspective && guide.querySelectorAll('path').length === 4
+      && guide.querySelector('path[data-plane="far"]').getAttribute('d'), 'Live lens change left stale guide');
+    sibling.resetRuntime();
+    scene.setSelected(sibling.parent);
+    await settle();
+    check(!nearPlane(), 'Camera guide survived selection of a non-camera');
     light.click();
     await settle();
     check(scene.selectedNode === scene.root && paired.getAttribute('aria-pressed') === 'true', 'Shared light selection');
@@ -53,6 +68,9 @@ export async function verifyCameraMarkers(scene, renderer, first, sibling, draw)
     await scene.pendingSaves;
     check(scene.selectedNode === first && first.renderNode.translate[0] === 3
       && scene.sceneUndo.length === edits, 'Short click dragged the inactive camera');
+    await settle();
+    await frame();
+    check(getComputedStyle(nearPlane()).strokeDasharray !== 'none', 'Inactive guide should be dashed');
     pointer(selected, 'pointerdown', 0);
     pointer(overlay, 'pointermove', -10);
     pointer(overlay, 'pointerup', -20);

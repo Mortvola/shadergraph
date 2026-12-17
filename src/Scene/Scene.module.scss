@@ -31,7 +31,8 @@
   pointer-events: none;
 }
 
-.spotLightGuide {
+.spotLightGuide,
+.cameraFrustum {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -44,6 +45,25 @@
   path {
     vector-effect: non-scaling-stroke;
   }
+}
+
+.cameraFrustum {
+  stroke: #80ceff;
+  stroke-width: 1.5;
+
+  &[data-inactive='true'] {
+    stroke: #98a8b3;
+    stroke-dasharray: 5 4;
+  }
+}
+
+.cameraRays {
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.cameraUp {
+  stroke-width: 2;
 }
 
 .spotLightOuterCone {
