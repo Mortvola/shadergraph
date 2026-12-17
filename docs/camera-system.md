@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1, C2 and the C3.1.0 audit complete. C3.1.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1, C2 and C3.1.0–C3.1.1 complete. C3.1.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -152,7 +152,7 @@ Projection changes preserve both lens settings. Set a positive near plane before
 The [scene object reference audit](scene-object-references.md) covers the operation matrix, current limitations, proposed transaction design and regression cases. Keep the scene default, runtime active camera and editor preview independent.
 
 - [x] **C3.1.0** — Audit object identity, hierarchy edits, history and persistence. Completed December 17, 2026.
-- [ ] **C3.1.1** — Review the partial C3.1 work against the audit. Extract the shared root-relative reference, traversal and resolver. Preserve clip serialization and self-only playback. Test round trips, repeated placements and ambiguous keys.
+- [x] **C3.1.1** — [Shared scene object references](../src/Scene/SceneObjectReference.ts) now serve animation editing and playback. Clip keys and the self-only playback shortcut are unchanged. Duplicate addresses cannot bind. Completed December 17, 2026.
 - [ ] **C3.1.2** — Capture structural correspondence for moves, conversion, deletion and supported history replay. Test remapping relative to different roots. Leave shared clips unchanged when consumers disagree.
 - [ ] **C3.1.3** — Follow reverse prefab dependencies for unopened scenes. Test transactional reference updates, stale writes, rollback and cache invalidation with fixture owners. Measure before adding a dependency index.
 - [ ] **C3.1.4** — Distinguish unassigned, invalid, missing, ambiguous, incompatible and inactive targets. Test safe recovery, explicit repair and runtime access without per-frame resolution.

@@ -669,6 +669,13 @@ test('prefab conversion keeps original and generated identities across history',
       const outer = await PropertyScene.fromDescriptor(world);
       const instance = outer.root.children[0];
       const leaf = instance.children[0].children[0];
+      const address = JSON.parse(JSON.stringify(references.referenceFor(outer.root, leaf)));
+      const modifier = scene.root.children[0].modifierNode;
+      assert.deepEqual(address, modifier
+        ? { instancePath: [placement.id, modifier.id], nodeId: childId ^ modifier.id }
+        : { instancePath: [placement.id], nodeId: childId });
+      const index = new references.SceneReferenceIndex(references.descendants(outer.root, false));
+      assert.equal(index.resolve(address).node, leaf);
       assert.equal(leaf.getPathId(instance.modifierNode), childId);
       assert.equal(leaf.sceneObject.id, objectId);
       assert.equal(leaf.sceneObject.name.get(), 'Outer override');
@@ -4210,15 +4217,20 @@ test('animation player presence persists but preview transforms stay on a single
 });
 
 const delivered = [];
+const references = load('src/Scene/SceneObjectReference.ts');
 const clipModule = load('src/Animation/Clip.ts', {
+  '../Scene/SceneObjectReference.ts': references,
   '../Properties/Animation.ts': animationFields, './Material.ts': load('src/Animation/Material.ts'),
 });
-const bindingModule = load('src/Animation/Bindings.ts', { '../Properties/Animation.ts': animationFields });
+const bindingModule = load('src/Animation/Bindings.ts', {
+  '../Properties/Animation.ts': animationFields, '../Scene/SceneObjectReference.ts': references,
+});
 const trackBindings = load('src/Animation/TrackBindings.ts', {
   './Clip.ts': clipModule, './Bindings.ts': bindingModule, './Sequence.ts': load('src/Animation/Sequence.ts'),
 });
 const playbackMachine = load('src/Animation/Machine.ts');
 const playbackModule = load('src/Animation/Playback.ts', {
+  '../Scene/SceneObjectReference': references,
   './TrackBindings': trackBindings,
   './AnimationPlayer': { default: AnimationPlayer },
   './Machine': playbackMachine,
@@ -4269,8 +4281,8 @@ test('steady playback reuses sparse bindings and reads live vectors without reso
   const targets = playback.targets;
   assert.equal(targets.size, 1);
   const guards = [
-    [clipModule, 'propertySpec'], [clipModule, 'constrain'], [clipModule, 'addressKey'],
-    [bindingModule, 'descendants'], [bindingModule, 'readProperties'], [playback, 'rebuild'],
+    [clipModule, 'propertySpec'], [clipModule, 'constrain'], [references, 'referenceKey'],
+    [references, 'descendants'], [bindingModule, 'readProperties'], [playback, 'rebuild'],
     [playback, 'compilePlayer'], [playback, 'layout'], [trackBindings.Destination.prototype, 'bind'],
     [inheritance, 'resolveFields'], [inheritance, 'placementLayers'], [inheritance, 'modifierChain'],
   ].map(([owner, key]) => t.mock.method(owner, key));
@@ -8069,7 +8081,7 @@ test('nested animated light cubes isolate live changes from overrides, history a
       ...Object.values(node.sceneObject.components).map(props => t.mock.method(props, 'toDescriptor')),
     ]);
     probes.push(t.mock.method(playback, 'compilePlayer'), t.mock.method(playback, 'rebuild'),
-      t.mock.method(bindingModule, 'descendants'), t.mock.method(inheritance, 'resolveFields'));
+      t.mock.method(references, 'descendants'), t.mock.method(inheritance, 'resolveFields'));
     a.transformRuntime.translateBy(1, 2, 0);
     a.lightRuntime.color[1] = 0.125;
     assert.throws(() => a.transformRuntime.translateBy(2, 3, NaN));
@@ -8180,7 +8192,7 @@ test('overlapping nested clips release just the contested axis and recover after
       sequence: [child(2, 0), child(2, 0.5), child(3, 1.25)] }],
     [2, motion(20)], [3, motion(30)],
   ], { deep: false });
-  const walk = t.mock.method(bindingModule, 'descendants');
+  const walk = t.mock.method(references, 'descendants');
   const playback = new playbackModule.default(actor, { find: id => ({ clip: clips.get(id) }) });
   playback.play();
   actor.transformRuntime.setPosition(5, 4, 3);
@@ -8218,7 +8230,7 @@ test('nested blend playback orders events across a fade and releases inactive ch
     { duration: 3, tracks: [bindingTrack('translate', 'y', 20)], sequence: [event('early', 0.25), event('mid', 1.25)] },
     { duration: 1, tracks: [bindingTrack('translate', 'x', 2)], sequence: [event('exit', 1)] },
   ];
-  const walk = t.mock.method(bindingModule, 'descendants');
+  const walk = t.mock.method(references, 'descendants');
   const playback = new playbackModule.default(actor, { find: id => ({ clip: clips[id - 1] }) });
   const graph = new SceneGraph();
   graph.addNode(actor.renderNode);
@@ -8260,7 +8272,7 @@ test('paused component replacement reconnects Light channels and emitter scalars
   const emitter = node.particleSystem;
   const detach = t.mock.method(emitter, 'detachEmitter');
   const compile = t.mock.method(playback, 'compilePlayer');
-  const resolve = t.mock.method(bindingModule, 'descendants');
+  const resolve = t.mock.method(references, 'descendants');
   const rebuild = t.mock.method(playback, 'rebuild');
   const { components } = bindingObject({
     Light: { color: [1, 2, 3, 1] }, ParticleSystem: { emissions: { rate: 23 } },
@@ -8333,7 +8345,7 @@ test('paused shader edits rebind both material slots without rebuilding sequence
   playback.seek(1);
   const [cube, emitter] = tintHandles(node);
   const guards = [[playback, 'compilePlayer'], [playback, 'layout'], [playback.simulation, 'invalidate'],
-    [bindingModule, 'descendants']].map(([owner, key]) => t.mock.method(owner, key));
+    [references, 'descendants']].map(([owner, key]) => t.mock.method(owner, key));
   const rebuild = t.mock.method(playback, 'rebuild');
   cube.value = [0, 1, 0, 1];
   assert.equal(rebuild.mock.callCount(), 0);
@@ -8429,7 +8441,7 @@ test('paused bindings isolate material edits, preserve commands across reparenti
   left.animationPlayerRuntime.pause();
   const source = playback.sources.get(player);
   const sibling = playback.targets.get(right);
-  const resolve = t.mock.method(bindingModule, 'descendants');
+  const resolve = t.mock.method(references, 'descendants');
   const compile = t.mock.method(playback, 'compilePlayer');
   const rebuild = t.mock.method(playback, 'rebuild');
   const reset = t.mock.method(playback.simulation, 'invalidate');
@@ -8492,6 +8504,29 @@ test('paused bindings isolate material edits, preserve commands across reparenti
   assert.equal(rebuild.mock.callCount(), count);
 });
 
+test('playback releases a duplicate address and rebinds when it becomes unique again', () => {
+  const root = bindingActor();
+  const child = () => new SceneNode.default(2, 1, HeadlessSceneObject.fromDescriptor(
+    { id: 2, name: 'Child' }, new Map([['Transform', {}]])), {});
+  const first = child();
+  const second = child();
+  root.addNode(first);
+  const track = bindingTrack('translate', 'x', 9);
+  track.target.nodeId = 2;
+  const clip = { duration: 4, tracks: [track, bindingTrack('translate', 'y', 5)] };
+  const playback = new playbackModule.default(root, { find: () => ({ clip }) });
+  playback.seek(1);
+  assert.equal(first.renderNode.translate[0], 9);
+  root.addNode(second);
+  assert.match(playback.warning, /missing/);
+  assert.equal(first.renderNode.translate[0], 0);
+  assert.equal(second.renderNode.translate[0], 0);
+  assert.equal(root.renderNode.translate[1], 5);
+  root.removeNode(first);
+  assert.equal(second.renderNode.translate[0], 9);
+  playback.stop();
+});
+
 test('nested clip replacement recovers missing tracks and respects prefab addresses while paused', t => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
     ['Transform', {}], ['AnimationPlayer', { autoplay: 1 }],
@@ -8508,7 +8543,7 @@ test('nested clip replacement recovers missing tracks and respects prefab addres
   playback.seek(1);
   assert.match(playback.warning, /missing/);
   const compile = t.mock.method(playback, 'compilePlayer');
-  const walk = t.mock.method(bindingModule, 'descendants');
+  const walk = t.mock.method(references, 'descendants');
   const rebuild = t.mock.method(playback, 'rebuild');
   mobx.runInAction(() => clips.set(3, nested));
   assert.equal(rebuild.mock.callCount(), 0);

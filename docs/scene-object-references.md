@@ -2,6 +2,14 @@
 
 **C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. This is a design and code audit. The camera reference and automatic remapping are still planned. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
 
+## C3.1.1 implementation
+
+The [shared resolver](../src/Scene/SceneObjectReference.ts) uses the same serialized addresses as existing clips. Use `referenceFor(root, target)` for a known placement. It returns `undefined` for a detached or out-of-scope target. Build `new SceneReferenceIndex(descendants(root, false))` once per hierarchy snapshot and call `resolve(reference)` to distinguish resolved, invalid, missing and ambiguous addresses. Rebuild after structural changes. Resolve the object before testing component availability.
+
+[Playback](../src/Animation/Playback.ts) validates addresses during compilation, caches the index per player on demand and skips ambiguous tracks. Self-only tracks bypass the index. The [animation editor](../src/AnimationEditor/AnimationDock.tsx) excludes conflicting placements from binding choices. A changed address still requires remapping in C3.1.2.
+
+Run `node --test tests/animation-*.test.mjs tests/scene-object-reference.test.mjs` for clip compatibility and resolver cases. The scene-history suite also checks the address after conversion and replay, plus paused playback when a duplicate appears and disappears.
+
 ## Decision
 
 Keep the ordered address relative to an explicit root. For a saved default camera the root is the scene. For an animation track it is the player. Preserve the existing prefab override encoding. Repair changes in address as part of the structural write. Start with the existing reverse prefab graph for closed scenes. A separate reference index can wait until measurements or another reference owner justify it.
@@ -19,7 +27,7 @@ Suppose a scene contains two placements A and B of Vehicle. The default camera i
 
 The server's `app/Models/TreeUtils.ts` function `createPrefab` changes every traversed row's ID to `oldId ^ modifierId`, moves it to the new definition, rewrites ordinary parent links and moves modification records keyed by those rows. The scene object ID survives. XOR cancels the extra boundary for the outer override. The ordered address changes in **both** fields. A player inside the converted subtree may also need a new descendant ID even though the new boundary is above its root. Preserve B throughout. Looking up the surviving scene object alone also finds A.
 
-## Baseline guarantees
+## C3.1.0 baseline guarantees
 
 [SceneNode](../src/Scene/Types/SceneNode.ts) uses the modifier's ID and scene for edits at an instance root. [Binding traversal](../src/Animation/Bindings.ts) uses the expanded definition node and includes the target's own modifier when crossing into it below the root. The root has the reserved self address. [Clip keys](../src/Animation/Clip.ts) preserve path order. Names and ordinary parent IDs play no part.
 

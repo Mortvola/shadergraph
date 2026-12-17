@@ -3,7 +3,8 @@ import { ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, Circle, Copy
   Diamond, Film, Redo2, Undo2, Magnet, Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
 import { computed } from 'mobx';
-import { descendants, pinnedParticleValues, readProperties } from '../Animation/Bindings';
+import { descendants, SceneReferenceIndex } from '../Scene/SceneObjectReference';
+import { pinnedParticleValues, readProperties } from '../Animation/Bindings';
 import { degToRad, radToDeg } from '../Renderer/Math';
 import { observer } from 'mobx-react-lite';
 import AnimationPlayer, { type Position, type PositionPreview } from '../Animation/AnimationPlayer';
@@ -256,16 +257,22 @@ const AnimationDock = observer(function AnimationDock({
   const component = components?.[ComponentType.AnimationPlayer];
   const player = component instanceof AnimationPlayer && transform ? component : undefined;
   const bound = open && player !== undefined && player === previewing;
-  const bindings = React.useMemo(() => computed(() => {
+  const placements = React.useMemo(() => computed(() => {
     const entries = open && node ? descendants(node) : [];
+    const index = new SceneReferenceIndex(entries);
     const counts = new Map<string, number>();
     for (const { label } of entries) counts.set(label, (counts.get(label) ?? 0) + 1);
     return entries.flatMap(({ node, address, label }) => {
-      const authored = readProperties(node.sceneObject.components, node.animatedMaterials);
-      const name = counts.get(label) === 1 ? label : label + ' ' + addressKey(address);
-      return authored.translate ? [{ node, address, label: name, authored }] : [];
+      const key = addressKey(address);
+      if (!index.lookup(key)) return [];
+      return [{ node, address, label: counts.get(label) === 1 ? label : label + ' ' + key }];
     });
   }), [node, open]).get();
+  const bindings = React.useMemo(() => computed(() => placements.flatMap(placement => {
+    const { node } = placement;
+    const authored = readProperties(node.sceneObject.components, node.animatedMaterials);
+    return authored.translate ? [{ ...placement, authored }] : [];
+  })), [placements]).get();
   const byAddress = React.useMemo(() => new Map(bindings.map(b => [addressKey(b.address), b])), [bindings]);
 
   const library = project.clips;

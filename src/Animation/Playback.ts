@@ -6,7 +6,7 @@ import type ParticleSystem from '../Renderer/ParticleSystem/ParticleSystem';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
-import { descendants } from './Bindings';
+import { descendants, isSceneObjectReference, SceneReferenceIndex } from '../Scene/SceneObjectReference';
 import { Destination, type Input } from './TrackBindings';
 import {
   addressKey, constrainValue, rootPosition, sample, type Clip, type PropertySpec, type PropertyTrack,
@@ -33,7 +33,7 @@ type Owner = {
   node: SceneNode,
   player: AnimationPlayer,
   plan: IComputedValue<PlayerPlan>,
-  addresses?: IComputedValue<Map<string, SceneNode>>,
+  addresses?: IComputedValue<SceneReferenceIndex>,
 };
 type Binding = {
   inputs: TrackInput[],
@@ -279,7 +279,14 @@ export default class Playback {
     const source = { commandsChanged, span, events, clips, sequences, machine, hasEvents };
     const tracks: TrackInput[] = [];
     for (const clip of reachable) {
-      for (const track of clip.tracks) tracks.push({ source, clip, track, address: addressKey(track.target) });
+      for (const track of clip.tracks) {
+        // Invalid IDs such as NaN serialize to null and could otherwise bind to self.
+        if (!isSceneObjectReference(track.target)) {
+          missing++;
+          continue;
+        }
+        tracks.push({ source, clip, track, address: addressKey(track.target) });
+      }
     }
     return { source, tracks, missing };
   }
@@ -317,14 +324,13 @@ export default class Playback {
       missing += compiled.missing;
       if (!compiled.tracks.length) continue;
       // Self-only players never need a second walk of their descendants.
-      let nodes: Map<string, SceneNode> | undefined;
+      let nodes: SceneReferenceIndex | undefined;
       for (const input of compiled.tracks) {
         if (input.address !== rootAddress && !nodes) {
-          owner.addresses ??= computed(() => new Map(descendants(node, false).map(child =>
-            [addressKey(child.address), child.node])));
+          owner.addresses ??= computed(() => new SceneReferenceIndex(descendants(node, false)));
           nodes = owner.addresses.get();
         }
-        const target = input.address === rootAddress ? node : nodes!.get(input.address);
+        const target = input.address === rootAddress ? node : nodes!.lookup(input.address);
         if (!target) { missing++; continue; }
         const inputs = groups.get(target);
         if (inputs) inputs.push(input);

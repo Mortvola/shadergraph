@@ -1,7 +1,8 @@
+import { referenceKey as addressKey, type SceneObjectReference } from '../Scene/SceneObjectReference.ts';
 import { labels, type MaterialKey } from './Material.ts';
 import { registry, type Component } from '../Properties/Animation.ts';
 
-export { registry };
+export { registry, addressKey };
 
 export const axes = ['x', 'y', 'z', 'w'] as const;
 export type Axis = typeof axes[number];
@@ -19,7 +20,7 @@ export function propertySpec(property: Property) {
     min: -Infinity, max: Infinity, base: 0, discrete: false };
 }
 export const properties = Object.keys(registry) as Property[];
-export type Address = { instancePath: readonly number[], nodeId: number | null };
+export type Address = SceneObjectReference;
 export type Target = Address & { component: Component, property: Property };
 
 export function bind(address: Address, property: Property): Target {
@@ -37,10 +38,6 @@ export function constrainValue({ min, max, discrete }: PropertySpec, value: numb
 }
 
 export const rootPosition: Target = { instancePath: [], nodeId: null, component: 'Transform', property: 'translate' };
-
-export function addressKey({ instancePath, nodeId }: Address) {
-  return JSON.stringify([instancePath, nodeId]);
-}
 
 export function targetKey(target: Target) {
   return addressKey(target) + target.component + '.' + target.property;
