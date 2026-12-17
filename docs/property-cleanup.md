@@ -62,7 +62,9 @@ At 10.0 a silent rate replacement created a full particle snapshot and registere
 
 ## Runtime boundaries
 
-The 10.4.0–10.4.4 checks cover live access, [binding invalidation](scene-history-testing.md#animation-binding-invalidation) and [GPU writes](property-benchmarks.md#milestone-1043--gpu-dirty-tracking). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
+The [integration regression](scene-history-testing.md#runtime-integration-verification) exercises both material slots and all five components on a nested placement. The [performance report](property-benchmarks.md#milestone-1045--runtime-integration-verification) records the initial allocation miss and repeat.
+
+The 10.4.0–10.4.5 checks cover live access, [binding invalidation](scene-history-testing.md#animation-binding-invalidation) and [GPU writes](property-benchmarks.md#milestone-1043--gpu-dirty-tracking). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
 
 | Area | Setup or change | Repeated access |
 | --- | --- | --- |

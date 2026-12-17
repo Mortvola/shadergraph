@@ -6886,6 +6886,72 @@ test('warmed runtime handles isolate all five components and both material slots
   t.diagnostic('100 live iterations across five components and two material slots, zero authoring calls');
 });
 
+test('removing a paused scene restores persisted placement values and preserves pending redo', async t => {
+  const { scene, local, sibling, materialManager, reopened } = await runtimePlacements(t);
+  editEmission(local, 'rate', 21);
+  await scene.pendingSaves;
+  await scene.renameNode(local, 'Temporary');
+  await scene.stepSceneHistory('undo');
+  await scene.pendingSaves;
+  assert.ok(scene.sceneUndo.length && scene.sceneRedo.length);
+  const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+  const before = history();
+  const values = node => [
+    [...node.transformRuntime.position], [...node.lightRuntime.color], node.cubeRuntime.castShadows,
+    node.animationPlayerRuntime.speed, node.particleRuntime.emissionRate,
+    ...tintHandles(node).map(handle => [...handle.value]),
+  ];
+  const expected = [local, sibling].map(values);
+  assert.equal(local.particleRuntime.emissionRate, 21);
+  assert.equal(sibling.particleRuntime.emissionRate, 12);
+  const writes = [t.mock.method(scene, 'recordSceneEdit'), t.mock.method(scene.saves, 'enqueue'),
+    t.mock.method(materialManager.saves, 'enqueue')];
+  const graph = renderGraph(t);
+  scene.renderScene();
+  const clip = { duration: 2, tracks: [
+    bindingTrack('translate', 'x', 4), bindingTrack('color', 'x', 0.5),
+    bindingTrack('emissionRate', 'x', 8), bindingTrack(cubeTint, 'w', 0.5),
+    bindingTrack(particleTint, 'w', 0.25),
+  ] };
+  const playback = new playbackModule.default(scene.root, { find: () => ({ clip }) });
+  store.mainView.playback = playback;
+  playback.play();
+  await playback.frame(0, graph, async () => {});
+  const [cube, emitter] = tintHandles(local);
+  local.transformRuntime.setPosition(7, 3, 0);
+  local.lightRuntime.color = [1, 0, 1, 1];
+  local.cubeRuntime.castShadows = false;
+  local.animationPlayerRuntime.speed = 2;
+  local.particleRuntime.emissionRate = 55;
+  playback.pause();
+  cube.value = [0, 1, 0, 1];
+  emitter.value = [0, 0, 1, 1];
+  await playback.frame(250, graph, async () => {});
+  assert.equal(local.transformRuntime.worldMatrix[12], 4);
+  assert.equal(local.transformRuntime.worldMatrix[13], 3);
+  assert.deepEqual([...local.light.renderColor], [0.5, 0, 1, 1]);
+  const preview = local.positionPreview.components;
+  assert.equal(preview.emissionRate[0], 8);
+  assert.deepEqual([...preview[cubeTint]], [0, 1, 0, 0.5]);
+  assert.deepEqual([...preview[particleTint]], [0, 0, 1, 0.25]);
+  assert.deepEqual(values(sibling), expected[1]);
+
+  scene.removeScene();
+  assert.equal(graph.particleSystems.size, 0);
+  scene.renderScene();
+  assert.equal(tintHandles(local)[0], cube);
+  assert.equal(tintHandles(local)[1], emitter);
+  assert.deepEqual([local, sibling].map(values), expected);
+  await scene.pendingSaves;
+  for (const write of writes) assert.equal(write.mock.callCount(), 0);
+  assert.equal(history(), before);
+  assert.deepEqual((await reopened()).map(values), expected);
+  await scene.stepSceneHistory('redo');
+  await scene.pendingSaves;
+  assert.equal((await reopened())[0].sceneObject.name.get(), 'Temporary');
+  scene.dispose();
+});
+
 test('invalid live writes preserve all channels, material bindings, siblings and redo', async t => {
   const { scene, local, sibling, materialManager } = await runtimePlacements(t);
   await scene.renameNode(local, 'Performer');

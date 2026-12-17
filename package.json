@@ -50,6 +50,7 @@
     "bench:particles": "node tests/performance/run.mjs --particles",
     "check:particles": "node tests/performance/check.mjs --particles",
     "bench:properties": "node tests/performance/run.mjs",
+    "check:runtime": "node tests/performance/check.mjs --integration",
     "check:properties": "node tests/performance/check.mjs",
     "test:properties": "tsc -p tests/properties && node --test tests/properties/*.test.mjs"
   },

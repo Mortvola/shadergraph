@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.4.4 complete. Milestone 10.4.5 (runtime integration) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.4.5 complete. Milestone 10.5 (scaling) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -853,6 +853,12 @@ Moving a placement within the same render graph keeps its emitter, pending reque
 
 Prefab navigation retains only the scene and node IDs needed for Back. Each successful transition releases the previous tree and reconstructs placements. Leaving the scene invalidates pending navigation. The [regression tests](scene-history-testing.md#scene-and-binding-lifetimes) check identities, observer counts and graph membership. Retained heap and scaling measurements remain in 10.5.
 
+## Milestone 10.4.5 — Runtime integration verification
+
+The [integration checks](scene-history-testing.md#runtime-integration-verification) cover live writes, animation overlays, rendering, scene removal and persistence. Playback observes binding changes at the session level. Warmed property access and frame sampling reuse resolved values without reading placement inheritance or serializing descriptors. Removing a paused scene restores authored placement values and leaves pending redo intact.
+
+All 23 workloads passed their original budgets. The [10.0 comparison](property-benchmarks.md#milestone-1045--runtime-integration-verification) recorded one shader allocation miss that passed on repeat. Keep it in the 10.6 review alongside the partial-channel and billboard measurements. Measure setup, retained heap and animation fan-out in 10.5.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -875,7 +881,7 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 - [x] **Inventory whole-component saves.** See the [10.0 audit](property-cleanup.md#which-writes-still-use-snapshots) for the remaining writers and their tests.
 - [x] **Retire redundant component autosaves.** Transform and particle edits use explicit fields. [Milestone 10.2.1](#milestone-1021--particle-autosave-removal) retains the field-only failure and replay tests.
 - [x] **Consolidate remaining descriptor writes.** [Retired the legacy queue](#milestone-1034--retire-obsolete-descriptor-paths) after migrating Animation Player assignments and names.
-- [ ] **Verify runtime isolation after cleanup.** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
+- [x] **[Verify runtime isolation after cleanup](#milestone-1045--runtime-integration-verification).** Audit remaining reactions and descriptor reads in playback, simulation and rendering. Keep binding refreshes on structural changes and GPU uploads on dirty values. Exercise direct live writes during playback and after stop. Verify that steady-state access performs no inheritance lookup, descriptor serialization, database write or history operation. Check that replacing a scene releases obsolete bindings and that writes to one placement leave its siblings unchanged.
 
 ### Scaling questions to measure
 
@@ -962,7 +968,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.4.2. Verify animation binding invalidation | [Check clip, hierarchy, component and asset changes](#milestone-1042--animation-binding-invalidation). Verify unchanged frames reuse bindings and Stop releases the session observer. |
 | [x] | 10.4.3. Verify GPU dirty tracking | [Trace live, animated and masked parameter changes through material and light uploads](#milestone-1043--gpu-dirty-tracking). Check identical values, resource replacement and paused retries. |
 | [x] | 10.4.4. Verify scene and binding lifetimes | [Distinguish cached scene switches, prefab navigation, reparenting and permanent removal](#milestone-1044--scene-and-binding-lifetimes). Check emitters, subscriptions, pending loads and fresh bindings on return. |
-| [ ] | 10.4.5. Verify runtime integration | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
+| [x] | 10.4.5. [Verify runtime integration](#milestone-1045--runtime-integration-verification) | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
 

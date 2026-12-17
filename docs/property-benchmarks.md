@@ -64,6 +64,8 @@ The three-launch check on the M1 above passed all eight workloads without changi
 
 ## Regression checks
 
+Run `npm run check:runtime` for all four suites in sequence. Each suite launches Chrome three times and compares the same summary against its original reference and, where available, its milestone 10.0 reference. Particle editing has only the original reference. Budget misses leave the command with a nonzero exit status after the remaining suites run. The command writes no reference files.
+
 Run `npm run check:properties` before and after a migration. This launches three fresh Chrome sessions in sequence. Each runs the full suite above. For each metric the check takes the middle of the three results, including the middle of the three p95 values. A single unusually slow launch cannot fail a timing budget. The command prints the measurements and exits with a nonzero status for a failed workload, invalid comparison or exceeded limit. A regression report includes the workload, metric, reference, actual value and limit.
 
 The [reference file](../tests/performance/baseline.json) uses the M1 environment above. The runner checks CPU model, architecture, OS and release, browser build and V8 version. To compare on a different machine or after an update, capture a local reference **before** changing the editor, then use that same file after the change.
@@ -605,3 +607,19 @@ A diagnostic comparison used temporary copies of `27001d0` and the 10.4.3 implem
 On December 16, 2026 the [lifetime checks](scene-history-testing.md#scene-and-binding-lifetimes) passed three cycles each of scene switching, prefab navigation and cached emitter reuse. The WebGPU fixture passed 45 frames with 11 lighting uploads. These checks measure subscriptions, component membership and batch reuse. Retained heap after repeated navigation remains a 10.5 measurement.
 
 All 18 property, animation and particle workloads passed the original references. The first three-launch captures passed 17 of 18 against the unchanged 10.0 references. Billboard pose preparation measured 91,012.4 sampled bytes per step against a 90,507.3 limit. A second three-launch particle run measured 79,522.8 and passed all five workloads against both references. The partial-channel animation workload passed both references on the first run.
+
+## Milestone 10.4.5 — Runtime integration verification
+
+On December 16, 2026 the [integration checks](scene-history-testing.md#runtime-integration-verification) passed 145 scene-history tests, both Inspector runs and 45 WebGPU frames with 11 lighting uploads. The first run of `npm run check:runtime` used unchanged references and limits.
+
+| Suite | Original | Milestone 10.0 |
+| --- | ---: | ---: |
+| Properties | 8/8 | 8/8 |
+| Animation | 5/5 | 4/5 |
+| Particles | 5/5 | 5/5 |
+| Particle editing | 5/5 | No reference |
+| Total | 23/23 | 17/18 |
+
+The runtime workload took 0.9 ms median and 1.0 ms p95 for 1,048,576 scalar reads. Allocation sampling reported zero bytes for those reads. The emission rate getter reads a stored number directly. Sampling alone cannot establish that every read is allocation free.
+
+The first run failed the 10.0 shader parameter allocation check at 33,614.4 sampled bytes per step against a 27,864.4 limit. A fresh three-launch animation capture measured 18,887 bytes per step and passed all five workloads against both references. The earlier partial-channel and billboard pose misses did not recur. Retain all three cases for the 10.6 review. The 10.5 scaling measurements still need to cover setup, retained heap, animation fan-out and repeated prefab navigation.

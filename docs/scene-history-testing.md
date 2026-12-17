@@ -124,6 +124,26 @@ Run `npm run test:scene-history`. The tests use the production scene graph with 
 
 Use the [ownership table](property-cleanup.md#scene-ownership) when evaluating these counts. Heap measurements are separate from the functional tests.
 
+## Runtime integration verification
+
+Run these checks sequentially on the benchmark host. Keep Chrome idle during the final command.
+
+```sh
+npm run test:properties
+node --test tests/animation*.test.mjs tests/performance/budgets.test.mjs
+npm run test:scene-history
+npm run test:rendering
+npm run test:inspector
+npm run test:inspector-saved
+npm run check:runtime
+```
+
+The paused scene removal test saves an emission rate override on one of two placements and undoes a rename. It writes live values on all five components, pauses playback and changes both tints. Animated channels must win while the other channels show the live values. The sibling retains its own base values.
+
+Removing and displaying the scene again must restore the saved values and reuse both material handles. No scene or material saves or history entries may be queued. The test compares both placements with a fresh database load, redoes the rename on the original scene and verifies it through another load.
+
+The rendering test checks GPU uploads separately. The Inspector checks cover gestures and reopening saved content. See the [benchmark results](property-benchmarks.md#milestone-1045--runtime-integration-verification) for the reference comparisons.
+
 ## Scene save recovery
 
 Run `npm run test:scene-history` to check these cases against temporary PostgreSQL storage.
