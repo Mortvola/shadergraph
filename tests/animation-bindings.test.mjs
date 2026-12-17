@@ -41,3 +41,10 @@ test('preview counts overlapping sequence channels once and releases conflicts o
   assert.equal(preview(2.25).conflicts, 0);
   assert.equal(preview(0).conflicts, 0);
 });
+
+test('invalid numeric IDs cannot alias self in pinned preview', () => {
+  const malformed = { ...rootPosition, nodeId: NaN };
+  const clip = { duration: 1, tracks: [{ target: malformed, channels: { x: curve(99) } }] };
+  const preview = compilePreview(compileSequence(1, clip, () => undefined));
+  assert.equal(preview(0).sampled.size, 0);
+});

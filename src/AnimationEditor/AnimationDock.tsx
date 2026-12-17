@@ -3,7 +3,7 @@ import { ChevronsDownUp, ChevronsUpDown, ChevronDown, ChevronRight, Circle, Copy
   Diamond, Film, Redo2, Undo2, Magnet, Minus, Pause, Play, Plus,
   Repeat, SkipBack, Square, StepBack, StepForward, Trash2, X } from 'lucide-react';
 import { computed } from 'mobx';
-import { descendants, SceneReferenceIndex } from '../Scene/SceneObjectReference';
+import { descendants, referenceLabels, SceneReferenceIndex, type ReferenceStatus } from '../Scene/SceneObjectReference';
 import { pinnedParticleValues, readProperties } from '../Animation/Bindings';
 import { degToRad, radToDeg } from '../Renderer/Math';
 import { observer } from 'mobx-react-lite';
@@ -257,16 +257,17 @@ const AnimationDock = observer(function AnimationDock({
   const component = components?.[ComponentType.AnimationPlayer];
   const player = component instanceof AnimationPlayer && transform ? component : undefined;
   const bound = open && player !== undefined && player === previewing;
-  const placements = React.useMemo(() => computed(() => {
+  const { placements, placementIndex } = React.useMemo(() => computed(() => {
     const entries = open && node ? descendants(node) : [];
     const index = new SceneReferenceIndex(entries);
     const counts = new Map<string, number>();
     for (const { label } of entries) counts.set(label, (counts.get(label) ?? 0) + 1);
-    return entries.flatMap(({ node, address, label }) => {
+    const placements = entries.flatMap(({ node, address, label }) => {
       const key = addressKey(address);
       if (!index.lookup(key)) return [];
       return [{ node, address, label: counts.get(label) === 1 ? label : label + ' ' + key }];
     });
+    return { placements, placementIndex: index };
   }), [node, open]).get();
   const bindings = React.useMemo(() => computed(() => placements.flatMap(placement => {
     const { node } = placement;
@@ -969,25 +970,56 @@ const AnimationDock = observer(function AnimationDock({
   const canRebind = activeTrack && bindings.length &&
     available.some(group => group.targets.some(target => target.property === active.property));
   const staged = Object.values(draft).some(row => row.some(v => v !== undefined));
-  const resolved = (t: Target) => byAddress.get(addressKey(t))?.authored[t.property];
-  const missing = player && clip.tracks.filter(track => !resolved(track.target)).length;
+  // Diagnostics observe component availability and activation separately from
+  // sampling. An inactive object stays bound so a track can enable it again.
+  const diagnostics = React.useMemo(() => {
+    const targets = clip.tracks.map(track => track.target);
+    if (!activeTrack) targets.push(active);
+    const checks = open && player ? targets.map(target => {
+      const binding = byAddress.get(addressKey(target));
+      const check = placementIndex.bind(target, () => !!binding?.authored[target.property]);
+      return { target, check };
+    }) : [];
+    return computed(() => {
+      const issues = new Map<Target, ReferenceStatus>();
+      const counts = new Map<ReferenceStatus, number>();
+      for (const { target, check } of checks) {
+        const status = check.status;
+        if (status === 'resolved') continue;
+        issues.set(target, status);
+        if (activeTrack || target !== active) counts.set(status, (counts.get(status) ?? 0) + 1);
+      }
+      const summary = [...counts].map(([status, count]) => referenceLabels[status] + ' (' + count + ')').join(' · ');
+      return { issues, summary };
+    });
+  }, [clip, active, activeTrack, open, player, byAddress, placementIndex]).get();
+  function issueLabel(target: Target) {
+    const issue = diagnostics.issues.get(target);
+    return issue ? referenceLabels[issue] + ' · ' : '';
+  }
   const trackTargets = clip.tracks.map(t => t.target);
   if (!activeTrack) trackTargets.push(active);
   function nodeLabel(target: Target) {
+    if (diagnostics.issues.get(target) === 'invalid') return 'Unknown object';
     return byAddress.get(addressKey(target))?.label ??
       (target.nodeId === null ? 'Player' : 'Node ' + [...target.instancePath, target.nodeId].join(' / '));
   }
   function trackLabel(target: Target) {
-    return (player && !resolved(target) ? 'Missing · ' : '') + nodeLabel(target)
+    return issueLabel(target) + nodeLabel(target)
       + ' · ' + propertyLabel(target.property);
   }
   function rowLabel(row: typeof rows[number]) {
     if (row.kind === 'node') return nodeLabel(row.target);
     if (row.kind === 'channel') return displaySpec(row.target.property).labels[row.axis];
-    return (player && !resolved(row.target) ? 'Missing · ' : '') + propertyLabel(row.target.property)
+    return issueLabel(row.target) + propertyLabel(row.target.property)
       + (row.target.property === 'rotate' ? ' °' : '');
   }
   function manageTrack(action: 'remove' | 'rebind', target?: Target) {
+    if (action === 'rebind') {
+      if (!target) return;
+      const selected = byAddress.get(addressKey(target));
+      if (!selected || !placementIndex.repair(selected.node, () => !!selected.authored[active.property])) return;
+    }
     pause();
     setDraft({ ...draft, [targetKey(active)]: [] });
     if (action === 'remove') {
@@ -1132,7 +1164,8 @@ const AnimationDock = observer(function AnimationDock({
             </div>)}
           </div> : <div className={s.labels}>
             <div>
-              <select disabled={recording} aria-label="Animation track" title={trackLabel(active)}
+              <select disabled={recording} aria-label="Animation track"
+                title={trackLabel(activeTrack?.target ?? active)}
                 value={targetKey(active)}
                 onChange={e => focusTrack(trackTargets[e.target.selectedIndex])}>
                 {trackTargets.map(t => <option key={targetKey(t)} value={targetKey(t)}>
@@ -1310,7 +1343,7 @@ const AnimationDock = observer(function AnimationDock({
           {!recording && <strong>{autoKey ? 'Auto-key' : staged ? 'Unkeyed pose'
             : doc.temporary ? 'Sample' : doc.error ? 'Unsaved'
             : doc.dirty ? 'Saving…' : 'Shared clip · Saved'}</strong>}
-          {!!missing && <span role="status">{missing} missing target{missing === 1 ? '' : 's'}</span>}
+          {diagnostics.summary && <span role="status">{diagnostics.summary}</span>}
           <span>{player ? (bound ? 'Previewing ' : 'Ready · ') + node?.sceneObject.name.get()
             : 'Select an object with Animation Player to preview in 3D'}</span>
         </footer>

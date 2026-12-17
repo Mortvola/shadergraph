@@ -6,7 +6,7 @@ import Inspector from '../../src/Inspector/Inspector';
 import AnimationDock from '../../src/AnimationEditor/AnimationDock';
 import ClipLibrary from '../../src/AnimationEditor/ClipLibrary';
 import Playback from '../../src/Animation/Playback';
-import { createClip, evaluate, insertKey } from '../../src/Animation/Clip';
+import { bind, createClip, evaluate, insertKey, targetKey } from '../../src/Animation/Clip';
 import { verifyTransform } from './transform.mjs';
 import { verifyFocusedUndo } from './focused-undo.jsx';
 import { verifyParticleGestures } from './particle-gestures.mjs';
@@ -114,6 +114,7 @@ window.verifyInspector = async () => {
   const sceneWrites = server.writes.length;
   await verifyAnimation(reopened, playback, clips.find(1), server.writes);
   const clipWrites = server.writes.length - sceneWrites;
+  await verifyReferenceRepair(reopened, clips.find(1), server.writes);
   const lightScene = await server.load();
   await select(lightScene.root);
   await verifyLight(lightScene, server.writes, field);
@@ -304,4 +305,39 @@ async function verifyAnimation(scene, playback, doc, writes) {
     && rotation().value === '0' && scale().value === '1'
     && writes.slice(start).every(url => url === '/api/animation-clips/1'),
     'Preview or recording contaminated the scene');
+}
+
+async function verifyReferenceRepair(scene, doc, writes) {
+  const missing = bind({ instancePath: [99], nodeId: 6 }, 'linear');
+  const incompatible = bind({ instancePath: [2], nodeId: 4 }, 'linear');
+  const valid = bind({ instancePath: [3, 5], nodeId: 6 }, 'linear');
+  doc.change(insertKey(insertKey(createClip(), 'x', 0, 8, missing), 'x', 0, 2, incompatible));
+  await doc.flush();
+  await settle();
+  const start = writes.length;
+  const tracks = () => document.querySelector('select[aria-label="Animation track"]');
+  const label = target => [...tracks().options].find(option => option.value === targetKey(target))?.text;
+  check(label(missing)?.includes('Missing object') && label(incompatible)?.includes('Incompatible target'),
+    'Missing objects and incompatible properties need distinct diagnostics');
+  tracks().value = targetKey(missing);
+  tracks().dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  const repair = document.querySelector('select[aria-label="Rebind track"]');
+  repair.value = targetKey(valid);
+  repair.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  await doc.flush();
+  check(writes.length === start + 1 && !scene.canUndoScene && evaluate(doc.clip, 0, valid).x === 8,
+    'Rebind must preserve the curve and write only the clip');
+  const parent = scene.root.children.find(node => node.actualNodeId === 3);
+  parent.transformRuntime.enabled = false;
+  await settle();
+  check(label(valid)?.includes('Inactive'), 'Ancestor activation was ignored');
+  parent.transformRuntime.enabled = true;
+  await settle();
+  check(!label(valid)?.includes('Inactive') && writes.length === start + 1, 'Recovery wrote an edit');
+  doc.history(false);
+  await doc.flush();
+  await settle();
+  check(label(missing)?.includes('Missing object'), 'Undo must restore the unresolved track');
 }

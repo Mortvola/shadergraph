@@ -4289,6 +4289,7 @@ const bindingModule = load('src/Animation/Bindings.ts', {
   '../Properties/Animation.ts': animationFields, '../Scene/SceneObjectReference.ts': references,
 });
 const trackBindings = load('src/Animation/TrackBindings.ts', {
+  '../Scene/SceneObjectReference.ts': references,
   './Clip.ts': clipModule, './Bindings.ts': bindingModule, './Sequence.ts': load('src/Animation/Sequence.ts'),
 });
 const playbackMachine = load('src/Animation/Machine.ts');
@@ -8367,7 +8368,7 @@ test('paused component replacement reconnects Light channels and emitter scalars
   assert.deepEqual([...node.light.renderColor], [0.5, 2, 4, 1]);
   assert.equal(rebuild.mock.callCount(), 1);
   mobx.runInAction(() => replace('Light'));
-  assert.match(playback.warning, /missing/);
+  assert.match(playback.warning, /incompatible/);
   assert.equal(playback.targets.get(node).color, undefined);
   mobx.runInAction(() => replace('Light', components.Light));
   assert.equal(playback.warning, '');
@@ -8581,11 +8582,12 @@ test('playback releases a duplicate address and rebinds when it becomes unique a
   playback.seek(1);
   assert.equal(first.renderNode.translate[0], 9);
   root.addNode(second);
-  assert.match(playback.warning, /missing/);
+  assert.match(playback.warning, /ambiguous/);
   assert.equal(first.renderNode.translate[0], 0);
   assert.equal(second.renderNode.translate[0], 0);
   assert.equal(root.renderNode.translate[1], 5);
   root.removeNode(first);
+  assert.equal(playback.warning, '');
   assert.equal(second.renderNode.translate[0], 9);
   playback.stop();
 });
@@ -8864,7 +8866,7 @@ test('paused particle replay publishes the final pose to the Inspector once, inc
   assert.equal(frames.at(-1), null);
 });
 
-test('camera presence, nested clip inheritance, validation, history and runtime isolation', async () => {
+test('camera presence, nested clip inheritance, validation, history and runtime isolation', async t => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
     user: process.env.DB_USER, database: process.env.DB_DATABASE,
@@ -8890,14 +8892,20 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(copy.cameraRuntime.fieldOfView, 52);
     copy.cameraRuntime.fieldOfView = 70;
     assert.equal(child.cameraRuntime.fieldOfView, 52);
+    const index = new references.SceneReferenceIndex(references.descendants(base.root, false));
+    const binding = index.bind({ instancePath: [], nodeId: null }, node => !!node.cameraRuntime);
+    assert.equal(binding.status, 'incompatible');
     assert.equal(base.root.cameraRuntime, undefined);
     const settings = cameraProperties.decode();
     await base.setComponentPresence(base.root, 'Camera', settings);
     assert.equal(base.root.cameraRuntime.fieldOfView, 45);
+    assert.equal(binding.status, 'resolved');
     await base.stepSceneHistory('undo');
+    assert.equal(binding.status, 'incompatible');
     assert.equal(base.root.cameraRuntime, undefined);
     await base.stepSceneHistory('redo');
     assert.equal(base.root.cameraRuntime.farClip, 1000);
+    assert.equal(binding.status, 'resolved');
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Camera';
     for (const patch of [{ nearClip: -1 }, { nearClip: 5, farClip: 5 }, { projection: 'Invalid' },
       { fieldOfView: 180 }, { orthographicSize: 0 }, { nearClip: null }, { extra: true }]) {
@@ -8915,7 +8923,27 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     await scene.instantiatePrefab(outer.id, scene.root);
     await scene.instantiatePrefab(outer.id, scene.root);
     const [first, sibling] = scene.root.children.map(n => n.children[0]);
-    const live = first.cameraRuntime;
+    const nested = new references.SceneReferenceIndex(references.descendants(scene.root, false));
+    const candidate = nested.repair(first, node => !!node.cameraRuntime);
+    const selected = nested.bind(candidate, node => !!node.cameraRuntime);
+    const live = selected.node.cameraRuntime;
+    const lookup = t.mock.method(nested, 'lookup');
+    const walk = t.mock.method(references, 'descendants');
+    const view = { lens: {}, setPose(pose) { this.pose = pose; } };
+    const historySize = scene.sceneUndo.length;
+    first.parent.transformRuntime.enabled = false;
+    assert.equal(live.prepareView(view), false);
+    assert.equal(selected.status, 'inactive');
+    assert.equal(sibling.active, true);
+    first.parent.transformRuntime.enabled = true;
+    assert.equal(selected.status, 'resolved');
+    assert.equal(selected.node.cameraRuntime, first.cameraRuntime);
+    for (let frame = 0; frame < 100; frame++) assert.equal(live.prepareView(view), true);
+    assert.equal(view.pose, live);
+    assert.equal(view.lens.far, 100);
+    assert.equal(walk.mock.callCount(), 0);
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal(scene.sceneUndo.length, historySize);
     assert.equal(live.farClip, 100);
     const modifier = first.getTopLevelModifierNode().modifierNode;
     for (const value of [{ nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {

@@ -1,3 +1,4 @@
+import { isSceneObjectReference } from '../Scene/SceneObjectReference.ts';
 import type { PositionPreview } from './AnimationPlayer';
 import type { MaterialKey } from './Material';
 import {
@@ -158,7 +159,7 @@ export function compilePreview(tree: { root: Sequence, sequences: Map<number, Se
   type Row = { spec: PropertySpec, values: number[], conflicts: number };
   const tracks = new Map<Clip, Track[]>();
   for (const { clip } of tree.sequences.values()) {
-    tracks.set(clip, clip.tracks.map(track => {
+    tracks.set(clip, clip.tracks.filter(track => isSceneObjectReference(track.target)).map(track => {
       const spec = propertySpec(track.target.property);
       return { id: targetKey(track.target), spec, channels: compileChannels(track, spec) };
     }));

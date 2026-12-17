@@ -1,6 +1,6 @@
 # Scene object references
 
-**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. The audit is followed by implementation notes through C3.1.3. The first production storage owner is planned for C3.2. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
+**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. The audit is followed by implementation notes through C3.1.4. The first production storage owner is planned for C3.2. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
 
 ## C3.1.1 implementation
 
@@ -93,6 +93,25 @@ Run `npm run test:scene-history -- --reference-plans` to migrate an isolated dat
 | 10 | 100 | 3.969 ms | 0.021 ms |
 
 Migration `1732487084680_index_prefab_placements.ts` indexes non-null `tree_nodes.root_scene_id` values. The fixture index occupied 112 KB. These timings measure a single reverse query. Full transaction cost also depends on nesting, fan-out, owner locks and placement traversal. No separate dependency table is needed at this stage.
+
+## Diagnostics and recovery
+
+**C3.1.4 completed December 17, 2026.** Use `index.bind(reference, compatible)` to inspect a nullable slot. The binding retains the unique placement when available. Its status checks compatibility before activation, so a disabled object without the required component reports the component issue first.
+
+| Status | Meaning and response |
+| --- | --- |
+| Unassigned | The slot contains `null`. A valid address with an empty path and null node ID selects the root. |
+| Invalid | The address is malformed. Reject it before constructing a lookup key. |
+| Missing | The placement is outside the root or absent. Keep the diagnostic until verified restoration or explicit repair. |
+| Ambiguous | More than one placement has the address. Component availability cannot break the tie. |
+| Incompatible | The object exists but lacks the required component or property. Recheck when it changes. |
+| Inactive | The object or an ancestor is disabled. Keep the selection and allow reactivation. |
+| Resolved | The placement meets the consumer's requirements and is active. |
+| Conflict | The remapper found disagreement between shared consumers. Preserve the previous address. |
+
+After a structural change, rebuild the index and use the tracked reference's current status. Never feed a suspended or conflicting address back into a fresh lookup to guess a replacement. A deliberate selection can use `index.repair(selected, compatible)` to produce a verified address. The owner handles persistence and undo. Repair itself performs no writes.
+
+For cameras, check `node => !!node.cameraRuntime` and refresh the retained handle after a component change. Read the live handle directly during rendering. The scene-history suite verifies automatic recovery after component restoration and ancestor activation, and counts zero address lookups and descendant walks while preparing 100 views. Camera selection UI remains in C3.2.
 
 ## Verification
 

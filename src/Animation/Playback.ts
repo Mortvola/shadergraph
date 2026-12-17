@@ -27,7 +27,7 @@ type Source = {
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
 type TrackInput = { source: Source, clip: Clip, track: PropertyTrack, address: string };
-type PlayerPlan = { source: Source, tracks: TrackInput[], missing: number };
+type PlayerPlan = { source: Source, tracks: TrackInput[], missing: number, invalid: number };
 const rootAddress = addressKey(rootPosition);
 type Owner = {
   node: SceneNode,
@@ -278,17 +278,18 @@ export default class Playback {
     }
     const source = { commandsChanged, span, events, clips, sequences, machine, hasEvents };
     const tracks: TrackInput[] = [];
+    let invalid = 0;
     for (const clip of reachable) {
       for (const track of clip.tracks) {
         // Invalid IDs such as NaN serialize to null and could otherwise bind to self.
         if (!isSceneObjectReference(track.target)) {
-          missing++;
+          invalid++;
           continue;
         }
         tracks.push({ source, clip, track, address: addressKey(track.target) });
       }
     }
-    return { source, tracks, missing };
+    return { source, tracks, missing, invalid };
   }
 
   private owners(cache: WeakMap<SceneNode, Owner>, root: SceneNode, preview?: Clip) {
@@ -316,12 +317,13 @@ export default class Playback {
   private layout(owners: Owner[]) {
     const sources = new Map<AnimationPlayer, Source>();
     const groups = new Map<SceneNode, TrackInput[]>();
-    let missing = 0;
+    let clips = 0, invalid = 0, ambiguous = 0, missing = 0;
     for (const owner of owners) {
       const { player, plan, node } = owner;
       const compiled = plan.get();
       sources.set(player, compiled.source);
-      missing += compiled.missing;
+      clips += compiled.missing;
+      invalid += compiled.invalid;
       if (!compiled.tracks.length) continue;
       // Self-only players never need a second walk of their descendants.
       let nodes: SceneReferenceIndex | undefined;
@@ -331,19 +333,20 @@ export default class Playback {
           nodes = owner.addresses.get();
         }
         const target = input.address === rootAddress ? node : nodes!.lookup(input.address);
+        if (target === null) { ambiguous++; continue; }
         if (!target) { missing++; continue; }
         const inputs = groups.get(target);
         if (inputs) inputs.push(input);
         else groups.set(target, [input]);
       }
     }
-    return { sources, groups, missing };
+    return { sources, groups, clips, invalid, ambiguous, missing };
   }
 
   private rebuild(layout: ReturnType<Playback['layout']>, bindings: Map<SceneNode, Binding>, solo: boolean) {
     const old = this.sources;
     const { sources, groups } = layout;
-    let missing = layout.missing;
+    let incompatible = 0;
     const targets = new Map<SceneNode, Destination<Source>>();
     let resetSimulation = old !== sources;
     for (const node of bindings.keys()) if (!groups.has(node)) bindings.delete(node);
@@ -354,7 +357,7 @@ export default class Playback {
         bindings.set(node, binding);
       }
       const result = binding.result.get();
-      missing += result.missing;
+      incompatible += result.missing;
       if (result.destination.slots.length) targets.set(node, result.destination);
       if (!binding.materialOnly && this.targets.get(node) !== targets.get(node)) resetSimulation = true;
     }
@@ -388,17 +391,23 @@ export default class Playback {
       this.sources = sources;
       this.notify();
       if (resetSimulation) this.simulation.invalidate();
-      this.missing = missing;
+      this.bindingWarning = layout.clips || layout.invalid || layout.ambiguous || layout.missing || incompatible ? [
+        layout.clips && layout.clips + ' missing or circular clip' + (layout.clips === 1 ? '' : 's'),
+        layout.invalid && layout.invalid + ' invalid reference' + (layout.invalid === 1 ? '' : 's'),
+        layout.ambiguous && layout.ambiguous + ' ambiguous target' + (layout.ambiguous === 1 ? '' : 's'),
+        layout.missing && layout.missing + ' missing object' + (layout.missing === 1 ? '' : 's'),
+        incompatible && incompatible + ' missing or incompatible ' + (incompatible === 1 ? 'property' : 'properties'),
+      ].filter(Boolean).join(' · ') : '';
       runInAction(() => {
         if (old !== sources) this.spanChanged.reportChanged();
-        this.warning = missing ? missing + ' missing clips or targets' : '';
+        this.warning = this.bindingWarning;
       });
       // A paused scene might never receive another transport tick.
       if (!solo && this.displayedTime !== undefined) this.apply(this.time);
     });
   }
 
-  private missing = 0;
+  private bindingWarning = '';
   private savedSources?: Map<AnimationPlayer, Source>;
 
   private watch() {
@@ -806,7 +815,7 @@ export default class Playback {
     this.displayedTime = time;
     runInAction(() => {
       this.warning = conflicts ? conflicts + ' conflicting channels left unanimated'
-        : this.missing ? this.missing + ' missing clips or targets' : '';
+        : this.bindingWarning;
     });
   }
 

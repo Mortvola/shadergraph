@@ -1,13 +1,13 @@
 import { observable, runInAction } from 'mobx';
 import type SceneNode from './Types/SceneNode';
 import {
-  descendants, referenceFor, referenceKey, SceneReferenceIndex, type SceneObjectReference,
+  descendants, referenceFor, referenceKey, SceneReferenceIndex, type ReferenceResolution, type SceneObjectReference,
 } from './SceneObjectReference.ts';
 
 type Address = SceneObjectReference;
 type Endpoint = SceneNode | { token: string, address: Address, objectId: number } | undefined;
 type Binding = { root: Endpoint, target: Endpoint };
-type Status = 'resolved' | 'missing' | 'ambiguous' | 'invalid' | 'conflict';
+type Status = ReferenceResolution['status'] | 'conflict';
 export type TrackedReference = {
   readonly current: { readonly status: Status, readonly address: Address };
   dispose(): void;

@@ -137,3 +137,43 @@ test('ambiguous addresses cannot acquire a replacement by elimination', () => {
   remapper.removed(root.children.pop());
   assert.equal(tracked.current.status, 'ambiguous');
 });
+
+test('nullable slots distinguish self, malformed addresses and missing nodes before compatibility', () => {
+  const root = node(1, undefined, node(2), node(2));
+  root.active = true;
+  const index = indexFor(root);
+  const incompatible = () => assert.fail('Only unique placements can be checked for compatibility');
+  assert.equal(index.bind(null, incompatible).status, 'unassigned');
+  assert.equal(index.bind({ instancePath: [3], nodeId: null }, incompatible).status, 'invalid');
+  assert.equal(index.bind({ instancePath: [], nodeId: 3 }, incompatible).status, 'missing');
+  assert.equal(index.bind({ instancePath: [], nodeId: 2 }, incompatible).status, 'ambiguous');
+  assert.equal(index.bind({ instancePath: [], nodeId: null }).node, root);
+  assert.equal(index.repair(root.children[0], incompatible), undefined);
+  assert.equal(index.repair(node(1)), undefined);
+});
+
+test('explicit repair requires a unique compatible target and keeps the chosen live node', t => {
+  const first = node(42, 10);
+  const second = node(42, 20);
+  const root = node(1, undefined, first, second);
+  const index = indexFor(root);
+  const accepts = target => !!target.camera;
+  const missing = { instancePath: [99], nodeId: 42 };
+  assert.equal(index.bind(missing, accepts).status, 'missing');
+  assert.equal(index.repair(second, accepts), undefined);
+  second.camera = { value: 0 };
+  second.active = false;
+  const address = index.repair(second, accepts);
+  assert.deepEqual(address, { instancePath: [20], nodeId: 42 });
+  assert.deepEqual(missing.instancePath, [99]);
+  const binding = index.bind(address, accepts);
+  const lookup = t.mock.method(index, 'lookup');
+  assert.equal(binding.status, 'inactive');
+  second.camera = undefined;
+  assert.equal(binding.status, 'incompatible');
+  second.camera = { value: 0 };
+  second.active = true;
+  assert.equal(binding.status, 'resolved');
+  assert.equal(binding.node, second);
+  assert.equal(lookup.mock.callCount(), 0);
+});

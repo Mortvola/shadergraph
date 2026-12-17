@@ -52,6 +52,19 @@ export type ReferenceResolution =
   | { status: 'resolved', node: SceneNode }
   | { status: 'missing' | 'ambiguous' | 'invalid' };
 
+export type ReferenceStatus = ReferenceResolution['status'] | 'unassigned' | 'incompatible' | 'inactive' | 'conflict';
+
+export const referenceLabels: Record<ReferenceStatus, string> = {
+  resolved: 'Resolved', unassigned: 'Unassigned', invalid: 'Invalid reference', missing: 'Missing object',
+  ambiguous: 'Ambiguous reference', incompatible: 'Incompatible target', inactive: 'Inactive',
+  conflict: 'Conflicting targets',
+};
+type Compatible = (node: SceneNode) => boolean;
+export type ReferenceBinding = {
+  readonly status: Exclude<ReferenceStatus, 'conflict'>;
+  readonly node?: SceneNode;
+};
+
 // Snapshot of one expanded hierarchy. Rebuild on structural changes, then
 // retain resolved nodes for runtime use. A duplicate stays ambiguous even
 // when only one of the two nodes has the requested component.
@@ -76,5 +89,34 @@ export class SceneReferenceIndex {
     if (node === undefined) return { status: 'missing' };
     if (node === null) return { status: 'ambiguous' };
     return { status: 'resolved', node };
+  }
+
+  // A nullable slot is distinct from the valid self address { instancePath: [], nodeId: null }.
+  // Rebind after structural changes. Availability can recover on the same placement
+  // without repeating the lookup. Runtime consumers retain the node or its live handle.
+  bind(reference: unknown, compatible?: Compatible): ReferenceBinding {
+    if (reference === null) return { status: 'unassigned' };
+    const result = this.resolve(reference);
+    if (result.status !== 'resolved') return result;
+    const { node } = result;
+    return {
+      node,
+      get status() {
+        if (compatible && !compatible(node)) return 'incompatible';
+        return node.active ? 'resolved' : 'inactive';
+      },
+    };
+  }
+
+  // Validate a deliberate selection against the current hierarchy before an owner
+  // commits it. An inactive placement can still be selected.
+  repair(selected: SceneNode, compatible?: Compatible): SceneObjectReference | undefined {
+    const root = this.lookup(referenceKey({ instancePath: [], nodeId: null }));
+    if (!root) return undefined;
+    const address = referenceFor(root, selected);
+    if (!address || this.lookup(referenceKey(address)) !== selected || (compatible && !compatible(selected))) {
+      return undefined;
+    }
+    return address;
   }
 }
