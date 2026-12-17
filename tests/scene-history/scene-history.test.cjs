@@ -8176,6 +8176,85 @@ function bindingTrack(property, axis, value) {
     channels: { [axis]: [{ time: 0, value, interpolation: 'linear' }] } };
 }
 
+test('overlapping nested clips release just the contested axis and recover after seeks and revision changes', t => {
+  const actor = bindingActor();
+  const child = (clipId, time) => ({ kind: 'clip', clipId, time });
+  const motion = value => ({ duration: 1, tracks: [bindingTrack('translate', 'x', value)] });
+  const clips = mobx.observable.map([
+    [1, { duration: 4, tracks: [bindingTrack('translate', 'y', 6)],
+      sequence: [child(2, 0), child(2, 0.5), child(3, 1.25)] }],
+    [2, motion(20)], [3, motion(30)],
+  ], { deep: false });
+  const walk = t.mock.method(bindingModule, 'descendants');
+  const playback = new playbackModule.default(actor, { find: id => ({ clip: clips.get(id) }) });
+  playback.play();
+  actor.transformRuntime.setPosition(5, 4, 3);
+  const verify = (time, x, conflict = false) => {
+    playback.seek(time);
+    assert.deepEqual([...actor.renderNode.translate], [x, 6, 3]);
+    assert.equal(playback.warning, conflict ? '1 conflicting channels left unanimated' : '');
+  };
+  verify(0, 20);
+  verify(0.5, 5, true);
+  actor.transformRuntime.setPosition(7, 4, 3);
+  verify(1, 20);
+  verify(1.25, 7, true);
+  verify(1.5, 30);
+  verify(3, 7);
+  verify(0.75, 7, true);
+  verify(1.75, 30);
+  mobx.runInAction(() => clips.set(3, motion(40)));
+  assert.deepEqual([...actor.renderNode.translate], [40, 6, 3]);
+  assert.equal(walk.mock.callCount(), 1);
+  playback.stop();
+  assert.deepEqual([...actor.renderNode.translate], [0, 0, 0]);
+});
+
+test('nested blend playback orders events across a fade and releases inactive channels after seeks', async t => {
+  const machine = {
+    enabled: true, entry: 'a', states: [{ id: 'a', clipId: 1 }, { id: 'b', clipId: 2 }],
+    transitions: [{ from: 'a', to: 'b', fade: 1 }], parameters: [], layers: [{ clipId: 3, weight: 0.5 }],
+  };
+  const actor = bindingActor({ AnimationPlayer: { clips: [], autoplay: null, speed: 1, machine } });
+  const event = (name, time) => ({ kind: 'event', name, time });
+  const clips = [
+    { duration: 1, loop: true, tracks: [], sequence: [{ kind: 'clip', time: 0, clipId: 4 }] },
+    { duration: 3, tracks: [bindingTrack('translate', 'x', 10)], sequence: [event('enter', 0), event('late', 0.5)] },
+    { duration: 3, tracks: [bindingTrack('translate', 'y', 20)], sequence: [event('early', 0.25), event('mid', 1.25)] },
+    { duration: 1, tracks: [bindingTrack('translate', 'x', 2)], sequence: [event('exit', 1)] },
+  ];
+  const walk = t.mock.method(bindingModule, 'descendants');
+  const playback = new playbackModule.default(actor, { find: id => ({ clip: clips[id - 1] }) });
+  const graph = new SceneGraph();
+  graph.addNode(actor.renderNode);
+  const frame = now => playback.frame(now, graph, async () => {});
+  delivered.length = 0;
+  playback.play();
+  assert.equal(walk.mock.callCount(), 1);
+  actor.transformRuntime.setPosition(4, 8, 12);
+  await frame(0);
+  await frame(1500);
+  assert.deepEqual(delivered, ['early', 'exit', 'enter', 'mid', 'late']);
+  assert.deepEqual([...actor.renderNode.translate], [6, 14, 12]);
+  const snapshot = playback.status(actor.sceneObject.components.AnimationPlayer).pose;
+  playback.seek(2);
+  assert.deepEqual([...actor.renderNode.translate], [10, 14, 12]);
+  actor.transformRuntime.setPosition(5, 6, 7);
+  playback.seek(0.5);
+  assert.deepEqual([...actor.renderNode.translate], [2, 13, 7]);
+  playback.seek(1.5);
+  assert.deepEqual([...actor.renderNode.translate], [6, 13, 7]);
+  assert.equal(snapshot.parts.length, 2);
+  assert.equal(snapshot.parts[0].holdEnd, true);
+  assert.equal(snapshot.layers[0].time, 1.5);
+  assert.equal(delivered.length, 5);
+  assert.equal(walk.mock.callCount(), 1);
+  playback.stop();
+  assert.equal(playback.sources.size, 0);
+  assert.equal(actor.positionPreview, undefined);
+  delivered.length = 0;
+});
+
 test('paused component replacement reconnects Light channels and emitter scalars to their new owners', t => {
   const node = bindingActor({ Light: {}, ParticleSystem: {} });
   const clip = { duration: 2, tracks: [bindingTrack('color', 'x', 0.5), bindingTrack('emissionRate', 'x', 17)] };

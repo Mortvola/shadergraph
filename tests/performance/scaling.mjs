@@ -46,23 +46,42 @@ function start(scene, count, find) {
   } };
 }
 
-async function players(count, nested) {
+async function players(count, mode = 'players') {
+  const nested = mode === 'nestedBlend' || mode === 'nestedOnly';
+  const layered = mode === 'nestedBlend' || mode === 'layerOnly';
+  const fade = mode === 'crossfade';
+  const overlap = mode === 'overlap';
   const data = fixture(count + 1);
   const machine = { enabled: true, entry: 'base', states: [{ id: 'base', name: 'Base', clipId: 1, x: 0, y: 0 }],
     transitions: [], parameters: [], layers: [{ clipId: 4, weight: 0.25 }] };
+  if (fade) {
+    machine.layers = [];
+    machine.states.push({ id: 'next', name: 'Next', clipId: 4, x: 1, y: 0 });
+    machine.transitions.push({ from: 'base', to: 'next', fade: 2 });
+  }
+  if (overlap) add(data, 1, 'AnimationPlayer', { ...player, clips: [{ alias: 'move', clipId: 5 }] });
   for (let id = 2; id <= count + 1; id++) {
-    add(data, id, 'AnimationPlayer', nested ? { ...player, machine } : player);
+    add(data, id, 'AnimationPlayer', layered || fade ? { ...player, machine } : player);
   }
   const event = { id: 'beat', kind: 'event', name: 'beat', time: 0.25 };
   const child = clipId => clip([], [{ id: 'child', kind: 'clip', clipId, time: 0 }]);
   const base = clip([move(null, 2)], [event]);
-  const clips = nested ? [child(2), child(3), base, clip([move(null, 42)])] : [base];
+  const clips = nested ? [child(2), child(3), base] : [base];
+  if (fade) base.duration = 0.5;
+  if (layered || fade) clips[3] = clip([move(null, 42)], fade ? [{ ...event, name: 'next' }] : []);
+  if (overlap) clips[4] = clip(data.objects.slice(1).map(({ id }) => move(id, 42)));
   const scene = await tree(data);
   const nodes = scene.nodes.slice(1);
   const session = start(scene, count, id => ({ clip: clips[id - 1] }));
   const hits = new Set();
+  const arrivals = new Set();
   let invalidEvent = false;
   function receive({ detail }) {
+    if (detail.name === 'next') {
+      if (!fade || !hits.has(detail.player) || arrivals.has(detail.player) || detail.preview) invalidEvent = true;
+      arrivals.add(detail.player);
+      return;
+    }
     if (detail.name !== 'beat' || detail.preview || hits.has(detail.player)) invalidEvent = true;
     hits.add(detail.player);
   }
@@ -72,12 +91,18 @@ async function players(count, nested) {
     await session.playback.frame(++tick * 1000 / 64, scene.graph, idle);
   }, verify() {
     check(!invalidEvent && hits.size === (tick >= 16 ? count : 0), 'Incorrect event count');
-    const value = tick + (nested ? 12 : 2);
+    check(arrivals.size === (fade && tick >= 48 ? count : 0), 'Incorrect transition events');
+    check(session.playback.warning === (overlap ? count + ' conflicting channels left unanimated' : ''),
+      'Unexpected conflicting channels');
+    // At tick 32 the outgoing loop holds its endpoint for the 128-tick fade.
+    const weight = Math.min(1, (tick - 32) / 128);
+    const value = fade && tick >= 32 ? 34 * (1 - weight) + (tick + 10) * weight : tick + (layered ? 12 : 2);
     for (const node of nodes) {
-      check(node.renderNode.translate[0] === value && node.transformRuntime.position[0] === node.id,
+      check(node.renderNode.translate[0] === (overlap ? node.id : value)
+        && node.transformRuntime.position[0] === node.id,
         'Incorrect blended pose');
     }
-    return value * count + hits.size;
+    return (overlap ? count * (count + 3) / 2 : value * count) + hits.size + arrivals.size;
   }, dispose() {
     window.removeEventListener('animation-event', receive);
     session.dispose();
@@ -244,8 +269,12 @@ async function navigation(count, cached) {
 }
 
 const factories = {
-  players: count => players(count, false),
-  nestedBlend: count => players(count, true),
+  players,
+  nestedBlend: count => players(count, 'nestedBlend'),
+  nestedOnly: count => players(count, 'nestedOnly'),
+  layerOnly: count => players(count, 'layerOnly'),
+  crossfade: count => players(count, 'crossfade'),
+  overlap: count => players(count, 'overlap'),
   bindingRefresh: refresh,
   pausedTint: paused,
   replayTicks: replay,

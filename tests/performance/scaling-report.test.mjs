@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { URL } from 'node:url';
-import { cases, summarize, validate } from './scaling-report.mjs';
+import { cases, fanoutCases, summarize, validate } from './scaling-report.mjs';
 
 const reference = () => JSON.parse(readFileSync(new URL('./milestone-10/scaling.json', import.meta.url), 'utf8'));
 
@@ -41,4 +41,14 @@ test('missing cases, invalid metrics and changed batching invalidate scaling com
   const report = reference();
   delete report.results.replayTicks90;
   assert.throws(() => validate(baseline, report), /workload count/);
+});
+
+test('fan-out captures compare all six modes independently of the general scaling suite', () => {
+  const report = JSON.parse(readFileSync(new URL('./milestone-10/fanout.json', import.meta.url), 'utf8'));
+  assert.equal(new Set(fanoutCases.map(c => c.key)).size, 18);
+  validate(report, report, fanoutCases);
+  assert.throws(() => validate(report, report), /workload count/);
+  const copy = summarize([report, report, report], fanoutCases);
+  copy.results.crossfade512 = { ...copy.results.crossfade512, checksums: [0, 0, 0] };
+  assert.throws(() => validate(report, copy, fanoutCases), /Changed output for crossfade512/);
 });

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClip, setClipTiming } from '../src/Animation/Clip.ts';
-import { activeClips, compileSequence, crossings, dispatchCrossing } from '../src/Animation/Sequence.ts';
+import {
+  SequenceSamples, activeClips, compileSequence, crossings, dispatchCrossing,
+} from '../src/Animation/Sequence.ts';
 
 const event = (name, time) => ({ id: name, kind: 'event', name, time });
 const nest = (clipId, time) => ({ id: String(clipId) + '-' + time, kind: 'clip', clipId, time });
@@ -53,9 +55,9 @@ test('named event actions receive the originating player, preview flag and clip 
   const player = {};
   const hit = { clipId: 4, elapsed: 2, cue: event('flash', 1) };
   const received = [];
-  globalThis.window = new EventTarget();
+  globalThis.window = new globalThis.EventTarget();
   try {
-    window.addEventListener('animation-event', e => received.push(e.detail));
+    globalThis.window.addEventListener('animation-event', e => received.push(e.detail));
     dispatchCrossing(hit, player, true);
     assert.deepEqual(received, [{ ...hit, name: 'flash', player, preview: true }]);
   } finally {
@@ -70,4 +72,28 @@ test('decimal clip boundaries hand off without overlapping or losing events', ()
   assert.deepEqual(activeClips(root, 0.3).get(child), [0]);
   assert.deepEqual(names(root, 0, 0.3), ['end']);
   assert.deepEqual(names(root, 0.3, 0.4), []);
+});
+
+test('reused sequence samples match fresh nested evaluation across overlaps, releases and seeks', () => {
+  const leaf = clip(0.5, []);
+  const branch = clip(1, [nest(3, 0), nest(3, 0.25)]);
+  const parent = clip(2, [nest(2, 0.25), nest(2, 1)]);
+  const { root } = compileSequence(1, parent, id => id === 2 ? branch : leaf);
+  const samples = new SequenceSamples();
+  let first;
+  for (const time of [0.25, 0.5, 0.75, 1, 1.125, 2, 0, 0.5, 0.25]) {
+    samples.update(root, time);
+    const expected = activeClips(root, time);
+    assert.equal(samples.active.length, expected.size);
+    for (const item of [parent, branch, leaf]) {
+      const row = samples.get(item);
+      const times = expected.get(item);
+      assert.equal(row?.time, times?.[0]);
+      if (times) assert.equal(row.repeated, times.length > 1);
+      if (item === leaf && row) {
+        first ??= row;
+        assert.equal(row, first);
+      }
+    }
+  }
 });

@@ -47,19 +47,59 @@ function near(a: number, b: number) {
 // Adjacent clips hand off at their shared boundary without double-writing channels.
 export function activeClips(root: Sequence, time: number) {
   const active = new Map<Clip, number[]>();
-  function visit(sequence: Sequence, local: number, final: boolean) {
-    const times = active.get(sequence.clip) ?? [];
-    times.push(local);
-    active.set(sequence.clip, times);
-    for (const { start, sequence: child } of sequence.children) {
-      const { loop, duration } = child.clip;
-      const elapsed = near(local, start) ? 0 : near(local, start + duration) ? duration : local - start;
-      if (elapsed < 0 || (!loop && (elapsed > duration || (elapsed === duration && !final)))) continue;
-      visit(child, loop ? elapsed % duration : elapsed, final && !loop && elapsed === duration);
-    }
-  }
-  visit(root, time, time === root.clip.duration);
+  collectActive(root, time, time === root.clip.duration, (clip, local) => {
+    const times = active.get(clip);
+    if (times) times.push(local);
+    else active.set(clip, [local]);
+  });
   return active;
+}
+
+// Playback only needs one time per clip and a conflict flag. Keep lookup rows
+// for this compiled tree and visit only the clips active in the current pose.
+type Sample = { clip: Clip, time: number, repeated: boolean, generation: number };
+
+export class SequenceSamples {
+  private rows = new Map<Clip, Sample>();
+  private generation = 0;
+  readonly active: Sample[] = [];
+
+  get(clip: Clip) {
+    const row = this.rows.get(clip);
+    return row?.generation === this.generation ? row : undefined;
+  }
+
+  private record = (clip: Clip, time: number) => {
+    let row = this.rows.get(clip);
+    if (!row) {
+      row = { clip, time, repeated: false, generation: this.generation };
+      this.rows.set(clip, row);
+    } else if (row.generation === this.generation) {
+      row.repeated = true;
+      return;
+    } else {
+      row.time = time;
+      row.repeated = false;
+      row.generation = this.generation;
+    }
+    this.active.push(row);
+  };
+
+  update(root: Sequence, time: number) {
+    this.generation++;
+    this.active.length = 0;
+    collectActive(root, time, time === root.clip.duration, this.record);
+  }
+}
+
+function collectActive(sequence: Sequence, local: number, final: boolean, record: (clip: Clip, time: number) => void) {
+  record(sequence.clip, local);
+  for (const { start, sequence: child } of sequence.children) {
+    const { loop, duration } = child.clip;
+    const elapsed = near(local, start) ? 0 : near(local, start + duration) ? duration : local - start;
+    if (elapsed < 0 || (!loop && (elapsed > duration || (elapsed === duration && !final)))) continue;
+    collectActive(child, loop ? elapsed % duration : elapsed, final && !loop && elapsed === duration, record);
+  }
 }
 
 export type Crossing = { clipId: number, cue: EventCue, elapsed: number };
@@ -91,7 +131,8 @@ export function crossings(root: Sequence, from: number, to: number, cutoff = Inf
     }
   }
   visit(root, 0, cutoff);
-  return hits.sort((a, b) => a.elapsed - b.elapsed);
+  if (hits.length > 1) hits.sort((a, b) => a.elapsed - b.elapsed);
+  return hits;
 }
 
 type AnimationEventDetail = Crossing & { name: string, player?: AnimationPlayer, preview: boolean };

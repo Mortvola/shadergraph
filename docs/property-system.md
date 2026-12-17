@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.5.1 complete. Milestone 10.5.2 (animation fan-out) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.5.2 complete. Milestone 10.5.3 (paused updates) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -869,6 +869,14 @@ The [paired 8.0 comparison](property-benchmarks.md#milestone-1051--animation-set
 
 The [emitter diagnostic](property-benchmarks.md#particle-property-allocation-diagnostic) traced most of the 512-emitter fixture's memory to property construction. Keeping the existing change notifications protects in-place curve editing. No production behavior or benchmark limits changed.
 
+## Milestone 10.5.2 — Animation fan-out
+
+[Playback](../src/Animation/Playback.ts) resolves tracks on the player's own node directly. It creates a descendant address map only when a track targets another node. Each source owns the state and layer rows it uses to evaluate playback. Status queries still return independent poses. A direct clip stores its local time on its row. Nested evaluation uses one lookup row per encountered clip and distinguishes two active instances of a clip from successive visits.
+
+Event-free sources skip event delivery. When a frame crosses transitions, playback gathers state and layer events before dispatching them in time order. An indefinitely playing source lets the scene end calculation stop early. Binding replacement and Stop release the corresponding playback state.
+
+The [fan-out comparison](property-benchmarks.md#milestone-1052--animation-fan-out) separates nesting, layers, crossfades and overlapping channels. At 512 nested blends the median frame fell from 0.85 to 0.50 ms. The next investigation covers a single edit in a paused scene.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -898,7 +906,8 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 
 The [initial measurements](property-benchmarks.md#milestone-1050--scaling-baseline) show where to profile. Establish what accounts for the costs before adding caches or listeners.
 
-- [ ] **Animation fan-out.** [Playback](../src/Animation/Playback.ts) still visits all active destinations when reapplying a paused pose. Nested sequences and machine blends rebuild active parts as time advances. Use the [scaling workloads](../tests/performance/scaling.mjs) to profile independent players, nested blends, overlapping channels and a single paused material edit in a large scene. Separate binding refresh time from pose evaluation and simulation replay. Check live fallback channels, event delivery and output before accepting an optimization.
+- [x] **Animation fan-out.** [Milestone 10.5.2](#milestone-1052--animation-fan-out) measured independent players, nested clips, layers, crossfades and overlapping targets. The tests check live fallback channels, event delivery, binding changes and cleanup.
+- [ ] **Paused updates.** Playback still visits all active destinations when reapplying a paused pose. Profile one paused material edit in a large scene separately from binding refresh and simulation replay. Preserve live fallback channels and synchronous updates.
 - [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) now stores navigation IDs. Investigate the 2.63 MiB residual after disposal in the 512-node baseline. Vary cycle counts and inspect retaining paths. Verify Back, selection and override targets, and check that memory settles after returning to the root. Measure cached project scenes separately because they retain reusable resources.
 
 ## Migration milestones
@@ -982,7 +991,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.4.5. [Verify runtime integration](#milestone-1045--runtime-integration-verification) | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
 | [x] | 10.5.0. Establish scaling baseline | [Capture three sizes per workload](#milestone-1050--scaling-baseline) before changing runtime behavior. |
 | [x] | 10.5.1. Investigate setup and retained memory | [Compare with 8.0 using identical shader timing](#milestone-1051--animation-setup-and-retained-heap) and separate construction, initial binding, playback and teardown. |
-| [ ] | 10.5.2. Profile animation fan-out | Compare independent players with nested sequences and overlapping blends. Investigate initial binding time and active pose memory. Verify events and poses. |
+| [x] | 10.5.2. Profile animation fan-out | [Measure initial binding, active pose memory and frame costs](#milestone-1052--animation-fan-out). Verify overlapping channels, transitions and event ordering. |
 | [ ] | 10.5.3. Profile paused updates | Trace a single live material edit across a large paused scene. Preserve fallback channels and avoid needless simulation replay. |
 | [ ] | 10.5.4. Investigate navigation memory | Measure repeated prefab entry and Back, cached switching and disposal. Identify retained objects and check whether memory settles. |
 | [ ] | 10.5.5. Verify scaling changes | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |

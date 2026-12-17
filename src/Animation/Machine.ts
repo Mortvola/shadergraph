@@ -34,6 +34,15 @@ type Input = { time: number, parameter: string, value: number };
 type Visit = { state: State, start: number, fade: number, automatic?: boolean };
 export type Part = { clipId: number, time: number, weight: number, holdEnd?: boolean };
 
+function writePart(rows: Part[], index: number, clipId: number, time: number, weight: number, holdEnd = false) {
+  const row = rows[index] ??= { clipId, time, weight };
+  row.clipId = clipId;
+  row.time = time;
+  row.weight = weight;
+  if (holdEnd) row.holdEnd = true;
+  else if (row.holdEnd) delete row.holdEnd;
+}
+
 function matches(op: Operator, a: number, b: number) {
   switch (op) {
     case '>': return a > b;
@@ -98,8 +107,8 @@ export class MachineTimeline {
   private extend(time: number) {
     for (;;) {
       const visit = this.visits[this.visits.length - 1];
-      const edges = this.machine.transitions.filter(edge => edge.from === visit.state.id);
-      const exit = edges.find(edge => !edge.condition);
+      const edges = this.machine.transitions;
+      const exit = edges.find(edge => edge.from === visit.state.id && !edge.condition);
       const duration = this.clips.get(visit.state.clipId)?.duration ?? Infinity;
       const end = exit ? visit.start + Math.max(duration, visit.fade) : Infinity;
       const ready = visit.start + visit.fade;
@@ -110,8 +119,8 @@ export class MachineTimeline {
         this.values.set(input.parameter, input.value);
       }
       // One conditional transition per input batch, even for zero-fade cycles.
-      const conditional = edges.find(({ condition: c }) =>
-        c && matches(c.op, this.values.get(c.parameter)!, c.value));
+      const conditional = edges.find(({ from, condition: c }) =>
+        from === visit.state.id && c && matches(c.op, this.values.get(c.parameter)!, c.value));
       this.pending = false;
       const edge = conditional ?? (next === end ? exit : undefined);
       if (!edge) continue;
@@ -147,21 +156,28 @@ export class MachineTimeline {
     return end;
   }
 
-  pose(time: number) {
+  // Playback supplies private rows. Status and editor callers get independent snapshots.
+  pose(time: number, output?: { parts: Part[], layers: Part[] }) {
     const i = this.index(time);
     const visit = this.visits[i];
     const elapsed = time - visit.start;
     const weight = visit.fade ? Math.min(1, elapsed / visit.fade) : 1;
-    const parts: Part[] = [];
+    const parts = output?.parts ?? [];
+    const layers = output?.layers ?? [];
+    let count = 0;
     if (weight < 1) {
       const previous = this.visits[i - 1];
       const clipId = previous.state.clipId;
-      const outgoing: Part = { clipId, time: time - previous.start, weight: 1 - weight };
-      if (visit.automatic && this.clips.get(clipId)?.loop) outgoing.holdEnd = true;
-      parts.push(outgoing);
+      const holdEnd = visit.automatic && this.clips.get(clipId)?.loop;
+      writePart(parts, count++, clipId, time - previous.start, 1 - weight, holdEnd);
     }
-    parts.push({ clipId: visit.state.clipId, time: elapsed, weight });
-    const layers: Part[] = this.machine.layers.filter(layer => layer.weight > 0).map(layer => ({ ...layer, time }));
+    writePart(parts, count++, visit.state.clipId, elapsed, weight);
+    parts.length = count;
+    count = 0;
+    for (const layer of this.machine.layers) {
+      if (layer.weight > 0) writePart(layers, count++, layer.clipId, time, layer.weight);
+    }
+    layers.length = count;
     return { state: visit.state, weight, elapsed, parts, layers };
   }
 

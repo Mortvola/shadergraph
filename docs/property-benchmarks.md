@@ -738,3 +738,43 @@ The emitter component phase added 144.07 MiB before any animation or particle up
 A second temporary copy used plain point arrays in `PSCurve` to estimate the cost of deep observability. Construction fell to 79.0 ms and 42.39 MiB. The 88.39 MiB difference includes observable point and control-handle storage. This experiment removes change tracking for in-place edits and cannot ship as implemented.
 
 Investigate lazy creation of editable default curves separately. Preserve per-placement independence, in-place point and handle edits, descriptor round trips, runtime synchronization, prefab overrides and undo/redo. Compare unopened and fully edited curves, including the cost of the first edit. Keep the existing particle gesture and playback budgets.
+
+## Milestone 10.5.2 — Animation fan-out
+
+Run `npm run bench:fanout` to compare with the [pre-optimization reference](../tests/performance/milestone-10/fanout.json) captured on the runtime at `45ee342`. The command accepts the same `--capture FILE` and `--baseline FILE` options as `bench:scaling`. For a new machine, use the same benchmark files on both revisions. The 21 general scaling cases and their reference remain separate.
+
+The six modes run at 32, 128 and 512 destinations. Each batch advances four frames at 64 Hz. Each launch uses three warmup batches, 30 timed batches and ten separately profiled batches. The [scaling protocol](#measurement-procedure) covers environment checks, forced collection and aggregation across three launches. The runner checks destination poses, authoring isolation, event counts, conflict warnings, teardown and output checksums. [Playback tests](scene-history-testing.md#animation-fan-out) verify boundaries that can fall between batches.
+
+- Independent players each animate their own X channel. Nesting adds two levels of clip references. Layering adds a 25% override on the same channel. The combined case includes both costs.
+- The crossfade starts at tick 32. The outgoing looping clip holds its endpoint while the incoming clip gains weight over 128 ticks. The timing window covers entry and blending. The allocation window also reaches the end of the transition.
+- In the conflict case one additional parent player writes every child player's X channel. The live base must remain visible at each destination.
+
+### Fan-out results
+
+On December 16, 2026 all 18 cases matched the control checksums on Apple M1 and Chrome 159.0.8154.59. The table shows control → current for 512 destinations. Allocation estimates use the same 16,384-byte sampling interval. Active heap includes the loaded scene. Play includes reset and initial binding.
+
+| Workload | Median ms/frame | p95 ms/frame | Sampled KiB/frame | Play ms | Active MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Independent | 0.250 → 0.200 | 0.500 → 0.400 | 335.6 → 192.3 | 8.4 → 6.9 | 8.148 → 7.944 |
+| Nested only | 0.350 → 0.300 | 0.725 → 0.575 | 735.4 → 244.0 | 9.6 → 8.1 | 8.578 → 8.303 |
+| Layer only | 0.750 → 0.450 | 1.100 → 0.750 | 1617.9 → 500.8 | 10.4 → 10.3 | 11.001 → 10.567 |
+| Nested blend | 0.850 → 0.500 | 1.275 → 0.825 | 1776.5 → 617.8 | 10.9 → 9.4 | 11.353 → 10.926 |
+| Crossfade | 0.800 → 0.475 | 1.300 → 0.800 | 1363.6 → 556.4 | 10.8 → 9.9 | 11.567 → 11.251 |
+| Conflicting players | 0.200 → 0.150 | 0.475 → 0.425 | 387.3 → 220.3 | 11.0 → 8.2 | 8.305 → 8.081 |
+
+In the control, adding a layer alone cost more than nesting alone. The new sampler reuses state and layer rows, records direct clip times without per-part maps, and tracks each active nested clip once per part with a flag for multiple instances. Per-source data belongs to the compiled playback plan. It can grow with the number of distinct clips encountered during that plan's lifetime. Replacing the plan or stopping playback releases it.
+
+The separate [setup profile](#setup-and-teardown-checkpoints) measured initial binding at 6.7 ms for independent players and 7.5 ms for nested blends, previously 8.1 and 10.2 ms. Heap added between the loaded hierarchy and the first pose was 1.44 and 2.18 MiB, previously 1.65 and 2.56 MiB. Dense binding took 11.0 ms and added 2.60 MiB through the first pose, close to the prior 11.5 ms and 2.62 MiB. The four setup fixtures left at most 0.070 MiB above the initial heap after disposal.
+
+All 21 general scaling cases matched their checksums. In this separate run the 512-player nested blend took 0.575 ms and 590.6 sampled KiB per frame. Binding refresh at 512 targets measured 2.3 ms versus 2.1 ms in 10.5.0, with the same 3.2 ms p95. The paused tint edit measured 0.0246 ms versus 0.0231 ms. Follow up on those paths separately in 10.5.3. The prefab navigation residual of 2.632 MiB remains open for 10.5.4.
+
+### Runtime budget verification
+
+The first `npm run check:runtime` passed 20 of 23 original workload checks and 16 of 18 additional milestone 10.0 checks. A complete repeat passed all 23 and all 18, respectively, with unchanged limits. Retain the first results for the 10.6 review.
+
+| Metric | First | Repeat | Applicable limit exceeded on first run |
+| --- | ---: | ---: | --- |
+| Script p95 | 4.7 ms | 4.3 ms | 4.625 ms original, 4.5 ms at 10.0 |
+| Shader allocation per step | 28.0 KiB | 23.2 KiB | 27.2 KiB at 10.0 |
+| Burst birth setup | 9.8 ms | 8.1 ms | 8.96 ms original |
+| Emission rate edit setup | 18.8 ms | 15.6 ms | 17.64 ms original |

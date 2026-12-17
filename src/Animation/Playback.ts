@@ -8,9 +8,11 @@ import AnimationPlayer, { type Position, type PositionPreview } from './Animatio
 import { descendants } from './Bindings';
 import { Destination, type Input } from './TrackBindings';
 import {
-  addressKey, constrainValue, sample, type Clip, type PropertySpec, type PropertyTrack,
+  addressKey, constrainValue, rootPosition, sample, type Clip, type PropertySpec, type PropertyTrack,
 } from './Clip';
-import { activeClips, compileSequence, crossings, dispatchCrossing, type Sequence } from './Sequence';
+import {
+  SequenceSamples, compileSequence, crossings, dispatchCrossing, type Crossing, type Sequence,
+} from './Sequence';
 import { MachineTimeline, machineSpan, mix, type Machine, type Part } from './Machine';
 import { seededRandom, Simulation } from './Simulation';
 
@@ -19,15 +21,17 @@ type PlayerCommand = {
   offset: number, playing: boolean, clipId: number | null,
 };
 type Source = {
-  samples?: Samples, sampleTime?: number,
+  samples?: Samples, sampleTime?: number, hasEvents: boolean,
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
 type TrackInput = { source: Source, clip: Clip, track: PropertyTrack, address: string };
 type PlayerPlan = { source: Source, tracks: TrackInput[], missing: number };
+const rootAddress = addressKey(rootPosition);
 type Owner = {
+  node: SceneNode,
   player: AnimationPlayer,
   plan: IComputedValue<PlayerPlan>,
-  addresses: IComputedValue<Map<string, SceneNode>>,
+  addresses?: IComputedValue<Map<string, SceneNode>>,
 };
 type Binding = {
   inputs: TrackInput[],
@@ -92,42 +96,44 @@ function localTime(clip: Clip, time: number) {
   return clip.loop ? time % clip.duration : Math.min(clip.duration, time);
 }
 
-type Samples = {
-  parts: Part[], layers: Part[],
-  singlePart?: Map<Clip, number[]>,
-  byPart?: Map<Part, Map<Clip, number[]>>,
-  directTime?: number[],
-};
+// A direct clip needs only a local time. Only nested parts need a clip lookup.
+type SamplePart = Part & { clip?: Clip, local?: number, nested?: SequenceSamples };
+type Samples = { parts: SamplePart[], layers: SamplePart[], singlePart?: SamplePart };
+
+function preparePart(part: SamplePart, tree?: Sequence) {
+  part.clip = tree?.clip;
+  if (!tree) {
+    part.nested = undefined;
+    return;
+  }
+  const local = part.holdEnd ? tree.clip.duration : localTime(tree.clip, part.time);
+  part.local = local;
+  if (tree.children.length) (part.nested ??= new SequenceSamples()).update(tree, local);
+  else part.nested = undefined;
+}
 
 function samplesAt(source: Source, time: number): Samples | undefined {
   const event = source.events[eventIndex(source.events, time)];
   if (event.clipId === null) return;
   const elapsed = elapsedAt(event, time);
+  const samples: Samples = source.samples ?? { parts: [], layers: [] };
+  const { parts, layers } = samples;
   if (!event.timeline) {
     const tree = source.sequences.get(event.clipId);
     if (!tree) return;
-    const local = localTime(tree.clip, elapsed);
-    // Most players have no nested clips. Keep their one sample and lookup
-    // table for the lifetime of the command, including across loop boundaries.
-    const prior = source.samples;
-    if (prior?.directTime && prior.parts[0].clipId === event.clipId) {
-      prior.directTime[0] = prior.parts[0].time = local;
-      return prior;
-    }
-    const parts = [{ clipId: event.clipId, time: local, weight: 1 }];
-    if (tree.children.length) return { parts, layers: [], singlePart: activeClips(tree, local) };
-    const directTime = [local];
-    return { parts, layers: [], singlePart: new Map([[tree.clip, directTime]]), directTime };
+    const part = parts[0] ??= { clipId: event.clipId, time: elapsed, weight: 1 };
+    part.clipId = event.clipId;
+    part.time = elapsed;
+    preparePart(part, tree);
+    samples.singlePart = part;
+  } else {
+    const { state } = event.timeline.pose(elapsed, samples);
+    if (!source.clips.has(state.clipId)) return;
+    for (const part of parts) preparePart(part, source.sequences.get(part.clipId));
+    for (const layer of layers) preparePart(layer, source.sequences.get(layer.clipId));
+    samples.singlePart = parts.length === 1 && !layers.length ? parts[0] : undefined;
   }
-  const { state, parts, layers } = event.timeline.pose(elapsed);
-  if (!source.clips.has(state.clipId)) return;
-  const byPart = new Map<Part, Map<Clip, number[]>>();
-  for (const part of [...parts, ...layers]) {
-    const tree = source.sequences.get(part.clipId);
-    if (tree) byPart.set(part, activeClips(tree, part.holdEnd ? tree.clip.duration : localTime(tree.clip, part.time)));
-  }
-  const singlePart = parts.length === 1 && !layers.length ? byPart.get(parts[0]) : undefined;
-  return { parts, layers, byPart, singlePart };
+  return samples;
 }
 
 // One synchronous reader per evaluation, shared by all calls to mix.
@@ -137,28 +143,30 @@ class ChannelReader {
   spec!: PropertySpec;
   contested = false;
 
-  read = (part: Part) => {
+  read = (part: SamplePart) => {
     const { input, spec } = this;
-    const state = input.source.samples!;
-    const samples = state.singlePart ?? state.byPart?.get(part);
-    if (!samples) return;
+    const samples = part.nested;
+    if (!samples) {
+      if (!part.clip) return;
+      const curve = part.clip === input.clip ? input.curve : input.others?.get(part.clip);
+      return curve && constrainValue(spec, sample(curve, part.local!)!);
+    }
     if (!input.others) {
-      const times = samples.get(input.clip);
-      if (!times) return;
-      if (times.length === 1) return constrainValue(spec, sample(input.curve, times[0])!);
+      const row = samples.get(input.clip);
+      if (!row) return;
+      if (!row.repeated) return constrainValue(spec, sample(input.curve, row.time)!);
       this.contested = true;
       return;
     }
     let value: number | undefined;
-    for (const clip of samples.keys()) {
+    for (const { clip, time, repeated } of samples.active) {
       const curve = clip === input.clip ? input.curve : input.others.get(clip);
       if (!curve) continue;
-      const times = samples.get(clip)!;
-      if (value !== undefined || times.length > 1) {
+      if (value !== undefined || repeated) {
         this.contested = true;
         return;
       }
-      value = constrainValue(spec, sample(curve, times[0])!);
+      value = constrainValue(spec, sample(curve, time)!);
     }
     return value;
   };
@@ -237,10 +245,12 @@ export default class Playback {
     let span = 0;
     const sequences = new Map<number, Sequence>();
     const reachable = new Set<Clip>();
+    let hasEvents = false;
     for (const [id, clip] of clips) {
       span = Math.max(span, clip.duration);
       const tree = compileSequence(id, clip, child => this.library.find(child)?.clip);
       sequences.set(id, tree.root);
+      hasEvents ||= tree.root.hasEvents;
       missing += tree.missing;
       for (const item of tree.sequences.values()) reachable.add(item.clip);
     }
@@ -256,7 +266,7 @@ export default class Playback {
         events[i] = { ...event, timeline };
       }
     }
-    const source = { span, events, clips, sequences, machine };
+    const source = { span, events, clips, sequences, machine, hasEvents };
     const tracks: TrackInput[] = [];
     for (const clip of reachable) {
       for (const track of clip.tracks) tracks.push({ source, clip, track, address: addressKey(track.target) });
@@ -275,10 +285,8 @@ export default class Playback {
       let owner = cache.get(node);
       if (owner?.player !== player) {
         owner = {
-          player,
+          node, player,
           plan: computed(() => this.compilePlayer(player, preview)),
-          addresses: computed(() => new Map(descendants(node, false).map(child =>
-            [addressKey(child.address), child.node]))),
         };
         cache.set(node, owner);
       }
@@ -291,14 +299,21 @@ export default class Playback {
     const sources = new Map<AnimationPlayer, Source>();
     const groups = new Map<SceneNode, TrackInput[]>();
     let missing = 0;
-    for (const { player, plan, addresses } of owners) {
+    for (const owner of owners) {
+      const { player, plan, node } = owner;
       const compiled = plan.get();
       sources.set(player, compiled.source);
       missing += compiled.missing;
       if (!compiled.tracks.length) continue;
-      const nodes = addresses.get();
+      // Self-only players never need a second walk of their descendants.
+      let nodes: Map<string, SceneNode> | undefined;
       for (const input of compiled.tracks) {
-        const target = nodes.get(input.address);
+        if (input.address !== rootAddress && !nodes) {
+          owner.addresses ??= computed(() => new Map(descendants(node, false).map(child =>
+            [addressKey(child.address), child.node])));
+          nodes = owner.addresses.get();
+        }
+        const target = input.address === rootAddress ? node : nodes!.get(input.address);
         if (!target) { missing++; continue; }
         const inputs = groups.get(target);
         if (inputs) inputs.push(input);
@@ -602,6 +617,7 @@ export default class Playback {
   }
 
   private deliver(player: AnimationPlayer, source: Source, from: number, to: number, start = false) {
+    if (!source.hasEvents) return;
     // A seek can put previously recorded player commands ahead of the playhead.
     const events = source.events;
     for (let i = eventIndex(events, from); i < events.length; i++) {
@@ -613,14 +629,26 @@ export default class Playback {
       const includeStart = (start || event.start > from) && (i === 0 || event.restart || this.initial);
       const lower = includeStart ? -1 : event.offset + (Math.max(event.start, from) - event.start) * event.speed;
       const upper = event.offset + (Math.min(next, to) - event.start) * event.speed;
-      const intervals = event.timeline?.intervals(lower, upper)
-        ?? [{ clipId: event.clipId, from: lower, to: upper, start: 0 }];
-      const hits = intervals.flatMap(range => {
-        const sequence = source.sequences.get(range.clipId);
-        return sequence?.hasEvents ? crossings(sequence, range.from, range.to, range.cutoff)
-          .map(hit => ({ ...hit, elapsed: hit.elapsed + range.start })) : [];
-      });
-      for (const hit of hits.sort((a, b) => a.elapsed - b.elapsed)) {
+      // Keep the first batch and append any later layer or transition events.
+      // Gather before dispatch: event handlers can change playback synchronously.
+      let hits: Crossing[] | undefined;
+      if (event.timeline) {
+        for (const range of event.timeline.intervals(lower, upper)) {
+          const sequence = source.sequences.get(range.clipId);
+          if (!sequence?.hasEvents) continue;
+          const batch = crossings(sequence, range.from, range.to, range.cutoff);
+          if (!batch.length) continue;
+          for (const hit of batch) hit.elapsed += range.start;
+          if (hits) { for (const hit of batch) hits.push(hit); }
+          else hits = batch;
+        }
+        if (hits && hits.length > 1) hits.sort((a, b) => a.elapsed - b.elapsed);
+      } else {
+        const sequence = source.sequences.get(event.clipId);
+        if (sequence?.hasEvents) hits = crossings(sequence, lower, upper);
+      }
+      if (!hits) continue;
+      for (const hit of hits) {
         runInAction(() => { this.lastEvent = hit.cue.name; });
         dispatchCrossing(hit, player, false);
       }
@@ -673,7 +701,9 @@ export default class Playback {
             const { index: i, bit } = input;
             if (contested & bit) continue;
             const state = input.source.samples;
-            if (!state || (!input.others && state.singlePart && !state.singlePart.has(input.clip))) continue;
+            if (!state) continue;
+            const single = state.singlePart;
+            if (!input.others && single && single.clip !== input.clip && !single.nested?.get(input.clip)) continue;
             if (!state.singlePart) blended = true;
             reader.input = input;
             reader.contested = false;
@@ -770,6 +800,7 @@ export default class Playback {
       if (!clip) continue;
       const elapsed = event.offset + (time - event.start) * event.speed;
       const duration = event.timeline?.endTime(elapsed) ?? (clip.loop ? Infinity : clip.duration);
+      if (duration === Infinity) return Infinity;
       end = Math.max(end ?? 0, event.start + Math.max(0, duration - event.offset) / event.speed);
     }
     return end;

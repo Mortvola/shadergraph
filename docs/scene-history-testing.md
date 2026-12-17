@@ -102,12 +102,20 @@ Run `npm run test:scene-history` with the temporary database. The [headless test
 
 Run `npm run test:rendering` for actual light and material buffer writes, and both Inspector suites for the editor-facing behavior. GPU upload counts are independent of the headless access probes.
 
+## Animation fan-out
+
+Run `node --test tests/animation*.test.mjs tests/performance/*.test.mjs` and `npm run test:scene-history` before the [browser comparison](property-benchmarks.md#milestone-1052--animation-fan-out).
+
+- Compare reused sequence rows against fresh samples on both sides of clip boundaries, across overlapping instances and after backwards seeks. Check that leaving a crossfade clears the outgoing endpoint and that saved status snapshots stay unchanged.
+- Start a nested blend and advance through a state transition and layer events in one frame. Check chronological delivery, including exit before entry at the shared boundary. Seek through the transition and verify live fallback values without repeating events.
+- Overlap two instances of the same clip and then two different clips on X. Y stays keyed while X follows the live position during each conflict. Replacing a clip while paused must refresh the pose immediately. Self-targeting tracks require just one hierarchy walk for player discovery.
+
 ## Animation binding invalidation
 
 Run `npm run test:scene-history`. The probes use production playback and scene components. The shader test preloads descriptors and uses the material manager without creating GPU pipelines.
 
 1. Warm sparse bindings. During frames, live writes, clip commands and seeking, check for zero new player compilations, layout passes, track bindings, descendant walks and inheritance lookups.
-2. Supply a missing nested clip, revise it and change the target's prefab boundary. Check the pose immediately while paused. Only the first reachable track and changed addresses need hierarchy discovery. Unrelated clips leave the plan intact.
+2. Supply a missing nested clip, revise it and change the target's prefab boundary. Check the pose immediately while paused. Only the first reachable descendant track and changed addresses need hierarchy discovery. Unrelated clips leave the plan intact.
 3. Replace a Light and Particle System in one action. Expect one reconciliation. Check the detached owners, the new color array and emission-rate reader, then remove and restore the Light.
 4. Rename an exposed shader field while keeping its ID, change its type and restore it. Check handle identity, missing tracks and restored unkeyed values for both the Cube and emitter. Material-only changes must leave player plans, layout and particle simulation intact.
 5. Repeat playback and pinned previews three times. Count observers on the player's clip assignments and the library entry. Include scrubbing, unpinning and Stop with a preview active. After Stop, change clips and shaders and check that no reconciliation occurs.

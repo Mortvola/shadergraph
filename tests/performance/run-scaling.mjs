@@ -4,7 +4,7 @@ import { runBrowser } from '../browser.mjs';
 import process from 'node:process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { URL } from 'node:url';
-import { cases, summarize, validate } from './scaling-report.mjs';
+import { cases, fanoutCases, summarize, validate } from './scaling-report.mjs';
 
 async function measure({ page, evaluate, product, jsVersion }) {
   const results = {};
@@ -12,7 +12,7 @@ async function measure({ page, evaluate, product, jsVersion }) {
     await page('HeapProfiler.collectGarbage');
     return (await page('Runtime.getHeapUsage')).usedSize;
   }
-  for (const { name, size, repetitions, key } of cases) {
+  for (const { name, size, repetitions, key } of workloads) {
     const setupCase = () => evaluate(`scaling.setup("${name}", ${size})`);
     await setupCase();
     await evaluate(`scaling.run(3, ${repetitions})`);
@@ -42,21 +42,25 @@ async function measure({ page, evaluate, product, jsVersion }) {
   return { product, jsVersion, platform: platform(), release: release(), arch: arch(), cpu: cpus()[0].model, results };
 }
 const args = process.argv.slice(2);
+const fanout = args[0] === '--fanout';
+if (fanout) args.shift();
+const workloads = fanout ? fanoutCases : cases;
 if (args.length && (args.length !== 2 || !['--capture', '--baseline'].includes(args[0]))) {
-  throw new Error('Usage: npm run bench:scaling -- [--capture FILE | --baseline FILE]');
+  const script = fanout ? 'bench:fanout' : 'bench:scaling';
+  throw new Error(`Usage: npm run ${script} -- [--capture FILE | --baseline FILE]`);
 }
 const capture = args[0] === '--capture';
 const baseline = capture ? undefined : JSON.parse(readFileSync(args[1] ??
-  new URL('./milestone-10/scaling.json', import.meta.url), 'utf8'));
-if (baseline) validate(baseline, baseline);
+  new URL(fanout ? './milestone-10/fanout.json' : './milestone-10/scaling.json', import.meta.url), 'utf8'));
+if (baseline) validate(baseline, baseline, workloads);
 const reports = [];
 for (let i = 1; i <= 3; i++) {
   console.log('Scaling launch ' + i + '/3');
   const report = await runBrowser('tests/performance/scaling.mjs', measure);
-  validate(baseline ?? report, report);
+  validate(baseline ?? report, report, workloads);
   reports.push(report);
 }
-const summary = summarize(reports);
+const summary = summarize(reports, workloads);
 if (capture) writeFileSync(args[1], JSON.stringify(summary, null, 2) + '\n', { flag: 'wx' });
 const mib = bytes => (bytes / 1048576).toFixed(3);
 console.table(Object.entries(summary.results).map(([key, row]) => ({

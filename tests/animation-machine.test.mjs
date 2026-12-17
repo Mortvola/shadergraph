@@ -86,3 +86,23 @@ test('a distribution has no numeric fallback and only positive-weight keys contr
   assert.equal(mix(undefined, false, [{ weight: 0, value: 3 }], [], read), undefined);
   assert.equal(mix(1e30, false, [{ weight: 1, value: 1 }], [], read), 1);
 });
+
+test('private playback rows reset held endpoints and leave captured poses unchanged', () => {
+  const looping = new Map(clips);
+  looping.set(1, { duration: 2, loop: true });
+  const timeline = new MachineTimeline(graph, looping);
+  const captured = timeline.pose(2.25);
+  const output = { parts: [], layers: [] };
+  timeline.pose(2.25, output);
+  const outgoing = output.parts[0];
+  const layer = output.layers[0];
+  assert.equal(outgoing.holdEnd, true);
+  for (const time of [2.5, 2.25, 1, 2, 3.5, 5.25, 0]) {
+    const expected = new MachineTimeline(graph, looping).pose(time);
+    const actual = timeline.pose(time, output);
+    assert.equal(actual.parts[0], outgoing);
+    assert.equal(actual.layers[0], layer);
+    assert.deepEqual(actual, expected);
+  }
+  assert.deepEqual(captured, new MachineTimeline(graph, looping).pose(2.25));
+});
