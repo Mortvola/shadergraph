@@ -161,6 +161,24 @@ Removing and displaying the scene again must restore the saved values and reuse 
 
 The rendering test checks GPU uploads separately. The Inspector checks cover gestures and reopening saved content. See the [benchmark results](property-benchmarks.md#milestone-1045--runtime-integration-verification) for the reference comparisons.
 
+## Scaling verification
+
+Run the [runtime integration checks](#runtime-integration-verification) above, including both Inspector suites and `npm run check:runtime`. Run the additional checks below in order on the same idle host.
+
+```sh
+npx --no-install tsc --noEmit
+node --test tests/performance/scaling-report.test.mjs
+npm run bench:scaling
+npm run bench:fanout
+npm run bench:paused
+npm run bench:animation-setup
+npm run bench:navigation
+```
+
+Check all 21 general, 18 fan-out and 30 paused cases against their respective committed references. Compare active and paused blends together. Check binding refresh and paused clip replacement separately because only the latter includes posing the scene. Verify that playback releases its targets on Stop and that discarded trees become collectible after Back and disposal.
+
+The scaling commands check outputs and report measurements. Only `check:runtime` enforces timing and memory budgets. Record the first result for each reference even when a repeat passes. If a miss persists, compare with the same workload on the control revision before attributing it to the scaling changes. See the [10.5.5 results](property-benchmarks.md#milestone-1055--scaling-verification).
+
 ## Scene save recovery
 
 Run `npm run test:scene-history` to check these cases against temporary PostgreSQL storage.

@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.5.4 complete. Milestone 10.5.5 (scaling verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.5.5 complete. Milestone 10.6 (cleanup verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -889,6 +889,10 @@ The emitter snapshot survives unchanged frames. Replacing, adding, removing or r
 
 The [navigation benchmark](property-benchmarks.md#milestone-1054--navigation-memory) found that sampled prefab trees were collectible after Back and both cached scenes were collectible after disposal. Eight MobX observable accessors retain weak collection storage across tree reconstructions. Cached switching reuses its trees and showed little growth. Run `npm run bench:navigation` to check object lifetimes and measure the two paths separately.
 
+## Milestone 10.5.5 — Scaling verification
+
+The [correctness checks](scene-history-testing.md#scaling-verification) passed. All 69 scaling cases matched their reference outputs, and the first runtime check passed all 23 original and 18 additional milestone 10.0 comparisons. The [measurements](property-benchmarks.md#milestone-1055--scaling-verification) show lower active and paused blend costs at 512 destinations. A three-revision comparison found a 0.1 ms increase in median structural refresh time relative to the pre-scaling control. Recheck structural refresh, dense and emitter startup and earlier variable runtime metrics in 10.6. The original budgets and references remain unchanged.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -921,7 +925,7 @@ The [initial measurements](property-benchmarks.md#milestone-1050--scaling-baseli
 - [x] **Animation fan-out.** [Milestone 10.5.2](#milestone-1052--animation-fan-out) measured independent players, nested clips, layers, crossfades and overlapping targets. The tests check live fallback channels, event delivery, binding changes and cleanup.
 - [x] **Paused updates.** [Milestone 10.5.3](#milestone-1053--paused-updates) measured live edits separately from structural refresh and simulation. Revisit full destination traversal if larger scenes justify the cost of tracking writes.
 - [x] **Nested prefab navigation.** [Milestone 10.5.4](#milestone-1054--navigation-memory) traced the residual to weak collection capacity and verified Back, selection clearing, override targets and cached scene lifetime.
-- [ ] **Observable accessor memory.** The 512-node fixture left 9.68–12.68 MiB after 200 prefab round trips and disposal. Evaluate whether a MobX upgrade or a different observable initialization strategy reduces table growth. Compare construction time and retained heap, and verify Inspector reactions and inheritance before changing shared properties.
+- [ ] **Observable accessor memory.** The 512-node fixture left 4.19–12.68 MiB after 200 prefab round trips and disposal across 10.5.4 and 10.5.5. Evaluate whether a MobX upgrade or a different observable initialization strategy reduces table growth. Compare construction time and retained heap, and verify Inspector reactions and inheritance before changing shared properties.
 
 ## Migration milestones
 
@@ -1007,7 +1011,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.5.2. Profile animation fan-out | [Measure initial binding, active pose memory and frame costs](#milestone-1052--animation-fan-out). Verify overlapping channels, transitions and event ordering. |
 | [x] | 10.5.3. Profile paused updates | [Measure individual edits, repeated blends and clip refreshes](#milestone-1053--paused-updates). Preserve fallback channels and avoid needless simulation replay. |
 | [x] | 10.5.4. Investigate navigation memory | Measure repeated prefab entry and Back, cached switching and disposal. Identify retained objects and check whether memory settles. |
-| [ ] | 10.5.5. Verify scaling changes | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |
+| [x] | 10.5.5. [Verify scaling changes](#milestone-1055--scaling-verification) | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
 
 ## First milestone and performance checks

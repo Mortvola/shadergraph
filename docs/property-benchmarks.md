@@ -862,3 +862,95 @@ MobX 6.13.7 creates an `initializedObjects` WeakSet per observable accessor in `
 A separate paired snapshot run followed the original scaling workload of 3 warm, 30 measured and 10 profiled trips after setup. Across the two disposed states the eight tables grew from 1.375 to 5.500 MiB, accounting for 4.125 MiB of the 4.172 MiB increase. This explains why the original 2.633 MiB reading alone was inconclusive. Capacity grows in steps and varies across browser launches and collection schedules.
 
 A second 200-cycle run left 12.683 MiB after disposal at 512 nodes. A longer exploratory run with different checkpoints grew again around 700 trips and left 12.70 MiB after 1,000. Cached switching settled near the loaded size. **A stable upper bound for repeated reconstruction remains unverified.** Use object lifetime assertions as the regression check and keep byte counts diagnostic. Evaluate changes to observable initialization separately against construction time, heap and editor reactivity.
+
+## Milestone 10.5.5 — Scaling verification
+
+On December 16, 2026 the [verification sequence](scene-history-testing.md#scaling-verification) ran on `bb35ad5` with Apple M1, macOS (Darwin 25.5.0), Chrome 159.0.8154.59 and V8 15.9.128.52. TypeScript passed along with 3 property, 58 animation, 15 benchmark and 149 scene-history tests. Both mounted and saved Inspector suites passed. WebGPU verified 45 frames and 11 lighting uploads.
+
+### Runtime budgets
+
+The first `npm run check:runtime` passed both sets of unchanged limits. Each suite used three browser launches. Where two references exist, the runner compared the same measurements against both.
+
+| Suite | Original | Milestone 10.0 |
+| --- | ---: | ---: |
+| Properties | 8/8 | 8/8 |
+| Animation | 5/5 | 5/5 |
+| Particles | 5/5 | 5/5 |
+| Particle editing | 5/5 | No reference |
+| Total | 23/23 | 18/18 |
+
+The runtime workload took 0.9 ms median and 1.0 ms p95 for 1,048,576 scalar reads. Script writes took 3.7 ms median and 3.9 ms p95, below the 10.0 limits of 3.96 and 4.5 ms. Neither workload recorded sampled allocations or garbage collections. Partial channels, shader parameters and billboard pose preparation sampled 31.3, 23.2 and 82.5 KiB per step respectively. The previous misses did not recur. Keep these measurements in the final 10.6 comparison given the variation across earlier runs.
+
+### Scaling comparisons
+
+All 69 cases matched the committed output checksums across three launches per suite. The tables show reference → current at the largest size. The 21 [general cases](#milestone-1050--scaling-baseline), 18 [fan-out cases](#milestone-1052--animation-fan-out) and 30 [paused cases](#milestone-1053--paused-updates) retain their own controls and batch sizes. Their timings are diagnostic.
+
+| General workload | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Independent players | 0.250 → 0.225 | 0.500 → 0.475 |
+| Nested blends | 0.825 → 0.575 | 1.225 → 1.025 |
+| Binding refresh | 2.1 → 2.2 | 3.2 → 3.2 |
+| Paused tint | 0.0231 → 0.0215 | 0.0323 → 0.0292 |
+| Replay 90 ticks | 0.14 → 0.16 | 0.20 → 0.24 |
+| Prefab Back | 37.8 → 38.0 | 61.3 → 58.3 |
+| Cached switch | 0.1719 → 0.1750 | 0.1813 → 0.1906 |
+
+| Active playback, 512 destinations | Median ms | p95 ms | Sampled KiB/frame |
+| --- | ---: | ---: | ---: |
+| Independent | 0.250 → 0.250 | 0.500 → 0.450 | 335.6 → 170.3 |
+| Nested only | 0.350 → 0.350 | 0.725 → 0.650 | 735.4 → 241.2 |
+| Layer only | 0.750 → 0.475 | 1.100 → 0.875 | 1617.9 → 518.1 |
+| Nested blend | 0.850 → 0.575 | 1.275 → 1.000 | 1776.5 → 613.8 |
+| Crossfade | 0.800 → 0.550 | 1.300 → 0.900 | 1363.6 → 561.1 |
+| Conflicting players | 0.200 → 0.175 | 0.475 → 0.500 | 387.3 → 208.7 |
+
+| Paused playback, 512 destinations | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Idle tint | 0.0215 → 0.0215 | 0.0308 → 0.0292 |
+| Visible tint edit | 0.0231 → 0.0246 | 0.0308 → 0.0308 |
+| Masked tint edit | 0.0231 → 0.0215 | 0.0323 → 0.0308 |
+| Visible position edit | 0.0246 → 0.0292 | 0.0292 → 0.0338 |
+| Masked position edit | 0.0169 → 0.0200 | 0.0215 → 0.0231 |
+| Light color edit | 0.0169 → 0.0200 | 0.0215 → 0.0246 |
+| Nested position edit | 0.0231 → 0.0277 | 0.0262 → 0.0308 |
+| Layer with unkeyed edit | 0.0738 → 0.0354 | 0.0800 → 0.0431 |
+| Layer using live base | 0.0831 → 0.0369 | 0.0908 → 0.0431 |
+| Replace clip and refresh pose | 2.2 → 2.7 | 3.3 → 3.6 |
+
+Active nested blending reduced the median by 32% and sampled allocation by 65% against the fan-out reference. Paused blends saved 52% and 56% against the paused reference. The same run showed higher medians for unblended position and light edits and for refreshing the entire paused pose.
+
+### Setup and lifetime checks
+
+The [setup procedure](#setup-and-teardown-checkpoints) passed all pose, Stop and disposal checks in three launches. These pairs compare the 10.5.1 measurements of the editor at that milestone with the current run. Binding time is included in Play. The last column shows the current post-disposal heap delta.
+
+| Fixture | Play ms | Binding ms | Heap after pose MiB | Disposed MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Dense | 14.9 → 16.7 | 11.5 → 13.3 | 12.19 → 12.24 | 0.071 |
+| Players | 9.5 → 9.2 | 8.1 → 7.6 | 8.05 → 7.85 | −0.008 |
+| Nested | 11.8 → 11.2 | 10.2 → 8.9 | 11.25 → 10.87 | 0.016 |
+| Emitters | 15.8 → 16.6 | 10.5 → 12.6 | 147.83 → 147.82 | 0.043 |
+
+The nested fixture used 0.38 MiB less heap after posing. Dense and emitter binding took longer. Emitter component construction still dominated setup at 453.6 ms and 144.06 MiB, before any playback.
+
+All six [navigation cases](#milestone-1054--navigation-memory) passed their lifetime checks. After 200 trips at 512 nodes, the disposed delta was 4.187 MiB for prefab reconstruction and 0.054 MiB for cached switching. The shorter general scaling run left 2.634 MiB for reconstruction. The residual was smaller than in 10.5.4 even with unchanged runtime code. The upper bound remains open.
+
+### Follow-up on timing differences
+
+A separate diagnostic used the same current fixture on three temporary source trees. Each revision ran once in each launch position across three rounds, rotating the order. Each case warmed a disposable fixture, ran three warmup batches on the measured fixture, forced collection, then timed 30 batches without allocation sampling. All three groups of ten batches matched checksums across all nine launches. Longer batches reduced timer rounding for replay (31 operations) and paused edits (131 frames). Active frames kept four operations per batch and structural refresh kept one. Compare these medians in milliseconds within this table only.
+
+| Case | Before scaling (`664087a`) | After fan-out (`01b1f28`) | Current (`bb35ad5`) |
+| --- | ---: | ---: | ---: |
+| 32 independent players | 0.050 | 0.050 | 0.025 |
+| 512 active nested blends | 1.025 | 0.625 | 0.625 |
+| Refresh 512 bindings | 2.4 | 2.5 | 2.5 |
+| Replay 30 ticks | 0.0548 | 0.0581 | 0.0548 |
+| Replay 90 ticks | 0.1323 | 0.1323 | 0.1323 |
+| Visible position, 512 targets | 0.0260 | 0.0244 | 0.0252 |
+| Masked position, 512 targets | 0.0160 | 0.0160 | 0.0160 |
+| Light color, 512 targets | 0.0168 | 0.0183 | 0.0168 |
+| Nested position, 512 targets | 0.0260 | 0.0252 | 0.0260 |
+| Paused blend, 512 targets | 0.0977 | 0.0786 | 0.0351 |
+| Live base blend, 512 targets | 0.1206 | 0.0893 | 0.0359 |
+| Clip replacement and pose, 512 targets | 2.4 | 2.5 | 2.5 |
+
+The higher medians for small player counts and replay did not recur. Unblended paused edits stayed within 0.0015 ms of the fan-out control. Clip replacement measured 2.5 ms median and 3.5 ms p95 on both the fan-out and current revisions. Binding refresh alone also matched at 2.5 ms median and 3.4 ms p95. Both structural medians remained 0.1 ms above the pre-scaling control. Keep that difference and dense and emitter startup visible in 10.6. The active and paused blend savings persisted.
