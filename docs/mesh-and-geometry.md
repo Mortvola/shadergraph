@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.4 complete. M2.5 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 and M2 complete. M3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -9,7 +9,7 @@
 Check off a milestone when its acceptance checks pass. Record the date, decisions, tests, measurements and remaining issues under that milestone. Keep each stage independently reviewable.
 
 - [x] [M1 — Mesh architecture and reusable geometry resources](#m1)
-- [ ] [M2 — Configurable box with bevel support](#m2)
+- [x] [M2 — Configurable box with bevel support](#m2)
 - [ ] [M3 — Cylinder, cone, sphere and capsule](#m3)
 - [ ] [M4 — Profiles and lathe geometry](#m4)
 - [ ] [M5 — Caching, sharing and performance validation](#m5)
@@ -161,7 +161,7 @@ Completed 2026-12-17. The existing Cube descriptor and renderer passed the compa
 - [x] [M2.2](#m22) Add a local bevel radius and integer segment count. One segment produces a chamfer. Additional segments approximate a rounded edge. Join faces, edges and corners without cracks, inverted faces or unintended shading seams.
 - [x] [M2.3](#m23) Define behavior at half the smallest dimension, where flat regions can collapse. Test thin boards, extreme aspect ratios, invalid inputs and reducing dimensions below an existing bevel diameter. Never silently rewrite inherited inputs.
 - [x] [M2.4](#m24) Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
-- [ ] **M2.5** Test the tabletop, a piano panel and a sofa cushion under grazing light. Compare flat and rounded versions with the same camera and material.
+- [x] [M2.5](#m25) Test the tabletop, a piano panel and a sofa cushion under grazing light. Compare flat and rounded versions with the same camera and material.
 
 **Acceptance.** Widening the tabletop preserves its specified local radius. A checker texture reveals no accidental flips. Clicking through a cut-away corner selects the object behind it. Shadows and outlines follow the rounded silhouette. Undo, redo, cancel, prefab revert and reopening restore the expected geometry.
 
@@ -317,6 +317,40 @@ The Mesh workload recorded 345 builds, 3,077,616 bytes uploaded at creation and 
 **Cube compatibility.** A read-only check of The Music Room at 1400 × 1050 in Reference Photo Output found zero differing pixels against the M1.4 capture. The 331 Cube placements shared one geometry (1,032 bytes) and used 331 batches with 24 materials. Picking hit the Inlaid top. The count and checksum of 706 stored component rows, including their row versions, matched before and after. The automated fixture separately verifies 100 Cube reloads and checks the source Cube row.
 
 **Verification.** Run `npm run test:inspector-saved`, `npm run test:rendering`, `npm run test:scene-history` and `npm run test:inspector`. The local Music Room comparison requires the saved M1.4 reference capture and is separate from these tests. M2.5 covers visual evaluation under grazing light.
+
+<a id="m25"></a>
+### M2.5 — Bevels under grazing light
+
+Completed 2026-12-17. **Keep three segments as the default.** Use one for a deliberate chamfer, six for broad curves and twelve for close views where a six-segment silhouette still looks angular.
+
+**Review in the editor.** Open **Mesh and Geometry Showcase** (local project 13). Each numbered folder contains five independent scenes. Select **Output** at **4:3** to use the saved Studio camera. Compare the flat control with the chamfer and the 3, 6 and 12 segment versions. Expand **Turntable** to select the subject. Only its bevel changes between views. Each series uses the same camera, lights, material, outer dimensions and support geometry. The project is separate from The Music Room.
+
+[Full comparison](mesh-comparisons/overview.webp) · [Enlarged corners](mesh-comparisons/corners.webp)
+
+![Four rows comparing the same tabletop, piano panel, cushion and UV checker at five bevel settings](mesh-comparisons/overview.webp)
+
+| Subject | Dimensions (width × height × depth) | Radius | Observations |
+| --- | --- | --- | --- |
+| Walnut tabletop | 4 × 0.125 × 2.5 | 0.055 | Three segments soften the thin edge and preserve the flat top. Six improve the near corner slightly. The wood grain changes direction abruptly at the end. |
+| Piano panel | 3.4 × 1.35 × 0.22 | 0.065 | The chamfer gives a distinct planar highlight. Three segments produce a continuous highlight. At six and twelve the profile looks nearly identical at this distance. |
+| Sofa cushion | 3.2 × 0.68 × 2.15 | 0.32 | The three-segment silhouette has visible flat sections. Six smooth the broad curve considerably. Twelve help in close-up. Fabric compression and folds need additional modeling. |
+| UV orientation | 2.8 × 1.45 × 2.1 | 0.42 | The arrow and colored registration marks retain their orientation on the visible flat faces. Checker squares stretch and break at the corner projection boundaries at every rounded setting. |
+
+![Fixed corner crops showing edge highlights, silhouette faceting and the checker seam](mesh-comparisons/corners.webp)
+
+**Remaining limitations.** No cracks or unintended shading discontinuities were visible on the rounded panels. The current lit shader uses fixed Blinn–Phong highlights, so the piano comparison cannot establish lacquer reflection quality. The checker seam is conspicuous on strongly patterned surfaces. Evaluate continuous UV layouts or triplanar mapping before using patterned upholstery in M6. Increasing the segment count alone does not repair texture continuity. These results leave the box generator and existing UV conventions unchanged.
+
+**Geometry cost per distinct subject.** These counts exclude materials, instance data and supporting objects. The selected radii leave all six flat regions intact. Collapsed regions have different costs.
+
+| Profile | Vertices | Triangles | Geometry bytes |
+| --- | ---: | ---: | ---: |
+| Flat | 24 | 12 | 1,032 |
+| Chamfer | 96 | 44 | 4,104 |
+| 3 segments | 200 | 156 | 8,936 |
+| 6 segments | 416 | 444 | 19,304 |
+| 12 segments | 1,064 | 1,452 | 51,272 |
+
+**Verification.** Run `npm run test:bevels` or the full `npm run test:rendering` suite in WebGPU Chrome. The [studio fixture](../tests/rendering/showcase/studio.mjs) reproduces the scenes without database access. The [render checks](../tests/rendering/showcase/visual.mjs) verify geometry counts, visible changes between successive variants, marker orientation on three faces and WebGPU validation. Inspect the images for seam placement and highlight quality. Use `npm run test:bevels -- --capture` to regenerate both sheets. The local review also reopened all 20 saved scenes through the editor API. Each 1200 × 900 render matched its fixture pixel for pixel before WebP encoding. That database comparison was a one-time check.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule
