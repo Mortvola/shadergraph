@@ -1,3 +1,15 @@
+import { degToRad } from './Math';
+import type { LensSnapshot } from './RenderView';
+
+export const wheelIdleMs = 250;
+
+// World units per CSS pixel at the orbit distance, or a fixed working depth for a piloted shot.
+export function panScale(lens: LensSnapshot, height: number, depth = 5) {
+  const halfHeight = lens.projection === 'Orthographic'
+    ? lens.orthographicSize : Math.abs(depth) * Math.tan(degToRad(lens.fieldOfView) / 2);
+  return height > 0 ? 2 * halfHeight / height : 0;
+}
+
 export type ViewportSize = {
   width: number;
   height: number;

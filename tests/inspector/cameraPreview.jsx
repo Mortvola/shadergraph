@@ -169,10 +169,10 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     await scene.stepSceneHistory('undo');
     sibling.resetRuntime();
     await enter();
-    const scroll = (deltaX, deltaY, ctrlKey = false) => {
-      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX, deltaY, ctrlKey });
+    const scroll = (deltaX, deltaY, ctrlKey = false, metaKey = false) => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX, deltaY, ctrlKey, metaKey });
       canvas.dispatchEvent(event);
-      check(event.defaultPrevented, 'Pilot input allowed browser scrolling or zoom');
+      check(event.defaultPrevented, 'Viewport input allowed browser scrolling or zoom');
     };
     const idle = async () => {
       await new Promise(resolve => window.setTimeout(resolve, 300));
@@ -214,12 +214,74 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     await settle();
     await scene.stepSceneHistory('undo');
     await enter();
+    sibling.transformRuntime.setRotation(0, 0, Math.PI / 2);
+    sibling.cameraRuntime.setLens({ projection: 'Orthographic', orthographicSize: 5 });
+    scroll(15, -10, false, true);
+    scroll(5, 0); // Inertial tail after releasing Command.
+    check(scene.sceneUndo.length === count && scene.cancelViewportDrag, 'Command-scroll saved per sample');
+    await idle();
+    check(scene.sceneUndo.length === count + 1 && scene.undoSceneLabel === 'Undo Pilot Camera'
+      && Math.abs(sibling.transformRuntime.position[0] - (x - 0.5)) < 1e-5
+      && Math.abs(sibling.transformRuntime.position[1] - (y + 1)) < 1e-5
+      && Math.abs(sibling.transformRuntime.rotation[2] - Math.PI / 2) < 1e-5
+      && sibling.cameraRuntime.orthographicSize === 5, 'Command-scroll did not pan along the rolled camera axes');
+    scroll(5, 0);
+    check(Math.abs(sibling.renderNode.angles[0]) > 0.001, 'Pan stayed active after the idle interval');
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    await scene.stepSceneHistory('undo');
+    sibling.resetRuntime();
+    await enter();
     check(floors === 1, 'Camera View submitted the editor floor');
     await mode('scene');
     await draw();
     check(floors === 2 && canvas.getBoundingClientRect().width === 320 && !picker() && renderer.camera.offset === offset
       && editor.every((v, i) => renderer.camera.cameraToWorld[i] === v), 'Editor camera changed');
+    const field = host.appendChild(document.createElement('input'));
+    field.focus();
+    const selection = scene.selectedNode;
+    const pivot = renderer.camera.finalTranslate.slice();
+    scroll(10, -20, false, true);
+    scroll(5, 0);
+    check(document.activeElement === field && scene.selectedNode === selection && scene.sceneUndo.length === count
+      && renderer.camera.finalTranslate[1] > pivot[1] && renderer.camera.offset === offset
+      && editor.slice(0, 12).every((v, i) => renderer.camera.cameraToWorld[i] === v),
+    'Scene pan changed focus, selection, zoom, rotation or history');
+    const marker = () => host.querySelector('[data-kind="orbit-point"]');
+    await draw();
+    check(marker()?.style.opacity === '1', 'Pan did not display the orbit point');
+    scroll(-15, 20, false, true);
+    await draw();
+    check(editor.every((v, i) => Math.abs(renderer.camera.cameraToWorld[i] - v) < 1e-5),
+      'Reversing the pan did not restore the editor pose');
+    const bounds = canvas.getBoundingClientRect();
+    const commandClick = (dx, dy) => dragOutside({ x: bounds.left + dx, y: bounds.top + dy, command: true });
+    await commandClick(30, 30);
+    check(scene.selectedNode === selection && document.activeElement === field
+      && pivot.every((v, i) => Math.abs(renderer.camera.finalTranslate[i] - v) < 1e-5),
+    'Command-click in empty space changed focus, selection or the pivot');
+    const anchor = renderer.camera.position.slice();
+    const rotationPoint = renderer.camera.rotationPoint.slice();
+    await commandClick(308, 82);
+    await draw();
+    const target = renderer.camera.finalTranslate;
+    check(scene.selectedNode === selection && document.activeElement === field && !scene.cancelViewportDrag
+      && scene.sceneUndo.length === count && target[0] > 2.5 && target[1] > 1 && target[2] > 0
+      && Math.abs(renderer.camera.offset + target[2] - offset) < 1e-5
+      && editor.slice(0, 12).every((v, i) => renderer.camera.cameraToWorld[i] === v),
+    'Command-click did not target a surface independently of selection');
+    check(marker().style.opacity === '1' && Math.abs(parseFloat(marker().style.left) - 50) < 0.01
+      && Math.abs(parseFloat(marker().style.top) - 50) < 0.01, 'Orbit point was not centered');
+    await new Promise(resolve => window.setTimeout(resolve, 950));
+    check(marker().style.opacity === '0', 'Orbit point remained visible after idle');
+    field.remove();
+    renderer.camera.position.set(anchor);
+    renderer.camera.finalTranslate.set(pivot);
+    renderer.camera.rotationPoint.set(rotationPoint);
+    renderer.camera.offset = offset;
+    renderer.camera.updatePose();
     await mode('camera');
+    check(!marker(), 'Camera View retained the orbit point');
     check(picker().value === selected && button('Pilot Camera'), 'Mode switch lost the preview or retained piloting');
     await enter();
     window.dispatchEvent(new Event('blur'));
@@ -247,7 +309,7 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
       first, sibling, draw });
     await enter();
     await verifyPlayPreference(host, mode, picker, selected, button);
-    check(floors === 2 && scene.sceneUndo.length === count, 'Output View submitted the floor or changed history');
+    check(floors === 5 && scene.sceneUndo.length === count, 'Output View submitted the floor or changed history');
   } finally {
     view.unmount();
     renderer.setOutlineMesh(null);

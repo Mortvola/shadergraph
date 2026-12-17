@@ -165,3 +165,17 @@
 .pilotFrame > canvas {
   touch-action: none;
 }
+
+.orbitPoint {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 19px;
+  height: 19px;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+  filter: drop-shadow(0 0 1px black) drop-shadow(0 0 1px black);
+  background:
+    linear-gradient(white, white) center / 100% 1px no-repeat,
+    linear-gradient(white, white) center / 1px 100% no-repeat;
+}

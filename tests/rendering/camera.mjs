@@ -1,4 +1,5 @@
 import { mat4, vec4 } from 'wgpu-matrix';
+import { panScale } from '../../src/Renderer/Viewport';
 import { CameraGuide } from '../../src/Scene/cameraGuide';
 import { projectPoint, projectSegment } from '../../src/Scene/guideProjection';
 import { projectSpotLightGuide } from '../../src/Scene/spotLightGuide';
@@ -302,6 +303,37 @@ export function verifyCamera(check) {
   equal(target.lens.matrix, mat4.ortho(-5, 5, -5, 5, -2, 1000), 'Scene aspect ratio');
   check(live.fieldOfView === 60 && props.nearClip.get() === 0.1 && !props.hasOverrides,
     'Lens switch discarded hidden settings or mutated authoring');
+
+  const orbit = new EditorCamera();
+  orbit.changeRotation(90, 12);
+  const beforePan = orbit.cameraToWorld.slice();
+  orbit.pan(2, 3);
+  equal(orbit.finalTranslate, [0, 3, -2], 'Pan did not move the pivot along heading and world height');
+  equal(orbit.cameraToWorld.slice(0, 12), beforePan, 'Pan changed orientation');
+  equal(orbit.cameraToWorld.slice(12), [beforePan[12], beforePan[13] + 3, beforePan[14] - 2, 1],
+    'Camera and pivot did not move together');
+  orbit.changeRotation(40, 10);
+  equal(mat4.translate(orbit.cameraToWorld, [0, 0, -orbit.offset]).slice(12, 15), orbit.finalTranslate,
+    'Next orbit did not stay centered on the new pivot');
+  const shot = orbit.cameraToWorld.slice();
+  const surface = vec4.transformMat4(vec4.create(1, 2, -3, 1), shot);
+  check(orbit.focusPoint(surface, false) && Math.abs(orbit.offset - 3) < 1e-5, 'Focus used off-axis distance');
+  equal(orbit.cameraToWorld.slice(0, 12), shot, 'Focus changed view orientation');
+  equal(orbit.finalTranslate, surface, 'Focus missed the world-space surface');
+  orbit.changeRotation(-15, 30);
+  equal(mat4.translate(orbit.cameraToWorld, [0, 0, -orbit.offset]).slice(12, 15), surface,
+    'Orbit lost the selected surface');
+  const behind = vec4.transformMat4(vec4.create(-1, 2, 4, 1), orbit.cameraToWorld);
+  check(!orbit.focusPoint(behind, false), 'Perspective view accepted a point behind the camera');
+  check(orbit.focusPoint(behind, true) && orbit.offset > 0, 'Orthographic grid rejected visible negative depth');
+  equal(mat4.translate(orbit.cameraToWorld, [0, 0, -orbit.offset]).slice(12, 15), behind,
+    'Orthographic focus did not recenter');
+
+  const perspective = { projection: 'Perspective', fieldOfView: 90 };
+  check(Math.abs(panScale(perspective, 200, 10) - 0.1) < 1e-6
+    && Math.abs(panScale(perspective, 200, 5) - 0.05) < 1e-6
+    && panScale({ projection: 'Orthographic', orthographicSize: 5 }, 200, 10) === 0.05,
+  'Pan sensitivity did not follow zoom or orthographic framing');
 
   const moving = new EditorCamera();
   moving.rotateY = 90;

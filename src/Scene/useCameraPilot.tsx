@@ -4,7 +4,7 @@ import type Playback from '../Animation/Playback';
 import type Renderer from '../Renderer/Renderer';
 import type { CameraPose } from '../Renderer/RenderView';
 import { degToRad } from '../Renderer/Math';
-import { viewportPoint } from '../Renderer/Viewport';
+import { panScale, viewportPoint, wheelIdleMs } from '../Renderer/Viewport';
 import { cameraWriteRestriction, editableCamera } from './CameraAuthoring';
 import CameraPilotSession from './CameraPilotSession';
 import type SceneNode from './Types/SceneNode';
@@ -122,16 +122,16 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
     }
   }
 
-  function wheel(yaw: number, pitch: number, distance: number) {
-    if (!yaw && !pitch && !distance) return;
+  function wheel(yaw: number, pitch: number, distance: number, x = 0, y = 0) {
+    if (!yaw && !pitch && !distance && !x && !y) return;
     const current = begin();
     if (!current) return;
     // While dragging, pointer release owns the combined edit.
     if (!current.drag) {
       window.clearTimeout(current.timer);
-      current.timer = window.setTimeout(finish, 250);
+      current.timer = window.setTimeout(finish, wheelIdleMs);
     }
-    sample(current, yaw, pitch, 0, 0, distance);
+    sample(current, yaw, pitch, x, y, distance);
   }
 
   function down(event: Pointer) {
@@ -143,12 +143,9 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
     const current = begin();
     if (!current) return;
     window.clearTimeout(current.timer);
-    // Pan at the visible orthographic size or at a reference depth of five scene units.
-    const halfHeight = camera.projection === 'Orthographic'
-      ? camera.orthographicSize : 5 * Math.tan(degToRad(camera.fieldOfView) / 2);
     current.drag = {
       canvas, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-      panScale: event.button === 1 ? 2 * halfHeight / bounds.height : 0,
+      panScale: event.button === 1 ? panScale(camera, bounds.height) : 0,
     };
     try {
       canvas.setPointerCapture(event.pointerId);
@@ -184,6 +181,11 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
     pointerHandlers: {
       onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: cancel, onLostPointerCapture: cancel,
     },
+    pan: (dx: number, dy: number, height: number) => {
+      if (!camera) return;
+      const scale = panScale(camera, height);
+      wheel(0, 0, 0, dx * scale, -dy * scale);
+    },
     changeRotation: (yaw: number, pitch: number) => wheel(yaw, pitch, 0),
     // Match the editor's offset sensitivity at its default five-unit distance.
     changeOffset: (delta: number) => wheel(0, 0, delta * 5 / 16),
@@ -195,7 +197,7 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
   ) : <>
     <button type="button" disabled={!!blocked} onClick={enter}
       title={blocked ?? ('Scroll or left-drag to look around. Pinch or Ctrl+wheel to dolly. '
-        + 'Middle-drag to pan. Press Escape to exit.')}>Pilot Camera</button>
+        + 'Command+scroll or middle-drag to pan. Press Escape to exit.')}>Pilot Camera</button>
     {error && <small role="alert">{error}</small>}
   </>;
   return { pilot, pilotControls, onPreviewChange };

@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and C6.0 through C6.5.1 are complete. C6.5.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.5.2 are complete. C6.5.3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -446,13 +446,15 @@ The [browser checks](../tests/inspector/cameraCreation.jsx) cover root fallback,
 
 - [x] **C6.5.0** — Implement the pilot session, temporary pose preview, commit and cancellation. Completed December 17, 2026.
 - [x] **C6.5.1** — Add the Pilot Camera toggle, exit control, scroll and drag navigation, pinch and Ctrl+wheel dolly. Completed December 17, 2026.
-- [ ] **C6.5.2** — Add camera-relative W/S, A/D and Q/E movement, Shift for faster movement and grouping with overlapping pointer and wheel inputs.
+- [x] **C6.5.2.0** — Pan with Command + scroll in Scene View and Pilot Camera without changing keyboard focus. Completed December 17, 2026.
+- [x] **C6.5.2.1** — Command + click a mesh surface in Scene View to center the orbit on that point. Completed December 17, 2026.
+- [x] **C6.5.2.2** — Show a temporary orbit crosshair in Scene View. Completed December 17, 2026.
 - [ ] **C6.5.3** — Connect all focus, capture, playback and hierarchy transitions and verify conflict handling end to end.
 
 Camera View opens locked. Offer **Pilot Camera** for an available, editable preview. Replace **Pilot Camera** with **Exit Pilot** while piloting. Pin the target throughout. Selecting another object in the hierarchy leaves the pilot target unchanged. Route navigation inside the image to the camera and suppress viewport picking and object drags while piloting. Use dolly for movement along the viewing axis and leave the lens unchanged.
 
-- Capture the starting pose on first input. Preview the live Transform locally. End a pointer gesture on release, group held movement keys until the last release, and group wheel events until a short idle interval. Stop residual movement at the boundary. Submit one combined edit per changed gesture. Never save per frame.
-- Escape cancels any unfinished gesture and exits to locked Camera View. Explicit exit also discards unfinished input. Completed gestures remain undoable. Release capture, timers and held movement on every exit.
+- Capture the starting pose on first input. Preview the live Transform locally. End a pointer gesture on release and group wheel events until a short idle interval. Stop residual movement at the boundary. Submit one combined edit per changed gesture. Never save per frame.
+- Escape cancels any unfinished gesture and exits to locked Camera View. Explicit exit also discards unfinished input. Completed gestures remain undoable. Release capture and clear timers on every exit.
 - Cancel before changing view, preview target or hierarchy, entering playback or preview, undoing, redoing, or disposing the viewport. Also cancel on focus loss, unexpected capture loss, target removal, disablement or invalid parent conversion. Clear the temporary pose without undoing independent edits. Re-entry always starts locked.
 
 ##### Session and preview ownership (C6.5.0)
@@ -476,6 +478,31 @@ In **Camera** view, choose a camera and click **Pilot Camera** beside the picker
 - A scroll or pinch gesture finishes after 250 ms of inactivity. If a drag overlaps it, release anywhere to finish one combined edit. Press **Escape** or click **Exit Pilot** to return to locked Camera View and discard any unfinished movement. Undo reverses the last completed gesture.
 
 [Pointer controls](../src/Scene/useCameraPilot.tsx) track rotation from the starting pose and accumulate translation along the current camera axes. Cancelling a session clears the idle timer and releases pointer capture. The [browser checks](../tests/inspector/cameraPreview.jsx) exercise native drags outside the image, scroll and pinch grouping, Escape, undo, a rolled orthographic pan, focus loss, camera and mode switches, and playback restrictions.
+
+##### Trackpad navigation (C6.5.2)
+
+Place the pointer over the image. No click or keyboard focus change is required.
+
+| Two-finger gesture | Scene View | Pilot Camera |
+| --- | --- | --- |
+| Scroll | Orbit the pivot | Look around in place |
+| Control + scroll or pinch | Change orbit distance | Dolly along the viewing axis |
+| Command + scroll | Move the pivot and camera together | Pan along camera right and up |
+| Command + click | Center the orbit on a mesh surface | No orbit target |
+
+In Scene View, horizontal movement follows the camera heading and vertical movement changes world height. Diagonal scrolling combines both. The next orbit stays centered on the translated pivot. The movement per pixel follows the visible height at the orbit distance. Piloting uses the same scale and axes as middle-drag, including camera roll.
+
+The [viewport](../src/SceneViewport.tsx) treats trailing scroll events within 250 ms of a Command pan as part of that pan so momentum cannot turn into an orbit. Pause briefly before switching to unmodified scrolling. Control takes effect immediately. Scene navigation leaves history unchanged. Piloting creates one undoable edit per completed gesture. Locked Camera View and Output View ignore navigation.
+
+The [browser checks](../tests/inspector/cameraPreview.jsx) cover keyboard focus, selection, momentum, undo and a rolled orthographic shot. The [rendering checks](../tests/rendering/camera.mjs) verify pan sensitivity and the next orbit around the translated pivot. Keyboard movement and on-screen movement pads are deferred.
+
+##### Choosing an orbit point (C6.5.2.1–2)
+
+In Scene View, hold Command and click a visible mesh surface. The nearest hit becomes the orbit point. The camera keeps its orientation and centers the hit at its original depth along the viewing axis. The next orbit turns around that point. An empty click with Command leaves the view alone. Neither action changes selection, Inspector focus or scene history. The new orbit distance follows the existing local camera preference.
+
+A small crosshair marks the projected orbit point during orbit, zoom, pan and repositioning. It starts fading after 750 ms without navigation input. It ignores pointer events and appears only in Scene View.
+
+The [Inspector browser test](../tests/inspector/cameraPreview.jsx) checks Command-click hits and misses with a focused input, marker centering and fading, and cleanup when switching views. The [camera tests](../tests/rendering/camera.mjs) cover off-center depth, orientation, subsequent orbit and the orthographic grid.
 
 #### Acceptance checks (C6.6)
 

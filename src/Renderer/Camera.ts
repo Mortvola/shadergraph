@@ -140,6 +140,38 @@ export default class EditorCamera implements CameraPose {
     this.updateRotation = true
   }
 
+  focusPoint(point: Vec4, orthographic: boolean) {
+    this.updatePose();
+    const pose = this.cameraToWorld;
+    // Use axial depth rather than the length of the off-center picking ray.
+    const depth = (pose[12] - point[0]) * pose[8] + (pose[13] - point[1]) * pose[9]
+      + (pose[14] - point[2]) * pose[10];
+    if (!Number.isFinite(depth) || (!orthographic && depth <= 0)) return false;
+
+    this.stopMovement();
+    this.updateRotation = false;
+    vec3.copy(point, this.position);
+    vec3.copy(point, this.finalTranslate);
+    vec3.copy(point, this.rotationPoint);
+    // The orthographic editor grid can also show geometry behind the camera.
+    if (depth > 0) runInAction(() => { this.offset = depth; });
+    this.updatePose();
+    return true;
+  }
+
+  pan(right: number, up: number) {
+    // Move both sides of the orbit by the same world delta, including a pending pivot.
+    const heading = degToRad(this.finalRotateY - this.initialYaw + this.rotateY);
+    const x = Math.cos(heading) * right;
+    const z = -Math.sin(heading) * right;
+    for (const point of [this.position, this.finalTranslate, this.rotationPoint]) {
+      point[0] += x;
+      point[1] += up;
+      point[2] += z;
+    }
+    this.updatePose();
+  }
+
   changeRotation(deltaX: number, deltaY: number) {
     if (this.updateRotation) {
       this.computeRotationInfo()
