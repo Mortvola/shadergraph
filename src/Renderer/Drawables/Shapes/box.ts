@@ -35,7 +35,38 @@ function halfExtent(size: number) {
   if (!Number.isFinite(size) || !Number.isFinite(half) || half <= 0) {
     throw new RangeError('Expected positive finite box dimensions');
   }
-  return half;
+  // Keep authored precision until emission so decimal dimensions collapse exactly.
+  return size / 2;
+}
+
+// Resolve after inheritance. Keep the authored radius available for later resizes.
+export function resolveBoxDefinition(definition: Readonly<BoxDefinition>) {
+  const half = [halfExtent(definition.width), halfExtent(definition.height), halfExtent(definition.depth)];
+  const { bevelRadius: radius, bevelSegments: segments } = definition;
+  if (!Number.isInteger(segments) || segments < 1 || segments > maxBoxBevelSegments) {
+    throw new RangeError(`Expected 1 to ${maxBoxBevelSegments} bevel segments`);
+  }
+  if (!Number.isFinite(radius) || radius < 0) throw new RangeError('Expected a nonnegative bevel radius');
+  const maxBevelRadius = Math.min(...half);
+  const bevelRadius = Math.min(radius, maxBevelRadius);
+  if (bevelRadius > 0) {
+    for (const extent of half) {
+      const inset = extent - bevelRadius;
+      // An intentional zero removes a patch. A positive interval must survive
+      // storage both in local coordinates and around the center of the UV square.
+      const span = inset / extent;
+      if (inset > 0 && (!Math.fround(inset) || Math.fround((1 - span) / 2) === Math.fround((1 + span) / 2))) {
+        throw new RangeError('Flat region is too narrow for float32 precision. Reduce the radius or use the maximum.');
+      }
+      // Leave a safety margin for rounding curved positions. A linear step maps
+      // to step / (2 * extent) in UVs. Include the float32 subnormal spacing.
+      const minStep = 2 * Math.max(extent * 2 ** -23, 2 ** -149);
+      if (bevelRadius / segments < minStep) {
+        throw new RangeError('Bevel exceeds float32 precision. Increase the radius or use fewer segments.');
+      }
+    }
+  }
+  return { half, bevelRadius, maxBevelRadius, bevelSegments: segments };
 }
 
 export function box(definition: Readonly<BoxDefinition>): GeometryData;
@@ -46,15 +77,7 @@ export function box(
   depth = defaultBoxDefinition.depth,
 ) {
   const definition = typeof input === 'number' ? { ...defaultBoxDefinition, width: input, height, depth } : input;
-  const half = [halfExtent(definition.width), halfExtent(definition.height), halfExtent(definition.depth)];
-  const { bevelRadius: radius, bevelSegments: segments } = definition;
-  if (!Number.isInteger(segments) || segments < 1 || segments > maxBoxBevelSegments) {
-    throw new RangeError(`Expected 1 to ${maxBoxBevelSegments} bevel segments`);
-  }
-  const smallest = Math.min(definition.width, definition.height, definition.depth);
-  if (!Number.isFinite(radius) || radius < 0 || radius >= smallest / 2 || radius >= Math.min(...half)) {
-    throw new RangeError('Expected a nonnegative bevel radius below half the smallest dimension');
-  }
+  const { half, bevelRadius: radius, bevelSegments: segments } = resolveBoxDefinition(definition);
   if (radius > 0) return beveledBox(half, radius, segments);
 
   // Flat faces need no subdivisions, regardless of the selected bevel detail.
@@ -76,14 +99,12 @@ export function box(
 
 function beveledBox(half: number[], radius: number, n: number) {
   const inner = half.map(h => h - radius);
-  if (inner.some((v, i) => Math.fround(v) === half[i] || Math.fround(v) === 0)) {
-    throw new RangeError('Box bevel cannot be represented at float32 precision');
-  }
-
-  // Six quads, twelve strips and eight triangular grids. Each patch owns its UV seams.
+  // A face needs two nonzero tangent spans. Each surviving axis carries four strips.
+  const planes = faces.filter(face => inner.every((span, axis) => span > 0 || face.normal[axis] !== 0));
+  const strips = 4 * inner.filter(span => span > 0).length;
   const mesh = new GeometryBuilder(
-    24 + 12 * 2 * (n + 1) + 8 * (n + 1) * (n + 2) / 2,
-    36 + 12 * 6 * n + 8 * 3 * n * n,
+    planes.length * 4 + strips * 2 * (n + 1) + 8 * (n + 1) * (n + 2) / 2,
+    planes.length * 6 + strips * 6 * n + 8 * 3 * n * n,
   );
   const sine = Array.from({ length: n + 1 }, (_, i) => Math.sin(i * Math.PI / (2 * n)));
   const sign = [0, 0, 0];
@@ -102,7 +123,7 @@ function beveledBox(half: number[], radius: number, n: number) {
       position[axis] = sign[axis] * inner[axis] + radius * normal[axis];
       // Project the linear chamfer onto one adjacent face. Linear steps keep
       // texture intervals uniform even where a rounded edge turns away.
-      const local = sign[axis] * (inner[axis] + radius * steps[axis] / n) / half[axis];
+      const local = sign[axis] * (steps[axis] === n ? 1 : (inner[axis] + radius * (steps[axis] / n)) / half[axis]);
       u += projection.right[axis] * local;
       v += projection.up[axis] * local;
     }
@@ -112,7 +133,7 @@ function beveledBox(half: number[], radius: number, n: number) {
   }
 
   const quad = [0, 0, 0, 0];
-  for (const face of faces) {
+  for (const face of planes) {
     for (const [i, [u, v]] of corners.entries()) {
       for (let axis = 0; axis < 3; axis++) {
         sign[axis] = face.normal[axis] + (2 * u - 1) * face.right[axis] + (1 - 2 * v) * face.up[axis];
@@ -127,6 +148,7 @@ function beveledBox(half: number[], radius: number, n: number) {
   // Sweep from axis a to b along each edge parallel to c.
   for (let a = 0; a < 3; a++) {
     const b = (a + 1) % 3, c = (a + 2) % 3;
+    if (inner[c] === 0) continue;
     for (const sa of signs) for (const sb of signs) {
       sign[a] = sa;
       sign[b] = sb;

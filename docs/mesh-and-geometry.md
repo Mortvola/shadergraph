@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.2 complete. M2.3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.3 complete. M2.4 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -159,7 +159,7 @@ Completed 2026-12-17. The existing Cube descriptor and renderer passed the compa
 
 - [x] [M2.1](#m21) Generate a centered box with positive width, height and depth. Start with unit dimensions, zero radius and three segments per rounded edge. Preserve flat faces and existing UV orientation at zero radius.
 - [x] [M2.2](#m22) Add a local bevel radius and integer segment count. One segment produces a chamfer. Additional segments approximate a rounded edge. Join faces, edges and corners without cracks, inverted faces or unintended shading seams.
-- [ ] **M2.3** Define behavior at half the smallest dimension, where flat regions can collapse. Test thin boards, extreme aspect ratios, invalid inputs and reducing dimensions below an existing bevel diameter. Never silently rewrite inherited inputs.
+- [x] [M2.3](#m23) Define behavior at half the smallest dimension, where flat regions can collapse. Test thin boards, extreme aspect ratios, invalid inputs and reducing dimensions below an existing bevel diameter. Never silently rewrite inherited inputs.
 - [ ] **M2.4** Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
 - [ ] **M2.5** Test the tabletop, a piano panel and a sofa cushion under grazing light. Compare flat and rounded versions with the same camera and material.
 
@@ -185,7 +185,23 @@ Twelve quarter-cylinder strips and eight spherical corner grids share the same a
 
 **Verification.** Run `npm run test:rendering`. The [geometry checks](../tests/rendering/geometry.mjs) compare joins by exact stored position, pair oppositely directed edges and check winding, UV orientation, normals, outer bounds, radius after widening, and ray hits and misses. They cover 1, 2, 3, 6 and 64 segments. A WebGPU check draws the same rounded mesh twice, including an outline, with one build and no subsequent geometry writes.
 
-M2.3 will address collapsed faces, extreme proportions and precision limits. M2.4 will expose the generator in the editor.
+<a id="m23"></a>
+### M2.3 — Bevel limits and precision
+
+Completed 2026-12-17. Call [resolveBoxDefinition](../src/Renderer/Drawables/Shapes/box.ts) after resolving inheritance. The effective radius is the smaller of the authored radius and half the smallest dimension. Keep the original value in the component. For example, reducing the height of a unit box to 0.3 limits a radius of 0.2 to 0.15. Restoring the height restores the effective radius to 0.2 without a radius override or history entry.
+
+The generator computes the inset before converting coordinates to float32. An axis collapses when its dimension equals the effective bevel diameter. Omit flat faces that lose a tangent span and edge strips that lose their length. All eight corner sections remain.
+
+| Collapsed axes | Flat faces | Edge strips | Result with rounded bevels |
+| --- | ---: | ---: | --- |
+| 0 | 6 | 12 | Rounded box |
+| 1 | 2 | 8 | Rounded slab |
+| 2 | 0 | 4 | Capsule |
+| 3 | 0 | 0 | Sphere |
+
+**Precision policy.** Reject a positive inset that rounds to zero or loses its UV span. For a positive radius, require the effective radius divided by the segment count to be at least twice the larger of the half-extent times 2⁻²³ and 2⁻¹⁴⁹ on each axis. This conservative margin can reject borderline meshes. Validation runs before buffer allocation. M2.4 should display the reason and keep the previous valid mesh bound during invalid edits.
+
+**Verification.** Run `npm run test:rendering`. The [geometry checks](../tests/rendering/geometry.mjs) cover all 64 segment counts across the seven combinations of collapsed axes, decimal dimensions, resizing and restoration, thin boards and extreme proportions. They reject the three precision failures found during planning, including a unit box with radius 0.499999999, a radius of 0.0000001 at 64 segments and a 10000 × 0.1 × 10000 board with radius 0.001 at 64 segments. The WebGPU fixture draws a clamped slab, rejects an invalid replacement and draws the original mesh with an outline.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule

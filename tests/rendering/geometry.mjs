@@ -8,7 +8,7 @@ import SceneObject from '../../src/Scene/Types/SceneObject';
 import Renderer from '../../src/Renderer/Renderer';
 import { gpu } from '../../src/Renderer/Gpu';
 import { cube } from '../../src/Renderer/Drawables/Shapes/cube';
-import { box, defaultBoxDefinition } from '../../src/Renderer/Drawables/Shapes/box';
+import { box, defaultBoxDefinition, resolveBoxDefinition } from '../../src/Renderer/Drawables/Shapes/box';
 import { GeometryBuilder, maxGeometryVertices, maxGeometryIndices } from '../../src/Renderer/Drawables/Geometry';
 import { plane } from '../../src/Renderer/Drawables/Shapes/plane';
 import { buildFbxGeometry } from '../../src/Fbx/Geometry';
@@ -187,10 +187,10 @@ function verifyBoxes(unit) {
   for (const value of [0, -1, 1.5, 65, Infinity, NaN]) {
     rejects(() => box({ ...board, bevelSegments: value }), 'segments ' + value);
   }
-  for (const value of [-1, NaN, Infinity, Number.MIN_VALUE, 0.0625, 1]) {
+  for (const value of [-1, NaN, Infinity, Number.MIN_VALUE, '0.05']) {
     rejects(() => box({ ...board, bevelRadius: value }), 'radius ' + value);
   }
-  rejects(() => box({ ...board, height: 0.1, bevelRadius: 0.05 }), 'half-height rounded up in float32');
+  verifyBevelLimits();
   for (const bevelSegments of [1, 2, 3, 6, 64]) {
     verifyBevel({ ...board, bevelRadius: 0.05, bevelSegments });
   }
@@ -200,18 +200,65 @@ function verifyBoxes(unit) {
   check(corner && corner.t > 3.75 && corner.t < 3.76, 'Missed small corner triangles');
 }
 
+function verifyBevelLimits() {
+  const source = Object.freeze({ ...defaultBoxDefinition, bevelRadius: 0.2 });
+  const thin = Object.freeze({ ...source, height: 0.3 });
+  const resolved = resolveBoxDefinition(thin);
+  check(resolved.maxBevelRadius === 0.15 && resolved.bevelRadius === 0.15 && thin.bevelRadius === 0.2,
+    'Resize rewrote authored radius');
+  const restored = { ...thin, height: 1 };
+  check(resolveBoxDefinition(restored).bevelRadius === 0.2, 'Resize lost authored bevel');
+  const previous = box(thin);
+  const before = snapshot(previous);
+  const invalid = [
+    { ...defaultBoxDefinition, bevelRadius: 0.499999999 },
+    { ...defaultBoxDefinition, bevelRadius: 1e-7, bevelSegments: 64 },
+    { width: 10000, height: 0.1, depth: 10000, bevelRadius: 0.001, bevelSegments: 64 },
+  ];
+  for (const definition of invalid) {
+    rejects(() => resolveBoxDefinition(definition), 'unrepresentable bevel');
+    rejects(() => box(definition), 'unrepresentable geometry');
+  }
+  const limit = snapshot(box({ ...thin, bevelRadius: 0.15 }));
+  const original = snapshot(box(source));
+  const after = snapshot(box(restored));
+  for (const key of Object.keys(before)) {
+    check(read(previous, key).join() === before[key].join() && before[key].join() === limit[key].join(),
+      'Invalid edit or clamping changed the previous mesh');
+    check(original[key].join() === after[key].join(), 'Restored geometry differs');
+  }
+
+  // Exercise each possible set of collapsed axes and each supported detail level.
+  for (let bevelSegments = 1; bevelSegments <= 64; bevelSegments++) {
+    const mask = 1 + (bevelSegments - 1) % 7;
+    verifyBevel({
+      width: mask & 1 ? 1 : 4, height: mask & 2 ? 1 : 2, depth: mask & 4 ? 1 : 3,
+      bevelRadius: 0.5, bevelSegments,
+    });
+  }
+  verifyBevel(thin);
+  verifyBevel({ ...thin, height: 0.1, bevelRadius: 0.05 });
+  verifyBevel({ ...source, width: 10000, height: 0.1, depth: 10000, bevelRadius: 0.01, bevelSegments: 2 });
+}
+
 function verifyBevel(definition) {
-  const { width, height, depth, bevelRadius: radius, bevelSegments: n } = definition;
-  const half = [width / 2, height / 2, depth / 2];
+  const { width, height, depth, bevelSegments: n } = definition;
+  const half = [width / 2, height / 2, depth / 2].map(Math.fround);
+  const radius = Math.min(definition.bevelRadius, width / 2, height / 2, depth / 2);
+  const collapsed = [width, height, depth].filter(size => size === 2 * radius).length;
+  const faces = [6, 2, 0, 0][collapsed];
+  const strips = [12, 8, 4, 0][collapsed];
   const surface = box(definition);
   const { vertices, normals, texcoords, indices } = snapshot(surface);
-  check(surface.indexFormat === 'uint16' && surface.vertexCount === 24 + 24 * (n + 1) + 4 * (n + 1) * (n + 2)
-    && indices.length === 36 + 72 * n + 24 * n * n, 'Bevel topology ' + n);
+  const expectedVertices = 4 * faces + 2 * strips * (n + 1) + 4 * (n + 1) * (n + 2);
+  check(surface.indexFormat === 'uint16' && surface.vertexCount === expectedVertices
+    && indices.length === 6 * faces + 6 * strips * n + 24 * n * n, 'Bevel topology ' + n);
   check(surface.bounds.max.join() === half.join() && surface.bounds.min.join() === half.map(v => -v).join(),
     'Bevel changed outer dimensions');
   check(texcoords.every(v => v >= 0 && v <= 1), 'Bevel UV range');
 
   // Weld only for the test so UV splits and hard normals cannot hide a crack.
+  const tolerance = Math.max(1e-6, Math.max(...half) * 2 ** -23);
   const welded = new Map();
   const ids = [];
   const positions = [];
@@ -227,10 +274,10 @@ function verifyBevel(definition) {
     const id = welded.get(key);
     ids.push(id);
     const offset = p.map((v, axis) => Math.sign(v) * Math.max(0, Math.abs(v) - (half[axis] - radius)));
-    check(Math.abs(Math.hypot(...offset) - radius) < 1e-6, 'Bevel radius changed');
+    check(Math.abs(Math.hypot(...offset) - radius) < tolerance, 'Bevel radius changed');
     check(Math.abs(dot(normal, normal) - 1) < 1e-6, 'Non-unit normal');
     if (n > 1) {
-      check(normal.join() === directions[id].join() && dot(normal, offset) > radius - 1e-6, 'Bevel normal seam');
+      check(normal.join() === directions[id].join() && dot(normal, offset) > radius - tolerance, 'Bevel normal seam');
     }
   }
 
@@ -255,22 +302,25 @@ function verifyBevel(definition) {
     }
   }
   for (const reverse of edges.values()) check(edges.has(reverse), 'Open bevel seam');
-  const pick = (x, y) => surface.hitTest([x, y, 5, 1], [0, 0, -1, 0]);
-  check(Math.abs(pick(0, 0)?.t - (5 - half[2])) < 1e-6, 'Missed flat face');
-  check(!pick(half[0] - 0.001, half[1] - 0.001), 'Picked a cut-away corner');
+  const distance = half[2] + 4;
+  const pick = (x, y) => surface.hitTest([x, y, distance, 1], [0, 0, -1, 0]);
+  check(Math.abs(pick(0, 0)?.t - 4) < tolerance, 'Missed box center');
+  check(!pick(half[0] - radius / 10, half[1] - radius / 10), 'Picked a cut-away corner');
   const edge = pick(half[0] - radius / 2, 0);
-  check(edge && edge.t > 5 - half[2] && edge.t < 5 - half[2] + radius, 'Missed bevel strip');
+  check(edge && edge.t > 4 && edge.t < 4 + radius, 'Missed bevel strip');
 }
 
 async function verifyBevelDraw(renderer, device) {
   const node = new RenderNode();
   const { counts, live, instances, restore } = trackGeometry(device);
-  const mesh = await Mesh.create(box({ ...defaultBoxDefinition, bevelRadius: 0.2 }), 1);
+  const definition = { ...defaultBoxDefinition, height: 0.3, bevelRadius: 0.2 };
+  const mesh = await Mesh.create(box(definition), 1);
   try {
     node.addComponent(await DrawableComponent.create(mesh));
     renderer.scene.addNode(node);
     renderer.scene.updateTransforms();
     await renderer.drawScene(performance.now());
+    rejects(() => box({ ...definition, bevelRadius: 1e-12 }), 'unrepresentable replacement');
     renderer.setOutlineMesh(node);
     await renderer.drawScene(performance.now());
     await device.queue.onSubmittedWorkDone();
