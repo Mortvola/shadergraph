@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 and C2 complete. C3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1, C2 and the C3.1.0 audit complete. C3.1.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -149,7 +149,14 @@ Projection changes preserve both lens settings. Set a positive near plane before
 <a id="c3"></a>
 ### C3 — Select a default camera and resolve prefab instances
 
-Implement **Make Active Camera** as an authored change to the scene default. Clearly distinguish it from previewing or temporarily switching cameras. Reuse the existing placement identity and ambiguity checks where possible. Resolve references when selection or hierarchy changes.
+The [scene object reference audit](scene-object-references.md) covers the operation matrix, current limitations, proposed transaction design and regression cases. Keep the scene default, runtime active camera and editor preview independent.
+
+- [x] **C3.1.0** — Audit object identity, hierarchy edits, history and persistence. Completed December 17, 2026.
+- [ ] **C3.1.1** — Review the partial C3.1 work against the audit. Extract the shared root-relative reference, traversal and resolver. Preserve clip serialization and self-only playback. Test round trips, repeated placements and ambiguous keys.
+- [ ] **C3.1.2** — Capture structural correspondence for moves, conversion, deletion and supported history replay. Test remapping relative to different roots. Leave shared clips unchanged when consumers disagree.
+- [ ] **C3.1.3** — Follow reverse prefab dependencies for unopened scenes. Test transactional reference updates, stale writes, rollback and cache invalidation with fixture owners. Measure before adding a dependency index.
+- [ ] **C3.1.4** — Distinguish unassigned, invalid, missing, ambiguous, incompatible and inactive targets. Test safe recovery, explicit repair and runtime access without per-frame resolution.
+- [ ] **C3.2** — Persist a nullable scene default and wire it into the structural transaction and history. Implement **Make Active Camera** as an authored change to the scene default. Clearly distinguish it from previewing or temporarily switching cameras. Verify the closed-scene cases with real saved defaults.
 
 Verify two instances of the same nested prefab, rename, reparent, deletion, component removal, disablement, undo, redo and reload. An invalid reference must never silently select a different instance. Decide how Game View reports a missing camera before implementation. Preserve editor navigation even when no scene camera exists.
 
@@ -209,7 +216,7 @@ Consider follow and look-at controls, priority-based temporary cameras, exposure
 
 | Before | Question |
 | --- | --- |
-| C3 | How should saved placement references survive hierarchy edits, and what should happen when a camera is disabled or missing? |
+| C3 | How should Game View report an inactive or missing camera and offer repair without silently switching placements? |
 | C5 | Which aspect presets, background settings and framing controls belong in the initial UI? |
 | C6 | Should aligning an existing camera copy lens settings as well as pose? |
 | C8 | What preview resolution, refresh policy and shadow budget keep the editor responsive? |
