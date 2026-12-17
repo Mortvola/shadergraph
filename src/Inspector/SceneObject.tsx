@@ -118,9 +118,6 @@ const SceneObject: React.FC<PropsType> = observer(({
       case ComponentType.AnimationPlayer:
         return 'Animation Player';
 
-      case ComponentType.Mesh:
-        return 'Model';
-
       case ComponentType.ParticleSystem:
         return 'Particle System';
 

@@ -460,6 +460,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Renderer/Properties/Property': properties,
   '../../Renderer/Properties/LightProps': lightModule,
   '../../Renderer/Properties/CubeProps': cubeModule,
+  '../../Renderer/Properties/MeshProps': { default: MeshProps },
   '../../Renderer/Properties/CameraProps': cameraModule,
   '../../Renderer/Properties/TransformProps': load('src/Renderer/Properties/TransformProps.ts', {
     '../../Properties/Components': componentDefinitions,
@@ -3744,6 +3745,156 @@ test('Mesh resolves geometry atomically and keeps authored radius and placement 
   assert.equal(live.geometry, flat);
   assert.equal(descriptor().geometry.bevelSegments, 32);
   assert.equal(sibling.runtime.materialId, 4);
+});
+
+test('Mesh descriptors survive saves, guarded edits, component history and subtree restoration', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const scene = await createScene(db, 'Mesh storage');
+    const url = '/api/scene-objects/' + scene.objectId + '/components/Mesh';
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Mesh material', 1, '[]') returning id",
+    );
+    const props = new MeshProps({ geometry: { height: 0.3, bevelRadius: 0.2 }, materialId, castShadows: false });
+    props.runtime.materialId = 12;
+    props.runtime.castShadows = true;
+    const saved = structuredClone(props.toDescriptor(false));
+    const base = await PropertyScene.fromDescriptor(scene);
+    await base.setComponentPresence(base.root, 'Mesh', saved);
+    const reopen = async () => (await PropertyScene.fromDescriptor(scene)).root.sceneObject.components.Mesh;
+    const loaded = await reopen();
+    assert.equal(loaded.runtime.geometry.bevelRadius, 0.15);
+    assert.equal(loaded.geometry.bevelRadius.get(), 0.2);
+    assert.equal(loaded.runtime.materialId, materialId);
+    assert.equal(loaded.runtime.castShadows, false);
+    assert.deepEqual(structuredClone(loaded.toDescriptor(false)), saved);
+    await base.stepSceneHistory('undo');
+    assert.equal(await reopen(), undefined);
+    await base.stepSceneHistory('redo');
+    assert.deepEqual(structuredClone((await reopen()).toDescriptor(false)), saved);
+
+    const invalid = [
+      { modelId: 9, materials: {} }, { geometry: null }, { geometry: [] }, { width: 1 },
+      { castShadows: 0 }, { materialId: '0' }, { materialId: null }, { materialId: -1 }, { materialId: 1.5 },
+      ...[{ type: 'sphere' }, { width: 0 }, { height: -1 }, { width: 1e40 }, { depth: 1e-50 },
+        { radius: 1 }, { bevelSegments: 1.2 }, { bevelSegments: 65 }, { bevelSegments: 0 }, { bevelRadius: -1 },
+        { bevelRadius: 0.499999999 }, { bevelRadius: 1e-7, bevelSegments: 64 },
+        { width: 10000, height: 0.1, depth: 10000, bevelRadius: 0.001, bevelSegments: 64 },
+      ].map(geometry => ({ geometry })),
+    ];
+    for (const data of invalid) {
+      assert.throws(() => componentDefinitions.meshProperties.decode(data));
+      assert.equal((await request('PATCH', url, data)).status, 422, JSON.stringify(data));
+    }
+    assert.equal((await request('PATCH', url, { materialId: 2147483647 })).status, 409);
+    assert.deepEqual(structuredClone((await reopen()).toDescriptor(false)), saved);
+    const change = (key, previous, value) => ({ path: ['geometry', key], previous: { value: previous }, value: { value } });
+    const width = change('width', 1, 10000);
+    const radius = change('bevelRadius', 0.2, 0.001);
+    assert.equal((await request('PATCH', url + '/properties', { changes: [width, radius] })).status, 422);
+    assert.deepEqual(structuredClone((await reopen()).toDescriptor(false)), saved);
+    await expectSuccess(request('PATCH', url + '/property', width));
+    assert.equal((await request('PATCH', url + '/property', width)).status, 409);
+    await expectSuccess(request('PATCH', url + '/properties', {
+      changes: [radius, change('width', 10000, 2)],
+    }));
+    assert.equal((await reopen()).runtime.geometry.bevelRadius, 0.001);
+
+    const empty = await createScene(db, 'Mesh addition');
+    const endpoint = '/api/scene-objects/' + empty.objectId + '/components';
+    const bad = { type: 'Mesh', props: { id: 1, materials: {} } };
+    assert.equal((await request('POST', endpoint, bad)).status, 422);
+    assert.equal((await request('PUT', endpoint + '/Mesh/presence', { previous: null, value: bad.props })).status, 422);
+    assert.equal((await request('POST', '/api/scene-objects/' + empty.id, {
+      ...ordinaryParent(empty.rootNodeId), name: 'Invalid', component: bad,
+    })).status, 422);
+    await expectSuccess(request('POST', endpoint, { type: 'Mesh', props: {} }));
+    const parent = await PropertyScene.fromDescriptor(empty);
+    assert.equal(parent.root.sceneObject.components.Mesh.geometry.width.get(), 1);
+    const child = await parent.addChild({ type: 'Mesh', props }, 'Board', parent.root);
+    assert.deepEqual(structuredClone(child.sceneObject.components.Mesh.toDescriptor(false)), saved);
+    await parent.deleteNode(child);
+    await parent.stepSceneHistory('undo');
+    const restored = (await PropertyScene.fromDescriptor(empty)).root.children[0];
+    assert.deepEqual(structuredClone(restored.sceneObject.components.Mesh.toDescriptor(false)), saved);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Mesh prefab validation merges nested geometry and permits conflict repair and guarded apply', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Mesh leaf');
+    const rig = await createScene(db, 'Mesh rig');
+    const scene = await createScene(db, 'Mesh world');
+    const place = async (parent, sub) => (await expectSuccess(request('POST', '/api/tree-nodes/' + parent.id, {
+      ...ordinaryParent(parent.rootNodeId), subSceneId: sub.id,
+    }))).root.id;
+    const inner = await place(rig, leaf);
+    const outer = await place(scene, rig);
+    const target = { sceneId: leaf.id, nodeId: leaf.rootNodeId };
+    const address = { sceneId: rig.id, modifierNodeId: inner, pathId: leaf.rootNodeId };
+    const nested = { sceneId: scene.id, modifierNodeId: outer, pathId: inner ^ leaf.rootNodeId };
+    const put = (where, op) => request('PUT', '/api/node-modifications', { ...where, ...op });
+    const edit = (where, previous, value) => put(where, { change: { key: 'Mesh', target, previous, value } });
+    const wide = { geometry: { width: 1000 } };
+    assert.equal((await edit(address, null, wide)).status, 422);
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
+    const original = { geometry: { height: 0.3, bevelSegments: 64 } };
+    await expectSuccess(request('PUT', url + '/presence', { previous: null, value: original }));
+    await expectSuccess(edit(address, null, wide));
+    const small = { geometry: { bevelRadius: 0.001 } };
+    assert.equal((await edit(nested, null, small)).status, 422);
+    assert.equal((await put(nested, { modifications: { Mesh: small } })).status, 422);
+    assert.equal((await edit(nested, null, { materialId: 2147483647 })).status, 409);
+    assert.equal((await edit(nested, null, { geometry: { extra: 2 } })).status, 422);
+    const local = { geometry: { bevelRadius: 0.001, bevelSegments: 3 }, materialId: 0 };
+    await expectSuccess(edit(nested, null, local));
+    const reopen = async () => (await PropertyScene.fromDescriptor(scene)).root.children[0].children[0]
+      .sceneObject.components.Mesh;
+    const props = await reopen();
+    assert.equal(props.runtime.geometry.width, 1000);
+    assert.equal(props.runtime.geometry.height, 0.3);
+    assert.deepEqual(structuredClone(props.toDescriptor(true)), local);
+    const wider = { geometry: { width: 10000 } };
+    await expectSuccess(edit(address, wide, wider));
+    const conflict = await reopen();
+    assert.match(conflict.geometryError, /precision/);
+    assert.equal(conflict.runtime.geometry.bevelRadius, 0);
+    assert.deepEqual(structuredClone(conflict.toDescriptor(true)), local);
+    const corrected = { geometry: { ...local.geometry, bevelRadius: 0.2 }, materialId: 0 };
+    await expectSuccess(edit(nested, local, corrected));
+    assert.equal((await reopen()).runtime.geometry.bevelRadius, 0.15);
+    const applied = await expectSuccess(put(nested, {
+      apply: { ...target, key: 'Mesh', propertyPath: 'geometry.bevelRadius', expected: { previous: corrected } },
+    }));
+    assert.deepEqual(applied.base, { geometry: { ...original.geometry, bevelRadius: 0.2 } });
+    assert.deepEqual(applied.modifications.Mesh, { geometry: { bevelSegments: 3 }, materialId: 0 });
+    for (const direction of ['undo', 'redo', 'undo']) {
+      await expectSuccess(put(nested, { replayApply: { token: applied.applyToken, direction } }));
+      assert.equal((await reopen()).geometry.bevelRadius.override, direction === 'undo');
+    }
+    const transfer = await expectSuccess(put(address, { source: {
+      ...nested, key: 'Mesh', propertyPath: 'geometry.bevelRadius',
+      expected: { target, source: corrected, destination: wider },
+    } }));
+    assert.equal((await reopen()).geometry.bevelRadius.override, false);
+    await expectSuccess(put(address, { replayTransfer: { token: transfer.transferToken, direction: 'undo' } }));
+    assert.deepEqual(structuredClone((await reopen()).toDescriptor(true)), corrected);
+    await expectSuccess(put(nested, { remove: { key: 'Mesh', propertyPath: 'geometry.bevelRadius' } }));
+    assert.equal((await reopen()).runtime.geometry.bevelRadius, 0);
+  } finally {
+    await db.end();
+  }
 });
 
 test('Cube definitions distinguish inheritance, Default lit and assigned materials', () => {

@@ -1,4 +1,4 @@
-import { runInAction } from 'mobx';
+import { observable, runInAction } from 'mobx';
 import { meshProperties, type MeshGeometry } from '../../Properties/Mesh';
 import type { OverrideDescriptorOf } from '../../Properties/Schema';
 import MeshRuntime from '../MeshRuntime';
@@ -59,6 +59,7 @@ export default class MeshProps extends PropsBase {
   readonly materialId: AuthoredProperty<number | undefined>;
   readonly castShadows: AuthoredProperty<boolean>;
   readonly runtime: MeshRuntime;
+  @observable accessor geometryError: string | undefined;
 
   constructor(descriptor?: MeshPropsDescriptor) {
     super();
@@ -73,12 +74,19 @@ export default class MeshProps extends PropsBase {
     return this.geometry.hasOverrides || this.materialId.override || this.castShadows.override;
   }
 
-  applyModifications(descriptor: MeshPropsDescriptor, override: boolean, reset = false) {
+  applyModifications(descriptor: MeshPropsDescriptor, override: boolean, reset = false, fromStorage = false) {
     const data = reset ? meshProperties.decode(descriptor) : meshProperties.decodeOverrides(descriptor);
     runInAction(() => {
       if (data.geometry) {
-        // Validate the merged geometry before changing any authored field.
-        this.runtime.setGeometry({ ...this.geometry.settings, ...data.geometry });
+        // A parent edit can invalidate an existing descendant combination. Preserve
+        // its authored leaves for repair and keep the last renderable geometry.
+        try {
+          this.runtime.setGeometry({ ...this.geometry.settings, ...data.geometry });
+          this.geometryError = undefined;
+        } catch (error) {
+          if (!fromStorage || !(error instanceof RangeError)) throw error;
+          this.geometryError = error.message;
+        }
         this.geometry.applyModifications(data.geometry, override);
       }
       if (reset || Object.hasOwn(descriptor, 'materialId')) {
@@ -93,17 +101,22 @@ export default class MeshProps extends PropsBase {
   }
 
   resetRuntime() {
-    this.runtime.setGeometry(this.geometry.settings);
+    if (!this.geometryError) this.runtime.setGeometry(this.geometry.settings);
     this.runtime.materialId = this.materialId.get();
     this.runtime.castShadows = this.castShadows.get();
     this.runtime.material.reset();
   }
 
   toDescriptor(overridesOnly: boolean): MeshPropsDescriptor | undefined {
-    return removeUndefinedKeys({
-      geometry: this.geometry.toDescriptor(overridesOnly),
-      materialId: this.materialId.toDescriptor(overridesOnly),
-      castShadows: this.castShadows.toDescriptor(overridesOnly),
-    });
+    if (!overridesOnly) {
+      return meshProperties.encode({
+        geometry: this.geometry.settings, materialId: this.materialId.get(), castShadows: this.castShadows.get(),
+      });
+    }
+    return removeUndefinedKeys(meshProperties.encodeOverrides({
+      geometry: this.geometry.toDescriptor(true),
+      materialId: this.materialId.toDescriptor(true),
+      castShadows: this.castShadows.toDescriptor(true),
+    }));
   }
 }

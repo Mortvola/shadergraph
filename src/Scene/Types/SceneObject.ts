@@ -16,6 +16,7 @@ import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemPro
 import { type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
 import CameraProps, { type CameraDescriptor } from '../../Renderer/Properties/CameraProps';
 import LightProps from '../../Renderer/Properties/LightProps';
+import MeshProps, { type MeshPropsDescriptor } from '../../Renderer/Properties/MeshProps';
 import CubeProps, { type CubePropsDescriptor } from '../../Renderer/Properties/CubeProps';
 import { PSString } from '../../Renderer/Properties/Property';
 
@@ -82,6 +83,10 @@ class SceneObject implements SceneObjectInterface {
         this.components[componentType] = new AnimationPlayer(descriptor as PlayerDescriptor);
         break;
 
+      case ComponentType.Mesh:
+        this.components[componentType] = new MeshProps(descriptor as MeshPropsDescriptor);
+        break;
+
       case ComponentType.Cube:
         this.components[componentType] = new CubeProps(descriptor as CubePropsDescriptor);
         break;
@@ -127,6 +132,12 @@ class SceneObject implements SceneObjectInterface {
           case ComponentType.AnimationPlayer:
             if (reset) (component as AnimationPlayer).replace(componentDescriptor as PlayerDescriptor);
             else (component as AnimationPlayer).applyModifications(componentDescriptor as PlayerOverrides, override);
+            break;
+
+          case ComponentType.Mesh:
+            (component as MeshProps).applyModifications(
+              componentDescriptor as MeshPropsDescriptor, override, reset, true,
+            );
             break;
 
           case ComponentType.Cube: {

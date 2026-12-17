@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.4.1 complete. M2.4.2 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.4.2 complete. M2.4.3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -208,8 +208,8 @@ The generator computes the inset before converting coordinates to float32. An ax
 
 - [x] [M2.4.0](#m240) Define the Mesh descriptor, property schema and runtime state.
 - [x] [M2.4.1](#m241) Generalize GeometryManager to share resources by effective geometry, including equivalent unit Cubes. Retain existing lease, replacement and device invalidation guarantees.
-- [ ] **M2.4.2** Implement server validation, serialization and persistence for definitions and merged prefab values. Validate material references. Check for legacy imported-model descriptors before enabling writes.
-- [ ] **M2.4.3** Load Mesh components into scenes, bind materials and shadows, and update bounds, rendering, picking and outlines together. Acquire a valid replacement before releasing the previous mesh.
+- [x] [M2.4.2](#m242) Implement server validation, serialization and persistence for definitions and merged prefab values. Validate material references. Check for legacy imported-model descriptors before enabling writes.
+- [ ] **M2.4.3** Bind loaded Mesh components to the renderer, bind materials and shadows, and update bounds, rendering, picking and outlines together. Acquire a valid replacement before releasing the previous mesh.
 - [ ] **M2.4.4** Add creation commands and inspector controls. Show the effective radius when constrained and explain invalid input.
 - [ ] **M2.4.5** Integrate live editing, cancellation, per-field prefab overrides, apply/revert and undo/redo. Keep the previous valid preview on invalid input. Group a continuous edit into one history entry.
 - [ ] **M2.4.6** Verify saved scenes, nested prefabs, Cube compatibility, performance and resource lifetime through repeated editing and reopening.
@@ -251,6 +251,19 @@ Default placements share a batch. Independent material batches share the CPU sur
 **Verification.** Run `npm run test:rendering` or `npm run bench:geometry`. The [mixed fixture](../tests/rendering/geometry.mjs) checks equivalent Cube and Mesh definitions, clamped radii, distinct dimensions one floating-point step apart, independent batches, eviction and reacquisition. Seven distinct definitions and one rebuild after eviction produced eight builds, 32 geometry buffers, 53,584 bytes and zero subsequent geometry writes. Both frames drew the same rounded mesh. The 64-cube baseline retained one build, four geometry buffers totaling 1,032 bytes and one default draw. The [lifetime fixture](../tests/rendering/geometry-lifetime.mjs) released all 98 tracked original-device buffers exactly once across allocation failures, material changes, removal, device replacement and reacquisition.
 
 The tests acquire procedural geometry directly. Scene binding remains scheduled for M2.4.3. M5 will measure whether retaining unused resources improves interactive editing.
+
+<a id="m242"></a>
+#### M2.4.2 — Server validation, serialization and persistence
+
+Completed 2026-12-17. The local database audit found no existing Mesh components or Mesh prefab overrides. The editor and server use the existing component and override JSON storage without a migration. Unrecognized imported-model fields and unsupported shape types are rejected. An empty definition selects the unit box defaults.
+
+[SceneObject](../src/Scene/Types/SceneObject.ts) loads stored Mesh data into [MeshProps](../src/Renderer/Properties/MeshProps.ts). Full descriptors serialize authored geometry, material and shadow values through the schema. Sparse descriptors include only overridden fields, including an explicit material ID of zero. Resolved radii, runtime changes, errors and GPU resources stay out of storage.
+
+The sibling game-server service `app/services/Meshes.ts` checks component creation, presence changes, whole and grouped property edits, prefab operations and subtree restoration. The existing asset checks verify material references. Changes to geometry overrides use the base geometry plus each inner prefab layer and the proposed local fields. Validate the combined geometry after merging all changes. Keep the server rules aligned with [BoxDefinition](../src/Renderer/Drawables/Shapes/BoxDefinition.ts) when adding shapes or changing precision limits.
+
+**Conflict handling.** A parent edit can invalidate a descendant's effective geometry. Keep the descendant's authored fields for repair, expose `geometryError` and retain the last valid runtime geometry. When reopening, the last valid inherited geometry provides the fallback. Reverts and unrelated placement changes remain available. A valid correction clears the error. M2.4.3 will bind the geometry and M2.4.4 will display validation feedback.
+
+**Verification.** Run `npm run test:scene-history` with the matching game-server checkout. The [integration tests](../tests/scene-history/scene-history.test.cjs) use temporary PostgreSQL data to compare editor and server validation, verify stale and invalid writes leave saved values intact, reopen authored settings, restore components and subtrees, and exercise nested prefab edits, transfer, apply, undo, redo and conflict repair.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule
