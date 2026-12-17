@@ -38,6 +38,7 @@ try {
     const components = { Transform: {} };
     if (asset === world) {
       components.Light = { lightType: 'directional' };
+      components.Camera = {};
     }
     if (asset === world || asset === box) {
       components.AnimationPlayer = { autoplay: clip.id, speed: 1 };

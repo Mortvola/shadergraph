@@ -1,7 +1,8 @@
 import React from 'react';
-import { Lightbulb } from 'lucide-react';
+import { Lightbulb, Star, Video } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { vec4, type Mat4 } from 'wgpu-matrix';
+import type SceneNode from './Types/SceneNode';
 import type Renderer from '../Renderer/Renderer';
 import type Light from '../Renderer/Drawables/Light';
 import useViewportDrag from './useViewportDrag';
@@ -11,7 +12,16 @@ import useSpotLightDrag from './useSpotLightDrag';
 import type { SceneInterface } from './Types/Types';
 import styles from './Scene.module.scss';
 
-type Marker = { light: Light; id: number; x: number; y: number };
+type Marker = { id: number; x: number; y: number; offset: number } & (
+  | { light: Light; camera?: never }
+  | { camera: SceneNode; light?: never; inactive: boolean }
+);
+
+function cameraPosition(node: SceneNode, out = vec4.create()) {
+  const world = node.renderNode.transform;
+  return vec4.set(world[12], world[13], world[14], 1, out);
+}
+
 type SpotGuide = NonNullable<ReturnType<typeof projectSpotLightGuide>> & { light: Light };
 
 const spotHandleLabels = {
@@ -19,10 +29,14 @@ const spotHandleLabels = {
   outer: 'Drag outer cone radius',
   aim: 'Drag spot light direction',
 };
-const LightBillboards = observer(function LightBillboards(
+const SceneOverlay = observer(function SceneOverlay(
   { renderer, scene }: { renderer: Renderer; scene: SceneInterface },
 ) {
   const [markers, setMarkers] = React.useState<Marker[]>([]);
+  const lastMarkers = React.useRef(markers);
+  const scratch = React.useMemo(() => ({
+    clip: vec4.create(), point: { x: 0, y: 0 }, lights: new Map<Light['renderNode'], Marker>(),
+  }), []);
   const [spotGuide, setSpotGuide] = React.useState<SpotGuide>();
   const currentGuide = React.useRef<SpotGuide>();
 
@@ -32,13 +46,26 @@ const LightBillboards = observer(function LightBillboards(
   const spotDrag = useSpotLightDrag(scene);
   const { currentHandle } = spotDrag;
   const dragHandlers = () => currentHandle() ? spotDrag.pointerHandlers : pointerHandlers;
-  const markerIds = React.useRef(new WeakMap<Light, number>());
+  const markerIds = React.useRef(new WeakMap<Light | SceneNode, number>());
   const nextMarkerId = React.useRef(0);
   const selectedNode = scene.selectedNode?.renderNode;
+  const defaultCamera = scene.defaultCameraNode;
+
+  function markerId(owner: Light | SceneNode) {
+    let id = markerIds.current.get(owner);
+    if (id === undefined) {
+      id = nextMarkerId.current++;
+      markerIds.current.set(owner, id);
+    }
+    return id;
+  }
 
   React.useEffect(() => renderer.addFrameListener(({ viewProjection }) => {
     projection.current = viewProjection;
     const next: Marker[] = [];
+    const { lights, clip, point } = scratch;
+    lights.clear();
+    const previous = lastMarkers.current;
     const selectedNode = scene.selectedNode?.renderNode;
     let nextGuide: SpotGuide | undefined;
     for (const light of renderer.scene.getLights()) {
@@ -49,19 +76,39 @@ const LightBillboards = observer(function LightBillboards(
 
       const position = projectPoint(vec4.transformMat4(light.worldPosition, viewProjection));
       if (position) {
-        let id = markerIds.current.get(light);
-        if (id === undefined) {
-          id = nextMarkerId.current++;
-          markerIds.current.set(light, id);
-        }
-        next.push({ light, id, ...position });
+        const marker = { light, id: markerId(light), ...position, offset: 0 };
+        next.push(marker);
+        if (scene.cameraPlacements.size) lights.set(light.renderNode, marker);
       }
     }
 
-    setMarkers((previous) => previous.length === next.length
-      && previous.every(({ id, x, y }, index) => id === next[index].id && x === next[index].x && y === next[index].y)
-      ? previous
-      : next);
+    for (const camera of scene.cameraPlacements) {
+      const light = lights.get(camera.renderNode);
+      const position = light ?? projectPoint(vec4.transformMat4(cameraPosition(camera, clip), viewProjection, clip),
+        1, point);
+      if (!position) continue;
+      // Separate co-located buttons in CSS pixels, keeping the drag anchor at the object origin.
+      if (light) light.offset = -15;
+      const inactive = !camera.renderNode.active;
+      const offset = light ? 15 : 0;
+      const { x, y } = position;
+      const last = previous[next.length];
+      if (last?.camera === camera && last.x === x && last.y === y && last.offset === offset
+          && last.inactive === inactive) {
+        next.push(last);
+      } else {
+        next.push({ camera, id: markerId(camera), x, y, inactive, offset });
+      }
+    }
+
+    if (previous.length !== next.length || next.some((marker, index) => {
+      const last = previous[index];
+      return marker.camera ? marker !== last
+        : marker.light !== last.light || marker.x !== last.x || marker.y !== last.y || marker.offset !== last.offset;
+    })) {
+      lastMarkers.current = next;
+      setMarkers(next);
+    }
     currentGuide.current = nextGuide;
     setSpotGuide((previous) => previous && nextGuide && previous.light === nextGuide.light
       && previous.outer === nextGuide.outer && previous.inner === nextGuide.inner && previous.axis === nextGuide.axis
@@ -70,9 +117,11 @@ const LightBillboards = observer(function LightBillboards(
         const nextHandle = nextGuide.handles[index];
         return handle.kind === nextHandle.kind && handle.x === nextHandle.x && handle.y === nextHandle.y;
       }) ? previous : nextGuide);
-  }), [renderer, scene, currentHandle]);
+  }), [renderer, scene, currentHandle, scratch]);
 
-  function findNode(light: Light) {
+  function findNode(marker: Marker) {
+    if (marker.camera) return scene.cameraPlacements.has(marker.camera) ? marker.camera : undefined;
+    const light = marker.light;
     const pending = scene.root ? [scene.root] : [];
     for (let node = pending.pop(); node; node = pending.pop()) {
       if (node.renderNode === light.renderNode) {
@@ -84,7 +133,7 @@ const LightBillboards = observer(function LightBillboards(
 
   return (
     <div
-      className={styles.lightBillboards}
+      className={styles.sceneOverlay}
       ref={overlay}
       onPointerMove={(event) => dragHandlers().onPointerMove(event)}
       onPointerUp={(event) => dragHandlers().onPointerUp(event)}
@@ -102,8 +151,10 @@ const LightBillboards = observer(function LightBillboards(
       {spotGuide?.handles.map((handle) => {
         const nearby = (point: { x: number; y: number }) =>
           Math.abs(point.x - handle.x) < 2.5 && Math.abs(point.y - handle.y) < 3;
+        const origin = markers.find(marker => marker.light === spotGuide.light);
         const crowded = spotGuide.handles.some((other) => other !== handle && nearby(other))
-          || markers.some((marker) => marker.light === spotGuide.light && nearby(marker));
+          || (origin && nearby(origin));
+        const spacing = origin?.offset ? 37 : 17;
         return (
           <button
             key={handle.kind}
@@ -114,7 +165,7 @@ const LightBillboards = observer(function LightBillboards(
             title={spotHandleLabels[handle.kind]}
             style={{
               left: `${handle.x}%`, top: `${handle.y}%`,
-              marginLeft: crowded ? (handle.kind === 'inner' ? -17 : handle.kind === 'outer' ? 17 : 0) : 0,
+              marginLeft: crowded ? (handle.kind === 'inner' ? -spacing : handle.kind === 'outer' ? spacing : 0) : 0,
               marginTop: crowded && handle.kind === 'aim' ? -17 : 0,
             }}
             onPointerDown={(event) => {
@@ -129,31 +180,46 @@ const LightBillboards = observer(function LightBillboards(
           />
         );
       })}
-      {markers.map(({ light, id, x, y }) => (
-        <button
-          className={styles.lightBillboard}
-          key={id}
-          type="button"
-          aria-label="Scene light"
-          aria-pressed={selectedNode !== undefined && light.renderNode === selectedNode}
-          style={{ left: `${x}%`, top: `${y}%` }}
-          onPointerDown={(event) => {
-            const node = findNode(light);
-            if (event.button === 0 && node && overlay.current && projection.current && !isDragging() && !currentHandle()) {
+      {markers.map(marker => {
+        const { camera, light, x, y, offset } = marker;
+        const isDefault = camera && camera === defaultCamera;
+        const selected = camera ? scene.selectedNode === camera : !!selectedNode && light.renderNode === selectedNode;
+        const title = camera
+          ? [camera.sceneObject.name.get(), isDefault ? 'Default camera' : 'Camera', marker.inactive && 'Inactive']
+            .filter(Boolean).join(' · ')
+          : 'Scene light';
+        return (
+          <button
+            className={styles.sceneMarker}
+            key={marker.id}
+            type="button"
+            data-kind={camera ? 'camera' : 'light'}
+            data-inactive={camera && marker.inactive}
+            aria-label={title}
+            aria-pressed={selected}
+            title={title}
+            style={{ left: `${x}%`, top: `${y}%`, marginLeft: offset }}
+            onPointerDown={event => {
+              if (event.button !== 0 || isDragging() || currentHandle()) return;
+              if (!overlay.current || !projection.current) return;
+              const node = findNode(marker);
+              if (!node) return;
               scene.setSelected(node);
-              startDrag(event, overlay.current, node, projection.current, light.worldPosition);
-            }
-          }}
-          onClick={() => {
-            const node = findNode(light);
-            if (node) scene.setSelected(node);
-          }}
-        >
-          <Lightbulb size={16} aria-hidden="true" />
-        </button>
-      ))}
+              const anchor = camera ? cameraPosition(camera) : light.worldPosition;
+              startDrag(event, overlay.current, node, projection.current, anchor, camera ? 3 : 0);
+            }}
+            onClick={() => {
+              const node = findNode(marker);
+              if (node) scene.setSelected(node);
+            }}
+          >
+            {camera ? <Video size={16} aria-hidden="true" /> : <Lightbulb size={16} aria-hidden="true" />}
+            {isDefault && <Star className={styles.defaultCamera} size={13} fill="currentColor" aria-hidden="true" />}
+          </button>
+        );
+      })}
     </div>
   );
 });
 
-export default LightBillboards;
+export default SceneOverlay;

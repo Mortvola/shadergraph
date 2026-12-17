@@ -2,9 +2,12 @@ import { vec4, type Vec4 } from 'wgpu-matrix';
 
 // Clip coordinates from the submitted view map to a top-left, 0–100 overlay.
 // Handles can reserve a margin at the edges without shrinking the depth range.
-export function projectPoint([x, y, z, w]: Vec4, limit = 1) {
+export function projectPoint([x, y, z, w]: Vec4, limit = 1, out?: { x: number; y: number }) {
   if (Number.isFinite(w) && w > 0 && z >= 0 && z <= w && Math.abs(x) <= w * limit && Math.abs(y) <= w * limit) {
-    return { x: (1 + x / w) * 50, y: (1 - y / w) * 50 };
+    const point = out ?? { x: 0, y: 0 };
+    point.x = (1 + x / w) * 50;
+    point.y = (1 - y / w) * 50;
+    return point;
   }
 }
 

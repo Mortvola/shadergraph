@@ -4,7 +4,7 @@ import AnimationDock from './AnimationEditor/AnimationDock';
 import Canvas3d from './Canvas3d';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
-import LightBillboards from './Scene/LightBillboards';
+import SceneOverlay from './Scene/SceneOverlay';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import useViewportDrag from './Scene/useViewportDrag';
 import { useStores } from './State/store';
@@ -285,7 +285,7 @@ const MainView: React.FC = observer(() => {
             onWheel={handleWheel}
             pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
           >
-            {scene && <LightBillboards renderer={mainView} scene={scene} />}
+            {scene && <SceneOverlay key={scene.id} renderer={mainView} scene={scene} />}
             {showGpuTiming && (
               <aside className={styles.gpuTiming} aria-label="GPU timing">
                 {gpuTiming === undefined ? 'Waiting for GPU timing…' : gpuTiming === null ? 'GPU timing unavailable' : (

@@ -1,6 +1,7 @@
 /* global window, document, getComputedStyle, performance */
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
+import { verifyCameraMarkers } from './cameraMarkers.jsx';
 import Scene from '../../src/Scene/Types/Scene';
 import Renderer from '../../src/Renderer/Renderer';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -27,6 +28,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
   const doc = clips.find(clipId);
   check(doc, clips.loadError || 'Missing project clip');
   store.project = { id: projectId, clips, getAllItemsOfType: () => [] };
+  store.selectItem = item => { store.project.selectedItem = item; };
   store.mainView = { hasPointShadowSlot: () => true, hasSpotShadowSlot: () => true };
   const scene = await Scene.fromDescriptor(world);
   check(scene.root, scene.treeError);
@@ -142,6 +144,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     check(checkScene.defaultCameraNode?.parent.actualNodeId === first.parent.actualNodeId,
       'Default camera did not restore the right nested placement');
     checkScene.dispose();
+    await verifyCameraMarkers(scene, renderer, first, sibling, center);
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');
     await settle();

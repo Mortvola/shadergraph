@@ -24,7 +24,7 @@
 .tree {
   overflow-y: auto;
 }
-.lightBillboards {
+.sceneOverlay {
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -93,7 +93,22 @@
   }
 }
 
-.lightBillboard {
+.sceneMarker {
+  --marker-color: #ffdb77;
+  --marker-bg: #262319;
+
+  &[data-kind='camera'] {
+    --marker-color: #80ceff;
+    --marker-bg: #102a3d;
+  }
+
+  &[data-inactive='true'] {
+    --marker-color: #98a8b3;
+    --marker-bg: #273039;
+    border-style: dashed;
+    opacity: 0.8;
+  }
+
   position: absolute;
   display: grid;
   width: 24px;
@@ -108,16 +123,26 @@
     cursor: grabbing;
   }
   transform: translate(-50%, -50%);
-  border: 1px solid #ffdb77;
+  border: 1px solid var(--marker-color);
   border-radius: 50%;
-  background-color: #262319;
-  color: #ffdb77;
+  background-color: var(--marker-bg);
+  color: var(--marker-color);
 
   &[aria-pressed='true'] {
     z-index: 1;
-    border-color: #262319;
-    background-color: #ffdb77;
-    color: #262319;
-    box-shadow: 0 0 0 2px #ffdb77, 0 0 0 4px #262319;
+    border-color: var(--marker-bg);
+    background-color: var(--marker-color);
+    color: var(--marker-bg);
+    box-shadow: 0 0 0 2px var(--marker-color), 0 0 0 4px var(--marker-bg);
   }
+}
+
+.defaultCamera {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  color: #ffdb77;
+  background: #102a3d;
+  border-radius: 50%;
+  pointer-events: none;
 }
