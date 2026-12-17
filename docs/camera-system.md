@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 complete. C6 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and the C6.0 design are complete. C6.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -361,12 +361,66 @@ C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-res
 <a id="c6"></a>
 ### C6 — Align, create and pilot cameras
 
-- **Align Camera to View** writes the editor pose to the camera in parent-local coordinates.
-- **Align View to Camera** matches the editor view to the selected camera without editing the scene.
-- **Create Camera from View** creates a camera with matching pose and projection in one undo step.
-- **Pilot Camera** explicitly unlocks navigation for authored Transform edits. Group each continuous gesture into one undo operation.
+- [x] **C6.0** — Define camera commands, pose conversion, gesture lifetime, persistence and history. Completed December 17, 2026. Reviewed the editor and server save paths. The following decisions specify future behavior.
+- [ ] **C6.1** — Support arbitrary editor poses and lens settings. Verify world and local pose conversions.
+- [ ] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery.
+- [ ] **C6.3** — Add both alignment commands and verify their distinct effects on the scene.
+- [ ] **C6.4** — Extend object creation on the server and add Create Camera from View.
+- [ ] **C6.5** — Add explicit piloting in Camera View and verify gesture boundaries and cancellation.
+- [ ] **C6.6** — Verify the complete workflow, performance and resource lifetime.
 
-Verify composition under parent transforms, cancellation, prefab apply/revert, persistence and undo. Define a clear failure path for a noninvertible parent. Exercise the opening Music Room example.
+#### Commands and ownership
+
+| Command | Where and what it targets | Result |
+| --- | --- | --- |
+| **Align Camera to View** | Scene View, selected camera placement | Move and rotate the camera to the editor pose. Preserve scale and every lens setting. One scene edit if the pose changes. |
+| **Align View to Camera** | Scene View, selected camera placement | Move the editor camera and match the projection. Stay in Scene View with navigation available. No scene write, override or history entry. |
+| **Create Camera from View** | Scene View, selected parent or hierarchy root | Create and select a child with the editor pose and projection. Stay in Scene View. One undo removes the entire child. Keep ordinary Create Camera available with its existing defaults. |
+| **Pilot Camera** | Camera View, pinned preview placement | Explicitly unlock navigation for this camera. Each completed gesture edits its Transform. Leave the editor camera and its preferences untouched. |
+
+Use the current editable hierarchy, including prefab isolation. Show the target name and hierarchy context to distinguish repeated instances. The alignment commands use selection even when a different preview is pinned. None of these commands assigns a default, switches the session camera or changes the output aspect. Output View stays locked. If the edited placement already supplies the output, its image naturally reflects the edit.
+
+Until C7, disable scene writes from these commands during playback (including pause, seek and end hold), clip preview or recording. Keep read-only Align View to Camera available for a valid evaluated pose. Explain unavailable actions, including a missing target or read-only placement. Never fall back to editing a different placement.
+
+#### Pose and projection (C6.1 and C6.3)
+
+Read the final world pose from [EditorCamera](../src/Renderer/Camera.ts) after applying pivot, orbit and offset, or from [CameraRuntime](../src/Renderer/CameraRuntime.ts) for the selected placement. Stop residual motion before alignment. Support roll, vertical views and upside-down shots. Rebuild navigation state so the next frame and first navigation gesture preserve the matched orientation without a jump. Keep existing saved navigation preferences readable.
+
+For a write, use the target's parent, or the chosen parent of a new camera. Treat an absent parent as identity.
+
+1. Transform the desired world position as a point by the inverse of the full parent world matrix. Include translation, rotation and scale.
+2. Compose ancestor rotations in the same order as CameraRuntime. Multiply the inverse of that rigid parent rotation by the desired world orientation. Extracting rotation from a scaled world matrix can introduce shear or reflections.
+3. Convert the normalized local quaternion to the Transform's XYZ Euler radians. Prefer the equivalent angles nearest the existing values. Test wraparound and gimbal lock by comparing reconstructed orientations. Treat equivalent rotations, including opposite quaternion signs, as unchanged.
+4. Reject singular parents or nonfinite results before applying either channel. Explain the problem, for example “Cannot position this camera because a parent has zero scale.” Reading a valid world pose requires no inverse. Preserve local scale, including negative scale.
+
+Match projection mode, vertical field of view or orthographic half-height, and near and far planes. Preserve the destination's inactive lens setting or use the C2 default on creation. For the editor's pixel-based orthographic mode, capture rounded viewport height divided by 80 and the −200 to 200 clip range. When matching an authored orthographic camera, hold its world half-height through resize. Retain ordinary pixel-based navigation for unmatched editor views.
+
+Use [RenderView](../src/Renderer/RenderView.ts) dimensions before render scaling. At equal aspect ratios the matched lens and pose must reproduce the same frame. At different aspects keep vertical framing and allow horizontal coverage to differ. Check exact composition in Camera View. Align Camera to View preserves the destination lens, so even at equal aspect ratios its framing can differ.
+
+#### Persistence and undo (C6.2 and C6.4)
+
+Finish outstanding property drafts and serialize with the [scene save queue](../src/Scene/Types/Scene.ts). Capture the intended placement and parent. Recheck their identity and transforms before committing. Abort stale operations. Skip unchanged channels within numerical tolerance, including gestures that return to their starting pose. No-op and cancelled operations preserve redo.
+
+- **Owned Transform.** The existing server accepts one `PATCH /api/scene-objects/:id/components/Transform/properties` with separate `translate` and `rotate` paths. Send each changed vector with its expected previous state. Use the single-property path for one change. Record one component history entry after success. Undo and redo use the same atomic comparison and update. Calling the two existing Transform setters separately would split the gesture.
+- **Prefab placement.** Merge only changed vectors into the existing sparse Transform override and use one `persistOverrideEdit` with the placement address and before and after descriptors. Preserve unrelated overrides and inherited channels. Keep vector-level labels, Apply and Revert. Undo restores the prior override state, including absence. Verify that siblings and the source remain unchanged until Apply.
+- **Creation.** The sibling `game-server` currently builds an identity Transform in `SceneObjectsController.uploadSceneObject`. Extend `createSceneObject` in `app/validators/scene_object.ts` and `POST /api/scene-objects/:sceneId` with an optional `transform` containing required `translate` and `rotate` vectors of three finite numbers each. Default to identity when omitted and use unit scale. Pass the lens through the existing Camera component payload. Write the initial Transform, Camera and parent placement in the same transaction before capturing the subtree history token. Reuse `Scene.addChild` and its create history entry. Redo must restore the exact shot without follow-up edits. Deploy server support before enabling the command.
+
+On rejection, restore the saved state, report the failure and leave history intact. Test a conflict on the second vector and an invalid creation payload. Neither may leave a partial write or orphan. Ensure a late response cannot overwrite a newer preview or select an object in another hierarchy.
+
+#### Pilot controls (C6.5)
+
+Camera View opens locked. Offer **Pilot Camera** for an available, editable preview. Show **Piloting** with the camera name and a visible exit control. Pin the target throughout. Selecting another object in the hierarchy leaves the pilot target unchanged. Route navigation inside the image to the camera and suppress viewport picking and object drags while piloting. Use dolly for movement along the viewing axis and leave the lens unchanged.
+
+- Capture the starting pose on first input. Preview the live Transform locally. End a pointer gesture on release, group held movement keys until the last release, and group wheel events until a short idle interval. Stop residual movement at the boundary. Submit one combined edit per changed gesture. Never save per frame.
+- Escape cancels any unfinished gesture and exits to locked Camera View. Explicit exit also discards unfinished input. Completed gestures remain undoable. Release capture, timers and held movement on every exit.
+- Cancel before changing view, preview target or hierarchy, entering playback or preview, undoing, redoing, or disposing the viewport. Also cancel on focus loss, unexpected capture loss, target removal, disablement or invalid parent conversion. Clear the temporary pose without undoing independent edits. Re-entry always starts locked.
+
+#### Acceptance checks (C6.6)
+
+1. In The Music Room, frame the piano, create a camera, navigate away and align the view back. Compare the frame after reload. Change the lens, align the camera to a new pose and verify that the lens survives. Pilot toward the sheet music, cancel a second gesture and undo and redo the first.
+2. Repeat with both projections, roll, rotated ancestors, nonuniform and mirrored scale, and a singular parent. Exercise nested repeated prefabs, Apply, Revert, creation undo and redo, failed saves and scene switches. Verify request and history counts for each command.
+3. Extend `test:rendering`, `test:scene-history`, `test:inspector-saved` and `test:viewport`. Check locked views, playback and preview transitions, input cleanup, selection independence and unchanged Output controls.
+4. Compare `bench:viewport` and `bench:camera-overlay` against C5. Record frame costs, camera uploads and retained references after repeated pilot cycles. Keep conversion and history work out of ordinary playback. Verify stationary views avoid redundant uploads and inactive cameras incur no new per-frame work.
 
 <a id="c7"></a>
 ### C7 — Animate and record cameras
@@ -398,6 +452,5 @@ Consider follow and look-at controls, priority-based temporary cameras, exposure
 
 | Before | Question |
 | --- | --- |
-| C6 | Should aligning an existing camera copy lens settings as well as pose? |
 | C8 | What preview resolution, refresh policy and shadow budget keep the editor responsive? |
 | C10 | How should scripts, sequences and temporary gameplay cameras arbitrate active camera changes? |
