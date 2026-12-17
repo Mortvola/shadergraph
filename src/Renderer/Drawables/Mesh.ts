@@ -1,49 +1,61 @@
 import type { Vec4 } from 'wgpu-matrix';
-import type { GeometryBuffer, GeometryData } from './Geometry';
+import type { GeometryData } from './Geometry';
+import { GeometryResource } from './GeometryResource';
 import Drawable from './Drawable';
 import type DrawableInterface from './DrawableInterface';
 import { gpu } from '../Gpu';
 import { DrawableType } from './DrawableInterface';
 
-function upload(geometry: GeometryData, key: GeometryBuffer) {
-  const buffer = gpu.device.createBuffer({
-    size: Math.ceil(geometry.byteLength(key) / 4) * 4,
-    usage: key === 'indices' ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX,
-    mappedAtCreation: true,
-  });
-  geometry.copyTo(key, buffer.getMappedRange());
-  buffer.unmap();
-  return buffer;
-}
-
 class Mesh extends Drawable {
-  vertexBuffer: GPUBuffer;
-
-  normalBuffer: GPUBuffer;
-
-  texcoordBuffer: GPUBuffer;
-
-  indexBuffer: GPUBuffer;
-
+  readonly mesh: GeometryData;
+  readonly vertexBuffer: GPUBuffer;
+  readonly normalBuffer: GPUBuffer;
+  readonly texcoordBuffer: GPUBuffer;
+  readonly indexBuffer: GPUBuffer;
   readonly indexFormat: GPUIndexFormat;
+  private disposed = false;
 
-  private constructor(readonly mesh: GeometryData, id: number, source?: Mesh) {
+  private constructor(private readonly resource: GeometryResource, id: number) {
     super(DrawableType.Mesh, id);
     this.name = 'Mesh';
-    this.indexFormat = mesh.indexFormat;
-    this.vertexBuffer = source?.vertexBuffer ?? upload(mesh, 'vertices');
-    this.normalBuffer = source?.normalBuffer ?? upload(mesh, 'normals');
-    this.texcoordBuffer = source?.texcoordBuffer ?? upload(mesh, 'texcoords');
-    this.indexBuffer = source?.indexBuffer ?? upload(mesh, 'indices');
+    this.mesh = resource.data;
+    this.indexFormat = this.mesh.indexFormat;
+    this.vertexBuffer = resource.vertexBuffer;
+    this.normalBuffer = resource.normalBuffer;
+    this.texcoordBuffer = resource.texcoordBuffer;
+    this.indexBuffer = resource.indexBuffer;
   }
 
-  // Different materials need distinct instance batches, even with the same geometry.
+  static fromResource(resource: GeometryResource, id: number) {
+    if (resource.device !== gpu.device) throw new Error('Geometry belongs to a different GPU device');
+    resource.retain();
+    try {
+      return new Mesh(resource, id);
+    } catch (error) {
+      resource.release();
+      throw error;
+    }
+  }
+
   separateBatch() {
-    return new Mesh(this.mesh, this.id, this);
+    if (this.disposed) throw new Error('Cannot copy a disposed mesh batch');
+    return Mesh.fromResource(this.resource, this.id);
   }
 
   static async create(mesh: GeometryData, id: number): Promise<Mesh> {
-    return new Mesh(mesh, id);
+    const resource = new GeometryResource(gpu.device, mesh);
+    try {
+      return Mesh.fromResource(resource, id);
+    } finally {
+      resource.release();
+    }
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.destroyInstanceBuffers();
+    this.resource.release();
   }
 
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null {

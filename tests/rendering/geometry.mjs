@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout, Response, GPUBufferUsage */
+import { verifyGeometryLifetime } from './geometry-lifetime.mjs';
 import Http from '../../src/Http/src';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
@@ -86,6 +87,7 @@ async function verifyIndexFormats() {
     check(read(data, 'indices')[2] === last, 'Sparse index truncated');
     check(mesh.indexFormat === (last === 65535 ? 'uint16' : 'uint32'), 'Index format at ' + last);
     check(mesh.indexBuffer.size === (last === 65535 ? 8 : 12) && data.indexCount === 3, 'Index alignment');
+    mesh.dispose();
   }
   const dense = new GeometryBuilder(3, 65538);
   dense.addVertex(0, 0, 0, n, uv);
@@ -206,6 +208,8 @@ async function verifyImport() {
       mesh.normals.join() === Array(4).fill('0,0,1,0').join(), 'Imported quad attributes');
     const batch = hit.drawable.separateBatch();
     verifySharing(hit.drawable, batch);
+    batch.dispose();
+    hit.drawable.dispose();
     const bare = await manager.getModel(8);
     check(bare, 'Missing FBX attributes prevented loading');
     bare.updateTransforms();
@@ -214,6 +218,7 @@ async function verifyImport() {
     const bareMesh = snapshot(bareHit.drawable.mesh);
     check(bareMesh.normals.join() === mesh.normals.join() && bareMesh.texcoords.length === 8 &&
       bareMesh.texcoords.every(v => v === 0), 'FBX attribute fallback');
+    bareHit.drawable.dispose();
   } finally {
     Http.get = get;
   }
@@ -331,6 +336,8 @@ async function measure(renderer, device) {
     check(counts.builds === cold.builds && counts.bytes === cold.bytes &&
       counts.buffers === cold.buffers && counts.writes === cold.writes,
       'Unexpected geometry rebuild or allocation ' + JSON.stringify(counts));
+    renderer.scene.removeNode(root.renderNode);
+    for (const child of root.children) child.releaseBindings();
     return { cold, mixedDraws, warmFrames, warmFrameMedianMs: +median(samples).toFixed(3) };
   } finally {
     queue.writeBuffer = write;
@@ -372,6 +379,7 @@ window.verifyGeometry = async () => {
   const result = await measure(renderer, device);
   await verifyImport();
   await verifyIndexFormats();
+  result.releasedBuffers = await verifyGeometryLifetime(check, renderer);
   const error = await device.popErrorScope();
   check(!error, error?.message);
   return { ...result, thousandCubesMedianMs: measureCubeGeneration() };

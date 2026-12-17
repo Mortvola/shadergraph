@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1.1 and M1.2 complete. M1.3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1.1 through M1.3 complete. M1.4 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -18,7 +18,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 ## Current implementation
 
 - The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
-- [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [Mesh](../src/Renderer/Drawables/Mesh.ts) creates WebGPU buffers, supports 16-bit and 32-bit indices and can share a source mesh's buffers. Establish who releases those buffers before expanding sharing.
+- [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) owns its four GPU buffers. [Mesh](../src/Renderer/Drawables/Mesh.ts) owns the instance buffers for one render batch.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
 - The editor has an FBX import entry point. Check imported meshes for regressions. Evaluate glTF separately. PBR materials, softer shadows, environment lighting and camera post-processing have separate visual goals and can proceed independently.
 
@@ -48,7 +48,7 @@ Prefer storing shape parameters on the component initially. Two identical defini
 
 - [x] **M1.1** Inventory the cube, box and imported mesh paths. Document buffer ownership, renderer consumers, server validation and compatibility constraints. Decide whether to extend Cube or introduce a separate procedural component with an explicit conversion command.
 - [x] **M1.2** Define the generator input and output contract. Specify local axes, origin, winding, normals, UV seams, index width, bounds and limits on vertex and index counts. Validate sizes before allocation.
-- [ ] **M1.3** Implement acquisition, sharing, replacement and disposal for the unit cube. Keep per-placement state separate. Reuse existing renderer facilities where they satisfy the contract.
+- [x] **M1.3** Implement acquisition, sharing, replacement and disposal for the unit cube. Keep per-placement state separate. Reuse existing renderer facilities where they satisfy the contract.
 - [ ] **M1.4** Exercise the complete path with an existing scene, a prefab with two placements and an imported model. Capture baseline counts for generation, upload, live resources and draw calls.
 
 **Acceptance.** Existing scenes open without a rewrite. The unit cube retains its silhouette, face textures, selection, shadows and material behavior. Two placements can share buffers. Removing one leaves the other drawable. Reopening the scene repeatedly does not accumulate live resources.
@@ -115,7 +115,24 @@ Completed 2026-12-17. [GeometryBuilder and GeometryData](../src/Renderer/Drawabl
 | Default / mixed material draws | 1 / 2 | Unchanged |
 | Additional geometry builds, allocations and writes | 0 | 0 |
 
-**Remaining work.** M1.3 owns acquisition, sharing and disposal. M1.4 should exercise repeated scene reloads, prefab placements, device replacement and a representative imported model. Keep the M1.1 count checks when moving the resource boundary.
+<a id="m13"></a>
+### M1.3 — Shared geometry lifetime
+
+Completed 2026-12-17. [GeometryManager](../src/Renderer/GeometryManager.ts) caches the one effective Cube definition on the current GPU device. Each [SceneNode](../src/Scene/Types/SceneNode.ts) holds a lease on its batch. The scene releases the lease on permanent removal, including a failed or superseded tree expansion. Lease acquisition and release happen outside the frame loop.
+
+| Event | Behavior |
+| --- | --- |
+| Acquire a default cube | Share one instance batch and one geometry resource across placements. |
+| Assign a material | Acquire a separate batch before releasing the previous lease. This preserves the geometry even for a single cube. Material parameters and shadow state stay local to each placement. |
+| Cancel or supersede a material request | Release the old lease immediately. Only the current lease can attach a drawable or report a failure. A failed allocation destroys the buffers already created. |
+| Reparent or switch cached scenes | Retain the lease. A cached scene releases its placements on final disposal. |
+| Release a batch | Destroy its three instance buffers and drop its geometry reference. Independent batches can outlive the source batch. Mesh particles retain a presented batch until its replacement reaches the particle nodes. |
+| Release the last cube lease | Evict the cache entry immediately. The final geometry reference destroys the position, normal, UV and index buffers. Reacquisition builds fresh geometry. |
+| Replace or lose the device | Invalidate managed cube leases and detach obsolete drawables. A new acquisition creates buffers and an instance layout for the current device. Full renderer recovery and automatic scene restoration remain separate work. |
+
+**Verification.** Run `npm run test:rendering` or `npm run bench:geometry` for the [WebGPU lifetime checks](../tests/rendering/geometry-lifetime.mjs). The fixture counts actual buffer destruction, injects geometry and instance allocation failures, exercises stale material completions and switches to a second WebGPU device before destroying it. The original device released all 62 tracked buffers exactly once across these scenarios. The 64-cube benchmark retained one build, four geometry buffers (1,032 bytes), one default draw, two mixed-material draws and zero subsequent geometry uploads. The inspector and scene-history suites cover component changes, failed expansion, cached navigation, reparenting, emitter replacement and final disposal.
+
+**Remaining work.** M1.4 should verify existing project data, repeated scene reloads, two placements of one prefab and a representative imported model. Imported model and preview caches retain their existing ownership policies. Measure the cost of immediate eviction during editing and undo in M5 before adding retention.
 
 <a id="m2"></a>
 ## M2 — Configurable box with bevel support

@@ -81,6 +81,7 @@ const particleModels = { async getModel() {} };
 class ParticleMesh {
   constructor(id) { this.id = id; }
   separateBatch() { return new ParticleMesh(this.id); }
+  dispose() { this.disposed = true; }
 }
 const particleResources = load('src/Renderer/ParticleSystem/ParticleResources.ts', {
   '../Drawables/Billboard': { default: class Billboard {} },
@@ -118,6 +119,7 @@ const particleSchema = load('src/Properties/Particles.ts', {
 const inheritance = load('src/Properties/Inheritance.ts', {
   '../Renderer/Types': rendererTypes, './Particles': particleSchema,
 });
+const cubeGeometry = { acquireCube: () => ({ batch: { mesh: 'cube mesh' }, release() {} }) };
 const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
 const materialFields = load('src/Animation/Material.ts');
 const cubeTint = 'material:Cube:4:color:legacy_tint';
@@ -136,8 +138,7 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Drawables/Light': Light,
   '../../Renderer/Drawables/DrawableComponent': { default: cubeDrawables },
   '../../Renderer/Materials/MaterialManager': { materialManager: sceneMaterials },
-  '../../Renderer/Drawables/Mesh': { default: { create: async (mesh) => ({ mesh, separateBatch: () => ({ mesh }) }) } },
-  '../../Renderer/Drawables/Shapes/cube': { cube: () => 'cube mesh' },
+  '../../Renderer/GeometryManager': { geometryManager: cubeGeometry },
   'wgpu-matrix': require('wgpu-matrix'),
   '../../Renderer/TransformRuntime': load('src/Renderer/TransformRuntime.ts'),
   '../../Renderer/Drawables/SceneNodes/RenderNode': renderNodes,
@@ -3771,6 +3772,35 @@ test('Cube Inspector edits, playback and prefab history preserve independent liv
   }
 });
 
+test('failed tree expansion and final disposal release cube leases, cached navigation retains them', async t => {
+  const release = t.mock.fn();
+  const acquire = t.mock.method(cubeGeometry, 'acquireCube', () => ({ batch: { mesh: 'cube mesh' }, release }));
+  const scene = new PropertyScene(1);
+  scene.processNodeResponse({
+    nodes: [
+      { sceneId: 1, id: 1, sceneObjectId: 1, children: [2] },
+      { sceneId: 1, id: 2, sceneObjectId: 2 },
+    ],
+    objects: [{ id: 1, name: 'Root', components: ['Transform', 'Cube'] }],
+    components: [
+      { sceneObjectId: 1, type: 'Transform', props: {} },
+      { sceneObjectId: 1, type: 'Cube', props: {} },
+    ],
+  });
+  await assert.rejects(scene.createTree(1, 1), /object entry not found/);
+  assert.equal(acquire.mock.callCount(), 1);
+  assert.equal(release.mock.callCount(), 1);
+  scene.getNode(1, 1).children = [];
+  await scene.pushTree(1, 1);
+  assert.ok(scene.root.cubeDrawable);
+  scene.removeScene();
+  assert.equal(acquire.mock.callCount(), 2);
+  assert.equal(release.mock.callCount(), 1);
+  scene.dispose();
+  scene.dispose();
+  assert.equal(release.mock.callCount(), 2);
+});
+
 test('Cube ignores stale material loads and uses the latest shadows and animated pose', async t => {
   const requests = [];
   t.mock.method(cubeDrawables, 'create', (_, material) => new Promise((resolve, reject) => {
@@ -5747,7 +5777,8 @@ test('mesh replacements ignore stale requests, retain valid geometry and allow e
   requests[1].resolve(model(8));
   await delay(0);
   await present();
-  assert.equal(p.drawable.drawable.id, 8);
+  const prior = p.drawable.drawable;
+  assert.equal(prior.id, 8);
   assert.equal(q.drawable.drawable, p.drawable.drawable);
   requests[0].reject(new Error('stale'));
   await delay(0);
@@ -5765,11 +5796,17 @@ test('mesh replacements ignore stale requests, retain valid geometry and allow e
   assert.equal(props.renderer.meshLoadError, undefined);
   requests[3].resolve(model(9));
   await delay(0);
+  assert.ok(!prior.disposed);
   await present();
-  assert.equal(p.drawable.drawable.id, 9);
+  assert.ok(prior.disposed);
+  const current = p.drawable.drawable;
+  assert.equal(current.id, 9);
   emitter.runtime.setMesh();
   await present();
   assert.equal(emitter.rootNode.active, false);
+  assert.ok(!current.disposed);
+  emitter.detachEmitter();
+  assert.ok(current.disposed);
 });
 
 test('authored mesh retry and silent replacements refresh a paused emitter', async t => {

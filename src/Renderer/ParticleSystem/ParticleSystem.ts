@@ -477,6 +477,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       mat4.scale(world, scale, world);
       node.finishTransform();
     }
+    if (replace) resources.presented(batch);
     this.presented = batch;
   }
 
@@ -484,6 +485,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
     this.presentationId++;
     this.resources?.cancel();
     this.clearSimulation();
+    this.resources?.dispose();
     this.resources = undefined;
     this.presented = undefined;
     this.orientation = undefined;

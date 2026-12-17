@@ -1,5 +1,29 @@
 class Gpu {
-  d: GPUDevice | null = null;
+  private current: GPUDevice | null = null;
+  private readonly invalidations = new Set<(device: GPUDevice) => void>();
+
+  onDeviceInvalidated(listener: (device: GPUDevice) => void) {
+    this.invalidations.add(listener);
+    return () => this.invalidations.delete(listener);
+  }
+
+  get d() { return this.current; }
+
+  set d(device: GPUDevice | null) {
+    if (device === this.current) return;
+    const previous = this.current;
+    this.current = device;
+    if (previous) {
+      this.devicePromise = null;
+      this.adpapterPromise = null;
+      for (const invalidate of this.invalidations) invalidate(previous);
+    }
+    if (device) {
+      void device.lost.then(() => {
+        if (this.current === device) this.d = null;
+      });
+    }
+  }
 
   get device(): GPUDevice {
     if (!this.d) {
@@ -34,7 +58,7 @@ class Gpu {
 
         this.d = await this.devicePromise
 
-        return this.d !== undefined;
+        return this.d !== null;
       }
     }
 

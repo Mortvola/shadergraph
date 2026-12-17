@@ -5,7 +5,7 @@ import Playback from '../../src/Animation/Playback';
 import Inspector from '../../src/Inspector/Inspector';
 import AnimationDock from '../../src/AnimationEditor/AnimationDock';
 import { store } from '../../src/State/store';
-import Mesh from '../../src/Renderer/Drawables/Mesh';
+import { geometryManager } from '../../src/Renderer/GeometryManager';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import { fixture } from './fixture.mjs';
 
@@ -14,12 +14,12 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
   const project = { clips, getAllItemsOfType: () => materials };
   store.project = project;
   // This fixture exercises the material selector without a GPU or asset server.
-  const create = Mesh.create;
+  const acquire = geometryManager.acquireCube;
   const get = materialManager.get;
   const error = materialManager.getRenderError;
   const animated = materialManager.animatedValues;
   materialManager.animatedValues = () => ({});
-  Mesh.create = async () => ({ separateBatch() { return this; } });
+  geometryManager.acquireCube = () => ({ batch: {}, release() {} });
   materialManager.get = async () => ({});
   materialManager.getRenderError = id => id === 11 ? 'Glass failed to compile' : undefined;
   const server = fixture([
@@ -223,7 +223,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
   } finally {
     view.unmount();
     container.remove();
-    Mesh.create = create;
+    geometryManager.acquireCube = acquire;
     materialManager.get = get;
     materialManager.getRenderError = error;
     materialManager.animatedValues = animated;

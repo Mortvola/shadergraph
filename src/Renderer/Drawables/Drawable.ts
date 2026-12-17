@@ -52,27 +52,38 @@ class Drawable implements DrawableInterface {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     }
 
-    this.modelMatrixBuffer = gpu.device.createBuffer(matrixDescriptor);
-    this.inverseModelMatrixBuffer = gpu.device.createBuffer(matrixDescriptor);
+    try {
+      this.modelMatrixBuffer = gpu.device.createBuffer(matrixDescriptor);
+      this.inverseModelMatrixBuffer = gpu.device.createBuffer(matrixDescriptor);
 
-    const descriptor = {
-      label: 'instance color',
-      // size: 4 * Float32Array.BYTES_PER_ELEMENT * maxInstances,
-      size: this.instanceInfo.arrayBuffer.byteLength,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    };
+      const descriptor = {
+        label: 'instance color',
+        size: this.instanceInfo.arrayBuffer.byteLength,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      };
 
-    this.instanceColorBuffer = gpu.device.createBuffer(descriptor);
+      this.instanceColorBuffer = gpu.device.createBuffer(descriptor);
 
-    this.bindGroup = gpu.device.createBindGroup({
-      label: 'bind group for instances',
-      layout: bindGroups.getBindGroupLayout1(),
-      entries: [
-        { binding: 0, resource: { buffer: this.modelMatrixBuffer }},
-        { binding: 1, resource: { buffer: this.instanceColorBuffer }},
-        { binding: 2, resource: { buffer: this.inverseModelMatrixBuffer }},
-      ],
-    });
+      this.bindGroup = gpu.device.createBindGroup({
+        label: 'bind group for instances',
+        layout: bindGroups.getBindGroupLayout1(),
+        entries: [
+          { binding: 0, resource: { buffer: this.modelMatrixBuffer }},
+          { binding: 1, resource: { buffer: this.instanceColorBuffer }},
+          { binding: 2, resource: { buffer: this.inverseModelMatrixBuffer }},
+        ],
+      });
+    } catch (error) {
+      this.destroyInstanceBuffers();
+      throw error;
+    }
+  }
+
+  protected destroyInstanceBuffers() {
+    // Construction may have failed after only some of the allocations.
+    this.modelMatrixBuffer?.destroy();
+    this.inverseModelMatrixBuffer?.destroy();
+    this.instanceColorBuffer?.destroy();
   }
 
   render(_passEncoder: GPURenderPassEncoder): void {

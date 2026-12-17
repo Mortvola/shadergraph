@@ -40,6 +40,22 @@ export default class ParticleResources {
   private requested?: ParticleAssets;
   private pending?: Promise<void>;
   private generation = 0;
+  private presentedMesh?: Mesh;
+
+  // A replacement may finish loading before the old particle nodes are updated.
+  presented(batch: ParticleBatch) {
+    if (this.presentedMesh !== batch.drawable) this.presentedMesh?.dispose();
+    this.presentedMesh = batch.drawable instanceof Mesh ? batch.drawable : undefined;
+  }
+
+  dispose() {
+    this.cancel();
+    this.presentedMesh?.dispose();
+    if (this.active?.drawable instanceof Mesh && this.active.drawable !== this.presentedMesh) {
+      this.active.drawable.dispose();
+    }
+    this.presentedMesh = undefined;
+  }
 
   constructor(private readonly runtime: ParticleRuntime) {}
 
@@ -64,21 +80,29 @@ export default class ParticleResources {
     const current = () => generation === this.generation && this.runtime.assets === assets;
     const selection = assets.geometry;
     let kind: 'mesh' | 'material' = 'mesh';
+    let candidate: Mesh | undefined;
     try {
       if (selection === undefined) return;
       const drawable = this.active?.assets.geometry === selection
         ? this.active.drawable
         : selection === 'billboard' ? new Billboard() : await loadMesh(selection);
+      if (drawable instanceof Mesh && drawable !== this.active?.drawable) candidate = drawable;
       if (!current()) return;
       kind = 'material';
       const create = await DrawableComponent.prepareBatch(drawable, assets.materialId);
-      if (current()) this.active = { assets, drawable, create };
+      if (current()) {
+        const previous = this.active?.drawable;
+        this.active = { assets, drawable, create };
+        candidate = undefined;
+        if (previous instanceof Mesh && previous !== drawable && previous !== this.presentedMesh) previous.dispose();
+      }
     } catch (error) {
       if (current()) {
         const detail = error instanceof Error ? ' ' + error.message : '';
         this.runtime.reportFailure({ kind, message: `Could not load the particle ${kind}.${detail}` });
       }
     } finally {
+      candidate?.dispose();
       if (generation === this.generation) this.pending = undefined;
     }
   }

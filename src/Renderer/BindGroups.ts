@@ -3,6 +3,7 @@ import { gpu } from './Gpu';
 class BindGroups {
   private bindGroupLayout0: GPUBindGroupLayout | null = null;
 
+  private instanceDevice?: GPUDevice;
   private bindGroupLayout1: GPUBindGroupLayout | null = null;
 
   private bindGroupLayout2: GPUBindGroupLayout | null = null;
@@ -70,7 +71,7 @@ class BindGroups {
   }
 
   getBindGroupLayout1() {
-    if (this.bindGroupLayout1) {
+    if (this.bindGroupLayout1 && this.instanceDevice === gpu.device) {
       return this.bindGroupLayout1;
     }
 
@@ -95,6 +96,7 @@ class BindGroups {
       ],
     });
 
+    this.instanceDevice = gpu.device;
     return this.bindGroupLayout1;
   }
 

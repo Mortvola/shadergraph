@@ -24,14 +24,11 @@ import {
 } from '../../Renderer/Types';
 import ParticleSystem from '../../Renderer/ParticleSystem/ParticleSystem';
 import DrawableComponent from '../../Renderer/Drawables/DrawableComponent';
-import Mesh from '../../Renderer/Drawables/Mesh';
-import { cube } from '../../Renderer/Drawables/Shapes/cube';
+import { geometryManager, type GeometryLease } from '../../Renderer/GeometryManager';
 import { litDescriptor } from '../../Renderer/shaders/descriptors/LitDescriptor';
 import TransformRuntime from '../../Renderer/TransformRuntime';
 import Http from '../../Http/src';
 import type ModifierNode from './ModifierNode';
-
-let cubeMesh: Promise<Mesh> | undefined;
 
 export type ParentDescriptor = {
   parentNodeId: number | null,
@@ -167,7 +164,7 @@ class SceneNode {
   private cubeDrawable?: DrawableComponent;
   private liveCube?: CubeRuntime;
   private materialBinding?: ReturnType<typeof createAtom>;
-  private cubeRequest = 0;
+  private cubeLease?: GeometryLease;
 
   get cubeRuntime(): (Pick<CubeRuntime, 'materialId' | 'castShadows'> & {
     readonly material: MaterialHandle,
@@ -232,9 +229,10 @@ class SceneNode {
     this.syncRenderComponent(ComponentType.Camera);
     this.syncRenderComponent(ComponentType.Light);
     this.syncRenderComponent(ComponentType.ParticleSystem);
-    this.syncRenderComponent(ComponentType.Cube);
     this.syncRenderComponent(ComponentType.AnimationPlayer);
-    this.transformChanged()
+    this.transformChanged();
+    // Acquire only after the rest of the placement has initialized successfully.
+    this.syncRenderComponent(ComponentType.Cube);
   }
 
   isAncestor(node: SceneNode): boolean {
@@ -461,16 +459,22 @@ class SceneNode {
     this.renderNode.removeComponent(system);
   }
 
+  private detachCube() {
+    this.liveCube?.bindDrawable(undefined);
+    if (this.cubeDrawable) {
+      this.renderNode.removeComponent(this.cubeDrawable);
+      this.cubeDrawable = undefined;
+    }
+    this.cubeLease?.release();
+    this.cubeLease = undefined;
+  }
+
   private releaseCube() {
     if (!this.liveCube) return;
     this.liveCube.material.clear();
     this.liveCube.material.resolve = undefined;
     this.liveCube.onMaterialChange = undefined;
-    this.liveCube.bindDrawable(undefined);
-    if (this.cubeDrawable) {
-      this.renderNode.removeComponent(this.cubeDrawable);
-      this.cubeDrawable = undefined;
-    }
+    this.detachCube();
   }
 
   private syncCube() {
@@ -481,32 +485,26 @@ class SceneNode {
     this.liveCube = runtime;
     if (runtime) {
       runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
-      runtime.onMaterialChange = () => this.refreshCubeMaterial();
+      runtime.onMaterialChange = () => { void this.refreshCubeMaterial(); };
     }
-    this.refreshCubeMaterial();
+    void this.refreshCubeMaterial();
   }
 
-  private refreshCubeMaterial() {
-    const request = ++this.cubeRequest;
-    const runtime = this.liveCube;
-    if (this.cubeDrawable) {
-      runtime?.bindDrawable(undefined);
-      this.renderNode.removeComponent(this.cubeDrawable);
-      this.cubeDrawable = undefined;
-    }
+  private async refreshCubeMaterial() {
     this.materialBinding?.reportChanged();
+    const runtime = this.liveCube;
     if (!runtime) return;
     const materialId = runtime.materialId;
-    cubeMesh ??= Mesh.create(cube(), 0).catch((error: unknown) => {
-      cubeMesh = undefined;
-      throw error;
-    });
-    void cubeMesh.then(async mesh => {
-      if (request !== this.cubeRequest) return;
-      const drawable = await (materialId
-        ? DrawableComponent.create(mesh.separateBatch(), materialId)
-        : DrawableComponent.create(mesh, { shaderDescriptor: litDescriptor }));
-      if (request !== this.cubeRequest) return;
+    let lease: GeometryLease | undefined;
+    try {
+      // Acquire first so the last cube changing materials never loses its geometry.
+      lease = geometryManager.acquireCube(materialId !== undefined, () => {
+        if (this.cubeLease === lease) this.detachCube();
+      });
+      this.detachCube();
+      this.cubeLease = lease;
+      const drawable = await DrawableComponent.create(lease.batch, materialId ?? { shaderDescriptor: litDescriptor });
+      if (this.cubeLease !== lease) return;
       runtime.bindDrawable(drawable);
       drawable.enabled = this.positionPreview?.components?.cubeEnabled?.[0] !== 0;
       drawable.materialRuntime = runtime.material;
@@ -514,11 +512,11 @@ class SceneNode {
       runtime.material.setPose(preview?.components, preview?.materialMasks, preview?.pinnedMaterials);
       this.cubeDrawable = drawable;
       this.renderNode.addComponent(drawable);
-    }).catch(() => {
-      if (request === this.cubeRequest) {
-        runInAction(() => { this.scene.treeError = 'Could not render the cube. Reopen the scene to retry.'; });
-      }
-    });
+    } catch {
+      if (lease && this.cubeLease !== lease) return;
+      this.detachCube();
+      runInAction(() => { this.scene.treeError = 'Could not render the cube. Reopen the scene to retry.'; });
+    }
   }
 
   // Only permanent removal tears down bindings. Reparenting within a graph
@@ -526,7 +524,6 @@ class SceneNode {
   releaseBindings() {
     this.liveCamera?.release();
     this.liveCamera = undefined;
-    this.cubeRequest++;
     this.setPositionPreview();
     const player = this.sceneObject.components.AnimationPlayer as AnimationPlayer | undefined;
     player?.runtime.bind();

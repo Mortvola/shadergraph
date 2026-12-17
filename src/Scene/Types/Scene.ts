@@ -1636,6 +1636,23 @@ class Scene implements SceneInterface {
   }
 
   async createTree(rootNodeId: number, rootSceneId: number, parent?: SceneNode) {
+    // A later malformed descendant can abort expansion after earlier siblings
+    // have already acquired renderer resources, before the tree is indexed.
+    let partial: SceneNode | undefined;
+    try {
+      return this.expandTree(rootNodeId, rootSceneId, parent, root => { partial = root; });
+    } catch (error) {
+      if (partial) {
+        partial.detachSelf();
+        this.indexSubtree(partial, false);
+      }
+      throw error;
+    }
+  }
+
+  private expandTree(
+    rootNodeId: number, rootSceneId: number, parent: SceneNode | undefined, onRoot: (node: SceneNode) => void,
+  ) {
     let root: SceneNode | undefined;
 
     type Ancestor = { key: string, parent?: Ancestor };
@@ -1738,7 +1755,8 @@ class Scene implements SceneInterface {
           }
 
           if (root === undefined) {
-            root = node
+            root = node;
+            onRoot(root);
           }
 
           if (descriptor.children) {
