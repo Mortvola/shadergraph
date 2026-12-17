@@ -8564,6 +8564,93 @@ test('pinned preview drops removed overlays even when the selected clip is uncha
   assert.equal(playback.targets.size, 0);
 });
 
+test('paused blends resample only changed destinations and keep live fallback channels current', async t => {
+  const machine = {
+    enabled: true, entry: 'a', states: [{ id: 'a', clipId: 1 }], transitions: [], parameters: [],
+    layers: [{ clipId: 2, weight: 0.5 }],
+  };
+  const components = { AnimationPlayer: { clips: [], autoplay: null, machine },
+    Light: { linear: 2 }, Cube: { materialId: 1 } };
+  const actor = bindingActor(components);
+  const sibling = new SceneNode.default(2, 1, bindingObject(components), {});
+  actor.addNode(sibling);
+  const layer = { duration: 2, tracks: [
+    bindingTrack('translate', 'x', 8), bindingTrack('linear', 'x', 4), bindingTrack(cubeTint, 'w', 0),
+  ] };
+  const clips = mobx.observable.map([[1, { duration: 2, tracks: [] }], [2, layer]], { deep: false });
+  const playback = new playbackModule.default(actor, { find: id => ({ clip: clips.get(id) }) });
+  const graph = new SceneGraph();
+  graph.addNode(actor.renderNode);
+  const frame = () => playback.frame(0, graph, async () => assert.fail('Unexpected simulation step'));
+  playback.seek(0.5);
+  await frame();
+  const tint = actor.cubeRuntime.material.parameter('tint');
+  const sample = t.mock.method(clipModule, 'sample');
+  const submit = t.mock.method(actor, 'setPositionPreview');
+  const untouched = t.mock.method(sibling, 'setPositionPreview');
+  const rebuild = t.mock.method(playback, 'rebuild');
+  await frame();
+  assert.equal(submit.mock.callCount(), 0);
+  actor.transformRuntime.setPosition(0, 5, 6);
+  tint.value = [0, 1, 0, 1];
+  await frame();
+  assert.equal(sample.mock.callCount(), 0);
+  assert.deepEqual([...actor.renderNode.translate], [4, 5, 6]);
+  assert.deepEqual([...actor.positionPreview.components[cubeTint]], [0, 1, 0, 0.5]);
+  assert.equal(submit.mock.callCount(), 1);
+  actor.transformRuntime.setPosition(2, 5, 6);
+  actor.lightRuntime.linear = 6;
+  tint.value = [0, 1, 0, 0.5];
+  await frame();
+  assert.equal(sample.mock.callCount(), 3);
+  assert.deepEqual([...actor.renderNode.translate], [5, 5, 6]);
+  assert.equal(actor.light.props.linear, 5);
+  assert.deepEqual([...actor.positionPreview.components[cubeTint]], [0, 1, 0, 0.25]);
+  assert.equal(sibling.light.props.linear, 3);
+  assert.equal(untouched.mock.callCount(), 0);
+  assert.equal(rebuild.mock.callCount(), 0);
+  await frame();
+  assert.equal(sample.mock.callCount(), 3);
+  assert.equal(submit.mock.callCount(), 2);
+  mobx.runInAction(() => clips.set(2, { duration: 2, tracks: [bindingTrack('translate', 'x', 10)] }));
+  assert.equal(actor.renderNode.translate[0], 6);
+  assert.equal(actor.light.props.linear, 6);
+  assert.equal(actor.positionPreview.components[cubeTint], undefined);
+  playback.stop();
+});
+
+test('paused frames preserve emitter order and replay only when membership or seed order changes', async () => {
+  const actor = bindingActor();
+  const clip = { duration: 2, tracks: [] };
+  const playback = new playbackModule.default(actor, { find: () => ({ clip }) });
+  const seeds = [];
+  const emitter = name => ({ resetSimulation(random) { seeds.push([name, random.seed]); } });
+  const a = emitter('a'), b = emitter('b'), c = emitter('c');
+  const particleSystems = new Set([a, b]);
+  const graph = { particleSystems, updateTransforms() {} };
+  let steps = 0;
+  const frame = () => playback.frame(0, graph, async () => { steps++; });
+  playback.seek(0.25);
+  await frame();
+  const snapshot = playback.emitters;
+  await frame();
+  assert.equal(playback.emitters, snapshot);
+  assert.equal(steps, 16);
+  particleSystems.delete(a);
+  particleSystems.add(a);
+  await frame();
+  assert.equal(steps, 32);
+  particleSystems.delete(a);
+  particleSystems.add(c);
+  await frame();
+  assert.equal(steps, 48);
+  assert.deepEqual(seeds, [['a', 1], ['b', 2], ['b', 1], ['a', 2], ['b', 1], ['c', 2]]);
+  particleSystems.clear();
+  await frame();
+  assert.equal(playback.emitters.length, 0);
+  playback.stop();
+});
+
 test('repeated evaluation reuses rows, keeps paused live channels current and releases old masks', async t => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Reuse' }, new Map([
     ['Transform', { translate: [1, 2, 3] }], ['Cube', { materialId: 1 }],

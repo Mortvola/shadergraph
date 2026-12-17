@@ -4,7 +4,7 @@ import { runBrowser } from '../browser.mjs';
 import process from 'node:process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { URL } from 'node:url';
-import { cases, fanoutCases, summarize, validate } from './scaling-report.mjs';
+import { cases, fanoutCases, pausedCases, summarize, validate } from './scaling-report.mjs';
 
 async function measure({ page, evaluate, product, jsVersion }) {
   const results = {};
@@ -42,16 +42,15 @@ async function measure({ page, evaluate, product, jsVersion }) {
   return { product, jsVersion, platform: platform(), release: release(), arch: arch(), cpu: cpus()[0].model, results };
 }
 const args = process.argv.slice(2);
-const fanout = args[0] === '--fanout';
-if (fanout) args.shift();
-const workloads = fanout ? fanoutCases : cases;
+const suites = { scaling: cases, fanout: fanoutCases, paused: pausedCases };
+const suite = ['--fanout', '--paused'].includes(args[0]) ? args.shift().slice(2) : 'scaling';
+const workloads = suites[suite];
 if (args.length && (args.length !== 2 || !['--capture', '--baseline'].includes(args[0]))) {
-  const script = fanout ? 'bench:fanout' : 'bench:scaling';
-  throw new Error(`Usage: npm run ${script} -- [--capture FILE | --baseline FILE]`);
+  throw new Error(`Usage: npm run bench:${suite} -- [--capture FILE | --baseline FILE]`);
 }
 const capture = args[0] === '--capture';
 const baseline = capture ? undefined : JSON.parse(readFileSync(args[1] ??
-  new URL(fanout ? './milestone-10/fanout.json' : './milestone-10/scaling.json', import.meta.url), 'utf8'));
+  new URL(`./milestone-10/${suite}.json`, import.meta.url), 'utf8'));
 if (baseline) validate(baseline, baseline, workloads);
 const reports = [];
 for (let i = 1; i <= 3; i++) {

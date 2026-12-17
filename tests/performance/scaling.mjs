@@ -109,7 +109,7 @@ async function players(count, mode = 'players') {
   } };
 }
 
-async function refresh(count) {
+async function refresh(count, paused = false) {
   const scene = await tree(fixture(count + 1, true));
   const nodes = scene.nodes.slice(1);
   const clips = [0, 1].map(offset => clip(nodes.map(node => move(node.id, node.id + offset))));
@@ -119,7 +119,8 @@ async function refresh(count) {
     reads++;
     return { clip: clips[revision.get()] };
   });
-  // No pose has been displayed yet, so rebuilding cannot also resample a paused pose.
+  // Measure the synchronous pose refresh separately from the binding-only control.
+  if (paused) session.playback.seek(0);
   let before;
   return { playMs: session.playMs, step() {
     before = reads;
@@ -127,6 +128,8 @@ async function refresh(count) {
   }, verify() {
     check(reads > before && session.playback.targets.size === count && !session.playback.warning,
       'Missing binding refresh');
+    if (paused) check(nodes.every(node => node.renderNode.translate[0] === node.id + revision.get()),
+      'Paused revision did not update synchronously');
     return count + revision.get();
   }, dispose() {
     session.playback.seek(0);
@@ -135,7 +138,56 @@ async function refresh(count) {
   } };
 }
 
-async function paused(count) {
+async function pausedChannels(count, mode) {
+  const light = mode === 'pausedLight';
+  const masked = mode === 'maskedTransform';
+  const blended = mode === 'pausedBlend' || mode === 'liveBlend';
+  const nested = blended || mode === 'pausedNested';
+  const data = fixture(count + 1, true);
+  if (light) {
+    for (let id = 2; id <= count + 1; id++) add(data, id, 'Light', { color: [1, 0, 0, 1] });
+  }
+  if (blended) {
+    data.components.find(c => c.type === 'AnimationPlayer').props.machine = {
+      enabled: true, entry: 'base', states: [{ id: 'base', name: 'Base', clipId: 1, x: 0, y: 0 }],
+      transitions: [], parameters: [], layers: [{ clipId: 3, weight: 0.25 }],
+    };
+  }
+  const scene = await tree(data);
+  const nodes = scene.nodes.slice(1);
+  const main = clip(nodes.map(({ id }) => light ? {
+    target: { ...rootPosition, component: 'Light', property: 'color', nodeId: id },
+    channels: { x: [{ time: 0, value: 0.5, interpolation: 'linear' }] },
+  } : move(id, 4)));
+  const clips = nested ? [clip([], [{ id: 'child', kind: 'clip', time: 0, clipId: 2 }]), main] : [main];
+  const live = mode === 'liveBlend';
+  if (blended) clips.push(clip(nodes.map(({ id }) => {
+    const track = move(id, 12);
+    if (live) track.channels = { y: curve(12) };
+    return track;
+  })));
+  const session = start(scene, count, id => ({ clip: clips[id - 1] }));
+  session.playback.seek(0);
+  const first = nodes[0];
+  let toggle = 0;
+  return { playMs: session.playMs, async step() {
+    toggle = 1 - toggle;
+    if (light) first.lightRuntime.color = [1, toggle, 0, 1];
+    else first.transformRuntime.setPosition(first.id + (masked ? toggle : 0), masked ? 0 : toggle, 0);
+    await session.playback.frame(0, scene.graph, idle);
+  }, verify() {
+    for (const [i, node] of nodes.entries()) {
+      const row = light ? node.light.renderColor : node.renderNode.translate;
+      const y = !i && !masked ? toggle : 0;
+      check(row[0] === (light ? 0.5 : blended && !live ? 6 : 4)
+        && row[1] === (live ? y * 0.75 + 3 : y), 'Stale paused channels');
+    }
+    if (masked) check(first.transformRuntime.position[0] === first.id + toggle, 'Masked write lost');
+    return count + toggle;
+  }, dispose: session.dispose };
+}
+
+async function paused(count, mode = 'pausedTint') {
   const tint = { propertyId: 'tint', name: 'Tint', dataType: 'color', value: [1, 0, 0, 1] };
   runInAction(() => materialManager.materialItems.set(1, {
     shaderId: 7, shaderDescriptor: { properties: [tint] }, properties: [],
@@ -153,13 +205,17 @@ async function paused(count) {
   session.playback.pause();
   await session.playback.frame(0, scene.graph, idle);
   const handle = nodes[0].particleRuntime.material.parameter('tint');
-  let green = 0;
+  let toggle = 0;
   const unexpected = () => { throw new Error('Paused edit replayed simulation'); };
   return { playMs: session.playMs, async step() {
-    green = 1 - green;
-    handle.value = [1, green, 0, 1];
+    if (mode !== 'idleTint') {
+      toggle = 1 - toggle;
+      handle.value = mode === 'maskedTint' ? [1, 0, 0, toggle] : [1, toggle, 0, 1];
+    }
     await session.playback.frame(0, scene.graph, unexpected);
   }, verify() {
+    const green = mode === 'pausedTint' ? toggle : 0;
+    if (mode === 'maskedTint') check(handle.value[3] === toggle, 'Masked alpha write lost');
     for (const [i, node] of nodes.entries()) {
       const color = node.positionPreview.components[property];
       check(color[0] === 1 && color[1] === (i ? 0 : green) && color[2] === 0 && color[3] === 0.5,
@@ -269,14 +325,23 @@ async function navigation(count, cached) {
 }
 
 const factories = {
-  players,
+  players: count => players(count),
   nestedBlend: count => players(count, 'nestedBlend'),
   nestedOnly: count => players(count, 'nestedOnly'),
   layerOnly: count => players(count, 'layerOnly'),
   crossfade: count => players(count, 'crossfade'),
   overlap: count => players(count, 'overlap'),
-  bindingRefresh: refresh,
+  bindingRefresh: count => refresh(count),
   pausedTint: paused,
+  maskedTint: count => paused(count, 'maskedTint'),
+  idleTint: count => paused(count, 'idleTint'),
+  pausedRefresh: count => refresh(count, true),
+  pausedTransform: pausedChannels,
+  maskedTransform: pausedChannels,
+  pausedLight: pausedChannels,
+  pausedNested: pausedChannels,
+  pausedBlend: pausedChannels,
+  liveBlend: pausedChannels,
   replayTicks: replay,
   prefabBack: count => navigation(count, false),
   cachedSwitch: count => navigation(count, true),
@@ -286,7 +351,7 @@ let current;
 window.scaling = {
   async setup(name, size) {
     const start = performance.now();
-    current = await factories[name](size);
+    current = await factories[name](size, name);
     return { setupMs: performance.now() - start, playMs: current.playMs };
   },
   async run(count, repetitions) {

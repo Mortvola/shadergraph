@@ -2,6 +2,7 @@ import {
   type IComputedValue, autorun, computed, createAtom, makeObservable, observable, runInAction, untracked,
 } from 'mobx';
 import type SceneNode from '../Scene/Types/SceneNode';
+import type ParticleSystem from '../Renderer/ParticleSystem/ParticleSystem';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
@@ -38,6 +39,14 @@ type Binding = {
   materialOnly: boolean,
   result: IComputedValue<{ destination: Destination<Source>, missing: number }>,
 };
+
+function sameEmitters(systems: Iterable<ParticleSystem>, previous: ParticleSystem[]) {
+  let index = 0;
+  for (const system of systems) {
+    if (system !== previous[index++]) return false;
+  }
+  return index === previous.length;
+}
 
 function sameInputs(previous: TrackInput[], next: TrackInput[]) {
   return previous === next || (previous.length === next.length && previous.every((input, i) => input === next[i]));
@@ -206,7 +215,7 @@ export default class Playback {
   private simulation = new Simulation();
   private dispose?: () => void;
   private overlays = new Map<SceneNode, PositionPreview>();
-  private emitters: unknown[] = [];
+  private emitters: ParticleSystem[] = [];
   private displayedTime?: number;
   private pendingPoseChange = false;
 
@@ -678,12 +687,13 @@ export default class Playback {
       source.sampleTime = time;
       repeated = false;
     }
+    const pausedRepeat = repeated && !intermediate && !this.playing;
     let conflicts = 0;
     let changed = this.pendingPoseChange;
     for (let d = 0; d < this.destinations.length; d++) {
       const dest = this.destinations[d];
       const node = dest.node;
-      const reuse = repeated && dest.reusable;
+      const reuse = repeated && dest.canReuse();
       const before = conflicts;
       let active = false;
       let layoutChanged = false;
@@ -741,7 +751,7 @@ export default class Playback {
           layoutChanged = true;
         }
       }
-      dest.reusable = !blended && before === conflicts;
+      if (!reuse) dest.rememberPose(before !== conflicts, blended, pausedRepeat);
       if (!active) {
         if (this.overlays.delete(node)) {
           node.setPositionPreview();
@@ -808,7 +818,10 @@ export default class Playback {
 
   async frame(now: number, scene: SceneGraph, update: (ms: number, delta: number) => Promise<void>) {
     const solo = this.solo;
-    const emitters = [...scene.particleSystems];
+    // Preserve a stable snapshot across async simulation steps. Order matters
+    // because the emitter index determines its replay seed.
+    const emitters = sameEmitters(scene.particleSystems, this.emitters)
+      ? this.emitters : [...scene.particleSystems];
     if (!solo && this.playing && !this.catchingUp) {
       const from = this.time;
       const elapsed = Math.max(0, now - (this.previous ?? now)) / 1000;
@@ -826,7 +839,7 @@ export default class Playback {
     }
     this.previous = now;
     const time = solo?.time ?? this.time;
-    if (this.emitters.length !== emitters.length || emitters.some((ps, i) => ps !== this.emitters[i])) {
+    if (this.emitters !== emitters) {
       this.emitters = emitters;
       this.simulation.invalidate();
     }

@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.5.2 complete. Milestone 10.5.3 (paused updates) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.5.3 complete. Milestone 10.5.4 (navigation memory) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -877,6 +877,14 @@ Event-free sources skip event delivery. When a frame crosses transitions, playba
 
 The [fan-out comparison](property-benchmarks.md#milestone-1052--animation-fan-out) separates nesting, layers, crossfades and overlapping channels. At 512 nested blends the median frame fell from 0.85 to 0.50 ms. The next investigation covers a single edit in a paused scene.
 
+## Milestone 10.5.3 — Paused updates
+
+The [paused benchmarks](property-benchmarks.md#milestone-1053--paused-updates) separate idle frames, live and masked edits, nested playback, layers and clip replacement. Repeated blends accounted for the largest avoidable cost in ordinary paused frames. [Playback](../src/Animation/Playback.ts) still visits active destinations. The live setters keep their existing behavior and need no new subscriptions or dirty flags.
+
+On a repeated paused display, a blended [destination](../src/Animation/TrackBindings.ts) records the live bases of its written numeric channels. Subsequent passes can reuse the keyed result while those values match. Unkeyed channels still follow live values on every pass. A conflict prevents reuse. Advancing time or changing a binding forces fresh evaluation. Intermediate simulation steps never create these snapshots.
+
+The emitter snapshot survives unchanged frames. Replacing, adding, removing or reordering emitters invalidates simulation because replay seeds depend on iteration order. The [regressions](scene-history-testing.md#paused-updates) exercise partial weights, sibling isolation, synchronous clip refresh and deterministic replay.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -907,7 +915,7 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 The [initial measurements](property-benchmarks.md#milestone-1050--scaling-baseline) show where to profile. Establish what accounts for the costs before adding caches or listeners.
 
 - [x] **Animation fan-out.** [Milestone 10.5.2](#milestone-1052--animation-fan-out) measured independent players, nested clips, layers, crossfades and overlapping targets. The tests check live fallback channels, event delivery, binding changes and cleanup.
-- [ ] **Paused updates.** Playback still visits all active destinations when reapplying a paused pose. Profile one paused material edit in a large scene separately from binding refresh and simulation replay. Preserve live fallback channels and synchronous updates.
+- [x] **Paused updates.** [Milestone 10.5.3](#milestone-1053--paused-updates) measured live edits separately from structural refresh and simulation. Revisit full destination traversal if larger scenes justify the cost of tracking writes.
 - [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) now stores navigation IDs. Investigate the 2.63 MiB residual after disposal in the 512-node baseline. Vary cycle counts and inspect retaining paths. Verify Back, selection and override targets, and check that memory settles after returning to the root. Measure cached project scenes separately because they retain reusable resources.
 
 ## Migration milestones
@@ -992,7 +1000,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.5.0. Establish scaling baseline | [Capture three sizes per workload](#milestone-1050--scaling-baseline) before changing runtime behavior. |
 | [x] | 10.5.1. Investigate setup and retained memory | [Compare with 8.0 using identical shader timing](#milestone-1051--animation-setup-and-retained-heap) and separate construction, initial binding, playback and teardown. |
 | [x] | 10.5.2. Profile animation fan-out | [Measure initial binding, active pose memory and frame costs](#milestone-1052--animation-fan-out). Verify overlapping channels, transitions and event ordering. |
-| [ ] | 10.5.3. Profile paused updates | Trace a single live material edit across a large paused scene. Preserve fallback channels and avoid needless simulation replay. |
+| [x] | 10.5.3. Profile paused updates | [Measure individual edits, repeated blends and clip refreshes](#milestone-1053--paused-updates). Preserve fallback channels and avoid needless simulation replay. |
 | [ ] | 10.5.4. Investigate navigation memory | Measure repeated prefab entry and Back, cached switching and disposal. Identify retained objects and check whether memory settles. |
 | [ ] | 10.5.5. Verify scaling changes | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |

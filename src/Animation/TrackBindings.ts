@@ -66,7 +66,9 @@ export class Destination<S> {
 
   readonly node: SceneNode;
   overlay?: PositionPreview;
-  reusable = false;
+  // false requires sampling, true has no blend dependency. A paused blend
+  // remembers the live inputs that may affect its keyed channels.
+  private reusable: boolean | (number | undefined)[] = false;
   readonly preview: boolean;
 
   constructor(node: SceneNode, preview = false) {
@@ -74,6 +76,37 @@ export class Destination<S> {
     this.node = node;
     this.position = node.transformRuntime.position;
     this.authored = readProperties(node.sceneObject.components);
+  }
+
+  canReuse() {
+    return typeof this.reusable === 'boolean' ? this.reusable : this.blendBases(this.reusable, false);
+  }
+
+  rememberPose(conflict: boolean, blended: boolean, pausedRepeat: boolean) {
+    if (conflict) this.reusable = false;
+    else if (!blended) this.reusable = true;
+    else if (pausedRepeat) {
+      const bases = Array.isArray(this.reusable) ? this.reusable : [];
+      this.blendBases(bases, true);
+      this.reusable = bases;
+    } else this.reusable = false;
+  }
+
+  // The mixer can use a live base for a partially weighted numeric channel.
+  // Unkeyed lanes are copied directly on every pass, even when the pose is reused.
+  private blendBases(values: (number | undefined)[], capture: boolean) {
+    let index = 0;
+    for (const slot of this.slots) {
+      if (!slot.written || slot.spec.discrete) continue;
+      for (let i = 0; i < slot.row.length; i++) {
+        if (!(slot.written & (1 << i))) continue;
+        const value = slot.readScalar ? slot.readScalar() : slot.base[i];
+        if (capture) values[index] = value;
+        else if (values[index] !== value) return false;
+        index++;
+      }
+    }
+    return true;
   }
 
   createComponents(): Authored {

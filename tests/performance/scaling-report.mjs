@@ -10,6 +10,12 @@ export const cases = Object.entries({
 export const fanoutCases = ['players', 'nestedOnly', 'layerOnly', 'nestedBlend', 'crossfade', 'overlap']
   .flatMap(name => sizes.map(size => ({ name, size, repetitions: 4, key: name + size })));
 
+export const pausedCases = [
+  'idleTint', 'pausedTint', 'maskedTint', 'pausedTransform', 'maskedTransform', 'pausedLight',
+  'pausedNested', 'pausedBlend', 'liveBlend', 'pausedRefresh',
+].flatMap(name => sizes.map(size => ({ name, size, repetitions: name === 'pausedRefresh' ? 1 : 65,
+  key: name + size })));
+
 const metrics = ['setupMs', 'medianMs', 'p95Ms', 'activeBytes', 'growthBytes', 'disposedBytes',
   'allocatedBytesPerStep'];
 const signed = ['growthBytes', 'disposedBytes'];

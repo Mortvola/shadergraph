@@ -110,6 +110,15 @@ Run `node --test tests/animation*.test.mjs tests/performance/*.test.mjs` and `np
 - Start a nested blend and advance through a state transition and layer events in one frame. Check chronological delivery, including exit before entry at the shared boundary. Seek through the transition and verify live fallback values without repeating events.
 - Overlap two instances of the same clip and then two different clips on X. Y stays keyed while X follows the live position during each conflict. Replacing a clip while paused must refresh the pose immediately. Self-targeting tracks require just one hierarchy walk for player discovery.
 
+## Paused updates
+
+Use `npm run test:scene-history` for playback behavior, `npm run test:rendering` for pixel and GPU upload checks, and `npm run bench:paused` for the [performance comparison](property-benchmarks.md#milestone-1053--paused-updates).
+
+1. Pause two players with partially weighted position, light attenuation and material alpha. Warm the paused pose. Idle frames must skip curve sampling and pose submission. Editing unkeyed coordinates and tint channels updates the visible pose without sampling a curve.
+2. Change the keyed live bases on one player. Its three curves must use the new fallback values. Its sibling must receive no new pose. The next idle frame must skip sampling again. Replacing the clip must update the pose synchronously and release the old masks.
+3. Seek to 0.25 seconds. The initial simulation requires 16 ticks including tick zero. Repeating the frame preserves the emitter snapshot. Reordering or replacing an emitter requires another 16 ticks with seeds assigned in the new order. Removing the last emitter releases the snapshot.
+4. Check the existing paused light and material rendering cases. Masked and identical values leave upload counts unchanged. Visible writes reach the GPU and failed writes can retry.
+
 ## Animation binding invalidation
 
 Run `npm run test:scene-history`. The probes use production playback and scene components. The shader test preloads descriptors and uses the material manager without creating GPU pipelines.

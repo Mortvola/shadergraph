@@ -1,0 +1,520 @@
+{
+  "product": "Chrome/159.0.8154.59",
+  "jsVersion": "15.9.128.52",
+  "platform": "darwin",
+  "release": "25.5.0",
+  "arch": "arm64",
+  "cpu": "Apple M1",
+  "results": {
+    "idleTint32": {
+      "setupMs": 36.4,
+      "playMs": 1,
+      "allocatedBytesPerStep": 1339.070769,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.001538,
+      "p95Ms": 0.003077,
+      "activeBytes": 9707396,
+      "growthBytes": 63244,
+      "disposedBytes": 113972,
+      "checksums": [
+        160,
+        160,
+        160
+      ]
+    },
+    "idleTint128": {
+      "setupMs": 109.8,
+      "playMs": 2.6,
+      "allocatedBytesPerStep": 2328.787692,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.007692,
+      "p95Ms": 0.009231,
+      "activeBytes": 38324160,
+      "growthBytes": 11800,
+      "disposedBytes": 40208,
+      "checksums": [
+        640,
+        640,
+        640
+      ]
+    },
+    "idleTint512": {
+      "setupMs": 431.3,
+      "playMs": 15,
+      "allocatedBytesPerStep": 3127.870769,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.021538,
+      "p95Ms": 0.030769,
+      "activeBytes": 152716992,
+      "growthBytes": 8928,
+      "disposedBytes": 8100,
+      "checksums": [
+        2560,
+        2560,
+        2560
+      ]
+    },
+    "pausedTint32": {
+      "setupMs": 31.9,
+      "playMs": 0.7,
+      "allocatedBytesPerStep": 1616.806154,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.003077,
+      "p95Ms": 0.006154,
+      "activeBytes": 9699644,
+      "growthBytes": 77728,
+      "disposedBytes": 58236,
+      "checksums": [
+        165,
+        165,
+        165
+      ]
+    },
+    "pausedTint128": {
+      "setupMs": 107.9,
+      "playMs": 2.4,
+      "allocatedBytesPerStep": 2480.695385,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.007692,
+      "p95Ms": 0.009231,
+      "activeBytes": 38321680,
+      "growthBytes": -1496,
+      "disposedBytes": 18328,
+      "checksums": [
+        645,
+        645,
+        645
+      ]
+    },
+    "pausedTint512": {
+      "setupMs": 429.2,
+      "playMs": 14.8,
+      "allocatedBytesPerStep": 3630.147692,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.023077,
+      "p95Ms": 0.030769,
+      "activeBytes": 152668096,
+      "growthBytes": -11552,
+      "disposedBytes": -97900,
+      "checksums": [
+        2565,
+        2565,
+        2565
+      ]
+    },
+    "maskedTint32": {
+      "setupMs": 31.7,
+      "playMs": 1,
+      "allocatedBytesPerStep": 1288.326154,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.003077,
+      "p95Ms": 0.003077,
+      "activeBytes": 9706804,
+      "growthBytes": 45352,
+      "disposedBytes": 52816,
+      "checksums": [
+        160,
+        160,
+        160
+      ]
+    },
+    "maskedTint128": {
+      "setupMs": 111.6,
+      "playMs": 2.6,
+      "allocatedBytesPerStep": 2051.716923,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.006154,
+      "p95Ms": 0.010769,
+      "activeBytes": 38311084,
+      "growthBytes": 13416,
+      "disposedBytes": 6448,
+      "checksums": [
+        640,
+        640,
+        640
+      ]
+    },
+    "maskedTint512": {
+      "setupMs": 441.5,
+      "playMs": 14.7,
+      "allocatedBytesPerStep": 4921.218462,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.023077,
+      "p95Ms": 0.032308,
+      "activeBytes": 152684708,
+      "growthBytes": -14248,
+      "disposedBytes": -91256,
+      "checksums": [
+        2560,
+        2560,
+        2560
+      ]
+    },
+    "pausedTransform32": {
+      "setupMs": 1.9,
+      "playMs": 0.6,
+      "allocatedBytesPerStep": 1161.255385,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.003077,
+      "p95Ms": 0.007692,
+      "activeBytes": 418752,
+      "growthBytes": 80124,
+      "disposedBytes": 55276,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "pausedTransform128": {
+      "setupMs": 5.6,
+      "playMs": 1.7,
+      "allocatedBytesPerStep": 960.4,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.012308,
+      "p95Ms": 0.015385,
+      "activeBytes": 1480052,
+      "growthBytes": 37092,
+      "disposedBytes": 33228,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "pausedTransform512": {
+      "setupMs": 19.4,
+      "playMs": 4.3,
+      "allocatedBytesPerStep": 1288.4,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.024615,
+      "p95Ms": 0.029231,
+      "activeBytes": 5675724,
+      "growthBytes": 756,
+      "disposedBytes": -184028,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    },
+    "maskedTransform32": {
+      "setupMs": 1.7,
+      "playMs": 0.6,
+      "allocatedBytesPerStep": 858.4,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.001538,
+      "p95Ms": 0.003077,
+      "activeBytes": 406220,
+      "growthBytes": 70680,
+      "disposedBytes": 49288,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "maskedTransform128": {
+      "setupMs": 5.2,
+      "playMs": 1.8,
+      "allocatedBytesPerStep": 959.396923,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.004615,
+      "p95Ms": 0.006154,
+      "activeBytes": 1462844,
+      "growthBytes": 20888,
+      "disposedBytes": -11824,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "maskedTransform512": {
+      "setupMs": 20.7,
+      "playMs": 4.8,
+      "allocatedBytesPerStep": 1034.929231,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.016923,
+      "p95Ms": 0.021538,
+      "activeBytes": 5667788,
+      "growthBytes": -19856,
+      "disposedBytes": -150092,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    },
+    "pausedLight32": {
+      "setupMs": 2.3,
+      "playMs": 0.7,
+      "allocatedBytesPerStep": 1136.172308,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.001538,
+      "p95Ms": 0.004615,
+      "activeBytes": 526400,
+      "growthBytes": 74436,
+      "disposedBytes": 42016,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "pausedLight128": {
+      "setupMs": 7.7,
+      "playMs": 1.8,
+      "allocatedBytesPerStep": 1138.350769,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.004615,
+      "p95Ms": 0.006154,
+      "activeBytes": 1930452,
+      "growthBytes": 43828,
+      "disposedBytes": 34372,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "pausedLight512": {
+      "setupMs": 27,
+      "playMs": 6.3,
+      "allocatedBytesPerStep": 1488.996923,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.016923,
+      "p95Ms": 0.021538,
+      "activeBytes": 7589268,
+      "growthBytes": -18892,
+      "disposedBytes": -157268,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    },
+    "pausedNested32": {
+      "setupMs": 1.8,
+      "playMs": 0.6,
+      "allocatedBytesPerStep": 959.347692,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.003077,
+      "p95Ms": 0.006154,
+      "activeBytes": 447640,
+      "growthBytes": 53604,
+      "disposedBytes": 60900,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "pausedNested128": {
+      "setupMs": 5.6,
+      "playMs": 1.9,
+      "allocatedBytesPerStep": 1362.916923,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.012308,
+      "p95Ms": 0.015385,
+      "activeBytes": 1487512,
+      "growthBytes": 22492,
+      "disposedBytes": 35428,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "pausedNested512": {
+      "setupMs": 19.4,
+      "playMs": 4.4,
+      "allocatedBytesPerStep": 1362.584615,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.023077,
+      "p95Ms": 0.026154,
+      "activeBytes": 5667732,
+      "growthBytes": -9204,
+      "disposedBytes": -166740,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    },
+    "pausedBlend32": {
+      "setupMs": 1.9,
+      "playMs": 0.5,
+      "allocatedBytesPerStep": 1136.012308,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.006154,
+      "p95Ms": 0.012308,
+      "activeBytes": 449340,
+      "growthBytes": 96888,
+      "disposedBytes": 81636,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "pausedBlend128": {
+      "setupMs": 5.5,
+      "playMs": 1.9,
+      "allocatedBytesPerStep": 4668.867692,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.024615,
+      "p95Ms": 0.032308,
+      "activeBytes": 1538584,
+      "growthBytes": 5824,
+      "disposedBytes": -85956,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "pausedBlend512": {
+      "setupMs": 20.9,
+      "playMs": 5.1,
+      "allocatedBytesPerStep": 5096.590769,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.073846,
+      "p95Ms": 0.08,
+      "activeBytes": 5933816,
+      "growthBytes": 22680,
+      "disposedBytes": -28460,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    },
+    "liveBlend32": {
+      "setupMs": 1.9,
+      "playMs": 0.6,
+      "allocatedBytesPerStep": 935.193846,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.007692,
+      "p95Ms": 0.013846,
+      "activeBytes": 445344,
+      "growthBytes": 92944,
+      "disposedBytes": 75880,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "liveBlend128": {
+      "setupMs": 5.5,
+      "playMs": 1.9,
+      "allocatedBytesPerStep": 1589.710769,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.027692,
+      "p95Ms": 0.032308,
+      "activeBytes": 1529920,
+      "growthBytes": -3852,
+      "disposedBytes": -81660,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "liveBlend512": {
+      "setupMs": 22.1,
+      "playMs": 5.9,
+      "allocatedBytesPerStep": 1337.956923,
+      "repetitions": 65,
+      "samples": 30,
+      "medianMs": 0.083077,
+      "p95Ms": 0.090769,
+      "activeBytes": 5892172,
+      "growthBytes": 32272,
+      "disposedBytes": -30444,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    },
+    "pausedRefresh32": {
+      "setupMs": 1.8,
+      "playMs": 0.6,
+      "allocatedBytesPerStep": 95488.8,
+      "repetitions": 1,
+      "samples": 30,
+      "medianMs": 0.2,
+      "p95Ms": 0.3,
+      "activeBytes": 420696,
+      "growthBytes": 99104,
+      "disposedBytes": 16956,
+      "checksums": [
+        325,
+        325,
+        325
+      ]
+    },
+    "pausedRefresh128": {
+      "setupMs": 5.1,
+      "playMs": 1.5,
+      "allocatedBytesPerStep": 411455.6,
+      "repetitions": 1,
+      "samples": 30,
+      "medianMs": 0.6,
+      "p95Ms": 0.9,
+      "activeBytes": 1443544,
+      "growthBytes": 79516,
+      "disposedBytes": -106336,
+      "checksums": [
+        1285,
+        1285,
+        1285
+      ]
+    },
+    "pausedRefresh512": {
+      "setupMs": 21.7,
+      "playMs": 5.5,
+      "allocatedBytesPerStep": 1511864,
+      "repetitions": 1,
+      "samples": 30,
+      "medianMs": 2.2,
+      "p95Ms": 3.3,
+      "activeBytes": 5803704,
+      "growthBytes": 92080,
+      "disposedBytes": -69112,
+      "checksums": [
+        5125,
+        5125,
+        5125
+      ]
+    }
+  }
+}

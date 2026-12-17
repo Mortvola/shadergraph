@@ -778,3 +778,62 @@ The first `npm run check:runtime` passed 20 of 23 original workload checks and 1
 | Shader allocation per step | 28.0 KiB | 23.2 KiB | 27.2 KiB at 10.0 |
 | Burst birth setup | 9.8 ms | 8.1 ms | 8.96 ms original |
 | Emission rate edit setup | 18.8 ms | 15.6 ms | 17.64 ms original |
+
+## Milestone 10.5.3 — Paused updates
+
+Run `npm run bench:paused` to compare against the [paused reference](../tests/performance/milestone-10/paused.json) captured with the runtime from `01b1f28`. The command supports the same `--capture FILE` and `--baseline FILE` options as `bench:scaling`. Use the same benchmark files on both revisions when capturing a new machine reference. These measurements leave the general scaling, fan-out and runtime references unchanged.
+
+All 30 cases matched their control checksums on December 16, 2026 with Apple M1 and Chrome 159.0.8154.59. Each mode runs at 32, 128 and 512 destinations using the [scaling procedure](#measurement-procedure). Each timed batch contains 65 frames, except for the structural workload which replaces one clip revision per batch. The benchmark checks visible output and sibling isolation outside timing. These are CPU measurements. The [rendering checks](scene-history-testing.md#paused-updates) cover GPU uploads separately.
+
+- The tint cases animate alpha on every emitter. Idle frames make no edit. Visible edits change green on the first material instance. Masked edits change its live alpha while the displayed alpha stays at 0.5. The simulation callback fails the run if a paused material edit replays particles.
+- The transform and light cases key X or red and edit Y or green on one destination. The masked transform case changes the underlying X. The nested case plays the transform clip through a child cue.
+- The two layer cases use 25% weight. One layer writes the same X as the nested clip, leaving the edited Y unkeyed. The other writes Y and mixes it with the edited live value. Both cases check all destinations.
+- Clip replacement changes the X keys on all targets and immediately checks the paused pose. The general scaling suite separately measures binding refresh before displaying a pose and replay over 6, 30 and 90 simulation ticks.
+
+### Paused frame results
+
+Times below show control → current in milliseconds per operation at 512 destinations. The active heap column includes scene and playback state after warmup.
+
+| Operation | Median ms | p95 ms | Active MiB |
+| --- | ---: | ---: | ---: |
+| Idle emitters | 0.0215 → 0.0185 | 0.0308 → 0.0292 | 145.642 → 145.543 |
+| Visible tint edit | 0.0231 → 0.0200 | 0.0308 → 0.0262 | 145.596 → 145.598 |
+| Masked tint edit | 0.0231 → 0.0200 | 0.0323 → 0.0277 | 145.611 → 145.606 |
+| Visible position edit | 0.0246 → 0.0246 | 0.0292 → 0.0292 | 5.413 → 5.411 |
+| Masked position edit | 0.0169 → 0.0169 | 0.0215 → 0.0200 | 5.405 → 5.403 |
+| Light color edit | 0.0169 → 0.0169 | 0.0215 → 0.0215 | 7.238 → 7.223 |
+| Nested position edit | 0.0231 → 0.0246 | 0.0262 → 0.0277 | 5.405 → 5.452 |
+| Layer with unkeyed edit | 0.0738 → 0.0308 | 0.0800 → 0.0369 | 5.659 → 5.724 |
+| Layer using the edited base | 0.0831 → 0.0323 | 0.0908 → 0.0385 | 5.619 → 5.699 |
+| Replace clip and refresh pose | 2.2 → 2.4 | 3.3 → 3.3 | 5.535 → 5.533 |
+
+Repeated blends showed the largest reduction, 58% and 61% at 512 destinations, with an extra 0.065 and 0.080 MiB of active heap. The first repeated paused display captures the numeric bases. Later displays check those values before resampling. A changed base can cause all keyed channels on that destination to be reevaluated. Conflicts still require evaluation. Playback continues to visit destinations and check emitter order, so idle work still scales with scene size. These measurements did not justify adding notifications to live property writes.
+
+The structural refresh median increased by 0.2 ms with unchanged p95. Keep it visible for the 10.5.5 comparison. This workload replaces every target's curve, so it cannot benefit from reuse of the prior pose.
+
+### Paused update verification
+
+The general scaling suite matched all 21 outputs, including binding refresh at 2.3 ms for 512 targets and the three replay lengths. The separate WebGPU checks passed 45 frames with 11 lighting uploads. The [scene-history tests](scene-history-testing.md#paused-updates) verify that a changed live base resamples one destination, while unkeyed changes reach the pose without any new curve samples.
+
+The first runtime check passed 22/23 original workloads and 16/18 additional 10.0 comparisons. Repeating the property and animation suites brought the combined results to 23/23 and 17/18. All limits are unchanged.
+
+| Metric | First | Repeat | 10.0 limit |
+| --- | ---: | ---: | ---: |
+| Script median ms | 4.0 | 3.7 | 3.96 |
+| Script p95 ms | 4.7 | 4.6 | 4.5 |
+| Shader parameter sampled bytes per step | 27,905.2 | 23,769.2 | 27,864.4 |
+
+Script p95 passed the original 4.625 ms limit on repeat. A fresh three-launch control at `01b1f28` measured 3.9 ms median and 4.5 ms p95. All eight property workloads passed against that control. The script workload calls `translateBy` directly and performs no paused pose evaluation. Both revisions reported zero sampled bytes for these writes. Keep the 10.0 p95 miss open for 10.6.
+
+All 18 active fan-out cases matched their expected outputs. To check the effect on moving frames, two additional comparisons used identical benchmark files and reversed the order of the revisions. Values are median ms/frame at 512 destinations, always listed as `01b1f28` → current.
+
+| Active workload | Control run first | Current run first |
+| --- | ---: | ---: |
+| Independent players | 0.225 → 0.250 | 0.250 → 0.225 |
+| Nested only | 0.350 → 0.400 | 0.350 → 0.350 |
+| Layer only | 0.475 → 0.525 | 0.475 → 0.450 |
+| Nested blend | 0.600 → 0.625 | 0.575 → 0.550 |
+| Crossfade | 0.600 → 0.625 | 0.550 → 0.550 |
+| Conflicting players | 0.175 → 0.200 | 0.175 → 0.175 |
+
+The first pair showed higher medians across the six active cases. The second pair showed equal or lower medians. The slowdown did not reproduce across both orders. Recheck moving and paused workloads together in 10.5.5.
