@@ -135,6 +135,7 @@ type ComponentPresenceEdit = {
 
 type ReparentEdit = {
   kind: 'reparent';
+  referenceHistory?: string;
   sceneId: number;
   nodeId: number;
   before: ParentDescriptor;
@@ -1228,7 +1229,8 @@ class Scene implements SceneInterface {
       || !comparer.structural(node.parent.getParentDescriptor().descriptor, expectedParent)) {
       throw new Error('The move no longer matches the open scene hierarchy.');
     }
-    await node.reparent(destination);
+    const move = await node.reparent(destination, edit.referenceHistory);
+    edit.referenceHistory = move?.referenceHistory;
     this.references.moved();
   }
 

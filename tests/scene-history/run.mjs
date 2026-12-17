@@ -61,9 +61,23 @@ try {
   };
   run(process.execPath, ['ace', 'migration:run', '--force'], { cwd: serverRepo, env });
 
+  const inspector = process.argv.includes('--inspector');
+  const connection = ['-X', '-v', 'ON_ERROR_STOP=1', '-h', env.DB_HOST, '-p', env.DB_PORT,
+    '-U', env.DB_USER, '-d', env.DB_DATABASE];
+  if (process.argv.includes('--reference-plans')) {
+    run('psql', [...connection, '-f', join(workspace, 'tests/scene-history/reference-plans.sql')]);
+  }
+  if (!inspector) {
+    run('psql', [...connection, '-c', `
+        CREATE TABLE fixture_scene_references (
+          scene_id integer PRIMARY KEY, address jsonb, revision integer DEFAULT 0, reject_write boolean DEFAULT false
+        );
+        CREATE TABLE fixture_invalidations (scene_id integer);
+      `]);
+  }
   const log = openSync(serverLog, 'w');
   try {
-    server = spawn(process.execPath, ['--import=ts-node-maintained/register/esm', 'bin/server.ts'], {
+    server = spawn(process.execPath, ['--import=ts-node-maintained/register/esm', inspector ? 'bin/server.ts' : 'tests/reference-fixture.mjs'], {
       cwd: serverRepo, env, stdio: ['ignore', log, log],
     });
   } finally {
@@ -83,7 +97,6 @@ try {
       await delay(100);
     }
   }
-  const inspector = process.argv.includes('--inspector');
   const tests = inspector ? ['tests/inspector/saved.mjs'] : ['--test', fixture];
   run(process.execPath, tests, {
     cwd: workspace,

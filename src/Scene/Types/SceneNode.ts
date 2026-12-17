@@ -315,7 +315,7 @@ class SceneNode {
     };
   }
 
-  async reparent(newParent: SceneNode) {
+  async reparent(newParent: SceneNode, referenceHistory?: string) {
     if (!this.isTopLevel) {
       throw new Error('Cannot move nodes not at top level')
     }
@@ -340,12 +340,14 @@ class SceneNode {
 
     const payload = {
       previousParent,
+      referenceHistory,
       ...parent,
     }
 
     const sceneId = this.actualSceneId;
     const nodeId = this.actualNodeId;
-    const response = await Http.patch<unknown, (ModificationEntry & { sceneId: number, nodeId: number })[]>(
+    type Changes = (ModificationEntry & { sceneId: number, nodeId: number })[];
+    const response = await Http.patch<unknown, Changes | { modifications: Changes, referenceHistory: string }>(
       `/api/tree-nodes/${sceneId}/${nodeId}`,
       payload,
     )
@@ -359,11 +361,12 @@ class SceneNode {
     const body = await response.body()
     runInAction(() => {
       this.scene.updateCachedParent(sceneId, nodeId, previousParent.parentNodeId, parent.parentNodeId);
-      this.scene.processModifications(body)
+      this.scene.processModifications(Array.isArray(body) ? body : body.modifications)
       this.parentModifierNode = newModifierNode
       newParent.addNode(this);
     })
-    return { sceneId, nodeId, before: previousParent, after: parent };
+    return { sceneId, nodeId, before: previousParent, after: parent,
+      referenceHistory: Array.isArray(body) ? undefined : body.referenceHistory };
   }
 
   async applyConnectionOverride(parentWrapperId?: number): Promise<void> {

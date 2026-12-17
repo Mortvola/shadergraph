@@ -773,6 +773,8 @@ test('conversion without history preserves the chosen nested placement across re
     const chosen = group.children[1];
     const oldId = chosen.actualNodeId;
     const tracked = scene.references.track([scene.root], references.referenceFor(scene.root, chosen));
+    await db.query('insert into fixture_scene_references(scene_id, address) values ($1, $2)',
+      [main.id, tracked.current.address]);
     const label = scene.undoSceneLabel;
     await scene.createPrefab(group, { id, addItem() {} });
     assert.equal(scene.undoSceneLabel, label);
@@ -782,7 +784,11 @@ test('conversion without history preserves the chosen nested placement across re
       JSON.stringify([[modifierId, oldId ^ modifierId], inner.rootNodeId]));
     const reopened = await Scene.fromDescriptor(main);
     const index = new references.SceneReferenceIndex(references.descendants(reopened.root, false));
-    const match = index.resolve(tracked.current.address);
+    const { rows: [owner] } = await db.query('select address, revision from fixture_scene_references where scene_id=$1',
+      [main.id]);
+    assert.equal(owner.revision, 1);
+    assert.equal(references.referenceKey(owner.address), references.referenceKey(tracked.current.address));
+    const match = index.resolve(owner.address);
     assert.equal(match.node.actualNodeId, oldId ^ modifierId);
   } finally {
     await db.end();
@@ -8953,6 +8959,99 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(base.root.cameraRuntime, undefined);
     await base.stepSceneHistory('undo');
     assert.equal(base.root.cameraRuntime.fieldOfView, 45);
+  } finally {
+    await db.end();
+  }
+});
+
+test('closed scene references follow nested edits atomically with guarded history', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const source = await createScene(db, 'Camera rig');
+    const socket = await createScene(db, 'Mount');
+    const middle = await createScene(db, 'Vehicle');
+    const world = await createScene(db, 'Closed world');
+    const other = await createScene(db, 'Unrelated');
+    const place = async (parent, sub) => (await expectSuccess(request('POST', `/api/tree-nodes/${parent.id}`, {
+      ...ordinaryParent(parent.rootNodeId), subSceneId: sub.id,
+    }))).root.id;
+    const mount = await place(source, socket);
+    const first = await place(middle, source);
+    const second = await place(middle, source);
+    const outer = await place(world, middle);
+    const scene = await Scene.fromDescriptor(source);
+    const child = await scene.addChild(undefined, 'Camera', scene.root);
+    const address = (instancePath, nodeId = child.id) => ({ instancePath, nodeId });
+    const initial = address([outer, second]);
+    const unrelated = address([], null);
+    for (const [id, ref] of [[middle.id, address([first])], [world.id, initial], [other.id, unrelated]]) {
+      await db.query('insert into fixture_scene_references(scene_id, address) values ($1, $2)', [id, ref]);
+    }
+    async function verify(owner, expected, revision, invalidations = revision) {
+      const { rows: [saved] } = await db.query(`
+        select address, revision, (select count(*)::int from fixture_invalidations where scene_id=$1) as invalidations
+        from fixture_scene_references where scene_id=$1`, [owner.id]);
+      assert.deepEqual(saved, { address: expected, revision, invalidations });
+    }
+    const destination = scene.root.children.find(node => node.actualNodeId === mount);
+    await db.query('update fixture_scene_references set reject_write=true where scene_id=$1', [world.id]);
+    await assert.rejects(scene.moveNode(child, destination));
+    await verify(middle, address([first]), 0);
+    await verify(world, initial, 0);
+    assert.equal(child.parent, scene.root);
+    assert.equal((await db.query('select parent_node_id from tree_nodes where id=$1', [child.id])).rows[0].parent_node_id,
+      source.rootNodeId);
+    await db.query('update fixture_scene_references set reject_write=false where scene_id=$1', [world.id]);
+    await scene.moveNode(child, destination);
+    const attached = address([outer, second, mount]);
+    await verify(middle, address([first, mount]), 1);
+    await verify(world, attached, 1);
+    async function step(direction) {
+      await scene.stepSceneHistory(direction);
+      assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
+    }
+    await step('undo');
+    await verify(world, initial, 2);
+    await step('redo');
+    await verify(world, attached, 3);
+    await step('undo');
+    await verify(world, initial, 4);
+
+    const { rows: [{ id }] } = await db.query(
+      "insert into folder_items(name, type) values ('Reference conversion', 'folder') returning id");
+    await scene.createPrefab(child, { id, items: [], addItem(item) { this.items.push(item); } });
+    const modifier = scene.root.children.find(node => node.actualNodeId !== mount).actualNodeId;
+    const converted = address([outer, second, modifier], child.id ^ modifier);
+    await verify(world, converted, 5);
+    const reopened = await Scene.fromDescriptor(world);
+    const index = new references.SceneReferenceIndex(references.descendants(reopened.root, false));
+    const placement = index.resolve(converted).node;
+    assert.equal(placement.parent.actualNodeId, second);
+    assert.equal(placement.sceneObject.id, child.sceneObject.id);
+    await step('undo');
+    await verify(world, initial, 6);
+    await step('redo');
+    await verify(world, converted, 7);
+    await step('undo');
+    const target = scene.root.children.find(node => node.id === child.id);
+    await scene.deleteNode(target);
+    await verify(world, null, 9);
+    await step('undo');
+    await verify(world, initial, 10);
+    await step('redo');
+    await verify(world, null, 11);
+    await db.query('update fixture_scene_references set address=$2, revision=revision+1 where scene_id=$1',
+      [world.id, unrelated]);
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /reference changed/i);
+    await verify(world, unrelated, 12, 11);
+    await verify(middle, null, 11);
+    await verify(other, unrelated, 0);
+    assert.equal((await db.query('select id from tree_nodes where id=$1', [child.id])).rowCount, 0);
   } finally {
     await db.end();
   }

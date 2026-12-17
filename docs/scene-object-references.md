@@ -1,6 +1,6 @@
 # Scene object references
 
-**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. This is a design and code audit. Open-scene tracking is implemented. Saved camera selection and persistent remapping are still planned. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
+**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. The audit is followed by implementation notes through C3.1.3. The first production storage owner is planned for C3.2. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
 
 ## C3.1.1 implementation
 
@@ -18,7 +18,7 @@ Run `node --test tests/animation-*.test.mjs tests/scene-object-reference.test.mj
 - Conversion replaces expanded nodes. The server's deleted row list identifies which definition IDs and nested modifier IDs to translate. Resolve within the replacement subtree, check scene object identity and recompute relative to the new owner. This also works when conversion produces no undo token.
 - Deletion suspends affected roots and targets. Only a restore with the matching history token, relative address and scene object ID can reconnect them. Without a token, deletion permanently invalidates the handle. Replay uses the existing scene history step. Rejected writes leave registrations unchanged.
 - For shared values, pass all consumer roots in one registration. Disagreement reports conflict and keeps the previous address. Missing and ambiguous references also withhold updates. Registration does not discover consumers in other scenes. Project clips remain unchanged until the complete consumer set can be verified.
-- This is an in-memory authoring API. There are no new database writes, history entries or frame callbacks. C3.1.3 covers persistent owners in unopened scenes and C3.2 introduces the saved camera owner.
+- This is an in-memory authoring API. There are no new database writes, history entries or frame callbacks. The server handles persistent owners separately.
 
 ## Decision
 
@@ -69,14 +69,35 @@ The server's `app/Models/TreeUtils.ts` function `createPrefab` changes every tra
 4. For recovery on load, use only verified persisted correspondence if available. Otherwise report missing or ambiguous and offer explicit repair. Loading and runtime resolution must never silently rewrite assets. No redirect ledger is required for the initial atomic design.
 5. Resolve on load and relevant structural or component changes. Keep direct live handles for rendering and sampling. Runtime switching and preview remain independent of the saved default, history and database.
 
-### Closed scenes and indexing
+## Closed-scene remapping
 
-Reuse the reverse walk in server `TreeUtils.protectExternalAttachments`. Query `tree_nodes.root_scene_id` for each changed definition, then follow the owning scenes transitively. Deduplicate scene queries while retaining every distinct placement chain. Read the single proposed default per candidate scene, including the edited scene itself. Resolve only affected references. The existing walk protects deletion and does not yet remap anything.
+**C3.1.3 completed December 17, 2026.** The sibling game-server runs the following steps in the same transaction as a reparent, conversion, deletion or supported history replay.
 
-This covers scene-owned defaults without loading other editors. It does not enumerate project clips or arbitrary future script properties. Measure owner count, query plans for reverse edges, transaction time and lock contention on deep and wide graphs. Check ordinary SQL indexes first. Consider a maintained dependency table if consumer discovery or scans become expensive.
+1. Under the existing hierarchy lock, `app/Models/TreeUtils.ts` walks `root_scene_id` back to direct and transitive owners. The deletion guard shares this traversal. Query each definition once and retain every placement. Include the edited scene.
+2. The owner adapter locks candidate rows in scene ID order. `app/services/SceneReferences.ts` resolves the previous address using stored tree rows. Attachment boundaries contribute to the visible path even when the attached row belongs to an enclosing definition. Keep the ownership chain and scene object ID to distinguish identical leaves.
+3. After the structural write, resolve against fresh tree data. For conversion, reverse only the introduced modifier and its immediate XOR rewrite when comparing identities. Clear the slot on deletion. A restore needs matching authenticated history and the corresponding object. Reject ambiguous correspondence.
+4. Check history against the expected address and each write against the locked revision. A conflict rolls back the hierarchy and all owner writes. Subtree and conversion tokens carry the reverse changes. Moves with affected references return modifications and an opaque history token together. The editor passes it back during undo and redo. Moves without reference changes retain the original array response.
+5. Invalidate changed owner IDs after commit. The adapter receives no callback on rollback. A production owner must connect that callback to its caches.
+
+### Storage boundary
+
+`app/services/ReferenceOwners.ts` defines a single nullable scene-relative slot per owner. Only the isolated test server registers an adapter today. The ordinary server skips the extra reference work until C3.2 registers camera storage. No production reference table, camera field, animation clip rewrite or runtime traversal was introduced. The fixture records invalidation notifications in PostgreSQL. It does not simulate live updates across browser sessions.
+
+### Query measurements
+
+Run `npm run test:scene-history -- --reference-plans` to migrate an isolated database, compare [query plans](../tests/scene-history/reference-plans.sql) and run the integration suite. The synthetic table has 100,000 rows, including 10,000 placements across 1,000 referenced definitions. A local warm run on December 17, 2026 produced these PostgreSQL execution times.
+
+| Referenced definitions | Matching placements | Sequential scan | Partial B-tree |
+| --- | ---: | ---: | ---: |
+| 1 | 10 | 3.831 ms | 0.021 ms |
+| 10 | 100 | 3.969 ms | 0.021 ms |
+
+Migration `1732487084680_index_prefab_placements.ts` indexes non-null `tree_nodes.root_scene_id` values. The fixture index occupied 112 KB. These timings measure a single reverse query. Full transaction cost also depends on nesting, fan-out, owner locks and placement traversal. No separate dependency table is needed at this stage.
 
 ## Verification
 
+C3.1.3 passed 154 [scene-history tests](../tests/scene-history/scene-history.test.cjs). Fixtures cover a direct owner, an unopened enclosing scene with repeated placements, an unrelated scene, attachment moves, conversion with and without history, deletion, replay and reopening. Forced rejection of the second owner write rolls back the first and suppresses invalidation. Editing the closed owner after deletion blocks stale undo.
+
 C3.1.2 passed 153 [scene-history tests](../tests/scene-history/scene-history.test.cjs) and 64 animation and [reference tests](../tests/scene-object-reference.test.mjs). These cover attached children through history, conversion from scene, player and self roots, rejected replay, nested conversion without a history token, consumer disagreement, scope changes and ID reuse. A reload check resolves the in-memory candidate against the reopened tree. It does not exercise persistence of that candidate.
 
-Before shipping persistence, test two placements of a nested prefab with B selected. Close the containing scene, change the definition, reopen, and verify B through conversion, undo, redo and reload. Repeat with an attached child, a player inside the conversion, a shared clip, and a target moved outside player scope. Cover deletion and ID reuse, same-name replacements, disabled ancestors, component removal, rejected writes, stale history and duplicate keys. Verify no per-frame tree walks or authoring calls.
+Before shipping camera selection in C3.2, test two placements of a nested prefab with B selected. Close the containing scene, change the definition, reopen, and verify B through conversion, undo, redo and reload. Repeat with an attached child, a player inside the conversion, a shared clip, and a target moved outside player scope. Cover deletion and ID reuse, same-name replacements, disabled ancestors, component removal, rejected writes, stale history and duplicate keys. Verify no per-frame tree walks or authoring calls.
