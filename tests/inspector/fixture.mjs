@@ -37,7 +37,7 @@ export function fixture(extra = []) {
       ...[1, 4, 6].map(sceneObjectId => ({ sceneObjectId, type: 'Transform', props: {} })),
       ...[1, 6].map(sceneObjectId => ({ sceneObjectId, type: 'Light', props: { lightType: 'point', linear: 1 } })),
       { sceneObjectId: 1, type: 'AnimationPlayer', props: {
-        clips: [{ alias: 'Slide', clipId: 1 }], autoplay: 'Slide', speed: 1,
+        autoplay: 1, speed: 1,
       } },
     ],
   };
@@ -65,7 +65,7 @@ export function fixture(extra = []) {
     const changes = endpoint === 'properties' ? body.changes : [body];
     const fields = changes.map(c => c.path.join('.')).join(',');
     if (endpoint === 'properties' && fields !== {
-      Light: 'constant,linear,quadratic', AnimationPlayer: 'clips,autoplay',
+      Light: 'constant,linear,quadratic',
     }[type]) throw new Error('Unexpected batch ' + fields);
     const saved = data.components.find(c => c.sceneObjectId === 1 && c.type === type).props;
     for (const change of changes) {

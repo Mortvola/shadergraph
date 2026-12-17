@@ -11,7 +11,7 @@ export async function verifyFocusedUndo({ clips, check, settle, type, finish }) 
   store.project = { clips, getAllItemsOfType: () => [] };
   const server = fixture([
     { sceneObjectId: 6, type: 'ParticleSystem', props: {} },
-    { sceneObjectId: 6, type: 'AnimationPlayer', props: { clips: [], speed: 1 } },
+    { sceneObjectId: 6, type: 'AnimationPlayer', props: { speed: 1 } },
   ]);
   const scene = await server.load();
   const node = scene.root.children[0].children[0];

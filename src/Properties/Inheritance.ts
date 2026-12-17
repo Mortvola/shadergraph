@@ -41,7 +41,7 @@ export function layerPath(node: SceneNode, modifier: ModifierNode) {
 }
 
 // Only groups split into independently overridable fields. Curves, colors,
-// vector distributions, clip lists and transform channels are atomic.
+// vector distributions and transform channels are atomic.
 type ResolvedField = { value: unknown; local: boolean; inherited?: unknown };
 type Fields = Map<string, ResolvedField>;
 

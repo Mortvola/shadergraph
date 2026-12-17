@@ -68,8 +68,7 @@ class PlayerSpeed extends PSNumber {
 
 export default class AnimationPlayer extends PropsBase {
   readonly runtime: PlayerRuntime;
-  readonly clips: Property<PlayerDescriptor['clips']>;
-  readonly autoplay: Property<string | null>;
+  readonly autoplay: Property<number | null>;
   readonly speed: PSNumber;
   readonly machine: Property<Machine | undefined>;
   previewClipId?: number;
@@ -80,15 +79,13 @@ export default class AnimationPlayer extends PropsBase {
     const speed = fields.speed.codec.decode(descriptor?.speed ?? fields.speed.defaultValue);
     this.runtime = new PlayerRuntime(speed);
     this.speed = new PlayerSpeed(speed, this.runtime);
-    this.clips = new PlayerField(descriptor?.clips ?? fields.clips.defaultValue, v => this.runtime.replaceClips(v));
-    this.autoplay = new PlayerField<string | null>(descriptor?.autoplay ?? null, v => this.runtime.replaceAutoplay(v));
+    this.autoplay = new PlayerField<number | null>(descriptor?.autoplay ?? null, v => this.runtime.replaceAutoplay(v));
     this.machine = new PlayerField(descriptor?.machine, v => this.runtime.replaceMachine(v));
   }
 
   // Subscribe the editor binding pass only to structural changes. Sampling
   // uses detached data and speed edits update the command timeline directly.
   get bindingSettings() {
-    this.clips.get();
     this.autoplay.get();
     this.machine.get();
     return this.runtime;
@@ -98,34 +95,24 @@ export default class AnimationPlayer extends PropsBase {
     this.runtime.restoreSpeed(this.speed.get());
   }
 
-  // An instance can replace the clip list without overriding autoplay.
-  get effectiveAutoplay() {
-    const alias = this.autoplay.get();
-    return this.clips.get().some(entry => entry.alias === alias) ? alias : null;
-  }
-
   replace(settings: PlayerDescriptor) {
     runInAction(() => {
-      this.clips.replace(settings.clips);
       this.autoplay.replace(settings.autoplay);
       this.speed.replace(settings.speed);
       this.machine.replace(settings.machine);
-      this.previewClipId = undefined;
     });
   }
 
   applyModifications(values: PlayerOverrides, local: boolean) {
     runInAction(() => {
-      this.clips.applyModifications(values.clips, local);
       this.autoplay.applyModifications(values.autoplay, local);
       this.speed.applyModifications(values.speed, local);
       if (!local && 'machine' in values) this.machine.replace((values as PlayerDescriptor).machine);
-      if (values.clips !== undefined) this.previewClipId = undefined;
     });
   }
 
   refreshInherited(path: string, value: unknown) {
-    if (path === 'speed' || path === 'autoplay' || path === 'clips') {
+    if (path === 'speed' || path === 'autoplay') {
       const field: Property<PlayerDescriptor[keyof PlayerOverrides]> = this[path];
       field.refreshInherited(value as PlayerDescriptor[keyof PlayerOverrides]);
     }
@@ -137,9 +124,8 @@ export default class AnimationPlayer extends PropsBase {
   toDescriptor(overridesOnly: boolean): PlayerDescriptor | PlayerOverrides | undefined {
     // State machines belong to the definition. Preview state is session-only.
     return removeUndefinedKeys({
-      clips: this.clips.toDescriptor(overridesOnly),
       speed: this.speed.toDescriptor(overridesOnly),
-      autoplay: overridesOnly ? this.autoplay.toDescriptor(true) : this.effectiveAutoplay,
+      autoplay: this.autoplay.toDescriptor(overridesOnly),
       machine: overridesOnly ? undefined : this.machine.toDescriptor(false),
     });
   }

@@ -55,7 +55,7 @@ const tracks = rotator.entries.filter(entry => entry.animatable)
 - Definitions, nested groups and discovery entries are frozen. Mutable defaults and snapshots are independent copies. Use `group` for individually overridable nested fields and `record` for a value replaced as a unit.
 - `decode` fills missing defaults. `encode` writes complete stored values, excluding transient fields. `decodeOverrides` and `encodeOverrides` operate on explicit sparse patches. They omit undefined fields and empty groups, retain explicit falsy values and reject definition-only fields. The caller chooses override membership. These methods do not compare values with parents.
 - Use `ValuesOf` and `OverridesOf` for authored values, and `DescriptorOf` and `OverrideDescriptorOf` for stored data. A custom `codec` supplies a decoder and encoder. Both must validate their input and return independent mutable data. See the [custom duration test](../tests/properties/schema.test.mjs) for a stored number converted to an authored object.
-- The schema rejects unknown fields. Only pass the migrated portion of a component to a partial definition. Field codecs check local constraints. Cross-field rules such as matching autoplay aliases, valid state transitions and ordered cone angles still belong to the component editor and server.
+- The schema rejects unknown fields. Only pass the migrated portion of a component to a partial definition. Field codecs check local constraints. Cross-field rules such as valid state transitions and ordered cone angles still belong to the component editor and server.
 - Light uses shared defaults and cone bounds. Animation Player derives its descriptor and override types, defaults and speed validation from the definition. Their existing component writers retain compatibility with saved scenes. The particle serializer uses the rate codec directly and preserves the other modules. The 3.6 migration converts historical negative rates to zero. The editor rejects negative rates on load and edit.
 - Discovery and conversion happen on the authoring side. Simulation continues to read the live number directly. No schema lookups, wrappers or observers were added to the frame loop.
 
@@ -184,9 +184,9 @@ Revisit widening if large expanded prefabs become common or actual projects enco
 
 The presence of a local field determines whether it overrides its parent. Changing an inherited field creates an override. Returning an overridden field to the inherited value keeps it local, even if the parent later changes. The blue label stays visible. Revert removes the local field. Apply transfers it to the chosen prefab and removes it from the source placement. Undo and redo restore membership even when the value on screen stays the same.
 
-Submitting an unchanged inherited value leaves it inherited. The existing menu and override granularity stay intact, including whole transform channels, colors and clip lists. A stored zero, false, null or empty list remains an explicit override wherever the field accepts that value.
+Submitting an unchanged inherited value leaves it inherited. Whole transform channels and colors retain their override granularity. A stored zero, false, null or empty list remains an explicit override wherever the field accepts that value.
 
-[Animation Player](../src/Animation/AnimationPlayer.ts) uses [Property.replaceOverride](../src/Renderer/Properties/Property.ts) to compare an edit with the current value. Omitting the argument restores inheritance. A clip list change still removes an invalid local autoplay alias in the same history step. The comparison runs during authoring. Stored descriptors and runtime reads are unchanged.
+[Animation Player](../src/Animation/AnimationPlayer.ts) uses [Property.replaceOverride](../src/Renderer/Properties/Property.ts) to compare an edit with the current value. Omitting the argument restores inheritance. Setting Autoplay to null explicitly selects Off.
 
 ## Milestone 4.3 — Mixed property persistence
 
@@ -198,11 +198,11 @@ The regression tests still cover rejected changes followed by newer edits. A rej
 
 The [inheritance resolver](../src/Properties/Inheritance.ts) computes each placement's modifier chain and relative paths. Component constructors supply defaults and read the definition. The resolver applies intermediate prefab fields from the innermost layer outward and the editable placement last. An attachment skips the instance it attaches to. The Inspector comparison uses the same chain with the local layer excluded, so it shows the value Revert will restore.
 
-The resolver tracks the effective value and whether it is local. Missing fields inherit. Explicit zero, false, null and empty lists survive. Each transform channel, color, curve, vector distribution and clip list remains one field. Particle modules merge their independently editable children. The resolver gets group boundaries from the particle schema.
+The resolver tracks the effective value and whether it is local. Missing fields inherit. Explicit zero, false, null and empty lists survive. Each transform channel, color, curve, and vector distribution remains one field. Particle modules merge their independently editable children. The resolver gets group boundaries from the particle schema.
 
 [Scene](../src/Scene/Types/Scene.ts) indexes the active hierarchy by definition object ID. Navigation replaces the index. Placement, conversion, deletion and history update the affected subtrees. Reparenting retains node identity and the resolver reads the current chain on the next command.
 
-Apply, revert and history compare confirmed values and local override flags before and after the command. Local changes target one placement. Parent changes examine placements of that definition and send only changed fields to component adapters. An equally valued local override still has its own membership. Animation Player remembers the latest underlying value when a local field hides a parent change. A speed edit leaves clip assignments and clip previews alone.
+Apply, revert and history compare confirmed values and local override flags before and after the command. Local changes target one placement. Parent changes examine placements of that definition and send only changed fields to component adapters. An equally valued local override still has its own membership. Animation Player remembers the latest underlying value when a local field hides a parent change. A speed edit leaves Autoplay and clip previews alone.
 
 The index belongs to the open editor scene. Runtime reads do not consult it. An unrelated edit leaves live particle rates, emission flags and sibling overrides alone. Component addition, removal and recovery from a failed transform save use component reconstruction. Opening another scene resolves its descriptors afresh. There is no database migration or cross-session synchronization.
 
@@ -242,9 +242,9 @@ Live writes bypass prefab resolution, saves and undo history. Animation masks on
 
 ## Milestone 6.4 — Animation Player runtime
 
-Each placement with an Animation Player exposes a [live handle](../src/Animation/PlayerRuntime.ts) through `node.animationPlayerRuntime`. The handle reads frozen clip assignments, the effective autoplay alias and the shared machine definition from detached snapshots. An unavailable alias reads as `null`. Changing these settings remains an authoring operation. Existing descriptors, override granularity and save formats are unchanged.
+Each placement with an Animation Player exposes a [live handle](../src/Animation/PlayerRuntime.ts) through `node.animationPlayerRuntime`. The handle reads a nullable Autoplay clip ID and the shared machine definition. Changes to those settings remain authoring operations. See [upgrading existing players](animation-system.md#upgrading-existing-players) for the storage migration.
 
-During a scene session, set `speed` to a positive finite multiplier. Call `play(clipId?)`, `pause()` and `stop()` to control that player. An explicit clip ID must be assigned to the player. An enabled machine takes precedence. Use `getParameter(name)` and `setParameter(name, value)` for machine inputs. Commands require an active scene session. The Inspector's **Play in scene** action can also start a session. The handle has no save or history operations.
+During a scene session, set `speed` to a positive finite multiplier. Call `play(clipId?)`, `pause()` and `stop()` to control that player. Pass any saved project clip ID. Playback prepares newly requested clips on demand and retains earlier commands for seeking. An enabled machine takes precedence. Use `getParameter(name)` and `setParameter(name, value)` for machine inputs. Commands require an active scene session. The Inspector's **Play in scene** action can also start a session. The handle has no save or history operations.
 
 [Playback](../src/Animation/Playback.ts) records rate changes at the current scene time, preserving elapsed player time, pause state, machine transitions and existing bindings. Writes at the same instant coalesce. Playback searches earlier commands when seeking and uses the latest command directly during forward play. Editing the past replaces later player commands. Session memory grows with distinct recorded changes until scene stop.
 
@@ -372,7 +372,7 @@ When adding a built-in track, update the matching field and the game server’s 
 - Pinned preview compiles its clip sequence when the document or a nested clip changes. Sampled values, unkeyed authored values and staged edits remain separate. Preview uses the same numeric channel indices and curve references as playback.
 - Material track sampling uses resolved channel metadata. Milestones 8.4–8.5 cover shader uniform destinations and resource invalidation. Playback still allocates intermediate samples and pose objects. See the [8.2 measurements](property-benchmarks.md#milestone-82-compiled-track-bindings).
 
-The scene-history suite checks that frames, player commands and backward seeks reuse the bindings. It counts curve samples and mix calls, blocks descriptor reads and checks that no property metadata, scene addresses or authored values are resolved again. The [preview tests](../tests/animation-bindings.test.mjs) cover sparse alpha, clip revision replacement and overlapping nested clips.
+The scene-history suite checks that frames and backward seeks reuse bindings. Requesting a new clip prepares the additional bindings for that player. It counts curve samples and mix calls, blocks descriptor reads and checks that no property metadata, scene addresses or authored values are resolved again. The [preview tests](../tests/animation-bindings.test.mjs) cover sparse alpha, clip revision replacement and overlapping nested clips.
 
 ## Milestone 8.3 — Live writes and animation precedence
 
@@ -549,12 +549,12 @@ Run `npm run test:inspector` to check the original 9.0 sequence and the addition
 
 ## Milestone 9.3 — Cube, activation and Animation Player
 
-The [component field declarations](../src/Inspector/Fields/ComponentFields.ts) share the existing property schemas. The [choice control](../src/Inspector/Fields/Controls.tsx) displays options supplied by the editor and sends the selected typed value to the binding. Project materials and assigned clip aliases can change while the Inspector is open.
+The [component field declarations](../src/Inspector/Fields/ComponentFields.ts) share the existing property schemas. The [choice control](../src/Inspector/Fields/Controls.tsx) displays options supplied by the editor and sends the selected typed value to the binding. Project materials and project clips can change while the Inspector is open.
 
 - [Cube](../src/Inspector/Cube.tsx) keeps material errors visible and uses a shared checkbox for shadows. Selecting Default lit clears a definition's material ID. On a placement it stores zero to override an inherited material. Revert restores inheritance.
 - The [object header](../src/Inspector/Header.tsx) edits the local Transform enabled flag through a node-aware adapter so the live hierarchy updates immediately. A disabled ancestor leaves that local flag intact. During preview, edits and keys go to the clip. Scene playback shows the sampled value read-only.
-- [Animation Player settings](../src/AnimationEditor/PlayerSettings.tsx) use the shared bindings for Speed, Autoplay and the definition-only state machine. Speed keeps its positive-number validation and commits on blur or Enter. Escape restores the previous value. Autoplay displays the effective alias and stores explicit Off as null. Live machine parameters still go directly to playback.
-- [Clip assignment](../src/AnimationEditor/AnimationDock.tsx) keeps preview selection separate from saved assignments. Removing a definition's autoplay clip updates Clips and Autoplay in one batch. On placements, the same field batch removes an invalid local alias alongside the clip list.
+- [Animation Player settings](../src/AnimationEditor/PlayerSettings.tsx) use the shared bindings for Speed, Autoplay and the definition-only state machine. Speed keeps its positive-number validation and commits on blur or Enter. Escape restores the previous value. Autoplay displays the clip name and stores explicit Off as null. Live machine parameters still go directly to playback.
+- [Preview clip](../src/AnimationEditor/AnimationDock.tsx) selects any project clip or sample without writing player settings. Autoplay lists saved project assets directly.
 
 Run `npm run test:inspector` for the [mounted component checks](../tests/inspector/components.jsx). They use in-memory persistence and substitute mesh and material loading. The [scene history suite](scene-history-testing.md) exercises the control callbacks with PostgreSQL, including nested player overrides. Run `npm run test:rendering` separately for WebGPU output.
 
@@ -769,7 +769,7 @@ This completes particle persistence cleanup. The following milestones cover obje
 
 The [persistence checks](scene-history-testing.md#animation-player-assignments-and-renames) established the baseline before consolidation. They cover failed clip edits from the mounted Animation Dock, persisted assignments on nested players, both orderings of a rejected write and a newer edit, and definition and placement renames. The tests distinguish confirmed storage from optimistic values.
 
-On a placement, removing a clip that invalidates a local autoplay alias removes the alias override in the same undo step. The inherited alias becomes effective if the new list contains it. Explicit Off persists as a local null even when an inherited alias is available. A valid local alias survives changes to the list.
+The original 10.3 baseline included dependent alias removal. Players now store a direct Autoplay ID, with explicit Off represented by null.
 
 Before 10.3.3, definition renames waited for confirmation and rejected placement renames left unsaved drafts. See the [queue audit](property-cleanup.md#failure-ordering) for the current recovery paths.
 
@@ -785,11 +785,11 @@ The save queue applies the batch to the last confirmed local descriptor and prun
 
 ## Milestone 10.3.2 — Animation Player assignment migration
 
-The [Animation Dock](../src/AnimationEditor/AnimationDock.tsx) orders the assignments and chooses unique aliases. [assignPlayerClips](../src/Inspector/Fields/ComponentFields.ts) submits one discrete field batch for both definitions and placements. The editor clears the preview selection when the live clip list changes. Repeating the current assignment preserves the preview and history.
+The original migration moved clip assignment and dependent autoplay changes into a single field batch. Direct clip references have since replaced those assignments.
 
-When a selected alias disappears, a definition sets Autoplay to null and a placement removes its local selection to restore inheritance. An unavailable inherited alias remains inherited and playback treats it as Off until it becomes available again. Valid selections and explicit Off survive clip changes.
+The [Animation Dock](../src/AnimationEditor/AnimationDock.tsx) keeps preview selection separate from saved Autoplay. The normal property transaction handles Autoplay on both definitions and placements.
 
-The editor no longer calls the descriptor queue for clip assignments. The [assignment tests](scene-history-testing.md#animation-player-assignments-and-renames) verify single-step Undo, sparse overrides and recovery when either a clip or speed edit fails. Playback and rendering are unchanged.
+The [persistence tests](scene-history-testing.md#animation-player-assignments-and-renames) verify single-step Undo, sparse overrides and recovery when either an Autoplay or speed edit fails.
 
 ## Milestone 10.3.3 — Rename consolidation
 

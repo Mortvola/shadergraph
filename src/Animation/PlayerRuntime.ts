@@ -1,4 +1,3 @@
-import type { PlayerDescriptor } from './AnimationPlayer';
 import type { Machine } from './Machine';
 
 type ReadOnlyGraph<T> = { readonly [K in keyof T]: ReadOnlyGraph<T[K]> };
@@ -14,18 +13,15 @@ type Session = {
 export default class PlayerRuntime {
   private rate: number;
   private session?: Session;
-  private assignments: PlayerDescriptor['clips'] = [];
-  private alias: string | null = null;
-  private selected?: PlayerDescriptor['clips'][number];
+  private startup: number | null = null;
   private graph?: Machine;
 
   constructor(speed: number) {
     this.rate = speed;
   }
 
-  get clips(): ReadOnlyGraph<PlayerDescriptor['clips']> { return this.assignments; }
   get machine(): ReadOnlyGraph<Machine> | undefined { return this.graph; }
-  get autoplay() { return this.selected?.alias ?? null; }
+  get autoplay() { return this.startup; }
   get speed() { return this.rate; }
   set speed(value: number) {
     if (!Number.isFinite(value) || value <= 0) throw new RangeError('Expected a positive finite player speed');
@@ -35,8 +31,8 @@ export default class PlayerRuntime {
   }
 
   play(clipId?: number) {
-    if (clipId !== undefined && !this.assignments.some(c => c.clipId === clipId)) {
-      throw new RangeError('Clip is not assigned to this player');
+    if (clipId !== undefined && (!Number.isInteger(clipId) || clipId <= 0 || clipId > 2147483647)) {
+      throw new RangeError('Invalid animation clip ID');
     }
     this.session?.control('play', clipId);
   }
@@ -56,19 +52,10 @@ export default class PlayerRuntime {
 
   bind(session?: Session) { this.session = session; }
   restoreSpeed(value: number) { this.rate = value; }
-  replaceClips(value: PlayerDescriptor['clips']) {
-    this.assignments = value;
-    this.replaceAutoplay(this.alias);
-  }
-
-  replaceAutoplay(value: string | null) {
-    this.alias = value;
-    this.selected = this.assignments.find(c => c.alias === value);
-  }
-
+  replaceAutoplay(value: number | null) { this.startup = value; }
   replaceMachine(value?: Machine) { this.graph = value; }
   get bindingMachine() { return this.graph; }
 }
 
 export type PlayerHandle = Pick<PlayerRuntime,
-  'speed' | 'clips' | 'autoplay' | 'machine' | 'play' | 'pause' | 'stop' | 'getParameter' | 'setParameter'>;
+  'speed' | 'autoplay' | 'machine' | 'play' | 'pause' | 'stop' | 'getParameter' | 'setParameter'>;

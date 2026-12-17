@@ -58,9 +58,9 @@ window.verifyBuiltins = async () => {
   const parent = makeNode(1, { Transform: { translate: [0, 1, 0] } });
   scene.root = parent;
   const box = makeNode(2, { Transform: {}, Cube: {},
-    AnimationPlayer: { clips: [{ alias: 'Slide', clipId: 1 }], autoplay: 'Slide', speed: 1 } });
+    AnimationPlayer: { autoplay: 1, speed: 1 } });
   const lamp = makeNode(3, { Transform: {}, Light: { lightType: 'directional', castShadows: true },
-    AnimationPlayer: { clips: [{ alias: 'Tint', clipId: 2 }], autoplay: 'Tint', speed: 1 } });
+    AnimationPlayer: { autoplay: 2, speed: 1 } });
   parent.addNode(box);
   parent.addNode(lamp);
   renderer.scene.addNode(parent.renderNode);

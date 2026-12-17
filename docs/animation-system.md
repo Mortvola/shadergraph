@@ -6,7 +6,7 @@ An artist should be able to select a cube, key its local position twice, scrub t
 
 ## First release
 
-Use a component called **Animation Player** to play named project clips directly. One player can reference several clips and play one at a time. A clip contains typed tracks. The Dope Sheet and Curves view share the same keys.
+An **Animation Player** can play any saved clip in the project. Choose a clip for preview independently of the one that starts with the scene. A clip contains typed tracks. The Dope Sheet and Curves view share the same keys.
 
 The first milestone covers local translation on the player's own node, explicit Inspector keys, linear and stepped interpolation, playback, persistence, and undo. Use the existing [Create cube action](../src/Scene/SceneToolbar.tsx) and [cube drawable](../src/Scene/Types/SceneNode.ts). Support adding a player to an ordinary object or editing it in a prefab definition. Inherited players can preview independently. Defer per-instance library overrides, blending, events, and simulation seeking.
 
@@ -20,24 +20,23 @@ The first milestone covers local translation on the player's own node, explicit 
 ## Managing clips
 
 - In **Project**, choose **+ → Create animation clip** in the destination folder. Double-click a clip to open it. Use Enter to rename it or the context menu to duplicate or delete it. Remove all player and sequence references before deleting a clip.
-- **Bounce** and **Slide** are temporary examples. Use **Save as copy** in the Animation toolbar to turn the current motion into a project asset. On an editable player this replaces the current reference with the new copy. Other players keep the original.
-- Selecting a saved clip on an editable player assigns it and puts it first in the player's list. A check mark identifies assigned clips. **Unassign** removes the first reference. Each expanded instance can preview the shared clip independently.
-- Key edits autosave to the shared clip. Animation undo and redo operate on the current clip, with up to 100 edits per clip in this session. Scene undo and redo cover player assignments. **Retry** checks the saved revision. If someone else changed the clip, use **Reload** to discard local edits or **Save as copy** to preserve them separately.
+- **Bounce** and **Slide** are temporary examples. **Save as copy** creates a project asset and opens it for editing. Existing players keep their Autoplay settings.
+- **Preview clip** selects a document for editing or isolated playback. Each expanded instance remembers its own selection during the session. Selecting, opening or copying a clip creates no scene save, override or undo entry.
+- Key edits autosave to the shared clip. Animation undo and redo operate on the current clip, with up to 100 edits per clip in this session. Scene undo and redo cover Autoplay and Speed. **Retry** checks the saved revision. If someone else changed the clip, use **Reload** to discard local edits or **Save as copy** to preserve them separately.
 
 ### Prefab player overrides
 
-- Select a prefab instance or a player inside a nested prefab. In **Animation Player**, select a saved clip to assign it, then choose **Autoplay** to play it when the scene starts. **Speed** changes that player's rate. Selecting a temporary sample only previews it.
-- Clip assignments, autoplay and speed inherit independently. Changing the clip list overrides the full list for that placement. Choosing **Off** overrides inherited autoplay. An alias missing from the effective list falls back to Off. State machines remain shared and take priority when enabled.
-- Returning **Speed**, **Autoplay** or **Clips** to the parent’s value keeps an existing override. Leaving an inherited setting unchanged keeps it inherited.
-- Overridden **Clips**, **Autoplay** and **Speed** labels turn blue and underlined. Click a blue label and choose **Revert Override** to inherit that setting again, **Apply to** to update the underlying prefab, or **Apply as override in** to update an intermediate prefab. Use scene undo and redo for these changes.
-- If the destination does not have the autoplay alias, apply **Clips** there first. Applying or reverting a clip list also clears an autoplay choice that the new list no longer supports.
-- Override settings belong to the placement. Editing keys still changes the shared clip. To give one instance its own motion, use **Save as copy** and edit the copy.
+- On any player, including a nested prefab placement, choose a saved project clip directly under **Autoplay**. Temporary examples are available for preview only.
+- Autoplay and Speed inherit independently. Choosing **Off** overrides inherited autoplay. State machines remain shared and take priority when enabled.
+- Returning **Speed** or **Autoplay** to the parent’s value keeps an existing override. Leaving an inherited setting unchanged keeps it inherited.
+- Overridden **Autoplay** and **Speed** labels turn blue and underlined. Click a blue label and choose **Revert Override** to inherit that setting again, **Apply to** to update the underlying prefab, or **Apply as override in** to update an intermediate prefab. Use scene undo and redo for these changes.
+- Editing keys changes the shared clip. To give one instance its own motion, use **Save as copy**, edit the copy and select it under **Autoplay** on that instance.
 - To verify, place the same prefab twice. Set one instance to autoplay Walk at 2× and the other to Idle at 1×. Play the scene, reopen it and check both settings. Revert speed on the first and verify its autoplay choice remains.
 
 ## Authoring workflow
 
 1. Add Animation Player in the Inspector and click **Edit clip**. During preview, selecting a descendant keeps the player active. Selecting outside its subtree ends the preview.
-2. Select **New clip** and enter a name. The editor creates a two-second clip at 30 frames per second in the current project folder and assigns it to the editable player.
+2. Select **New clip** and enter a name. The editor opens a two-second clip at 30 frames per second in the current project folder.
 3. Click the Position diamond to key the current local XYZ values. Expand Position to key an individual axis.
 4. Move to frame 60, drag the cube to X = 10 using the viewport or Inspector, then key X. With X starting at zero, frame 30 now shows X = 5. Y and Z hold their first values.
 5. Play, pause, step, scrub, and stop. Stop exits Preview and clears the temporary pose. Reopen the clip to continue editing.
@@ -111,11 +110,11 @@ The [material binding](../src/Animation/Material.ts) combines the renderer slot,
 
 ### Milestone 8 · Runtime playback and synchronization
 
-1. Assign a saved clip to an Animation Player. Choose its alias under **Autoplay** and set **Speed** to a positive multiplier. Autoplay defaults to Off. Opening a scene leaves the players idle.
+1. Choose a saved project clip under **Autoplay** and set **Speed** to a positive multiplier. Autoplay defaults to Off. Opening a scene leaves players idle.
 2. In the main **Scene** toolbar, press Play. Use the slider to seek, the step buttons to advance or rewind by 1/60 second and the speed menu to change the scene rate. A player at 2× in a scene at 0.5× advances one clip second per real second.
-3. Use **Play in scene**, **Pause player** or **Stop player** in the Inspector for individual players. These session commands are remembered at their scene times for replay. Each expanded prefab instance has independent playback state. A nonlooping clip holds its last pose.
+3. Choose a saved **Preview clip** and use **Play in scene** to start it even with Autoplay off. **Pause player** and **Stop player** affect that placement. These session commands are remembered at their scene times for replay. A nonlooping clip holds its last pose. Enabled state machines control playback through their entry state and transitions.
 4. Use **Edit clip** or the Animation panel for isolated authoring. The main transport switches to **Clip** and follows the clip frame rate. Stop clip preview to return to the previous scene time and play state. Scene playback shows sampled values read-only in the Inspector.
-5. **Stop scene** releases the overlays and clears session commands. Autoplay and player speed are scene properties with scene undo and redo. Removing an assigned autoplay clip clears its alias in the same edit.
+5. **Stop scene** releases the overlays and clears session commands. Autoplay and player speed are scene properties with scene undo and redo.
 
 Scene playback pauses on the final pose when all playing clips and terminal states finish and any particles have expired. Press Play again to replay from zero. Loops, possible state transitions and individually paused players keep the scene clock available. Scenes without an active player can still run shader time.
 
@@ -138,7 +137,7 @@ Open a clip in **Animation** and toggle **Sequence**. Move the playhead to the d
 
 - Markers are navigation points. Events dispatch a named browser event and show the latest name in the transport or clip panel.
 - A nested clip uses the same player and hierarchy as its parent. Its start time offsets its tracks and events. A nonlooping child releases its channels at its end so adjacent clips can hand off. If both end together, the final pose is visible at the parent's exact endpoint. A looping child repeats until the parent ends. All children restart on a parent loop.
-- Different channels can run together. Simultaneous writes to the same channel show a warning. Scene playback releases that channel to its live value. Clip preview holds its authored value. Only the parent needs to be assigned to the player. The editor and server reject circular references. The server also rejects missing and cross-project assets.
+- Different channels can run together. Simultaneous writes to the same channel show a warning. Scene playback releases that channel to its live value. Clip preview holds its authored value. Playing the parent resolves its nested clips. The editor and server reject circular references. The server also rejects missing and cross-project assets.
 - Forward playback delivers each event once as its time is crossed, including every loop crossed in a single frame. Playback from the beginning includes time zero. Pausing, stepping, scrubbing and particle reconstruction do not dispatch events. Preview events carry a flag so listeners can skip side effects.
 
 Register actions in application code. For example, this handler runs a callback for a scene event named **Flash** and returns a cleanup function.
@@ -183,14 +182,13 @@ Crossfades interpolate continuous channels linearly, including unwrapped rotatio
 
 ## Data contract
 
-[Animation Player](../src/Animation/AnimationPlayer.ts) uses the shared [property wrappers](../src/Renderer/Properties/Property.ts) for Inspector edits and playback. Speed uses `PSNumber`. Clips, nullable autoplay and the optional state machine use typed `Property` fields. The saved descriptor contains plain values. Instance descriptors include only overridden fields, with `autoplay: null` meaning Off and an omitted autoplay field meaning inherit.
+[Animation Player](../src/Animation/AnimationPlayer.ts) uses the shared [property wrappers](../src/Renderer/Properties/Property.ts) for Inspector edits. Speed uses `PSNumber`. Autoplay and the optional state machine use typed `Property` fields. Instance descriptors include only overridden fields, with `autoplay: null` meaning Off and an omitted autoplay field meaning inherit.
 
 Use existing numeric resource IDs. Track and key IDs are persistent client-generated UUIDs so moving a key preserves selection and undo identity. These types describe the first wire format.
 
 ```ts
 type PlayerProps = {
-  clips: { alias: string, clipId: number }[]
-  autoplay: string | null
+  autoplay: number | null
   speed: number
   machine?: Machine
 }
@@ -228,9 +226,13 @@ type Key = {
 }
 ```
 
-The optional [Machine](../src/Animation/Machine.ts) holds an entry state ID, enabled flag, positioned states, transitions, parameters and weighted layers. State and layer references use project clip IDs independently of the autoplay alias list. The server checks references, uniqueness, transition endpoints, conditions, weights and durations. Removing a graph releases its clip references.
+The optional [Machine](../src/Animation/Machine.ts) holds an entry state ID, enabled flag, positioned states, transitions, parameters and weighted layers. States and layers reference project clip IDs directly. The server checks references, uniqueness, transition endpoints, conditions, weights and durations.
 
-The folder item owns the display name. Aliases are local to the player, so renaming an asset leaves autoplay intact. Require unique nonempty aliases, a valid autoplay alias or null, and finite positive speed. Default player props are empty clips, null autoplay and speed 1. Autoplay applies when starting scene playback, never on opening a scene for editing.
+The folder item owns the display name. Autoplay stores a positive clip ID or null, so renaming a clip preserves its references. The default is Off with speed 1. Autoplay applies when starting scene playback.
+
+### Upgrading existing players
+
+Back up the database before upgrading. Deploy the editor and game server together and run the server migration `1732487084679_direct_animation_autoplay` before opening existing projects. It resolves each saved autoplay alias against the effective list at that prefab layer, then removes the list. It preserves explicit Off, speed and state machines. If a list alone redirected or masked an inherited alias, the migration stores the resulting clip ID or Off locally. An unchanged inherited choice remains inherited. Unused assignments disappear and the clip assets remain in the project. Rolling back requires the backup because the old aliases cannot be reconstructed.
 
 Use finite seconds and local scene units. Duration must be positive, frame rate a positive integer. Allow an empty clip. Omit empty channels and remove empty tracks. Reject duplicate IDs, duplicate object and property pairs, unsupported schema versions or properties, nonfinite values, and keys outside the inclusive clip range. Require increasing times within each channel. Canonicalize edit times to microseconds after snapping, including the duration boundary. Keep playback time continuous. Frame rate changes affect display and snapping only.
 
@@ -273,9 +275,9 @@ The clip API uses [the server API group](../../game-server/start/routes.ts). Val
 | GET /api/animation-clips/:id | Return id, projectId, revision and descriptor. Return 404 for a missing clip. |
 | PATCH /api/animation-clips/:id | Accept expectedRevision and the complete descriptor. Atomically replace only at that revision, increment it and return the saved record. Return 409 for stale edits and 422 for invalid data. |
 
-Rename and move the folder entry through existing folder operations within the project. Both folder-item deletion and `DELETE /api/animation-clips/:id` check asset references and reject deletion of a referenced clip with 409. Removing a player or alias leaves the asset intact.
+Rename and move the folder entry through existing folder operations within the project. Both folder-item deletion and `DELETE /api/animation-clips/:id` reject deletion of a referenced clip with 409. Clear Autoplay, machine and sequence references before deleting an asset. Previewing a clip creates no persistent reference.
 
-Add `AnimationPlayer` to [ComponentType](../src/Renderer/Types.ts), scene descriptors, [SceneObject construction and updates](../src/Scene/Types/SceneObject.ts), Inspector dispatch and scene history. Store PlayerProps in [Component.props](../../game-server/app/Models/Component.ts). Use existing component presence and update operations in [SceneObjectsController](../../game-server/app/Controllers/Http/SceneObjectsController.ts). Validate player references against the owning project on writes. Save the alias list and autoplay together. Undoing player assignment removes the reference only. Clip creation and player assignment are separate operations. If the latter fails, show the created asset and allow retry without duplicating it.
+Store PlayerProps in [Component.props](../../game-server/app/models/Component.ts). [SceneObjectsController](../../game-server/app/Controllers/Http/SceneObjectsController.ts) validates the player against its owning project. Definitions and prefab overrides use the normal field transaction for Autoplay.
 
 ## History and recovery
 

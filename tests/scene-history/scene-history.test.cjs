@@ -579,7 +579,6 @@ test('scene history replays placement, override, attachment, move, and deletion 
   }
 });
 
-
 test('ambiguous XOR paths reject expansion, override writes and attachments', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -714,7 +713,6 @@ test('prefab conversion keeps original and generated identities across history',
     await db.end();
   }
 });
-
 
 test('ordinary component property edits preserve grouping and share scene history with renames', { timeout: 30_000 }, async () => {
   const db = new Client({
@@ -1093,7 +1091,7 @@ test('registered light definitions read production descriptors and preserve spar
   assert.throws(() => light.decode({ spotOuterAngle: 180 }), /Light.spotOuterAngle/);
 });
 
-test('player definitions preserve assignments, machine snapshots, nullable autoplay and missing overrides', () => {
+test('player definitions preserve asset IDs, machine snapshots, nullable autoplay and missing overrides', () => {
   const { playerProperties: player } = componentDefinitions;
   assert.ok(player.entries.every(field => field.scriptReadable));
   assert.deepEqual([...player.entries.filter(field => field.scriptWritable).map(field => field.path.join('.'))], ['speed']);
@@ -1102,20 +1100,20 @@ test('player definitions preserve assignments, machine snapshots, nullable autop
     enabled: true, entry: 'idle', states: [{ id: 'idle', name: 'Idle', clipId: 7, x: 10, y: 20 }],
     parameters: [], transitions: [], layers: [{ clipId: 7, weight: 0.3 }],
   };
-  const descriptor = { clips: [{ alias: 'Idle', clipId: 7 }], autoplay: 'Idle', speed: 2, machine };
+  const descriptor = { autoplay: 7, speed: 2, machine };
   const values = player.decode(new AnimationPlayer(descriptor).toDescriptor(false));
   const saved = player.encode(values);
-  values.clips[0].alias = 'Changed';
+
   values.machine.states[0].x = 99;
   assert.deepEqual(plain(saved), descriptor);
-  assert.deepEqual(plain(player.encode(player.decode())), { clips: [], speed: 1, autoplay: null });
-  for (const patch of [{}, { autoplay: null }, { autoplay: 'Idle' }, { clips: [] }]) {
+  assert.deepEqual(plain(player.encode(player.decode())), { speed: 1, autoplay: null });
+  for (const patch of [{}, { autoplay: null }, { autoplay: 7 }]) {
     assert.deepEqual(plain(player.encodeOverrides(player.decodeOverrides(patch))), patch);
   }
   assert.throws(() => player.decodeOverrides({ machine }), /Cannot override AnimationPlayer.machine/);
   assert.throws(() => player.decode({ speed: 0 }), /AnimationPlayer.speed/);
-  assert.throws(() => player.decode({ clips: [{ alias: 'Idle', clipId: -1 }] }), /AnimationPlayer.clips/);
-  assert.throws(() => player.decode({ clips: [...descriptor.clips, ...descriptor.clips] }), /unique/);
+  for (const autoplay of [-1, 0, 'Idle']) assert.throws(() => player.decode({ autoplay }), /AnimationPlayer.autoplay/);
+
 });
 
 test('particle schema covers serialized fields and keeps compound settings atomic', () => {
@@ -1438,7 +1436,7 @@ test('manual particle matrices retain billboard rotation and size across scene u
 
 test('sparse transform tracks mask only keyed axes while paused and reset live state on stop', async () => {
   const node = transformNode(1, { translate: [3, 4, 5] }, {
-    AnimationPlayer: { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' },
+    AnimationPlayer: { autoplay: 1 },
   });
   const track = (property, axis, value) => ({
     target: { component: 'Transform', property, nodeId: null, instancePath: [] },
@@ -3578,7 +3576,7 @@ test('Cube definitions distinguish inheritance, Default lit and assigned materia
   for (const materialId of [-1, null, 1.1, '4', 2147483648]) {
     assert.throws(() => cube.decode({ materialId }), /Cube.materialId/);
   }
-  assert.throws(() => componentDefinitions.playerProperties.decode({ clips: [{ alias: 'Bad', clipId: 0 }] }));
+  assert.throws(() => componentDefinitions.playerProperties.decode({ autoplay: 0 }));
 });
 
 function cubeControls(sceneNode) {
@@ -3738,7 +3736,7 @@ test('Cube ignores stale material loads and uses the latest shadows and animated
 test('material animation binds the live Cube shader and refreshes unkeyed channels', async () => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Tint' }, new Map([
     ['Transform', {}], ['Cube', { materialId: 1 }],
-    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Tint' }], autoplay: 'Tint' }],
+    ['AnimationPlayer', { autoplay: 1 }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const target = { component: 'Cube', property: cubeTint, nodeId: null, instancePath: [] };
@@ -4086,13 +4084,13 @@ test('point shadow slots default to two and persist independently per project', 
 });
 
 test('player fields use shared property reactions, sparse overrides and plain descriptors', () => {
-  const clips = [{ alias: 'Idle', clipId: 7 }];
+
   const machine = { enabled: false, entry: 'idle', states: [{ id: 'idle', clipId: 7 }],
     parameters: [], transitions: [], layers: [] };
-  const descriptor = { clips, autoplay: 'Idle', speed: 1, machine };
+  const descriptor = { autoplay: 7, speed: 1, machine };
   const player = new AnimationPlayer(descriptor);
   assert.ok(player.speed instanceof properties.PSNumber);
-  for (const field of [player.clips, player.autoplay, player.machine]) {
+  for (const field of [player.autoplay, player.machine]) {
     assert.ok(field instanceof properties.Property);
   }
   const changes = [];
@@ -4115,27 +4113,18 @@ test('player fields use shared property reactions, sparse overrides and plain de
   assert.equal(player.speed.override, false);
   assert.equal(player.hasOverrides, true);
   player.autoplay.replaceOverride();
-  assert.equal(player.effectiveAutoplay, 'Idle');
+  assert.equal(player.autoplay.get(), 7);
   assert.equal(player.hasOverrides, false);
   assert.equal(player.toDescriptor(true), undefined);
   assert.deepEqual(changes, [1.5], 'loading and restoring settings should not re-save them');
   player.previewClipId = -2;
   const snapshot = player.toDescriptor(false);
   assert.deepEqual(structuredClone(snapshot), { ...descriptor, speed: 2 });
-  snapshot.clips[0].alias = 'Changed';
+
   snapshot.machine.states[0].id = 'Changed';
-  assert.equal(player.clips.get()[0].alias, 'Idle');
+
   assert.equal(player.machine.get().states[0].id, 'idle');
-  player.clips.replaceOverride([]);
-  assert.equal(player.effectiveAutoplay, null);
-  assert.deepEqual(structuredClone(player.toDescriptor(true)), { clips: [] });
-  player.clips.replaceOverride(clips);
-  assert.equal(player.effectiveAutoplay, 'Idle');
-  assert.deepEqual(structuredClone(player.toDescriptor(true)), { clips });
-  player.clips.replaceOverride();
-  assert.equal(player.hasOverrides, false);
-  player.clips.replaceOverride(structuredClone(clips));
-  assert.equal(player.hasOverrides, false);
+
   player.machine.replace(undefined);
   assert.equal(Object.hasOwn(player.toDescriptor(false), 'machine'), false);
 });
@@ -4257,8 +4246,7 @@ test('component schemas cover every persisted animation field exactly once', () 
 test('steady playback reuses sparse bindings and reads live vectors without resolving descriptors', async t => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Actor' }, new Map([
     ['Transform', { translate: [10, 20, 30] }],
-    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Slide' }, { clipId: 2, alias: 'Turn' }],
-      autoplay: 'Slide', speed: 1 }],
+    ['AnimationPlayer', { autoplay: 1, speed: 1 }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const makeClip = (axis, value) => ({ duration: 2, loop: true, tracks: [{
@@ -4278,10 +4266,10 @@ test('steady playback reuses sparse bindings and reads live vectors without reso
   ].map(([owner, key]) => t.mock.method(owner, key));
   const mixes = t.mock.method(playbackMachine, 'mix');
   const samples = t.mock.method(clipModule, 'sample');
-  for (const clip of clips) {
-    const track = clip.tracks[0];
-    Object.defineProperty(track, 'channels', { get() { throw new Error('Read channels after binding'); } });
-    Object.defineProperty(track, 'target', { get() { throw new Error('Resolved target after binding'); } });
+  const track = clips[0].tracks[0];
+  const fields = Object.getOwnPropertyDescriptors(track);
+  for (const key of ['channels', 'target']) {
+    Object.defineProperty(track, key, { get() { throw new Error('Read ' + key + ' after binding'); } });
   }
   for (let i = 0; i < 3; i++) {
     node.transformRuntime.setPosition(i, i + 1, i + 2);
@@ -4289,15 +4277,21 @@ test('steady playback reuses sparse bindings and reads live vectors without reso
     assert.deepEqual([...node.renderNode.translate], [i, i + 1, 7]);
     assert.equal(node.positionPreview.positionMask, 4);
   }
-  playback.control(object.components.AnimationPlayer, 'play', 2);
+  assert.equal(playback.targets, targets);
+  for (const guard of guards) {
+    assert.equal(guard.mock.callCount(), 0);
+    guard.mock.restore();
+  }
+  // The first request for a different asset is a structural change.
+  Object.defineProperties(track, fields);
+  assert.throws(() => node.animationPlayerRuntime.play(99), /Unknown animation clip/);
+  node.animationPlayerRuntime.play(2);
   assert.deepEqual([...node.renderNode.translate], [8, 3, 4]);
   assert.equal(node.positionPreview.positionMask, 1);
   playback.seek(0.1);
   assert.deepEqual([...node.renderNode.translate], [2, 3, 7]);
   assert.equal(mixes.mock.callCount(), 5);
   assert.equal(samples.mock.callCount(), 5);
-  assert.equal(playback.targets, targets);
-  for (const guard of guards) assert.equal(guard.mock.callCount(), 0);
   playback.stop();
   assert.deepEqual([...node.renderNode.translate], [10, 20, 30]);
 });
@@ -4306,12 +4300,12 @@ test('shared clips play independently on a common clock, with local pause, seek,
   function create(id, speed, autoplay) {
     const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Player' }, new Map([
       ['Transform', { translate: [42, 3, 4] }],
-      ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'slide' }], autoplay, speed }],
+      ['AnimationPlayer', { autoplay, speed }],
     ]));
     return new SceneNode.default(id, 1, object, {});
   }
-  const root = create(1, 1, 'slide');
-  const child = create(2, 2, 'slide');
+  const root = create(1, 1, 1);
+  const child = create(2, 2, 1);
   const manual = create(3, 1, null);
   root.addNode(child);
   root.addNode(manual);
@@ -4362,7 +4356,7 @@ test('live player speed preserves the current pose, independent commands and bin
   function create(id) {
     const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Actor' }, new Map([
       ['Transform', { translate: [42, 3, 4] }],
-      ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'show' }], autoplay: 'show', speed: 1 }],
+      ['AnimationPlayer', { autoplay: 1, speed: 1 }],
     ]));
     return new SceneNode.default(id, 1, object, {});
   }
@@ -4371,9 +4365,9 @@ test('live player speed preserves the current pose, independent commands and bin
   root.addNode(child);
   const player = root.sceneObject.components.AnimationPlayer;
   const live = root.animationPlayerRuntime;
-  assert.ok(!mobx.isObservable(live) && !mobx.isObservable(live.clips));
-  assert.ok(Object.isFrozen(live.clips) && Object.isFrozen(live.clips[0]));
-  assert.equal(live.autoplay, 'show');
+  assert.ok(!mobx.isObservable(live));
+
+  assert.equal(live.autoplay, 1);
   const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
   const x = [{ time: 0, value: 0, interpolation: 'linear' }, { time: 8, value: 8, interpolation: 'linear' }];
   const clip = { duration: 8, loop: false, tracks: [{ target, channels: { x } }],
@@ -4448,7 +4442,7 @@ test('live player speed preserves the current pose, independent commands and bin
   live.speed = 0.5;
   assert.deepEqual(spans, [8, 11]);
   dispose();
-  player.clips.replace([]);
+  player.autoplay.replace(null);
   assert.equal(live.autoplay, null);
   assert.equal(live.speed, 0.5);
   assert.equal(playback.status(player), undefined);
@@ -4461,12 +4455,12 @@ test('finite scene playback holds the last pose, replays and waits for live part
   function create(id, speed, autoplay) {
     const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Actor' }, new Map([
       ['Transform', { translate: [42, 3, 4] }],
-      ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'show' }], autoplay, speed }],
+      ['AnimationPlayer', { autoplay, speed }],
     ]));
     return new SceneNode.default(id, 1, object, {});
   }
-  const root = create(1, 2, 'show');
-  const child = create(2, 1, 'show');
+  const root = create(1, 2, 1);
+  const child = create(2, 1, 1);
   root.addNode(child);
   root.addNode(create(3, 0.5, null));
   const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
@@ -4505,7 +4499,7 @@ test('finite scene playback holds the last pose, replays and waits for live part
 test('scene sequences sample nested clips on seek and dispatch only on playback', async () => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
     ['Transform', { translate: [42, 3, 4] }],
-    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'show' }], autoplay: 'show', speed: 2 }],
+    ['AnimationPlayer', { autoplay: 1, speed: 2 }],
   ]));
   const root = new SceneNode.default(1, 1, object, {});
   const target = { component: 'Transform', property: 'translate', nodeId: null, instancePath: [] };
@@ -4543,7 +4537,7 @@ test('machine playback blends layers, replays parameter changes and preserves th
   };
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Actor' }, new Map([
     ['Transform', { translate: [42, 3, 4] }],
-    ['AnimationPlayer', { clips: [], autoplay: null, speed: 2, machine }],
+    ['AnimationPlayer', { autoplay: null, speed: 2, machine }],
   ]));
   const root = new SceneNode.default(1, 1, object, {});
   const player = object.components.AnimationPlayer;
@@ -4611,7 +4605,7 @@ test('point light layers use live attenuation and paused preview restores the sc
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Lamp' }, new Map([
     ['Transform', { translate: [1, 2, 3] }],
     ['Light', { lightType: 'point', constant: 1, linear: 2, quadratic: 3 }],
-    ['AnimationPlayer', { clips: [], autoplay: null, speed: 1, machine }],
+    ['AnimationPlayer', { autoplay: null, speed: 1, machine }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const tracks = ['translate', 'constant', 'linear', 'quadratic'].map(property => ({
@@ -4666,7 +4660,7 @@ test('nested material animation mixes alpha with a layer and preserves unkeyed i
   };
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Tint' }, new Map([
     ['Transform', { translate: [1, 2, 3] }], ['Cube', {}],
-    ['AnimationPlayer', { clips: [], autoplay: null, speed: 1, machine }],
+    ['AnimationPlayer', { autoplay: null, speed: 1, machine }],
   ]));
   const root = new SceneNode.default(1, 1, object, {});
   const base = [0.25, 0.5, 0.75, 1];
@@ -4975,7 +4969,7 @@ test('nested animated particle placements replay current live settings and keep 
       startSpeed: { value: [1, 1] }, lifetime: { value: [0.75, 0.75] },
       renderer: { enabled: true }, collision: { enabled: false },
     };
-    const player = { clips: [{ clipId: 1, alias: 'Flash' }], autoplay: 'Flash', speed: 1 };
+    const player = { autoplay: 1, speed: 1 };
     await db.query("insert into components(scene_object_id,type,props) values ($1,'ParticleSystem',$2),($1,'AnimationPlayer',$3)",
       [base.objectId, JSON.stringify(descriptor), JSON.stringify(player)]);
     const group = await PropertyScene.fromDescriptor(prefab);
@@ -5103,7 +5097,7 @@ test('sparse fades read current live scalars, release masks and never sample par
   }, new Map([
     ['Transform', {}], ['Light', { lightType: 'spot', spotRange: 10 }],
     ['ParticleSystem', { emissions: { rate: 10 }, lifetime: { value: [5, 5] } }],
-    ['AnimationPlayer', { clips: [], autoplay: null, speed: 1, machine }],
+    ['AnimationPlayer', { autoplay: null, speed: 1, machine }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const track = (property, value) => ({ target: clipModule.bind(clipModule.rootPosition, property),
@@ -5177,7 +5171,7 @@ test('emission tracks mask live writes until release', () => {
     id: 1, name: 'Emitter', components: ['Transform', 'AnimationPlayer', 'ParticleSystem'],
   }, new Map([
     ['Transform', {}],
-    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'burn' }], autoplay: 'burn', speed: 1 }],
+    ['AnimationPlayer', { autoplay: 1, speed: 1 }],
     ['ParticleSystem', { emissions: { rate: 10 } }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
@@ -5358,7 +5352,7 @@ test('particle material animation follows live assignments, missing bindings and
     id: 1, name: 'Tint', components: ['Transform', 'ParticleSystem', 'AnimationPlayer'],
   }, new Map([
     ['Transform', {}], ['ParticleSystem', { renderer: { materialId: 1 } }],
-    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Tint' }], autoplay: 'Tint' }],
+    ['AnimationPlayer', { autoplay: 1 }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const target = { component: 'ParticleSystem', property: particleTint, nodeId: null, instancePath: [] };
@@ -5456,7 +5450,7 @@ test('reparenting keeps in-flight loads and commands, permanent removal rejects 
   });
   const actor = transformNode(3, {}, {
     Cube: { materialId: 1 }, Light: {},
-    AnimationPlayer: { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' },
+    AnimationPlayer: { autoplay: 1 },
     ParticleSystem: { emissions: { rate: 0, bursts: [
       { time: 0, count: { value: [1, 1] }, interval: 1, cycles: 1, probability: 1 },
     ] },
@@ -6584,11 +6578,11 @@ test('project clips enforce revision, project ownership, player references and d
       await loaded.setComponentPresence(node, 'AnimationPlayer', new AnimationPlayer().toDescriptor(false));
       return { loaded, node, scene };
     }
-    const clips = [{ alias: 'default', clipId: clip.id }];
+
     const other = await makePlayer(b);
     const foreign = await request('PATCH',
       '/api/scene-objects/' + other.node.sceneObject.id + '/components/AnimationPlayer/property',
-      { path: ['clips'], previous: { value: [] }, value: { value: clips } });
+      { path: ['autoplay'], previous: { value: null }, value: { value: clip.id } });
     assert.equal(foreign.status, 422);
     const { loaded, node, scene } = await makePlayer(a);
     const machine = {
@@ -6620,51 +6614,44 @@ test('project clips enforce revision, project ownership, player references and d
     await loaded.stepSceneHistory('redo');
     assert.deepEqual(await readGraph(), machine);
     await loaded.stepSceneHistory('undo');
-    loaded.setComponentProperty(node, {
-      componentType: 'AnimationPlayer', path: ['clips'], grouping: 'discrete', defaultValue: [],
-      field: node.sceneObject.components.AnimationPlayer.clips,
-    }, clips);
-    await loaded.pendingSaves;
-    assert.equal(loaded.saveErrors.size, 0);
+
     const read = async () => (await Scene.fromDescriptor(scene)).root.children[0].sceneObject.components.AnimationPlayer;
-    assert.deepEqual((await read()).toDescriptor(false).clips, clips);
+
     const setting = (key, value, defaultValue) => ({
       path: [key], value, defaultValue, field: node.sceneObject.components.AnimationPlayer[key],
     });
     loaded.setComponentProperties(node, 'AnimationPlayer', [
-      setting('autoplay', 'default', null), setting('speed', 1.5, 1),
+      setting('autoplay', clip.id, null), setting('speed', 1.5, 1),
     ]);
     await loaded.pendingSaves;
-    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { clips, speed: 1.5, autoplay: 'default' });
+    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { speed: 1.5, autoplay: clip.id });
     loaded.setComponentProperties(node, 'AnimationPlayer', [
-      setting('autoplay', null, 'default'), setting('clips', [], clips),
+      setting('autoplay', null, clip.id), setting('speed', 2, 1),
     ]);
     await loaded.pendingSaves;
-    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { clips: [], speed: 1.5, autoplay: null });
+    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { speed: 2, autoplay: null });
     await loaded.stepSceneHistory('undo');
-    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { clips, speed: 1.5, autoplay: 'default' });
+    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { speed: 1.5, autoplay: clip.id });
     await loaded.stepSceneHistory('undo');
-    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { clips, speed: 1, autoplay: null });
+    assert.deepEqual(structuredClone((await read()).toDescriptor(false)), { speed: 1, autoplay: null });
+    await loaded.stepSceneHistory('redo');
     assert.equal((await request('DELETE', folder)).status, 409);
     await loaded.stepSceneHistory('undo');
-    assert.deepEqual((await read()).toDescriptor(false).clips, []);
-    await loaded.stepSceneHistory('redo');
-    assert.deepEqual((await read()).toDescriptor(false).clips, clips);
-    await loaded.stepSceneHistory('undo');
+
     // A shared clip on a prefab definition is still in use after the ordinary player lets go.
     const definition = await makePlayer(a);
     await db.query("update folder_items set type = 'tree-node' where type = 'scene' and item_id = $1",
       [definition.scene.id]);
     const property = '/api/scene-objects/' + definition.node.sceneObject.id + '/components/AnimationPlayer/property';
     await expectSuccess(request('PATCH', property,
-      { path: ['clips'], previous: { value: [] }, value: { value: clips } }));
+      { path: ['autoplay'], previous: { value: null }, value: { value: clip.id } }));
     await loaded.instantiatePrefab(definition.scene.id, loaded.root);
     const reopened = await Scene.fromDescriptor(scene);
     const inherited = reopened.root.children.find(child => child.sceneId === definition.scene.id).children[0];
-    assert.deepEqual(inherited.sceneObject.components.AnimationPlayer.toDescriptor(false).clips, clips);
+    assert.deepEqual(inherited.sceneObject.components.AnimationPlayer.toDescriptor(false).autoplay, clip.id);
     assert.equal((await request('DELETE', path)).status, 409);
     await expectSuccess(request('PATCH', property,
-      { path: ['clips'], previous: { value: clips }, value: { value: [] } }));
+      { path: ['autoplay'], previous: { value: clip.id }, value: { value: null } }));
     await expectSuccess(request('DELETE', folder));
     assert.deepEqual(await list(a), []);
     assert.equal((await request('GET', path)).status, 404);
@@ -6672,12 +6659,6 @@ test('project clips enforce revision, project ownership, player references and d
     await db.end();
   }
 });
-
-function assignClips(node, clips) {
-  const { assignPlayerClips } = inspectorModules()['./Fields/ComponentFields'];
-  assignPlayerClips(node, node.sceneObject.components.AnimationPlayer, clips);
-  return node.scene.pendingSaves;
-}
 
 function playerControls(node) {
   const modules = inspectorModules();
@@ -6703,7 +6684,9 @@ function playerControls(node) {
       await node.scene.pendingSaves;
     },
     async autoplay(value) {
-      input('Autoplay').onChange({ target: { value } });
+      const { playerFields } = modules['./Fields/ComponentFields'];
+      const target = playerFields.autoplay.target(node.sceneObject.components.AnimationPlayer, node);
+      node.scene.setComponentProperty(node, target, value === '' ? null : value);
       await node.scene.pendingSaves;
     },
   };
@@ -6721,22 +6704,23 @@ async function nestedPersistenceScene(t, player = false, components = {}) {
   const actor = await createScene(db, 'Actor');
   const rig = await createScene(db, 'Rig');
   const world = await createScene(db, 'Stage');
+  const ids = [];
   if (player) {
     const project = await expectSuccess(request('POST', '/api/projects'));
     for (const asset of [actor, rig, world]) {
       await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
         [asset.name, asset === world ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
     }
-    const clips = [];
-    for (const alias of ['Walk', 'Run']) {
+
+    for (const name of ['Walk', 'Run']) {
       const { clip } = await expectSuccess(request('POST', '/api/animation-clips', {
-        name: alias, parentId: project.rootFolder, projectId: project.id,
+        name, parentId: project.rootFolder, projectId: project.id,
         descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
       }));
-      clips.push({ alias, clipId: clip.id });
+      ids.push(clip.id);
     }
     await db.query("insert into components(scene_object_id,type,props) values ($1,'AnimationPlayer',$2)",
-      [actor.objectId, JSON.stringify({ clips, autoplay: 'Walk', speed: 1 })]);
+      [actor.objectId, JSON.stringify({ autoplay: ids[0], speed: 1 })]);
   }
   for (const [type, descriptor] of Object.entries(components)) {
     await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
@@ -6757,7 +6741,7 @@ async function nestedPersistenceScene(t, player = false, components = {}) {
     return [first, other].map(rig =>
       fresh.root.children.find(node => node.actualNodeId === rig.actualNodeId).children[0]);
   }
-  return { scene, local, sibling, reopened, load };
+  return { db, actor, group, scene, local, sibling, reopened, load, ids };
 }
 
 // Load the real material subscription registry with a preloaded shader.
@@ -6784,7 +6768,7 @@ function tintHandles(node) {
 }
 
 test('warmed runtime handles isolate all five components and both material slots from authoring', async t => {
-  const { scene, local, sibling, materialManager } = await runtimePlacements(t);
+  const { scene, local, sibling, ids, materialManager } = await runtimePlacements(t);
   const [cube, emitter] = tintHandles(local);
   const [otherCube, otherEmitter] = tintHandles(sibling);
   const color = local.lightRuntime.color;
@@ -6844,7 +6828,7 @@ test('warmed runtime handles isolate all five components and both material slots
         assert.equal(local.lightRuntime.linear, i);
         assert.equal(local.cubeRuntime.castShadows, i % 2 === 1);
         assert.equal(local.animationPlayerRuntime.speed, i);
-        assert.equal(local.animationPlayerRuntime.autoplay, 'Walk');
+        assert.equal(local.animationPlayerRuntime.autoplay, ids[0]);
         assert.equal(local.particleRuntime.emissionRate, i);
         assert.equal(local.cubeRuntime.material.parameter('tint').value[1], i);
         assert.equal(local.particleRuntime.material.parameter('tint').value[2], i);
@@ -7063,7 +7047,7 @@ test('prefab navigation releases old material subscriptions and detaches emitter
 });
 
 test('field batches remove autoplay atomically while preserving explicit Off and equal overrides', async t => {
-  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
+  const { scene, local, sibling, reopened, ids: [walk, run] } = await nestedPersistenceScene(t, true);
   const player = local.sceneObject.components.AnimationPlayer;
   const { playerFields } = inspectorModules()['./Fields/ComponentFields'];
   const { batchChange, batchRemoveOverride } = load('src/Inspector/Fields/Metadata.ts', {
@@ -7073,57 +7057,57 @@ test('field batches remove autoplay atomically while preserving explicit Off and
   const batch = (...edits) => scene.setComponentProperties(local, 'AnimationPlayer', edits);
   const change = (key, value) => batchChange(target(key), value);
   const remove = key => batchRemoveOverride(target(key));
-  const [walk, run] = structuredClone(player.clips.toDescriptor(false));
-  const verify = async (expected, alias) => {
+
+  const verify = async (expected, id) => {
     await scene.pendingSaves;
     const [saved, other] = await reopened();
     for (const node of [local, saved]) {
       const current = node.sceneObject.components.AnimationPlayer;
       assert.deepEqual(structuredClone(current.toDescriptor(true)), expected);
-      assert.equal(current.effectiveAutoplay, alias);
-      assert.equal(node.animationPlayerRuntime.autoplay, alias);
+      assert.equal(current.autoplay.get(), id);
+      assert.equal(node.animationPlayerRuntime.autoplay, id);
     }
     for (const node of [sibling, other]) assert.equal(node.sceneObject.components.AnimationPlayer.hasOverrides, false);
   };
-  batch(change('clips', [run]), change('autoplay', 'Run'), change('speed', 2));
-  const original = { clips: [run], autoplay: 'Run', speed: 2 };
-  await verify(original, 'Run');
+  batch(change('autoplay', run), change('speed', 3));
+  const original = { autoplay: run, speed: 3 };
+  await verify(original, run);
   const before = scene.sceneUndo.length;
   const writes = t.mock.method(Http.default, 'put');
-  // Walk is inherited and only valid in the replacement list.
+
   const removal = remove('autoplay');
-  batch(change('clips', [walk]), removal);
+  batch(change('speed', 2), removal);
   assert.equal(player.autoplay.override, false);
   assert.equal(scene.hasPendingOverride(removal.field), false);
-  assert.equal(player.effectiveAutoplay, 'Walk');
-  await verify({ clips: [walk], speed: 2 }, 'Walk');
+  assert.equal(player.autoplay.get(), walk);
+  await verify({ speed: 2 }, walk);
   assert.equal(writes.mock.callCount(), 1);
   assert.equal(scene.sceneUndo.length, before + 1);
   await scene.stepSceneHistory('undo');
-  await verify(original, 'Run');
+  await verify(original, run);
   await scene.stepSceneHistory('redo');
-  await verify({ clips: [walk], speed: 2 }, 'Walk');
+  await verify({ speed: 2 }, walk);
 
-  batch(change('autoplay', null), remove('clips'));
+  batch(change('autoplay', null));
   await verify({ autoplay: null, speed: 2 }, null);
-  batch(change('autoplay', 'Walk'));
-  await verify({ autoplay: 'Walk', speed: 2 }, 'Walk');
+  batch(change('autoplay', walk));
+  await verify({ autoplay: walk, speed: 2 }, walk);
   batch(remove('autoplay'));
-  await verify({ speed: 2 }, 'Walk');
+  await verify({ speed: 2 }, walk);
   await scene.stepSceneHistory('undo');
-  await verify({ autoplay: 'Walk', speed: 2 }, 'Walk');
+  await verify({ autoplay: walk, speed: 2 }, walk);
   await scene.stepSceneHistory('redo');
-  await verify({ speed: 2 }, 'Walk');
+  await verify({ speed: 2 }, walk);
   const count = writes.mock.callCount();
   batch(remove('autoplay'));
   batch(remove('autoplay'), change('autoplay', null));
   batch(change('speed', 4), remove('machine'));
-  batch(remove('speed'), change('clips', [{ alias: '', clipId: walk.clipId }]));
+  batch(remove('speed'), change('autoplay', -1));
   batch(change('speed', 4), remove('speed'));
   batch(remove('speed'), { ...change('speed', 4), path: ['unknown'] });
   batch({ ...remove('speed'), value: 1 });
   batch({ ...remove('speed'), componentType: 'Light' });
-  await verify({ speed: 2 }, 'Walk');
+  await verify({ speed: 2 }, walk);
   assert.equal(writes.mock.callCount(), count);
   assert.equal(scene.saveErrors.size, 0);
 });
@@ -7240,68 +7224,85 @@ test('particle batch removal restores intermediate values, prunes groups and rol
     }
   });
 
-test('clip assignments preserve valid and muted autoplay and remove invalid aliases in one edit', async t => {
-  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
-  const player = node => node.sceneObject.components.AnimationPlayer;
-  const current = player(local);
-  const [walk, run] = structuredClone(current.toDescriptor(false).clips);
-  const writes = t.mock.method(Http.default, 'put');
-  const assign = clips => assignClips(local, clips);
-  const verify = async (overrides, effective) => {
-    const [saved, other] = await reopened();
-    for (const node of [local, saved]) {
-      assert.deepEqual(structuredClone(player(node).toDescriptor(true)), overrides);
-      assert.equal(player(node).effectiveAutoplay, effective);
-    }
-    for (const node of [sibling, other]) {
-      assert.equal(player(node).hasOverrides, false);
-      assert.equal(player(node).effectiveAutoplay, 'Walk');
-      assert.deepEqual(structuredClone(player(node).clips.toDescriptor(false)), [walk, run]);
-    }
+test('legacy player migration resolves aliases through nested prefab lists without materializing inheritance', async t => {
+  const { db, actor, group, local, sibling, reopened, ids: [walk, run] } = await nestedPersistenceScene(t, true);
+  const clips = [{ alias: 'Move', clipId: walk }, { alias: 'Unused', clipId: run }];
+  await db.query("update components set props=$1 where scene_object_id=$2 and type='AnimationPlayer'",
+    [{ speed: 1, autoplay: 'Move', clips }, actor.objectId]);
+  const seed = async (node, player) => {
+    const modifier = node.getTopLevelModifierNode().modifierNode;
+    await db.query('insert into node_modifications(scene_id,node_id,path_id,scene_object) values ($1,$2,$3,$4)',
+      [modifier.sceneId, modifier.id, node.getPathId(modifier), { AnimationPlayer: player, name: 'Alias test' }]);
   };
-  current.previewClipId = run.clipId;
-  await assign([walk, run]);
-  assert.equal(writes.mock.callCount(), 0);
-  assert.equal(current.previewClipId, run.clipId);
-  await assign([run]);
-  await verify({ clips: [run] }, null);
-  assert.equal(current.autoplay.get(), 'Walk');
-  await scene.stepSceneHistory('undo');
-  await verify(undefined, 'Walk');
-  await playerControls(local).speed(2);
-  await playerControls(local).autoplay('Run');
-  await assign([run, walk]);
-  await verify({ speed: 2, autoplay: 'Run', clips: [run, walk] }, 'Run');
-  current.previewClipId = run.clipId;
-  const before = scene.sceneUndo.length;
-  const requests = writes.mock.callCount();
-  await assign([walk]);
-  assert.equal(writes.mock.callCount(), requests + 1);
-  assert.equal(current.previewClipId, undefined);
-  assert.equal(scene.sceneUndo.length, before + 1);
-  await verify({ speed: 2, clips: [walk] }, 'Walk');
-  await scene.stepSceneHistory('undo');
-  await verify({ speed: 2, autoplay: 'Run', clips: [run, walk] }, 'Run');
-  await scene.stepSceneHistory('redo');
-  await verify({ speed: 2, clips: [walk] }, 'Walk');
-  await playerControls(local).autoplay('');
-  await assign([run]);
-  await verify({ speed: 2, autoplay: null, clips: [run] }, null);
-  await assign([walk]);
-  await verify({ speed: 2, autoplay: null, clips: [walk] }, null);
-  assert.equal(scene.saveErrors.size, 0);
+  await seed(group.root.children[0], { clips: [{ alias: 'Move', clipId: run }, { alias: 'Other', clipId: walk }] });
+  await seed(local, { autoplay: 'Other', speed: 2 });
+  await seed(sibling, { clips: [] });
+
+  // Execute the actual Lucid migration twice in the disposable test database.
+  // Leave the migration journal untouched.
+  const { execFileSync } = await import('node:child_process');
+  const { execPath } = await import('node:process');
+  execFileSync(execPath, [
+    '--import=ts-node-maintained/register/esm', '--input-type=module', '-e', `
+      import 'reflect-metadata';
+      import { Ignitor } from '@adonisjs/core';
+      import { pathToFileURL } from 'node:url';
+      const app = new Ignitor(pathToFileURL(process.cwd() + '/'), { importer: path => import(path) })
+        .createApp('console');
+      app.booting(async () => { await import('#start/env'); });
+      await app.init();
+      await app.boot();
+      try {
+        const { default: db } = await import('@adonisjs/lucid/services/db');
+        const file = './database/migrations/1732487084679_direct_animation_autoplay.ts';
+        const { default: Migration } = await import(file);
+        for (let i = 0; i < 2; i++) await new Migration(db.connection(), file).execUp();
+      } finally {
+        await app.terminate();
+      }`,
+  ], { cwd: serverRepo });
+  const [first, second] = await reopened();
+  assert.equal(first.animationPlayerRuntime.autoplay, walk);
+  assert.equal(second.animationPlayerRuntime.autoplay, null);
+  assert.equal(first.sceneObject.name.get(), 'Alias test');
+  assert.deepEqual(structuredClone(first.sceneObject.components.AnimationPlayer.toDescriptor(true)),
+    { autoplay: walk, speed: 2 });
+  const rows = await db.query("select props from components where scene_object_id=$1 and type='AnimationPlayer'",
+    [actor.objectId]);
+  assert.deepEqual(rows.rows[0].props, { speed: 1, autoplay: walk });
+  const inner = group.root.children[0].getTopLevelModifierNode().modifierNode;
+  const override = await db.query('select scene_object from node_modifications where node_id=$1', [inner.id]);
+  assert.deepEqual(override.rows[0].scene_object.AnimationPlayer, { autoplay: run });
 });
 
-test('rejected clip assignments restore the local alias and preserve a queued speed edit', { timeout: 15000 }, async t => {
-  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, true);
+test('changing autoplay leaves the preview alone and stores only the selected ID', async t => {
+  const { local, sibling, scene, reopened, ids: [walk, run] } = await nestedPersistenceScene(t, true);
+  const player = local.sceneObject.components.AnimationPlayer;
+  player.previewClipId = -1;
+  const before = scene.sceneUndo.length;
+  await playerControls(local).autoplay(run);
+  await playerControls(local).autoplay(run);
+  assert.equal(scene.sceneUndo.length, before + 1);
+  assert.equal(player.previewClipId, -1);
+  assert.equal(sibling.animationPlayerRuntime.autoplay, walk);
+  assert.deepEqual(structuredClone((await reopened())[0].sceneObject.components.AnimationPlayer.toDescriptor(true)),
+    { autoplay: run });
+  await scene.stepSceneHistory('undo');
+  assert.equal(local.animationPlayerRuntime.autoplay, walk);
+  await scene.stepSceneHistory('redo');
+  assert.equal(local.animationPlayerRuntime.autoplay, run);
+});
+
+test('rejected autoplay edits restore the local clip and preserve a queued speed edit', { timeout: 15000 }, async t => {
+  const { scene, local, sibling, reopened, ids: [walk, run] } = await nestedPersistenceScene(t, true);
   const player = node => node.sceneObject.components.AnimationPlayer;
-  await playerControls(local).autoplay('Run');
-  const [walk] = player(local).clips.toDescriptor(false);
+  await playerControls(local).autoplay(run);
+
   const before = scene.sceneUndo.length;
   const failure = delayFailure(scene, 'persistOverrideEdit');
-  const assignment = assignClips(local, [walk]);
+  const assignment = playerControls(local).autoplay(walk);
   await failure.ready;
-  assert.equal(player(local).autoplay.override, false);
+  assert.equal(player(local).autoplay.get(), walk);
   const newer = playerControls(local).speed(3);
   failure.reject();
   await Promise.all([assignment, newer]);
@@ -7311,8 +7312,8 @@ test('rejected clip assignments restore the local alias and preserve a queued sp
     const [saved, other] = await reopened();
     for (const node of [local, saved]) {
       assert.deepEqual(structuredClone(player(node).toDescriptor(true)),
-        speed === 1 ? { autoplay: 'Run' } : { autoplay: 'Run', speed });
-      assert.equal(player(node).effectiveAutoplay, 'Run');
+        speed === 1 ? { autoplay: run } : { autoplay: run, speed });
+      assert.equal(player(node).autoplay.get(), run);
       assert.equal(node.animationPlayerRuntime.speed, speed);
     }
     for (const node of [sibling, other]) assert.equal(player(node).hasOverrides, false);
@@ -7324,27 +7325,27 @@ test('rejected clip assignments restore the local alias and preserve a queued sp
   await verify(3);
 });
 
-test('a queued clip assignment excludes a rejected speed change', { timeout: 15000 }, async t => {
-  const { scene, local, reopened } = await nestedPersistenceScene(t, true);
+test('a queued autoplay edit excludes a rejected speed change', { timeout: 15000 }, async t => {
+  const { scene, local, reopened, ids: [walk, run] } = await nestedPersistenceScene(t, true);
   const current = local.sceneObject.components.AnimationPlayer;
-  await playerControls(local).autoplay('Run');
-  const [walk] = current.clips.toDescriptor(false);
+  await playerControls(local).autoplay(run);
+
   const failure = delayFailure(scene, 'persistOverrideEdit');
   const speed = playerControls(local).speed(4);
   await failure.ready;
-  const assignment = assignClips(local, [walk]);
+  const assignment = playerControls(local).autoplay(walk);
   failure.reject();
   await Promise.all([speed, assignment]);
   await scene.pendingSaves;
   const [saved] = await reopened();
   for (const node of [local, saved]) {
     const player = node.sceneObject.components.AnimationPlayer;
-    assert.deepEqual(structuredClone(player.toDescriptor(true)), { clips: [walk] });
-    assert.equal(player.effectiveAutoplay, 'Walk');
+    assert.deepEqual(structuredClone(player.toDescriptor(true)), { autoplay: walk });
+    assert.equal(player.autoplay.get(), walk);
     assert.equal(node.animationPlayerRuntime.speed, 1);
   }
   await scene.stepSceneHistory('undo');
-  assert.deepEqual(structuredClone(current.toDescriptor(true)), { autoplay: 'Run' });
+  assert.deepEqual(structuredClone(current.toDescriptor(true)), { autoplay: run });
 });
 
 const projectTypes = load('src/Project/Types/types.ts');
@@ -7381,8 +7382,8 @@ test('cached switches stop playback, preserve handles and release scenes on proj
   });
   mobx.runInAction(() => { editor.project.projectItems = { items: [{ items }] }; });
   const handles = [...tintHandles(local), ...tintHandles(other)];
-  const clips = local.sceneObject.components.AnimationPlayer.clips;
-  const observers = () => mobx.getObserverTree(clips, 'value').observers?.length ?? 0;
+  const autoplay = local.sceneObject.components.AnimationPlayer.autoplay;
+  const observers = () => mobx.getObserverTree(autoplay, 'value').observers?.length ?? 0;
   const idle = observers();
   const detached = t.mock.method(local.particleSystem, 'detachEmitter');
   const resets = t.mock.method(local.particleSystem, 'resetSimulation');
@@ -7746,7 +7747,7 @@ for (const placement of [false, true]) {
   });
 }
 
-test('nested player overrides inherit independently, undo, reload and protect assigned clips', async () => {
+test('nested player overrides inherit independently, undo, reload and protect autoplay clips', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
     user: process.env.DB_USER, database: process.env.DB_DATABASE,
@@ -7771,7 +7772,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
       await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
         [scene.name, scene === main ? 'scene' : 'tree-node', scene.id, project.rootFolder]);
     }
-    const base = { clips: [], speed: 1, autoplay: null };
+    const base = { speed: 1, autoplay: null };
     await db.query("insert into components(scene_object_id,type,props) values ($1,'AnimationPlayer',$2)",
       [leaf.objectId, JSON.stringify(base)]);
     const group = await Scene.fromDescriptor(outer);
@@ -7787,8 +7788,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
       await delay(0);
       assert.deepEqual([...node.scene.saveErrors.values()], []);
     }
-    const clips = [{ alias: 'Walk', clipId }];
-    await assignClips(inner, clips);
+
     await playerControls(inner).speed(2);
     assert.deepEqual([...group.saveErrors.values()], []);
     const scene = await Scene.fromDescriptor(main);
@@ -7802,7 +7802,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
     };
     assert.equal(player(first).hasOverrides, false);
     assert.equal(player(first).speed.get(), 2);
-    assert.deepEqual(player(first).toDescriptor(false).clips, clips);
+
     const undoCount = scene.sceneUndo.length;
     const live = first.animationPlayerRuntime;
     assert.equal(live.speed, 2);
@@ -7813,14 +7813,14 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal(scene.sceneUndo.length, undoCount);
     assert.equal(player(first).hasOverrides, false);
     player(first).previewClipId = clipId;
-    await assignClips(first, structuredClone(clips));
+
     await playerControls(first).speed(2);
     await playerControls(first).autoplay('');
     assert.equal(scene.sceneUndo.length, undoCount);
     assert.equal(player(first).previewClipId, clipId);
     assert.equal(player(first).hasOverrides, false);
     const modifier = first.getTopLevelModifierNode().modifierNode;
-    for (const value of [{ speed: 0 }, { clips: [{ alias: 'Bad', clipId: other }] }, { autoplay: 'Missing' }]) {
+    for (const value of [{ speed: 0 }, { autoplay: other }, { clips: [] }, { autoplay: 'Missing' }]) {
       const response = await request('PUT', '/api/node-modifications', {
         sceneId: main.id, modifierNodeId: modifier.id, pathId: first.getPathId(modifier),
         change: { key: 'AnimationPlayer', previous: null, value, target: { nodeId: first.id, sceneId: first.sceneId } },
@@ -7853,7 +7853,7 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal((await read()).speed.toDescriptor(true), 2);
     await scene.stepSceneHistory('redo');
     assert.equal((await read()).hasOverrides, false);
-    await playerControls(first).autoplay('Walk');
+    await playerControls(first).autoplay(clipId);
     await playerControls(first).autoplay('');
     assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { autoplay: null });
     await scene.stepSceneHistory('undo');
@@ -7865,29 +7865,29 @@ test('nested player overrides inherit independently, undo, reload and protect as
     await scene.pendingSaves;
     assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { autoplay: null });
     await scene.stepSceneHistory('undo');
-    assert.equal(player(first).effectiveAutoplay, 'Walk');
+    assert.equal(player(first).autoplay.get(), clipId);
     assert.equal(scene.beginPropertyEdit(first, {
       componentType: 'AnimationPlayer', path: ['machine'], field: player(first).machine, defaultValue: undefined,
     }), undefined);
     await playerControls(first).speed(3);
     assert.deepEqual([...scene.saveErrors.values()], []);
-    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { speed: 3, autoplay: 'Walk' });
+    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { speed: 3, autoplay: clipId });
     assert.equal(player(second).speed.get(), 2);
-    assert.equal(player(second).effectiveAutoplay, null);
+    assert.equal(player(second).autoplay.get(), null);
     await scene.stepSceneHistory('undo');
     assert.equal(player(first).speed.get(), 2);
-    assert.equal(player(first).effectiveAutoplay, 'Walk');
+    assert.equal(player(first).autoplay.get(), clipId);
     await scene.stepSceneHistory('redo');
     assert.equal(player(first).speed.get(), 3);
     await scene.instantiatePrefab(outer.id, scene.root);
     const pinned = scene.root.children[2].children[0];
     await playerControls(pinned).speed(6);
     player(second).previewClipId = clipId;
-    const assignments = player(second).clips.get();
+
     await menu(first, 'speed', 'Apply as override in Group');
     assert.equal(player(second).speed.get(), 3);
     assert.equal(player(second).previewClipId, clipId);
-    assert.equal(player(second).clips.get(), assignments);
+
     assert.equal(player(pinned).speed.get(), 6);
     await playerControls(pinned).removeOverride('speed');
     assert.equal(player(pinned).speed.get(), 3);
@@ -7900,57 +7900,42 @@ test('nested player overrides inherit independently, undo, reload and protect as
     assert.equal(player(second).speed.get(), 2);
     await menu(first, 'speed', 'Revert Override');
     assert.equal((await read()).speed.get(), 2);
-    await assignClips(first, []);
-    assert.equal((await read()).effectiveAutoplay, null);
-    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { clips: [] });
-    assert.deepEqual((await read()).toDescriptor(false).clips, []);
-    await assignClips(first, structuredClone(clips));
-    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { clips });
-    await scene.stepSceneHistory('undo');
-    assert.deepEqual(structuredClone((await read()).toDescriptor(true)), { clips: [] });
-    await scene.stepSceneHistory('undo');
-    assert.equal((await read()).effectiveAutoplay, 'Walk');
+
     await menu(first, 'autoplay', 'Revert Override');
     assert.equal((await read()).hasOverrides, false);
-    const local = [{ alias: 'Run', clipId }];
-    await assignClips(first, local);
-    await playerControls(first).autoplay('Run');
-    await menu(first, 'clips', 'Revert Override');
-    assert.equal((await read()).hasOverrides, false);
-    await scene.stepSceneHistory('undo');
-    assert.equal(player(first).effectiveAutoplay, 'Run');
-    await menu(first, 'clips', 'Apply as override in Group');
-    assert.deepEqual(player(second).toDescriptor(false).clips, local);
+    await playerControls(first).autoplay(clipId);
     await menu(first, 'autoplay', 'Apply as override in Group');
-    assert.equal(player(second).effectiveAutoplay, 'Run');
+    assert.equal(player(second).autoplay.get(), clipId);
     await scene.stepSceneHistory('undo');
-    await scene.stepSceneHistory('undo');
-    await menu(first, 'clips', 'Revert Override');
-    await playerControls(inner).autoplay('Walk');
+    assert.equal(player(second).autoplay.get(), null);
+    await menu(first, 'autoplay', 'Revert Override');
+    await playerControls(inner).autoplay(clipId);
+
     const updated = await Scene.fromDescriptor(main);
     const [one, two] = updated.root.children.map(node => node.children[0]);
-    assert.equal(player(one).effectiveAutoplay, 'Walk');
+    assert.equal(player(one).autoplay.get(), clipId);
     await playerControls(one).autoplay('');
-    assert.equal(player(two).effectiveAutoplay, 'Walk');
+    assert.equal(player(two).autoplay.get(), clipId);
     const refreshed = await Scene.fromDescriptor(main);
     const muted = refreshed.root.children.find(node => node.actualNodeId === updated.root.children[0].actualNodeId);
-    assert.equal(player(muted.children[0]).effectiveAutoplay, null);
+    assert.equal(player(muted.children[0]).autoplay.get(), null);
     assert.equal(player(muted.children[0]).hasOverrides, true);
     await playerControls(one).removeOverride('autoplay');
-    assert.equal(player(one).effectiveAutoplay, 'Walk');
+    assert.equal(player(one).autoplay.get(), clipId);
     assert.equal((await request('DELETE', '/api/animation-clips/' + clipId)).status, 409);
-    await menu(inner, 'clips', 'Apply to Actor');
+
     await menu(inner, 'autoplay', 'Apply to Actor');
     const definition = async () => player((await Scene.fromDescriptor(leaf)).root).toDescriptor(false);
-    assert.deepEqual((await definition()).clips, clips);
-    assert.equal((await definition()).autoplay, 'Walk');
-    await assignClips(inner, []);
-    await menu(inner, 'clips', 'Apply to Actor');
+
+    assert.equal((await definition()).autoplay, clipId);
+    await playerControls(inner).autoplay('');
+    await menu(inner, 'autoplay', 'Apply to Actor');
+
     assert.equal((await definition()).autoplay, null);
     await group.stepSceneHistory('undo');
-    assert.equal((await definition()).autoplay, 'Walk');
+    assert.equal((await definition()).autoplay, clipId);
     await group.stepSceneHistory('redo');
-    assert.deepEqual((await read()).toDescriptor(false).clips, []);
+
     assert.deepEqual(structuredClone(await definition()), base);
     await expectSuccess(request('DELETE', '/api/animation-clips/' + clipId));
   } finally {
@@ -8001,7 +7986,7 @@ test('nested animated light cubes isolate live changes from overrides, history a
     }));
     const components = {
       Transform: { translate: [4, 0, 0] }, Light: { color: [1, 1, 1, 1] }, Cube: { materialId: material.id },
-      AnimationPlayer: { clips: [{ clipId: clip.id, alias: 'Flash' }], autoplay: 'Flash', speed: 1 },
+      AnimationPlayer: { autoplay: clip.id, speed: 1 },
     };
     for (const [type, props] of Object.entries(components)) {
       await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
@@ -8160,7 +8145,7 @@ test('nested animated light cubes isolate live changes from overrides, history a
 });
 
 function bindingObject(components = {}) {
-  const fields = { Transform: {}, AnimationPlayer: { clips: [{ clipId: 1, alias: 'Main' }], autoplay: 'Main' },
+  const fields = { Transform: {}, AnimationPlayer: { autoplay: 1 },
     ...components };
   return sceneObjectModule.default.fromDescriptor({
     id: 1, name: 'Actor', components: Object.keys(fields),
@@ -8215,7 +8200,7 @@ test('nested blend playback orders events across a fade and releases inactive ch
     enabled: true, entry: 'a', states: [{ id: 'a', clipId: 1 }, { id: 'b', clipId: 2 }],
     transitions: [{ from: 'a', to: 'b', fade: 1 }], parameters: [], layers: [{ clipId: 3, weight: 0.5 }],
   };
-  const actor = bindingActor({ AnimationPlayer: { clips: [], autoplay: null, speed: 1, machine } });
+  const actor = bindingActor({ AnimationPlayer: { autoplay: null, speed: 1, machine } });
   const event = (name, time) => ({ kind: 'event', name, time });
   const clips = [
     { duration: 1, loop: true, tracks: [], sequence: [{ kind: 'clip', time: 0, clipId: 4 }] },
@@ -8375,9 +8360,9 @@ test('playback and pinned preview release their binding observers across repeate
   const player = node.sceneObject.components.AnimationPlayer;
   const rebuild = t.mock.method(playback, 'rebuild');
   const observers = (owner, key) => mobx.getObserverTree(owner, key).observers?.length ?? 0;
-  const idle = observers(player.clips, 'value');
+  const idle = observers(player.autoplay, 'value');
   const check = (session, scene) => {
-    assert.equal(observers(player.clips, 'value'), idle + Number(session));
+    assert.equal(observers(player.autoplay, 'value'), idle + Number(session));
     assert.equal(observers(clips, 1), Number(scene));
   };
   const preview = { position: [5, 0, 0] };
@@ -8415,7 +8400,7 @@ test('playback and pinned preview release their binding observers across repeate
 test('paused bindings isolate material edits, preserve commands across reparenting and release removed nodes', t => {
   const make = (id, player = false) => {
     const components = new Map([['Transform', {}], ['Cube', { materialId: 1 }]]);
-    if (player) components.set('AnimationPlayer', { clips: [{ clipId: id, alias: 'Tint' }], autoplay: 'Tint' });
+    if (player) components.set('AnimationPlayer', { autoplay: id });
     const object = HeadlessSceneObject.fromDescriptor({ id, name: 'Object' }, components);
     object.components = mobx.observable.object(object.components, {}, { deep: false });
     return new SceneNode.default(id, 1, object, {});
@@ -8499,7 +8484,7 @@ test('paused bindings isolate material edits, preserve commands across reparenti
 
 test('nested clip replacement recovers missing tracks and respects prefab addresses while paused', t => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Player' }, new Map([
-    ['Transform', {}], ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' }],
+    ['Transform', {}], ['AnimationPlayer', { autoplay: 1 }],
   ]));
   const root = new SceneNode.default(1, 1, object, {});
   const child = new SceneNode.default(2, 1, HeadlessSceneObject.fromDescriptor({ id: 2, name: 'Child' },
@@ -8548,7 +8533,7 @@ test('nested clip replacement recovers missing tracks and respects prefab addres
 
 test('pinned preview drops removed overlays even when the selected clip is unchanged', async () => {
   const make = id => new SceneNode.default(id, 1, HeadlessSceneObject.fromDescriptor({ id, name: 'Node' },
-    new Map([['Transform', {}], ['AnimationPlayer', { clips: [], autoplay: null }]])), {});
+    new Map([['Transform', {}], ['AnimationPlayer', { autoplay: null }]])), {});
   const root = make(1), child = make(2);
   root.addNode(child);
   const playback = new playbackModule.default(root, {});
@@ -8569,7 +8554,7 @@ test('paused blends resample only changed destinations and keep live fallback ch
     enabled: true, entry: 'a', states: [{ id: 'a', clipId: 1 }], transitions: [], parameters: [],
     layers: [{ clipId: 2, weight: 0.5 }],
   };
-  const components = { AnimationPlayer: { clips: [], autoplay: null, machine },
+  const components = { AnimationPlayer: { autoplay: null, machine },
     Light: { linear: 2 }, Cube: { materialId: 1 } };
   const actor = bindingActor(components);
   const sibling = new SceneNode.default(2, 1, bindingObject(components), {});
@@ -8654,7 +8639,7 @@ test('paused frames preserve emitter order and replay only when membership or se
 test('repeated evaluation reuses rows, keeps paused live channels current and releases old masks', async t => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Reuse' }, new Map([
     ['Transform', { translate: [1, 2, 3] }], ['Cube', { materialId: 1 }],
-    ['AnimationPlayer', { clips: [{ clipId: 1, alias: 'X' }, { clipId: 2, alias: 'Y' }], autoplay: 'X' }],
+    ['AnimationPlayer', { autoplay: 1 }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const key = (time, value) => ({ time, value, interpolation: 'linear' });
@@ -8733,7 +8718,7 @@ test('paused particle replay publishes the final pose to the Inspector once, inc
     id: 1, name: 'Emitter', components: ['Transform', 'ParticleSystem', 'AnimationPlayer'],
   }, new Map([
     ['Transform', {}], ['ParticleSystem', { renderer: { materialId: 1 } }],
-    ['AnimationPlayer', { clips: [{ alias: 'Show', clipId: 1 }], autoplay: 'Show' }],
+    ['AnimationPlayer', { autoplay: 1 }],
   ]));
   const node = new SceneNode.default(1, 1, object, {});
   const graph = new SceneGraph();

@@ -127,7 +127,7 @@ Run `npm run test:scene-history`. The probes use production playback and scene c
 2. Supply a missing nested clip, revise it and change the target's prefab boundary. Check the pose immediately while paused. Only the first reachable descendant track and changed addresses need hierarchy discovery. Unrelated clips leave the plan intact.
 3. Replace a Light and Particle System in one action. Expect one reconciliation. Check the detached owners, the new color array and emission-rate reader, then remove and restore the Light.
 4. Rename an exposed shader field while keeping its ID, change its type and restore it. Check handle identity, missing tracks and restored unkeyed values for both the Cube and emitter. Material-only changes must leave player plans, layout and particle simulation intact.
-5. Repeat playback and pinned previews three times. Count observers on the player's clip assignments and the library entry. Include scrubbing, unpinning and Stop with a preview active. After Stop, change clips and shaders and check that no reconciliation occurs.
+5. Repeat playback and pinned previews three times. Count observers on the player's Autoplay field and the library entry. Include scrubbing, unpinning and Stop with a preview active. After Stop, change clips and shaders and check that no reconciliation occurs.
 
 ## Scene and binding lifetimes
 
@@ -216,21 +216,21 @@ Run `npm run test:scene-history` to check these cases against temporary PostgreS
 
 Run `npm run test:inspector-saved`. The [browser fixture](../tests/inspector/persistence.jsx) mounts a hierarchy row for Stage and a nested Box. Escape cancels the edit. Enter trims the name and creates one history step. Undo and Redo refresh the visible row.
 
-Both Stage and Box start with Slide assigned and autoplay enabled. Unassign on Stage clears the alias, and Undo restores it. On one Box, switch Autoplay to Off and back to Slide to create an explicit local selection. Unassign removes that selection and the clip in one step. Undo restores the local selection. Redo and reopen by enclosing Rig ID. Clips should be blue, Autoplay inherited and unavailable, and the sibling unchanged.
+Both Stage and Box start with Slide as their Autoplay clip. Set Stage to Off and undo. On one nested Box, choose Off, undo and redo. Reopen by enclosing Rig ID. Autoplay should be blue and set to Off, with its sibling still playing Slide.
 
-Select Slide again and reopen to verify explicit clip membership with inherited autoplay. Undo, Revert, undo Revert, Apply to Box and undo Apply. The [database check](../tests/inspector/saved.mjs) requires both source players to keep Slide and exactly one modified Box to have the name Lead box and an empty local clip list. No local autoplay key should remain.
+Select Slide for preview. Check that the local Autoplay and scene undo depth remain unchanged. Revert, undo Revert, Apply to Box and undo Apply. The [database check](../tests/inspector/saved.mjs) requires both definitions to keep Slide’s ID and exactly one modified Box with the name Lead box and a null autoplay override.
 
 Run `npm run test:scene-history` for the [navigation test](../tests/scene-history/scene-history.test.cjs). It loads the production store with project and renderer startup stubbed. Two scene switches wait on a rejected placement rename and a successful follow-up queued during the wait. Only the latest destination opens. Two competing project switches also wait for a failed definition rename to roll back before leaving.
 
 ## Animation Player assignments and renames
 
-Run `npm run test:inspector` to reject Unassign from the mounted Animation Dock on a definition and a nested placement. The HTTP fixture checks a single failed request, restored clips and autoplay, unchanged override membership and undo depth, then a successful retry and Undo.
+Run `npm run test:inspector` to reject Autoplay edits on a definition and a nested placement. Check a single failed request, restored autoplay, unchanged override membership and undo depth, then a successful retry and Undo.
 
 Run `npm run test:scene-history` for the PostgreSQL cases. Two Rig placements share an Actor. Reopen the scene by Rig placement ID after each operation so the two nested Actors remain distinguishable.
 
-- Repeat the current list and verify the preview selection survives. With inherited autoplay Walk, assign only Run. The stored override should contain only the clip list. Autoplay still inherits Walk and has no effective selection. Undo restores Walk. Repeating the list should send no request. Removing a clip and its local autoplay alias should send one placement request.
-- Give one Actor a local speed and autoplay Run. Reordering Walk and Run preserves Run. Removing Run restores inherited Walk, clears the preview choice and adds one undo step. Undo restores both assignments and the local Run alias. Redo restores inheritance. Set Autoplay to Off and change clips again. The local null must survive.
-- Hold and reject a clip assignment while a speed edit queues, then reverse the order in a fresh scene. Only the successful edit should survive in the live player, storage and history. The sibling must retain its inherited settings.
+- Select a saved clip for preview and verify that the player, history and storage stay unchanged. Change Autoplay to another project asset and check that the preview stays selected. Repeat the same choice and verify no additional history entry.
+- Run the migration regression against nested legacy data. It exercises alias redirection, local aliases resolved through an intermediate prefab, inherited values masked by an empty list, unrelated overrides and repeated migration.
+- Hold and reject an Autoplay edit while a speed edit queues, then reverse the order in a fresh scene. Only the successful edit should survive in the live player, storage and history. The sibling retains its inherited settings.
 - Rename a definition and a nested placement with surrounding spaces. Both labels should change immediately and display the trimmed name. Blank input does nothing. Reject the save and check that the previous label and override membership return, with an error and no unsaved draft. A successful follow-up clears the error and creates one rename step from the confirmed name. Repeating the same name adds no step. Exercise Undo and Redo, then verify that stale Undo leaves the stack intact. The definition check changes the open label. The placement check writes through a second open scene.
 - Queue another rename while the first is pending. Reject the first and check that the newer label stays visible. Verify consecutive successes undo in order. Request Undo while a failing rename is pending and check that it leaves the previous history step untouched.
 - Apply a name to an intermediate prefab. Reject a local rename, then retry and Revert. Both rejection and Revert should restore the intermediate name. Undo Revert and reopen to check the local name and sibling separately.
@@ -240,8 +240,8 @@ Run `npm run test:scene-history` for the PostgreSQL cases. Two Rig placements sh
 
 Run `npm run test:scene-history` for the PostgreSQL checks. The [field batch tests](../tests/scene-history/scene-history.test.cjs) call the scene API directly so they can run alongside the existing Animation Dock tests.
 
-- Replace a placement's Run clip with Walk and remove local Autoplay in the same batch. Inherited Walk should become effective immediately. Check one override request, one undo step, reload, Undo and Redo. Keep the speed override and sibling intact.
-- Assign Off and remove the clip list override. Check that the stored alias is explicitly null. Then assign the inherited alias locally and remove its override without changing the displayed value. Repeat the membership check on a Light field whose override is tracked through placement storage.
+- Change a placement’s speed and remove local Autoplay in the same batch. Inherited Walk should become effective immediately. Check one override request, one undo step, reload, Undo and Redo. Confirm the sibling stays unchanged.
+- Choose Off and check for an explicit null override. Then select the inherited clip locally and remove its override without changing the displayed value. Repeat the membership check on a Light field whose override is tracked through placement storage.
 - Give an emitter a source rate of 12, a Rig override of 20 and a placement rate of 30. Remove the placement rate while disabling emissions. Check the inherited rate of 20 and the sparse local enabled flag. Removing the flag should clear the empty group and component override.
 - Reject the mixed emitter batch alone, during a newer preview and with a later committed rate. Verify rollback, cancellation and persisted history. An invalid batch must leave the active preview untouched.
 

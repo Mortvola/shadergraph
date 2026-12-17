@@ -22,6 +22,7 @@ type PlayerCommand = {
   offset: number, playing: boolean, clipId: number | null,
 };
 type Source = {
+  commandsChanged: ReturnType<typeof createAtom>,
   samples?: Samples, sampleTime?: number, hasEvents: boolean,
   machine?: Machine, sequences: Map<number, Sequence>, clips: Map<number, Clip>, events: PlayerCommand[], span: number,
 };
@@ -228,29 +229,29 @@ export default class Playback {
 
   // Clip revisions and player settings affect sequences and command history.
   // Hierarchy and renderer changes only affect where those sequences write.
-  private compilePlayer(player: AnimationPlayer, preview?: Clip): PlayerPlan {
+  private compilePlayer(player: AnimationPlayer, commandsChanged: ReturnType<typeof createAtom>,
+    preview?: Clip): PlayerPlan {
     let missing = 0;
     const settings = player.bindingSettings;
-    const assignments = settings.clips;
+    commandsChanged.reportObserved();
     const graph = settings.bindingMachine;
     const clips = new Map<number, Clip>();
     const speed = preview ? 1 : player.runtime.speed;
     const machine = !preview && graph?.enabled ? graph : undefined;
-    const entries = machine ? [...machine.states, ...machine.layers] : assignments;
-    if (preview) clips.set(0, { ...preview, loop: false });
-    else for (const entry of entries) {
-      const clip = this.library.find(entry.clipId)?.clip;
-      if (clip) clips.set(entry.clipId, clip);
-      else missing++;
-    }
-    const alias = settings.autoplay;
-    const autoplay = assignments.find(entry => entry.alias === alias);
     const previous = preview ? undefined : this.sources.get(player);
     const entry = machine?.states.find(state => state.id === machine.entry);
-    const clipId = preview ? 0 : entry?.clipId ?? autoplay?.clipId ?? null;
+    const clipId = preview ? 0 : entry?.clipId ?? settings.autoplay;
     const reuse = previous && previous.machine === machine && previous.events[0].clipId === clipId;
     const events: PlayerCommand[] = reuse ? previous.events.slice()
       : [{ speed, start: 0, offset: 0, playing: true, clipId }];
+    // Keep earlier commands seekable without binding every asset in the project.
+    if (preview) clips.set(0, { ...preview, loop: false });
+    else for (const { clipId: id } of machine ? [...machine.states, ...machine.layers] : events) {
+      if (id === null || clips.has(id)) continue;
+      const clip = this.library.find(id)?.clip;
+      if (clip) clips.set(id, clip);
+      else missing++;
+    }
     let span = 0;
     const sequences = new Map<number, Sequence>();
     const reachable = new Set<Clip>();
@@ -275,7 +276,7 @@ export default class Playback {
         events[i] = { ...event, timeline };
       }
     }
-    const source = { span, events, clips, sequences, machine, hasEvents };
+    const source = { commandsChanged, span, events, clips, sequences, machine, hasEvents };
     const tracks: TrackInput[] = [];
     for (const clip of reachable) {
       for (const track of clip.tracks) tracks.push({ source, clip, track, address: addressKey(track.target) });
@@ -293,9 +294,10 @@ export default class Playback {
       }
       let owner = cache.get(node);
       if (owner?.player !== player) {
+        const commandsChanged = createAtom('Player clip commands');
         owner = {
           node, player,
-          plan: computed(() => this.compilePlayer(player, preview)),
+          plan: computed(() => this.compilePlayer(player, commandsChanged, preview)),
         };
         cache.set(node, owner);
       }
@@ -466,9 +468,10 @@ export default class Playback {
         const span = machineSpan(machine, id => this.library.find(id)?.clip.duration ?? 0);
         duration = Math.max(duration, span / speed);
       }
-      const entries = machine?.enabled ? [...machine.states, ...machine.layers] : player.clips.get();
-      for (const entry of entries) {
-        const clip = this.library.find(entry.clipId)?.clip;
+      const entries = machine?.enabled ? [...machine.states, ...machine.layers] : [{ clipId: player.autoplay.get() }];
+      for (const { clipId } of entries) {
+        if (clipId === null) continue;
+        const clip = this.library.find(clipId)?.clip;
         if (clip) duration = Math.max(duration, clip.duration / speed);
       }
     }
@@ -603,6 +606,8 @@ export default class Playback {
     const current = stateAt(source, this.time);
     const initial = source.events[0].clipId;
     const id = command === 'stop' ? null : source.machine ? initial : clipId ?? current?.clipId ?? initial;
+    const bindClip = id !== null && !source.machine && !source.clips.has(id);
+    if (bindClip && !this.library.find(id)?.clip) throw new RangeError('Unknown animation clip');
     const resume = current && (current.timeline ? current.elapsed < current.timeline.endTime(current.elapsed)
       : id === current.clipId && current.time < current.clip.duration);
     const event = {
@@ -618,7 +623,8 @@ export default class Playback {
     source.sampleTime = undefined;
     this.spanChanged.reportChanged();
     this.finished = false;
-    if (event.restart && !this.initial) this.deliver(player, source, this.time, this.time, true);
+    if (bindClip) source.commandsChanged.reportChanged();
+    if (event.restart && !this.initial) this.deliver(player, this.sources.get(player)!, this.time, this.time, true);
     this.displayedTime = undefined;
     this.simulation.invalidate();
     if (command === 'play' && !this.playing) this.play();

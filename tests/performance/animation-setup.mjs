@@ -30,7 +30,7 @@ function inputs(name, count) {
       data.components.push({ sceneObjectId: id, type: 'ParticleSystem', props: { renderer: { materialId: 1 } } });
       tracks.push(track(id, property, { w: [{ time: 0, value: 0.5, interpolation: 'linear' }] }, 'ParticleSystem'));
     } else {
-      const props = { clips: [{ alias: 'move', clipId: 1 }], autoplay: 'move', speed: 1 };
+      const props = { autoplay: 1, speed: 1 };
       if (name === 'nested') props.machine = {
         enabled: true, entry: 'base', states: [{ id: 'base', name: 'Base', clipId: 1, x: 0, y: 0 }],
         transitions: [], parameters: [], layers: [{ clipId: 4, weight: 0.25 }],

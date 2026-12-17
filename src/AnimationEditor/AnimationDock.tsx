@@ -28,8 +28,7 @@ import { fieldId, type MaterialKey } from '../Animation/Material';
 import { shaderManager } from '../Renderer/shaders/ShaderManager';
 import * as transport from '../Animation/Transport';
 import CurveGraph, { colors, frameValues, type Bounds } from './CurveGraph';
-import PlayerSettings, { PlayerClipSelector } from './PlayerSettings';
-import { assignPlayerClips } from '../Inspector/Fields/ComponentFields';
+import PlayerSettings from './PlayerSettings';
 import type Playback from '../Animation/Playback';
 import { sheetRows } from './DopeSheet';
 import ClipTiming from './ClipTiming';
@@ -271,8 +270,6 @@ const AnimationDock = observer(function AnimationDock({
 
   const library = project.clips;
   const clips = library.documents;
-  const assignments = player?.clips.get() ?? [];
-  const assigned = assignments[0]?.clipId;
   const [activeId, setActiveId] = useState(-1);
   const doc = library.find(activeId) ?? clips[0];
   const { clip } = doc;
@@ -290,7 +287,7 @@ const AnimationDock = observer(function AnimationDock({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const instance = !!node && (!node.sceneObject.isTopLevel || !!node.modifierNode);
-  const canAssign = !!node && !node.scene.sceneHistoryPending && (!instance || !!node.getTopLevelModifierNode());
+  const canEditPlayer = !!node && !node.scene.sceneHistoryPending && (!instance || !!node.getTopLevelModifierNode());
   const createRequest = useRef(0);
   const { duration, frameRate: fps, loop } = clip;
   const end = duration * fps;
@@ -408,9 +405,9 @@ const AnimationDock = observer(function AnimationDock({
   React.useLayoutEffect(() => {
     stop();
     setActive(doc.clip.tracks[0]?.target ?? rootPosition);
-    setActiveId(player?.previewClipId ?? assigned ?? -1);
+    setActiveId(player?.previewClipId ?? player?.autoplay.get() ?? -1);
     setCreateError('');
-  }, [node, player, transform, node?.scene.root, library, assigned]);
+  }, [node, player, transform, node?.scene.root, library]);
 
   React.useLayoutEffect(() => {
     if (library.request) {
@@ -915,21 +912,6 @@ const AnimationDock = observer(function AnimationDock({
     </button>;
   }
 
-  function assign(id?: number, replace = false) {
-    if (!node || !player || !canAssign || node.scene.sceneHistoryPending || id === assigned) return;
-    // Keep the preferred clip first. Reopening a scene restores the same choice.
-    const clips = id ? assignments.filter(entry => entry.clipId !== id && !(replace && entry.clipId === doc.id))
-      : assignments.slice(1);
-    if (id) {
-      const existing = assignments.find(entry => entry.clipId === id);
-      const name = library.find(id)?.name ?? 'Clip';
-      let alias = name;
-      for (let n = 2; clips.some(entry => entry.alias === alias); n++) alias = name + ' ' + n;
-      clips.unshift(existing ?? { alias, clipId: id });
-    }
-    assignPlayerClips(node, player, clips);
-  }
-
   async function create(copy: boolean) {
     const name = window.prompt(copy ? 'Save animation as a copy' : 'New animation clip',
       copy ? doc.name + ' Copy' : 'New clip')?.trim();
@@ -943,7 +925,6 @@ const AnimationDock = observer(function AnimationDock({
       if (copy && doc.error && doc.clip === snapshot) void doc.recover(true);
       if (request !== createRequest.current || !entry.itemId) return;
       choose(entry.itemId);
-      if (player && canAssign) assign(entry.itemId, copy);
     } catch (error) {
       if (request === createRequest.current) {
         setCreateError(error instanceof Error ? error.message : 'Could not create clip.');
@@ -967,7 +948,6 @@ const AnimationDock = observer(function AnimationDock({
   function selectClip(event: React.ChangeEvent<HTMLSelectElement>) {
     const id = Number(event.target.value);
     choose(id);
-    if (id > 0 && canAssign) assign(id);
   }
 
   const available = React.useMemo(() => {
@@ -1014,28 +994,20 @@ const AnimationDock = observer(function AnimationDock({
   }
 
   const clipOptions = clips.map(item => <option key={item.id} value={item.id}>
-    {item.name}{item.temporary ? ' (sample)' : assignments.some(a => a.clipId === item.id) ? ' ✓' : ''}
+    {item.name}{item.temporary ? ' (sample)' : ''}
     {item.error ? ' ⚠' : ''}
   </option>);
   const inspector = selected !== node && bound ? 'Previewing parent animation. Stop to edit this player.' : player ? (
     <div className={s.player}>
-      <PlayerClipSelector node={node!} player={player} value={doc.id} onChange={selectClip}>
+      <label>Preview clip <select aria-label="Player clip" value={doc.id} onChange={selectClip}>
         {clipOptions}
-      </PlayerClipSelector>
+      </select></label>
       <button type="button" onClick={() => { show(); play(); }}>{playing ? 'Pause' : 'Play'}</button>
       <button type="button" onClick={stop} disabled={!bound}>Stop</button>
       <button type="button" onClick={() => { show(); preview(); }}>Edit clip</button>
-      {canAssign && assigned && <button type="button" title="Remove the preferred clip from this player"
-        onClick={() => assign()}>Unassign</button>}
-      {canAssign && !doc.temporary && doc.id !== assigned &&
-        <button type="button" onClick={() => assign(doc.id)}>Assign clip</button>}
-      <PlayerSettings key={node!.id} node={node!} player={player} instance={instance} editable={canAssign}
+      <PlayerSettings key={node!.id} node={node!} player={player} instance={instance} editable={canEditPlayer}
         playback={playback} clipId={doc.id} assets={clips.filter(item => !item.temporary)} />
-      <small>
-        {assigned ? 'Assigned · ' + assignments.map(a => library.find(a.clipId)?.name ?? 'Missing clip').join(', ')
-          : 'No saved clip assigned'}
-        {doc.temporary && ' · Sample edits are temporary'}
-      </small>
+      {doc.temporary && <small>Sample edits are temporary</small>}
     </div>
   ) : 'A Transform is required.';
 

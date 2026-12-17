@@ -15,19 +15,7 @@ type Props = {
   node: SceneNode, player: AnimationPlayer, editable: boolean, playback?: Playback, clipId: number,
 };
 
-export const PlayerClipSelector = observer(function PlayerClipSelector({ node, player, children, value, onChange }:
-  Pick<Props, 'node' | 'player'> & {
-    children: React.ReactNode, value: number, onChange: React.ChangeEventHandler<HTMLSelectElement>,
-  }) {
-  const { label, id } = useFieldControl({ node, owner: player, spec: playerFields.clips });
-  // Browsing samples is allowed even when assignment is disabled.
-  return <div>{label}<select id={id} aria-label="Player clip" value={value} onChange={onChange}>
-    {children}
-  </select></div>;
-});
-
 export default observer(function PlayerSettings({ instance, assets, node, player, editable, playback, clipId }: Props) {
-  const clips = player.clips.get();
   const speed = useFieldControl({ node, owner: player, spec: playerFields.speed });
   const machineField = useInspectorField(node, playerFields.machine, player);
   const machine = machineField.value;
@@ -38,7 +26,7 @@ export default observer(function PlayerSettings({ instance, assets, node, player
     setEditing(false);
   }
   const current = playback?.active && !playback.solo ? playback.status(player) : undefined;
-  const assigned = clips.some(entry => entry.clipId === clipId);
+  const saved = assets.some(asset => asset.id === clipId);
   return <>
     {!instance && <button disabled={!editable || (!assets.length && !machine)}
       title={assets.length ? 'Edit state machine' : 'Save a clip to create a state machine'}
@@ -47,9 +35,9 @@ export default observer(function PlayerSettings({ instance, assets, node, player
       active={current?.pose?.state.id} save={saveMachine} close={() => setEditing(false)} />}
     {machine?.enabled && <small>Entry · {machine.states.find(state => state.id === machine.entry)?.name}</small>}
     <ChoiceField node={node} owner={player} spec={playerFields.autoplay} ariaLabel="Autoplay"
-      displayed={player.effectiveAutoplay} disabled={!editable || !clips.length || machine?.enabled}
+      disabled={!editable || !assets.length || machine?.enabled}
       empty={{ label: 'Off', value: null }}
-      choices={clips.map(entry => ({ label: entry.alias, value: entry.alias }))} />
+      choices={assets.map(asset => ({ label: asset.name, value: asset.id }))} />
     <div>
       {speed.label}
       <span><input id={speed.id} key={speed.field.key + ':' + speed.field.value} type="number" aria-label="Player speed"
@@ -72,14 +60,14 @@ export default observer(function PlayerSettings({ instance, assets, node, player
           }
         }} />{playerFields.speed.unit}</span>
     </div>
-    {playback && !playback.solo && (machine?.enabled || clips.length > 0) && <>
-      <button type="button" disabled={!machine?.enabled && !assigned && !current}
+    {playback && !playback.solo && (machine?.enabled || assets.length > 0) && <>
+      <button type="button" disabled={!machine?.enabled && !saved && !current}
         onClick={() => playback.control(player, current?.playing ? 'pause' : 'play',
-          current?.playing ? undefined : assigned ? clipId : current?.clipId ?? undefined)}>
+          current?.playing ? undefined : saved ? clipId : current?.clipId ?? undefined)}>
         {current?.playing ? 'Pause player' : 'Play in scene'}
       </button>
       <button type="button" disabled={!current} onClick={() => playback.control(player, 'stop')}>Stop player</button>
-      {current && <output>{current.pose?.state.name ?? clips.find(c => c.clipId === current.clipId)?.alias}
+      {current && <output>{current.pose?.state.name ?? assets.find(asset => asset.id === current.clipId)?.name}
         {' · '}{current.time.toFixed(2)} s
         {current.pose && current.pose.weight < 1 && ' · Fade ' + Math.round(current.pose.weight * 100) + '%'}
       </output>}

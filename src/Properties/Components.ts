@@ -1,6 +1,6 @@
 import { animated, lightAnimation, transformAnimation } from './Animation';
 import {
-  assetReference, codec, collection, color, defineComponent, enumeration, field, flag, nullable,
+  assetReference, collection, color, defineComponent, enumeration, field, flag, nullable,
   numeric, optional, PropertyRegistry, record, text, vector3,
 } from './Schema';
 import { defaultPointShadowDistance, minPointShadowDistance } from '../Renderer/PointShadowSettings';
@@ -37,17 +37,6 @@ export const cubeProperties = defineComponent('Cube', {
 });
 
 const clipId = assetReference('AnimationClip');
-const clips = collection(record({ alias: text, clipId }));
-function assignments(input: unknown) {
-  const entries = clips.decode(input);
-  const aliases = new Set<string>();
-  for (const { alias } of entries) {
-    if (!alias.trim() || aliases.has(alias)) throw new TypeError('Expected unique nonempty clip aliases');
-    aliases.add(alias);
-  }
-  return entries;
-}
-
 const machine = record({
   enabled: flag, entry: text,
   states: collection(record({ id: text, name: text, clipId, x: numeric(), y: numeric() })),
@@ -62,8 +51,7 @@ const machine = record({
 });
 
 export const playerProperties = defineComponent('AnimationPlayer', {
-  clips: field(codec('collection', assignments, assignments), [], { scriptReadable: true }),
-  autoplay: field(nullable(text), null, { scriptReadable: true }),
+  autoplay: field(nullable(clipId), null, { scriptReadable: true }),
   speed: field(numeric(Number.MIN_VALUE), 1, live),
   machine: field(optional<Machine, Machine>(machine), undefined, { overridable: false, scriptReadable: true }),
 });

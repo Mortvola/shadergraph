@@ -6,7 +6,7 @@ import Inspector from '../../src/Inspector/Inspector';
 import Playback from '../../src/Animation/Playback';
 import { check, finish, settle, type } from './input.mjs';
 
-export async function verifyPersistence({ world, project, view, container, scene, boxes, blue, click, menu }) {
+export async function verifyPersistence({ world, project, view, container, scene, boxes, blue, menu }) {
   const [local, sibling] = boxes(scene);
   const rigId = local.parent.actualNodeId;
   const selectedBox = current => boxes(current).find(node => node.parent.actualNodeId === rigId);
@@ -56,27 +56,24 @@ export async function verifyPersistence({ world, project, view, container, scene
   }
   const autoplay = () => container.querySelector('[aria-label="Autoplay"]');
   await mount(scene.root, playback);
-  await click('Unassign');
-  await saved(scene);
-  const unassigned = (await Scene.fromDescriptor(world)).root.sceneObject.components.AnimationPlayer;
-  check(!unassigned.clips.get().length && unassigned.autoplay.get() === null, 'Definition kept a stale alias');
-  await history(scene, 'undo');
-  check(autoplay().value === 'Slide', 'Undo lost the definition autoplay alias');
-
-  await mount(local, playback);
-  for (const value of ['', 'Slide']) {
-    autoplay().value = value;
+  const id = scene.root.animationPlayerRuntime.autoplay;
+  async function change(value) {
+    autoplay().value = String(value);
     autoplay().dispatchEvent(new Event('change', { bubbles: true }));
     await saved(scene);
   }
-  check(blue('Autoplay'), 'Missing local alias before clip removal');
-  const before = scene.sceneUndo.length;
-  await click('Unassign');
-  await saved(scene);
-  check(blue('Clips') && !blue('Autoplay') && autoplay().disabled && scene.sceneUndo.length === before + 1,
-    'Unassign did not remove the alias in the same step');
+  await change('');
+  const definition = (await Scene.fromDescriptor(world)).root.sceneObject.components.AnimationPlayer;
+  check(definition.autoplay.get() === null, 'Definition retained autoplay');
   await history(scene, 'undo');
-  check(!blue('Clips') && blue('Autoplay') && autoplay().value === 'Slide', 'Undo lost local alias membership');
+  check(autoplay().value === String(id), 'Undo lost the definition autoplay clip');
+
+  await mount(local, playback);
+  const before = scene.sceneUndo.length;
+  await change('');
+  check(blue('Autoplay') && scene.sceneUndo.length === before + 1, 'Off must be an explicit override');
+  await history(scene, 'undo');
+  check(!blue('Autoplay') && autoplay().value === String(id), 'Undo lost inherited autoplay');
   await history(scene, 'redo');
 
   const loaded = await Scene.fromDescriptor(world);
@@ -86,26 +83,23 @@ export async function verifyPersistence({ world, project, view, container, scene
     && edited.sceneObject.name.override && other.sceneObject.name.get() === 'Box', 'Reload lost rename isolation');
   const otherPlayer = other.sceneObject.components.AnimationPlayer;
   const player = edited.sceneObject.components.AnimationPlayer;
-  check(player.autoplay.get() === 'Slide' && player.effectiveAutoplay === null && !player.autoplay.override
-    && otherPlayer.effectiveAutoplay === 'Slide', 'Reload lost autoplay inheritance');
+  check(player.autoplay.get() === null && player.autoplay.override && otherPlayer.autoplay.get() === id,
+    'Reload lost autoplay inheritance');
   await mount(edited, new Playback(loaded.root, project.clips));
-  check(blue('Clips') && !blue('Autoplay') && autoplay().disabled, 'Reload lost the clip override indicator');
+  check(blue('Autoplay') && autoplay().value === '', 'Reload lost the Off override');
   const selector = container.querySelector('[aria-label="Player clip"]');
-  const slide = [...selector.options].find(option => option.textContent === 'Slide');
-  check(slide, 'Missing saved Slide clip');
-  selector.value = slide.value;
+  const count = loaded.sceneUndo.length;
+  selector.value = String(id);
   selector.dispatchEvent(new Event('change', { bubbles: true }));
   await saved(loaded);
-  const assigned = selectedBox(await Scene.fromDescriptor(world)).sceneObject.components.AnimationPlayer;
-  check(assigned.clips.override && assigned.effectiveAutoplay === 'Slide' && !assigned.autoplay.override,
-    'Reassigning the clip lost explicit membership or created an autoplay override');
+  check(loaded.sceneUndo.length === count && autoplay().value === '' && player.previewClipId === id,
+    'Previewing a saved clip changed autoplay or scene history');
+  await menu('Revert Override', 'Autoplay', loaded);
+  check(!blue('Autoplay') && autoplay().value === String(id), 'Revert did not restore inherited autoplay');
   await history(loaded, 'undo');
-  await menu('Revert Override', 'Clips', loaded);
-  check(!blue('Clips') && autoplay().value === 'Slide', 'Revert did not restore inherited clips');
+  check(blue('Autoplay') && autoplay().value === '', 'Undo Revert lost the override');
+  await menu('Apply to Box', 'Autoplay', loaded);
+  check(!blue('Autoplay') && otherPlayer.autoplay.get() === null, 'Apply did not propagate Off');
   await history(loaded, 'undo');
-  check(blue('Clips') && autoplay().disabled, 'Undo Revert lost the clip override');
-  await menu('Apply to Box', 'Clips', loaded);
-  check(!blue('Clips') && !otherPlayer.clips.get().length, 'Apply did not propagate the assignment');
-  await history(loaded, 'undo');
-  check(blue('Clips') && otherPlayer.effectiveAutoplay === 'Slide', 'Undo Apply lost inheritance');
+  check(blue('Autoplay') && otherPlayer.autoplay.get() === id, 'Undo Apply lost inheritance');
 }

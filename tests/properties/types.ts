@@ -24,7 +24,12 @@ lightProperties.fields.color.animation.labels[0] = 'X';
 // @ts-expect-error Default must match the codec
 field(flag, 1);
 
-playerProperties.encodeOverrides({ autoplay: null, clips: [] });
+playerProperties.encodeOverrides({ autoplay: null });
+playerProperties.encodeOverrides({ autoplay: 42 });
+// @ts-expect-error Autoplay takes a clip ID, not a name
+playerProperties.encodeOverrides({ autoplay: 'Walk' });
+// @ts-expect-error Players no longer have a clip collection
+playerProperties.encodeOverrides({ clips: [] });
 // @ts-expect-error State machines are definition-only
 playerProperties.encodeOverrides({ machine: undefined });
 // @ts-expect-error Nested values are typed

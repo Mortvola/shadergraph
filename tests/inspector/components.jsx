@@ -26,13 +26,13 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     { sceneObjectId: 1, type: 'Cube', props: {} },
     { sceneObjectId: 6, type: 'Cube', props: { materialId: 10 } },
     { sceneObjectId: 4, type: 'AnimationPlayer', props: {
-      clips: [], autoplay: null, speed: 1, machine: {
+      autoplay: null, speed: 1, machine: {
         enabled: true, entry: 'a', states: [{ id: 'a', name: 'Slide', clipId: 1, x: 0, y: 0 }],
         transitions: [], parameters: [{ id: 'p', name: 'Amount', value: 1 }], layers: [],
       },
     } },
     { sceneObjectId: 6, type: 'AnimationPlayer', props: {
-      clips: [{ alias: 'Slide', clipId: 1 }], autoplay: 'Slide', speed: 1,
+      autoplay: 1, speed: 1,
     } },
   ]);
   const scene = await server.load();
@@ -56,7 +56,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     control.dispatchEvent(new Event('change', { bubbles: true }));
     await save();
   }
-  async function rejectUnassign(node, method) {
+  async function rejectAutoplay(node, method) {
     const player = node.sceneObject.components.AnimationPlayer;
     const before = JSON.stringify(player.toDescriptor(true));
     const undo = scene.sceneUndo.length;
@@ -64,20 +64,19 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     let attempts = 0;
     Http[method] = async () => {
       attempts++;
-      throw new Error('Rejected clip removal');
+      throw new Error('Rejected autoplay edit');
     };
     try {
-      button('Unassign').click();
-      await save();
+      await choose(input('Autoplay'), '');
     } finally {
       Http[method] = send;
     }
-    check(attempts === 1 && [...scene.saveErrors.values()].some(error => error.includes('Rejected clip removal')),
-      'Expected a single rejected clip removal');
+    check(attempts === 1 && [...scene.saveErrors.values()].some(error => error.includes('Rejected autoplay edit')),
+      'Expected a single rejected autoplay edit');
     check(scene.sceneUndo.length === undo
-      && JSON.stringify(player.toDescriptor(true)) === before && player.clips.get()[0]?.alias === 'Slide'
-      && player.effectiveAutoplay === 'Slide' && input('Autoplay').value === 'Slide',
-    'Rejected clip removal changed the player, its local overrides or history');
+      && JSON.stringify(player.toDescriptor(true)) === before
+      && player.autoplay.get() === 1 && input('Autoplay').value === '1',
+    'Rejected autoplay edit changed the player, its local overrides or history');
   }
   async function revert(name) {
     field(name).click();
@@ -134,37 +133,43 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await save();
     check(player.speed.get() === 2.5 && blue('Speed') && !button('State machine…'), 'Prefab speed or machine access');
     await choose(input('Autoplay'), '');
-    check(blue('Autoplay') && player.autoplay.get() === null && !player.effectiveAutoplay, 'Explicit autoplay Off');
+    check(blue('Autoplay') && player.autoplay.get() === null, 'Explicit autoplay Off');
     await revert('Autoplay');
-    check(input('Autoplay').value === 'Slide' && !blue('Autoplay'), 'Autoplay revert');
+    check(input('Autoplay').value === '1' && !blue('Autoplay'), 'Autoplay revert');
     await choose(input('Autoplay'), '');
-    await choose(input('Autoplay'), 'Slide');
-    check(blue('Autoplay'), 'Matching an inherited alias cleared the local override');
-    await rejectUnassign(first, 'put');
-    const beforeUnassign = server.writes.length;
-    button('Unassign').click();
-    await save();
-    check(blue('Clips') && !blue('Autoplay') && input('Autoplay').disabled
-      && server.writes.length === beforeUnassign + 1,
-      'Instance clip removal did not clear its invalid local alias atomically');
-    await scene.stepSceneHistory('undo');
+    await choose(input('Autoplay'), '1');
+    check(blue('Autoplay'), 'Matching an inherited clip cleared the local override');
+    await rejectAutoplay(first, 'put');
+    const beforePreview = server.writes.length;
+    const undo = scene.sceneUndo.length;
+    clips.register({ id: 2, projectId: 1, revision: 0, descriptor: clips.find(1).clip }, 'Walk');
     await settle();
-    check(blue('Autoplay') && input('Autoplay').value === 'Slide', 'Instance undo did not restore its alias');
+    const direct = new Playback(scene.root, clips);
+    await select(first, direct);
+    await choose(input('Player clip'), '-1');
+    await choose(input('Player clip'), '2');
+    button('Play in scene').click();
+    await settle();
+    check(direct.status(player)?.clipId === 2 && input('Autoplay').value === '1',
+      'Direct playback should use the preview clip without replacing autoplay');
+    direct.stop();
+    await settle();
+    clips.remove(2);
+    check(!button('Unassign') && !button('Assign clip') && server.writes.length === beforePreview
+      && scene.sceneUndo.length === undo && player.autoplay.get() === 1, 'Preview changed the player');
     const reopened = await server.load();
     check(reopened.root.children[0].children[0].sceneObject.components.AnimationPlayer.speed.get() === 2.5
       && sibling.sceneObject.components.AnimationPlayer.speed.get() === 1, 'Nested player speed persistence');
     await select(scene.root);
     check(button('State machine…'), 'Definition must expose the machine editor');
-    await rejectUnassign(scene.root, 'patch');
+    await rejectAutoplay(scene.root, 'patch');
     const count = server.writes.length;
-    button('Unassign').click();
-    await save();
-    check(input('Autoplay').disabled && server.writes.length === count + 1
-      && server.writes.at(-1).endsWith('/properties'),
-      'Removing the autoplay clip must update both fields together');
+    await choose(input('Autoplay'), '');
+    check(!input('Autoplay').disabled && server.writes.length === count + 1
+      && server.writes.at(-1).endsWith('/property'), 'Autoplay must save one field');
     await scene.stepSceneHistory('undo');
     await settle();
-    check(input('Autoplay').value === 'Slide', 'Undo did not restore the clip and autoplay');
+    check(input('Autoplay').value === '1', 'Undo did not restore autoplay');
 
     const assembly = reopened.root.children[0];
     const playback = new Playback(reopened.root, clips);

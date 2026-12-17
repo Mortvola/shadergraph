@@ -9,7 +9,7 @@ import { store } from '../../src/State/store';
 import { cache, check, fixture, verifyAuthoring } from './scene.mjs';
 
 const idle = async () => {};
-const player = { clips: [{ alias: 'move', clipId: 1 }], autoplay: 'move', speed: 1 };
+const player = { autoplay: 1, speed: 1 };
 const curve = value => [{ time: 0, value, interpolation: 'linear' },
   { time: 4, value: value + 256, interpolation: 'linear' }];
 const move = (nodeId, value) => ({ target: { ...rootPosition, nodeId }, channels: { x: curve(value) } });
@@ -59,7 +59,7 @@ async function players(count, mode = 'players') {
     machine.states.push({ id: 'next', name: 'Next', clipId: 4, x: 1, y: 0 });
     machine.transitions.push({ from: 'base', to: 'next', fade: 2 });
   }
-  if (overlap) add(data, 1, 'AnimationPlayer', { ...player, clips: [{ alias: 'move', clipId: 5 }] });
+  if (overlap) add(data, 1, 'AnimationPlayer', { ...player, autoplay: 5 });
   for (let id = 2; id <= count + 1; id++) {
     add(data, id, 'AnimationPlayer', layered || fade ? { ...player, machine } : player);
   }

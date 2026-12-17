@@ -18,7 +18,7 @@ export function fixture(count, animated = false) {
   if (animated) {
     data.objects[0].components.push('AnimationPlayer');
     data.components.push({ sceneObjectId: 1, type: 'AnimationPlayer', props: {
-      clips: [{ alias: 'move', clipId: 1 }], autoplay: 'move', speed: 1,
+      autoplay: 1, speed: 1,
     } });
   }
   return data;

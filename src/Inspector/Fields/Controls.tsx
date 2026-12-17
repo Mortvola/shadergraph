@@ -109,7 +109,7 @@ export const ColorField = observer(function ColorField<O extends object>(props: 
   </div>;
 });
 
-// Project assets and clip aliases are resolved by the caller on each observed
+// Project assets are resolved by the caller on each observed
 // render. The empty option may carry an explicit default on a prefab placement.
 type ChoiceValue = string | number | null | undefined;
 export const ChoiceField = observer(function ChoiceField<O extends object, T extends ChoiceValue>(
