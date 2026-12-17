@@ -221,6 +221,7 @@ const SceneValues = observer(function SceneValues({ playback, node, children }: 
 });
 
 type Props = {
+  onPreviewChange?: (active: boolean) => void;
   playback?: Playback;
   project: Project;
   open: boolean;
@@ -249,7 +250,7 @@ function owner(selected: SceneNode | null | undefined, previewing?: AnimationPla
 }
 
 const AnimationDock = observer(function AnimationDock({
-  playback, project, open, show, close, node: selected, viewport, children,
+  playback, project, open, show, close, node: selected, viewport, children, onPreviewChange,
 }: Props) {
   const [previewing, setPreviewing] = useState<AnimationPlayer>();
   const node = owner(selected, previewing);
@@ -335,6 +336,8 @@ const AnimationDock = observer(function AnimationDock({
   const [height, setHeight] = useState(285);
   const [autoKey, setAutoKey] = useState(false);
   const [recording, setRecording] = useState(false);
+  const previewActive = bound || recording;
+  React.useLayoutEffect(() => { onPreviewChange?.(previewActive); }, [previewActive, onPreviewChange]);
   const [rate, setRate] = useState(0);
   const [reduce, setReduce] = useState(true);
   const take = useRef<Omit<Take, 'time'> & { document: typeof doc, started: number }>();
@@ -1367,7 +1370,7 @@ const AnimationDock = observer(function AnimationDock({
         </div>}
       </section>}
     </div>
-    <AnimationPreviewActive.Provider value={bound || recording}>
+    <AnimationPreviewActive.Provider value={previewActive}>
       <SceneValues playback={playback} node={selected}>{children}</SceneValues>
     </AnimationPreviewActive.Provider>
   </Preview.Provider></PlayerPanel.Provider>;

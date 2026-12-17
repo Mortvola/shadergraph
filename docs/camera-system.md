@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and C6.0 through C6.5.0 are complete. C6.5.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.5.1 are complete. C6.5.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -445,11 +445,11 @@ The [browser checks](../tests/inspector/cameraCreation.jsx) cover root fallback,
 #### Pilot controls (C6.5)
 
 - [x] **C6.5.0** — Implement the pilot session, temporary pose preview, commit and cancellation. Completed December 17, 2026.
-- [ ] **C6.5.1** — Add the Pilot Camera toggle, camera name, exit control, left-drag look and middle-drag pan.
-- [ ] **C6.5.2** — Add camera-relative W/S, A/D and Q/E movement, Shift for faster movement and wheel dolly. Group overlapping inputs into one gesture. Use a 250 ms wheel idle interval.
+- [x] **C6.5.1** — Add the Pilot Camera toggle, exit control, scroll and drag navigation, pinch and Ctrl+wheel dolly. Completed December 17, 2026.
+- [ ] **C6.5.2** — Add camera-relative W/S, A/D and Q/E movement, Shift for faster movement and grouping with overlapping pointer and wheel inputs.
 - [ ] **C6.5.3** — Connect all focus, capture, playback and hierarchy transitions and verify conflict handling end to end.
 
-Camera View opens locked. Offer **Pilot Camera** for an available, editable preview. Show **Piloting** with the camera name and a visible exit control. Pin the target throughout. Selecting another object in the hierarchy leaves the pilot target unchanged. Route navigation inside the image to the camera and suppress viewport picking and object drags while piloting. Use dolly for movement along the viewing axis and leave the lens unchanged.
+Camera View opens locked. Offer **Pilot Camera** for an available, editable preview. Replace **Pilot Camera** with **Exit Pilot** while piloting. Pin the target throughout. Selecting another object in the hierarchy leaves the pilot target unchanged. Route navigation inside the image to the camera and suppress viewport picking and object drags while piloting. Use dolly for movement along the viewing axis and leave the lens unchanged.
 
 - Capture the starting pose on first input. Preview the live Transform locally. End a pointer gesture on release, group held movement keys until the last release, and group wheel events until a short idle interval. Stop residual movement at the boundary. Submit one combined edit per changed gesture. Never save per frame.
 - Escape cancels any unfinished gesture and exits to locked Camera View. Explicit exit also discards unfinished input. Completed gestures remain undoable. Release capture, timers and held movement on every exit.
@@ -457,7 +457,7 @@ Camera View opens locked. Offer **Pilot Camera** for an available, editable prev
 
 ##### Session and preview ownership (C6.5.0)
 
-[CameraPilotSession](../src/Scene/CameraPilotSession.ts) is the programmatic foundation. The controls start in C6.5.1. Open a session with the pinned placement, renderer and a callback that reads the current animation preview or recording state. The session checks camera identity, mode, editability, playback and parent validity. Changing selection leaves it attached to the same camera.
+[CameraPilotSession](../src/Scene/CameraPilotSession.ts) is the programmatic foundation. Open a session with the pinned placement, renderer and a callback that reads the current animation preview or recording state. The session checks camera identity, mode, editability, playback and parent validity. Changing selection leaves it attached to the same camera.
 
 1. Call `begin()` on first input. It returns the starting world pose for this gesture. Keep that snapshot intact and supply desired world poses to `preview()`. A gesture holds the scene's viewport cancellation callback.
 2. [TransformRuntime](../src/Renderer/TransformRuntime.ts) samples position and rotation into the render node. The underlying live vectors, authored fields, animation bindings, lens and scale remain independent. The preview can release only its own sample. Animation can replace it safely.
@@ -465,6 +465,17 @@ Camera View opens locked. Offer **Pilot Camera** for an available, editable prev
 4. Call `cancel()` to abandon unfinished input and close the session. Already submitted edits follow normal scene history. A lost preview, changed parent, conflicting live pose or invalid target aborts further samples and prevents committing the gesture. The input owner must also call cancel immediately on exit, even if no further samples arrive.
 
 The [scene-history tests](../tests/scene-history/scene-history.test.cjs) cover 60 samples without writes, a single nested prefab save, no-op gestures, undo, redo, reload, rejected saves and animation taking over the pose. The [browser test](../tests/inspector/cameraPreview.jsx) checks the rendered preview and restoration while a different object is selected.
+
+##### Pointer controls (C6.5.1)
+
+In **Camera** view, choose a camera and click **Pilot Camera** beside the picker. The button changes to **Exit Pilot**. The picker shows which camera you are editing. Selecting another object in the hierarchy keeps the shot pinned.
+
+- Scroll with two fingers or use the wheel to look around in place. Scroll direction and sensitivity match Scene View. The piloted camera turns around its own axes and stays in position. Left-drag also looks around.
+- Pinch or use Ctrl+wheel to dolly along the viewing axis. This preserves the lens settings, so orthographic objects keep their apparent size. Dolly sensitivity matches the editor camera at its default distance of five scene units.
+- Middle-drag to pan along the camera’s right and up axes, including roll. Orthographic panning follows the visible height. Perspective panning uses the field of view at a reference distance of five scene units.
+- A scroll or pinch gesture finishes after 250 ms of inactivity. If a drag overlaps it, release anywhere to finish one combined edit. Press **Escape** or click **Exit Pilot** to return to locked Camera View and discard any unfinished movement. Undo reverses the last completed gesture.
+
+[Pointer controls](../src/Scene/useCameraPilot.tsx) track rotation from the starting pose and accumulate translation along the current camera axes. Cancelling a session clears the idle timer and releases pointer capture. The [browser checks](../tests/inspector/cameraPreview.jsx) exercise native drags outside the image, scroll and pinch grouping, Escape, undo, a rolled orthographic pan, focus loss, camera and mode switches, and playback restrictions.
 
 #### Acceptance checks (C6.6)
 

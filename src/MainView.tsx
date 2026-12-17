@@ -216,9 +216,10 @@ const MainView: React.FC = observer(() => {
           </Container>
         </Navbar>
         <AnimationDock playback={playback} project={project} open={animationOpen && !graph} node={scene?.selectedNode}
+          onPreviewChange={viewport.onPreviewChange}
           show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
           <SceneViewport renderer={mainView} scene={scene} renderScale={renderScale}
-            outputAspect={framing.aspect} mode={viewport.mode}>
+            outputAspect={framing.aspect} mode={viewport.mode} pilot={viewport.pilot}>
             {viewport.message}
             {gpuTimingVisible && (
               <aside className={styles.gpuTiming} aria-label="GPU timing">

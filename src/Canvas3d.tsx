@@ -11,6 +11,7 @@ type PropsType = {
   children?: React.ReactNode,
   pointerHandlers?: Pick<React.DOMAttributes<HTMLCanvasElement>,
     'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>,
+  onCanvasWheel?: (event: WheelEvent) => void,
   onWheel?: (event: React.WheelEvent<HTMLDivElement>) => void,
 }
 
@@ -22,10 +23,19 @@ const Canvas3d: React.FC<PropsType> = ({
   children,
   pointerHandlers,
   onWheel,
+  onCanvasWheel,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const options = React.useRef({ renderScale, outputAspect });
   const resize = React.useRef<() => void>();
+
+  // React delegates wheel events passively. A pinch over the image must not zoom the browser.
+  React.useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !onCanvasWheel) return;
+    canvas.addEventListener('wheel', onCanvasWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onCanvasWheel);
+  }, [onCanvasWheel]);
 
   React.useLayoutEffect(() => {
     options.current = { renderScale, outputAspect };

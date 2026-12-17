@@ -30,6 +30,7 @@ export default class CameraPilotSession {
     private readonly renderer: Renderer,
     private readonly previewActive: () => boolean,
     private readonly camera: NonNullable<SceneNode['cameraRuntime']>,
+    private readonly onCancel?: () => void,
   ) {}
 
   static restriction(node: SceneNode, renderer: Renderer, previewActive: boolean) {
@@ -43,10 +44,10 @@ export default class CameraPilotSession {
       previewActive || !!node.positionPreview, node.parent, 'camera');
   }
 
-  static open(node: SceneNode, renderer: Renderer, previewActive: () => boolean) {
+  static open(node: SceneNode, renderer: Renderer, previewActive: () => boolean, onCancel?: () => void) {
     const camera = node.cameraRuntime;
     if (!camera || node.scene.cancelViewportDrag || this.restriction(node, renderer, previewActive())) return;
-    return new CameraPilotSession(node, renderer, previewActive, camera);
+    return new CameraPilotSession(node, renderer, previewActive, camera, onCancel);
   }
 
   get active() { return !this.closed; }
@@ -133,8 +134,10 @@ export default class CameraPilotSession {
   }
 
   readonly cancel = () => {
+    if (this.closed) return;
     this.closed = true;
     this.gesture?.preview.release();
     this.detach();
+    this.onCancel?.();
   };
 }

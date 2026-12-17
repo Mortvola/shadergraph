@@ -1,4 +1,4 @@
-/* global document, Event, PointerEvent, WheelEvent, localStorage */
+/* global window, document, Event, PointerEvent, WheelEvent, localStorage */
 import { createRoot } from 'react-dom/client';
 import { observer } from 'mobx-react-lite';
 import CameraPilotSession from '../../src/Scene/CameraPilotSession';
@@ -9,22 +9,23 @@ import SceneViewport from '../../src/SceneViewport';
 import { check, settle, finish, type } from './input.mjs';
 
 export const Preview = observer(function Preview({ renderer, scene, clips }) {
-  const { controls, mode, message, playPreference, onScenePlay, playback } =
+  const { controls, mode, message, playPreference, onScenePlay, playback, pilot } =
     useCameraPreview(renderer, scene.root, clips);
   return <>
     {controls}
     {playPreference}
     <SceneTransport playback={playback} onScenePlay={onScenePlay} />
     <div style={{ width: 320, height: 200 }}>
-      <SceneViewport renderer={renderer} scene={scene} mode={mode} renderScale={1} outputAspect={1}>
+      <SceneViewport renderer={renderer} scene={scene} mode={mode} pilot={pilot} renderScale={1} outputAspect={1}>
         {message}
       </SceneViewport>
     </div>
   </>;
 });
 
-export async function verifyCameraPreview(scene, renderer, first, sibling, input, clips) {
+export async function verifyCameraPreview(scene, renderer, first, sibling, input, clips, dragOutside) {
   const host = document.body.appendChild(document.createElement('div'));
+  host.style.cssText = 'position:fixed;left:10px;top:10px;width:600px;z-index:1000';
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent = '.canvas-wrapper { width:100%; height:100%; position:relative }';
   const view = createRoot(host);
@@ -118,15 +119,116 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     await settle();
     await draw();
     check(renderer.sceneView.hasPose(sibling.cameraRuntime) && renderer.submitted.valid, 'Preview did not recover');
+    const button = text => [...host.querySelectorAll('button')].find(item => item.textContent === text);
+    const enter = async () => {
+      const toggle = button('Pilot Camera');
+      check(toggle && !toggle.disabled, 'Pilot unavailable for an editable camera');
+      toggle.click();
+      await settle();
+      check(button('Exit Pilot') && !button('Pilot Camera') && picker().value === selected,
+        'Exit Pilot did not replace the pilot button beside the pinned camera');
+    };
+    let captured = 0;
+    let released = 0;
+    canvas.addEventListener('gotpointercapture', () => captured++);
+    canvas.addEventListener('lostpointercapture', () => released++);
+    const drag = async (button, escape = false) => {
+      const bounds = canvas.getBoundingClientRect();
+      await dragOutside({ x: bounds.left + 100, y: bounds.top + 100, outside: bounds.right + 20, button, escape });
+      await scene.pendingSaves;
+      await settle();
+      check(!scene.cancelViewportDrag && captured === released && captured > 0, 'Pilot capture was not released');
+    };
+    await enter();
+    scene.setSelected(sibling);
+    await drag('left');
+    check(scene.selectedNode === sibling && picker().value === selected && scene.defaultCameraNode === first,
+      'Look gesture picked a mesh or switched camera');
+    check(scene.sceneUndo.length === count + 1 && scene.undoSceneLabel === 'Undo Pilot Camera'
+      && Math.abs(sibling.transformRuntime.rotation[1] + Math.PI * 24 / 180) < 1e-5
+      && sibling.transformRuntime.position[2] === z + 5 && sibling.cameraRuntime.fieldOfView === 70,
+    'Look did not produce one rotation-only edit');
+    const look = sibling.transformRuntime.rotation.slice();
+    check(button('Exit Pilot'), 'Saving exited pilot mode');
+    await drag('left', true);
+    check(button('Pilot Camera') && scene.sceneUndo.length === count + 1
+      && look.every((v, i) => v === sibling.renderNode.angles[i]), 'Escape failed to restore the last shot');
+    await scene.stepSceneHistory('undo');
+    sibling.transformRuntime.setRotation(0, 0, Math.PI / 2);
+    sibling.cameraRuntime.setLens({ projection: 'Orthographic', orthographicSize: 5 });
+    await draw();
+    await enter();
+    await drag('middle');
+    check(scene.sceneUndo.length === count + 1 && captured === 3
+      && Math.abs(sibling.transformRuntime.position[1] - (y - 6)) < 1e-5
+      && Math.abs(sibling.transformRuntime.position[0] - x) < 1e-5
+      && sibling.cameraRuntime.orthographicSize === 5, 'Middle drag did not pan along rolled camera axes');
+    button('Exit Pilot').click();
+    await settle();
+    check(button('Pilot Camera'), 'Explicit exit did not relock Camera View');
+    await scene.stepSceneHistory('undo');
+    sibling.resetRuntime();
+    await enter();
+    const scroll = (deltaX, deltaY, ctrlKey = false) => {
+      const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX, deltaY, ctrlKey });
+      canvas.dispatchEvent(event);
+      check(event.defaultPrevented, 'Pilot input allowed browser scrolling or zoom');
+    };
+    const idle = async () => {
+      await new Promise(resolve => window.setTimeout(resolve, 300));
+      await scene.pendingSaves;
+      await settle();
+    };
+    scroll(25, 0);
+    scroll(25, 0);
+    check(scene.sceneUndo.length === count && scene.cancelViewportDrag
+      && Math.abs(sibling.renderNode.angles[1] - Math.PI / 18) < 1e-5
+      && sibling.renderNode.translate[2] === z, 'Scroll did not preview a stationary turn');
+    await idle();
+    check(scene.sceneUndo.length === count + 1 && !scene.cancelViewportDrag
+      && Math.abs(sibling.transformRuntime.rotation[1] - Math.PI / 18) < 1e-5,
+    'Scroll burst did not commit one look edit');
+    const dollyLens = sibling.cameraRuntime.fieldOfView;
+    scroll(0, -160, true);
+    scroll(0, -160, true);
+    await idle();
+    check(scene.sceneUndo.length === count + 2 && sibling.cameraRuntime.fieldOfView === dollyLens
+      && Math.abs(sibling.transformRuntime.position[0] - (x - Math.sin(Math.PI / 18))) < 1e-5
+      && Math.abs(sibling.transformRuntime.position[2] - (z - Math.cos(Math.PI / 18))) < 1e-5,
+    'Pinch did not dolly along the viewing axis');
+    scroll(0, 30);
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+    await idle();
+    check(button('Pilot Camera') && !scene.cancelViewportDrag && scene.sceneUndo.length === count + 2
+      && Math.abs(sibling.renderNode.angles[0]) < 1e-5, 'Escape left a wheel edit pending');
+    await scene.stepSceneHistory('undo');
+    await scene.stepSceneHistory('undo');
+    await enter();
+    canvas.addEventListener('gotpointercapture', () => scroll(0, 160, true), { once: true });
+    await drag('left');
+    await idle();
+    check(scene.sceneUndo.length === count + 1 && Math.abs(sibling.transformRuntime.position[2] - z - 0.5) < 1e-5
+      && Math.abs(sibling.transformRuntime.rotation[1] + Math.PI * 24 / 180) < 1e-5,
+    'Overlapping wheel and drag did not produce one combined edit');
+    button('Exit Pilot').click();
+    await settle();
+    await scene.stepSceneHistory('undo');
+    await enter();
     check(floors === 1, 'Camera View submitted the editor floor');
     await mode('scene');
     await draw();
     check(floors === 2 && canvas.getBoundingClientRect().width === 320 && !picker() && renderer.camera.offset === offset
       && editor.every((v, i) => renderer.camera.cameraToWorld[i] === v), 'Editor camera changed');
     await mode('camera');
-    check(picker().value === selected, 'Mode switch lost the preview');
+    check(picker().value === selected && button('Pilot Camera'), 'Mode switch lost the preview or retained piloting');
+    await enter();
+    window.dispatchEvent(new Event('blur'));
+    await settle();
+    check(button('Pilot Camera'), 'Focus loss left the camera unlocked');
+    await enter();
     const other = [...picker().options].find(o => o.value && o.value !== selected);
     await change(picker(), other.value);
+    check(button('Pilot Camera'), 'Changing the pinned camera kept piloting active');
     await draw();
     check(!renderer.sceneView.hasPose(sibling.cameraRuntime) && scene.defaultCameraNode === first
       && scene.sceneUndo.length === count, 'Preview picker changed history or default camera');
@@ -143,7 +245,8 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     check(renderer.sceneView.hasPose(sibling.cameraRuntime), 'Unable to choose a camera from the empty state');
     await verifyOutputView({ host, scene, renderer, playback: renderer.playback, mode, picker, selected,
       first, sibling, draw });
-    await verifyPlayPreference(host, mode, picker, selected);
+    await enter();
+    await verifyPlayPreference(host, mode, picker, selected, button);
     check(floors === 2 && scene.sceneUndo.length === count, 'Output View submitted the floor or changed history');
   } finally {
     view.unmount();
@@ -229,7 +332,7 @@ async function verifyOutputView({ host, scene, renderer, playback, mode, picker,
   check(picker().value === selected && renderer.sceneView.hasPose(sibling.cameraRuntime), 'Output lost pinned preview');
 }
 
-async function verifyPlayPreference(host, mode, picker, selected) {
+async function verifyPlayPreference(host, mode, picker, selected, button) {
   const preference = host.querySelector('input[type=checkbox]');
   const current = () => host.querySelector('[aria-label="Viewport mode"]').value;
   const click = async action => {
@@ -242,6 +345,7 @@ async function verifyPlayPreference(host, mode, picker, selected) {
   };
   check(!preference.checked, 'Output on Play must default off');
   await click('Play');
+  check(button('Pilot Camera')?.disabled, 'Playback did not stop and disable piloting');
   check(current() === 'camera', 'Play changed modes without opting in');
   await toggle();
   check(current() === 'output', 'Enabling while playing did not switch immediately');
@@ -253,7 +357,9 @@ async function verifyPlayPreference(host, mode, picker, selected) {
     'Enabling while paused did not switch or resumed playback');
   await toggle();
   check(current() === 'camera' && picker().value === selected, 'Disabling while paused lost the pinned camera');
+  check(button('Pilot Camera')?.disabled, 'Paused playback allowed piloting');
   await click('Stop');
+  check(button('Pilot Camera') && !button('Pilot Camera').disabled, 'Stop did not restore locked Camera View');
   await toggle();
   check(localStorage.getItem('switchToOutputViewOnPlay') === 'true', 'Preference was not saved');
   await click('Step forward');

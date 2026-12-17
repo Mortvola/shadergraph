@@ -65,22 +65,35 @@ try {
   await place(world, rig);
   const args = JSON.stringify({ world, projectId: project.id, clipId: clip.id });
   const result = await runBrowser('tests/inspector/saved.jsx', async ({ evaluate, page }) => {
-    // Pause the browser test at the actual camera button. Only trusted input can acquire pointer capture.
-    const { x, y, outside } = await evaluate(`(async () => {
-      let ready;
-      const pointer = new Promise(resolve => { ready = resolve; });
+    // Drive each requested drag with trusted pointer input, including capture outside the canvas.
+    let step = await evaluate(`(async () => {
+      window.waitForPointer = () => new Promise(resolve => { window.readyPointer = resolve; });
+      const pointer = window.waitForPointer();
       window.savedChecks = window.verifySavedInspector(${args}, coordinates => new Promise(resolve => {
         window.finishPointer = resolve;
-        ready(coordinates);
+        window.readyPointer({ pointer: coordinates });
       }));
       return Promise.race([pointer, window.savedChecks]);
     })()`);
-    const mouse = (type, x, buttons) => page('Input.dispatchMouseEvent',
-      { type, x, y, buttons, button: 'left', clickCount: 1 });
-    await mouse('mousePressed', x, 1);
-    await mouse('mouseMoved', outside, 1);
-    await mouse('mouseReleased', outside, 0);
-    return evaluate('window.finishPointer(); window.savedChecks');
+    while (step.pointer) {
+      const { x, y, outside, button = 'left', escape } = step.pointer;
+      const buttons = button === 'middle' ? 4 : 1;
+      const mouse = (type, x, buttons) => page('Input.dispatchMouseEvent',
+        { type, x, y, buttons, button, clickCount: 1 });
+      await mouse('mousePressed', x, buttons);
+      await mouse('mouseMoved', outside, buttons);
+      if (escape) {
+        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+        await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape' });
+      }
+      await mouse('mouseReleased', outside, 0);
+      step = await evaluate(`(() => {
+        const pointer = window.waitForPointer();
+        window.finishPointer();
+        return Promise.race([pointer, window.savedChecks]);
+      })()`);
+    }
+    return step;
   }, [omitFont], 'es', origin);
   const source = await db.query(
     'select props from components where scene_object_id = $1 and type = $2', [emitter.objectId, 'ParticleSystem']);

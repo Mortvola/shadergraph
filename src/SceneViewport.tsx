@@ -11,10 +11,15 @@ import useViewportDrag from './Scene/useViewportDrag';
 import { vec4 } from 'wgpu-matrix';
 import type { SubmittedView } from './Renderer/RenderView';
 
+type CameraNavigation = Pick<Renderer['camera'], 'changeOffset' | 'changeRotation'>;
+
 export default observer(function SceneViewport({
-  renderer, scene, renderScale, outputAspect, mode, children,
+  renderer, scene, renderScale, outputAspect, mode, children, pilot,
 }: {
   renderer: Renderer; scene?: SceneInterface; renderScale: number; outputAspect?: number;
+  pilot?: CameraNavigation & {
+    pointerHandlers: React.ComponentProps<typeof Canvas3d>['pointerHandlers'];
+  };
   mode: ViewMode; children?: React.ReactNode;
 }) {
   const root = scene?.root;
@@ -61,25 +66,27 @@ export default observer(function SceneViewport({
     scene.setSelected(null);
   };
 
-  const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
-    if (mode !== 'scene' || meshDrag.isDragging()) {
-      event.stopPropagation();
-      return;
-    }
-    if (event.ctrlKey) {
-      renderer.camera.changeOffset(event.deltaY * 0.01);
-    }
-    else {
-      renderer.camera.changeRotation(event.deltaX * 0.2, event.deltaY * 0.2)
-    }
-
+  function navigate(event: WheelEvent | React.WheelEvent, camera?: CameraNavigation) {
     event.stopPropagation();
+    if (!camera) return;
+    if (event.ctrlKey) camera.changeOffset(event.deltaY * 0.01);
+    else camera.changeRotation(event.deltaX * 0.2, event.deltaY * 0.2);
   }
 
+  const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
+    navigate(event, mode === 'scene' && !meshDrag.isDragging() ? renderer.camera : undefined);
+  };
+
+  const pilotWheel = pilot && ((event: WheelEvent) => {
+    event.preventDefault();
+    navigate(event, pilot);
+  });
+
   return <Canvas3d renderer={renderer} renderScale={renderScale} outputAspect={outputAspect}
-    className={mode === 'camera' ? styles.cameraFrame : undefined} onWheel={handleWheel}
-    pointerHandlers={interactive
-      ? { ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown } : undefined}>
+    className={pilot ? styles.pilotFrame : mode === 'camera' ? styles.cameraFrame : undefined} onWheel={handleWheel}
+    onCanvasWheel={pilotWheel}
+    pointerHandlers={pilot?.pointerHandlers ?? (interactive
+      ? { ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown } : undefined)}>
     {scene && mode === 'scene' && <SceneOverlay key={scene.id} renderer={renderer} scene={scene} />}
     {children}
   </Canvas3d>;

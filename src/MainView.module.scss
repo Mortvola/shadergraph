@@ -156,7 +156,12 @@
   padding: 1rem;
 }
 
-.cameraFrame > canvas {
+.cameraFrame > canvas,
+.pilotFrame > canvas {
   outline: 1px solid #bbb;
   outline-offset: -1px;
+}
+
+.pilotFrame > canvas {
+  touch-action: none;
 }
