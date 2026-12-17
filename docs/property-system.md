@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.4.5 complete. Milestone 10.5 (scaling) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.5.0 complete. Milestone 10.5.1 (animation setup and retained heap) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -859,6 +859,10 @@ The [integration checks](scene-history-testing.md#runtime-integration-verificati
 
 All 23 workloads passed their original budgets. The [10.0 comparison](property-benchmarks.md#milestone-1045--runtime-integration-verification) recorded one shader allocation miss that passed on repeat. Keep it in the 10.6 review alongside the partial-channel and billboard measurements. Measure setup, retained heap and animation fan-out in 10.5.
 
+## Milestone 10.5.0 — Scaling baseline
+
+The [scaling suite](property-benchmarks.md#milestone-1050--scaling-baseline) captures seven workloads at three sizes on the runtime from `664087a`. Compare new measurements with `npm run bench:scaling`. The original 23 workloads and their limits remain unchanged. Use these new measurements to prioritize profiling in 10.5.1–10.5.4 and require matching outputs before accepting a change.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -885,10 +889,10 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 
 ### Scaling questions to measure
 
-These cases lack representative measurements. Profile them before adding caches or listeners.
+The [initial measurements](property-benchmarks.md#milestone-1050--scaling-baseline) show where to profile. Establish what accounts for the costs before adding caches or listeners.
 
-- [ ] **Animation fan-out.** [Playback](../src/Animation/Playback.ts) still visits all active destinations when reapplying a paused pose. Nested sequences and machine blends rebuild active parts as time advances. Extend the [animation workloads](../tests/performance/animation.mjs) with many independent players, nested blends, overlapping channels and a single paused material edit in a large scene. Separate binding refresh time from pose evaluation and simulation replay. Check live fallback channels, event delivery and output before accepting an optimization.
-- [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) now stores navigation IDs. Measure retained heap after repeated entry and return with large trees. Verify Back, selection and override targets, and check that memory settles after returning to the root. Measure cached project scenes separately because they retain reusable resources.
+- [ ] **Animation fan-out.** [Playback](../src/Animation/Playback.ts) still visits all active destinations when reapplying a paused pose. Nested sequences and machine blends rebuild active parts as time advances. Use the [scaling workloads](../tests/performance/scaling.mjs) to profile independent players, nested blends, overlapping channels and a single paused material edit in a large scene. Separate binding refresh time from pose evaluation and simulation replay. Check live fallback channels, event delivery and output before accepting an optimization.
+- [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) now stores navigation IDs. Investigate the 2.63 MiB residual after disposal in the 512-node baseline. Vary cycle counts and inspect retaining paths. Verify Back, selection and override targets, and check that memory settles after returning to the root. Measure cached project scenes separately because they retain reusable resources.
 
 ## Migration milestones
 
@@ -969,7 +973,12 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.4.3. Verify GPU dirty tracking | [Trace live, animated and masked parameter changes through material and light uploads](#milestone-1043--gpu-dirty-tracking). Check identical values, resource replacement and paused retries. |
 | [x] | 10.4.4. Verify scene and binding lifetimes | [Distinguish cached scene switches, prefab navigation, reparenting and permanent removal](#milestone-1044--scene-and-binding-lifetimes). Check emitters, subscriptions, pending loads and fresh bindings on return. |
 | [x] | 10.4.5. [Verify runtime integration](#milestone-1045--runtime-integration-verification) | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
-| [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
+| [x] | 10.5.0. Establish scaling baseline | [Capture three sizes per workload](#milestone-1050--scaling-baseline) before changing runtime behavior. |
+| [ ] | 10.5.1. Investigate setup and retained memory | Compare animation with 8.0 using identical shader timing. Separate scene construction from playback startup and measure retained heap. |
+| [ ] | 10.5.2. Profile animation fan-out | Compare independent players with nested sequences and overlapping blends. Verify events and poses. |
+| [ ] | 10.5.3. Profile paused updates | Trace a single live material edit across a large paused scene. Preserve fallback channels and avoid needless simulation replay. |
+| [ ] | 10.5.4. Investigate navigation memory | Measure repeated prefab entry and Back, cached switching and disposal. Identify retained objects and check whether memory settles. |
+| [ ] | 10.5.5. Verify scaling changes | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
 
 ## First milestone and performance checks

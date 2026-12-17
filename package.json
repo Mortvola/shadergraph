@@ -43,6 +43,7 @@
     "eslint": "clear && eslint .",
     "madge": "clear && madge -c ./src/index.tsx",
     "knip": "clear && knip",
+    "bench:scaling": "node tests/performance/run-scaling.mjs",
     "bench:animation": "node tests/performance/run.mjs --animation",
     "check:animation": "node tests/performance/check.mjs --animation",
     "bench:particle-edits": "node tests/performance/run.mjs --particle-edits",

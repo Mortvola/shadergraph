@@ -623,3 +623,47 @@ On December 16, 2026 the [integration checks](scene-history-testing.md#runtime-i
 The runtime workload took 0.9 ms median and 1.0 ms p95 for 1,048,576 scalar reads. Allocation sampling reported zero bytes for those reads. The emission rate getter reads a stored number directly. Sampling alone cannot establish that every read is allocation free.
 
 The first run failed the 10.0 shader parameter allocation check at 33,614.4 sampled bytes per step against a 27,864.4 limit. A fresh three-launch animation capture measured 18,887 bytes per step and passed all five workloads against both references. The earlier partial-channel and billboard pose misses did not recur. Retain all three cases for the 10.6 review. The 10.5 scaling measurements still need to cover setup, retained heap, animation fan-out and repeated prefab navigation.
+
+## Milestone 10.5.0 — Scaling baseline
+
+The [scaling reference](../tests/performance/milestone-10/scaling.json) was captured December 16, 2026 on Apple M1, Chrome 159.0.8154.59, with the runtime from `664087a`. The [workloads](../tests/performance/scaling.mjs) use cached scene descriptors and a production browser bundle. They exclude network, database and GPU drawing costs.
+
+Run `npm run bench:scaling` to compare with the reference. Use `npm run bench:scaling -- --capture FILE` on the unchanged runtime for a new environment and `npm run bench:scaling -- --baseline FILE` for subsequent comparisons. Capture requires a new file. The command rejects incompatible environments, incomplete measurements and changed checksums. It reports median timing changes for investigation. Performance thresholds remain with the separate `npm run check:runtime` suite.
+
+### Measurement procedure
+
+Each of three fresh Chrome launches runs 21 cases in the same order. Each case warms a disposable fixture, forces garbage collection and measures setup of a fresh fixture. Setup includes descriptor construction, tree creation and playback startup where applicable. The nested `playMs` measurement covers the synchronous call to `play()`, including reset and initial binding. It is part of setup.
+
+After three warmup batches the runner measures 30 batches in three groups of ten. It divides each batch duration by the operation count to reduce timer rounding. The reference stores each group's output checksum and takes the middle of the three launches for each metric, including the per-launch median and p95. Correctness checks run outside the timed batches. Authoring guards reject save and history attempts.
+
+| Case | Operation | Operations per batch |
+| --- | --- | ---: |
+| Independent players | Advance a frame at 64 Hz with one player per destination. Verify position, live base and event delivery. | 4 |
+| Nested blend | Advance the same players through two levels of clip nesting and a machine layer overlapping the X channel at 25% weight. | 4 |
+| Binding refresh | Alternate two clip revisions before displaying a pose. Verify target counts and sample the final revision on teardown. | 1 |
+| Paused tint | Change one emitter's live tint and present the paused pose. Verify masked alpha, sibling values and zero simulation updates. | 65 |
+| Replay | Invalidate simulation and rebuild a fixed pose and 16 particles through the specified tick, including tick zero. | 5 |
+| Prefab Back | Enter two prefab levels and return twice. Check selection clearing, restored override addresses, hierarchy size and values. | 1 |
+| Cached switch | Switch between two loaded trees and back through scene removal and rendering, preserving root identity. | 32 |
+
+The runner forces garbage collection at each heap checkpoint. Active heap is relative to the pre-setup reading. Growth compares the end of timing with the warmed active fixture. A separate allocation profile covers ten more batches at a 16,384-byte sampling interval. The disposal delta compares the final heap after teardown with the pre-setup reading. These signed process-wide JavaScript heap deltas include shared caches and collection noise. Small negative deltas are possible. Allocation estimates are especially noisy for short operations.
+
+### Baseline results
+
+Sizes are player, destination or leaf-tree node counts. Replay varies elapsed ticks instead. Times are milliseconds per operation. The rightmost columns describe the largest case in each row.
+
+| Workload | Small median (32) | Medium median (128) | Large median (512) | Large p95 | Setup ms | Play ms | Active MiB | Disposal delta MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Independent players | 0.025 | 0.075 | 0.250 | 0.500 | 30.9 | 8.1 | 8.153 | +0.068 |
+| Nested blend | 0.075 | 0.250 | 0.825 | 1.225 | 41.2 | 11.1 | 11.366 | +0.064 |
+| Binding refresh | 0.200 | 0.500 | 2.100 | 3.200 | 21.1 | 5.1 | 5.458 | −0.042 |
+| Paused tint | 0.0031 | 0.0077 | 0.0231 | 0.0323 | 436.0 | 10.1 | 147.857 | −0.087 |
+| Replay (6, 30, 90 ticks) | 0.040 | 0.060 | 0.140 | 0.200 | 2.2 | 0.2 | 0.463 | +0.001 |
+| Prefab Back | 1.900 | 7.700 | 37.800 | 61.300 | 17.5 | — | 4.418 | +2.633 |
+| Cached switch | 0.0063 | 0.0250 | 0.1719 | 0.1813 | 26.2 | — | 8.680 | +0.000 |
+
+A second three-launch comparison matched all 21 outputs. Follow up on these measurements in the [scaling plan](property-system.md#milestone-1050--scaling-baseline).
+
+- At 512 emitters the paused edit took 0.0231 ms. The fixture consumed 147.857 MiB while active, and playback startup accounted for 10.1 ms of 436 ms setup. Profile emitter construction and animation separately before attributing this memory to playback.
+- At 512 players the nested workload took 3.3 times the independent frame time. Inspect sequence evaluation and blending separately. The two workloads differ in both respects.
+- With 512 leaf nodes, heap grew 2.657 MiB across 30 measured prefab round trips. After 10 additional profiled trips and disposal, the residual was 2.633 MiB. The repeat measured 2.660 MiB growth and 2.634 MiB residual. Cached switching left 0.001 MiB on repeat. Check longer runs and retaining paths in 10.5.4 to distinguish bounded caches from continuing retention. The residual alone cannot establish a leak.
