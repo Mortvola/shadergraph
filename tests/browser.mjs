@@ -40,6 +40,7 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
   let buffer = '';
   let gc = [];
   let finishTrace;
+  let snapshotChunks;
   browser.stdio[4].setEncoding('utf8').on('data', chunk => {
     buffer += chunk;
     const messages = buffer.split('\0');
@@ -50,6 +51,8 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
         gc.push(...event.params.value.filter(e => e.ph === 'X' && ['MinorGC', 'MajorGC'].includes(e.name)));
       } else if (event.method === 'Tracing.tracingComplete') {
         finishTrace();
+      } else if (event.method === 'HeapProfiler.addHeapSnapshotChunk') {
+        snapshotChunks?.push(event.params.chunk);
       } else if (pending.has(event.id)) {
         const { resolve, reject } = pending.get(event.id);
         pending.delete(event.id);
@@ -84,6 +87,15 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
     while (!await evaluate(ready)) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
+    async function saveHeapSnapshot(path) {
+      snapshotChunks = [];
+      try {
+        await page('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+        await writeFile(path, snapshotChunks.join(''), { flag: 'wx' });
+      } finally {
+        snapshotChunks = undefined;
+      }
+    }
     async function traceGC(task) {
       gc = [];
       const traced = new Promise(resolve => { finishTrace = resolve; });
@@ -104,7 +116,7 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
     // The renderer initializes WebGPU with top-level await. Keep the CPU
     // benchmark in its original script context.
     await evaluate(format === 'es' ? '(async () => {' + source + '\n})()' : source);
-    return run({ page, evaluate, traceGC, product, jsVersion });
+    return run({ page, evaluate, traceGC, saveHeapSnapshot, product, jsVersion });
   }
   const timeout = setTimeout(() => browser.kill('SIGKILL'), 180000);
   try {

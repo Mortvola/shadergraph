@@ -272,7 +272,7 @@ function nestedFixture(count) {
   return data;
 }
 
-async function navigation(count, cached) {
+export async function navigation(count, cached, watch) {
   const graph = new SceneGraph();
   store.mainView = {
     addSceneNode: node => graph.addNode(node),
@@ -283,6 +283,7 @@ async function navigation(count, cached) {
   const other = cached ? cache(nestedFixture(count)) : undefined;
   for (const item of other ? [scene, other] : [scene]) {
     check(await item.pushTree(4096, 1), item.treeError);
+    watch?.(item);
   }
   scene.renderScene();
   function verify() {
@@ -307,14 +308,18 @@ async function navigation(count, cached) {
     } else {
       runInAction(() => { scene.selectedNode = root.children[0]; });
       check(await scene.pushTree(8192, 2), scene.treeError);
+      watch?.(scene);
       scene.renderScene();
       check(!scene.selectedNode && scene.root.children[0].transformRuntime.position[0] === 20, 'Wrong inner override');
       check(await scene.pushTree(1, 3), scene.treeError);
+      watch?.(scene);
       scene.renderScene();
       check(scene.root.transformRuntime.position[0] === 1, 'Override leaked to definition');
       check(await scene.popTree() && scene.root.sceneId === 2, 'Missing inner tree');
+      watch?.(scene);
       scene.renderScene();
       check(await scene.popTree() && scene.root !== root, 'Missing outer tree');
+      watch?.(scene);
       scene.renderScene();
     }
   }, verify, dispose() {

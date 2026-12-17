@@ -837,3 +837,28 @@ All 18 active fan-out cases matched their expected outputs. To check the effect 
 | Conflicting players | 0.175 → 0.200 | 0.175 → 0.175 |
 
 The first pair showed higher medians across the six active cases. The second pair showed equal or lower medians. The slowdown did not reproduce across both orders. Recheck moving and paused workloads together in 10.5.5.
+
+## Milestone 10.5.4 — Navigation memory
+
+Run `npm run bench:navigation` with the same Chrome setup as the scaling suite. To inspect the disposed 512-node prefab case, use `npm run bench:navigation -- --snapshot /tmp/prefab.heapsnapshot` with an unused filename. Load the file in Chrome DevTools Memory and inspect the largest array backing stores under `WeakSet`. Follow the table edge through the closure context to the property getter. The snapshot runs after the last byte reading and before lifetime probes.
+
+Each case starts a fresh browser, warms three round trips, disposes the fixture and measures a collected baseline. The table shows JS heap in MiB above that baseline in Chrome 159.0.8154.59, V8 15.9.128.52. Each reading follows a task boundary and forced collection. Counts are cumulative. Both workloads run one round trip per cycle without allocation sampling. Prefab navigation enters two definitions and returns twice. Cached switching moves between two loaded scenes and back. The measurements exclude GPU memory and the full editor UI.
+
+| Workload | Nodes | Loaded | 1 | 10 | 30 | 100 | 200 | Disposed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prefab Back | 32 | 0.355 | 0.363 | 0.512 | 0.589 | 0.800 | 0.872 | 0.361 |
+| Prefab Back | 128 | 1.189 | 1.232 | 1.475 | 1.507 | 2.037 | 2.013 | 0.717 |
+| Prefab Back | 512 | 4.395 | 4.430 | 4.908 | 6.607 | 14.131 | 14.168 | 9.682 |
+| Cached switch | 32 | 0.640 | 0.646 | 0.662 | 0.662 | 0.668 | 0.677 | 0.049 |
+| Cached switch | 128 | 2.275 | 2.277 | 2.294 | 2.300 | 2.303 | 2.312 | 0.056 |
+| Cached switch | 512 | 8.756 | 8.737 | 8.758 | 8.758 | 8.758 | 8.761 | 0.053 |
+
+A separate pass samples every installed tree with weak references to the scene, root, a descendant, its render node, live transform, scene object and translation property. At each checkpoint, only the current tree and scene survived prefab navigation. Both cached trees remained available. After disposal all sampled references cleared in all six cases. The fixture checks selection clearing, Back, hierarchy size, modifier path, override values and absence of authoring writes. The scene-history suite separately covers material listeners and emitter teardown.
+
+### Retaining paths
+
+MobX 6.13.7 creates an `initializedObjects` WeakSet per observable accessor in `src/types/observableannotation.ts`. The getters on long-lived prototypes keep these sets alive. V8 can collect their keys while keeping the table capacity. In the 200-cycle snapshot the tables for [override](../src/Renderer/Properties/PropertyBase.ts) and [value](../src/Renderer/Properties/Property.ts) occupied 4 MiB each. [SceneObject.components](../src/Scene/Types/SceneObject.ts) and five [SceneNode](../src/Scene/Types/SceneNode.ts) fields (children, parent, modifierNode, parentModifierNode and newItemType) accounted for another 0.5 MiB each.
+
+A separate paired snapshot run followed the original scaling workload of 3 warm, 30 measured and 10 profiled trips after setup. Across the two disposed states the eight tables grew from 1.375 to 5.500 MiB, accounting for 4.125 MiB of the 4.172 MiB increase. This explains why the original 2.633 MiB reading alone was inconclusive. Capacity grows in steps and varies across browser launches and collection schedules.
+
+A second 200-cycle run left 12.683 MiB after disposal at 512 nodes. A longer exploratory run with different checkpoints grew again around 700 trips and left 12.70 MiB after 1,000. Cached switching settled near the loaded size. **A stable upper bound for repeated reconstruction remains unverified.** Use object lifetime assertions as the regression check and keep byte counts diagnostic. Evaluate changes to observable initialization separately against construction time, heap and editor reactivity.
