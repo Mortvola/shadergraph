@@ -8891,21 +8891,26 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     const copy = await standalone.addChild({ type: 'Camera', props: new cameraModule.default(lens.toDescriptor(false)) },
       'Copy', standalone.root);
     assert.equal(copy.cameraRuntime.fieldOfView, 52);
+    assert.deepEqual([...standalone.cameraPlacements], [child, copy]);
     copy.cameraRuntime.fieldOfView = 70;
     assert.equal(child.cameraRuntime.fieldOfView, 52);
     const index = new references.SceneReferenceIndex(references.descendants(base.root, false));
     const binding = index.bind({ instancePath: [], nodeId: null }, node => !!node.cameraRuntime);
     assert.equal(binding.status, 'incompatible');
     assert.equal(base.root.cameraRuntime, undefined);
+    assert.equal(base.cameraPlacements.size, 0);
     const settings = cameraProperties.decode();
     await base.setComponentPresence(base.root, 'Camera', settings);
     assert.equal(base.root.cameraRuntime.fieldOfView, 45);
+    assert.deepEqual([...base.cameraPlacements], [base.root]);
     assert.equal(binding.status, 'resolved');
     await base.stepSceneHistory('undo');
     assert.equal(binding.status, 'incompatible');
     assert.equal(base.root.cameraRuntime, undefined);
+    assert.equal(base.cameraPlacements.size, 0);
     await base.stepSceneHistory('redo');
     assert.equal(base.root.cameraRuntime.farClip, 1000);
+    assert.ok(base.cameraPlacements.has(base.root));
     assert.equal(binding.status, 'resolved');
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Camera';
     for (const patch of [{ nearClip: -1 }, { nearClip: 5, farClip: 5 }, { projection: 'Invalid' },
@@ -8934,12 +8939,18 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     const historySize = scene.sceneUndo.length;
     first.parent.transformRuntime.enabled = false;
     assert.equal(live.prepareView(view), false);
+    const cameras = scene.cameraPlacements;
+    assert.equal(cameras.size, 2);
+    assert.ok(cameras.has(first) && cameras.has(sibling));
     assert.equal(selected.status, 'inactive');
     assert.equal(sibling.active, true);
     first.parent.transformRuntime.enabled = true;
     assert.equal(selected.status, 'resolved');
     assert.equal(selected.node.cameraRuntime, first.cameraRuntime);
-    for (let frame = 0; frame < 100; frame++) assert.equal(live.prepareView(view), true);
+    for (let frame = 0; frame < 100; frame++) {
+      assert.equal(scene.cameraPlacements, cameras);
+      assert.equal(live.prepareView(view), true);
+    }
     assert.equal(view.pose, live);
     assert.equal(view.lens.far, 100);
     assert.equal(walk.mock.callCount(), 0);
@@ -8986,6 +8997,7 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(camera.cameraRuntime.nearClip, 10);
     await base.setComponentPresence(base.root, 'Camera', null);
     assert.equal(base.root.cameraRuntime, undefined);
+    assert.equal(base.cameraPlacements.size, 0);
     await base.stepSceneHistory('undo');
     assert.equal(base.root.cameraRuntime.fieldOfView, 45);
   } finally {
@@ -9062,6 +9074,7 @@ test('closed scene references follow nested edits atomically with guarded histor
     const index = new references.SceneReferenceIndex(references.descendants(reopened.root, false));
     const placement = index.resolve(converted).node;
     assert.equal(reopened.defaultCameraNode, placement);
+    assert.ok(reopened.cameraPlacements.has(placement));
     assert.equal(placement.parent.actualNodeId, second);
     assert.equal(placement.sceneObject.id, child.sceneObject.id);
     await step('undo');
@@ -9069,6 +9082,8 @@ test('closed scene references follow nested edits atomically with guarded histor
     await step('redo');
     await verify(world, converted, 7);
     await reopened.refreshCachedCamera();
+    assert.ok(!reopened.cameraPlacements.has(placement));
+    assert.ok(reopened.cameraPlacements.has(reopened.defaultCameraNode));
     assert.equal(reopened.defaultCameraNode.parent.actualNodeId, second);
     await step('undo');
     const target = scene.root.children.find(node => node.id === child.id);
@@ -9144,6 +9159,7 @@ test('scene default camera selects one placement, rejects stale writes and follo
     const reopened = await PropertyScene.fromDescriptor(world);
     assert.equal(reopened.defaultCameraNode.actualNodeId, selectedId);
     assert.equal(await scene.pushTree(first.id, first.sceneId), true);
+    assert.deepEqual([...scene.cameraPlacements], [scene.root]);
     assert.equal(scene.defaultCameraNode, undefined);
     assert.equal(scene.canUndoScene, false);
     assert.equal(scene.canRedoScene, false);
@@ -9155,9 +9171,13 @@ test('scene default camera selects one placement, rejects stale writes and follo
     assert.equal(scene.canRedoScene, true);
     assert.equal(scene.defaultCameraNode.actualNodeId, selectedId);
     await scene.deleteNode(scene.defaultCameraNode);
+    assert.equal(scene.cameraPlacements.size, 1);
+    assert.ok(scene.cameraPlacements.has(scene.root.children[0]));
     assert.equal(scene.defaultCameraStatus, 'unassigned');
     await scene.stepSceneHistory('undo');
     assert.equal(scene.defaultCameraNode.actualNodeId, selectedId);
+    assert.equal(scene.cameraPlacements.size, 2);
+    assert.ok(scene.cameraPlacements.has(scene.defaultCameraNode));
     await scene.stepSceneHistory('redo');
     assert.equal(scene.defaultCamera, null);
     await sourceScene.setComponentPresence(sourceScene.root, 'Camera', null);
@@ -9167,6 +9187,9 @@ test('scene default camera selects one placement, rejects stale writes and follo
     assert.equal(sourceScene.defaultCameraStatus, 'incompatible');
     await sourceScene.stepSceneHistory('undo');
     assert.equal(sourceScene.defaultCameraStatus, 'resolved');
+    const placements = scene.cameraPlacements;
+    scene.dispose();
+    assert.equal(placements.size, 0);
   } finally {
     await db.end();
   }

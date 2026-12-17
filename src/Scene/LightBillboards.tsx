@@ -5,6 +5,7 @@ import { vec4, type Mat4 } from 'wgpu-matrix';
 import type Renderer from '../Renderer/Renderer';
 import type Light from '../Renderer/Drawables/Light';
 import useViewportDrag from './useViewportDrag';
+import { projectPoint } from './guideProjection';
 import { projectSpotLightGuide } from './spotLightGuide';
 import useSpotLightDrag from './useSpotLightDrag';
 import type { SceneInterface } from './Types/Types';
@@ -46,14 +47,14 @@ const LightBillboards = observer(function LightBillboards(
         if (guide) nextGuide = { ...guide, light };
       }
 
-      const [x, y, z, w] = vec4.transformMat4(light.worldPosition, viewProjection);
-      if (w > 0 && z >= 0 && z <= w && Math.abs(x) <= w && Math.abs(y) <= w) {
+      const position = projectPoint(vec4.transformMat4(light.worldPosition, viewProjection));
+      if (position) {
         let id = markerIds.current.get(light);
         if (id === undefined) {
           id = nextMarkerId.current++;
           markerIds.current.set(light, id);
         }
-        next.push({ light, id, x: (1 + x / w) * 50, y: (1 - y / w) * 50 });
+        next.push({ light, id, ...position });
       }
     }
 

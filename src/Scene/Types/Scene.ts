@@ -323,6 +323,11 @@ class Scene implements SceneInterface {
 
   private readonly placements = new Map<number, Set<SceneNode>>();
 
+  // The frame listener reads this set directly. Repeated prefab placements
+  // have distinct nodes, and disabling a parent preserves its camera icons.
+  private readonly cameras = new Set<SceneNode>();
+  get cameraPlacements(): ReadonlySet<SceneNode> { return this.cameras; }
+
   private indexSubtree(root: SceneNode, add: boolean) {
     const pending = [root];
     for (let node = pending.pop(); node; node = pending.pop()) {
@@ -330,9 +335,11 @@ class Scene implements SceneInterface {
       const id = node.sceneObject.id;
       const entries = this.placements.get(id);
       if (add) {
+        if (node.cameraRuntime) this.cameras.add(node);
         if (entries) entries.add(node);
         else this.placements.set(id, new Set([node]));
       } else if (entries) {
+        this.cameras.delete(node);
         entries.delete(node);
         if (!entries.size) this.placements.delete(id);
       }
@@ -1685,6 +1692,7 @@ class Scene implements SceneInterface {
 
       if (descriptor === undefined) {
         runInAction(() => {
+          if (componentType === ComponentType.Camera) this.cameras.delete(node);
           node.sceneObject.removeComponent(componentType);
           node.syncRenderComponent(componentType);
         });
@@ -1696,6 +1704,7 @@ class Scene implements SceneInterface {
         runInAction(() => {
           node.sceneObject.updateComponent(componentType, descriptor, false, true);
           node.syncRenderComponent(componentType);
+          if (componentType === ComponentType.Camera) this.cameras.add(node);
         });
       } else node.sceneObject.updateComponent(componentType, descriptor, false, true);
 

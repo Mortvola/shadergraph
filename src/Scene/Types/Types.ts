@@ -38,6 +38,7 @@ export type NodeId = number;
 
 export interface SceneInterface {
   readonly references: ReferenceRemapper;
+  readonly cameraPlacements: ReadonlySet<SceneNode>;
   readonly defaultCamera: SceneObjectReference | null;
   readonly defaultCameraRevision: number;
   readonly defaultCameraNode: SceneNode | undefined;

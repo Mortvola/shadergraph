@@ -1,4 +1,5 @@
 import { vec3, vec4, type Mat4, type Vec3, type Vec4 } from 'wgpu-matrix';
+import { projectPoint, projectSegment } from './guideProjection';
 import type Light from '../Renderer/Drawables/Light';
 import { degToRad } from '../Renderer/Math';
 
@@ -7,34 +8,6 @@ export type SpotHandle = { kind: SpotHandleKind; x: number; y: number; clip: Vec
 
 const ringSegments = 32;
 const handleDistances = [1, 0.75, 0.5, 0.25, 0.125];
-const clipPlanes = [
-  [1, 0, 0, 1], [-1, 0, 0, 1],
-  [0, 1, 0, 1], [0, -1, 0, 1],
-  [0, 0, 1, 0], [0, 0, -1, 1],
-];
-
-function projectSegment(from: Vec4, to: Vec4): string {
-  if (!from.every(Number.isFinite) || !to.every(Number.isFinite)) return '';
-
-  // Clip in homogeneous coordinates before dividing by w so the guide
-  // stays continuous when the camera crosses the cone or its near plane.
-  let start = 0;
-  let end = 1;
-  for (const plane of clipPlanes) {
-    const a = vec4.dot(plane, from);
-    const b = vec4.dot(plane, to);
-    if (a < 0 && b < 0) return '';
-    if (a < 0) start = Math.max(start, a / (a - b));
-    if (b < 0) end = Math.min(end, a / (a - b));
-    if (start > end) return '';
-  }
-
-  const first = vec4.lerp(from, to, start);
-  const last = vec4.lerp(from, to, end);
-  if (first[3] <= 0 || last[3] <= 0) return '';
-  const point = ([x, y, , w]: Vec4) => `${((1 + x / w) * 50).toFixed(3)} ${((1 - y / w) * 50).toFixed(3)}`;
-  return `M${point(first)}L${point(last)}`;
-}
 
 export function projectSpotLightGuide(
   light: Light, viewProjection: Mat4, draggedHandle?: SpotHandle,
@@ -72,10 +45,8 @@ export function projectSpotLightGuide(
     for (const fraction of handleDistances) {
       const point = vec3.addScaled(origin, ray, spotRange * fraction);
       const clip = vec4.transformMat4([point[0], point[1], point[2], 1], viewProjection);
-      const [x, y, z, w] = clip;
-      if (w > 0 && z >= 0 && z <= w && Math.abs(x) <= w * 0.97 && Math.abs(y) <= w * 0.97) {
-        return { kind, x: (1 + x / w) * 50, y: (1 - y / w) * 50, clip, radial };
-      }
+      const position = projectPoint(clip, 0.97);
+      if (position) return { kind, ...position, clip, radial };
     }
   }
 

@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C3 complete. C4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4.1 complete. C4.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -168,6 +168,15 @@ Disable an ancestor or remove the Camera component to see the status in the Scen
 ### C4 — Draw and select camera guides
 
 Draw selectable camera icons and a selected camera's perspective frustum or orthographic box, including near and far planes. Derive guides from the actual projection. Verify alignment after lens, parent transform and viewport changes. Keep guides out of game output.
+
+- [x] **C4.1** — Shared projection and clipping utilities and camera placement tracking. Completed December 17, 2026.
+- [ ] **C4.2** — Add camera icons, selection, dragging and distinct default and disabled states.
+- [ ] **C4.3** — Draw the selected camera’s perspective or orthographic guide with near and far planes and an orientation indicator. Use the current viewport aspect until output presets are available.
+- [ ] **C4.4** — Verify interaction, alignment, performance and separation from game output. Document the controls.
+
+[Guide projection](../src/Scene/guideProjection.ts) accepts clip coordinates from the submitted editor view. Light markers and spotlight handles share point visibility and percentage positioning. Lines clip against all six WebGPU planes before perspective division. The rendering suite covers depth boundaries, edge margins, behind-eye segments and invalid inputs.
+
+Use `scene.cameraPlacements` in the editor frame listener. This stable, read-only set contains one node per camera placement in the current hierarchy, including inactive nodes. It updates on hierarchy and component changes. Reading it requires no tree walk, reference resolution or camera pose evaluation. Scene-history tests cover nested instances, isolation, cached re-entry, undo, redo and disposal.
 
 <a id="c5"></a>
 ### C5 — Switch between Scene, Camera and Game views

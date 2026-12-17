@@ -1,4 +1,5 @@
 import { mat4, vec4 } from 'wgpu-matrix';
+import { projectPoint, projectSegment } from '../../src/Scene/guideProjection';
 import { projectSpotLightGuide } from '../../src/Scene/spotLightGuide';
 import CameraProps from '../../src/Renderer/Properties/CameraProps';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
@@ -6,6 +7,26 @@ import EditorCamera from '../../src/Renderer/Camera';
 import { RenderView, SubmittedView } from '../../src/Renderer/RenderView';
 
 export function verifyCamera(check) {
+  const corner = projectPoint([-2, 2, 0, 2]);
+  check(corner?.x === 0 && corner.y === 0, 'Top-left near corner');
+  const opposite = projectPoint([2, -2, 2, 2]);
+  check(opposite?.x === 100 && opposite.y === 100, 'Bottom-right far corner');
+  check(!projectPoint([1, 0, 0, 1], 0.97), 'Handle edge margin');
+  for (const point of [[0, 0, 0, -1], [0, 0, 0, 0], [0, 0, -0.1, 1], [0, 0, 2, 1],
+    [2, 0, 0, 1], [0, -2, 0, 1], [NaN, 0, 0, 1], [0, 0, 0, Infinity]]) {
+    check(!projectPoint(point), 'Invalid or hidden guide point');
+  }
+  check(projectSegment([-2, 0, 0, 1], [2, 0, 0, 1]) === 'M0.000 50.000L100.000 50.000',
+    'Clip both horizontal edges');
+  check(projectSegment([0, -2, 0, 1], [0, 2, 0, 1]) === 'M50.000 100.000L50.000 0.000',
+    'Clip both vertical edges');
+  check(projectSegment([-1, 0, -1, 1], [1, 0, 2, 1]) === 'M33.333 50.000L66.667 50.000',
+    'WebGPU near and far clipping');
+  check(projectSegment([0, 0, -2, -1], [1, 0, 1, 2]) === 'M83.333 50.000L75.000 50.000',
+    'Clip behind-eye endpoint before perspective division');
+  check(!projectSegment([0, 0, 2, 1], [1, 1, 2, 1])
+    && !projectSegment([NaN, 0, 0, 1], [0, 0, 0, 1]), 'Reject hidden and invalid lines');
+
   const equal = (a, b, label) => check(a.every((v, i) => Math.abs(v - b[i]) < 1e-5), label);
   const camera = new EditorCamera();
   const view = new RenderView();
