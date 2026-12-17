@@ -21,6 +21,7 @@ The feature backlog is listed in priority order. The network investigation depen
 ## Unranked proposals
 
 - [Camera system and milestones C1–C10](camera-system.md) covers viewport navigation, scene cameras, runtime rendering and camera animation.
+- [Mesh and Geometry milestones M1–M6](mesh-and-geometry.md) cover reusable geometry, beveled boxes, rotational shapes and The Music Room comparison.
 - **Spot lights.** Add a cone-shaped light with configurable inner and outer angles, range, and shadow casting. Use the scene node’s transform to aim it.
 - **Light-emitting particles.** Let selected particles carry real-time point lights that illuminate nearby surfaces. Configure the fraction of particles that carry lights and cap the number of active lights per emitter.
 - **Reusable shader subgraphs.** Define a group of shader nodes with named, typed inputs and outputs, then use it as a node in other shader graphs. Start with shared subgraph assets and detect circular references.
