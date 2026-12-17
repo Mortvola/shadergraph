@@ -1,7 +1,7 @@
 /* global window, document, getComputedStyle, performance */
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
-import { verifyCameraMarkers } from './cameraMarkers.jsx';
+import { verifyCameraMarkers, verifyCameraNavigation } from './cameraMarkers.jsx';
 import Scene from '../../src/Scene/Types/Scene';
 import Renderer from '../../src/Renderer/Renderer';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -13,7 +13,7 @@ import { evaluate } from '../../src/Animation/Clip';
 import { verifyPersistence } from './persistence.jsx';
 import { check, settle, type, finish } from './input.mjs';
 
-window.verifySavedInspector = async ({ world, projectId, clipId }) => {
+window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const renderer = await Renderer.create();
   const canvas = document.createElement('canvas');
@@ -143,8 +143,9 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
     const checkScene = await Scene.fromDescriptor(world);
     check(checkScene.defaultCameraNode?.parent.actualNodeId === first.parent.actualNodeId,
       'Default camera did not restore the right nested placement');
+    await verifyCameraNavigation(checkScene, renderer, scene, center);
     checkScene.dispose();
-    await verifyCameraMarkers(scene, renderer, first, sibling, center);
+    await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');
     await settle();

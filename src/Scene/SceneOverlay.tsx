@@ -23,6 +23,52 @@ function cameraPosition(node: SceneNode, out = vec4.create()) {
   return vec4.set(world[12], world[13], world[14], 1, out);
 }
 
+function findNode(scene: SceneInterface, marker: Marker) {
+  if (marker.camera) return scene.cameraPlacements.has(marker.camera) ? marker.camera : undefined;
+  const light = marker.light;
+  const pending = scene.root ? [scene.root] : [];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (node.renderNode === light.renderNode) {
+      return node;
+    }
+    pending.push(...node.children);
+  }
+}
+
+const cameraIcon = <Video size={16} aria-hidden="true" />;
+const lightIcon = <Lightbulb size={16} aria-hidden="true" />;
+
+// Unchanged placements keep the same marker identity when another object moves.
+const MarkerButton = observer(function MarkerButton({ marker, isDefault, selected, activate }: {
+  marker: Marker;
+  isDefault: boolean;
+  selected: boolean;
+  activate: (marker: Marker, event?: React.PointerEvent) => void;
+}) {
+  const { camera, x, y, offset } = marker;
+  const title = camera
+    ? [camera.sceneObject.name.get(), isDefault ? 'Default camera' : 'Camera', marker.inactive && 'Inactive']
+      .filter(Boolean).join(' · ')
+    : 'Scene light';
+  return (
+    <button
+      className={styles.sceneMarker}
+      type="button"
+      data-kind={camera ? 'camera' : 'light'}
+      data-inactive={camera && marker.inactive}
+      aria-label={title}
+      aria-pressed={selected}
+      title={title}
+      style={{ left: `${x}%`, top: `${y}%`, marginLeft: offset }}
+      onPointerDown={event => activate(marker, event)}
+      onClick={() => activate(marker)}
+    >
+      {camera ? cameraIcon : lightIcon}
+      {isDefault && <Star className={styles.defaultCamera} size={13} fill="currentColor" aria-hidden="true" />}
+    </button>
+  );
+});
+
 const CameraFrustum = observer(function CameraFrustum({ renderer, node }: { renderer: Renderer; node: SceneNode }) {
   const [paths, setPaths] = React.useState<CameraPaths>();
   const camera = node.cameraRuntime;
@@ -148,17 +194,15 @@ const SceneOverlay = observer(function SceneOverlay(
       }) ? previous : nextGuide);
   }), [renderer, scene, currentHandle, scratch]);
 
-  function findNode(marker: Marker) {
-    if (marker.camera) return scene.cameraPlacements.has(marker.camera) ? marker.camera : undefined;
-    const light = marker.light;
-    const pending = scene.root ? [scene.root] : [];
-    for (let node = pending.pop(); node; node = pending.pop()) {
-      if (node.renderNode === light.renderNode) {
-        return node;
-      }
-      pending.push(...node.children);
-    }
-  }
+  const activateMarker = React.useCallback((marker: Marker, event?: React.PointerEvent) => {
+    if (event && (event.button !== 0 || isDragging() || currentHandle())) return;
+    const node = findNode(scene, marker);
+    if (!node) return;
+    scene.setSelected(node);
+    if (!event || !overlay.current || !projection.current) return;
+    const anchor = marker.camera ? cameraPosition(marker.camera) : marker.light.worldPosition;
+    startDrag(event, overlay.current, node, projection.current, anchor, marker.camera ? 3 : 0);
+  }, [scene, isDragging, currentHandle, startDrag]);
 
   return (
     <div
@@ -212,44 +256,12 @@ const SceneOverlay = observer(function SceneOverlay(
           />
         );
       })}
-      {markers.map(marker => {
-        const { camera, light, x, y, offset } = marker;
-        const isDefault = camera && camera === defaultCamera;
-        const selected = camera ? scene.selectedNode === camera : !!selectedNode && light.renderNode === selectedNode;
-        const title = camera
-          ? [camera.sceneObject.name.get(), isDefault ? 'Default camera' : 'Camera', marker.inactive && 'Inactive']
-            .filter(Boolean).join(' · ')
-          : 'Scene light';
-        return (
-          <button
-            className={styles.sceneMarker}
-            key={marker.id}
-            type="button"
-            data-kind={camera ? 'camera' : 'light'}
-            data-inactive={camera && marker.inactive}
-            aria-label={title}
-            aria-pressed={selected}
-            title={title}
-            style={{ left: `${x}%`, top: `${y}%`, marginLeft: offset }}
-            onPointerDown={event => {
-              if (event.button !== 0 || isDragging() || currentHandle()) return;
-              if (!overlay.current || !projection.current) return;
-              const node = findNode(marker);
-              if (!node) return;
-              scene.setSelected(node);
-              const anchor = camera ? cameraPosition(camera) : light.worldPosition;
-              startDrag(event, overlay.current, node, projection.current, anchor, camera ? 3 : 0);
-            }}
-            onClick={() => {
-              const node = findNode(marker);
-              if (node) scene.setSelected(node);
-            }}
-          >
-            {camera ? <Video size={16} aria-hidden="true" /> : <Lightbulb size={16} aria-hidden="true" />}
-            {isDefault && <Star className={styles.defaultCamera} size={13} fill="currentColor" aria-hidden="true" />}
-          </button>
-        );
-      })}
+      {markers.map(marker => (
+        <MarkerButton key={marker.id} marker={marker} activate={activateMarker}
+          isDefault={!!marker.camera && marker.camera === defaultCamera}
+          selected={marker.camera ? scene.selectedNode === marker.camera
+            : !!selectedNode && marker.light.renderNode === selectedNode} />
+      ))}
     </div>
   );
 });

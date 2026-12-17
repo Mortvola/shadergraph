@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4.3 complete. C4.4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4 complete. C5 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -11,7 +11,7 @@ Check off each milestone when its acceptance checks pass. Record the implementat
 - [x] [C1 — Separate editor navigation from rendering](#c1)
 - [x] [C2 — Author and persist camera components](#c2)
 - [x] [C3 — Select a default camera and resolve prefab instances](#c3)
-- [ ] [C4 — Draw and select camera guides](#c4)
+- [x] [C4 — Draw and select camera guides](#c4)
 - [ ] [C5 — Switch between Scene, Camera and Game views](#c5)
 - [ ] [C6 — Align, create and pilot cameras](#c6)
 - [ ] [C7 — Animate and record cameras](#c7)
@@ -172,7 +172,7 @@ Draw selectable camera icons and a selected camera's perspective frustum or orth
 - [x] **C4.1** — Shared projection and clipping utilities and camera placement tracking. Completed December 17, 2026.
 - [x] **C4.2** — Camera icons, selection, dragging and distinct default and disabled states. Completed December 17, 2026.
 - [x] **C4.3** — Selected camera frustum, near and far planes, and up indicator using the current viewport aspect. Completed December 17, 2026.
-- [ ] **C4.4** — Verify interaction, alignment, performance and separation from game output. Document the controls.
+- [x] **C4.4** — Verified interaction, alignment, overlay performance and isolation from canvas output. Completed December 17, 2026.
 
 [Guide projection](../src/Scene/guideProjection.ts) accepts clip coordinates from the submitted editor view. Light markers and spotlight handles share point visibility and percentage positioning. Lines clip against all six WebGPU planes before perspective division. The rendering suite covers depth boundaries, edge margins, behind-eye segments and invalid inputs.
 
@@ -185,6 +185,28 @@ Drag at least three CSS pixels to move the object at its starting depth. A compl
 Select a camera to see its [frustum](../src/Scene/cameraGuide.ts). Perspective guides include thin rays from the origin to the near plane. Orthographic guides form a box. The triangle marks the top of the frame. Inactive cameras use muted dashed lines. The guide ignores clicks and stays in the editor overlay. The editor clips lines to its own view, so a distant far plane may be outside the visible area.
 
 The guide evaluates the live optical pose even when `prepareView` rejects a disabled camera for rendering. It derives plane extents from the lens matrix and uses effective clip distances directly, preserving negative orthographic distances and avoiding inverse depth precision loss. Lens changes rebuild local geometry, pose changes update world coordinates, and editor navigation reprojects the cached points. The [camera checks](../tests/rendering/camera.mjs) verify reuse over 30 stationary frames and same-aspect render scale changes. The [browser checks](../tests/inspector/cameraMarkers.jsx) cover selection, live projection changes and disabled styling.
+
+#### C4.4 verification
+
+- `npm run test:inspector-saved` uses Chrome pointer input to drag one nested camera outside the viewport. Capture and release, one undoable edit, sibling isolation, cancellation and default selection are covered. The [browser tests](../tests/inspector/cameraMarkers.jsx) also check a camera and spotlight on the same object, component removal and undo, entering and leaving prefab isolation, and marker and near-plane alignment after a pan and resize.
+- The [output comparison](../tests/inspector/cameraOutput.mjs) found identical pixels and GPU render-pass counts on the 320 × 200 scene canvas and a separate 96 × 96 shader preview plane before and after mounting the selected camera overlay. C5 must verify the Game View UI when it exists, including hiding the overlay and editor ground plane.
+- `npm run test:rendering` checks geometry, projected paths and stationary reuse. `npm run test:scene-history` covers persistence and prefab remapping.
+- `npm run bench:camera-overlay` mounts the production overlay with visible cameras and a selected guide. It asserts no stationary DOM writes or camera button renders, one button render when moving one camera, and no saves or history entries. Across 100 alternating cached mounts the listener count stayed constant. Unmount removed every listener and garbage collection released all 244 monitored node and runtime references across the fixtures.
+
+#### Overlay performance
+
+Median microseconds per frame on Apple M1, macOS arm64, Chrome 159.0.8154.59, 1280 × 720 at scale 1. The [benchmark](../tests/performance/camera-overlay.jsx) times frame callbacks including projection, clipping, synchronous React updates and DOM writes. It excludes GPU rendering, browser layout and painting. After two warm-up batches, each run takes the median of seven batches of 1,000 stationary or 50 moving frames. The table reports the median of three runs in fresh browser profiles. Values below 1 µs are near the timer's resolution for these batches.
+
+| Visible cameras | Stationary | Pan editor | Move selected camera |
+| ---: | ---: | ---: | ---: |
+| 0 | 0.4 | <1 | — |
+| 1 | 0.7 | 38 | 36 |
+| 10 | 1.5 | 58 | 36 |
+| 100 | 8.0 | 234 | 60 |
+
+At 100 cameras, a baseline run at `d13f4052` measured 322 µs moving one camera and 352 µs panning. Separating marker buttons, keeping drag callbacks stable and reusing icon elements brought the respective medians to 60 and 234 µs. Moving one camera ranged from 58 to 62 µs. The stationary loop still projects visible candidates and builds a temporary marker list. At 100 cameras the baseline was 6.7 µs and the final range was 7.7–8.1 µs. Revisit this loop if profiling larger scenes shows a problem.
+
+Separate objects at the same screen position can obscure each other's icons. Select them from the hierarchy in that case. Consider a selection menu for overlapping icons and interactive lens handles in a future milestone. For now, adjust the lens in the Inspector.
 
 <a id="c5"></a>
 ### C5 — Switch between Scene, Camera and Game views

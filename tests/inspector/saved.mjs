@@ -64,8 +64,24 @@ try {
   await place(world, rig);
   await place(world, rig);
   const args = JSON.stringify({ world, projectId: project.id, clipId: clip.id });
-  const result = await runBrowser('tests/inspector/saved.jsx',
-    ({ evaluate }) => evaluate('window.verifySavedInspector(' + args + ')'), [omitFont], 'es', origin);
+  const result = await runBrowser('tests/inspector/saved.jsx', async ({ evaluate, page }) => {
+    // Pause the browser test at the actual camera button. Only trusted input can acquire pointer capture.
+    const { x, y, outside } = await evaluate(`(async () => {
+      let ready;
+      const pointer = new Promise(resolve => { ready = resolve; });
+      window.savedChecks = window.verifySavedInspector(${args}, coordinates => new Promise(resolve => {
+        window.finishPointer = resolve;
+        ready(coordinates);
+      }));
+      return Promise.race([pointer, window.savedChecks]);
+    })()`);
+    const mouse = (type, x, buttons) => page('Input.dispatchMouseEvent',
+      { type, x, y, buttons, button: 'left', clickCount: 1 });
+    await mouse('mousePressed', x, 1);
+    await mouse('mouseMoved', outside, 1);
+    await mouse('mouseReleased', outside, 0);
+    return evaluate('window.finishPointer(); window.savedChecks');
+  }, [omitFont], 'es', origin);
   const source = await db.query(
     'select props from components where scene_object_id = $1 and type = $2', [emitter.objectId, 'ParticleSystem']);
   assert.equal(source.rows[0].props.emissions.rate, 37);

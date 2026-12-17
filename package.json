@@ -44,6 +44,7 @@
     "madge": "clear && madge -c ./src/index.tsx",
     "knip": "clear && knip",
     "bench:navigation": "node tests/performance/run-navigation.mjs",
+    "bench:camera-overlay": "node tests/performance/run-camera-overlay.mjs",
     "bench:paused": "node tests/performance/run-scaling.mjs --paused",
     "bench:fanout": "node tests/performance/run-scaling.mjs --fanout",
     "bench:scaling": "node tests/performance/run-scaling.mjs",

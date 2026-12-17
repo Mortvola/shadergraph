@@ -34,14 +34,14 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     }
   }, [scene, enabled]);
 
-  function startDrag(
+  const startDrag = React.useCallback((
     event: React.PointerEvent,
     target: HTMLElement,
     node: SceneNode,
     viewProjection: Mat4,
     worldAnchor: Vec4,
     threshold = 0,
-  ) {
+  ) => {
     if (!scene || !enabled || event.button !== 0 || drag.current || scene.sceneHistoryPending) {
       return;
     }
@@ -82,7 +82,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     };
     target.setPointerCapture(event.pointerId);
     event.stopPropagation();
-  }
+  }, [scene, enabled]);
 
   function moveDrag(event: React.PointerEvent) {
     const current = drag.current;
@@ -134,7 +134,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
 
   return {
     startDrag,
-    isDragging: () => drag.current !== undefined,
+    isDragging: React.useCallback(() => drag.current !== undefined, []),
     pointerHandlers: {
       onPointerMove: moveDrag,
       onPointerUp: (event: React.PointerEvent) => finishDrag(event, false),
