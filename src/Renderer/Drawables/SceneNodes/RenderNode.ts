@@ -215,28 +215,32 @@ class RenderNode implements RenderNodeInterface {
   }
 
   addNode(node: RenderNodeInterface) {
+    // Moving within a graph changes transforms, not component membership.
+    const moving = node.parentNode && this.sceneGraph && node.sceneGraph === this.sceneGraph;
+    if (node.parentNode) {
+      if (moving) {
+        const siblings = node.parentNode.nodes;
+        const index = siblings.indexOf(node);
+        if (index !== -1) siblings.splice(index, 1);
+      } else node.detachSelf();
+    }
     this.nodes.push(node);
     node.parentNode = this;
     node.invalidateWorld();
     this.markBranch();
 
-    this.sceneGraph?.nodeAdded(node);
+    if (!moving) this.sceneGraph?.nodeAdded(node);
   }
 
-  removeNode(node: RenderNodeInterface) {
-    const index = this.nodes.findIndex((n) => n === node);
-
-    if (index !== -1) {
-      this.nodes = [
-        ...this.nodes.slice(0, index),
-        ...this.nodes.slice(index + 1),
-      ]
-    }
+  removeNode(node: RenderNodeInterface, keepBatches = false) {
+    const index = this.nodes.indexOf(node);
+    if (index === -1) return;
+    this.nodes.splice(index, 1);
 
     node.parentNode = null;
     node.invalidateWorld();
 
-    node.sceneGraph?.nodeRemoved(node)
+    node.sceneGraph?.nodeRemoved(node, keepBatches)
   }
 
   detachSelf() {

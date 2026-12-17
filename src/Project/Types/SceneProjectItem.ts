@@ -25,28 +25,33 @@ class SceneProjectItem extends ProjectItem<SceneInterface> {
     return changed;
   }
 
-  async getItem(): Promise<SceneInterface | null> {
-    if (this.item) {
-      return this.item;
-    }
+  private loading?: Promise<SceneInterface | null>;
+  private disposed = false;
 
+  getItem(): Promise<SceneInterface | null> {
+    if (this.disposed || this.item) return Promise.resolve(this.item);
+    // Selection and opening can request the same scene concurrently.
+    return this.loading ??= this.loadScene().finally(() => { this.loading = undefined; });
+  }
+
+  private async loadScene() {
     const response = await Http.get<SceneDescriptor>(`/api/scenes/${this.itemId}`);
-
-    if (response.ok) {
-      const body = await response.body();
-
-      const scene = await Scene.fromDescriptor(body)
-
-      if (scene) {
-        runInAction(() => {
-          this.item = scene;
-        })
-
-        return scene;
-      }
+    if (!response.ok || this.disposed) return null;
+    const descriptor = await response.body();
+    if (this.disposed) return null;
+    const scene = await Scene.fromDescriptor(descriptor);
+    if (this.disposed) {
+      scene.dispose();
+      return null;
     }
+    runInAction(() => { this.item = scene; });
+    return scene;
+  }
 
-    return null;
+  dispose() {
+    this.disposed = true;
+    this.item?.dispose();
+    runInAction(() => { this.item = null; });
   }
 }
 

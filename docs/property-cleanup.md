@@ -62,7 +62,7 @@ At 10.0 a silent rate replacement created a full particle snapshot and registere
 
 ## Runtime boundaries
 
-The 10.4.0–10.4.3 checks cover live access, [binding invalidation](scene-history-testing.md#animation-binding-invalidation) and [GPU writes](property-benchmarks.md#milestone-1043--gpu-dirty-tracking). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
+The 10.4.0–10.4.4 checks cover live access, [binding invalidation](scene-history-testing.md#animation-binding-invalidation) and [GPU writes](property-benchmarks.md#milestone-1043--gpu-dirty-tracking). See the [test procedure](scene-history-testing.md#runtime-isolation-baseline) for the measured cases.
 
 | Area | Setup or change | Repeated access |
 | --- | --- | --- |
@@ -75,11 +75,20 @@ The 10.4.0–10.4.3 checks cover live access, [binding invalidation](scene-histo
 | [Material](../src/Renderer/Materials/Material.ts) | Each shared stage with uniforms keeps detached defaults. Initialization merges overrides before the first write. Direct edits skip unchanged values. | A bind retries a pending shared write. Live instances compare revisions on access and retain dirty values after a synchronous failure. |
 | [LightBuffer](../src/Renderer/LightBuffer.ts) | Replacing a view's target buffer forces an upload. | The buffer compares packed words with the last successful upload. Unchanged frames still perform that comparison. |
 
-### Scene ownership to verify in 10.4.4
+### Scene ownership
 
-- [Prefab navigation](../src/Scene/Types/Scene.ts) deindexes the old subtree and calls `releaseBindings`. The old root can remain in `rootStack`. Returning reconstructs a tree. The new probe verifies material unsubscribe, invalidation, emitter detachment and fresh handles on this route.
-- [Scene project items](../src/Project/Types/SceneProjectItem.ts) cache opened scenes. [Store](../src/State/store.ts) calls `removeScene` on departure. That operation detaches the rendered root and is also used before rendering the same scene again. Check inactive work and resource reuse separately from permanent removal. Cache retention alone does not demonstrate a leak.
-- Reparenting preserves live handles and player commands. Permanent removal clears material bindings, invalidates pending cube requests and detaches emitters. Check late resource completion, player subscriptions and repeated navigation before changing ownership. Reserve heap measurements for 10.5.
+The [lifetime tests](scene-history-testing.md#scene-and-binding-lifetimes) distinguish the following operations.
+
+| Transition | Retained | Released or invalidated |
+| --- | --- | --- |
+| Reopen the current scene | Root, clock, playback, simulation and handles | No change |
+| [Switch cached scenes](../src/Scene/Types/Scene.ts) | Scene tree, authored state, material subscriptions, cube bindings and completed emitter batches | Playback observer, particle instances, pending emitter preparations, graph registrations and pending prefab navigation |
+| [Move within a graph](../src/Renderer/Drawables/SceneNodes/RenderNode.ts) | Component registrations, commands, live values, batches and pending loads | World transforms and addresses affected by the move are recomputed |
+| Enter or leave a prefab | Scene data and a stack of node and scene IDs | Previous placements, material subscriptions, emitter batches, preview and selection |
+| [Remove a placement](../src/Scene/Types/SceneNode.ts) | Other placements and shared assets | Player callbacks, placement handles, drawable bindings, emitter resources and permission to publish late cube results |
+| [Switch projects](../src/Project/Types/Project.ts) | Shared renderer infrastructure | Active and cached scene roots and their bindings. Late scene loads are discarded. |
+
+Scene switches keep cached material handles subscribed to asset changes. A pending cube request can complete on a detached cached root. It cannot add the root to the active graph. A permanently removed placement rejects that completion. The checks cover scene-owned resources. They do not measure garbage collection or global asset cache retention.
 
 ## Regression checks before retiring callbacks
 

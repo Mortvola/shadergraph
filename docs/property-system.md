@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.4.3 complete. Milestone 10.4.4 (scene and binding lifetimes) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.4.4 complete. Milestone 10.4.5 (runtime integration) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -845,6 +845,14 @@ Live placement writes still coalesce until the next material use. [UniformValues
 
 A synchronous queue exception leaves the write pending. Shared material defaults retry on the next edit or bind. Live instances and light buffers retry on their next use, even without a playback tick. A replacement buffer needs its own initial upload. The [WebGPU checks](property-benchmarks.md#milestone-1043--gpu-dirty-tracking) inject synchronous failures and separately report validation errors. Device loss and asynchronous GPU error recovery are outside this retry mechanism.
 
+## Milestone 10.4.4 — Scene and binding lifetimes
+
+A [scene project item](../src/Project/Types/SceneProjectItem.ts) shares a pending load between selection and opening. Reopening the displayed scene leaves playback and the renderer clock alone. Refreshing a folder preserves matching scene and folder entries. A successful project switch releases the previous project's cached scenes, including scenes still loading. A superseded switch leaves the current project intact.
+
+Moving a placement within the same render graph keeps its emitter, pending requests, player commands and material handles. Switching to a different scene stops playback, removes its particles and cancels pending emitter batches. Returning can reuse completed batches and existing placement handles. Permanent removal clears bindings and invalidates late completions. The [ownership table](property-cleanup.md#scene-ownership) describes each transition.
+
+Prefab navigation retains only the scene and node IDs needed for Back. Each successful transition releases the previous tree and reconstructs placements. Leaving the scene invalidates pending navigation. The [regression tests](scene-history-testing.md#scene-and-binding-lifetimes) check identities, observer counts and graph membership. Retained heap and scaling measurements remain in 10.5.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -874,7 +882,7 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 These cases lack representative measurements. Profile them before adding caches or listeners.
 
 - [ ] **Animation fan-out.** [Playback](../src/Animation/Playback.ts) still visits all active destinations when reapplying a paused pose. Nested sequences and machine blends rebuild active parts as time advances. Extend the [animation workloads](../tests/performance/animation.mjs) with many independent players, nested blends, overlapping channels and a single paused material edit in a large scene. Separate binding refresh time from pose evaluation and simulation replay. Check live fallback channels, event delivery and output before accepting an optimization.
-- [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) holds previous scene roots while a prefab is open. Returning reloads a tree using its IDs. Measure retained heap after repeated entry and return with large trees. If retaining inactive trees is costly, store navigation IDs and verify back navigation, selection and override targets. Check that memory settles after returning to the root.
+- [ ] **Nested prefab navigation.** [Scene.rootStack](../src/Scene/Types/Scene.ts) now stores navigation IDs. Measure retained heap after repeated entry and return with large trees. Verify Back, selection and override targets, and check that memory settles after returning to the root. Measure cached project scenes separately because they retain reusable resources.
 
 ## Migration milestones
 
@@ -953,7 +961,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.4.1. Verify live property access | [Extend coverage](#milestone-1041--live-property-access) to additional handle operations, invalid inputs, reset and writes during playback and after Stop. Verify sibling isolation and keep authoring and history out of steady-state access. |
 | [x] | 10.4.2. Verify animation binding invalidation | [Check clip, hierarchy, component and asset changes](#milestone-1042--animation-binding-invalidation). Verify unchanged frames reuse bindings and Stop releases the session observer. |
 | [x] | 10.4.3. Verify GPU dirty tracking | [Trace live, animated and masked parameter changes through material and light uploads](#milestone-1043--gpu-dirty-tracking). Check identical values, resource replacement and paused retries. |
-| [ ] | 10.4.4. Verify scene and binding lifetimes | Distinguish cached scene switches, prefab navigation, reparenting and permanent removal. Check emitters, subscriptions, pending loads and fresh bindings on return. |
+| [x] | 10.4.4. Verify scene and binding lifetimes | [Distinguish cached scene switches, prefab navigation, reparenting and permanent removal](#milestone-1044--scene-and-binding-lifetimes). Check emitters, subscriptions, pending loads and fresh bindings on return. |
 | [ ] | 10.4.5. Verify runtime integration | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
 | [ ] | 10.5. Measure scaling | Investigate animation fan-out, setup and retained heap, including repeated nested prefab navigation. |
 | [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |

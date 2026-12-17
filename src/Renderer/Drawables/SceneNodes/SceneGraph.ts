@@ -55,7 +55,7 @@ class SceneGraph implements SceneGraphInterface {
     }
   }
 
-  componentRemoved(component: Component) {
+  componentRemoved(component: Component, keepBatches = false) {
     if (component.type === ComponentType.Light) {
       this.lights.delete(component as Light)
     }
@@ -64,16 +64,19 @@ class SceneGraph implements SceneGraphInterface {
     }
     else if (component.type === ComponentType.ParticleSystem) {
       const particleSystem = component as ParticleSystem;
-      particleSystem.detachEmitter();
+      // A cached scene can return. Cancel pending work and remove particle
+      // nodes, leaving the loaded batch with its owner until final release.
+      if (keepBatches) particleSystem.resetSimulation();
+      else particleSystem.detachEmitter();
       this.particleSystems.delete(particleSystem)
     }
   }
 
-  removeNode(node: RenderNodeInterface) {
-    this.rootRenderNode.removeNode(node);
+  removeNode(node: RenderNodeInterface, keepBatches = false) {
+    this.rootRenderNode.removeNode(node, keepBatches);
   }
 
-  nodeRemoved(node: RenderNodeInterface) {
+  nodeRemoved(node: RenderNodeInterface, keepBatches = false) {
     let stack: RenderNodeInterface[] = [node]
 
     while (stack.length > 0) {
@@ -88,7 +91,7 @@ class SceneGraph implements SceneGraphInterface {
         // Look the set of components for lights and
         // remove them to the lights set.
         for (const component of Array.from(n.components)) {
-          this.componentRemoved(component)
+          this.componentRemoved(component, keepBatches)
         }
       }
     }

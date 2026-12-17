@@ -165,7 +165,7 @@ class Store implements StoreInterface {
 
       runInAction(() => {
         localStorage.setItem('projectId', String(id));
-        this.scene?.removeScene();
+        this.project.releaseScenes(this.scene);
         this.scene = undefined;
         this.graph?.clearPreviewOutputs();
         this.graph = null;

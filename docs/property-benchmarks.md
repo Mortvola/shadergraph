@@ -599,3 +599,9 @@ Each performance suite used three Chrome launches. All 18 workloads passed their
 The [partial-channel transform workload](#partial-channel-allocation-follow-up) measured 40,988.2 and 36,924.2 sampled bytes per step in two standard runs. Both exceeded the 10.0 limit of 35,865.97. This workload samples transforms without invoking material uploads.
 
 A diagnostic comparison used temporary copies of `27001d0` and the 10.4.3 implementation with a 512-byte sampling interval in place of 16,384 bytes. Three launches per revision measured 29,731.2 and 31,600 bytes per step respectively. All five animation workloads passed the paired comparison. Keep both standard misses open for the 10.6 review.
+
+## Milestone 10.4.4 — Scene and binding lifetimes
+
+On December 16, 2026 the [lifetime checks](scene-history-testing.md#scene-and-binding-lifetimes) passed three cycles each of scene switching, prefab navigation and cached emitter reuse. The WebGPU fixture passed 45 frames with 11 lighting uploads. These checks measure subscriptions, component membership and batch reuse. Retained heap after repeated navigation remains a 10.5 measurement.
+
+All 18 property, animation and particle workloads passed the original references. The first three-launch captures passed 17 of 18 against the unchanged 10.0 references. Billboard pose preparation measured 91,012.4 sampled bytes per step against a 90,507.3 limit. A second three-launch particle run measured 79,522.8 and passed all five workloads against both references. The partial-channel animation workload passed both references on the first run.

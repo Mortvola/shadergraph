@@ -81,7 +81,7 @@ export interface SceneGraphInterface {
 
   removeNode(node: RenderNodeInterface): void;
 
-  nodeRemoved(node: RenderNodeInterface): void;
+  nodeRemoved(node: RenderNodeInterface, keepBatches?: boolean): void;
 
   componentAdded(component: ComponentInterface): void;
 

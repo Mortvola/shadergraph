@@ -16,6 +16,7 @@ import MaterialProjectItem from './MaterialProjectItem';
 import TextureProjectItem from './TextureProjectItem';
 import type { ProjectItemRecord } from '../../State/ProjectItemRecord';
 import type SceneNode from '../../Scene/Types/SceneNode';
+import type { SceneInterface } from '../../Scene/Types/Types';
 import SceneObjectProjectItem from './SceneObjectProjectItem';
 import ModelProjectItem from './ModelProjectItem';
 import { defaultPointShadowSlotCount, type PointShadowSlotCount } from '../../Renderer/PointShadowSettings';
@@ -69,6 +70,17 @@ class Project implements ProjectInterface {
     });
   }
 
+  releaseScenes(active?: SceneInterface) {
+    for (const item of this.getAllItemsOfType(ProjectItemType.Scene)) {
+      if (item instanceof SceneProjectItem) {
+        if (item.item === active) active = undefined;
+        item.dispose();
+      }
+    }
+    // The active scene may already have left the project tree.
+    active?.dispose();
+  }
+
   async savePointShadowSlots(slots: PointShadowSlotCount) {
     if (this.id === undefined) throw new Error('Open a project before editing its settings.');
 
@@ -98,9 +110,18 @@ class Project implements ProjectInterface {
       if (response.ok) {
         const list = await response.body();
 
-        folder.addItems(list.map((i) => {
-          return this.constructProjectItem(i, folder);
-        }));
+        // Reopening a folder must not orphan cached scenes or in-flight loads
+        // in that folder or its descendants.
+        const previous = new Map(folder.items.map(item => [item.id, item]));
+        runInAction(() => folder.addItems(list.map(record => {
+          const item = previous.get(record.id);
+          if (item && item.type === record.type && item.itemId === record.itemId
+            && (isFolder(item) || item instanceof SceneProjectItem)) {
+            item.name = record.name;
+            return item;
+          }
+          return this.constructProjectItem(record, folder);
+        })));
       }
     })()
   }

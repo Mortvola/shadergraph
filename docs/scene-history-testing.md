@@ -98,7 +98,7 @@ Run `npm run test:scene-history` with the temporary database. The [headless test
 2. Resolve cube and emitter tint handles on two nested Actor placements before starting the probe. Repeat live writes and reads 100 times on one Actor, including all transform vectors, activation, indexed light color edits, particle enablement and both material slots. Check the MobX dependency tree, reaction and autorun registration, inheritance helpers, material discovery, descriptor and field snapshots, save queues and history. Compare authored values before and after. Verify the sibling and reset values independently.
 3. Undo a rename to populate redo. Try invalid inputs on each handle, including overflow on the final translation axis, an invalid alpha, a malformed particle patch and invalid asset IDs. Verify that each call throws and leaves both placements, material handles, save queues and history unchanged.
 4. Warm the nested animated Light and Cube fixture. Write while playing, check masked and live channels, pause, reject invalid writes, make valid edits, resume and advance two frames. Check that the player plan and layout stay intact. After Stop, change live values again and verify a new session starts with the authored settings. Check reopened values, clip revision and undo/redo history.
-5. Enter the Actor prefab and return. Each transition must invalidate the previous material handles, empty the subscription registry and detach the old emitters. The reconstructed Actor must resolve usable handles again. This case does not exercise cached scene switching or measure garbage collection.
+5. Enter the Actor prefab and return three times. Each transition must invalidate the previous material handles, empty the subscription registry and detach the old emitters. The reconstructed Actor must resolve usable handles again. The navigation stack must contain IDs without render trees.
 
 Run `npm run test:rendering` for actual light and material buffer writes, and both Inspector suites for the editor-facing behavior. GPU upload counts are independent of the headless access probes.
 
@@ -111,6 +111,18 @@ Run `npm run test:scene-history`. The probes use production playback and scene c
 3. Replace a Light and Particle System in one action. Expect one reconciliation. Check the detached owners, the new color array and emission-rate reader, then remove and restore the Light.
 4. Rename an exposed shader field while keeping its ID, change its type and restore it. Check handle identity, missing tracks and restored unkeyed values for both the Cube and emitter. Material-only changes must leave player plans, layout and particle simulation intact.
 5. Repeat playback and pinned previews three times. Count observers on the player's clip assignments and the library entry. Include scrubbing, unpinning and Stop with a preview active. After Stop, change clips and shaders and check that no reconciliation occurs.
+
+## Scene and binding lifetimes
+
+Run `npm run test:scene-history`. The tests use the production scene graph with controlled asset promises. The navigation fixture substitutes project startup and connects the scene to a headless renderer.
+
+1. Switch between two cached scenes three times, including reopening the active scene. Check clock restarts, player observer counts, graph membership and material handle identity. Switch projects and verify both scenes release their subscriptions.
+2. Overlap two requests for one scene. Verify one fetch, then dispose the project item before scene construction finishes. Check that the resulting handles are invalidated. Refresh a folder listing and verify matching cached entries survive.
+3. Leave a scene during prefab expansion. Finish the pending request, verify the detached scene keeps its original root and check the discarded tree releases its handles.
+4. Move an actor with cube and particle loads pending. Check the new world transform, paused commands and original requests. Start replacement loads, remove the actor and complete the requests. Check that no late drawable or batch is installed.
+5. Suspend a scene during particle setup. On three returns, check fresh particle nodes, one reusable completed batch and no duplicate graph roots. Ordinary graph removal must still release its batch.
+
+Use the [ownership table](property-cleanup.md#scene-ownership) when evaluating these counts. Heap measurements are separate from the functional tests.
 
 ## Scene save recovery
 

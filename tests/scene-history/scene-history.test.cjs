@@ -5439,6 +5439,133 @@ test('steady particle simulation, playback completion and presentation have zero
   assert.deepEqual(await dependencies(() => emitter.needsPlayback), []);
 });
 
+test('reparenting keeps in-flight loads and commands, permanent removal rejects their late replacements', async t => {
+  const graph = new SceneGraph();
+  const root = transformNode(1);
+  const parent = transformNode(2, { translate: [5, 0, 0] });
+  const cubes = [], batches = [];
+  t.mock.method(cubeDrawables, 'create', () => {
+    const request = Promise.withResolvers();
+    cubes.push(request);
+    return request.promise;
+  });
+  t.mock.method(particleBatches, 'prepareBatch', () => {
+    const request = Promise.withResolvers();
+    batches.push(request);
+    return request.promise;
+  });
+  const actor = transformNode(3, {}, {
+    Cube: { materialId: 1 }, Light: {},
+    AnimationPlayer: { clips: [{ clipId: 1, alias: 'Move' }], autoplay: 'Move' },
+    ParticleSystem: { emissions: { rate: 0, bursts: [
+      { time: 0, count: { value: [1, 1] }, interval: 1, cycles: 1, probability: 1 },
+    ] },
+      renderer: { enabled: true, materialId: 1 } },
+  });
+  root.addNode(parent);
+  root.addNode(actor);
+  graph.addNode(root.renderNode);
+  const clip = { duration: 2, tracks: [bindingTrack('translate', 'x', 2)] };
+  const playback = new playbackModule.default(root, { find: () => ({ clip }) });
+  playback.seek(1);
+  const player = actor.sceneObject.components.AnimationPlayer;
+  actor.animationPlayerRuntime.pause();
+  const source = playback.sources.get(player);
+  const handles = tintHandles(actor);
+  const emitter = actor.particleSystem;
+  const camera = { viewTransform: matrix.mat4.identity() };
+  emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(17));
+  await emitter.update(0, 0, camera);
+  const loading = emitter.present(camera);
+  await delay(0);
+  assert.equal(batches.length, 1);
+  const [particle] = emitter.particles.values();
+  const detach = t.mock.method(emitter, 'detachEmitter');
+  parent.addNode(actor);
+  assert.equal(playback.sources.get(player), source);
+  assert.equal(playback.status(player).playing, false);
+  assert.equal(actor.transformRuntime.worldMatrix[12], 7);
+  assert.equal(detach.mock.callCount(), 0);
+  assert.equal(graph.particleSystems.size, 1);
+  assert.equal(graph.lights.size, 1);
+  assert.equal(root.renderNode.nodes.includes(actor.renderNode), false);
+  assert.equal(parent.renderNode.nodes.filter(node => node === actor.renderNode).length, 1);
+  assert.equal(cubes.length, 1);
+  cubes[0].resolve({});
+  batches[0].resolve(() => ({ color: [] }));
+  await loading;
+  await delay(0);
+  assert.ok(actor.cubeDrawable && particle.drawable);
+  assert.equal(particle.renderNode.parentNode, emitter.rootNode);
+  tintHandles(actor).forEach((handle, i) => assert.equal(handle, handles[i]));
+
+  actor.cubeRuntime.materialId = 2;
+  actor.particleRuntime.setMaterial(2);
+  await emitter.present(camera);
+  await delay(0);
+  const replacements = tintHandles(actor);
+  assert.ok(handles.every(handle => !handle.valid));
+  const resources = emitter.resources;
+  const lastBatch = resources.active;
+  mobx.runInAction(() => {
+    actor.releaseBindings();
+    actor.detachSelf();
+  });
+  cubes[1].resolve({});
+  batches[1].resolve(() => ({ color: [] }));
+  await delay(0);
+  assert.equal(actor.cubeDrawable, undefined);
+  assert.equal(resources.active, lastBatch);
+  assert.equal(detach.mock.callCount(), 1);
+  assert.equal(emitter.renderNode, null);
+  assert.equal(emitter.resources, undefined);
+  assert.equal(emitter.rootNode.parentNode, null);
+  assert.equal(graph.particleSystems.size, 0);
+  assert.equal(graph.lights.size, 0);
+  assert.equal(graph.rootRenderNode.nodes.length, 1);
+  assert.equal(playback.sources.has(player), false);
+  assert.equal(player.runtime.session, undefined);
+  assert.ok(replacements.every(handle => !handle.valid));
+  assert.deepEqual(tintHandles(actor), [undefined, undefined]);
+  playback.stop();
+});
+
+test('cached emitter suspension cancels pending batches and reuses completed batches on return', async t => {
+  const graph = new SceneGraph();
+  const node = new renderNodes.default();
+  const { emitter, tick, present } = presentationEmitter();
+  node.addComponent(emitter);
+  graph.addNode(node);
+  const pending = Promise.withResolvers();
+  const prepare = t.mock.method(particleBatches, 'prepareBatch');
+  prepare.mock.mockImplementationOnce(() => pending.promise);
+  await tick(0);
+  const initial = present();
+  graph.removeNode(node, true);
+  pending.resolve(() => ({ color: [] }));
+  await initial;
+  assert.equal(emitter.resources.active, undefined);
+  assert.equal(graph.rootRenderNode.nodes.length, 0);
+  let batch;
+  for (let i = 0; i < 3; i++) {
+    graph.addNode(node);
+    emitter.resetSimulation(load('src/Animation/Simulation.ts').seededRandom(17));
+    await tick(0);
+    await present();
+    batch ??= emitter.presented;
+    assert.ok(batch);
+    assert.equal(emitter.presented, batch);
+    assert.equal(prepare.mock.callCount(), 2);
+    assert.equal(emitter.rootNode.nodes.length, 2);
+    assert.equal(graph.rootRenderNode.nodes.length, 2);
+    graph.removeNode(node, true);
+    assert.equal(graph.rootRenderNode.nodes.length, 0);
+    assert.equal(emitter.particles.size, 0);
+  }
+  emitter.detachEmitter();
+  assert.equal(emitter.resources, undefined);
+});
+
 test('removing and reattaching an emitter releases the old render root and batch', async () => {
   const graph = new SceneGraph();
   const node = new renderNodes.default();
@@ -6835,22 +6962,38 @@ test('prefab navigation releases old material subscriptions and detaches emitter
     return () => {
       assert.ok(handles.every(handle => !handle.valid));
       assert.equal(detach.mock.callCount(), 1);
+      assert.equal(node.cubeDrawable, undefined);
+      assert.equal(node.particleSystem.renderNode, null);
       assert.equal(materialManager.placements.size, 0);
       assert.deepEqual(tintHandles(node), [undefined, undefined]);
     };
   };
-  const old = [watch(local), watch(sibling)];
-  assert.equal(materialManager.placements.get(1).size, 4);
-  assert.equal(await scene.pushTree(local.id, local.sceneId), true, scene.treeError);
-  for (const released of old) released();
-  const inner = watch(scene.root);
-  assert.equal(materialManager.placements.get(1).size, 2);
-  assert.equal(await scene.popTree(), true, scene.treeError);
-  inner();
-  const restored = scene.root.children[0].children[0];
-  assert.notEqual(restored, local);
-  assert.ok(tintHandles(restored).every(handle => handle.valid));
-  assert.equal(materialManager.placements.get(1).size, 2);
+  const graph = renderGraph(t);
+  scene.renderScene();
+  let actor = local, other = sibling;
+  for (let i = 0; i < 3; i++) {
+    const old = [watch(actor), watch(other)];
+    assert.equal(materialManager.placements.get(1).size, 4);
+    assert.equal(await scene.pushTree(actor.id, actor.sceneId), true, scene.treeError);
+    for (const released of old) released();
+    assert.ok(scene.rootStack.every(entry => !('renderNode' in entry)));
+    scene.renderScene();
+    assert.equal(graph.particleSystems.size, 1);
+    const inner = watch(scene.root);
+    assert.equal(materialManager.placements.get(1).size, 2);
+    assert.equal(await scene.popTree(), true, scene.treeError);
+    inner();
+    scene.renderScene();
+    assert.equal(graph.particleSystems.size, 2);
+    const restored = scene.root.children[0].children[0];
+    assert.notEqual(restored, actor);
+    assert.ok(tintHandles(restored).every(handle => handle.valid));
+    assert.equal(materialManager.placements.get(1).size, 2);
+    actor = restored;
+    other = scene.root.children[1].children[0];
+  }
+  scene.dispose();
+  assert.equal(materialManager.placements.size, 0);
 });
 
 test('field batches remove autoplay atomically while preserving explicit Off and equal overrides', async t => {
@@ -7138,6 +7281,155 @@ test('a queued clip assignment excludes a rejected speed change', { timeout: 150
   assert.deepEqual(structuredClone(current.toDescriptor(true)), { autoplay: 'Run' });
 });
 
+const projectTypes = load('src/Project/Types/types.ts');
+const sceneProjectItem = load('src/Project/Types/SceneProjectItem.ts', {
+  './types': projectTypes, './ProjectItem': load('src/Project/Types/ProjectItem.ts'),
+  '../../Http/src': Http, '../../Scene/Types/Scene': { default: PropertyScene },
+});
+const navigationProject = load('src/Project/Types/Project.ts', {
+  './types': projectTypes, './SceneProjectItem': sceneProjectItem, '../../Http/src': Http,
+  '../../AnimationEditor/ClipLibrary': { default: class { async canLeave() { return true; } } },
+}).default;
+
+function renderGraph(t) {
+  const graph = new SceneGraph();
+  store.mainView = {
+    addSceneNode: node => graph.addNode(node),
+    removeSceneNode: (node, keepBatches) => graph.removeNode(node, keepBatches),
+    clock: { restart() {} },
+  };
+  t.after(() => { delete store.mainView; });
+  return graph;
+}
+
+test('cached switches stop playback, preserve handles and release scenes on project exit', async t => {
+  const editor = await navigationStore();
+  const { scene, local, load, materialManager } = await runtimePlacements(t);
+  const graph = renderGraph(t);
+  const next = await load();
+  const other = next.root.children[0].children[0];
+  const items = [scene, next].map((target, i) => {
+    const item = new sceneProjectItem.default(i, 'Stage', null, target.id);
+    item.item = target;
+    return item;
+  });
+  mobx.runInAction(() => { editor.project.projectItems = { items: [{ items }] }; });
+  const handles = [...tintHandles(local), ...tintHandles(other)];
+  const clips = local.sceneObject.components.AnimationPlayer.clips;
+  const observers = () => mobx.getObserverTree(clips, 'value').observers?.length ?? 0;
+  const idle = observers();
+  const detached = t.mock.method(local.particleSystem, 'detachEmitter');
+  const resets = t.mock.method(local.particleSystem, 'resetSimulation');
+  const restarts = t.mock.method(store.mainView.clock, 'restart');
+  for (let i = 0; i < 3; i++) {
+    await editor.openItem(items[0]);
+    assert.equal(editor.scene, scene);
+    assert.equal(graph.particleSystems.size, 2);
+    assert.equal(graph.lights.size, 2);
+    assert.ok(graph.particleSystems.has(local.particleSystem));
+    const playback = new playbackModule.default(scene.root, { find: () => ({ clip: { duration: 2, tracks: [] } }) });
+    store.mainView.playback = playback;
+    playback.seek(1);
+    assert.equal(observers(), idle + 1);
+    const count = resets.mock.callCount();
+    await editor.openItem(items[0]);
+    assert.equal(restarts.mock.callCount(), 2 * i + 1);
+    assert.equal(resets.mock.callCount(), count);
+    assert.equal(playback.time, 1);
+    await editor.openItem(items[1]);
+    assert.equal(playback.active, false);
+    assert.equal(observers(), idle);
+    assert.equal(graph.particleSystems.size, 2);
+    assert.equal(graph.lights.size, 2);
+    assert.ok(!graph.particleSystems.has(local.particleSystem));
+    assert.ok(graph.particleSystems.has(other.particleSystem));
+    assert.equal(scene.root.renderNode.parentNode, null);
+    assert.equal(graph.rootRenderNode.nodes.length, 1);
+    assert.equal(detached.mock.callCount(), 0);
+    assert.equal(materialManager.placements.get(1).size, 4);
+    [...tintHandles(local), ...tintHandles(other)].forEach((handle, index) => assert.equal(handle, handles[index]));
+  }
+  assert.equal(await editor.openProject(2), true);
+  assert.ok(items.every(item => !item.item));
+  assert.ok(handles.every(handle => !handle.valid));
+  assert.equal(detached.mock.callCount(), 1);
+  assert.equal(materialManager.placements.size, 0);
+  assert.equal(graph.rootRenderNode.nodes.length, 0);
+  assert.equal(graph.particleSystems.size, 0);
+  assert.equal(graph.lights.size, 0);
+});
+
+test('refreshing folder listings retains cached scenes and nested folders until project exit', async t => {
+  const project = new navigationProject();
+  const scene = new sceneProjectItem.default(1, 'Stage', null, 42);
+  const nested = { id: 2, type: 'folder', itemId: null, items: [] };
+  const refreshed = Promise.withResolvers();
+  const folder = { items: [scene, nested], addItems: items => refreshed.resolve(items) };
+  const dispose = t.mock.method(scene, 'dispose');
+  t.mock.method(Http.default, 'get', async () => ({ ok: true, body: async () => [
+    { id: 2, type: 'folder', itemId: null, name: 'Nested' },
+    { id: 1, type: 'scene', itemId: 42, name: 'Renamed' },
+  ] }));
+  project.getFolder(folder);
+  const items = await refreshed.promise;
+  assert.equal(items[0], nested);
+  assert.equal(items[1], scene);
+  assert.equal(scene.name, 'Renamed');
+  mobx.runInAction(() => { project.projectItems = { items }; });
+  project.releaseScenes();
+  assert.equal(dispose.mock.callCount(), 1);
+});
+
+test('overlapping scene loads share one request and a retired project discards late bindings', async t => {
+  const { scene, local, materialManager } = await runtimePlacements(t);
+  const handles = tintHandles(local);
+  const started = Promise.withResolvers();
+  const done = Promise.withResolvers();
+  const get = t.mock.method(Http.default, 'get', async () => ({ ok: true, body: async () => ({}) }));
+  t.mock.method(PropertyScene, 'fromDescriptor', async () => { started.resolve(); return done.promise; });
+  const item = new sceneProjectItem.default(1, 'Late scene', null, scene.id);
+  const first = item.getItem();
+  const second = item.getItem();
+  await started.promise;
+  assert.equal(get.mock.callCount(), 1);
+  item.dispose();
+  done.resolve(scene);
+  assert.deepEqual(await Promise.all([first, second]), [null, null]);
+  assert.equal(await item.getItem(), null);
+  assert.equal(item.item, null);
+  assert.ok(handles.every(handle => !handle.valid));
+  assert.equal(materialManager.placements.size, 0);
+});
+
+test('a cached scene ignores a prefab load completed after departure', async t => {
+  const { scene, local, materialManager } = await runtimePlacements(t);
+  const graph = renderGraph(t);
+  scene.renderScene();
+  const original = scene.root;
+  const create = scene.createTree.bind(scene);
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  t.mock.method(scene, 'createTree', async (...args) => {
+    const tree = await create(...args);
+    started.resolve(tree);
+    await finish.promise;
+    return tree;
+  });
+  const request = scene.pushTree(local.id, local.sceneId);
+  const pending = await started.promise;
+  const handles = tintHandles(pending);
+  scene.removeScene();
+  finish.resolve();
+  assert.equal(await request, false);
+  assert.equal(scene.root, original);
+  assert.ok(handles.every(handle => !handle.valid));
+  assert.equal(materialManager.placements.size, 0);
+  assert.equal(graph.rootRenderNode.nodes.length, 0);
+  scene.renderScene();
+  assert.equal(graph.particleSystems.size, 2);
+  scene.dispose();
+});
+
 // The browser fixtures stub the global store. Exercise the real navigation
 // methods here, with renderer and project startup isolated from the database.
 async function navigationStore() {
@@ -7148,9 +7440,8 @@ async function navigationStore() {
   const imports = {
     mobx,
     react: { default: { createContext: () => ({}) } },
-    '../Project/Types/types': load('src/Project/Types/types.ts'),
-    '../Project/Types/Project': { default: class {
-      clips = { canLeave: async () => true };
+    '../Project/Types/types': projectTypes,
+    '../Project/Types/Project': { default: class extends navigationProject {
       async open(id) { this.id = id; }
     } },
     '../Renderer/Renderer': { default: { create: async () => ({ camera: {} }) } },
@@ -7203,7 +7494,8 @@ test('scene and project switches wait for later saves and ignore superseded requ
   assert.equal(scene.saveErrors.size, 0);
 
   const pending = delayFailure(next, 'persistRename');
-  next.root.changeName('Rejected');
+  const closingRoot = next.root;
+  closingRoot.changeName('Rejected');
   await pending.ready;
   const cancelled = editor.openProject(2);
   await delay(0);
@@ -7214,7 +7506,8 @@ test('scene and project switches wait for later saves and ignore superseded requ
   pending.reject();
   assert.equal(await cancelled, false);
   assert.equal(await latest, true);
-  assert.equal(next.root.sceneObject.name.get(), 'Stage');
+  assert.equal(closingRoot.sceneObject.name.get(), 'Stage');
+  assert.equal(next.root, undefined);
   assert.equal(next.saveErrors.size, 1);
   assert.deepEqual(events, ['left', 'opened', 'closed']);
   assert.equal(editor.project.id, 3);

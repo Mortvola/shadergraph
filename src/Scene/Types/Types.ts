@@ -41,7 +41,7 @@ export interface SceneInterface {
 
   root: SceneNode | undefined;
 
-  rootStack: SceneNode[];
+  rootStack: Pick<SceneNode, 'id' | 'sceneId'>[];
 
   selectedNode: SceneNode | null;
 
@@ -76,6 +76,8 @@ export interface SceneInterface {
   renderScene(): void;
 
   removeScene(): void;
+
+  dispose(): void;
 
   addNewItem(type: SceneItemType): void;
 

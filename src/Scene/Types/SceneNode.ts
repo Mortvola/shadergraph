@@ -246,35 +246,20 @@ class SceneNode {
 
   addNode(node: SceneNode) {
     runInAction(() => {
-      node.detachSelf()
-
-      this.children = [
-        ...this.children,
-        node,
-      ];
-
+      if (node.parent) node.parent.children = node.parent.children.filter(child => child !== node);
+      this.children = [...this.children, node];
       node.parent = this;
-      this.renderNode.addNode(node.renderNode)
-
-      // this.onChange();
-    })
+      this.renderNode.addNode(node.renderNode);
+    });
   }
 
   removeNode(node: SceneNode) {
-    const index = this.children.findIndex((o) => o === node)
-
-    if (index !== -1) {
-      runInAction(() => {
-        this.children = [
-          ...this.children.slice(0, index),
-          ...this.children.slice(index + 1),
-        ]
-
-        this.renderNode.removeNode(node.renderNode)
-
-        // this.onChange();
-      })
-    }
+    if (node.parent !== this) return;
+    runInAction(() => {
+      this.children = this.children.filter(child => child !== node);
+      node.parent = undefined;
+      this.renderNode.removeNode(node.renderNode);
+    });
   }
 
   get actualNodeId(): number {
@@ -432,16 +417,8 @@ class SceneNode {
     const props = this.sceneObject.components[type] as ParticleSystemProps | undefined;
     const next = props?.emissions.runtime;
     if (this.particleSystem?.runtime === next) return;
-    if (this.particleSystem) {
-      this.particleSystem.preview = undefined;
-      const runtime = this.particleSystem.runtime;
-      runtime.material.clear();
-      runtime.material.resolve = undefined;
-      runtime.onMaterialChange = undefined;
-      this.renderNode.removeComponent(this.particleSystem);
-      this.particleSystem.detachEmitter();
-      this.particleSystem = undefined;
-    }
+    this.releaseEmitter();
+    this.particleSystem = undefined;
     if (next) {
       this.particleSystem = new ParticleSystem(next);
       next.material.resolve = () => materialManager.resolveParameters(next.assets.materialId, next.material);
@@ -451,16 +428,35 @@ class SceneNode {
     this.materialBinding?.reportChanged();
   }
 
+  private releaseEmitter() {
+    const system = this.particleSystem;
+    if (!system?.renderNode) return;
+    system.preview = undefined;
+    system.runtime.material.clear();
+    system.runtime.material.resolve = undefined;
+    system.runtime.onMaterialChange = undefined;
+    // Attached emitters are detached by SceneGraph.componentRemoved.
+    if (!this.renderNode.sceneGraph) system.detachEmitter();
+    this.renderNode.removeComponent(system);
+  }
+
+  private releaseCube() {
+    if (!this.liveCube) return;
+    this.liveCube.material.clear();
+    this.liveCube.material.resolve = undefined;
+    this.liveCube.onMaterialChange = undefined;
+    this.liveCube.bindDrawable(undefined);
+    if (this.cubeDrawable) {
+      this.renderNode.removeComponent(this.cubeDrawable);
+      this.cubeDrawable = undefined;
+    }
+  }
+
   private syncCube() {
     const props = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
     const runtime = props?.runtime;
     if (this.liveCube === runtime) return;
-    if (this.liveCube) {
-      this.liveCube.material.clear();
-      this.liveCube.material.resolve = undefined;
-      this.liveCube.onMaterialChange = undefined;
-      this.liveCube.bindDrawable(undefined);
-    }
+    this.releaseCube();
     this.liveCube = runtime;
     if (runtime) {
       runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
@@ -504,33 +500,19 @@ class SceneNode {
     });
   }
 
-  // Only permanent removal tears down bindings. Reparenting uses detachSelf
-  // and keeps the same handles, command timeline and in-flight requests.
+  // Only permanent removal tears down bindings. Reparenting within a graph
+  // keeps the same handles, command timeline and in-flight requests.
   releaseBindings() {
     this.cubeRequest++;
     this.setPositionPreview();
     const player = this.sceneObject.components.AnimationPlayer as AnimationPlayer | undefined;
     player?.runtime.bind();
-    if (this.liveCube) {
-      this.liveCube.onMaterialChange = undefined;
-      this.liveCube.bindDrawable(undefined);
-      this.liveCube.material.clear();
-      this.liveCube.material.resolve = undefined;
-    }
-    if (this.particleSystem) {
-      const runtime = this.particleSystem.runtime;
-      runtime.onMaterialChange = undefined;
-      runtime.material.clear();
-      runtime.material.resolve = undefined;
-      this.particleSystem.detachEmitter();
-    }
+    this.releaseCube();
+    this.releaseEmitter();
   }
 
   detachSelf() {
-    if (this.parent) {
-      this.parent.removeNode(this);
-      this.parent = undefined;
-    }
+    this.parent?.removeNode(this);
   }
 
   get canDelete(): boolean {

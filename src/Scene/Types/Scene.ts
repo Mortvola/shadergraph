@@ -221,7 +221,7 @@ class Scene implements SceneInterface {
   accessor name = '';
 
   @observable
-  accessor rootStack: SceneNode[] = []
+  accessor rootStack: SceneInterface['rootStack'] = []
 
   @observable
   accessor root: SceneNode | undefined
@@ -1888,7 +1888,7 @@ class Scene implements SceneInterface {
     return targets;
   }
 
-  private async navigateTree(nodeId: number, sceneId: number, stack: SceneNode[]) {
+  private async navigateTree(nodeId: number, sceneId: number, stack: SceneInterface['rootStack']) {
     this.finishPropertyEdits();
     const request = ++this.treeNavigation;
     let pending: Promise<void>;
@@ -1910,8 +1910,11 @@ class Scene implements SceneInterface {
 
       runInAction(() => {
         this.saves.errors.clear();
+        if (this.renderedScene) this.removeScene();
         if (this.root) this.indexSubtree(this.root, false);
-        this.rootStack = [...stack, tree];
+        this.selectedNode = null;
+        this.draggingNode = null;
+        this.rootStack = [...stack, { id: tree.id, sceneId: tree.sceneId }];
         this.root = tree;
         this.placements.clear();
         this.indexSubtree(tree, true);
@@ -2126,7 +2129,8 @@ class Scene implements SceneInterface {
   }
 
   renderScene() {
-    this.removeScene()
+    if (this.root === this.renderedScene) return;
+    if (this.renderedScene) this.removeScene();
 
     if (this.root) {
       store.mainView.addSceneNode(this.root.renderNode);
@@ -2137,10 +2141,25 @@ class Scene implements SceneInterface {
   }
 
   removeScene() {
+    // A late prefab navigation must not put an inactive scene back on screen.
+    this.treeNavigation++;
     if (this.renderedScene) {
-      store.mainView.removeSceneNode(this.renderedScene.renderNode)
+      const playback = store.mainView.playback;
+      if (playback?.root === this.renderedScene) playback.stop();
+      store.mainView.removeSceneNode(this.renderedScene.renderNode, true);
       this.renderedScene = undefined
     }
+  }
+
+  dispose() {
+    this.removeScene();
+    runInAction(() => {
+      if (this.root) this.indexSubtree(this.root, false);
+      this.root = undefined;
+      this.rootStack = [];
+      this.selectedNode = null;
+      this.draggingNode = null;
+    });
   }
 
   removeNode(node: SceneNode, deletedNodeIds: number[]) {

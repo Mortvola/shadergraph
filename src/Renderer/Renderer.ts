@@ -367,8 +367,8 @@ class Renderer implements RendererInterface {
     this.scene.addNode(node);
   }
 
-  removeSceneNode(node: RenderNodeInterface) {
-    this.scene.removeNode(node);
+  removeSceneNode(node: RenderNodeInterface, keepBatches = false) {
+    this.scene.removeNode(node, keepBatches);
   }
 
   renderWithoutCanvas = true;

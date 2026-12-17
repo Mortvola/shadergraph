@@ -202,7 +202,7 @@ export default class Playback {
   private displayedTime?: number;
   private pendingPoseChange = false;
 
-  constructor(private root: SceneNode, private library: ClipLibrary) {
+  constructor(readonly root: SceneNode, private library: ClipLibrary) {
     makeObservable(this, {
       active: observable, playing: observable, time: observable, rate: observable,
       duration: computed, warning: observable, lastEvent: observable, catchingUp: observable, solo: observable.ref,
