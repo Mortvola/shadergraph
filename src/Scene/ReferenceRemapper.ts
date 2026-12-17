@@ -1,7 +1,8 @@
 import { observable, runInAction } from 'mobx';
 import type SceneNode from './Types/SceneNode';
 import {
-  descendants, referenceFor, referenceKey, SceneReferenceIndex, type ReferenceResolution, type SceneObjectReference,
+  descendants, referenceFor, referenceKey, SceneReferenceIndex, type ReferenceResolution, type ReferenceStatus,
+  type SceneObjectReference,
 } from './SceneObjectReference.ts';
 
 type Address = SceneObjectReference;
@@ -12,6 +13,14 @@ export type TrackedReference = {
   readonly current: { readonly status: Status, readonly address: Address, readonly node?: SceneNode };
   dispose(): void;
 };
+
+export function cameraStatus(binding?: TrackedReference): ReferenceStatus {
+  const current = binding?.current;
+  if (!current) return 'unassigned';
+  if (current.status !== 'resolved') return current.status;
+  if (!current.node?.sceneObject.components.Camera) return 'incompatible';
+  return current.node.active ? 'resolved' : 'inactive';
+}
 
 // A single structural edit can affect many targets relative to the same player.
 function indexes() {

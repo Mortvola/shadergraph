@@ -7,6 +7,7 @@ import {
   makeStructuredView,
 } from 'webgpu-utils';
 import EditorCamera from './Camera';
+import type CameraRuntime from './CameraRuntime';
 import { CameraUniforms, RenderView, SubmittedView } from './RenderView';
 import { degToRad } from './Math';
 import RenderNode from './Drawables/SceneNodes/RenderNode';
@@ -56,6 +57,8 @@ const requestPostAnimationFrame = (task: (timestamp: number) => void) => {
 const circlesDefs = makeShaderDataDefinitions(circles);
 const circlesStructure = makeStructuredView(circlesDefs.structs.Circles);
 
+type ViewCamera = Pick<CameraRuntime, 'active' | 'prepareView' | 'cameraToWorld' | 'poseRevision'>;
+
 type BindGroup = {
   bindGroup: GPUBindGroup,
   buffer: GPUBuffer[],
@@ -69,7 +72,19 @@ class Renderer implements RendererInterface {
 
   clock = new Clock();
   private session?: Playback;
-  private mode: 'scene' | 'game' = 'scene';
+  private mode: 'scene' | 'camera' | 'game' = 'scene';
+  private preview?: ViewCamera;
+
+  set previewCamera(camera: ViewCamera | undefined) {
+    if (camera === this.preview) return;
+    this.preview = camera;
+    if (this.mode === 'camera') this.invalidateView();
+  }
+
+  private get viewCamera() {
+    return this.mode === 'camera' ? this.preview : this.playback?.gameCameraRuntime;
+  }
+
   private readonly sceneView = new RenderView();
   private viewGeneration = 0;
   private outputAspect?: number;
@@ -83,8 +98,9 @@ class Renderer implements RendererInterface {
   }
 
   get viewMode() { return this.mode; }
-  set viewMode(value: 'scene' | 'game') {
+  set viewMode(value: 'scene' | 'camera' | 'game') {
     if (this.mode === value) return;
+    if (this.mode === 'scene') this.camera.stopMovement();
     this.mode = value;
     this.invalidateView();
     this.resizeViewport?.();
@@ -470,7 +486,7 @@ class Renderer implements RendererInterface {
       this.view.setPose(this.camera);
       return this.view;
     }
-    const camera = this.playback?.gameCameraRuntime;
+    const camera = this.viewCamera;
     if (camera?.prepareView(this.sceneView)) return this.sceneView;
     this.submitted.valid = false;
     this.sceneView.releasePose();
@@ -480,7 +496,7 @@ class Renderer implements RendererInterface {
   private isCurrentView(view: RenderView, generation: number) {
     if (generation !== this.viewGeneration) return false;
     if (view !== this.sceneView) return true;
-    const camera = this.playback?.gameCameraRuntime;
+    const camera = this.viewCamera;
     return !!camera?.active && view.hasPose(camera);
   }
 
@@ -633,7 +649,7 @@ class Renderer implements RendererInterface {
 
     this.lightBuffer.upload(gpu.device.queue, this.frameBindGroup.buffer[5]);
 
-    const circles = this.scene.getRangeCircles()
+    const circles = this.mode === 'scene' ? this.scene.getRangeCircles() : [];
 
     circlesStructure.set({
       numCircles: circles.length,
@@ -659,7 +675,7 @@ class Renderer implements RendererInterface {
     if (this.context === context && this.isCurrentView(view, generation)
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
-      this.scene.addInstanceInfo(this);
+      this.scene.addInstanceInfo(this, this.mode === 'scene' ? undefined : this.floor);
       this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight);
 
       if (this.frameListeners.size) {
@@ -878,10 +894,11 @@ class Renderer implements RendererInterface {
   }
 
   updateDirection(direction: Vec4) {
-    this.camera.moveDirection = direction;
+    if (this.mode === 'scene') this.camera.moveDirection = direction;
   }
 
   zoomOut() {
+    if (this.mode !== 'scene') return;
     runInAction(() => {
       this.camera.offset += 1;
       this.camera.rotateX -= 1;
@@ -889,6 +906,7 @@ class Renderer implements RendererInterface {
   }
 
   zoomIn() {
+    if (this.mode !== 'scene') return;
     runInAction(() => {
       this.camera.offset -= 1;
       this.camera.rotateX += 1;

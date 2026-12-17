@@ -101,13 +101,13 @@ class SceneGraph implements SceneGraphInterface {
     this.rootRenderNode.updateTransforms();
   }
 
-  addInstanceInfo(renderer: RendererInterface) {
+  addInstanceInfo(renderer: RendererInterface, exclude?: RenderNodeInterface) {
     let stack: RenderNodeInterface[] = [this.rootRenderNode]
 
     while (stack.length > 0) {
       const node = stack[0];
       stack = stack.slice(1);
-      if (!node.active) {
+      if (node === exclude || !node.active) {
         continue;
       }
 

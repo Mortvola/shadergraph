@@ -1,6 +1,7 @@
 /* global window, document, getComputedStyle, performance */
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
+import { verifyCameraPreview } from './cameraPreview.jsx';
 import { verifyCameraMarkers, verifyCameraNavigation } from './cameraMarkers.jsx';
 import Scene from '../../src/Scene/Types/Scene';
 import Renderer from '../../src/Renderer/Renderer';
@@ -146,6 +147,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     await verifyCameraNavigation(checkScene, renderer, scene, center);
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
+    await verifyCameraPreview(scene, renderer, first, sibling, input('X'));
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');
     await settle();

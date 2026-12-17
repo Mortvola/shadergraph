@@ -111,6 +111,21 @@ export async function verifyPlaybackCamera(check, writes) {
     await frame(700);
     verifyShot(first, 0.71);
 
+    const paused = playback.time;
+    renderer.viewMode = 'camera';
+    const beforePreview = submissions;
+    await frame(701);
+    check(submissions === beforePreview && !submitted.valid, 'Empty preview fell back to playback');
+    renderer.previewCamera = second.cameraRuntime;
+    await frame(702);
+    verifyShot(second, 3.71);
+    check(playback.activeCamera === first && playback.time === paused, 'Preview changed playback');
+    system.present = async view => { await present(view); renderer.previewCamera = first.cameraRuntime; };
+    await frame(703);
+    check(submissions === beforePreview + 1 && !submitted.valid, 'Superseded preview reached picking');
+    system.present = present;
+    renderer.previewCamera = undefined;
+
     // Replay the same fixed steps looking through the editor instead.
     const simulated = system.particles.values().next().value.position.slice();
     const time = playback.time;

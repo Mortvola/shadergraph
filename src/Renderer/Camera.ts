@@ -51,6 +51,13 @@ export default class EditorCamera implements CameraPose {
     this.position = position ?? this.position;
   }
 
+  stopMovement() {
+    this.moveDirection = vec4.create();
+    this.currentVelocity.fill(0);
+    this.moveCameraTo = null;
+    this.moveCameraStartTime = null;
+  }
+
   updatePosition(elapsedTime: number, timestamp: number) {
     if (this.moveCameraTo !== null && this.moveCameraStartTime === null) {
       this.moveCameraStartTime = timestamp;

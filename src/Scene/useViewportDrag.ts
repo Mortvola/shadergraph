@@ -7,6 +7,7 @@ import type { SceneInterface } from './Types/Types';
 
 type Position = [number, number, number];
 type Drag = {
+  target: HTMLElement;
   pointerId: number;
   node: SceneNode;
   x: number;
@@ -25,9 +26,10 @@ type Drag = {
 export default function useViewportDrag(scene: SceneInterface | undefined, enabled = true) {
   const drag = React.useRef<Drag>();
 
-  React.useEffect(() => () => {
+  React.useLayoutEffect(() => () => {
     const current = drag.current;
     drag.current = undefined;
+    if (current?.target.hasPointerCapture(current.pointerId)) current.target.releasePointerCapture(current.pointerId);
     if (current?.preview) current.preview.finish(true);
     else if (current) {
       scene?.finishTransformPosition(current.node, current.start);
@@ -66,6 +68,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     const preview = node.positionPreview?.beginDrag();
     if (!preview) scene.finishPropertyEdits();
     drag.current = {
+      target,
       preview,
       pointerId: event.pointerId,
       node,

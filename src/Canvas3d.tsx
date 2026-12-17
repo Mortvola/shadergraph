@@ -7,6 +7,7 @@ type PropsType = {
   renderer: Renderer,
   renderScale?: number,
   outputAspect?: number,
+  className?: string,
   children?: React.ReactNode,
   pointerHandlers?: Pick<React.DOMAttributes<HTMLCanvasElement>,
     'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>,
@@ -17,6 +18,7 @@ const Canvas3d: React.FC<PropsType> = ({
   renderer,
   renderScale = 1,
   outputAspect,
+  className,
   children,
   pointerHandlers,
   onWheel,
@@ -90,7 +92,8 @@ const Canvas3d: React.FC<PropsType> = ({
   }, [renderer]);
 
   return (
-    <div className="canvas-wrapper" onWheel={onWheel} style={{ backgroundColor: outputAspect ? 'black' : undefined }}>
+    <div className={className ? 'canvas-wrapper ' + className : 'canvas-wrapper'} onWheel={onWheel}
+      style={{ backgroundColor: outputAspect ? 'black' : undefined }}>
       <canvas ref={canvasRef} style={{ position: 'absolute' }} {...pointerHandlers} />
       {children}
     </div>

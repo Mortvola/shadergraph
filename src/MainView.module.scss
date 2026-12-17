@@ -132,3 +132,31 @@
     width: 5rem;
   }
 }
+
+.viewControls {
+  display: flex;
+  gap: 4px;
+  font-size: 13px;
+  max-width: 100%;
+
+  select {
+    max-width: 18rem;
+    min-width: 0;
+  }
+}
+
+.cameraMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #181818;
+  text-align: center;
+  padding: 1rem;
+}
+
+.cameraFrame > canvas {
+  outline: 1px solid #bbb;
+  outline-offset: -1px;
+}

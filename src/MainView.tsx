@@ -1,14 +1,12 @@
 import React from 'react';
 import styles from './MainView.module.scss';
 import AnimationDock from './AnimationEditor/AnimationDock';
-import Canvas3d from './Canvas3d';
+import { useCameraPreview } from './Scene/CameraPreview';
+import SceneViewport from './SceneViewport';
 import AspectRatio, { initialFraming } from './AspectRatio';
-import { viewportPoint } from './Renderer/Viewport';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
-import SceneOverlay from './Scene/SceneOverlay';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
-import useViewportDrag from './Scene/useViewportDrag';
 import { useStores } from './State/store';
 import Inspector from './Inspector/Inspector';
 import Project from './Project/Project';
@@ -21,14 +19,15 @@ import NavDropdown from 'react-bootstrap/NavDropdown';
 import Modal from 'react-bootstrap/Modal';
 import OpenProjectDialog from './OpenProjectDialog';
 import { Container } from 'react-bootstrap';
-import { vec4 } from 'wgpu-matrix';
-import type { SubmittedView } from './Renderer/RenderView';
 import Playback from './Animation/Playback';
 import SceneTransport from './AnimationEditor/SceneTransport';
 
 const MainView: React.FC = observer(() => {
   const store = useStores();
   const { mainView, scene, project, graph } = store;
+
+  const root = scene?.root;
+  const preview = useCameraPreview(mainView, root);
 
   const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
@@ -55,9 +54,9 @@ const MainView: React.FC = observer(() => {
     mainView.fitShadowCascadesToView = fitShadowCascades;
   }, [mainView, fitShadowCascades]);
   React.useLayoutEffect(() => {
-    mainView.showShadowCascades = showShadowCascades;
+    mainView.showShadowCascades = showShadowCascades && !preview.locked;
     return () => { mainView.showShadowCascades = false; };
-  }, [mainView, showShadowCascades]);
+  }, [mainView, showShadowCascades, preview.locked]);
 
   const [floorCastShadows, setFloorCastShadows] = React.useState(
     () => localStorage.getItem('floorCastShadows') !== 'false',
@@ -68,50 +67,11 @@ const MainView: React.FC = observer(() => {
   }, [mainView, floorCastShadows]);
 
   const dialogRequestedSwitch = React.useRef(false);
-  const submitted = React.useRef<SubmittedView>();
-  const meshDrag = useViewportDrag(scene, !graph);
-
   const selectedRenderNode = scene?.selectedNode?.renderNode;
   React.useLayoutEffect(() => {
     mainView.setOutlineMesh(!graph && showSelectionOutline ? selectedRenderNode ?? null : null);
     return () => { mainView.setOutlineMesh(null); };
   }, [mainView, graph, selectedRenderNode, showSelectionOutline]);
-
-  React.useLayoutEffect(() => {
-    submitted.current = undefined;
-    if (scene && !graph) {
-      return mainView.addFrameListener((view) => { submitted.current = view; });
-    }
-  }, [mainView, scene, graph]);
-
-  const handleViewportPointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
-    if (!scene?.root || !submitted.current?.valid || event.button !== 0 || meshDrag.isDragging()) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const point = viewportPoint(bounds, event.clientX, event.clientY);
-    if (!point) return;
-    const { x, y } = point;
-    const inverse = submitted.current.inverseViewProjection;
-    const near = vec4.transformMat4(vec4.create(x, y, 0, 1), inverse);
-    const far = vec4.transformMat4(vec4.create(x, y, 1, 1), inverse);
-    if (!near[3] || !far[3]) {
-      return;
-    }
-    const origin = vec4.divScalar(near, near[3]);
-    const ray = vec4.subtract(vec4.divScalar(far, far[3]), origin);
-    const hit = scene.root.renderNode.modelHitTest(origin, ray);
-    if (hit && hit.t <= 1) {
-      const pending = [scene.root];
-      for (let node = pending.pop(); node; node = pending.pop()) {
-        if (node.renderNode === hit.node) {
-          scene.setSelected(node);
-          meshDrag.startDrag(event, event.currentTarget, node, submitted.current.viewProjection, hit.point, 3);
-          return;
-        }
-        pending.push(...node.children);
-      }
-    }
-    scene.setSelected(null);
-  };
 
   React.useEffect(() => {
     if (!scene || graph || showDialog) {
@@ -135,21 +95,6 @@ const MainView: React.FC = observer(() => {
     window.addEventListener('keydown', handleHistoryKey);
     return () => window.removeEventListener('keydown', handleHistoryKey);
   }, [scene, graph, showDialog]);
-
-  const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
-    if (meshDrag.isDragging()) {
-      event.stopPropagation();
-      return;
-    }
-    if (event.ctrlKey) {
-      mainView?.camera.changeOffset(event.deltaY * 0.01);
-    }
-    else {
-      mainView?.camera.changeRotation(event.deltaX * 0.2, event.deltaY * 0.2)
-    }
-
-    event.stopPropagation();
-  }
 
   const handleNewClick = () => {
     void store.createProject();
@@ -177,7 +122,6 @@ const MainView: React.FC = observer(() => {
     }
   }
 
-  const root = scene?.root;
   const playback = React.useMemo(() => root && !graph ? new Playback(root, project.clips) : undefined,
     [root, graph, project.clips]);
   React.useLayoutEffect(() => {
@@ -274,19 +218,15 @@ const MainView: React.FC = observer(() => {
                 </div>
               </NavDropdown>
             </Nav>
+            {preview.controls}
             {playback && <SceneTransport playback={playback} />}
           </Container>
         </Navbar>
         <AnimationDock playback={playback} project={project} open={animationOpen && !graph} node={scene?.selectedNode}
           show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
-          <Canvas3d
-            renderer={mainView}
-            renderScale={renderScale}
-            outputAspect={framing.aspect}
-            onWheel={handleWheel}
-            pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
-          >
-            {scene && <SceneOverlay key={scene.id} renderer={mainView} scene={scene} />}
+          <SceneViewport renderer={mainView} scene={scene} renderScale={renderScale}
+            outputAspect={framing.aspect} locked={preview.locked}>
+            {preview.message}
             {showGpuTiming && (
               <aside className={styles.gpuTiming} aria-label="GPU timing">
                 {gpuTiming === undefined ? 'Waiting for GPU timing…' : gpuTiming === null ? 'GPU timing unavailable' : (
@@ -333,7 +273,7 @@ const MainView: React.FC = observer(() => {
                 )}
               </aside>
             )}
-            {showShadowCascades && (
+            {showShadowCascades && !preview.locked && (
               <ul className={styles.cascadeLegend} aria-label="Shadow cascade colors">
                 {[...shadowCascadeColors, outsideShadowRangeColor].map((color, index) => (
                   <li key={index}>
@@ -343,7 +283,7 @@ const MainView: React.FC = observer(() => {
                 ))}
               </ul>
             )}
-          </Canvas3d>
+          </SceneViewport>
         )}>
           <Scene className={styles.scene} scene={scene} />
           <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />

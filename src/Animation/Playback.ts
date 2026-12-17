@@ -7,9 +7,9 @@ import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
 import {
-  descendants, isSceneObjectReference, referenceFor, SceneReferenceIndex, type ReferenceStatus,
+  descendants, isSceneObjectReference, referenceFor, SceneReferenceIndex,
 } from '../Scene/SceneObjectReference';
-import type { TrackedReference } from '../Scene/ReferenceRemapper';
+import { cameraStatus, type TrackedReference } from '../Scene/ReferenceRemapper';
 import { Destination, type Input } from './TrackBindings';
 import {
   addressKey, constrainValue, rootPosition, sample, type Clip, type PropertySpec, type PropertyTrack,
@@ -504,13 +504,7 @@ export default class Playback {
 
   get activeCamera() { return this.shot.get()?.current.node; }
 
-  get activeCameraStatus(): ReferenceStatus {
-    const current = this.shot.get()?.current;
-    if (!current) return 'unassigned';
-    if (current.status !== 'resolved') return current.status;
-    if (!current.node?.sceneObject.components.Camera) return 'incompatible';
-    return current.node.active ? 'resolved' : 'inactive';
-  }
+  get activeCameraStatus() { return cameraStatus(this.shot.get()); }
 
   // Game View follows the saved choice only outside a session. Never substitute
   // a different placement when the current camera becomes unavailable.

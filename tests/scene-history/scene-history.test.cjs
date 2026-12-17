@@ -4296,6 +4296,7 @@ const trackBindings = load('src/Animation/TrackBindings.ts', {
 const playbackMachine = load('src/Animation/Machine.ts');
 const playbackModule = load('src/Animation/Playback.ts', {
   '../Scene/SceneObjectReference': references,
+  '../Scene/ReferenceRemapper': sceneImports['../ReferenceRemapper'],
   './TrackBindings': trackBindings,
   './AnimationPlayer': { default: AnimationPlayer },
   './Machine': playbackMachine,
