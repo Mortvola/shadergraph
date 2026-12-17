@@ -69,9 +69,7 @@ try {
   }
   if (!inspector) {
     run('psql', [...connection, '-c', `
-        CREATE TABLE fixture_scene_references (
-          scene_id integer PRIMARY KEY, address jsonb, revision integer DEFAULT 0, reject_write boolean DEFAULT false
-        );
+        CREATE TABLE fixture_rejections (scene_id integer PRIMARY KEY);
         CREATE TABLE fixture_invalidations (scene_id integer);
       `]);
   }

@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1, C2 and C3.1.0–C3.1.4 complete. C3.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C3 complete. C4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -10,7 +10,7 @@ Check off each milestone when its acceptance checks pass. Record the implementat
 
 - [x] [C1 — Separate editor navigation from rendering](#c1)
 - [x] [C2 — Author and persist camera components](#c2)
-- [ ] [C3 — Select a default camera and resolve prefab instances](#c3)
+- [x] [C3 — Select a default camera and resolve prefab instances](#c3)
 - [ ] [C4 — Draw and select camera guides](#c4)
 - [ ] [C5 — Switch between Scene, Camera and Game views](#c5)
 - [ ] [C6 — Align, create and pilot cameras](#c6)
@@ -119,7 +119,7 @@ These samples show comparable timings. The measured improvement is the eliminati
 <a id="c2"></a>
 ### C2 — Author and persist camera components
 
-**Completed December 16, 2026.** Choose **Scene → + → Create camera** for a child of the current selection or scene root. Use **Add Component → Camera** on an existing editable scene object. The Transform controls position, orientation and activation. The viewport continues to use editor navigation. Default camera selection, guides and looking through a camera arrive in C3–C5.
+**Completed December 16, 2026.** Choose **Scene → + → Create camera** for a child of the current selection or scene root. Use **Add Component → Camera** on an existing editable scene object. The Transform controls position, orientation and activation. The viewport continues to use editor navigation. See C3 for default camera selection and C4–C5 for guides and looking through a camera.
 
 | Inspector field | Default | Rule |
 | --- | --- | --- |
@@ -156,9 +156,13 @@ The [scene object reference audit](scene-object-references.md) covers the operat
 - [x] **C3.1.2** — [Open-scene reference tracking](scene-object-references.md#open-scene-remapping) follows moves, conversions, deletions and supported history replay. Shared references require matching candidates across supplied roots. Completed December 17, 2026.
 - [x] **C3.1.3** — [Closed-scene reference maintenance](scene-object-references.md#closed-scene-remapping) now follows reverse prefab dependencies in the hierarchy transaction. Database fixtures verify rollback, cache invalidation, history and reload. Added a measured partial index on prefab placements. Completed December 17, 2026.
 - [x] **C3.1.4** — [Reference diagnostics and recovery](scene-object-references.md#diagnostics-and-recovery) cover nullable slots, compatibility, activation and explicit repair. Verified 100 camera view preparations without reference lookups or scene traversal. Completed December 17, 2026.
-- [ ] **C3.2** — Persist a nullable scene default and wire it into the structural transaction and history. Implement **Make Active Camera** as an authored change to the scene default. Clearly distinguish it from previewing or temporarily switching cameras. Verify the closed-scene cases with real saved defaults.
+- [x] **C3.2** — Saved scene default, Inspector controls, undo and redo, diagnostics and closed-scene remapping. Completed December 17, 2026.
 
-Verify two instances of the same nested prefab, rename, reparent, deletion, component removal, disablement, undo, redo and reload. An invalid reference must never silently select a different instance. Decide how Game View reports a missing camera before implementation. Preserve editor navigation even when no scene camera exists.
+Run `node ace migration:run` in the sibling game-server before using this version. Existing scenes start without a default. Creating a camera leaves the choice open.
+
+Select a camera in the scene and choose **Make Active Camera** in the Inspector. The exact placement becomes the **Scene Default Camera**. **Clear Default Camera** removes the assignment. Both actions support undo and redo. The editor viewpoint stays put. Return from prefab isolation to change the scene default.
+
+Disable an ancestor or remove the Camera component to see the status in the Scene panel. Reactivating the ancestor or restoring the component recovers the selection. Deleting the placement clears the default and undo restores it. To repair an unavailable default, clear it or explicitly choose another camera. Game View in C5 should explain an unavailable selection without silently switching placements.
 
 <a id="c4"></a>
 ### C4 — Draw and select camera guides
@@ -216,7 +220,6 @@ Consider follow and look-at controls, priority-based temporary cameras, exposure
 
 | Before | Question |
 | --- | --- |
-| C3 | How should Game View report an inactive or missing camera and offer repair without silently switching placements? |
 | C5 | Which aspect presets, background settings and framing controls belong in the initial UI? |
 | C6 | Should aligning an existing camera copy lens settings as well as pose? |
 | C8 | What preview resolution, refresh policy and shadow budget keep the editor responsive? |

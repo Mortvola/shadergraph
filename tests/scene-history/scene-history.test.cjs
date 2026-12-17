@@ -398,6 +398,7 @@ const editing = load('src/Properties/Editing.ts', {
 });
 const references = load('src/Scene/SceneObjectReference.ts');
 const sceneImports = {
+  '../SceneObjectReference': references,
   '../ReferenceRemapper': load('src/Scene/ReferenceRemapper.ts', { './SceneObjectReference.ts': references }),
   '../../Properties/Components': componentDefinitions,
   '../../Properties/Inheritance': inheritance,
@@ -773,7 +774,7 @@ test('conversion without history preserves the chosen nested placement across re
     const chosen = group.children[1];
     const oldId = chosen.actualNodeId;
     const tracked = scene.references.track([scene.root], references.referenceFor(scene.root, chosen));
-    await db.query('insert into fixture_scene_references(scene_id, address) values ($1, $2)',
+    await db.query('update scenes set default_camera=$2 where id=$1',
       [main.id, tracked.current.address]);
     const label = scene.undoSceneLabel;
     await scene.createPrefab(group, { id, addItem() {} });
@@ -784,7 +785,7 @@ test('conversion without history preserves the chosen nested placement across re
       JSON.stringify([[modifierId, oldId ^ modifierId], inner.rootNodeId]));
     const reopened = await Scene.fromDescriptor(main);
     const index = new references.SceneReferenceIndex(references.descendants(reopened.root, false));
-    const { rows: [owner] } = await db.query('select address, revision from fixture_scene_references where scene_id=$1',
+    const { rows: [owner] } = await db.query('select default_camera as address, default_camera_revision as revision from scenes where id=$1',
       [main.id]);
     assert.equal(owner.revision, 1);
     assert.equal(references.referenceKey(owner.address), references.referenceKey(tracked.current.address));
@@ -9011,29 +9012,30 @@ test('closed scene references follow nested edits atomically with guarded histor
     const first = await place(middle, source);
     const second = await place(middle, source);
     const outer = await place(world, middle);
-    const scene = await Scene.fromDescriptor(source);
-    const child = await scene.addChild(undefined, 'Camera', scene.root);
+    const scene = await PropertyScene.fromDescriptor(source);
+    const child = await scene.addChild({ type: 'Camera', props: new cameraModule.default() }, 'Camera', scene.root);
     const address = (instancePath, nodeId = child.id) => ({ instancePath, nodeId });
     const initial = address([outer, second]);
     const unrelated = address([], null);
-    for (const [id, ref] of [[middle.id, address([first])], [world.id, initial], [other.id, unrelated]]) {
-      await db.query('insert into fixture_scene_references(scene_id, address) values ($1, $2)', [id, ref]);
+    for (const [id, ref] of [[middle.id, address([first])], [world.id, initial]]) {
+      await expectSuccess(request('PATCH', `/api/scenes/${id}/default-camera`, { address: ref, expectedRevision: 0 }));
     }
     async function verify(owner, expected, revision, invalidations = revision) {
       const { rows: [saved] } = await db.query(`
-        select address, revision, (select count(*)::int from fixture_invalidations where scene_id=$1) as invalidations
-        from fixture_scene_references where scene_id=$1`, [owner.id]);
-      assert.deepEqual(saved, { address: expected, revision, invalidations });
+        select default_camera as address, default_camera_revision as revision,
+          (select count(*)::int from fixture_invalidations where scene_id=$1) as invalidations
+        from scenes where id=$1`, [owner.id]);
+      assert.deepEqual(saved, { address: expected, revision: revision + (owner === other ? 0 : 1), invalidations });
     }
     const destination = scene.root.children.find(node => node.actualNodeId === mount);
-    await db.query('update fixture_scene_references set reject_write=true where scene_id=$1', [world.id]);
+    await db.query('insert into fixture_rejections(scene_id) values ($1)', [world.id]);
     await assert.rejects(scene.moveNode(child, destination));
     await verify(middle, address([first]), 0);
     await verify(world, initial, 0);
     assert.equal(child.parent, scene.root);
     assert.equal((await db.query('select parent_node_id from tree_nodes where id=$1', [child.id])).rows[0].parent_node_id,
       source.rootNodeId);
-    await db.query('update fixture_scene_references set reject_write=false where scene_id=$1', [world.id]);
+    await db.query('delete from fixture_rejections where scene_id=$1', [world.id]);
     await scene.moveNode(child, destination);
     const attached = address([outer, second, mount]);
     await verify(middle, address([first, mount]), 1);
@@ -9055,31 +9057,116 @@ test('closed scene references follow nested edits atomically with guarded histor
     const modifier = scene.root.children.find(node => node.actualNodeId !== mount).actualNodeId;
     const converted = address([outer, second, modifier], child.id ^ modifier);
     await verify(world, converted, 5);
-    const reopened = await Scene.fromDescriptor(world);
+    const reopened = await PropertyScene.fromDescriptor(world);
+    assert.equal(reopened.defaultCameraStatus, 'resolved');
     const index = new references.SceneReferenceIndex(references.descendants(reopened.root, false));
     const placement = index.resolve(converted).node;
+    assert.equal(reopened.defaultCameraNode, placement);
     assert.equal(placement.parent.actualNodeId, second);
     assert.equal(placement.sceneObject.id, child.sceneObject.id);
     await step('undo');
     await verify(world, initial, 6);
     await step('redo');
     await verify(world, converted, 7);
+    await reopened.refreshCachedCamera();
+    assert.equal(reopened.defaultCameraNode.parent.actualNodeId, second);
     await step('undo');
     const target = scene.root.children.find(node => node.id === child.id);
     await scene.deleteNode(target);
     await verify(world, null, 9);
+    await reopened.refreshCachedCamera();
+    assert.equal(reopened.defaultCameraStatus, 'unassigned');
     await step('undo');
     await verify(world, initial, 10);
+    await reopened.refreshCachedCamera();
+    assert.equal(reopened.defaultCameraNode.parent.actualNodeId, second);
     await step('redo');
     await verify(world, null, 11);
-    await db.query('update fixture_scene_references set address=$2, revision=revision+1 where scene_id=$1',
+    await db.query('update scenes set default_camera=$2, default_camera_revision=default_camera_revision+1 where id=$1',
       [world.id, unrelated]);
     await scene.stepSceneHistory('undo');
     assert.match(scene.saveErrors.get('scene-history'), /reference changed/i);
     await verify(world, unrelated, 12, 11);
     await verify(middle, null, 11);
-    await verify(other, unrelated, 0);
+    await verify(other, null, 0);
     assert.equal((await db.query('select id from tree_nodes where id=$1', [child.id])).rowCount, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('scene default camera selects one placement, rejects stale writes and follows scene history', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const world = await createScene(db, 'Camera choices');
+    const source = await createScene(db, 'Rig');
+    const sourceScene = await PropertyScene.fromDescriptor(source);
+    await sourceScene.setComponentPresence(sourceScene.root, 'Camera', componentDefinitions.cameraProperties.decode());
+    await sourceScene.setDefaultCamera(sourceScene.root);
+    assert.equal(sourceScene.defaultCameraStatus, 'resolved');
+    assert.equal(references.referenceKey(sourceScene.defaultCamera), '[[],null]');
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(source.id, scene.root);
+    await scene.instantiatePrefab(source.id, scene.root);
+    const [first, second] = scene.root.children;
+    assert.equal(scene.defaultCameraStatus, 'unassigned');
+    const url = `/api/scenes/${world.id}/default-camera`;
+    for (const address of [{ instancePath: [], nodeId: null }, { instancePath: [1], nodeId: null },
+      { instancePath: [], nodeId: first.id }, { instancePath: 'bad', nodeId: 1 }]) {
+      assert.equal((await request('PATCH', url, { address, expectedRevision: 0 })).status, 422);
+    }
+    const stale = await PropertyScene.fromDescriptor(world);
+    await scene.setDefaultCamera(second);
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.defaultCameraNode, second);
+    assert.equal(scene.defaultCameraRuntime, second.cameraRuntime);
+    assert.equal(scene.undoSceneLabel, 'Undo Set Default Camera');
+    await scene.setDefaultCamera(second);
+    assert.equal(scene.defaultCameraRevision, 1);
+    await stale.setDefaultCamera(stale.root.children[0]);
+    assert.match(stale.saveErrors.get('default-camera'), /changed/i);
+    assert.equal(stale.defaultCamera, null);
+    assert.equal(stale.canUndoScene, false);
+    await scene.setDefaultCamera(first);
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.defaultCameraNode, second);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.defaultCameraNode, first);
+    await scene.setDefaultCamera(null);
+    assert.equal(scene.defaultCameraStatus, 'unassigned');
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.defaultCameraNode, first);
+    const selectedId = first.actualNodeId;
+    const reopened = await PropertyScene.fromDescriptor(world);
+    assert.equal(reopened.defaultCameraNode.actualNodeId, selectedId);
+    assert.equal(await scene.pushTree(first.id, first.sceneId), true);
+    assert.equal(scene.defaultCameraNode, undefined);
+    assert.equal(scene.canUndoScene, false);
+    assert.equal(scene.canRedoScene, false);
+    const revision = scene.defaultCameraRevision;
+    await scene.setDefaultCamera(null);
+    assert.equal(scene.defaultCameraRevision, revision);
+    assert.equal(await scene.popTree(), true);
+    assert.equal(scene.canUndoScene, true);
+    assert.equal(scene.canRedoScene, true);
+    assert.equal(scene.defaultCameraNode.actualNodeId, selectedId);
+    await scene.deleteNode(scene.defaultCameraNode);
+    assert.equal(scene.defaultCameraStatus, 'unassigned');
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.defaultCameraNode.actualNodeId, selectedId);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.defaultCamera, null);
+    await sourceScene.setComponentPresence(sourceScene.root, 'Camera', null);
+    assert.equal(sourceScene.defaultCameraStatus, 'incompatible');
+    await sourceScene.setDefaultCamera(null);
+    await sourceScene.stepSceneHistory('undo');
+    assert.equal(sourceScene.defaultCameraStatus, 'incompatible');
+    await sourceScene.stepSceneHistory('undo');
+    assert.equal(sourceScene.defaultCameraStatus, 'resolved');
   } finally {
     await db.end();
   }

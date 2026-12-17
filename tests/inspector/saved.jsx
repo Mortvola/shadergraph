@@ -126,6 +126,22 @@ window.verifySavedInspector = async ({ world, projectId, clipId }) => {
       && !scene.treeError && performance.now() < deadline);
     check(first.cubeDrawable && sibling.cubeDrawable, scene.treeError || 'Missing cubes');
     const background = await center();
+    check(scene.defaultCameraStatus === 'unassigned', 'First camera became the default automatically');
+    await click('Make Active Camera');
+    await scene.pendingSaves;
+    await settle();
+    check(scene.defaultCameraNode === first && scene.defaultCameraRuntime === first.cameraRuntime
+      && container.textContent.includes('Scene Default Camera'), 'Selected camera did not become the scene default');
+    check(await center() === background, 'Choosing a camera changed the editor view');
+    await click('Clear Default Camera');
+    await scene.pendingSaves;
+    check(scene.defaultCamera === null, 'Clearing the camera did not persist');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    const checkScene = await Scene.fromDescriptor(world);
+    check(checkScene.defaultCameraNode?.parent.actualNodeId === first.parent.actualNodeId,
+      'Default camera did not restore the right nested placement');
+    checkScene.dispose();
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');
     await settle();

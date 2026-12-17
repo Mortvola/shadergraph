@@ -48,6 +48,7 @@ try {
     if (asset === box) {
       components.Transform.translate = [3, 1, 0];
       components.Cube = {};
+      components.Camera = {};
     }
     for (const [type, props] of Object.entries(components)) {
       await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
@@ -76,6 +77,11 @@ try {
     `select scene_object from node_modifications where scene_id = $1
       and (scene_object ? 'AnimationPlayer' or scene_object ? 'name')`, [world.id]);
   assert.deepEqual(overrides.rows, [{ scene_object: { name: 'Lead box', AnimationPlayer: { autoplay: null } } }]);
+  const cameras = await db.query(
+    'select default_camera as camera from scenes where id=$1', [world.id]);
+  assert.equal(cameras.rows[0].camera.nodeId, box.rootNodeId);
+  assert.equal(cameras.rows[0].camera.instancePath.length, 2);
+  assert.equal((await db.query("select id from node_modifications where scene_object ? 'Camera'")).rowCount, 0);
   const players = await db.query(
     'select props from components where scene_object_id in ($1,$2) and type=\'AnimationPlayer\'',
     [world.objectId, box.objectId]);

@@ -1,6 +1,6 @@
 # Scene object references
 
-**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. The audit is followed by implementation notes through C3.1.4. The first production storage owner is planned for C3.2. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
+**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. The audit is followed by implementation notes through C3.2. The scene default camera is the first production storage owner. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
 
 ## C3.1.1 implementation
 
@@ -81,7 +81,9 @@ The server's `app/Models/TreeUtils.ts` function `createPrefab` changes every tra
 
 ### Storage boundary
 
-`app/services/ReferenceOwners.ts` defines a single nullable scene-relative slot per owner. Only the isolated test server registers an adapter today. The ordinary server skips the extra reference work until C3.2 registers camera storage. No production reference table, camera field, animation clip rewrite or runtime traversal was introduced. The fixture records invalidation notifications in PostgreSQL. It does not simulate live updates across browser sessions.
+`app/services/ReferenceOwners.ts` defines a single nullable scene-relative slot per owner. The production adapter locks scene rows and updates `default_camera` and `default_camera_revision` together. The isolated test server wraps the same adapter to inject failures and record invalidations. The server keeps no persistent owner cache. The editor reads the hierarchy and default from one snapshot on load and refreshes previously assigned scenes on cached re-entry and return from prefab isolation. Open scenes refresh the binding after structural edits. Other browser sessions receive no push notifications.
+
+Direct changes use `PATCH /api/scenes/:id/default-camera` with an expected revision and a nullable address. The server verifies the camera placement. An encrypted history token permits undo of a clear even when the original component has been removed. Stale writes fail without adding a history entry.
 
 ### Query measurements
 
@@ -111,7 +113,7 @@ Migration `1732487084680_index_prefab_placements.ts` indexes non-null `tree_node
 
 After a structural change, rebuild the index and use the tracked reference's current status. Never feed a suspended or conflicting address back into a fresh lookup to guess a replacement. A deliberate selection can use `index.repair(selected, compatible)` to produce a verified address. The owner handles persistence and undo. Repair itself performs no writes.
 
-For cameras, check `node => !!node.cameraRuntime` and refresh the retained handle after a component change. Read the live handle directly during rendering. The scene-history suite verifies automatic recovery after component restoration and ancestor activation, and counts zero address lookups and descendant walks while preparing 100 views. Camera selection UI remains in C3.2.
+The camera binding checks Camera component presence and exposes the selected node’s live runtime handle. Read the live handle directly during rendering. The scene-history suite verifies automatic recovery after component restoration and ancestor activation, and counts zero address lookups and descendant walks while preparing 100 views.
 
 ## Verification
 
@@ -119,4 +121,4 @@ C3.1.3 passed 154 [scene-history tests](../tests/scene-history/scene-history.tes
 
 C3.1.2 passed 153 [scene-history tests](../tests/scene-history/scene-history.test.cjs) and 64 animation and [reference tests](../tests/scene-object-reference.test.mjs). These cover attached children through history, conversion from scene, player and self roots, rejected replay, nested conversion without a history token, consumer disagreement, scope changes and ID reuse. A reload check resolves the in-memory candidate against the reopened tree. It does not exercise persistence of that candidate.
 
-Before shipping camera selection in C3.2, test two placements of a nested prefab with B selected. Close the containing scene, change the definition, reopen, and verify B through conversion, undo, redo and reload. Repeat with an attached child, a player inside the conversion, a shared clip, and a target moved outside player scope. Cover deletion and ID reuse, same-name replacements, disabled ancestors, component removal, rejected writes, stale history and duplicate keys. Verify no per-frame tree walks or authoring calls.
+C3.2 exercises saved camera assignments, repeated nested placements, conversion and deletion in a separate scene, cached re-entry, reload, undo, redo and stale revisions. The saved Inspector browser test checks assignment, clearing and undo on a nested camera while preserving the editor view and prefab overrides.

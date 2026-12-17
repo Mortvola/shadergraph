@@ -7,6 +7,7 @@ import styles from './Scene.module.scss'
 import type SceneNode from './Types/SceneNode';
 import { PanelHeader } from '../Widgets/PanelTitle';
 import { Boxes, ChevronLeft } from 'lucide-react';
+import { referenceLabels } from './SceneObjectReference';
 
 type PropsType = {
   scene?: SceneInterface,
@@ -54,6 +55,12 @@ const Scene: React.FC<PropsType> = observer(({
       <div>
         {header}
         {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}
+        {scene.rootStack.length === 1 && scene.defaultCameraStatus !== 'unassigned'
+          && scene.defaultCameraStatus !== 'resolved' && <div role="status">
+            Default camera · {referenceLabels[scene.defaultCameraStatus]}
+            <button type="button" disabled={scene.sceneHistoryPending}
+              onClick={() => void scene.setDefaultCamera(null)}>Clear Default Camera</button>
+          </div>}
         {
           // Display the "back" indicator if we are not at the top
           // of the root stack

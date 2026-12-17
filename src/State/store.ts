@@ -263,6 +263,7 @@ class Store implements StoreInterface {
     const request = ++this.itemRequest;
     try {
       if (isSceneItem(item)) {
+        const cached = item.item;
         const scene = await item.getItem();
         const isCurrent = () => project === this.project && request === this.itemRequest;
         if (scene && isCurrent()) {
@@ -272,6 +273,10 @@ class Store implements StoreInterface {
           }
 
           if (await this.waitForSceneSaves(isCurrent) && isCurrent()) {
+            if (cached === scene && (scene.defaultCamera || scene.defaultCameraRevision)) {
+              await scene.refreshCachedCamera();
+              if (!isCurrent() || !await this.waitForSceneSaves(isCurrent)) return;
+            }
             runInAction(() => {
               this.scene?.removeScene();
               this.scene = scene;

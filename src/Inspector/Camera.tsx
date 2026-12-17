@@ -28,7 +28,20 @@ export default observer(function Camera({ owner, node }: { owner: CameraProps; n
   const row = { owner, node, className: styles.lightRow };
   const settings = owner.settings;
   const clips = effectiveClips(settings);
+  const { scene } = node;
+  const isolated = scene.rootStack.length !== 1;
+  const selected = !isolated && scene.defaultCameraNode === node;
   return <div>
+    <div className={styles.cameraSelection}>
+      {selected && <strong>Scene Default Camera</strong>}
+      <button type="button" disabled={isolated || scene.sceneHistoryPending}
+        title={isolated ? 'Return to the scene to choose a default camera.'
+          : 'Changes the saved scene default. The editor view stays where it is.'}
+        onClick={() => void scene.setDefaultCamera(selected ? null : node)}>
+        {selected ? 'Clear Default Camera' : 'Make Active Camera'}
+      </button>
+      {isolated && <small>Return to the scene to choose a default camera.</small>}
+    </div>
     <EnumField {...row} spec={cameraFields.projection} />
     <NumberField {...row} spec={cameraFields.fieldOfView} />
     <NumberField {...row} spec={cameraFields.orthographicSize} />

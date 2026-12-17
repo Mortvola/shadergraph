@@ -6,6 +6,7 @@ import type {
   ComponentDescriptor, ComponentPropsDescriptor, ComponentType, LightPropsDescriptor,
   SceneObjectComponent as SceneObjectComponent,
 } from '../../Renderer/Types';
+import type { SceneObjectReference, ReferenceBinding } from '../SceneObjectReference';
 import type { ReferenceRemapper } from '../ReferenceRemapper';
 import type SceneNode from './SceneNode';
 import type PropsBase from '../../Renderer/Properties/PropsBase';
@@ -37,6 +38,12 @@ export type NodeId = number;
 
 export interface SceneInterface {
   readonly references: ReferenceRemapper;
+  readonly defaultCamera: SceneObjectReference | null;
+  readonly defaultCameraRevision: number;
+  readonly defaultCameraNode: SceneNode | undefined;
+  readonly defaultCameraStatus: ReferenceBinding['status'];
+  readonly defaultCameraRuntime: SceneNode['cameraRuntime'];
+  setDefaultCamera(node: SceneNode | null): Promise<void>;
   name: string;
 
   id: number;
@@ -75,6 +82,7 @@ export interface SceneInterface {
 
   setSelected(node: SceneNode | null): void;
 
+  refreshCachedCamera(): Promise<void>;
   renderScene(): void;
 
   removeScene(): void;
@@ -227,7 +235,9 @@ export type ObjectOverrides = {
   overrides: (ConnectedObjectOverride | PropertyOverride)[],
 }
 
-export type SceneDescriptor = {
+export type CameraState = { defaultCamera: SceneObjectReference | null, defaultCameraRevision: number };
+
+export type SceneDescriptor = Partial<CameraState> & {
   id: number,
   name: string,
   rootNodeId: number,
@@ -329,7 +339,7 @@ export const isTreeNodeDescriptor = (r: unknown): r is TreeNodeDescriptor => (
   (r as TreeModifierDescriptor)?.rootNodeId === undefined
 )
 
-export type NodesResponse2 = {
+export type NodesResponse2 = Partial<CameraState> & {
   root: {
     id: number,
     sceneId: number,
