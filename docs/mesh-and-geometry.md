@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1, M2 and M3.0 complete. M3.1 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1, M2, M3.0 and M3.1 complete. M3.2 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -356,7 +356,7 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 ## M3 — Cylinder, cone, sphere and capsule
 
 - [x] [M3.0 — Shape registration and replacement](#m30)
-- [ ] M3.1 — Shared rotational geometry and generator tests
+- [x] [M3.1 — Shared rotational geometry and generator tests](#m31)
 - [ ] M3.2 — Cylinder authoring and rendering
 - [ ] M3.3 — Cone and frustum
 - [ ] M3.4 — Sphere
@@ -375,6 +375,19 @@ Completed 2026-12-17. Box remains the only production shape. The [Mesh Inspector
 
 **Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [history suite](../tests/scene-history/scene-history.test.cjs) and the isolated server fixture register a test shape with a different Height default. They cover dispatch, removal of obsolete fields, reload, undo, redo, nested Apply and Revert, and rejection of incompatible overrides in closed scenes. The browser checks cover the single Box option and existing Box workflows. Exercise the enabled selector and cross-shape GPU replacement with the first production cylinder in M3.2.
 
+<a id="m31"></a>
+### M3.1 — Shared rotational geometry and generator tests
+
+Completed 2026-12-17. The [revolve generator](../src/Renderer/Drawables/Shapes/revolve.ts) accepts a bottom-to-top profile of local Y coordinates and radii. It centers the height on the origin and samples one circle per build. The default is 32 radial segments, with integers from 3 through 512 supported. Bounds follow the actual sampled vertices, so some segment counts miss the full diameter along one or both horizontal axes.
+
+- Positive-radius rings share vertices across smooth joins. Straight sections use the profile slope. Smooth joins bisect the neighboring unit normals unless the caller supplies an analytic radial and vertical normal. A sharp join generates separate rings at the same positions.
+- U starts at −Z, passes through −X, +Z and +X, and repeats the first sample exactly. V follows distance along the profile from 0 at the top to 1 at the bottom. Each zero-radius endpoint emits one triangle per wedge with a midpoint U. Cone tips use the wedge direction. Sphere and capsule profiles supply vertical pole normals.
+- Top and bottom caps default to enabled and can be omitted independently. Each nonzero capped end has a separate rim and center, flat normals and planar UVs. Open ends retain existing back-face culling.
+- Heights must increase strictly. Only endpoints may touch the axis. Reject collapsed float32 heights, tapers, angular spacing and side UV intervals. Equal-radius bands must use identical radii. M4 can revisit horizontal steps, reversals and interior axis contacts.
+- The generator calculates exact vertex and index capacities before allocating geometry buffers. A closed 32-segment cylinder uses 132 vertices and 384 indices. A capped cone at the same detail uses 98 vertices and 192 indices. Both use 16-bit indices. M3.2 will register the first rotational shape and connect it to the existing cache, Inspector and persistence paths.
+
+**Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. Sphere and capsule samples exercise the profile contract. Their production parameter handling remains in M3.4 and M3.5.
+
 ### Remaining M3 work
 
 | Shape | Proposed parameters | Music Room use |
@@ -384,7 +397,7 @@ Completed 2026-12-17. Box remains the only production shape. The [Mesh Inspector
 | Sphere | Radius, radial and vertical segments | Finials and decorative details |
 | Capsule | Radius, total height and segment counts | Bolsters and rounded handles |
 
-- [ ] Share the cylinder and frustum generator. Handle zero-radius tips, caps, smooth sides, UV seams and poles explicitly.
+- [x] Share the cylinder and frustum generator. Handle zero-radius tips, caps, smooth sides, UV seams and poles explicitly.
 - [ ] Define minimum detail levels, the capsule height limit and the behavior of open surfaces under back-face culling.
 - [ ] Reuse M2's authoring and persistence workflow. Exercise every shape with a textured material, nonuniform scale and a mirrored parent.
 

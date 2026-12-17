@@ -1,0 +1,121 @@
+import { revolve } from '../../src/Renderer/Drawables/Shapes/revolve';
+
+export function verifyRevolution({ check, snapshot, rejects }) {
+  const ring = (radius, y, normal) => ({ radius, y, normal });
+  const cylinder = [ring(2, 3), ring(2, 7)];
+  const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+  const difference = (a, b) => a.map((v, i) => v - b[i]);
+
+  // Weld by the exact stored position. UV seams, sharp joins and split poles
+  // must all pair up, except along explicitly open ends.
+  function inspect(mesh, openEdges = 0) {
+    const { vertices, normals, texcoords, indices } = snapshot(mesh);
+    const positions = [], directions = [], ids = [];
+    const welded = new Map(), edges = new Set();
+    check(texcoords.every(v => v >= 0 && v <= 1), 'Revolution UV range');
+    for (let i = 0; i < mesh.vertexCount; i++) {
+      const point = Array.from(vertices.subarray(i * 4, i * 4 + 3));
+      const direction = Array.from(normals.subarray(i * 4, i * 4 + 3));
+      check(Math.abs(dot(direction, direction) - 1) < 1e-6, 'Non-unit revolution normal');
+      const key = point.join();
+      if (!welded.has(key)) welded.set(key, i);
+      ids.push(welded.get(key));
+      positions.push(point);
+      directions.push(direction);
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      const [x, y, z] = difference(positions[b], positions[a]);
+      const [u, v, w] = difference(positions[c], positions[a]);
+      const cross = [y * w - z * v, z * u - x * w, x * v - y * u];
+      check([a, b, c].every(k => dot(cross, directions[k]) > 0), 'Inverted or collapsed revolution triangle');
+      const du = k => texcoords[2 * k] - texcoords[2 * a];
+      const dv = k => texcoords[2 * k + 1] - texcoords[2 * a + 1];
+      check(du(b) * dv(c) - du(c) * dv(b) < 0, 'Inverted or collapsed revolution UVs');
+      for (const [from, to] of [[a, b], [b, c], [c, a]]) {
+        const edge = ids[from] * mesh.vertexCount + ids[to];
+        check(!edges.has(edge), 'Duplicate revolution edge');
+        edges.add(edge);
+      }
+    }
+    let boundaries = 0;
+    for (const edge of edges) {
+      const from = Math.floor(edge / mesh.vertexCount), to = edge % mesh.vertexCount;
+      if (!edges.has(to * mesh.vertexCount + from)) boundaries++;
+    }
+    check(boundaries === openEdges, 'Unexpected revolution boundary count ' + boundaries);
+    return { positions, directions, texcoords };
+  }
+
+  const unit = revolve(cylinder);
+  check(unit.vertexCount === 132 && unit.indexCount === 384, 'Default radial detail');
+  check(unit.bounds.min.join() === '-2,-2,-2' && unit.bounds.max.join() === '2,2,2', 'Centered cylinder');
+  const shifted = revolve([ring(1, 1e16), ring(1, 1e16 + 2)]);
+  check(shifted.bounds.min[1] === -1 && shifted.bounds.max[1] === 1, 'Large profile offset');
+  check(unit.hitTest([0, 0, 5], [0, 0, -1])?.t === 3, 'Side picking');
+  for (const n of [3, 7, 32, 512]) {
+    for (const capBottom of [false, true]) for (const capTop of [false, true]) {
+      const mesh = revolve(cylinder, { radialSegments: n, capBottom, capTop });
+      const caps = Number(capBottom) + Number(capTop);
+      check(mesh.vertexCount === (2 + caps) * (n + 1) && mesh.indexCount === (2 + caps) * 3 * n,
+        'Cylinder topology');
+      const { positions, directions, texcoords } = inspect(mesh, (2 - caps) * n);
+      for (const offset of [0, n + 1]) {
+        check(positions[offset].join() === positions[offset + n].join() && positions[offset][2] === -2
+          && directions[offset].join() === directions[offset + n].join()
+          && texcoords[2 * offset] === 0 && texcoords[2 * (offset + n)] === 1, 'Side seam');
+      }
+      for (const sign of [-1, 1]) {
+        const hit = mesh.hitTest([0.12, sign * 5, 0.15], [0, -sign, 0]);
+        const near = sign === 1 ? capTop : capBottom;
+        check(near ? Math.abs(hit?.t - 3) < 1e-5 : !hit || hit.t > 6, 'Independent caps');
+      }
+    }
+    for (const [lo, hi] of [[1, 0], [0, 1], [1, 0.5], [0.5, 1]]) {
+      const mesh = revolve([ring(lo, -1), ring(hi, 1)], { radialSegments: n });
+      const { directions } = inspect(mesh);
+      check(mesh.indexCount === (lo && hi ? 12 : 6) * n, 'Frustum topology');
+      const normal = directions[lo ? 0 : n];
+      check(Math.abs(normal[1] - (lo - hi) / Math.hypot(2, lo - hi)) < 1e-6, 'Frustum slope');
+    }
+  }
+
+  for (const halfBody of [0, 1]) {
+    // A sphere and a capsule share hemisphere samples. Their pole normals
+    // stay vertical even though every wedge has a separate UV at the axis.
+    const profile = [ring(0, -1 - halfBody, [0, -1]), ring(0.8, -0.6 - halfBody, [0.8, -0.6]),
+      ring(1, -halfBody, [1, 0])];
+    if (halfBody) profile.push(ring(1, halfBody, [1, 0]));
+    profile.push(ring(0.8, 0.6 + halfBody, [0.8, 0.6]), ring(0, 1 + halfBody, [0, 1]));
+    const mesh = revolve(profile);
+    const { directions, positions } = inspect(mesh);
+    check(mesh.indexCount === 6 * 32 * (profile.length - 2), 'Pole topology');
+    positions.forEach(([x, y, z], i) => {
+      const expected = [x, y - Math.sign(y) * Math.min(Math.abs(y), halfBody), z];
+      check(Math.hypot(...difference(directions[i], expected)) < 1e-6, 'Analytic normal');
+    });
+  }
+
+  for (const sharp of [false, true]) {
+    const middle = { radius: 2, y: 0, sharp };
+    const mesh = revolve([ring(1, -1), middle, ring(1, 1)]);
+    const { directions } = inspect(mesh);
+    check(mesh.vertexCount === (sharp ? 6 : 5) * 33, 'Split only sharp joins');
+    check(sharp ? directions[33][1] < 0 && directions[66][1] > 0 : directions[33][1] === 0, 'Join normals');
+  }
+  const dense = revolve(Array.from({ length: 128 }, (_, i) => ring(1, i)), { radialSegments: 512 });
+  check(dense.indexFormat === 'uint32' && Math.max(...snapshot(dense).indices.slice(-6)) > 65535,
+    'Large revolution indices');
+  for (const radialSegments of [2, 3.5, 513, NaN, Infinity]) {
+    rejects(() => revolve(cylinder, { radialSegments }), 'radial segments');
+  }
+  rejects(() => revolve(new Array(4100).fill(ring(1, 0)), { radialSegments: 512 }), 'oversized profile');
+  for (const profile of [
+    [], [ring(1, 0)], [ring(0, 0), ring(0, 1)], [ring(-1, 0), ring(1, 1)], [ring(Infinity, 0), ring(1, 1)],
+    [ring(1, 0), ring(1, NaN)], [ring(1, 0), ring(1, 0)], [ring(1, 1), ring(1, 0)],
+    [ring(1, -1), ring(0, 0), ring(1, 1)], [ring(1e-48, 0), ring(1, 1)],
+    [ring(1, 0), ring(1, 1e-10), ring(1, 1)], [ring(1, 0), ring(1, 1), ring(1e12, 2)],
+    [ring(1, 0), ring(1 + 1e-12, 1)], [ring(1, 0), ring(1, 1e40)],
+    [ring(1, 0, [0, 0]), ring(1, 1)], [ring(1, 0, [-1, 0]), ring(1, 1)],
+  ]) rejects(() => revolve(profile), 'invalid rotational profile');
+}

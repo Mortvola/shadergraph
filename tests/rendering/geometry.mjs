@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout, Response, fetch */
+import { verifyRevolution } from './revolve.mjs';
 import { verifyGeometryLifetime } from './geometry-lifetime.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 import foldUrl from './fixtures/fold.fbx?url';
@@ -597,6 +598,7 @@ function measureCubeGeneration() {
 
 window.verifyGeometry = async () => {
   verifyShapes();
+  verifyRevolution({ check, snapshot, rejects });
   verifyBuilder();
   verifyFbxFallbacks();
   check(await gpu.ready(), 'WebGPU adapter unavailable');
