@@ -6793,11 +6793,15 @@ async function connectTestDatabase(t) {
   return db;
 }
 
-async function nestedPersistenceScene(t, player = false, components = {}) {
+async function nestedPersistenceScene(t, player = false, components = {}, rigTransform) {
   const db = await connectTestDatabase(t);
   const actor = await createScene(db, 'Actor');
   const rig = await createScene(db, 'Rig');
   const world = await createScene(db, 'Stage');
+  if (rigTransform) {
+    await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
+      [rig.objectId, 'Transform', JSON.stringify(rigTransform)]);
+  }
   const ids = [];
   if (player) {
     const project = await expectSuccess(request('POST', '/api/projects'));
@@ -9487,8 +9491,8 @@ const CameraPilotSession = load('src/Scene/CameraPilotSession.ts', {
 test('camera pilot previews one nested placement and commits only on gesture completion', async t => {
   const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, false, {
     Camera: { fieldOfView: 62 }, Transform: { translate: [1, 2, 3], scale: [2, 2, 2] },
-  });
-  await scene.commitTransform(local.parent, { scale: [-2, 3, 1], rotate: [0.2, 1, 0] });
+  }, {});
+  assert.ok(await scene.commitTransform(local.parent, { scale: [-2, 3, 1], rotate: [0.2, 1, 0] }));
   const history = scene.sceneUndo.length;
   const renderer = { viewMode: 'camera', previewCamera: local.cameraRuntime };
   const pilot = CameraPilotSession.open(local, renderer, () => false);
@@ -9592,8 +9596,11 @@ test('camera pilot releases only its preview on conflict, cancellation and rejec
   assert.equal(node.renderNode.transform[12], 10);
   assert.equal(open(), undefined);
   node.setPositionPreview();
-  const stale = moving();
+  const scaled = moving();
   node.transformRuntime.setScale(2, 3, 4);
+  assert.equal(await scaled.commit(), false);
+  assert.equal(scaled.active, false);
+  const stale = moving();
   node.transformRuntime.setPosition(7, 0, 0);
   assert.equal(await stale.commit(), false);
   assert.equal(node.renderNode.transform[12], 7);
@@ -9616,11 +9623,82 @@ test('camera pilot releases only its preview on conflict, cancellation and rejec
   assert.equal(node.renderNode.transform[12], 3);
   failure.reject();
   assert.equal(await saving, false);
+  assert.equal(rejected.active, false);
+  assert.equal(scene.cancelCameraPilot, undefined);
   assert.equal(node.renderNode.transform[12], 0);
   assert.equal(scene.sceneUndo.length, history);
   assert.equal(scene.cancelViewportDrag, undefined);
   assert.ok(scene.saveErrors.has('transform-command'));
-  assert.equal(await moving().commit(), true);
+  const submitted = moving();
+  const save = submitted.commit();
+  submitted.cancel();
+  assert.equal(await save, true);
+  assert.equal(scene.sceneUndo.length, history + 1);
+  assert.equal(scene.cancelCameraPilot, undefined);
   assert.deepEqual([...node.transformRuntime.position], [3, 2, 1]);
   assert.equal(scene.saveErrors.size, 0);
+});
+
+test('piloting survives unrelated drafts and cancels before dependent transforms and tree navigation', async t => {
+  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, false, {
+    Camera: {}, Transform: { translate: [1, 2, 3] },
+  }, {});
+  const renderer = { viewMode: 'camera', previewCamera: local.cameraRuntime };
+  const open = () => CameraPilotSession.open(local, renderer, () => false);
+  const pilot = open();
+  scene.setTransformPosition(sibling, [4, 5, 6]);
+  assert.ok(pilot.active && pilot.begin());
+  assert.ok(pilot.preview({ cameraToWorld: matrix.mat4.translation([8, 9, 10]) }));
+  scene.finishTransformPosition(sibling);
+  await scene.pendingSaves;
+  assert.equal(pilot.active, true);
+  scene.setTransformPosition(local, [2, 3, 4]);
+  assert.equal(pilot.active, false);
+  assert.equal(scene.cancelViewportDrag, undefined);
+  assert.deepEqual([...local.renderNode.translate], [2, 3, 4]);
+  await scene.pendingSaves;
+  assert.equal(await pilot.commit(), false);
+  const idle = open();
+  scene.setTransformPosition(local.parent, [1, 0, 0]);
+  assert.equal(idle.active, false);
+  await scene.pendingSaves;
+  const [saved, other] = await reopened();
+  assert.deepEqual([...saved.transformRuntime.position], [2, 3, 4]);
+  assert.deepEqual([...other.transformRuntime.position], [4, 5, 6]);
+  const undo = open();
+  await scene.stepSceneHistory('undo');
+  assert.equal(undo.active, false);
+  const redo = open();
+  assert.ok(redo.begin());
+  assert.ok(redo.preview({ cameraToWorld: matrix.mat4.identity() }));
+  await scene.stepSceneHistory('redo');
+  assert.equal(redo.active, false);
+  assert.equal(scene.cancelViewportDrag, undefined);
+  const isolation = open();
+  assert.ok(isolation.begin());
+  assert.ok(isolation.preview({ cameraToWorld: matrix.mat4.identity() }));
+  const switchTree = scene.pushTree(local.id, local.sceneId);
+  assert.equal(isolation.active, false);
+  assert.equal(scene.cancelCameraPilot, undefined);
+  assert.ok(await switchTree, scene.treeError);
+});
+
+test('reparenting and deleting cameras release unfinished poses before structural edits', async t => {
+  const { scene } = await nestedPersistenceScene(t);
+  const parent = await scene.addChild(undefined, 'Mount', scene.root);
+  const camera = await scene.addChild({ type: 'Camera', props: new cameraModule.default() }, 'Shot', scene.root);
+  const renderer = { viewMode: 'camera', previewCamera: camera.cameraRuntime };
+  for (const edit of [() => scene.moveNode(camera, parent), () => scene.deleteNode(camera)]) {
+    const count = scene.sceneUndo.length;
+    const pilot = CameraPilotSession.open(camera, renderer, () => false);
+    assert.ok(pilot.begin());
+    assert.ok(pilot.preview({ cameraToWorld: matrix.mat4.translation([3, 1, 2]) }));
+    const editing = edit();
+    assert.equal(pilot.active, false);
+    assert.deepEqual([...camera.renderNode.translate], [0, 0, 0]);
+    await editing;
+    assert.equal(scene.sceneUndo.length, count + 1);
+    assert.equal(scene.cancelCameraPilot, undefined);
+    assert.equal(await pilot.commit(), false);
+  }
 });

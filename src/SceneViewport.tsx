@@ -29,6 +29,8 @@ export default observer(function SceneViewport({
   const meshDrag = useViewportDrag(scene, mode === 'scene');
 
   const panUntil = React.useRef(0);
+  const lastPilotWheel = React.useRef(0);
+  const ignoreWheelUntil = React.useRef(0);
   const marker = React.useRef<HTMLDivElement>(null);
   const hideMarker = React.useRef<number>();
 
@@ -110,13 +112,24 @@ export default observer(function SceneViewport({
 
   React.useLayoutEffect(() => {
     panUntil.current = 0;
+    if (!pilot && lastPilotWheel.current) {
+      // A cancelled trackpad burst can outlive the pilot and reach a new target.
+      ignoreWheelUntil.current = lastPilotWheel.current + wheelIdleMs;
+      lastPilotWheel.current = 0;
+    }
   }, [root, mode, !!pilot]);
 
-  function navigate(event: WheelEvent | React.WheelEvent, camera: CameraNavigation) {
+  function navigate(event: WheelEvent | React.WheelEvent, camera?: CameraNavigation) {
     const { deltaX, deltaY } = event;
     if (!deltaX && !deltaY) return;
-    if (mode === 'scene') showOrbitPoint();
     const now = performance.now();
+    if (now < ignoreWheelUntil.current) {
+      ignoreWheelUntil.current = now + wheelIdleMs;
+      return;
+    }
+    if (!camera) return;
+    if (pilot) lastPilotWheel.current = now;
+    if (mode === 'scene') showOrbitPoint();
     if (event.ctrlKey) {
       panUntil.current = 0;
       camera.changeOffset(deltaY * 0.01);
@@ -138,7 +151,7 @@ export default observer(function SceneViewport({
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
     // Scene overlays can also receive wheel events. Ignore bars around a fitted camera image.
     event.stopPropagation();
-    if (editor && !scene?.cancelViewportDrag) navigate(event, editor);
+    navigate(event, scene?.cancelViewportDrag ? undefined : editor);
   };
 
   const canvasWheel = (event: WheelEvent) => {

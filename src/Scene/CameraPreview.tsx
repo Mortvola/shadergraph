@@ -121,6 +121,7 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
     if (!root) return;
     const address = referenceFor(root, target);
     if (!address) return;
+    root.scene.cancelCameraPilot?.();
     const next = root.scene.references.track([root], address);
     setChoice({ root, mode: 'camera', binding: next });
   }, [root]);
@@ -129,6 +130,7 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
   const controls = root && <div className={styles.viewControls}>
     <select aria-label="Viewport mode" value={mode} onChange={event => {
       const next = event.currentTarget.value as ViewMode;
+      if (next !== mode) root.scene.cancelCameraPilot?.();
       if (session?.automatic) setSession({ ...session, automatic: false });
       const selected = root.scene.selectedNode;
       if (next === 'camera' && !binding && selected?.cameraRuntime?.active) choose(selected);

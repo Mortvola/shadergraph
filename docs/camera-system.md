@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and C6.0 through C6.5.2 are complete. C6.5.3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.5.3 are complete. C6.6 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -366,7 +366,7 @@ C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-res
 - [x] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery. Completed December 17, 2026.
 - [x] **C6.3** — Add both alignment commands and verify their distinct effects on the scene. Completed December 17, 2026.
 - [x] **C6.4** — Extend object creation on the server and add Create Camera from View. Completed December 17, 2026.
-- [ ] **C6.5** — Add explicit piloting in Camera View and verify gesture boundaries and cancellation.
+- [x] **C6.5** — Add explicit piloting in Camera View and verify gesture boundaries and cancellation. Completed December 17, 2026.
 - [ ] **C6.6** — Verify the complete workflow, performance and resource lifetime.
 
 #### Commands and ownership
@@ -449,7 +449,7 @@ The [browser checks](../tests/inspector/cameraCreation.jsx) cover root fallback,
 - [x] **C6.5.2.0** — Pan with Command + scroll in Scene View and Pilot Camera without changing keyboard focus. Completed December 17, 2026.
 - [x] **C6.5.2.1** — Command + click a mesh surface in Scene View to center the orbit on that point. Completed December 17, 2026.
 - [x] **C6.5.2.2** — Show a temporary orbit crosshair in Scene View. Completed December 17, 2026.
-- [ ] **C6.5.3** — Connect all focus, capture, playback and hierarchy transitions and verify conflict handling end to end.
+- [x] **C6.5.3** — Connect focus, capture, playback and hierarchy transitions and verify conflict handling end to end. Completed December 17, 2026.
 
 Camera View opens locked. Offer **Pilot Camera** for an available, editable preview. Replace **Pilot Camera** with **Exit Pilot** while piloting. Pin the target throughout. Selecting another object in the hierarchy leaves the pilot target unchanged. Route navigation inside the image to the camera and suppress viewport picking and object drags while piloting. Use dolly for movement along the viewing axis and leave the lens unchanged.
 
@@ -503,6 +503,23 @@ In Scene View, hold Command and click a visible mesh surface. The nearest hit be
 A small crosshair marks the projected orbit point during orbit, zoom, pan and repositioning. It starts fading after 750 ms without navigation input. It ignores pointer events and appears only in Scene View.
 
 The [Inspector browser test](../tests/inspector/cameraPreview.jsx) checks Command-click hits and misses with a focused input, marker centering and fading, and cleanup when switching views. The [camera tests](../tests/rendering/camera.mjs) cover off-center depth, orientation, subsequent orbit and the orthographic grid.
+
+##### Pilot interruptions (C6.5.3)
+
+The scene keeps a [pilot cancellation callback](../src/Scene/CameraPilotSession.ts) until the session ends, including between gestures. During a gesture the pilot also owns the viewport drag callback. Scene commands can release the pose, capture and idle timer synchronously before changing the hierarchy or starting playback. This adds no per-frame property or hierarchy checks to playback.
+
+| Action | Result |
+| --- | --- |
+| Select another placement or edit an unrelated Inspector field | Keep the pinned camera and pilot session. |
+| Edit the camera’s Transform or an ancestor’s Transform | Discard unfinished movement and keep the independent edit. |
+| Exit, press Escape, lose window focus or pointer capture, hide the page, or leave the viewport | Discard unfinished movement and relock. |
+| Change camera, change view, enter playback, preview or recording, or restructure the tree | Close the session. Returning to the shot starts locked. |
+| Undo or redo | Cancel unfinished movement first, then replay scene history if available. Text inputs retain their own shortcuts. |
+| Interrupt an already submitted edit | Let the save finish. A successful edit remains undoable. Rejection restores the confirmed pose, reports the save error and closes the pilot. |
+
+After a pilot exits during a scroll burst, the viewport ignores trailing movement until 250 ms of quiet. This keeps trackpad momentum from moving a new shot or the editor camera. A new scroll within that interval also waits for the pause.
+
+The [browser checks](../tests/inspector/cameraPreview.jsx) exercise capture loss, pending scroll timers, animation takeover, target changes and unmount. The [viewport checks](../tests/rendering/viewport-lifetime.jsx) exercise app-level history shortcuts, text input, hidden tabs, seeking and listener cleanup. The [scene-history checks](../tests/scene-history/scene-history.test.cjs) cover independent edits, hierarchy changes, prefab isolation, cancellation during a save, rejection and recovery.
 
 #### Acceptance checks (C6.6)
 

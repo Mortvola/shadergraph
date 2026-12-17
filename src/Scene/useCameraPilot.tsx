@@ -34,15 +34,16 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
   const [error, setError] = React.useState<string>();
   const gesture = React.useRef<Gesture>();
   const onPreviewChange = React.useCallback((active: boolean) => {
+    if (active) node?.scene.cancelCameraPilot?.();
     previewActive.current = active;
     setPreview(active);
-  }, []);
+  }, [node]);
 
   const camera = node?.cameraRuntime;
   const blocked = !node || !camera || !node.active ? 'Choose an active camera to pilot.'
     : !editableCamera(node) ? 'This camera placement is read-only.'
       : cameraWriteRestriction({ renderer, mode: 'camera', playback }, preview, node.parent, 'camera')
-        ?? (node.scene.transformSavePending ? 'Wait for the current transform edit to finish.' : undefined);
+        ?? (!session && node.scene.transformSavePending ? 'Wait for the current transform edit to finish.' : undefined);
   const enabled = session && session.node === node && (!blocked || session.pending)
     && !preview && !playback?.active && !playback?.solo;
 
@@ -57,9 +58,16 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
       event.preventDefault();
       session.cancel();
     };
+    const visibility = () => {
+      if (document.hidden) session.cancel();
+    };
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', session.cancel);
     window.addEventListener('keydown', escape);
     window.addEventListener('blur', session.cancel);
     return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', session.cancel);
       window.removeEventListener('keydown', escape);
       window.removeEventListener('blur', session.cancel);
       session.cancel();
@@ -74,7 +82,7 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
   }
 
   function enter() {
-    if (!node || blocked) return;
+    if (!node || blocked || document.hidden) return;
     setError(undefined);
     const next = CameraPilotSession.open(node, renderer, () => previewActive.current, () => {
       release();
@@ -84,6 +92,10 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
   }
 
   function begin() {
+    if (document.hidden) {
+      session?.cancel();
+      return;
+    }
     if (gesture.current) return gesture.current;
     const start = session?.begin();
     if (!start) return;
@@ -97,7 +109,8 @@ export default function useCameraPilot(renderer: Renderer, node?: SceneNode, pla
 
   function finish() {
     release();
-    void session?.commit();
+    if (document.hidden) session?.cancel();
+    else void session?.commit();
   }
 
   function sample(current: Gesture, yaw: number, pitch: number, x = 0, y = 0, z = 0) {

@@ -473,6 +473,13 @@ class Scene implements SceneInterface {
   }
 
   cancelViewportDrag?: () => void;
+  cancelCameraPilot?: (transform?: SceneNode) => void;
+
+  private cancelViewportInput() {
+    this.cancelCameraPilot?.();
+    this.cancelViewportDrag?.();
+  }
+
   supportsInitialTransform = false;
   private treeNavigation = 0;
 
@@ -609,7 +616,7 @@ class Scene implements SceneInterface {
     const objectId = node.sceneObject.id;
     const added = props !== null;
     const wasSavingProperty = this.propertySavePending;
-    this.cancelViewportDrag?.();
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
@@ -765,6 +772,7 @@ class Scene implements SceneInterface {
     };
     const updatePreview = () => {
       const changed = draft && !comparer.structural(before.value, draft.next.value);
+      if (changed && binding.transformNode) this.cancelCameraPilot?.(binding.transformNode);
       runInAction(() => { this.changedPreview = changed ? preview : undefined; });
     };
     const active = {
@@ -890,6 +898,7 @@ class Scene implements SceneInterface {
     previewApplied: boolean,
   ) {
     const [first] = drafts;
+    if (first.transformNode) this.cancelCameraPilot?.(first.transformNode);
     if (grouping === 'discrete' || this.propertyDraft?.key !== first.key) {
       this.finishPropertyEdits();
     }
@@ -1067,8 +1076,9 @@ class Scene implements SceneInterface {
     }
     if (!vectors.length) return false;
     const parent = node.parent;
-    const revision = node.renderNode.worldRevision;
+    this.cancelCameraPilot?.(node);
     this.cancelViewportDrag?.();
+    const revision = node.renderNode.worldRevision;
     if (this.changedPreview && !this.changedPreview.commit()) return false;
     const wasSaving = this.transformSavePending;
     const wasSavingProperty = this.propertySavePending;
@@ -1158,6 +1168,7 @@ class Scene implements SceneInterface {
       this.transformGroup = { node, modifier, channel, axis };
     }
 
+    this.cancelCameraPilot?.(node);
     const draft = { group: this.transformGroup, values };
     this.latestTransformDrafts.set(this.transformKey(draft.group), draft);
     runInAction(() => { this.transformDraft = draft; });
@@ -1254,7 +1265,7 @@ class Scene implements SceneInterface {
       throw new Error('Wait for the current scene edit to finish.');
     }
 
-    this.cancelViewportDrag?.();
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let moveError: Error | undefined;
@@ -1408,6 +1419,7 @@ class Scene implements SceneInterface {
   }
 
   async stepSceneHistory(direction: 'undo' | 'redo'): Promise<void> {
+    this.cancelCameraPilot?.();
     if (direction === 'undo' ? !this.canUndoScene : !this.canRedoScene) {
       return;
     }
@@ -1890,6 +1902,7 @@ class Scene implements SceneInterface {
     }
     const address = Scene.overrideAddress(node, modifier);
     const key = Scene.overrideSaveKey(address, componentType);
+    if (componentType === ComponentType.Transform) this.cancelCameraPilot?.(node);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
@@ -1958,6 +1971,7 @@ class Scene implements SceneInterface {
     const location: OverrideEditLocation = {
       address, componentType, objectId: node.sceneObject.id, target: { nodeId: node.id, sceneId: node.sceneId },
     };
+    if (componentType === ComponentType.Transform) this.cancelCameraPilot?.(node);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
@@ -2021,6 +2035,7 @@ class Scene implements SceneInterface {
     const source = Scene.overrideAddress(node, sourceModifier);
     const destination = Scene.overrideAddress(node, modifier);
     const target = { nodeId: node.id, sceneId: node.sceneId };
+    if (componentType === ComponentType.Transform) this.cancelCameraPilot?.(node);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
@@ -2091,7 +2106,7 @@ class Scene implements SceneInterface {
   }
 
   private async navigateTree(nodeId: number, sceneId: number, stack: SceneInterface['rootStack'], reload = false) {
-    this.cancelViewportDrag?.();
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     const request = ++this.treeNavigation;
     let pending: Promise<void>;
@@ -2180,7 +2195,7 @@ class Scene implements SceneInterface {
     if (this.sceneHistoryPending) {
       throw new Error('Wait for the current scene edit to finish.');
     }
-    this.cancelViewportDrag?.();
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let failure: unknown;
@@ -2278,6 +2293,7 @@ class Scene implements SceneInterface {
 
     const sceneId = modifierNode?.modifierNode?.sceneId ?? parent.sceneId
 
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let failure: Error | undefined;
@@ -2368,7 +2384,7 @@ class Scene implements SceneInterface {
   }
 
   removeScene() {
-    this.cancelViewportDrag?.();
+    this.cancelViewportInput();
     // A late prefab navigation must not put an inactive scene back on screen.
     this.treeNavigation++;
     if (this.renderedScene) {
@@ -2427,7 +2443,7 @@ class Scene implements SceneInterface {
       throw new Error('Wait for the current scene edit to finish.');
     }
 
-    this.cancelViewportDrag?.();
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let failure: Error | undefined;
@@ -2546,6 +2562,7 @@ class Scene implements SceneInterface {
     if (initial && this.changedPreview && !this.changedPreview.commit()) return;
     const wasSaving = this.transformSavePending;
     const wasSavingProperty = this.propertySavePending;
+    this.cancelViewportInput();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {

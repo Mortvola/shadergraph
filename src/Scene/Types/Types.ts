@@ -38,6 +38,8 @@ export type NodeId = number;
 
 export interface SceneInterface {
   cancelViewportDrag?: () => void;
+  // With a Transform target, interrupt only a pilot that depends on this placement.
+  cancelCameraPilot?: (transform?: SceneNode) => void;
   readonly references: ReferenceRemapper;
   readonly cameraPlacements: ReadonlySet<SceneNode>;
   readonly defaultCamera: SceneObjectReference | null;

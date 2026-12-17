@@ -9,7 +9,7 @@ type Gesture = {
   preview: NonNullable<ReturnType<SceneNode['beginPosePreview']>>;
   parent: SceneNode | undefined;
   parentRevision?: number;
-  start: { translate: number[]; angles: number[] };
+  start: { translate: number[]; angles: number[]; scale: number[] };
   local?: ReturnType<CameraPoseConversion['toLocal']>;
 };
 
@@ -39,15 +39,20 @@ export default class CameraPilotSession {
       return 'Choose an active camera to pilot.';
     }
     if (!editableCamera(node)) return 'This camera placement is read-only.';
-    if (scene.transformSavePending) return 'Wait for the current transform edit to finish.';
+    if (scene.sceneHistoryPending) return 'Wait for the current scene edit to finish.';
     return cameraWriteRestriction({ renderer, mode: renderer.viewMode, playback: renderer.playback },
       previewActive || !!node.positionPreview, node.parent, 'camera');
   }
 
   static open(node: SceneNode, renderer: Renderer, previewActive: () => boolean, onCancel?: () => void) {
     const camera = node.cameraRuntime;
-    if (!camera || node.scene.cancelViewportDrag || this.restriction(node, renderer, previewActive())) return;
-    return new CameraPilotSession(node, renderer, previewActive, camera, onCancel);
+    if (!camera || node.scene.cancelViewportDrag || node.scene.transformSavePending
+      || this.restriction(node, renderer, previewActive())) return;
+    // Stay registered between gestures so structural changes also close an idle pilot.
+    node.scene.cancelCameraPilot?.();
+    const session = new CameraPilotSession(node, renderer, previewActive, camera, onCancel);
+    node.scene.cancelCameraPilot = session.interrupt;
+    return session;
   }
 
   get active() { return !this.closed; }
@@ -69,7 +74,7 @@ export default class CameraPilotSession {
     if (!preview) return;
     this.gesture = {
       preview, parent, parentRevision: parent?.renderNode.worldRevision,
-      start: { translate: [...live.position], angles: [...live.rotation] },
+      start: { translate: [...live.position], angles: [...live.rotation], scale: [...live.scale] },
     };
     node.scene.cancelViewportDrag = this.cancel;
     return this.startView;
@@ -84,7 +89,7 @@ export default class CameraPilotSession {
       && renderer.viewMode === 'camera' && renderer.previewCamera === this.camera
       && !renderer.playback?.active && !renderer.playback?.solo && !this.previewActive()
       && node.parent === parent && parent?.renderNode.worldRevision === gesture.parentRevision
-      && same(live.position, start.translate) && same(live.rotation, start.angles)
+      && same(live.position, start.translate) && same(live.rotation, start.angles) && same(live.scale, start.scale)
       && node.scene.cancelViewportDrag === this.cancel) return gesture;
     this.cancel();
   }
@@ -126,16 +131,27 @@ export default class CameraPilotSession {
       if (!patch.translate && !patch.rotate) return false;
       // Keep the last sample on screen until the confirmed pose is published or the save fails.
       this.saving = true;
-      return await node.scene.commitTransform(node, patch, 'Pilot Camera');
+      const saved = await node.scene.commitTransform(node, patch, 'Pilot Camera');
+      if (!saved) this.cancel();
+      return saved;
     } finally {
       preview.release();
       this.saving = false;
     }
   }
 
+  private readonly interrupt = (transform?: SceneNode) => {
+    if (transform) {
+      // Our own commit publishes the confirmed Transform while the session is saving.
+      if (this.saving || (transform !== this.node && !this.node.isAncestor(transform))) return;
+    }
+    this.cancel();
+  };
+
   readonly cancel = () => {
     if (this.closed) return;
     this.closed = true;
+    if (this.node.scene.cancelCameraPilot === this.interrupt) this.node.scene.cancelCameraPilot = undefined;
     this.gesture?.preview.release();
     this.detach();
     this.onCancel?.();

@@ -440,6 +440,7 @@ export default class Playback {
   pin(solo?: Solo) {
     const previous = this.solo;
     if (previous === solo) return;
+    if (!previous && solo) this.root.scene.cancelCameraPilot?.();
     const changed = previous?.node !== solo?.node || previous?.clip !== solo?.clip;
     if (previous && changed) this.releasePinned();
     else if (previous && solo) {
@@ -540,6 +541,7 @@ export default class Playback {
 
   play() {
     const starting = !this.active;
+    if (starting) this.root.scene.cancelCameraPilot?.();
     if (starting || this.finished) {
       this.root.resetRuntime();
       const scene = this.root.scene;

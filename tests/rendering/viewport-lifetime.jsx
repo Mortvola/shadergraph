@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { runInAction } from 'mobx';
 import '../../src/App.scss';
-import MainView from '../../src/MainView';
+import App from '../../src/App';
 import Project from '../../src/Project/Types/Project';
 import { store } from '../../src/State/store';
 import RangeCircle from '../../src/Renderer/Drawables/RangeCircle';
@@ -115,7 +115,7 @@ window.exerciseViewport = async () => {
     const scene = store.scene = await build();
     renderer.addSceneNode(scene.root.renderNode);
     const view = createRoot(host);
-    flushSync(() => view.render(<MainView />));
+    flushSync(() => view.render(<App />));
     await settle();
     const playback = renderer.playback;
     watch('playback', playback);
@@ -179,6 +179,39 @@ window.exerciseViewport = async () => {
           const node = next === 'output' ? scene.defaultCameraNode : scene.root.children[placement];
           check(renderer.sceneView.hasPose(node.cameraRuntime) && canvas.width === canvas.height,
             'Camera placement or output framing changed');
+        }
+        if (next === 'camera') {
+          const toggle = [...host.querySelectorAll('button')].find(button => button.textContent === 'Pilot Camera');
+          check(toggle && !toggle.disabled, 'Pilot unavailable for lifecycle test');
+          flushSync(() => toggle.click());
+          watch('pilot', scene.cancelCameraPilot);
+          if (cycle) await new Promise(resolve => window.setTimeout(resolve, 260));
+          canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, deltaX: 50 }));
+          check(scene.cancelViewportDrag, 'Pilot gesture did not start');
+          if (cycle < 2) {
+            const history = target => target.dispatchEvent(new window.KeyboardEvent('keydown', {
+              bubbles: true, cancelable: true, key: cycle ? 'Z' : 'z',
+              shiftKey: !!cycle, metaKey: !!cycle, ctrlKey: !cycle,
+            }));
+            const input = host.appendChild(document.createElement('input'));
+            check(history(input) && scene.cancelViewportDrag, 'Scene history intercepted text editing');
+            input.remove();
+            check(!history(document.body), 'Scene history shortcut failed to reach the viewport');
+          } else if (cycle === 2) {
+            Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+            try {
+              document.dispatchEvent(new Event('visibilitychange'));
+            } finally {
+              delete document.hidden;
+            }
+          } else if (cycle === 3) {
+            playback.seek(0);
+            playback.stop();
+          } else {
+            select(mode, 'output');
+          }
+          check(!scene.cancelCameraPilot && !scene.cancelViewportDrag, 'Transition left a pilot gesture active');
+          await settle();
         }
         await verifyPreview();
       }
