@@ -954,3 +954,98 @@ A separate diagnostic used the same current fixture on three temporary source tr
 | Clip replacement and pose, 512 targets | 2.4 | 2.5 | 2.5 |
 
 The higher medians for small player counts and replay did not recur. Unblended paused edits stayed within 0.0015 ms of the fan-out control. Clip replacement measured 2.5 ms median and 3.5 ms p95 on both the fan-out and current revisions. Binding refresh alone also matched at 2.5 ms median and 3.4 ms p95. Both structural medians remained 0.1 ms above the pre-scaling control. Keep that difference and dense and emitter startup visible in 10.6. The active and paused blend savings persisted.
+
+## Milestone 10.6 — Cleanup verification
+
+The final editor at `8269e85` ran on December 16, 2026 on the [same host and browser as 10.0](#milestone-100--cleanup-baseline). TypeScript passed. The 225 passing tests comprised 3 property, 58 animation, 15 benchmark and 149 scene-history tests. Both Inspector suites passed, including PostgreSQL persistence. All five 32-update particle gestures built zero full component snapshots. WebGPU verified 45 frames and 11 lighting uploads. See the [final audit](property-cleanup.md#milestone-106--final-audit) for runtime isolation and persistence boundaries.
+
+### Runtime comparison
+
+The first `npm run check:runtime` passed **23/23 original checks and 17/18 additional 10.0 checks**. Only sampled allocation for partial channels exceeded its 10.0 limit. The tables preserve that first capture. Each pair shows **before → after**, using `dac6575` for the 18 cleanup workloads and the [10.2.0 reference](#milestone-1020--particle-authoring-baseline) for the five later editing workloads. Each suite used three fresh Chrome launches. The [budget checks](../tests/performance/budgets.mjs) also compare outputs, collection counts and GC time. All references and thresholds are unchanged.
+
+- Direct and runtime reads both took 0.9 ms per 1,048,576 reads. The runtime row is checked against the plain field budget. The getter reads its stored number directly. Allocation sampling found zero bytes for both.
+- Script-like writes took 3.8 ms per 1,048,576 translations, up from 3.3 ms. Median and p95 stayed under the 10.0 limits of 3.96 and 4.5 ms. The workload includes invalidation and checks world transforms outside timing. It recorded zero sampled bytes and zero collections.
+- Prefab instantiation took 42% less median time and retained 3.10 MiB less heap. All five particle previews became faster. The largest change was emission rate, from 0.175 to 0.0031 ms per preview.
+
+**Properties and scene operations**
+
+| Workload | Median ms | p95 ms | Setup ms | Retained MiB | Sampled KiB/step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| plain | 0.9 → 0.9 | 1 → 1.3 | 0.1 → 0.1 | 0.03 → 0.03 | 0.0 → 0.0 |
+| property | 18.2 → 15.6 | 18.6 → 16 | 4.7 → 2.1 | 1.56 → 0.76 | 0.0 → 0.0 |
+| runtime | 0.9 → 0.9 | 1 → 1 | 0.3 → 0.2 | 0.07 → 0.07 | 0.0 → 0.0 |
+| instantiate | 24.2 → 14.1 | 29.7 → 25.2 | 0.2 → 0.2 | 13.67 → 10.57 | 25301.2 → 15794.6 |
+| staticScene | 4.578e-6 → 3.815e-6 | 5.341e-6 → 4.578e-6 | 67.7 → 54.3 | 24.74 → 16.90 | 0.0 → 0.0 |
+| animation | 0.2 → 0.1 | 0.3 → 0.2 | 31.2 → 25.1 | 7.57 → 5.59 | 35.2 → 36.1 |
+| script | 3.3 → 3.8 | 3.6 → 3.9 | 35.6 → 27.3 | 12.44 → 8.52 | 0.0 → 0.0 |
+| particles | 0.4 → 0.4 | 0.5 → 0.5 | 25.8 → 25.4 | 6.30 → 6.26 | 311.0 → 311.8 |
+
+**Animation**
+
+| Workload | Median ms | p95 ms | Setup ms | Retained MiB | Sampled KiB/step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| denseTracks | 0.8 → 0.7 | 1.1 → 1 | 81.8 → 58.3 | 16.99 → 13.01 | 108.9 → 102.5 |
+| partialChannels | 0.2 → 0.1 | 0.2 → 0.2 | 25.6 → 19.7 | 7.45 → 5.48 | 30.5 → 39.3 |
+| layerBlend | 0.2 → 0.2 | 0.3 → 0.3 | 26 → 20.9 | 7.59 → 5.62 | 55.3 → 28.8 |
+| shaderParameters | 0.0375 → 0.0375 | 0.0625 → 0.0625 | 128 → 119.2 | 40.91 → 37.71 | 23.2 → 22.4 |
+| materialSwap | 0.1 → 0.1 | 0.2 → 0.3 | 122.2 → 112.9 | 40.56 → 37.39 | 85.3 → 76.9 |
+
+**Particle simulation and presentation**
+
+| Workload | Median ms | p95 ms | Setup ms | Retained MiB | Sampled KiB/step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| burstBirths | 0.3 → 0.3 | 0.8 → 0.8 | 7.3 → 7.1 | 1.04 → 1.02 | 342.3 → 379.5 |
+| lifetimeMotion | 0.3 → 0.3 | 0.4 → 0.4 | 3.8 → 3.7 | 0.79 → 0.77 | 153.7 → 146.5 |
+| groundImpacts | 0.1 → 0.2 | 0.3 → 0.3 | 4 → 4.5 | 1.60 → 1.58 | 257.1 → 249.1 |
+| billboardPose | 0.2 → 0.2 | 0.3 → 0.3 | 17.6 → 17.2 | 1.39 → 1.37 | 76.9 → 84.9 |
+| billboardDraw | 1.7 → 1.7 | 4.9 → 5.3 | 5.4 → 5.7 | 1.40 → 1.38 | 355.7 → 374.3 |
+
+**Particle previews against 10.2.0**
+
+| Workload | Median ms | p95 ms | Setup ms | Retained MiB | Sampled KiB/step |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| emissionRate | 0.175 → 0.0031 | 0.225 → 0.0109 | 12.6 → 13.7 | 1.35 → 1.23 | 89.8 → 5.6 |
+| lifetimeCurve | 0.2125 → 0.0375 | 0.25 → 0.075 | 5.9 → 5.7 | 0.97 → 0.91 | 95.3 → 21.6 |
+| sizeCurve | 0.2375 → 0.0875 | 0.275 → 0.1125 | 5.7 → 5.2 | 0.93 → 0.86 | 123.3 → 53.7 |
+| gradientKey | 0.2125 → 0.0625 | 0.25 → 0.075 | 6.2 → 5 | 0.93 → 0.79 | 99.2 → 26.5 |
+| burstCurve | 0.225 → 0.0625 | 0.2625 → 0.0875 | 5.2 → 5.2 | 0.95 → 0.88 | 110.5 → 40.9 |
+
+### Animation allocation review
+
+The [three-launch repeat](scene-history-testing.md#cleanup-verification) passed all five original animation comparisons. It again passed four of five against 10.0, this time missing shader parameters. Both standard captures used the same 16,384-byte sampling interval and 20 allocation steps. The table shows sampled KiB per step, rounded after comparison.
+
+| Workload | 10.0 limit | First | Repeat |
+| --- | ---: | ---: | ---: |
+| Partial channels | 35.0 | **39.3** | 32.8 |
+| Shader parameters | 27.2 | 22.4 | **30.4** |
+
+For diagnosis, temporary copies of `dac6575` and `8269e85` ran the same current animation harness with a 512-byte sampling interval, three launches each and 20 allocation steps. The paired comparison passed all five workloads. Partial channels rose from 29,467.4 to 31,750.2 bytes per step (+7.7%). Shader parameters rose from 27,037.0 to 27,119.6 (+0.3%). Neither increase exceeded the paired allowance. The finer estimates help assess the magnitude of the changes. Both standard misses remain on record.
+
+### Scaling and startup review
+
+All 21 general, 18 fan-out and 30 paused cases matched the output checksums in their [respective references](#milestone-1055--scaling-verification). The table shows selected results at 512 destinations. Times are per operation. The general suite measures binding refresh separately from the paused suite's synchronous clip replacement and pose update.
+
+| Suite | Operation | Median ms | p95 ms |
+| --- | --- | ---: | ---: |
+| General | Binding refresh | 2.1 → 2.1 | 3.2 → 3.0 |
+| Fan-out | Nested blend | 0.850 → 0.575 | 1.275 → 0.900 |
+| Fan-out | Crossfade | 0.800 → 0.575 | 1.300 → 0.975 |
+| Paused | Position edit | 0.0246 → 0.0292 | 0.0292 → 0.0338 |
+| Paused | Blend with unkeyed edit | 0.0738 → 0.0354 | 0.0800 → 0.0415 |
+| Paused | Blend using live base | 0.0831 → 0.0369 | 0.0908 → 0.0462 |
+| Paused | Replace clip and refresh pose | 2.2 → 2.4 | 3.3 → 3.4 |
+
+The active nested blend used 605.8 sampled KiB per frame, down from 1,776.5. The two paused blends retained the 52% and 56% median reductions seen in 10.5.5. Ordinary position edits and full clip replacement remained slower than their stored controls. In the [three-revision diagnostic](#follow-up-on-timing-differences), the last two revisions had identical structural refresh medians and p95. Those checks and this run used the same production code for the final revision.
+
+The [setup fixtures](#setup-and-teardown-checkpoints) passed pose, simulation, Stop and disposal checks. Each pair below compares the 10.5.1 editor with the final editor. Binding is included in Play. The final column shows the collected heap delta after disposal in this run.
+
+| Fixture | Component construction ms | Play ms | Binding ms | After pose MiB | Disposed MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dense | 12.5 → 12.5 | 14.9 → 15.4 | 11.5 → 12.5 | 12.19 → 12.24 | 0.059 |
+| Players | 10.2 → 10.7 | 9.5 → 8.1 | 8.1 → 6.7 | 8.05 → 7.85 | −0.005 |
+| Nested | 18.8 → 21.3 | 11.8 → 10.5 | 10.2 → 8.4 | 11.25 → 10.86 | 0.006 |
+| Emitters | 418.1 → 441.9 | 15.8 → 15.7 | 10.5 → 11.8 | 147.83 → 147.80 | 0.040 |
+
+Dense and emitter binding times improved from 13.3 and 12.6 ms in 10.5.5 but remained above 10.5.1. Emitter component construction alone added 144.06 MiB. The [editable curve diagnostic](#particle-property-allocation-diagnostic) identifies the main opportunity for reducing that cost.
+
+All six [navigation checks](#milestone-1054--navigation-memory) passed. With 512 nodes, 200 prefab trips left 5.690 MiB above baseline after disposal. Cached switching left 0.058 MiB. All sampled scene objects cleared after disposal. The upper bound on MobX table capacity remains open.

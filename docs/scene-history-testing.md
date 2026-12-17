@@ -179,6 +179,30 @@ Check all 21 general, 18 fan-out and 30 paused cases against their respective co
 
 The scaling commands check outputs and report measurements. Only `check:runtime` enforces timing and memory budgets. Record the first result for each reference even when a repeat passes. If a miss persists, compare with the same workload on the control revision before attributing it to the scaling changes. See the [10.5.5 results](property-benchmarks.md#milestone-1055--scaling-verification).
 
+## Cleanup verification
+
+For the [10.6 comparison](property-benchmarks.md#milestone-106--cleanup-verification), run the [scaling verification sequence](#scaling-verification) including the runtime integration checks. Use the [10.0 environment](property-benchmarks.md#milestone-100--cleanup-baseline) for direct comparisons. Confirm the default reaction counts, zero particle snapshots in each measured drag, GPU upload checks and the [live access boundaries](property-cleanup.md#milestone-106--final-audit).
+
+If the animation suite misses a limit, compare **one** fresh three-launch capture against both references. This keeps the samples identical for both comparisons. Run from the repository root.
+
+```sh
+report_dir=$(mktemp -d)
+npm run check:animation -- --capture "$report_dir/animation.json" &&
+node --input-type=module - "$report_dir/animation.json" <<'JS'
+import { readFileSync } from 'node:fs'
+import { animationWorkloads, compare } from './tests/performance/budgets.mjs'
+const read = path => JSON.parse(readFileSync(path, 'utf8'))
+const current = read(process.argv[2])
+for (const file of ['animation-baseline.json', 'milestone-10/animation.json']) {
+  const failures = compare(read('tests/performance/' + file), current, animationWorkloads)
+  console.log(file, failures)
+  if (failures.length) process.exitCode = 1
+}
+JS
+```
+
+Keep the original result alongside the repeat. For a finer allocation diagnostic, use separate copies of the control and current source with the same benchmark files and dependencies. In those copies only, change the sampling interval in `tests/performance/run.mjs` from 16,384 to 512 bytes. Run only the capture command in each copy using distinct destinations. Compare the two finer captures to each other with `compare(control, current, animationWorkloads)`. Keep the standard interval for budget checks.
+
 ## Scene save recovery
 
 Run `npm run test:scene-history` to check these cases against temporary PostgreSQL storage.

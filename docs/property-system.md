@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.5.5 complete. Milestone 10.6 (cleanup verification) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — All ten property system milestones are complete.** [Final verification](#milestone-106--cleanup-verification) records two variable allocation measurements. [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -893,14 +893,22 @@ The [navigation benchmark](property-benchmarks.md#milestone-1054--navigation-mem
 
 The [correctness checks](scene-history-testing.md#scaling-verification) passed. All 69 scaling cases matched their reference outputs, and the first runtime check passed all 23 original and 18 additional milestone 10.0 comparisons. The [measurements](property-benchmarks.md#milestone-1055--scaling-verification) show lower active and paused blend costs at 512 destinations. A three-revision comparison found a 0.1 ms increase in median structural refresh time relative to the pre-scaling control. Recheck structural refresh, dense and emitter startup and earlier variable runtime metrics in 10.6. The original budgets and references remain unchanged.
 
+## Milestone 10.6 — Cleanup verification
+
+The [final audit](property-cleanup.md#milestone-106--final-audit) confirms that the tested live handles bypass authoring, inheritance and history. The [verification sequence](scene-history-testing.md#cleanup-verification) passed 225 tests, both Inspector suites, WebGPU rendering, all 69 scaling output comparisons and all six navigation lifetime checks.
+
+The [before and after measurements](property-benchmarks.md#milestone-106--cleanup-verification) passed all 23 original budgets and 17 of the 18 additional 10.0 comparisons. Partial-channel allocation exceeded the 10.0 limit on the first run. The animation repeat passed partial channels but missed shader parameters. A finer paired comparison passed all five animation workloads. No production code, budgets or references changed during verification.
+
 ## Remaining technical debt
 
-The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
+The checklist tracks resolved findings and open work after final verification.
 
 ### Performance verification
 
+- [ ] **Track animation allocation variability.** The [10.6 review](property-benchmarks.md#animation-allocation-review) found different misses in two standard captures. Keep the limits unchanged. Recheck partial channels and shader parameters together after animation changes and use paired captures to diagnose a recurring increase.
+
 - [x] **Repeat the five workload checks.** The [eight timing misses](property-benchmarks.md#outstanding-timing-checks) from 8.7 did not recur on either revision in the [9.5.8 comparison](property-benchmarks.md#milestone-958--particle-inspector-integration). All 18 workloads passed unchanged budgets. Profile these workloads if the misses recur.
-- [x] **Account for animation setup and memory costs.** The [10.5.1 review](#milestone-1051--animation-setup-and-retained-heap) repeated the 8.0 comparison and measured the loaded scene, playback, Stop and disposal separately. Keep the [allocation sampling results](property-benchmarks.md#allocation-sampling-against-milestone-100) in the 10.6 review.
+- [x] **Account for animation setup and memory costs.** The [10.5.1 review](#milestone-1051--animation-setup-and-retained-heap) repeated the 8.0 comparison and measured the loaded scene, playback, Stop and disposal separately. The [10.6 review](property-benchmarks.md#scaling-and-startup-review) compares startup and retained heap after cleanup.
 - [ ] **Reduce the cost of unused particle curves.** The [diagnostic](property-benchmarks.md#particle-property-allocation-diagnostic) found an 88.39 MiB difference across 512 emitters when point observability was removed. Investigate creating editable points on demand while preserving first-edit synchronization, curve identity, independent placements, descriptors and history. Measure setup, retained heap, first edit and steady playback before adopting a change.
 
 ### Milestone 9 — Inspector
@@ -1012,7 +1020,7 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.5.3. Profile paused updates | [Measure individual edits, repeated blends and clip refreshes](#milestone-1053--paused-updates). Preserve fallback channels and avoid needless simulation replay. |
 | [x] | 10.5.4. Investigate navigation memory | Measure repeated prefab entry and Back, cached switching and disposal. Identify retained objects and check whether memory settles. |
 | [x] | 10.5.5. [Verify scaling changes](#milestone-1055--scaling-verification) | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |
-| [ ] | 10.6. Verify cleanup | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
+| [x] | 10.6. [Verify cleanup](#milestone-106--cleanup-verification) | Rerun correctness suites and publish comparable before/after measurements against unchanged budgets. |
 
 ## First milestone and performance checks
 

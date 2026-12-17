@@ -1,5 +1,7 @@
 # Milestone 10.0 — Property persistence and runtime audit
 
+See the [10.6 final audit](#milestone-106--final-audit) for the current write paths and verified runtime boundaries.
+
 Baseline revision `dac6575`, December 16, 2026. This audit leaves the editor, renderer, database formats and performance limits unchanged. See the [migration plan](property-system.md#migration-milestones) and [runtime measurements](property-benchmarks.md#milestone-100--cleanup-baseline).
 
 **10.1 update.** [Transform cleanup](property-system.md#milestone-101--transform-persistence-cleanup) removed the direct vector setters and the Transform save callback. The tables below describe the original 10.0 baseline. Transform now registers zero reactions.
@@ -102,3 +104,21 @@ Run `npm run test:scene-history` with the [temporary server](scene-history-testi
 4. Run `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering` for mounted controls, real prefab and clip storage, pixels, materials and GPU uploads. Verify [performance](property-benchmarks.md#milestone-100--cleanup-baseline) separately.
 
 Explicit clearing of inherited particle assets remains a separate storage decision. This audit introduces no new meaning for null or omitted IDs.
+
+## Milestone 10.6 — Final audit
+
+Reviewed `8269e85` against the [10.0 inventory](#which-writes-still-use-snapshots). The inventory describes the starting implementation. Use the following paths for new work.
+
+| Operation | Current owner | Verified boundary |
+| --- | --- | --- |
+| Author a component field | [Scene](../src/Scene/Types/Scene.ts) field transactions and Transform gestures | Explicit commits preserve grouping, sparse placement overrides, conflict detection and history. Clip assignments can remove dependent autoplay in one batch. Renames have their own queued operation. |
+| Run scene logic | [SceneNode](../src/Scene/Types/SceneNode.ts) live handles | Resolve the placement once. Repeated writes operate on live state. A session reset restores the authored values. |
+| Animate | [Playback](../src/Animation/Playback.ts) and [track bindings](../src/Animation/TrackBindings.ts) | The session observes structural inputs. Prepared destinations combine keyed channels with live bases. Stop releases the observer and targets. |
+| Update a shader parameter | [MaterialRuntime](../src/Renderer/Materials/MaterialRuntime.ts) | A live write checks the binding and values, updates channels and tracks revisions. Repeated equal values preserve clean GPU state. Binding replacement invalidates obsolete handles. |
+| Edit a particle distribution | [ParticleSystemProps](../src/Renderer/ParticleSystem/ParticleSystemProps.ts) | One authoring reaction handles in-place changes. Simulation consumes prepared values. Direct live rate access reads and writes a number. |
+
+The old component save callbacks and shared descriptor queue are gone. No calls to `saveComponent`, `updateObjectComponent`, `queueDescriptor`, `rebaseDescriptor` or `saveOverride` remain in `src`. Structural operations, conflict checks and history still use snapshots. Placement field changes can still send a component-shaped payload.
+
+The [scene-history probes](../tests/scene-history/scene-history.test.cjs) reconfirmed the 10.4.0 registration counts above. Across 100 iterations covering all five component types and both material slots, the warmed handle probe observed zero MobX dependencies and zero calls to the monitored inheritance, descriptor, persistence and history paths. Authored snapshots and undo/redo lengths stayed unchanged. The separate playback and rendering tests cover observer disposal, pose release and upload behavior.
+
+These checks cover engine APIs used directly by tests. They do not exercise a script host, global asset eviction or every possible allocation. The [final measurements](property-benchmarks.md#milestone-106--cleanup-verification) and [remaining technical debt](property-system.md#remaining-technical-debt) separate steady-state costs from setup and retained memory.
