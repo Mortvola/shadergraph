@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 complete. C2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 and C2 complete. C3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -9,7 +9,7 @@
 Check off each milestone when its acceptance checks pass. Record the implementation date, verification results, remaining issues and any changes to the design under that milestone.
 
 - [x] [C1 — Separate editor navigation from rendering](#c1)
-- [ ] [C2 — Author and persist camera components](#c2)
+- [x] [C2 — Author and persist camera components](#c2)
 - [ ] [C3 — Select a default camera and resolve prefab instances](#c3)
 - [ ] [C4 — Draw and select camera guides](#c4)
 - [ ] [C5 — Switch between Scene, Camera and Game views](#c5)
@@ -119,18 +119,32 @@ These samples show comparable timings. The measured improvement is the eliminati
 <a id="c2"></a>
 ### C2 — Author and persist camera components
 
-Add Camera through the existing component registry, Inspector, serialization, server validation and live runtime path. Support adding, removing, duplicating, reloading and editing a camera on any transform-bearing object. Use normal blue override labels, apply/revert actions and history grouping.
+**Completed December 16, 2026.** Choose **Scene → + → Create camera** for a child of the current selection or scene root. Use **Add Component → Camera** on an existing editable scene object. The Transform controls position, orientation and activation. The viewport continues to use editor navigation. Default camera selection, guides and looking through a camera arrive in C3–C5.
 
-| Inspector field | Proposed initial value | Rule |
+| Inspector field | Default | Rule |
 | --- | --- | --- |
-| Projection | Perspective | Perspective or orthographic |
-| Vertical field of view | 45° | Finite, between 0° and 180° exclusive |
-| Orthographic size | 5 | Positive half-height in world units. Size 5 shows 10 units vertically. |
-| Near clip | 0.1 | Positive for perspective |
-| Far clip | 1000 | Finite and greater than near clip |
-| Aspect ratio | Automatic | Derive from the target by default. Consider fixed framing in C5. |
+| Projection | Perspective | Perspective or Orthographic |
+| Field of View | 45° | Vertical angle from 1° to 179°, shown in Perspective |
+| Orthographic Size | 5 | Half-height in world units, shown in Orthographic |
+| Near Clip | 0.1 | Positive in Perspective. Orthographic also allows zero and negative values. |
+| Far Clip | 1000 | Greater than Near Clip, including when rounded to float32 |
 
-Preserve hidden lens settings when switching modes. Verify nested prefab overrides, independent runtime values, undo/redo, reload, parent motion and nonuniform scale. Confirm invalid values cannot produce singular matrices. Check scenes created before cameras existed.
+Projection changes preserve both lens settings. Set a positive near plane before switching from a negative orthographic range to Perspective. Aspect ratio comes from the render target. A size of 5 shows 20 × 10 world units at 2:1 and 10 × 10 at 1:1. Editor orthographic navigation retains its pixel scale.
+
+#### Implementation
+
+- [x] **C2.1** — [Camera schema](../src/Properties/Components.ts) and client/server validation. Distance magnitudes are bounded at 10²⁰. Size, perspective near distance and plane separation have a lower bound of 10⁻²⁰ to leave room for projection arithmetic.
+- [x] **C2.2** — [CameraRuntime](../src/Renderer/CameraRuntime.ts) reads world translation and composes ancestor rotations on demand. Scale affects the offset only. Each placement has its own live settings. Call `node.cameraRuntime?.prepareView(view)` on a dedicated `RenderView` and draw with `renderer.drawScene(timestamp, view)` only on success. Disabled objects and descendants of disabled parents return false. Use `setLens` for simultaneous runtime changes to projection and clipping planes.
+- [x] **C2.3** — [CameraProps](../src/Renderer/Properties/CameraProps.ts) uses the existing component records, property paths and history. No database migration or backfill is required. Copying a descriptor into a new object and instantiating a prefab produce independent cameras. A general scene-object duplication command remains a separate authoring proposal.
+- [x] **C2.4** — [Inspector](../src/Inspector/Camera.tsx) uses the standard field controls, visibility rules, edit grouping, blue override labels and apply/revert menus.
+- [x] **C2.5** — Direct edits must produce a valid range. An ancestor edit can make a previously valid sparse override conflict with its inherited plane. Keep authored values intact, warn in the Inspector and use a safe effective range. Perspective keeps the far plane when possible and uses the smaller of 0.1 and half the far distance for near. Otherwise it uses 0.1–1000. Orthographic moves the effective near plane below far. Fixing the conflict restores normal evaluation.
+- [x] **C2.6** — [Scene-history tests](../tests/scene-history/scene-history.test.cjs) exercise creation, copying, removal, validation, nested prefab edits, apply, undo/redo, reload and live-state isolation. [Inspector tests](../tests/inspector/components.jsx) cover switching modes and reverting overrides. [Camera tests](../tests/rendering/camera.mjs) cover parent motion, rotation under nonuniform and zero scale, disabled ancestors, automatic aspect and 30 unchanged evaluations. [WebGPU tests](../tests/rendering/builtins.mjs) draw both projections and count camera buffer writes.
+
+#### Manual verification
+
+1. Create a camera, change Field of View to 60°, switch to Orthographic and set Size to 8. Set Near Clip to −2. Verify the prompt to restore a positive near plane before switching back.
+2. Change Near Clip to 0.1 and return to Perspective. Check that 60° remains. Reopen the scene and verify both lens values.
+3. Place the same camera prefab twice. Edit one instance, verify the blue label and revert it. Apply a new value to the prefab, verify the sibling, then undo and redo. Remove the component on the definition and undo the removal.
 
 <a id="c3"></a>
 ### C3 — Select a default camera and resolve prefab instances
@@ -195,7 +209,6 @@ Consider follow and look-at controls, priority-based temporary cameras, exposure
 
 | Before | Question |
 | --- | --- |
-| C2 | Which scene lens defaults, orthographic depth limits and invalid-range editing behavior should ship? |
 | C3 | How should saved placement references survive hierarchy edits, and what should happen when a camera is disabled or missing? |
 | C5 | Which aspect presets, background settings and framing controls belong in the initial UI? |
 | C6 | Should aligning an existing camera copy lens settings as well as pose? |

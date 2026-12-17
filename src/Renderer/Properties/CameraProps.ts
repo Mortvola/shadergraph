@@ -1,0 +1,59 @@
+import { cameraProperties } from '../../Properties/Components';
+import type { OverrideDescriptorOf } from '../../Properties/Schema';
+import CameraRuntime, { type CameraSettings } from '../CameraRuntime';
+import type RenderNode from '../Drawables/SceneNodes/RenderNode';
+import { AuthoredProperty } from './Property';
+import PropsBase from './PropsBase';
+import { removeUndefinedKeys } from './Types';
+
+export type CameraDescriptor = OverrideDescriptorOf<typeof cameraProperties>;
+
+export default class CameraProps extends PropsBase {
+  readonly projection: AuthoredProperty<CameraSettings['projection']>;
+  readonly fieldOfView: AuthoredProperty<number>;
+  readonly orthographicSize: AuthoredProperty<number>;
+  readonly nearClip: AuthoredProperty<number>;
+  readonly farClip: AuthoredProperty<number>;
+  private runtime?: CameraRuntime;
+
+  constructor(descriptor?: CameraDescriptor) {
+    super();
+    const data = cameraProperties.decode(descriptor);
+    const fields = cameraProperties.fields;
+    this.projection = new AuthoredProperty(data.projection, fields.projection.defaultValue);
+    this.fieldOfView = new AuthoredProperty(data.fieldOfView, fields.fieldOfView.defaultValue);
+    this.orthographicSize = new AuthoredProperty(data.orthographicSize, fields.orthographicSize.defaultValue);
+    this.nearClip = new AuthoredProperty(data.nearClip, fields.nearClip.defaultValue);
+    this.farClip = new AuthoredProperty(data.farClip, fields.farClip.defaultValue);
+  }
+
+  bind(node: RenderNode) {
+    return this.runtime ??= new CameraRuntime(node, this.settings);
+  }
+
+  get settings(): CameraSettings {
+    return {
+      projection: this.projection.get(), fieldOfView: this.fieldOfView.get(),
+      orthographicSize: this.orthographicSize.get(), nearClip: this.nearClip.get(), farClip: this.farClip.get(),
+    };
+  }
+
+  applyModifications(descriptor: CameraDescriptor, override: boolean, reset = false) {
+    const data = reset ? cameraProperties.decode(descriptor) : cameraProperties.decodeOverrides(descriptor);
+    this.projection.applyModifications(data.projection, override);
+    this.fieldOfView.applyModifications(data.fieldOfView, override);
+    this.orthographicSize.applyModifications(data.orthographicSize, override);
+    this.nearClip.applyModifications(data.nearClip, override);
+    this.farClip.applyModifications(data.farClip, override);
+    this.runtime?.syncAuthored(data);
+  }
+
+  toDescriptor(overridesOnly: boolean) {
+    if (!overridesOnly) return this.settings;
+    return removeUndefinedKeys({
+      projection: this.projection.toDescriptor(true), fieldOfView: this.fieldOfView.toDescriptor(true),
+      orthographicSize: this.orthographicSize.toDescriptor(true), nearClip: this.nearClip.toDescriptor(true),
+      farClip: this.farClip.toDescriptor(true),
+    });
+  }
+}

@@ -6,6 +6,7 @@ import ContextMenu from '../ContextMenu/ContextMenu';
 import styles from '../Project/Project.module.scss'
 import { SceneItemType, type SceneInterface } from './Types/Types';
 import { ComponentType } from '../Renderer/Types';
+import CameraProps from '../Renderer/Properties/CameraProps';
 import CubeProps from '../Renderer/Properties/CubeProps';
 
 type PropsType = {
@@ -51,6 +52,13 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       }
     } },
 
+    { name: 'Create camera', action: async () => {
+      const parent = scene?.selectedNode ?? scene?.root;
+      if (scene && parent) {
+        const camera = await scene.addChild({ type: ComponentType.Camera, props: new CameraProps() }, 'Camera', parent);
+        if (camera) scene.setSelected(camera);
+      }
+    } },
     { name: 'Create cube', action: async () => {
       const parent = scene?.selectedNode ?? scene?.root;
       if (scene && parent) {

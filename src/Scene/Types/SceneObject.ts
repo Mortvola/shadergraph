@@ -14,6 +14,7 @@ import TransformProps from '../../Renderer/Properties/TransformProps';
 import type SceneNode from './SceneNode';
 import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import { type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
+import CameraProps, { type CameraDescriptor } from '../../Renderer/Properties/CameraProps';
 import LightProps from '../../Renderer/Properties/LightProps';
 import CubeProps, { type CubePropsDescriptor } from '../../Renderer/Properties/CubeProps';
 import { PSString } from '../../Renderer/Properties/Property';
@@ -85,6 +86,10 @@ class SceneObject implements SceneObjectInterface {
         this.components[componentType] = new CubeProps(descriptor as CubePropsDescriptor);
         break;
 
+      case ComponentType.Camera:
+        this.components[componentType] = new CameraProps(descriptor as CameraDescriptor);
+        break;
+
       case ComponentType.Light: {
         this.components[componentType] = new LightProps(descriptor as LightPropsDescriptor);
         break;
@@ -128,6 +133,10 @@ class SceneObject implements SceneObjectInterface {
             (component as CubeProps).applyModifications(componentDescriptor as CubePropsDescriptor, override, reset);
             break;
           }
+
+          case ComponentType.Camera:
+            (component as CameraProps).applyModifications(componentDescriptor as CameraDescriptor, override, reset);
+            break;
 
           case ComponentType.Light: {
             (component as LightProps).applyModifications(componentDescriptor as LightPropsDescriptor, reset);

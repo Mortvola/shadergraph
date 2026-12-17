@@ -1,5 +1,4 @@
 /* global window, document, performance, setTimeout */
-import { mat4 } from 'wgpu-matrix';
 import { RenderView } from '../../src/Renderer/RenderView';
 import { verifyCamera } from './camera.mjs';
 import { verifyParticleAnimation } from './particle-animation.jsx';
@@ -387,20 +386,25 @@ window.verifyBuiltins = async () => {
   await renderer.drawScene(1003);
   cameraWrites([3, 4, 4, 4, 2]);
   const external = new RenderView();
-  const pose = mat4.translation([0, 0, 1.4]);
-  external.setPose({ cameraToWorld: pose, poseRevision: 1 });
+  const shot = makeNode(100, { Transform: { translate: [0, 0, 1.4] }, Camera: {} });
+  check(shot.cameraRuntime.prepareView(external), 'Camera component was inactive');
   await renderer.drawScene(1004, external);
   cameraWrites([4, 5, 5, 5, 3]);
   const externalProjection = [...submitted.viewProjection];
   renderer.camera.changeRotation(15, 0);
+  shot.cameraRuntime.prepareView(external);
   await renderer.drawScene(1005, external);
   check(submitted.viewProjection.every((v, i) => v === externalProjection[i]),
     'Editor navigation changed external view');
   cameraWrites([4, 5, 5, 5, 3]);
-  mat4.rotateY(pose, 0.4, pose);
-  external.setPose({ cameraToWorld: pose, poseRevision: 2 });
+  shot.transformRuntime.setRotation(0, 0.4, 0);
+  shot.cameraRuntime.prepareView(external);
   await renderer.drawScene(1006, external);
   cameraWrites([4, 6, 6, 5, 3]);
+  shot.cameraRuntime.setLens({ projection: 'Orthographic', orthographicSize: 4, nearClip: -5 });
+  shot.cameraRuntime.prepareView(external);
+  await renderer.drawScene(1007, external);
+  cameraWrites([5, 6, 6, 5, 3]);
   unsubscribe();
   const error = await device.popErrorScope();
   check(!error, error?.message);

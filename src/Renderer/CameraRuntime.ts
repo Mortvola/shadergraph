@@ -1,0 +1,118 @@
+import { mat4, quat, type Quat } from 'wgpu-matrix';
+import { cameraProperties } from '../Properties/Components';
+import type { ValuesOf } from '../Properties/Schema';
+import type RenderNode from './Drawables/SceneNodes/RenderNode';
+import type { RenderNodeInterface } from './Types';
+import type { CameraPose, RenderView } from './RenderView';
+
+export type CameraSettings = ValuesOf<typeof cameraProperties>;
+type ClipSettings = Pick<CameraSettings, 'projection' | 'nearClip' | 'farClip'>;
+
+const fields = cameraProperties.fields;
+
+export function validClipRange({ projection, nearClip, farClip }: ClipSettings) {
+  return validPlanes(projection, nearClip, farClip);
+}
+
+function validPlanes(projection: CameraSettings['projection'], nearClip: number, farClip: number) {
+  return (projection === 'Orthographic' || nearClip >= 1e-20)
+    && Math.fround(farClip) > Math.fround(nearClip) && farClip - nearClip >= 1e-20;
+}
+
+// Sparse overrides can become incompatible when an ancestor changes. Preserve
+// both authored values and use a safe near plane while the conflict exists.
+export function effectiveClips(settings: ClipSettings) {
+  const { nearClip, farClip, projection } = settings;
+  if (validClipRange(settings)) return { nearClip, farClip };
+  if (projection === 'Orthographic') {
+    return { nearClip: farClip - Math.max(1, Math.abs(farClip) * 1e-6), farClip };
+  }
+  if (farClip >= 2e-20) return { nearClip: Math.min(0.1, farClip / 2), farClip };
+  return { nearClip: 0.1, farClip: 1000 };
+}
+
+function worldRotation(node: RenderNodeInterface, result: Quat) {
+  if (node.parentNode) {
+    worldRotation(node.parentNode, result);
+    quat.multiply(result, node.qRotate, result);
+  } else quat.copy(node.qRotate, result);
+}
+
+export default class CameraRuntime implements CameraPose {
+  readonly cameraToWorld = mat4.identity();
+  private readonly rotation = quat.identity();
+  private revision = -1;
+  private readonly values: CameraSettings;
+  private clips: ReturnType<typeof effectiveClips>;
+
+  constructor(private readonly node: RenderNode, settings: CameraSettings) {
+    this.values = { ...settings };
+    this.clips = effectiveClips(settings);
+  }
+
+  get active() { return this.node.active; }
+  get poseRevision() { return this.revision; }
+  get projection() { return this.values.projection; }
+  get fieldOfView() { return this.values.fieldOfView; }
+  get orthographicSize() { return this.values.orthographicSize; }
+  get nearClip() { return this.clips.nearClip; }
+  get farClip() { return this.clips.farClip; }
+
+  set projection(value: CameraSettings['projection']) {
+    this.setPlanes(value, this.values.nearClip, this.values.farClip);
+  }
+  set fieldOfView(value: number) { this.values.fieldOfView = fields.fieldOfView.codec.decode(value); }
+  set orthographicSize(value: number) { this.values.orthographicSize = fields.orthographicSize.codec.decode(value); }
+  set nearClip(value: number) { this.setPlanes(this.projection, value, this.values.farClip); }
+  set farClip(value: number) { this.setPlanes(this.projection, this.values.nearClip, value); }
+
+  private setPlanes(projection: CameraSettings['projection'], near: number, far: number) {
+    if (!fields.projection.codec.accepts(projection) || !fields.nearClip.codec.accepts(near)
+      || !fields.farClip.codec.accepts(far) || !validPlanes(projection, near, far)) {
+      throw new RangeError('Invalid camera clip range');
+    }
+    this.values.projection = projection;
+    this.clips.nearClip = this.values.nearClip = near;
+    this.clips.farClip = this.values.farClip = far;
+  }
+
+  // Validate coupled edits together so switching projection and planes is atomic.
+  setLens({
+    projection = this.projection, nearClip = this.values.nearClip, farClip = this.values.farClip,
+    fieldOfView = this.fieldOfView, orthographicSize = this.orthographicSize,
+  }: Partial<CameraSettings>) {
+    fields.fieldOfView.codec.decode(fieldOfView);
+    fields.orthographicSize.codec.decode(orthographicSize);
+    this.setPlanes(projection, nearClip, farClip);
+    this.values.fieldOfView = fieldOfView;
+    this.values.orthographicSize = orthographicSize;
+  }
+
+  syncAuthored(patch: Partial<CameraSettings>) {
+    Object.assign(this.values, patch);
+    this.clips = effectiveClips(this.values);
+  }
+
+  // Only requested cameras evaluate their pose. Scale affects position, never the optical axes.
+  prepareView(view: RenderView) {
+    if (!this.active) return false;
+    const revision = this.node.worldRevision;
+    if (revision !== this.revision) {
+      worldRotation(this.node, this.rotation);
+      quat.normalize(this.rotation, this.rotation);
+      mat4.fromQuat(this.rotation, this.cameraToWorld);
+      const world = this.node.transform;
+      this.cameraToWorld[12] = world[12];
+      this.cameraToWorld[13] = world[13];
+      this.cameraToWorld[14] = world[14];
+      this.revision = revision;
+    }
+    view.setPose(this);
+    view.lens.mode = this.projection;
+    view.lens.verticalFov = this.fieldOfView;
+    view.lens.orthographicSize = this.orthographicSize;
+    view.lens.near = this.nearClip;
+    view.lens.far = this.farClip;
+    return true;
+  }
+}

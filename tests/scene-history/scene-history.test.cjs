@@ -51,7 +51,7 @@ const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'p
   [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
 const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
-    AnimationPlayer: 'AnimationPlayer' },
+    AnimationPlayer: 'AnimationPlayer', Camera: 'Camera' },
 };
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
@@ -386,7 +386,16 @@ class HeadlessSceneObject {
 }
 
 const store = {};
-const editing = load('src/Properties/Editing.ts', { './Components': componentDefinitions, '../Renderer/Types': rendererTypes });
+const cameraRuntime = load('src/Renderer/CameraRuntime.ts', {
+  '../Properties/Components': componentDefinitions, 'wgpu-matrix': matrix,
+});
+const cameraModule = load('src/Renderer/Properties/CameraProps.ts', {
+  '../../Properties/Components': componentDefinitions, '../CameraRuntime': cameraRuntime,
+  './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
+});
+const editing = load('src/Properties/Editing.ts', {
+  '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
+});
 const sceneImports = {
   '../../Properties/Components': componentDefinitions,
   '../../Properties/Inheritance': inheritance,
@@ -431,6 +440,7 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Renderer/Properties/Property': properties,
   '../../Renderer/Properties/LightProps': lightModule,
   '../../Renderer/Properties/CubeProps': cubeModule,
+  '../../Renderer/Properties/CameraProps': cameraModule,
   '../../Renderer/Properties/TransformProps': load('src/Renderer/Properties/TransformProps.ts', {
     '../../Properties/Components': componentDefinitions,
     './Property': properties, './Types': propertyTypes, './PropsBase': propsBase, 'wgpu-matrix': require('wgpu-matrix'),
@@ -8754,4 +8764,104 @@ test('paused particle replay publishes the final pose to the Inspector once, inc
   assert.equal(ticks, 31);
   playback.stop();
   assert.equal(frames.at(-1), null);
+});
+
+test('camera presence, nested clip inheritance, validation, history and runtime isolation', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Lens');
+    const outer = await createScene(db, 'Rig');
+    const world = await createScene(db, 'Studio');
+    const base = await PropertyScene.fromDescriptor(leaf);
+    const { cameraProperties } = componentDefinitions;
+    const standalone = await PropertyScene.fromDescriptor(await createScene(db, 'Standalone'));
+    const child = await standalone.addChild({ type: 'Camera', props: new cameraModule.default() },
+      'Camera', standalone.root);
+    assert.ok(child.sceneObject.components.Transform);
+    assert.equal(child.cameraRuntime.nearClip, 0.1);
+    const lens = child.sceneObject.components.Camera;
+    standalone.setComponentProperty(child, editing.cameraTarget(lens, 'fieldOfView'), 52);
+    await standalone.pendingSaves;
+    assert.equal(child.cameraRuntime.fieldOfView, 52);
+    const copy = await standalone.addChild({ type: 'Camera', props: new cameraModule.default(lens.toDescriptor(false)) },
+      'Copy', standalone.root);
+    assert.equal(copy.cameraRuntime.fieldOfView, 52);
+    copy.cameraRuntime.fieldOfView = 70;
+    assert.equal(child.cameraRuntime.fieldOfView, 52);
+    assert.equal(base.root.cameraRuntime, undefined);
+    const settings = cameraProperties.decode();
+    await base.setComponentPresence(base.root, 'Camera', settings);
+    assert.equal(base.root.cameraRuntime.fieldOfView, 45);
+    await base.stepSceneHistory('undo');
+    assert.equal(base.root.cameraRuntime, undefined);
+    await base.stepSceneHistory('redo');
+    assert.equal(base.root.cameraRuntime.farClip, 1000);
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Camera';
+    for (const patch of [{ nearClip: -1 }, { nearClip: 5, farClip: 5 }, { projection: 'Invalid' },
+      { fieldOfView: 180 }, { orthographicSize: 0 }, { nearClip: null }, { extra: true }]) {
+      assert.equal((await request('PATCH', url, { ...settings, ...patch })).status, 422);
+    }
+    const edit = async (node, key, value) => {
+      node.scene.setComponentProperty(node, editing.cameraTarget(node.sceneObject.components.Camera, key), value);
+      await node.scene.pendingSaves;
+      assert.deepEqual([...node.scene.saveErrors.values()], []);
+    };
+    const rig = await PropertyScene.fromDescriptor(outer);
+    await rig.instantiatePrefab(leaf.id, rig.root);
+    await edit(rig.root.children[0], 'farClip', 100);
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    const [first, sibling] = scene.root.children.map(n => n.children[0]);
+    const live = first.cameraRuntime;
+    assert.equal(live.farClip, 100);
+    const modifier = first.getTopLevelModifierNode().modifierNode;
+    for (const value of [{ nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
+      const result = await request('PUT', '/api/node-modifications', {
+        sceneId: world.id, modifierNodeId: modifier.id, pathId: first.getPathId(modifier),
+        change: { key: 'Camera', previous: null, value, target: { nodeId: first.id, sceneId: first.sceneId } },
+      });
+      assert.equal(result.status, 422);
+    }
+    await edit(first, 'nearClip', 50);
+    assert.equal(live.nearClip, 50);
+    assert.equal(sibling.cameraRuntime.nearClip, 0.1);
+    const count = scene.sceneUndo.length;
+    live.fieldOfView = 78;
+    assert.throws(() => { live.farClip = 42; });
+    assert.equal(scene.sceneUndo.length, count);
+    assert.deepEqual(structuredClone(first.sceneObject.components.Camera.toDescriptor(true)), { nearClip: 50 });
+    scene.root.resetRuntime();
+    assert.equal(live.fieldOfView, 45);
+    await scene.stepSceneHistory('undo');
+    assert.equal(live.nearClip, 0.1);
+    await scene.stepSceneHistory('redo');
+    assert.equal(live.nearClip, 50);
+    await edit(first, 'fieldOfView', 60);
+    const actions = scene.getApplyTargets(first, 'Camera', 'fieldOfView');
+    actions.find(a => a.label === 'Apply as override in Rig').action();
+    await scene.pendingSaves;
+    await delay(0);
+    assert.equal(sibling.cameraRuntime.fieldOfView, 60);
+    await scene.stepSceneHistory('undo');
+    assert.equal(sibling.cameraRuntime.fieldOfView, 45);
+    await edit(rig.root.children[0], 'farClip', 25);
+    const reopened = await PropertyScene.fromDescriptor(world);
+    const camera = reopened.root.children.map(n => n.children[0]).find(n => n.sceneObject.components.Camera.nearClip.override);
+    assert.equal(camera.cameraRuntime.farClip, 25);
+    assert.equal(camera.cameraRuntime.nearClip, 0.1);
+    assert.equal(camera.sceneObject.components.Camera.nearClip.get(), 50);
+    await edit(camera, 'nearClip', 10);
+    assert.equal(camera.cameraRuntime.nearClip, 10);
+    await base.setComponentPresence(base.root, 'Camera', null);
+    assert.equal(base.root.cameraRuntime, undefined);
+    await base.stepSceneHistory('undo');
+    assert.equal(base.root.cameraRuntime.fieldOfView, 45);
+  } finally {
+    await db.end();
+  }
 });

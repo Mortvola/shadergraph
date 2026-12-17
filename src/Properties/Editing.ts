@@ -1,7 +1,9 @@
+import type CameraProps from '../Renderer/Properties/CameraProps';
+import { validClipRange, type CameraSettings } from '../Renderer/CameraRuntime';
 import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
-import { createPropertyRegistry, cubeProperties, lightProperties } from './Components';
+import { cameraProperties, createPropertyRegistry, cubeProperties, lightProperties } from './Components';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../Scene/Types/Types';
 
 const definitions = createPropertyRegistry();
@@ -103,5 +105,20 @@ export function lightTarget<K extends keyof LightPropsInterface>(
       if (key === 'spotOuterAngle') return Number(value) >= Math.min(props.spotInnerAngle, props.spotOuterAngle);
       return true;
     },
+  };
+}
+
+export function cameraTarget<K extends keyof CameraSettings>(owner: CameraProps, key: K) {
+  const field = owner[key];
+  return {
+    componentType: ComponentType.Camera, owner, path: [key],
+    defaultValue: cameraProperties.fields[key].defaultValue as CameraSettings[K],
+    field: {
+      get: () => field.get() as CameraSettings[K],
+      get override() { return field.override; },
+      replace: (value: CameraSettings[K], override: boolean) => owner.applyModifications({ [key]: value }, override),
+    },
+    validate: (value: CameraSettings[K]) => key === 'fieldOfView' || key === 'orthographicSize'
+      || validClipRange({ ...owner.settings, [key]: value }),
   };
 }

@@ -3,6 +3,8 @@ import { ComponentType, type SceneObjectComponent } from '../Renderer/Types'
 import { ComponentFields, PlayerInspector, useTransformPreview } from '../AnimationEditor/AnimationDock';
 import Transform from './Transform'
 import ParticleSystem from './ParticleSystem/ParticleSystem'
+import Camera from './Camera';
+import type CameraProps from '../Renderer/Properties/CameraProps';
 import LightComponent from './Light'
 import Cube from './Cube'
 import type CubeProps from '../Renderer/Properties/CubeProps'
@@ -49,6 +51,9 @@ const Component: React.FC<PropsType> = ({
 
       case ComponentType.Cube:
         return <Cube props={component as CubeProps} sceneNode={sceneNode} />
+
+      case ComponentType.Camera:
+        return <Camera owner={component as CameraProps} node={sceneNode} />;
 
       case ComponentType.Light:
         return <LightComponent lightProps={component as LightProps} sceneNode={sceneNode} />

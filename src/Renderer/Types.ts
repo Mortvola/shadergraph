@@ -9,6 +9,8 @@ import type ShaderGraph from './ShaderBuilder/ShaderGraph';
 import type { ParticleSystemPropsDescriptor } from './ParticleSystem/Types';
 import type { MaterialItemInterface } from '../State/types';
 import type ParticleSystemProps from './ParticleSystem/ParticleSystemProps';
+import type CameraProps from './Properties/CameraProps';
+import type { CameraDescriptor } from './Properties/CameraProps';
 import type LightProps from './Properties/LightProps';
 import type AnimationPlayer from '../Animation/AnimationPlayer';
 import type { PlayerDescriptor } from '../Animation/AnimationPlayer';
@@ -200,6 +202,7 @@ export enum ComponentType {
   Transform = 'Transform',
   Drawable = 'Drawable',
   Light = 'Light',
+  Camera = 'Camera',
   RangeCircle = 'RangeCircle',
   ParticleSystem = 'ParticleSystem',
   Mesh = 'Mesh',
@@ -219,6 +222,7 @@ export interface ComponentInterface {
 }
 
 export type ComponentPropsDescriptor =
+  CameraDescriptor |
   PlayerDescriptor |
   LightPropsDescriptor |
   ParticleSystemPropsDescriptor |
@@ -272,7 +276,8 @@ export interface LightInterface extends ComponentInterface {
   props: LightPropsInterface;
 }
 
-export type SceneObjectComponent = AnimationPlayer | TransformProps | ParticleSystemProps | LightProps | CubeProps
+export type SceneObjectComponent = CameraProps | AnimationPlayer | TransformProps | ParticleSystemProps
+  | LightProps | CubeProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
   enabled: AuthoredProperty<boolean>;

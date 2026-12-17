@@ -31,6 +31,15 @@ export const transformProperties = defineComponent('Transform', {
   scale: field(vector3, [1, 1, 1], animated(transformAnimation.scale)),
 });
 
+// Leave headroom for reciprocals, aspect scaling and float32 projection coefficients.
+export const cameraProperties = defineComponent('Camera', {
+  projection: field(enumeration('Perspective', 'Orthographic'), 'Perspective', live),
+  fieldOfView: field(numeric(1, 179), 45, live),
+  orthographicSize: field(numeric(1e-20, 1e20), 5, live),
+  nearClip: field(numeric(-1e20, 1e20), 0.1, live),
+  farClip: field(numeric(-1e20, 1e20), 1000, live),
+});
+
 export const cubeProperties = defineComponent('Cube', {
   castShadows: field(flag, true, live),
   materialId: field(optional(assetReference('Material', { allowZero: true })), undefined, live),
@@ -62,6 +71,7 @@ export const { enabled: emissionsEnabled, rate: emissionRate } = particlePropert
 export function createPropertyRegistry() {
   const registry = new PropertyRegistry();
   registry.register(lightProperties);
+  registry.register(cameraProperties);
   registry.register(cubeProperties);
   registry.register(transformProperties);
   registry.register(playerProperties);

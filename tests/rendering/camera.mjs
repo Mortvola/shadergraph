@@ -1,5 +1,7 @@
 import { mat4, vec4 } from 'wgpu-matrix';
 import { projectSpotLightGuide } from '../../src/Scene/spotLightGuide';
+import CameraProps from '../../src/Renderer/Properties/CameraProps';
+import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
 import EditorCamera from '../../src/Renderer/Camera';
 import { RenderView, SubmittedView } from '../../src/Renderer/RenderView';
 
@@ -89,6 +91,45 @@ export function verifyCamera(check) {
   restored.finalRotateY = camera.finalRotateY;
   restored.updatePose();
   equal(restored.cameraToWorld, camera.cameraToWorld, 'Restored navigation preferences');
+
+  const rig = new RenderNode();
+  const child = new RenderNode();
+  rig.addNode(child);
+  rig.setPosition(1, 2, 3);
+  rig.setScale(2, 3, 4);
+  rig.setFromAngles(0, Math.PI / 2, 0);
+  child.setPosition(1, 2, 3);
+  child.setFromAngles(Math.PI / 4, 0, 0);
+  child.setScale(0, -1, 3);
+  const props = new CameraProps({ fieldOfView: 60 });
+  const live = props.bind(child);
+  const target = new RenderView();
+  check(live.prepareView(target), 'Scene camera inactive');
+  target.update(800, 400);
+  const expected = mat4.rotationY(Math.PI / 2);
+  mat4.rotateX(expected, Math.PI / 4, expected);
+  mat4.setTranslation(expected, [13, 8, 1], expected);
+  equal(target.cameraToWorld, expected, 'Camera inherited scale or lost parent rotation');
+  equal(target.lens.matrix, mat4.perspective(Math.PI / 3, 2, 0.1, 1000), 'Scene perspective');
+  const revision = target.revision;
+  for (let i = 0; i < 30; i++) {
+    live.prepareView(target);
+    target.update(800, 400);
+  }
+  check(target.revision === revision, 'Unchanged scene camera updated matrices');
+  rig.enabled = false;
+  rig.setPosition(2, 2, 3);
+  check(!live.prepareView(target) && target.poseRevision === 1, 'Disabled camera evaluated a pose');
+  rig.enabled = true;
+  live.setLens({ projection: 'Orthographic', nearClip: -2 });
+  live.prepareView(target);
+  target.update(800, 400);
+  check(Math.abs(target.position[0] - 14) < 1e-5, 'Parent motion');
+  equal(target.lens.matrix, mat4.ortho(-10, 10, -5, 5, -2, 1000), 'Scene orthographic half height');
+  target.update(400, 400);
+  equal(target.lens.matrix, mat4.ortho(-5, 5, -5, 5, -2, 1000), 'Scene aspect ratio');
+  check(live.fieldOfView === 60 && props.nearClip.get() === 0.1 && !props.hasOverrides,
+    'Lens switch discarded hidden settings or mutated authoring');
 
   const moving = new EditorCamera();
   moving.rotateY = 90;

@@ -1,8 +1,9 @@
 import { propertyDefinition } from '../../Properties/Editing';
 import type {
-  cubeProperties, lightProperties, particleProperties, playerProperties, transformProperties,
+  cameraProperties, cubeProperties, lightProperties, particleProperties, playerProperties, transformProperties,
 } from '../../Properties/Components';
 import type { ComponentType } from '../../Renderer/Types';
+import type CameraProps from '../../Renderer/Properties/CameraProps';
 import type LightProps from '../../Renderer/Properties/LightProps';
 import type CubeProps from '../../Renderer/Properties/CubeProps';
 import type TransformProps from '../../Renderer/Properties/TransformProps';
@@ -12,6 +13,7 @@ import type SceneNode from '../../Scene/Types/SceneNode';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../../Scene/Types/Types';
 
 type Components = {
+  [ComponentType.Camera]: [typeof cameraProperties, CameraProps];
   [ComponentType.Light]: [typeof lightProperties, LightProps];
   [ComponentType.Cube]: [typeof cubeProperties, CubeProps];
   [ComponentType.Transform]: [typeof transformProperties, TransformProps];

@@ -9,6 +9,7 @@ import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ParticleSystemProps from '../Renderer/ParticleSystem/ParticleSystemProps';
 import AnimationPlayer from '../Animation/AnimationPlayer';
+import { cameraProperties } from '../Properties/Components';
 import LightProps from '../Renderer/Properties/LightProps';
 import PopupButton from './PopupButton';
 import Overrides from './Overrides';
@@ -162,6 +163,7 @@ const SceneObject: React.FC<PropsType> = observer(({
     return [
       { type: ComponentType.AnimationPlayer, name: 'Animation Player',
         create: () => new AnimationPlayer().toDescriptor(false) },
+      { type: ComponentType.Camera, name: 'Camera', create: () => cameraProperties.decode() },
       { type: ComponentType.Light, name: 'Light', create: () => new LightProps().toDescriptor() },
       {
         type: ComponentType.ParticleSystem, name: 'Particle System',
@@ -217,6 +219,7 @@ const SceneObject: React.FC<PropsType> = observer(({
               disabled={componentEditPending || (
                 !!sceneObject.components[ComponentType.AnimationPlayer] && !!sceneObject.components[ComponentType.Light]
                 && !!sceneObject.components[ComponentType.ParticleSystem]
+                && !!sceneObject.components[ComponentType.Camera]
               )}
               onClick={handleAddClick}
             >

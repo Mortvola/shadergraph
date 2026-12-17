@@ -24,6 +24,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
   materialManager.getRenderError = id => id === 11 ? 'Glass failed to compile' : undefined;
   const server = fixture([
     { sceneObjectId: 1, type: 'Cube', props: {} },
+    { sceneObjectId: 6, type: 'Camera', props: {} },
     { sceneObjectId: 6, type: 'Cube', props: { materialId: 10 } },
     { sceneObjectId: 4, type: 'AnimationPlayer', props: {
       autoplay: null, speed: 1, machine: {
@@ -113,6 +114,22 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await revert('Material');
     check(material().value === '10' && !blue('Material'), 'Material did not revert to Brass');
 
+    const camera = first.cameraRuntime;
+    check(camera.fieldOfView === 45 && !field('Orthographic Size'), 'Perspective lens fields');
+    await choose(field('Projection').control, 'Orthographic');
+    check(blue('Projection') && !field('Field of View (°)') && field('Orthographic Size').control.value === '5',
+      'Orthographic lens fields');
+    const near = field('Near Clip').control;
+    type(near, '-4');
+    await finish(near);
+    await save();
+    check(blue('Near Clip') && camera.nearClip === -4 && sibling.cameraRuntime.nearClip === 0.1,
+      'Camera clip edit leaked across placements');
+    await choose(field('Projection').control, 'Perspective');
+    check(camera.projection === 'Orthographic', 'Invalid perspective switch');
+    await revert('Near Clip');
+    await revert('Projection');
+    check(camera.projection === 'Perspective' && camera.nearClip === 0.1 && !blue('Near Clip'), 'Camera revert');
     const speed = () => input('Player speed');
     const player = first.sceneObject.components.AnimationPlayer;
     const before = server.writes.length;

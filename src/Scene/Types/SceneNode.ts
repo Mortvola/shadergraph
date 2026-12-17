@@ -13,6 +13,8 @@ import {
 import Light from '../../Renderer/Drawables/Light';
 import type CubeRuntime from '../../Renderer/CubeRuntime';
 import type CubeProps from '../../Renderer/Properties/CubeProps';
+import type CameraProps from '../../Renderer/Properties/CameraProps';
+import type CameraRuntime from '../../Renderer/CameraRuntime';
 import type LightProps from '../../Renderer/Properties/LightProps';
 import type { ParticleHandle } from '../../Renderer/ParticleSystem/ParticleRuntime';
 import type ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
@@ -99,6 +101,12 @@ class SceneNode {
     return this.liveTransform;
   }
 
+  private liveCamera?: CameraRuntime;
+
+  get cameraRuntime(): Omit<CameraRuntime, 'syncAuthored'> | undefined {
+    return this.liveCamera;
+  }
+
   private light?: Light;
 
   private particleSystem?: ParticleSystem;
@@ -120,6 +128,8 @@ class SceneNode {
 
   resetRuntime() {
     this.transformChanged();
+    const camera = this.sceneObject.components[ComponentType.Camera] as CameraProps | undefined;
+    if (camera) this.liveCamera?.syncAuthored(camera.settings);
     const light = this.sceneObject.components[ComponentType.Light] as LightProps | undefined;
     if (light) light.runtime.reset(light);
     const cube = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
@@ -219,6 +229,7 @@ class SceneNode {
 
     this.scene = scene;
 
+    this.syncRenderComponent(ComponentType.Camera);
     this.syncRenderComponent(ComponentType.Light);
     this.syncRenderComponent(ComponentType.ParticleSystem);
     this.syncRenderComponent(ComponentType.Cube);
@@ -390,6 +401,11 @@ class SceneNode {
     if (type === ComponentType.Transform) return this.transformChanged();
     if (type === ComponentType.AnimationPlayer) {
       this.livePlayer = (this.sceneObject.components[type] as AnimationPlayer | undefined)?.runtime;
+      return;
+    }
+    if (type === ComponentType.Camera) {
+      const props = this.sceneObject.components[type] as CameraProps | undefined;
+      this.liveCamera = props?.bind(this.renderNode);
       return;
     }
     if (type === ComponentType.Light) {

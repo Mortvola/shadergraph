@@ -11,6 +11,8 @@ export type ParticleView = Pick<CameraPose, 'cameraToWorld'>;
 export class CameraProjection {
   mode: 'Perspective' | 'Orthographic' = 'Perspective';
   verticalFov = 45;
+  // An undefined size selects the editor pixel grid.
+  orthographicSize?: number;
   near = 0.125;
   far = 2000;
 
@@ -21,6 +23,7 @@ export class CameraProjection {
   private previousNear = 0;
   private previousFar = 0;
   private previousAspect = 0;
+  private previousSize?: number;
   private previousWidth = 0;
   private previousHeight = 0;
 
@@ -34,12 +37,24 @@ export class CameraProjection {
       this.previousNear = this.near;
       this.previousFar = this.far;
       this.previousAspect = aspect;
+    } else if (this.orthographicSize !== undefined) {
+      if (sameMode && this.previousSize === this.orthographicSize && this.previousAspect === aspect
+        && this.previousNear === this.near && this.previousFar === this.far) return;
+      const y = this.orthographicSize;
+      const x = y * aspect;
+      mat4.ortho(-x, x, -y, y, this.near, this.far, this.matrix);
+      this.previousSize = y;
+      this.previousAspect = aspect;
+      this.previousNear = this.near;
+      this.previousFar = this.far;
     } else {
       // Editor orthographic zoom is defined in viewport pixels, independent of render scale.
-      if (sameMode && this.previousWidth === width && this.previousHeight === height) return;
+      if (sameMode && this.previousSize === undefined
+        && this.previousWidth === width && this.previousHeight === height) return;
       const x = width / 80;
       const y = height / 80;
       mat4.ortho(-x, x, -y, y, -200, 200, this.matrix);
+      this.previousSize = undefined;
       this.previousWidth = width;
       this.previousHeight = height;
     }
