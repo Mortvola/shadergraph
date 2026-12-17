@@ -69,7 +69,7 @@ export async function verifyViewportLifecycle(renderer, clips, scene, original) 
     await settle();
     host.querySelector('[aria-label="Play scene"]').click();
     await settle();
-    check(isolated.active && renderer.viewMode === 'game', 'Automatic Game did not start');
+    check(isolated.active && renderer.viewMode === 'output', 'Automatic Output did not start');
     check(await scene.popTree(), scene.treeError);
     await show(scene);
     restored(isolated);
@@ -77,9 +77,9 @@ export async function verifyViewportLifecycle(renderer, clips, scene, original) 
     await settle();
     check(renderer.camera.position[0] === 3 && scene.defaultCameraNode.parent.actualNodeId === selectedId
       && scene.defaultCameraNode !== placement, 'Lost editor pose or default placement');
-    await mode('game');
+    await mode('output');
     await draw();
-    check(renderer.sceneView.hasPose(scene.defaultCameraRuntime), 'Game used an obsolete placement');
+    check(renderer.sceneView.hasPose(scene.defaultCameraRuntime), 'Output used an obsolete placement');
 
     await mode('scene');
     scene.setSelected(scene.defaultCameraNode);
@@ -91,7 +91,7 @@ export async function verifyViewportLifecycle(renderer, clips, scene, original) 
     await show(original);
     restored(session);
     const other = renderer.playback;
-    await mode('game');
+    await mode('output');
     original.removeScene();
     await scene.refreshCachedCamera();
     await show(scene);
@@ -155,7 +155,7 @@ async function verifyOverlayRecovery(host, scene, renderer, mode, draw) {
   await mode('scene');
   await draw();
   const marker = begin('[data-kind=camera][aria-pressed=true]');
-  await mode('game');
+  await mode('output');
   marker();
   await scene.pendingSaves;
   check(scene.sceneUndo.length === count, 'Cancelled overlay drag added a history entry');

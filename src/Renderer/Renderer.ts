@@ -57,7 +57,7 @@ const requestPostAnimationFrame = (task: (timestamp: number) => void) => {
 const circlesDefs = makeShaderDataDefinitions(circles);
 const circlesStructure = makeStructuredView(circlesDefs.structs.Circles);
 
-export type ViewMode = 'scene' | 'camera' | 'game';
+export type ViewMode = 'scene' | 'camera' | 'output';
 
 type ViewCamera = Pick<CameraRuntime, 'active' | 'prepareView' | 'cameraToWorld' | 'poseRevision'>;
 
@@ -84,7 +84,7 @@ class Renderer implements RendererInterface {
   }
 
   private get viewCamera() {
-    return this.mode === 'camera' ? this.preview : this.playback?.gameCameraRuntime;
+    return this.mode === 'camera' ? this.preview : this.playback?.outputCameraRuntime;
   }
 
   private readonly sceneView = new RenderView();
@@ -779,7 +779,7 @@ class Renderer implements RendererInterface {
           timedFrame?.recordPass('Unlit'),
         );
 
-        const outlineComponent = this.mode !== 'game' && this.outlineNode?.active
+        const outlineComponent = this.mode !== 'output' && this.outlineNode?.active
           && this.outlineNode.sceneGraph === this.scene
           ? [...this.outlineNode.components].find((c): c is typeof c & DrawableComponentInterface =>
             isDrawableComponent(c) && c.drawable.type === DrawableType.Mesh)

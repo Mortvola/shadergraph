@@ -103,8 +103,15 @@ window.exerciseViewport = async () => {
     check(floorCaster === editor, 'Editor floor shadow isolation failed');
   };
   localStorage.setItem('floorCastShadows', 'false');
-  localStorage.setItem('switchToGameViewOnPlay', 'true');
-  for (let visit = 0; visit < 4; visit++) {
+  const legacy = 'switchToGameViewOnPlay';
+  const preference = 'switchToOutputViewOnPlay';
+  // Migrate both boolean values, prefer an explicit new value, then reopen normally.
+  for (const [oldValue, newValue, expected] of [
+    ['true', null, true], ['false', null, false], ['true', 'false', false], [null, 'true', true],
+  ]) {
+    if (oldValue !== null) localStorage.setItem(legacy, oldValue);
+    if (newValue === null) localStorage.removeItem(preference);
+    else localStorage.setItem(preference, newValue);
     const scene = store.scene = await build();
     renderer.addSceneNode(scene.root.renderNode);
     const view = createRoot(host);
@@ -118,8 +125,12 @@ window.exerciseViewport = async () => {
     check(mode.value === 'scene' && !playback.active, 'Unexpected initial state');
     const menu = [...host.querySelectorAll('.dropdown-toggle')].find(el => el.textContent === 'View');
     flushSync(() => menu.click());
-    check(!field('Floor Casts Shadows').checked && field('Switch to Game View on Play').checked,
-      'Saved settings were not restored');
+    check(mode.querySelector('option[value="output"]')?.text === 'Output', 'Missing Output mode');
+    const automatic = field('Switch to Output View on Play');
+    check(automatic.checked === expected && localStorage.getItem(preference) === String(expected)
+      && localStorage.getItem(legacy) === null, 'Output preference migration failed');
+    if (!expected) flushSync(() => automatic.click());
+    check(!field('Floor Casts Shadows').checked, 'Saved floor setting was not restored');
     check(!floor.castShadows, 'Saved floor setting was not applied');
     flushSync(() => field('Floor Casts Shadows').click());
     select(field('Aspect Ratio'), '1:1');
@@ -137,7 +148,7 @@ window.exerciseViewport = async () => {
     const sceneWidth = canvas.width;
     check(sceneWidth > canvas.height, 'Expected a wide Scene viewport');
     for (let cycle = 0; cycle < 5; cycle++) {
-      for (const next of ['camera', 'game', 'scene']) {
+      for (const next of ['camera', 'output', 'scene']) {
         select(mode, next);
         const placement = cycle % 2 ? 0 : 2;
         if (next === 'camera') {
@@ -150,10 +161,10 @@ window.exerciseViewport = async () => {
         watchListeners();
         check(mode.value === next && renderer.viewMode === next, 'Mode control diverged from renderer');
         check(!playback.active && renderer.playback === playback, 'Mode changed playback');
-        check(renderer.frameListeners.size === { scene: 3, camera: 1, game: 0 }[next], 'Stale frame listeners');
+        check(renderer.frameListeners.size === { scene: 3, camera: 1, output: 0 }[next], 'Stale frame listeners');
         check(scene.references.entries.size === 1, 'Expected one pinned camera binding');
         check(!!query('[aria-label="Shadow cascade colors"]') === (next === 'scene'), 'Cascade legend leaked');
-        const timing = renderer.supportsGpuTiming && next !== 'game';
+        const timing = renderer.supportsGpuTiming && next !== 'output';
         check(!!query('[aria-label="GPU timing"]') === timing && !!renderer.gpuTiming === timing,
           'GPU timing was not suspended or restored');
         check(!renderer.outlineNode && renderer.showShadowCascades, 'Display preferences changed');
@@ -161,7 +172,7 @@ window.exerciseViewport = async () => {
           check(canvas.width === sceneWidth && pose.every((v, i) => renderer.camera.cameraToWorld[i] === v),
             'Scene navigation or dimensions changed');
         } else {
-          const node = next === 'game' ? scene.defaultCameraNode : scene.root.children[placement];
+          const node = next === 'output' ? scene.defaultCameraNode : scene.root.children[placement];
           check(renderer.sceneView.hasPose(node.cameraRuntime) && canvas.width === canvas.height,
             'Camera placement or output framing changed');
         }
@@ -176,7 +187,7 @@ window.exerciseViewport = async () => {
     flushSync(() => field('Floor Casts Shadows').click());
     flushSync(() => menu.click());
     flushSync(() => query('[aria-label="Play scene"]').click());
-    check(mode.value === 'game' && playback.active, 'Saved automatic switch was ignored');
+    check(mode.value === 'output' && playback.active, 'Saved automatic switch was ignored');
     watch('shot', playback.shot.get());
     view.unmount();
     check(!renderer.gpuTiming && !renderer.context && !renderer.playback && !renderer.preview && !renderer.frameListeners.size
@@ -187,7 +198,7 @@ window.exerciseViewport = async () => {
     await settle();
   }
   check(localStorage.getItem('floorCastShadows') === 'false'
-    && localStorage.getItem('switchToGameViewOnPlay') === 'true', 'Saved preferences changed');
+    && localStorage.getItem(preference) === 'true', 'Saved preferences changed');
   delete queue.writeBuffer;
   delete shadows.render;
   host.remove();

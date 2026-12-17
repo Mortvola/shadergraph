@@ -19,7 +19,7 @@ export default observer(function SceneViewport({
 }) {
   const root = scene?.root;
   const submitted = React.useRef<SubmittedView>();
-  const interactive = mode !== 'game';
+  const interactive = mode !== 'output';
   const meshDrag = useViewportDrag(scene, mode === 'scene');
 
   React.useLayoutEffect(() => {

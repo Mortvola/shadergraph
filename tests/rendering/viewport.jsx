@@ -39,7 +39,7 @@ export async function verifyViewport(check) {
   const preview = await Renderer.create(false);
   renderer.start = preview.start = () => {};
   const shot = new CameraProps({ fieldOfView: 90 }).bind(new RenderNode());
-  renderer.playback = { gameCameraRuntime: shot };
+  renderer.playback = { outputCameraRuntime: shot };
   const guide = new CameraGuide();
   let frame;
   const unsubscribe = renderer.addFrameListener(view => { frame = view; });
@@ -65,7 +65,7 @@ export async function verifyViewport(check) {
     await renderer.drawScene(1);
     guide.project(shot, frame);
     check(frame.revision === revision && guide.view.aspect[0] === 9 / 16, 'Only the guide lens changed');
-    renderer.viewMode = 'game';
+    renderer.viewMode = 'output';
     const portrait = rect();
     const bounds = canvas.parentElement.getBoundingClientRect();
     check(!frame.valid && portrait.width === 135 && portrait.left === bounds.left + 112.5, 'Pillarboxing');

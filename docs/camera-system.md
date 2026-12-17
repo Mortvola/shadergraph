@@ -12,7 +12,7 @@ Check off each milestone when its acceptance checks pass. Record the implementat
 - [x] [C2 — Author and persist camera components](#c2)
 - [x] [C3 — Select a default camera and resolve prefab instances](#c3)
 - [x] [C4 — Draw and select camera guides](#c4)
-- [x] [C5 — Switch between Scene, Camera and Game views](#c5)
+- [x] [C5 — Switch between Scene, Camera and Output views](#c5)
 - [ ] [C6 — Align, create and pilot cameras](#c6)
 - [ ] [C7 — Animate and record cameras](#c7)
 - [ ] [C8 — Render multiple views and camera previews](#c8)
@@ -162,12 +162,12 @@ Run `node ace migration:run` in the sibling game-server before using this versio
 
 Select a camera in the scene and choose **Make Active Camera** in the Inspector. The exact placement becomes the **Scene Default Camera**. **Clear Default Camera** removes the assignment. Both actions support undo and redo. The editor viewpoint stays put. Return from prefab isolation to change the scene default.
 
-Disable an ancestor or remove the Camera component to see the status in the Scene panel. Reactivating the ancestor or restoring the component recovers the selection. Deleting the placement clears the default and undo restores it. To repair an unavailable default, clear it or explicitly choose another camera. Game View in C5 should explain an unavailable selection without silently switching placements.
+Disable an ancestor or remove the Camera component to see the status in the Scene panel. Reactivating the ancestor or restoring the component recovers the selection. Deleting the placement clears the default and undo restores it. To repair an unavailable default, clear it or explicitly choose another camera. Output View explains an unavailable selection and keeps the original binding.
 
 <a id="c4"></a>
 ### C4 — Draw and select camera guides
 
-Draw selectable camera icons and a selected camera's perspective frustum or orthographic box, including near and far planes. Derive guides from the actual projection. Verify alignment after lens, parent transform and viewport changes. Keep guides out of game output.
+Draw selectable camera icons and a selected camera's perspective frustum or orthographic box, including near and far planes. Derive guides from the actual projection. Verify alignment after lens, parent transform and viewport changes. Keep guides out of Output View.
 
 - [x] **C4.1** — Shared projection and clipping utilities and camera placement tracking. Completed December 17, 2026.
 - [x] **C4.2** — Camera icons, selection, dragging and distinct default and disabled states. Completed December 17, 2026.
@@ -209,7 +209,7 @@ At 100 cameras, a baseline run at `d13f4052` measured 322 µs moving one camera 
 Separate objects at the same screen position can obscure each other's icons. Select them from the hierarchy in that case. Consider a selection menu for overlapping icons and interactive lens handles in a future milestone. For now, adjust the lens in the Inspector.
 
 <a id="c5"></a>
-### C5 — Switch between Scene, Camera and Game views
+### C5 — Switch between Scene, Camera and Output views
 
 #### Delivery plan
 
@@ -217,15 +217,16 @@ Separate objects at the same screen position can obscure each other's icons. Sel
 - [x] **C5.1** — Playback-owned camera selection, final-pose camera evaluation and separate particle simulation and presentation. Completed December 17, 2026.
 - [x] **C5.2** — Implement shared framing, aspect controls, the image rectangle and pointer conversion. Use the output aspect for camera guides.
 - [x] **C5.3** — Add the mode control and locked Camera View with an explicit preview picker, mesh selection and optional selection outlines.
-- [x] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
+- [x] **C5.4** — Add Output View, clean output at rest and during playback, and unavailable-camera diagnostics.
 - [x] **C5.5** — Handle scene switches, cached re-entry, prefab isolation, structural edits, undo, redo and recovery. Release stale bindings and input capture.
 - [x] **C5.6** — Verify end-to-end interaction, output isolation, performance and resource lifetime. Document controls and measured results.
+- [x] **C5.7** — Use Output View throughout the editor and migrate the saved Play preference.
 
 #### C5.0 viewport contract
 
-Offer **Scene**, **Camera** and **Game** on the main viewport. Display one view at a time. Changing modes never changes playback. Playback leaves the view alone by default.
+Offer **Scene**, **Camera** and **Output** on the main viewport. Display one view at a time. Changing modes never changes playback. Playback leaves the view alone by default.
 
-| Behavior | Scene | Camera | Game |
+| Behavior | Scene | Camera | Output |
 | --- | --- | --- | --- |
 | View source | Editor navigation camera | Explicit preview placement | Session active placement, otherwise the scene default |
 | Navigation | Orbit, zoom and move | Locked | Locked |
@@ -236,19 +237,19 @@ Offer **Scene**, **Camera** and **Game** on the main viewport. Display one view 
 | Editor ground plane and its shadows | Existing behavior | Hidden | Hidden |
 | Framing | Entire viewport | Output frame with boundary | Clean output frame |
 
-The lock applies to viewport gestures. The hierarchy and Inspector remain available. Editing a Transform or lens there updates the image through the existing property and history paths. In Game View keep editor diagnostics, timing displays and controls outside the image. Do not hide authored scene geometry that happens to serve as a floor.
+The lock applies to viewport gestures. The hierarchy and Inspector remain available. Editing a Transform or lens there updates the image through the existing property and history paths. In Output View keep editor diagnostics, timing displays and controls outside the image. Do not hide authored scene geometry that happens to serve as a floor.
 
 #### Ownership and transitions
 
 - **Editor viewport.** [MainView](../src/MainView.tsx) owns the mode, preview binding and aspect choice. Open a scene in Scene View. Leave the editor camera and its stored navigation preferences untouched while looking through another camera. Stop held movement and cancel unfinished viewport drags on departure. Restore the same pose, lens and editor display preferences on return. A view switch creates no scene edit, prefab override or database write.
 - **Camera View.** On first entry, use the selected camera placement if available. Otherwise show the camera picker. List placements with hierarchy context so repeated prefab instances can be distinguished. Keep the preview pinned while selecting other objects, including other cameras. Use the picker to change shots. Retain that choice across mode switches within the same hierarchy. Neither preview selection nor the picker changes the saved default or the running shot.
-- **Saved scene.** The C3 default remains the only persisted camera selection. **Make Active Camera** and **Clear Default Camera** retain their existing scene history behavior. A default change updates Game View at rest and initializes the next playback session. It leaves an existing session's shot unchanged.
+- **Saved scene.** The C3 default remains the only persisted camera selection. **Make Active Camera** and **Clear Default Camera** retain their existing scene history behavior. A default change updates Output View at rest and initializes the next playback session. It leaves an existing session's shot unchanged.
 - **Playback session.** [Playback](../src/Animation/Playback.ts) initializes the active placement from the default when a session starts, including a seek from rest. Provide an in-memory operation to switch to a compatible placement in the running scene. Reject foreign or invalid targets without losing the current shot. Pause, resume, seeks within the session and pausing at the end retain the shot. Restarting after completion initializes it again. Stop or disposal releases it. A pinned clip preview alone does not start a session. Neither switching modes nor changing the active shot resets time or creates history.
-- **Game View.** Use session lifetime (`active`) to choose the source. The `playing` flag only controls time advancement. At rest show the default without invoking Play or resetting simulation. An active session with an unavailable shot stays unavailable even if the saved default is valid.
+- **Output View.** Use session lifetime (`active`) to choose the source. The `playing` flag only controls time advancement. At rest show the default without invoking Play or resetting simulation. An active session with an unavailable shot stays unavailable even if the saved default is valid.
 
 Use the [scene reference rules](scene-object-references.md) for placement identity. Resolve on selection or structural change and retain the live handle for frame evaluation. Follow verified remaps and recheck compatibility after component changes. Never choose a replacement by name, list order or a reused ID. Inactive ancestors and removed components keep their diagnostic binding so reactivation or restoration can recover it. Deletion follows the existing removal and history rules.
 
-When a source is unavailable, clear the previous image and disable image picking. Use the [reference diagnostics](../src/Scene/SceneObjectReference.ts) to distinguish unassigned, invalid, missing, ambiguous, conflicting, incompatible and inactive targets. Offer **Scene** as a way back, the preview picker in Camera View, and guidance to repair the default or stop playback in Game View. Never silently render through the editor camera or another placement. Entering a different scene or prefab isolation clears the preview and returns to Scene View. Dispose the previous root's session and listeners. On return, revalidate the containing scene's saved default and leave its editor navigation intact. With no scene, keep free editor navigation available.
+When a source is unavailable, clear the previous image and disable image picking. Use the [reference diagnostics](../src/Scene/SceneObjectReference.ts) to distinguish unassigned, invalid, missing, ambiguous, conflicting, incompatible and inactive targets. Offer **Scene** as a way back, the preview picker in Camera View, and guidance to repair the default or stop playback in Output View. Never silently render through the editor camera or another placement. Entering a different scene or prefab isolation clears the preview and returns to Scene View. Dispose the previous root's session and listeners. On return, revalidate the containing scene's saved default and leave its editor navigation intact. With no scene, keep free editor navigation available.
 
 #### Frame evaluation and output
 
@@ -263,8 +264,8 @@ When a source is unavailable, clear the previous image and disable image picking
 #### C5.1 implementation and verification
 
 - `playback.activeCamera` exposes the session's expanded node. `activeCameraStatus` reports availability. `setActiveCamera(node)` returns a boolean. It rejects requests outside a session and rejects detached, foreign, ambiguous, inactive or incompatible targets without replacing the shot. A selected placement that later becomes inactive or loses its component stays bound for recovery.
-- `gameCameraRuntime` supplies the live handle for the session or the saved default at rest. The [reference remapper](../src/Scene/ReferenceRemapper.ts) exposes the verified node for single-root references and updates it on structural changes, including replacement at the same address. Reading the shot requires no reference index or descendant walk.
-- `renderer.viewMode` defaults to `scene`. The internal `game` source uses a separate `RenderView` and skips presentation and submission when unavailable. Playback continues. When the source changes while awaiting resources, the obsolete frame cannot publish a picking snapshot. C5.3 exposes Scene and Camera modes. C5.4 adds Game View and its diagnostics.
+- `outputCameraRuntime` supplies the live handle for the session or the saved default at rest. The [reference remapper](../src/Scene/ReferenceRemapper.ts) exposes the verified node for single-root references and updates it on structural changes, including replacement at the same address. Reading the shot requires no reference index or descendant walk.
+- `renderer.viewMode` defaults to `scene`. The internal `output` source uses a separate `RenderView` and skips presentation and submission when unavailable. Playback continues. When the source changes while awaiting resources, the obsolete frame cannot publish a picking snapshot. C5.3 exposes Scene and Camera modes. C5.4 adds Output View and its diagnostics.
 - [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) advances with `simulate(time)`. The frame driver calls `present(view)` once after the final pose, including paused frames with no simulation step. Existing callers of `update(time, delta, view)` retain the combined behavior for ordinary updates.
 - `npm run test:rendering` exercises the [frame driver](../tests/rendering/playback-camera.mjs) with an animated parent, perspective and orthographic shots, a real billboard and seeded replay. It checks that stationary shots skip redundant camera uploads, switching views preserves simulation state and a superseded frame cannot reach picking. `npm run test:scene-history` covers temporary selection across repeated prefab placements, invalid switches, deletion and undo, component restoration and release on stop. The saved Inspector and animation/reference suites cover existing editor behavior.
 
@@ -272,9 +273,9 @@ When a source is unavailable, clear the previous image and disable image picking
 
 C5.2 adds **View → Aspect Ratio** above **Render Scale**. Select a camera in Scene View and switch between 16:9 and 9:16. The frustum should change while the editor view stays full size. Clear a Custom field and verify the guide holds its previous shape until the ratio is valid again. The choice lasts for the current editor session.
 
-[Viewport calculations](../src/Renderer/Viewport.ts) fit the image inside the canvas wrapper. The displayed canvas bounds exclude the bars. The guide and camera share the output ratio before backing dimensions are rounded. The [browser checks](../tests/rendering/viewport.jsx) exercise the internal Game path, pointer mapping, layout changes and independent preview sizing. Camera View uses these calculations in C5.3.
+[Viewport calculations](../src/Renderer/Viewport.ts) fit the image inside the canvas wrapper. The displayed canvas bounds exclude the bars. The guide and camera share the output ratio before backing dimensions are rounded. The [browser checks](../tests/rendering/viewport.jsx) exercise the internal Output path, pointer mapping, layout changes and independent preview sizing. Camera View uses these calculations in C5.3.
 
-Start with **Free**, **16:9**, **16:10**, **4:3**, **1:1**, **9:16** and **Custom**. Default to Free. Accept finite, positive custom width and height values as a ratio. Keep the last valid frame during incomplete input. Share the aspect choice between Camera and Game views for the editor session. Keep it independent of render scale, camera components and scene history.
+Start with **Free**, **16:9**, **16:10**, **4:3**, **1:1**, **9:16** and **Custom**. Default to Free. Accept finite, positive custom width and height values as a ratio. Keep the last valid frame during incomplete input. Share the aspect choice between Camera and Output views for the editor session. Keep it independent of render scale, camera components and scene history.
 
 Free fills the available viewport. For a fixed ratio, center the largest matching image rectangle inside the viewport and mask the remaining area. [Canvas3d](../src/Canvas3d.tsx) must distinguish CSS layout pixels from device pixels and scaled GPU dimensions. Apply render scale to the fitted image and preserve its aspect when limiting texture size. Use the same effective output aspect for the selected camera's Scene View frustum. The Scene navigation lens continues to use the full viewport.
 
@@ -288,13 +289,13 @@ The [preview binding](../src/Scene/CameraPreview.tsx) belongs to the viewport an
 
 The [saved Inspector test](../tests/inspector/cameraPreview.jsx) checks repeated prefab placements, mesh picking, live edits, navigation locks, loss and recovery of the preview, editor floor submission and cleanup. The [rendering test](../tests/rendering/playback-camera.mjs) switches shots during paused playback and while particle presentation is pending.
 
-#### Game View (C5.4)
+#### Output View (C5.4)
 
-Choose **Game** in the viewport selector to see the output at the aspect ratio set in **View → Aspect Ratio**. At rest the image follows the scene default. During a session it follows the active shot, including on pause, after seeking and at the end of playback. Stop returns to the current default. Switching views preserves the pinned Camera View placement and playback time.
+Choose **Output** in the viewport selector to see the output at the aspect ratio set in **View → Aspect Ratio**. At rest the image follows the scene default. During a session it follows the active shot, including on pause, after seeking and at the end of playback. Stop returns to the current default. Switching views preserves the pinned Camera View placement and playback time.
 
-Game View disables viewport interactions and hides selection outlines, the camera frame border, editor overlays, shadow cascade colors and GPU timing. It preserves those preferences for other modes. Use the hierarchy and Inspector to select and edit objects. If the camera is unavailable, a message replaces the image and identifies the affected source. Restore the camera, stop the session or return to **Scene** to repair the default.
+Output View disables viewport interactions and hides selection outlines, the camera frame border, editor overlays, shadow cascade colors and GPU timing. It preserves those preferences for other modes. Use the hierarchy and Inspector to select and edit objects. If the camera is unavailable, a message replaces the image and identifies the affected source. Restore the camera, stop the session or return to **Scene** to repair the default.
 
-**View → Switch to Game View on Play** is off by default and saved locally in this browser. Enable it while stopped to switch on the next scene Play. Enable it while playing or paused to switch immediately without changing playback. Pause and the end of playback keep the current view. Disabling the preference or stopping playback restores the previous view, including a pinned camera. If you started in Game, you stay there.
+**View → Switch to Output View on Play** is off by default and saved locally in this browser. Enable it while stopped to switch on the next scene Play. Enable it while playing or paused to switch immediately without changing playback. Pause and the end of playback keep the current view. Disabling the preference or stopping playback restores the previous view, including a pinned camera. If you started in Output, you stay there.
 
 Choosing a view manually cancels automatic restoration for that session. To switch automatically again, turn the preference off and back on. Stop will then restore the most recent manual choice. Stepping, seeking and solo clip playback do not trigger the switch.
 
@@ -302,23 +303,23 @@ The [saved Inspector checks](../tests/inspector/cameraPreview.jsx) compare pixel
 
 #### Hierarchy changes and recovery (C5.5)
 
-The [viewport](../src/Scene/CameraPreview.tsx) owns a playback session for the current expanded root. Switching scenes, reopening a cached scene and entering or leaving prefab isolation start in Scene View with the editor pose intact. The old playback session, preview binding and automatic Game View restoration end with the old root. On return to the containing scene, Game uses the revalidated default camera.
+The [viewport](../src/Scene/CameraPreview.tsx) owns a playback session for the current expanded root. Switching scenes, reopening a cached scene and entering or leaving prefab isolation start in Scene View with the editor pose intact. The old playback session, preview binding and automatic Output View restoration end with the old root. On return to the containing scene, Output uses the revalidated default camera.
 
 Within a hierarchy, preview and playback references follow verified moves and prefab conversions. Removing a camera component or deleting its placement retires the old runtime handle immediately. Undo can restore the tracked shot with a fresh handle. An unavailable shot stays unavailable until its placement recovers or the user chooses another camera. The saved scene default follows its own structural history.
 
 [Pointer capture](../src/Scene/useViewportCapture.ts) is shared by mesh, marker and spotlight gestures. Navigation cancels an unfinished gesture before draining pending saves. A root or mode change also releases capture and clears obsolete picking and overlay state.
 
-The [browser lifecycle checks](../tests/inspector/viewportLifecycle.jsx) exercise one mounted viewport through isolation, automatic Game View, cached re-entry, interrupted gestures and component recovery. The [scene-history suite](../tests/scene-history/scene-history.test.cjs) follows preview and playback references alongside saved camera changes through reparenting, conversion, deletion, undo and redo.
+The [browser lifecycle checks](../tests/inspector/viewportLifecycle.jsx) exercise one mounted viewport through isolation, automatic Output View, cached re-entry, interrupted gestures and component recovery. The [scene-history suite](../tests/scene-history/scene-history.test.cjs) follows preview and playback references alongside saved camera changes through reparenting, conversion, deletion, undo and redo.
 
 #### C5.6 verification and baseline
 
 Completed December 17, 2026 against C5.5 (`36e440ed`). No production renderer changes were needed.
 
-**Controls.** Choose **Scene** to navigate and manipulate objects, **Camera** to inspect a pinned shot with mesh selection, or **Game** to see the scene default or active playback shot. In **View**, set **Aspect Ratio** and **Render Scale** independently. **Switch to Game View on Play** is optional. Stop restores the previous view unless you chose another one manually.
+**Controls.** Choose **Scene** to navigate and manipulate objects, **Camera** to inspect a pinned shot with mesh selection, or **Output** to see the scene default or active playback shot. In **View**, set **Aspect Ratio** and **Render Scale** independently. **Switch to Output View on Play** is optional. Stop restores the previous view unless you chose another one manually.
 
-**Interaction and lifetime.** Run `npm run test:viewport` with WebGPU-enabled Chrome. The [browser test](../tests/rendering/viewport-lifetime.jsx) mounts MainView with cached fixture data and a manually stepped renderer. It exercises four visits, each with five Camera → Game → Scene cycles, changing the preview placement each time. It uses square output at 50% render scale and checks the editor pose, framing, outline preference, shadow cascades, floor shadows and range circles. The floor and automatic Game preferences survive remounts. GPU timing, when supported, suspends in Game and resumes on return.
+**Interaction and lifetime.** Run `npm run test:viewport` with WebGPU-enabled Chrome. The [browser test](../tests/rendering/viewport-lifetime.jsx) mounts MainView with cached fixture data and a manually stepped renderer. It exercises four visits, each with five Camera → Output → Scene cycles, changing the preview placement each time. It uses square output at 50% render scale and checks the editor pose, framing, outline preference, shadow cascades, floor shadows and range circles. The floor and automatic Output preferences survive remounts. GPU timing, when supported, suspends in Output and resumes on return.
 
-All 60 switches preserved the separate 96 × 96 shader preview's pixels and GPU pass count. With the selected camera in this fixture, Scene had three frame listeners, Camera one and Game zero. Closing each viewport during automatic Game playback removed every listener and tracked binding. After forced collection Chrome released all 136 monitored references, including roots, placements, runtimes, playback sessions, shots, preview bindings, listeners and canvases. The renderer and project remained reachable. This checks JavaScript reachability. It does not measure driver memory or guarantee when the browser reclaims GPU resources.
+All 60 switches preserved the separate 96 × 96 shader preview's pixels and GPU pass count. With the selected camera in this fixture, Scene had three frame listeners, Camera one and Output zero. Closing each viewport during automatic Output playback removed every listener and tracked binding. After forced collection Chrome released all 136 monitored references, including roots, placements, runtimes, playback sessions, shots, preview bindings, listeners and canvases. The renderer and project remained reachable. This checks JavaScript reachability. It does not measure driver memory or guarantee when the browser reclaims GPU resources.
 
 **Rendering.** Run `npm run bench:viewport` separately from other benchmarks. The [workload](../tests/performance/viewport.mjs) drives the production frame loop without React, editor floor or overlay. Each mode uses the same perspective shot, 640 × 360 at scale 1 and a seeded burst of 256 stationary billboards. The moving case alternates horizontal camera position between 0 and 0.1. The [runner](../tests/performance/run-viewport.mjs) reports medians across three fresh Chrome profiles. Recorded on Apple M1, macOS arm64, Chrome 159.0.8154.59.
 
@@ -328,14 +329,20 @@ All 60 switches preserved the separate 96 × 96 shader preview's pixels and GPU 
 | Scene | Moving | 0.400 | 1.242 | 0.786 |
 | Camera | Stationary | 0.367 | 1.300 | 0.852 |
 | Camera | Moving | 0.392 | 1.408 | 0.786 |
-| Game | Stationary | 0.367 | 1.217 | 0.786 |
-| Game | Moving | 0.417 | 1.283 | 0.852 |
+| Output | Stationary | 0.367 | 1.217 | 0.786 |
+| Output | Moving | 0.417 | 1.283 | 0.852 |
 
 Each profile discards two warm-up batches and takes the median of seven batches of 12 frames. CPU submission measures elapsed time through encoding and submission. Queue completion includes the wait for the batch to finish, amortized per frame. GPU time is the median of nine separate timestamp samples from the first to last timed pass when supported. CPU and GPU work overlap. These columns cannot be added, and small differences near timestamp resolution do not establish a faster mode. The measurements exclude browser layout, paint and display latency. Use `npm run bench:camera-overlay` for the separate editor callback cost described in C4.
 
-In an untimed pass per profile, 20 Scene → Camera → Game → Scene cycles covered 240 frames. Every frame had one simulation call, one presentation, 256 billboard instances, one queue submission and 16 render passes. Stationary frames wrote zero camera buffers. Translation wrote three. Entering Camera from Scene or returning from Game to Scene wrote five. Camera → Game wrote two pose matrices because the two placements shared lens, aspect and position. These switch counts depend on the fixture.
+In an untimed pass per profile, 20 Scene → Camera → Output → Scene cycles covered 240 frames. Every frame had one simulation call, one presentation, 256 billboard instances, one queue submission and 16 render passes. Stationary frames wrote zero camera buffers. Translation wrote three. Entering Camera from Scene or returning from Output to Scene wrote five. Camera → Output wrote two pose matrices because the two placements shared lens, aspect and position. These switch counts depend on the fixture.
 
 **Regression coverage.** `npm run test:rendering` covers fixed-step simulation, camera uploads and stale frames. `npm run test:inspector-saved` exercises saved scenes, gesture cancellation and camera recovery. `npm run test:scene-history` and `node --test tests/scene-object-reference.test.mjs` cover reference identity and history replay. The baseline establishes no hardware-independent timing threshold. Recheck on target devices before treating these timings as a budget.
+
+#### Output View terminology (C5.7)
+
+Completed December 17, 2026. **Output** describes the audience-facing view for animation, simulation and interactive projects. The viewport mode is `output`. Playback exposes `outputCameraRuntime` and `outputCameraStatus`. The scene default, active playback camera and pinned preview retain their existing roles.
+
+The editor migrates the previous browser preference to `switchToOutputViewOnPlay` on first use. It preserves both enabled and disabled values, gives an existing new value priority and removes the old key. No scene data or database changes are needed. The C5.6 measurements above use the updated labels.
 
 #### Acceptance checks
 
@@ -347,6 +354,7 @@ In an untimed pass per profile, 20 Scene → Camera → Game → Scene cycles co
 | C5.4 | Compare output at rest, playing and paused. Check floor shadows, range circles, outlines, guides and icons are absent. Test an unassigned default and an invalid active shot without fallback. |
 | C5.5 | Exercise disable, removal, deletion, undo, reparenting, prefab conversion, isolation and cached scene switching. Check exact placement identity, diagnostic recovery and release of old listeners. |
 | C5.6 | Extend the C4 browser and WebGPU checks. Compare camera uploads, presentation counts, frame cost and retained references across repeated mode switches. Verify shader previews and saved editor preferences remain unaffected. |
+| C5.7 | Run `npm run test:viewport` to verify the Output label, preference migration, precedence and reopening. Check the saved Inspector suite for Play, Pause, Stop and manual switching. |
 
 C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-resolution output and render targets to C9. Background color, skybox selection and environment lighting require a separate environment design.
 

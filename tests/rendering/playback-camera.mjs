@@ -63,7 +63,7 @@ export async function verifyPlaybackCamera(check, writes) {
   };
   try {
     const editor = renderer.camera.cameraToWorld.slice();
-    renderer.viewMode = 'game';
+    renderer.viewMode = 'output';
     await frame(0);
     check(!playback.active && simulations === 1 && presentations === 1, 'Ordinary frame updated twice');
     verifyShot(first, 0);
@@ -83,11 +83,11 @@ export async function verifyPlaybackCamera(check, writes) {
     await frame(420);
     verifyShot(second, 3.51);
     check(mat4.equals(editor, renderer.camera.cameraToWorld) && renderer.view.lens.verticalFov === 45,
-      'Game camera changed editor navigation');
+      'Output camera changed editor navigation');
     renderer.viewMode = 'scene';
     await frame(440);
     check(mat4.equals(submitted.viewProjection, renderer.view.viewProjection), 'Editor view was not restored');
-    renderer.viewMode = 'game';
+    renderer.viewMode = 'output';
     await frame(460);
     verifyShot(second, 3.51);
     check(playback.time === tick && simulations === 17 && presentations === 7
@@ -136,7 +136,7 @@ export async function verifyPlaybackCamera(check, writes) {
     await frame(720);
     check(vec3.equals(simulated, system.particles.values().next().value.position),
       'View selection changed deterministic particle simulation');
-    renderer.viewMode = 'game';
+    renderer.viewMode = 'output';
     // A looping emitter intentionally keeps playback alive past the last key.
     emitter.renderNode.detachSelf();
     check(!renderer.scene.particleSystems.size, 'Emitter still drives playback');

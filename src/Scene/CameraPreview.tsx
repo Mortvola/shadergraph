@@ -9,6 +9,9 @@ import { descendants, referenceFor, referenceKey, referenceLabels } from './Scen
 import type SceneNode from './Types/SceneNode';
 import styles from '../MainView.module.scss';
 
+const switchOnPlayKey = 'switchToOutputViewOnPlay';
+const legacySwitchOnPlayKey = 'switchToGameViewOnPlay';
+
 type Choice = { root: SceneNode; binding?: TrackedReference; mode: ViewMode };
 
 const CameraPicker = observer(function CameraPicker({ root, selected, choose }: {
@@ -32,8 +35,8 @@ const CameraPicker = observer(function CameraPicker({ root, selected, choose }: 
   </select>;
 });
 
-const GameCameraMessage = observer(function GameCameraMessage({ playback }: { playback: Playback }) {
-  const status = playback.gameCameraStatus;
+const OutputCameraMessage = observer(function OutputCameraMessage({ playback }: { playback: Playback }) {
+  const status = playback.outputCameraStatus;
   if (status === 'resolved') return null;
   const source = playback.active ? 'Playback camera' : 'Default camera';
   let help = 'Select a camera in the hierarchy and choose Make Active Camera in the Inspector.';
@@ -62,12 +65,19 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
   const [choice, setChoice] = React.useState<Choice>();
   const current = choice?.root === root ? choice : undefined;
   const [switchOnPlay, setSwitchOnPlay] = React.useState(
-    () => localStorage.getItem('switchToGameViewOnPlay') === 'true',
+    () => (localStorage.getItem(switchOnPlayKey) ?? localStorage.getItem(legacySwitchOnPlayKey)) === 'true',
   );
-  // Keep the user's choice and its tracked placement intact under the temporary Game view.
+  React.useEffect(() => {
+    const legacy = localStorage.getItem(legacySwitchOnPlayKey);
+    if (legacy === null) return;
+    if (localStorage.getItem(switchOnPlayKey) === null) localStorage.setItem(switchOnPlayKey, legacy);
+    localStorage.removeItem(legacySwitchOnPlayKey);
+  }, []);
+
+  // Keep the user's choice and its tracked placement intact under the temporary Output View.
   const [session, setSession] = React.useState<{ playback: Playback; automatic: boolean }>();
   const active = playback?.active ? playback : undefined;
-  const mode = session?.automatic && session.playback === active ? 'game' : current?.mode ?? 'scene';
+  const mode = session?.automatic && session.playback === active ? 'output' : current?.mode ?? 'scene';
   React.useLayoutEffect(() => {
     if (session && session.playback !== active) setSession(undefined);
   }, [active, session]);
@@ -82,9 +92,9 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
         const enabled = event.currentTarget.checked;
         setSwitchOnPlay(enabled);
         if (active) setSession({ playback: active, automatic: enabled });
-        localStorage.setItem('switchToGameViewOnPlay', String(enabled));
+        localStorage.setItem(switchOnPlayKey, String(enabled));
       }} />{' '}
-      Switch to Game View on Play
+      Switch to Output View on Play
     </label>
   </div>;
 
@@ -124,12 +134,12 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
     }}>
       <option value="scene">Scene</option>
       <option value="camera">Camera</option>
-      {playback && <option value="game">Game</option>}
+      {playback && <option value="output">Output</option>}
     </select>
     {mode === 'camera' && <CameraPicker root={root} selected={node} choose={choose} />}
   </div>;
-  const message = mode === 'game' && playback
-    ? <GameCameraMessage playback={playback} />
+  const message = mode === 'output' && playback
+    ? <OutputCameraMessage playback={playback} />
     : mode === 'camera' && !camera && <div className={styles.cameraMessage} role="status">
       {status === 'unassigned' ? 'Choose a camera to preview' : 'Preview camera · ' + referenceLabels[status]}
     </div>;

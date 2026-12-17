@@ -506,13 +506,13 @@ export default class Playback {
 
   get activeCameraStatus() { return cameraStatus(this.shot.get()); }
 
-  // Game View follows the saved choice only outside a session. Never substitute
+  // Output View follows the saved choice only outside a session. Never substitute
   // a different placement when the current camera becomes unavailable.
-  get gameCameraStatus() {
+  get outputCameraStatus() {
     return this.active ? this.activeCameraStatus : this.root.scene.defaultCameraStatus;
   }
 
-  get gameCameraRuntime() {
+  get outputCameraRuntime() {
     return this.active ? this.activeCamera?.cameraRuntime : this.root.scene.defaultCameraRuntime;
   }
 

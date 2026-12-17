@@ -9036,7 +9036,7 @@ test('closed scene references follow nested edits atomically with guarded histor
     function checkShot() {
       const placement = preview.current.node;
       assert.equal(session.activeCamera, placement);
-      assert.equal(session.gameCameraRuntime, placement?.cameraRuntime);
+      assert.equal(session.outputCameraRuntime, placement?.cameraRuntime);
       if (placement) {
         assert.ok(scene.cameraPlacements.has(placement));
         assert.equal(placement.sceneObject.id, child.sceneObject.id);
@@ -9245,11 +9245,11 @@ test('playback owns a temporary camera placement and follows structural history'
     playback.play();
     assert.equal(playback.activeCameraStatus, 'unassigned');
     await scene.setDefaultCamera(first);
-    assert.equal(playback.gameCameraRuntime, undefined);
-    assert.equal(playback.gameCameraStatus, 'unassigned');
+    assert.equal(playback.outputCameraRuntime, undefined);
+    assert.equal(playback.outputCameraStatus, 'unassigned');
     playback.stop();
-    assert.equal(playback.gameCameraStatus, 'resolved');
-    assert.equal(playback.gameCameraRuntime, first.cameraRuntime);
+    assert.equal(playback.outputCameraStatus, 'resolved');
+    assert.equal(playback.outputCameraRuntime, first.cameraRuntime);
     playback.seek(0.5);
     assert.equal(playback.activeCamera, first);
     assert.equal(playback.activeCameraStatus, 'resolved');
@@ -9269,7 +9269,7 @@ test('playback owns a temporary camera placement and follows structural history'
     playback.seek(1);
     const lookup = t.mock.method(references.SceneReferenceIndex.prototype, 'lookup');
     const walk = t.mock.method(references, 'descendants');
-    for (let i = 0; i < 100; i++) assert.equal(playback.gameCameraRuntime, second.cameraRuntime);
+    for (let i = 0; i < 100; i++) assert.equal(playback.outputCameraRuntime, second.cameraRuntime);
     assert.equal(lookup.mock.callCount(), 0);
     assert.equal(walk.mock.callCount(), 0);
     assert.equal(scene.sceneUndo.length, history);
@@ -9280,8 +9280,8 @@ test('playback owns a temporary camera placement and follows structural history'
     second.transformRuntime.enabled = true;
     await scene.deleteNode(second);
     assert.equal(playback.activeCameraStatus, 'missing');
-    assert.equal(playback.gameCameraStatus, 'missing');
-    assert.equal(playback.gameCameraRuntime, undefined);
+    assert.equal(playback.outputCameraStatus, 'missing');
+    assert.equal(playback.outputCameraRuntime, undefined);
     assert.equal(playback.setActiveCamera(second), false);
     await scene.stepSceneHistory('undo');
     assert.equal(playback.activeCamera.actualNodeId, second.actualNodeId);
@@ -9289,19 +9289,19 @@ test('playback owns a temporary camera placement and follows structural history'
     assert.equal(playback.activeCameraStatus, 'resolved');
     playback.stop();
     assert.equal(playback.activeCamera, undefined);
-    assert.equal(playback.gameCameraRuntime, first.cameraRuntime);
+    assert.equal(playback.outputCameraRuntime, first.cameraRuntime);
     assert.equal(scene.references.entries.size, 0);
     const other = new playbackModule.default(foreign.root, {});
     other.play();
     assert.ok(other.setActiveCamera(foreign.root));
-    const retired = other.gameCameraRuntime;
+    const retired = other.outputCameraRuntime;
     await foreign.setComponentPresence(foreign.root, 'Camera', null);
     assert.equal(retired.active, false);
     assert.equal(other.activeCameraStatus, 'incompatible');
-    assert.equal(other.gameCameraRuntime, undefined);
+    assert.equal(other.outputCameraRuntime, undefined);
     await foreign.stepSceneHistory('undo');
     assert.equal(other.activeCameraStatus, 'resolved');
-    assert.equal(other.gameCameraRuntime, foreign.root.cameraRuntime);
+    assert.equal(other.outputCameraRuntime, foreign.root.cameraRuntime);
     other.stop();
   } finally {
     await db.end();

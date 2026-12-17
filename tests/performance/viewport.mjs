@@ -5,7 +5,7 @@ import Renderer from '../../src/Renderer/Renderer';
 import { gpu } from '../../src/Renderer/Gpu';
 import { cache, check, fixture, verifyAuthoring } from './scene.mjs';
 
-const modes = ['scene', 'camera', 'game'];
+const modes = ['scene', 'camera', 'output'];
 const median = values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const constant = value => ({ value: [value, value] });
 
@@ -26,8 +26,8 @@ async function build() {
   } });
   const scene = cache(data);
   check(await scene.pushTree(1, 1), scene.treeError);
-  const [preview, game, emitter] = scene.root.children;
-  scene.bindDefaultCamera({ defaultCamera: { instancePath: [], nodeId: game.id }, defaultCameraRevision: 1 });
+  const [preview, output, emitter] = scene.root.children;
+  scene.bindDefaultCamera({ defaultCamera: { instancePath: [], nodeId: output.id }, defaultCameraRevision: 1 });
   // Equal geometry in every mode. Floor and overlay isolation are tested in the editor fixture.
   const renderer = await Renderer.create(false);
   const canvas = document.createElement('canvas');
@@ -43,7 +43,7 @@ async function build() {
   let tick = 0;
   async function frame(x) {
     if (renderer.viewMode === 'scene') renderer.camera.position[0] = x;
-    else (renderer.viewMode === 'camera' ? preview : game).transformRuntime.setPosition(x, 0, 5);
+    else (renderer.viewMode === 'camera' ? preview : output).transformRuntime.setPosition(x, 0, 5);
     await renderer.renderFrame(++tick * 1000 / 60, 1 / 60);
   }
   await frame(0);
@@ -94,7 +94,7 @@ async function verifySwitches({ renderer, system, frame, scene }) {
   }
   try {
     for (let cycle = 0; cycle < 20; cycle++) {
-      for (const mode of ['camera', 'game', 'scene']) {
+      for (const mode of ['camera', 'output', 'scene']) {
         renderer.viewMode = mode;
         await verify(0, 'switch');
         await verify(0, 'still');

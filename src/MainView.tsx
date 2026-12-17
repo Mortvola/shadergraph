@@ -40,7 +40,7 @@ const MainView: React.FC = observer(() => {
     mainView.pointShadowSlotCount = pointShadowSlots;
   }, [mainView, pointShadowSlots]);
   const [gpuTiming, setGpuTiming] = React.useState<GpuTimingSample | null>();
-  const gpuTimingVisible = showGpuTiming && !graph && viewport.mode !== 'game';
+  const gpuTimingVisible = showGpuTiming && !graph && viewport.mode !== 'output';
   React.useEffect(() => {
     if (gpuTimingVisible) {
       setGpuTiming(undefined);
