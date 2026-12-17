@@ -8,6 +8,7 @@ import type { GpuTimingSample } from './Renderer/GpuTiming';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import { useStores } from './State/store';
+import { AlignmentViewport } from './Inspector/CameraAlignment';
 import Inspector from './Inspector/Inspector';
 import Project from './Project/Project';
 import ShaderEditor from './ShaderEditor/ShaderEditor';
@@ -26,7 +27,9 @@ const MainView: React.FC = observer(() => {
   const { mainView, scene, project, graph } = store;
 
   const viewport = useCameraPreview(mainView, scene?.root, graph ? undefined : project.clips);
-  const { playback } = viewport;
+  const { playback, mode } = viewport;
+  const alignmentViewport = React.useMemo(() => graph ? undefined : { renderer: mainView, mode, playback },
+    [graph, mainView, mode, playback]);
 
   const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
@@ -276,7 +279,9 @@ const MainView: React.FC = observer(() => {
           </SceneViewport>
         )}>
           <Scene className={styles.scene} scene={scene} />
-          <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
+          <AlignmentViewport.Provider value={alignmentViewport}>
+            <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
+          </AlignmentViewport.Provider>
         </AnimationDock>
         <Project className={styles.project} project={project} />
       </div>

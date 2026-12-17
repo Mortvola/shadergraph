@@ -980,7 +980,7 @@ class Scene implements SceneInterface {
       const edit: OverrideEdit = { kind: 'override', address, target, objectId, componentType, before, after };
       const saved = await this.persistOverrideEdit(edit, modifier, false);
       edit.after = saved[componentType] ?? null;
-      this.recordSceneEdit(edit, 'Change ' + overrideLabel(componentType));
+      this.recordSceneEdit(edit, label ?? 'Change ' + overrideLabel(componentType));
       return;
     }
 
@@ -1042,7 +1042,7 @@ class Scene implements SceneInterface {
   }
 
   // Commit a complete local edit. Leave live previews to the gesture owner and publish only confirmed fields.
-  async commitTransform(node: SceneNode, patch: TransformPatch): Promise<boolean> {
+  async commitTransform(node: SceneNode, patch: TransformPatch, label?: string): Promise<boolean> {
     if (this.sceneHistoryPending || !this.isOpenPlacement(node)) return false;
     const componentType = ComponentType.Transform;
     const objectId = node.sceneObject.id;
@@ -1097,7 +1097,7 @@ class Scene implements SceneInterface {
         }
         if (!writes.length) return;
         const propagate = this.preparePropagation(objectId, componentType, placement ? node : undefined);
-        await this.persistPropertyDrafts(writes, 'Change Transform');
+        await this.persistPropertyDrafts(writes, label ?? (placement ? undefined : 'Change Transform'));
         saved = true;
         propagate();
       });

@@ -159,6 +159,10 @@ window.exerciseViewport = async () => {
         }
         await frame();
         watchListeners();
+        const commands = [...host.querySelectorAll('button')].filter(button =>
+          ['Align Camera to View', 'Align View to Camera'].includes(button.textContent));
+        check(commands.length === 2 && commands.every(button => button.disabled === (next !== 'scene')),
+          'Camera alignment availability diverged from viewport mode');
         check(mode.value === next && renderer.viewMode === next, 'Mode control diverged from renderer');
         check(!playback.active && renderer.playback === playback, 'Mode changed playback');
         check(renderer.frameListeners.size === { scene: 3, camera: 1, output: 0 }[next], 'Stale frame listeners');

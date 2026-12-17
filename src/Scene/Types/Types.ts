@@ -106,7 +106,7 @@ export interface SceneInterface {
 
   finishTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2): void;
 
-  commitTransform(node: SceneNode, patch: TransformPatch): Promise<boolean>;
+  commitTransform(node: SceneNode, patch: TransformPatch, label?: string): Promise<boolean>;
 
   setTransformPosition(node: SceneNode, position: [number, number, number]): void;
 

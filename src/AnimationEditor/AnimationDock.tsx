@@ -69,6 +69,7 @@ type Controls = {
   endEdit: () => void,
 };
 const Preview = React.createContext<Partial<Record<Property, Controls>> | null>(null);
+export const AnimationPreviewActive = React.createContext(false);
 const PlayerPanel = React.createContext<React.ReactNode>(null);
 
 export function PlayerInspector() {
@@ -1366,7 +1367,9 @@ const AnimationDock = observer(function AnimationDock({
         </div>}
       </section>}
     </div>
-    <SceneValues playback={playback} node={selected}>{children}</SceneValues>
+    <AnimationPreviewActive.Provider value={bound || recording}>
+      <SceneValues playback={playback} node={selected}>{children}</SceneValues>
+    </AnimationPreviewActive.Provider>
   </Preview.Provider></PlayerPanel.Provider>;
 });
 

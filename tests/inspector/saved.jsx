@@ -1,5 +1,7 @@
 /* global window, document, getComputedStyle, performance */
 import { createRoot } from 'react-dom/client';
+import { AlignmentViewport } from '../../src/Inspector/CameraAlignment';
+import { RenderView } from '../../src/Renderer/RenderView';
 import Inspector from '../../src/Inspector/Inspector';
 import { verifyViewportLifecycle } from './viewportLifecycle.jsx';
 import { verifyCameraPreview } from './cameraPreview.jsx';
@@ -63,6 +65,93 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
       el.getAttribute('aria-label') === name || el.textContent.trim() === name);
     check(button && !button.disabled, 'Missing or disabled ' + name);
     button.click();
+    await settle();
+  }
+  const alignment = () => [...container.querySelectorAll('button')].find(el =>
+    el.textContent === 'Align Camera to View');
+  async function verifyAlignment() {
+    scene.setSelected(first);
+    const playback = new Playback(scene.root, clips);
+    view.render(<AlignmentViewport.Provider value={{ renderer, playback, mode: 'scene' }}>
+      <Inspector selectedNode={first} />
+    </AlignmentViewport.Provider>);
+    await settle();
+    const original = new RenderView();
+    original.setPose(renderer.camera);
+    original.lens.matchLens(renderer.view.captureLens());
+    const evaluated = new RenderView();
+    const matrix = node => {
+      node.cameraRuntime.evaluateView(evaluated);
+      return evaluated.cameraToWorld.slice();
+    };
+    const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-5);
+    const count = scene.sceneUndo.length;
+    playback.play();
+    await settle();
+    check(alignment().disabled, 'Playback allowed authored alignment');
+    playback.pause();
+    await settle();
+    check(alignment().disabled, 'Pause allowed authored alignment');
+    first.transformRuntime.setRotation(0.3, 0.4, 1.2);
+    first.cameraRuntime.setLens({ projection: 'Orthographic', orthographicSize: 7, nearClip: -2, farClip: 80 });
+    const shot = matrix(first);
+    await click('Align View to Camera');
+    check(same(renderer.camera.cameraToWorld, shot) && renderer.view.lens.mode === 'Orthographic'
+      && renderer.view.lens.orthographicSize === 7 && renderer.view.lens.near === -2 && renderer.view.lens.far === 80,
+    'Read-only alignment missed evaluated pose or lens');
+    check(scene.sceneUndo.length === count && playback.active && !playback.playing, 'Alignment changed playback or history');
+    playback.stop();
+    await scene.commitTransform(first.parent, { scale: [0, 2, 1] });
+    await settle();
+    check(alignment().disabled && alignment().title.includes('zero scale'), 'Singular parent did not block alignment');
+    await click('Align View to Camera');
+    check(same(renderer.camera.cameraToWorld, matrix(first)), 'Singular parent blocked reading the world pose');
+    renderer.camera.matchPose({ cameraToWorld: shot });
+    await scene.stepSceneHistory('undo');
+    await scene.commitTransform(first.parent, { scale: [-1, 2, 1], rotate: [0.2, 1, 0] });
+    await settle();
+    const prior = matrix(first);
+    const other = matrix(sibling);
+    await click('Align Camera to View');
+    await scene.pendingSaves;
+    await settle();
+    check(scene.undoSceneLabel === 'Undo Align Camera to View' && scene.sceneUndo.length === count + 2,
+      'Expected a single labeled alignment edit');
+    check(same(matrix(first), shot) && same(matrix(sibling), other) && first.cameraRuntime.projection === 'Perspective'
+      && scene.defaultCameraNode === first && scene.selectedNode === first, 'Alignment changed lens, sibling or selection');
+    const reload = await Scene.fromDescriptor(world);
+    check(same(matrix(reload.defaultCameraNode), shot), 'Aligned placement changed on reload');
+    reload.dispose();
+    await scene.stepSceneHistory('undo');
+    check(same(matrix(first), prior), 'Alignment undo left a partial pose');
+    await scene.stepSceneHistory('redo');
+    check(same(matrix(first), shot), 'Alignment redo lost the pose');
+    await scene.commitTransform(sibling, { translate: [11, 0, 0] });
+    await scene.stepSceneHistory('undo');
+    await settle();
+    await click('Align Camera to View');
+    await scene.pendingSaves;
+    check(scene.canRedoScene && scene.sceneUndo.length === count + 2, 'Equivalent alignment cleared redo');
+    await scene.stepSceneHistory('undo');
+    await scene.stepSceneHistory('undo');
+    check(scene.sceneUndo.length === count && !scene.saveErrors.size, 'Alignment did not restore the hierarchy');
+    const isolated = await Scene.fromDescriptor(world);
+    const placement = isolated.defaultCameraNode;
+    check(await isolated.pushTree(placement.id, placement.sceneId), isolated.treeError);
+    isolated.setSelected(isolated.root);
+    view.render(<AlignmentViewport.Provider value={{ renderer, mode: 'scene' }}>
+      <Inspector selectedNode={isolated.root} />
+    </AlignmentViewport.Provider>);
+    await settle();
+    await click('Align Camera to View');
+    await isolated.pendingSaves;
+    check(same(matrix(isolated.root), shot) && isolated.undoSceneLabel === 'Undo Align Camera to View',
+      'Prefab isolation did not align the source camera');
+    await isolated.stepSceneHistory('undo');
+    check(!isolated.saveErrors.size, 'Isolated alignment undo failed');
+    isolated.dispose();
+    view.render(<Inspector selectedNode={first} />);
+    renderer.matchEditorView(original);
     await settle();
   }
   async function verifyEmitter() {
@@ -150,6 +239,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips);
+    await verifyAlignment();
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');
     await settle();
@@ -177,8 +267,11 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     check(boxes(reopened).every(n => n.renderNode.translate[0] === 0), 'Redo Apply lost on reload');
 
     const playback = new Playback(reopened.root, clips);
+    reopened.setSelected(reopened.root);
     view.render(<AnimationDock project={store.project} node={reopened.root} playback={playback} open viewport={null}>
-      <Inspector selectedNode={reopened.root} />
+      <AlignmentViewport.Provider value={{ renderer, playback, mode: 'scene' }}>
+        <Inspector selectedNode={reopened.root} />
+      </AlignmentViewport.Provider>
     </AnimationDock>);
     await settle();
     await click('Auto-key preview values');
@@ -189,9 +282,11 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     await click('Auto-key preview values');
     const revision = doc.revision;
     await click('Record');
+    check(alignment().disabled, 'Recording allowed authored alignment');
     type(input('Z'), '9');
     await finish(input('Z'));
     await click('Discard take');
+    check(alignment().disabled, 'Clip preview allowed authored alignment');
     await doc.flush();
     check(doc.revision === revision && !doc.dirty, 'Discard saved the take');
     await click('Record');

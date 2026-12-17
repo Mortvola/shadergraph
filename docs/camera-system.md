@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and C6.0 through C6.2 are complete. C6.3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.3 are complete. C6.4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -364,7 +364,7 @@ C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-res
 - [x] **C6.0** — Define camera commands, pose conversion, gesture lifetime, persistence and history. Completed December 17, 2026. Reviewed the editor and server save paths. The following decisions specify future behavior.
 - [x] **C6.1** — Support arbitrary editor poses and lens settings. Verified world and local pose conversions on December 17, 2026.
 - [x] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery. Completed December 17, 2026.
-- [ ] **C6.3** — Add both alignment commands and verify their distinct effects on the scene.
+- [x] **C6.3** — Add both alignment commands and verify their distinct effects on the scene. Completed December 17, 2026.
 - [ ] **C6.4** — Extend object creation on the server and add Create Camera from View.
 - [ ] **C6.5** — Add explicit piloting in Camera View and verify gesture boundaries and cancellation.
 - [ ] **C6.6** — Verify the complete workflow, performance and resource lifetime.
@@ -421,6 +421,16 @@ Use `await scene.commitTransform(node, { translate, rotate })` for a completed a
 [Scene](../src/Scene/Types/Scene.ts) finishes pending edits and rechecks the placement and world revision in the save queue. It compares against confirmed, inherited fields. Position differences up to 0.000001 per axis and equivalent quaternion orientations count as unchanged. Scale uses exact comparison so changing a small value to zero remains possible. Only changed vectors enter the existing property or override transaction. Success publishes the confirmed fields and records one undo entry. The method returns true only for a saved edit. A rejected request leaves the previous pose and history intact and reports the error under `transform-command`.
 
 The [scene-history suite](../tests/scene-history/scene-history.test.cjs) passed all 158 tests against a temporary database. Coverage includes request counts, input reuse, undo and redo, a conflict on the second vector, parent movement while queued and a competing editor on a nested placement. Reload, sibling isolation, pending axis edits, Apply and Revert were verified. The existing server handles these transactions.
+
+#### C6.3 alignment controls
+
+In Scene View, select a camera in the hierarchy. The [Camera Inspector](../src/Inspector/CameraAlignment.tsx) offers both commands below the default camera control. Hover over a command to check the target hierarchy or learn why it is unavailable. The selected placement is the target even when another camera is pinned for preview.
+
+- **Align Camera to View** stops residual editor movement and saves the editor's final world pose in the selected camera's local coordinates. Undo **Align Camera to View** restores position and rotation together. Repeating the command without moving preserves redo. The camera keeps its own projection, clipping planes and scale.
+- **Align View to Camera** immediately matches the evaluated pose and lens, including animation previews. It stays in Scene View and invalidates the old frame for picking. Navigation can continue from the new pose. No scene changes are saved.
+- Camera View and Output View disable both actions. Play, pause, clip preview and recording disable camera writes. A singular parent also prevents writing but still allows reading the world pose. In prefab isolation, the commands target the open hierarchy independently of default camera selection.
+
+The [saved Inspector tests](../tests/inspector/saved.jsx) verified roll and orthographic framing while paused, preview and recording restrictions, mirrored and singular parents, isolated source edits, sibling independence, undo, redo and reload. The [viewport suite](../tests/rendering/viewport-lifetime.jsx) verified button availability across 60 mode changes. All 158 scene-history tests passed.
 
 #### Pilot controls (C6.5)
 

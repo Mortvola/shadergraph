@@ -7,6 +7,7 @@ import type CameraProps from '../Renderer/Properties/CameraProps';
 import type SceneNode from '../Scene/Types/SceneNode';
 import { EnumField, NumberField } from './Fields/Controls';
 import { inspectorField } from './Fields/Metadata';
+import CameraAlignment from './CameraAlignment';
 import styles from './Inspector.module.scss';
 
 const camera = ComponentType.Camera;
@@ -42,6 +43,7 @@ export default observer(function Camera({ owner, node }: { owner: CameraProps; n
       </button>
       {isolated && <small>Return to the scene to choose a default camera.</small>}
     </div>
+    <CameraAlignment node={node} />
     <EnumField {...row} spec={cameraFields.projection} />
     <NumberField {...row} spec={cameraFields.fieldOfView} />
     <NumberField {...row} spec={cameraFields.orthographicSize} />

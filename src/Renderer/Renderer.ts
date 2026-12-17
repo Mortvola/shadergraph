@@ -532,6 +532,15 @@ class Renderer implements RendererInterface {
     this.render = false;
   }
 
+  matchEditorView(source: RenderView) {
+    if (this.mode !== 'scene') return;
+    const lens = source.captureLens();
+    this.camera.matchPose(source);
+    this.view.lens.matchLens(lens);
+    this.view.setPose(this.camera);
+    this.invalidateView();
+  }
+
   private editorView() {
     this.camera.updatePose();
     this.view.setPose(this.camera);
