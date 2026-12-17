@@ -92,7 +92,7 @@ function setupMaterials(device) {
 
 // Sample the asymmetric registration marks at known coordinates on the three
 // visible planar regions. A mirrored UV axis moves the cyan mark off its target.
-function verifyOrientation(model, view, pixels, frame, size) {
+function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
   const [w, h, d] = size;
   const sample = point => {
     const world = vec4.transformMat4([...point, 1], model.renderNode.transform);
@@ -101,9 +101,13 @@ function verifyOrientation(model, view, pixels, frame, size) {
     const y = Math.floor((1 - clip[1] / clip[3]) * frame.height / 2);
     return pixels.slice((y * frame.width + x) * 4, (y * frame.width + x) * 4 + 3);
   };
-  const faces = model.meshRuntime.geometry.type === 'cylinder' ? [
-    (u, v) => [Math.sin(2 * Math.PI * u) * w / 2, -v * h, Math.cos(2 * Math.PI * u) * d / 2],
-    (u, v) => [u * w, h / 2, v * d],
+  const geometry = model.meshRuntime.geometry;
+  // On a beveled cylinder V includes the chord lengths of both quarter arcs.
+  const segments = geometry.bevelSegments;
+  const length = h - 2 * bevel + 4 * segments * bevel * Math.sin(Math.PI / (4 * segments));
+  const faces = geometry.type === 'cylinder' ? [
+    (u, v) => [Math.sin(2 * Math.PI * u) * w / 2, -v * length, Math.cos(2 * Math.PI * u) * d / 2],
+    (u, v) => [u * (w - 2 * bevel), h / 2, v * (d - 2 * bevel)],
   ] : [
     (u, v) => [u * w, -v * h, d / 2],
     (u, v) => [w / 2, -v * h, -u * d],
@@ -185,6 +189,9 @@ window.verifyBevels = async (capture = false) => {
       const height = subject.size[1];
       const pixels = await renderGeometry({ type: 'cylinder', radius: 1, height, radialSegments: 64 });
       verifyOrientation(model, view, pixels, frame, [2, height, 2]);
+      const rounded = await renderGeometry({ bevelRadius: 0.2, bevelSegments: 6 });
+      verifyOrientation(model, view, rounded, frame, [2, height, 2], 0.2);
+      check(rounded.some((v, i) => v !== pixels[i]), 'Lit cylinder did not change after beveling');
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);

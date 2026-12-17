@@ -1,3 +1,5 @@
+import { cylinder as buildCylinder, defaultCylinderDefinition, resolveCylinderDefinition }
+  from '../../src/Renderer/Drawables/Shapes/cylinder';
 import { revolve } from '../../src/Renderer/Drawables/Shapes/revolve';
 
 export function verifyRevolution({ check, snapshot, rejects }) {
@@ -103,6 +105,48 @@ export function verifyRevolution({ check, snapshot, rejects }) {
     check(mesh.vertexCount === (sharp ? 6 : 5) * 33, 'Split only sharp joins');
     check(sharp ? directions[33][1] < 0 && directions[66][1] > 0 : directions[33][1] === 0, 'Join normals');
   }
+  // Check both wall and cap collapse, including simultaneous collapse to
+  // two poles and a single equator, and full-height one-ended bevels.
+  for (const bevelSegments of [1, 2, 6, 64]) {
+    for (const [capBottom, capTop] of [[true, true], [true, false], [false, true], [false, false]]) {
+      const ends = Number(capBottom) + Number(capTop);
+      for (const [radius, height, bevelRadius] of [[1, 2, 0.25], [1, 3, 4], [2, 1, 4], [1, 2, 1], [1, 1, 1]]) {
+        const input = { ...defaultCylinderDefinition, radius, height, bevelRadius, bevelSegments, capTop, capBottom };
+        const b = ends ? Math.min(radius, height / ends, bevelRadius) : 0;
+        const effective = resolveCylinderDefinition(input);
+        check(effective.bevelRadius === b && effective.bevelSegments === (ends ? bevelSegments : 1),
+          'Wrong rim limit');
+        const mesh = buildCylinder(input);
+        const { positions, directions } = inspect(mesh, (2 - ends) * 32);
+        const bands = ends * bevelSegments + Number(height > ends * b);
+        const poles = radius === b ? ends : 0;
+        check(mesh.indexCount === 32 * 3 * (2 * bands + ends - 2 * poles), 'Rim triangle count');
+        check(mesh.bounds.max.join() === [radius, height / 2, radius].join()
+          && mesh.bounds.min.join() === [-radius, -height / 2, -radius].join(), 'Rim changed bounds');
+        if (!ends || bevelSegments === 1) continue;
+        for (const [i, [x, y, z]] of positions.entries()) {
+          const distance = Math.hypot(x, z);
+          const radial = Math.max(0, distance - (radius - b));
+          const vertical = y - Math.max(-height / 2 + (capBottom ? b : 0),
+            Math.min(height / 2 - (capTop ? b : 0), y));
+          const offset = [distance ? radial * x / distance : 0, vertical, distance ? radial * z / distance : 0];
+          check(Math.abs(Math.hypot(...offset) - b) < 1e-6 && dot(offset, directions[i]) > b - 1e-6,
+            'Rim surface or normal discontinuity');
+        }
+      }
+    }
+  }
+  const rim = { ...defaultCylinderDefinition, bevelRadius: 0.15 };
+  const chamfer = inspect(buildCylinder({ ...rim, bevelSegments: 1 }));
+  check(chamfer.positions[33].join() === chamfer.positions[66].join()
+    && chamfer.directions[33][1] < -0.7 && chamfer.directions[66][1] === 0, 'Chamfer crease');
+  check(buildCylinder(rim).hitTest([0, 0.49, 1], [0, 0, -1]).t > 0.55, 'Picked a removed corner');
+  const large = buildCylinder({ ...rim, radialSegments: 512, bevelSegments: 64 });
+  check(large.indexFormat === 'uint32' && large.vertexCount === 132 * 513, 'Large rim index format');
+  for (const bevelRadius of [-1, NaN, Infinity, 1e-10, 0.4999999999]) {
+    rejects(() => buildCylinder({ ...rim, bevelRadius }), 'invalid bevel radius');
+  }
+
   const dense = revolve(Array.from({ length: 128 }, (_, i) => ring(1, i)), { radialSegments: 512 });
   check(dense.indexFormat === 'uint32' && Math.max(...snapshot(dense).indices.slice(-6)) > 65535,
     'Large revolution indices');

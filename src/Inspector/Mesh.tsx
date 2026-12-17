@@ -16,7 +16,9 @@ import styles from './Inspector.module.scss';
 
 type Props = { owner: MeshProps; node: SceneNode };
 
-const MeshNumber = observer(function MeshNumber({ owner, node, name }: Props & { name: MeshNumberField }) {
+const MeshNumber = observer(function MeshNumber({ owner, node, name, disabled }: Props & {
+  name: MeshNumberField; disabled?: boolean;
+}) {
   const spec = meshFields[name];
   const { field, id, label } = useFieldControl({ owner, node, spec });
   const [error, setError] = React.useState<{ key: number; reason: string }>();
@@ -28,7 +30,8 @@ const MeshNumber = observer(function MeshNumber({ owner, node, name }: Props & {
     <div className={styles.meshRow} key={field.key}>
       {label}
       <NumberInput id={id} value={field.value} readOnly={field.readOnly}
-        disabled={name === 'bevelSegments' && owner.geometry.bevelRadius.get() === 0}
+        disabled={(disabled && !field.previewing)
+          || (name === 'bevelSegments' && owner.geometry.bevelRadius.get() === 0)}
         onFocus={field.begin}
         onInvalidInput={() => reject('Enter a finite number.')}
         onChange={value => {
@@ -65,12 +68,32 @@ const BoxFields = observer(function BoxFields({ owner, node }: Props) {
 
 const CylinderFields = observer(function CylinderFields({ owner, node }: Props) {
   const row = { owner, node, className: styles.meshRow };
+  const geometry = owner.geometry.settings;
+  if (geometry.type !== 'cylinder') return null;
+  const ends = Number(geometry.capTop) + Number(geometry.capBottom);
+  const effective = owner.runtime.geometry.bevelRadius;
+  // A resize with the rims inactive can leave a requested bevel too small
+  // to restore. Keep its controls available for repair in that case.
+  const capError = geometry.bevelRadius > 0 && !owner.geometryError
+    ? meshEditError(owner, 'capTop', !geometry.capTop)
+      ?? meshEditError(owner, 'capBottom', !geometry.capBottom)
+    : undefined;
+  const inactive = !ends && !capError;
+  const limiting = [];
+  if (effective === geometry.radius) limiting.push('radius');
+  if (ends && effective === geometry.height / ends) limiting.push('height');
   return <>
     <MeshNumber owner={owner} node={node} name="radius" />
     <MeshNumber owner={owner} node={node} name="height" />
     <MeshNumber owner={owner} node={node} name="radialSegments" />
     <CheckboxField {...row} labelFirst spec={meshFields.capTop} />
     <CheckboxField {...row} labelFirst spec={meshFields.capBottom} />
+    <MeshNumber owner={owner} node={node} name="bevelRadius" disabled={inactive} />
+    {capError && <small role="alert">Adjust the bevel before changing caps. {capError}</small>}
+    {inactive && <small role="status">Enable a cap to bevel its rim.</small>}
+    {!!ends && !owner.geometryError && geometry.bevelRadius > effective &&
+      <small role="status">Effective radius: {effective}. Limited by {limiting.join(', ')}.</small>}
+    <MeshNumber owner={owner} node={node} name="bevelSegments" disabled={inactive} />
   </>;
 });
 

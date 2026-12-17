@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2 complete. M3 is complete through M3.2. Cylinder rim bevels are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 and M2 complete. M3 is complete through M3.2.1. Cone and frustum are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -359,7 +359,7 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 - [x] [M3.0 — Shape registration and replacement](#m30)
 - [x] [M3.1 — Shared rotational geometry and generator tests](#m31)
 - [x] [M3.2 — Cylinder authoring and rendering](#m32)
-- [ ] [M3.2.1 — Cylinder rim bevels](#m321)
+- [x] [M3.2.1 — Cylinder rim bevels](#m321)
 - [ ] M3.3 — Cone and frustum
 - [ ] M3.4 — Sphere
 - [ ] M3.5 — Capsule
@@ -410,7 +410,19 @@ The [cylinder definition](../src/Renderer/Drawables/Shapes/cylinder.ts) uses two
 <a id="m321"></a>
 ### M3.2.1 — Cylinder rim bevels
 
-Define radius limits for one and two closed ends, how open ends behave, and how to handle a vanishing flat cap or straight wall. Preserve requested values during resizing. Test precision limits, UVs, normals, cache identity, Inspector feedback and round trips before starting M3.3.
+Completed 2026-12-17. In **Mesh → Cylinder**, set **Bevel Radius** in local units and **Bevel Segments** from 1 to 64. Existing cylinders default to zero radius and three segments. The fields use the same stored paths and prefab behavior as Box. One segment produces a chamfer with sharp edges. Higher counts sample a quarter circle with analytic normals tangent to the wall and cap.
+
+| Capped ends | Maximum effective bevel radius |
+| --- | --- |
+| Both | Smaller of the cylinder radius and half the height |
+| One | Smaller of the cylinder radius and the full height |
+| Neither | Zero. Both openings retain the full cylinder radius. |
+
+The [Inspector](../src/Inspector/Mesh.tsx) displays the requested values and explains any limit. Resizing or changing caps recomputes the effective radius. With both ends open the controls are disabled unless the requested values need repair before restoring a cap. A zero effective radius uses the original straight cylinder and one canonical detail value for caching.
+
+The [generator](../src/Renderer/Drawables/Shapes/cylinder.ts) omits a vanished straight wall and uses a shared ring at the join, split for a sharp chamfer. When a cap shrinks to zero radius it becomes a pole. The side UVs span the complete profile including the rims. Each remaining flat cap maps its own diameter to the texture. The editor and server reject positive intervals that would lose float32 precision, using a conservative margin at the arc tangents and on very short walls.
+
+**Verification.** Run `npm run test:rendering`, `npm run test:scene-history` and `npm run test:inspector-saved`. The [geometry checks](../tests/rendering/revolve.mjs) cover all cap combinations, wall and cap collapse, exact edge pairing, normals, UVs, picking and the 32-bit index transition. At 512 radial segments and 64 segments per rim, a closed cylinder with a straight wall and flat caps uses 67,716 vertices. [Cache checks](../tests/rendering/geometry.mjs) compare clamped and inactive settings. The [lit studio](../tests/rendering/showcase/visual.mjs) checks UV orientation before and after beveling. History and Inspector checks cover live preview, cancellation, reopening, cap changes and nested prefab overrides.
 
 ### Remaining M3 work
 

@@ -118,7 +118,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   reopened.dispose();
   const history = scene.sceneUndo.length;
   await selectShape('cylinder');
-  check(!control('Width') && !control('Bevel Radius') && control('Height').value === '1'
+  check(!control('Width') && control('Bevel Radius').value === '0' && control('Bevel Segments').disabled && control('Height').value === '1'
     && control('Radius').value === '0.5' && control('Radial Segments').value === '32'
     && control('Top Cap').checked && control('Bottom Cap').checked && !control('Cast Shadows').checked,
   'Wrong cylinder defaults or placement values');
@@ -139,10 +139,34 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await edit('Radius', '1.25');
   await edit('Height', '2');
   await edit('Radial Segments', '24');
+  await edit('Bevel Radius', '1.5');
+  await edit('Bevel Segments', '6');
+  check(box.meshRuntime.geometry.bevelRadius === 1 && document.body.textContent.includes(
+    'Effective radius: 1. Limited by height.'), 'Two capped ends must share height');
   control('Top Cap').click();
   await saved();
+  check(box.meshRuntime.geometry.bevelRadius === 1.25 && document.body.textContent.includes(
+    'Effective radius: 1.25. Limited by radius.'), 'Single capped end limit');
+  control('Bottom Cap').click();
+  await saved();
+  check(control('Bevel Radius').disabled && control('Bevel Segments').disabled
+    && control('Bevel Radius').value === '1.5' && control('Bevel Segments').value === '6'
+    && box.meshRuntime.geometry.bevelRadius === 0, 'Open cylinder lost requested rim settings');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(box.meshRuntime.geometry.bevelRadius === 1.25 && box.meshRuntime.geometry.bevelSegments === 6,
+    'Undo failed to restore the rim');
+  type(control('Bevel Radius'), '0.25');
+  await settle();
+  check(box.meshRuntime.geometry.bevelRadius === 0.25, 'Missing rim preview');
+  await finish(control('Bevel Radius'), 'Escape');
+  await saved();
+  check(control('Bevel Radius').value === '1.5', 'Rim cancellation lost requested radius');
   const restored = await Scene.fromDescriptor(world);
-  const result = restored.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  const placed = restored.root.children.find(child => child.id === box.id);
+  const result = placed.meshRuntime.geometry;
+  check(placed.sceneObject.components.Mesh.geometry.bevelRadius.get() === 1.5
+    && result.bevelRadius === 1.25 && result.bevelSegments === 6, 'Rim settings did not round trip');
   check(result.type === 'cylinder' && result.radius === 1.25 && result.height === 2 && result.radialSegments === 24
     && !result.capTop && result.capBottom && !('width' in result), 'Cylinder did not round trip');
   restored.dispose();

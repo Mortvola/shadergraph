@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout, Response, fetch */
+import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
 import { verifyRevolution } from './revolve.mjs';
 import { verifyGeometryLifetime } from './geometry-lifetime.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
@@ -313,6 +314,27 @@ function verifyBevel(definition) {
   check(edge && edge.t > 4 && edge.t < 4 + radius, 'Missed bevel strip');
 }
 
+function verifyCylinderCache() {
+  const leases = [];
+  function acquire(changes) {
+    const geometry = { type: 'cylinder', ...defaultCylinderDefinition, ...changes };
+    const lease = geometryManager.acquireMesh(geometry, false, () => {});
+    leases.push(lease);
+    return lease.batch;
+  }
+  try {
+    check(acquire({}) === acquire({ bevelSegments: 64 }), 'Inactive rim detail split the cache');
+    const open = { capBottom: false, capTop: false };
+    check(acquire(open) === acquire({ ...open, bevelRadius: 1, bevelSegments: 6 }), 'Open rims split the cache');
+    const rounded = acquire({ bevelRadius: 1 });
+    check(rounded === acquire({ bevelRadius: 0.5 }), 'Clamped rims split the cache');
+    check(rounded !== acquire({ bevelRadius: 0.5, bevelSegments: 4 }), 'Rim detail missing from cache key');
+    rejects(() => acquire({ bevelSegments: 65 }), 'invalid rim detail on a cache hit');
+  } finally {
+    for (const lease of leases) lease.release();
+  }
+}
+
 async function verifyManagedGeometry(renderer, device) {
   const node = new RenderNode();
   const { counts, live, instances, restore } = trackGeometry(device);
@@ -610,6 +632,7 @@ window.verifyGeometry = async () => {
   canvas.height = 200;
   renderer.setCanvas(canvas);
   const result = await measure(renderer, device);
+  verifyCylinderCache();
   result.managed = await verifyManagedGeometry(renderer, device);
   await verifyImport();
   result.binaryModel = await verifyBinaryModel(renderer, device);

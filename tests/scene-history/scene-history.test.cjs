@@ -118,7 +118,9 @@ const particleSchema = load('src/Properties/Particles.ts', {
 });
 const boxDefinition = load('src/Renderer/Drawables/Shapes/BoxDefinition.ts');
 const revolution = load('src/Renderer/Drawables/Shapes/revolve.ts');
-const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', { './revolve': revolution });
+const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', {
+  './revolve': revolution, './BoxDefinition': boxDefinition,
+});
 const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
   './box': boxDefinition, './cylinder': cylinderModule,
 });
@@ -4030,10 +4032,13 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     const rig = await createScene(db, 'Shape rig');
     const world = await createScene(db, 'Shape world');
     const original = { width: 4, height: 2, bevelRadius: 0.1 };
-    const cylinder = { type: 'cylinder', radius: 0.5, height: 1, radialSegments: 32, capTop: true, capBottom: true };
+    const cylinder = { type: 'cylinder', radius: 0.5, height: 1, radialSegments: 32, capTop: true, capBottom: true,
+      bevelRadius: 0, bevelSegments: 3 };
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
     for (const invalid of [
       { width: 1 }, { radius: 0 }, { radius: 1e-45 }, { radius: 1e39 }, { height: -1 }, { height: 1e-49 },
+      { bevelRadius: -1 }, { bevelSegments: 0 }, { bevelSegments: 65 }, { bevelSegments: 1.5 },
+      { bevelRadius: 1e-9 }, { bevelRadius: 0.499999999 }, { bevelRadius: 0.00001, bevelSegments: 64 },
       { radialSegments: 2 }, { radialSegments: 513 }, { radialSegments: 3.5 }, { capTop: 1 }, { capBottom: 'false' },
     ]) {
       const value = { geometry: { ...cylinder, ...invalid } };
@@ -4139,6 +4144,24 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     await reopened.stepSceneHistory('undo');
     assert.equal((await saved()).runtime.geometry.capBottom, true);
     assert.equal(inherited.geometry.capBottom.override, true);
+    reopened.setComponentProperty(placed, fields.bevelRadius.target(inherited, placed), 0.75);
+    await reopened.pendingSaves;
+    reopened.setComponentProperty(placed, fields.bevelSegments.target(inherited, placed), 6);
+    await reopened.pendingSaves;
+    const rim = (await PropertyScene.fromDescriptor(world)).root.children[0].children[0].sceneObject.components.Mesh;
+    assert.deepEqual(structuredClone(rim.toDescriptor(true)), {
+      geometry: { capBottom: false, bevelRadius: 0.75, bevelSegments: 6 },
+    });
+    assert.equal(rim.runtime.geometry.bevelRadius, 0.5);
+    reopened.getApplyTargets(placed, 'Mesh', 'geometry.bevelRadius')[0].action();
+    await reopened.pendingSaves;
+    assert.equal((await saved()).geometry.bevelRadius.get(), 0.75);
+    assert.equal(inherited.geometry.bevelRadius.override, false);
+    assert.equal(inherited.geometry.bevelSegments.override, true);
+    reopened.setComponentProperty(placed, fields.radius.target(inherited, placed), 1);
+    await reopened.pendingSaves;
+    assert.equal(inherited.runtime.geometry.bevelRadius, 0.75);
+    assert.equal(reopened.saveErrors.size, 0);
   } finally {
     await db.end();
   }
