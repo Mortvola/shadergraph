@@ -9474,3 +9474,153 @@ test('initial Transform creation rejects malformed poses and captures the shot b
   assert.deepEqual([...ordinary.transformRuntime.rotation], [0, 0, 0]);
   assert.equal(ordinary.cameraRuntime.fieldOfView, 45);
 });
+
+const pilotRender = load('src/Renderer/RenderView.ts', { 'wgpu-matrix': matrix, './Math': {} });
+const CameraPilotSession = load('src/Scene/CameraPilotSession.ts', {
+  '../Renderer/RenderView': pilotRender,
+  '../Renderer/CameraPoseConversion': load('src/Renderer/CameraPoseConversion.ts', {
+    'wgpu-matrix': matrix, './CameraRuntime': cameraRuntime,
+  }),
+  './CameraAuthoring': load('src/Scene/CameraAuthoring.ts', { react: { default: { createContext: () => ({}) } } }),
+}).default;
+
+test('camera pilot previews one nested placement and commits only on gesture completion', async t => {
+  const { scene, local, sibling, reopened } = await nestedPersistenceScene(t, false, {
+    Camera: { fieldOfView: 62 }, Transform: { translate: [1, 2, 3], scale: [2, 2, 2] },
+  });
+  await scene.commitTransform(local.parent, { scale: [-2, 3, 1], rotate: [0.2, 1, 0] });
+  const history = scene.sceneUndo.length;
+  const renderer = { viewMode: 'camera', previewCamera: local.cameraRuntime };
+  const pilot = CameraPilotSession.open(local, renderer, () => false);
+  const writes = t.mock.method(Http.default, 'put');
+  const start = pilot.begin();
+  const pose = { cameraToWorld: matrix.mat4.rotationZ(1.2) };
+  const view = new pilotRender.RenderView();
+  const verify = (node, expected) => {
+    node.cameraRuntime.evaluateView(view);
+    assert.ok(view.cameraToWorld.every((v, i) => Math.abs(v - expected[i]) < 1e-5));
+    assert.equal(node.cameraRuntime.fieldOfView, 62);
+    assert.deepEqual([...node.transformRuntime.scale], [2, 2, 2]);
+  };
+  for (let i = 1; i <= 60; i++) {
+    pose.cameraToWorld[12] = i / 10;
+    assert.equal(pilot.preview(pose), true);
+    verify(local, pose.cameraToWorld);
+  }
+  assert.equal(writes.mock.callCount(), 0);
+  assert.equal(scene.sceneUndo.length, history);
+  assert.deepEqual([...local.transformRuntime.position], [1, 2, 3]);
+  assert.equal(local.sceneObject.components.Transform.translate.override, false);
+  assert.equal(local.positionPreview, undefined);
+  assert.equal(pilot.preview(start), true);
+  assert.equal(await pilot.commit(), false);
+  assert.equal(writes.mock.callCount(), 0);
+  assert.ok(pilot.begin());
+  assert.ok(pilot.preview(pose));
+  const save = pilot.commit();
+  assert.equal(pilot.pending, true);
+  assert.equal(pilot.begin(), undefined);
+  verify(local, pose.cameraToWorld);
+  assert.equal(await save, true);
+  assert.equal(writes.mock.callCount(), 1);
+  assert.equal(scene.sceneUndo.length, history + 1);
+  assert.equal(scene.undoSceneLabel, 'Undo Pilot Camera');
+  assert.equal(local.sceneObject.components.Transform.translate.override, true);
+  assert.equal(local.sceneObject.components.Transform.rotate.override, true);
+  assert.equal(local.sceneObject.components.Transform.scale.override, false);
+  assert.deepEqual([...sibling.transformRuntime.position], [1, 2, 3]);
+  const [saved] = await reopened();
+  verify(saved, pose.cameraToWorld);
+  assert.ok(pilot.begin());
+  assert.ok(pilot.preview({ cameraToWorld: matrix.mat4.identity() }));
+  scene.cancelViewportDrag();
+  assert.equal(pilot.active, false);
+  assert.equal(scene.cancelViewportDrag, undefined);
+  verify(local, pose.cameraToWorld);
+  assert.equal(writes.mock.callCount(), 1);
+  await scene.stepSceneHistory('undo');
+  assert.deepEqual([...local.transformRuntime.position], [1, 2, 3]);
+  assert.equal(local.sceneObject.components.Transform.rotate.override, false);
+  const cancelled = CameraPilotSession.open(local, renderer, () => false);
+  assert.ok(cancelled.begin());
+  assert.ok(cancelled.preview(pose));
+  cancelled.cancel();
+  assert.equal(scene.canRedoScene, true);
+  await scene.stepSceneHistory('redo');
+  verify(local, pose.cameraToWorld);
+  assert.equal(scene.saveErrors.size, 0);
+});
+
+test('camera pilot releases only its preview on conflict, cancellation and rejection', async t => {
+  const { scene } = await nestedPersistenceScene(t);
+  const node = await scene.addChild({ type: 'Camera', props: new cameraModule.default() }, 'Camera', scene.root);
+  const renderer = { viewMode: 'scene', previewCamera: node.cameraRuntime, playback: { active: false } };
+  let recording = false;
+  const open = () => CameraPilotSession.open(node, renderer, () => recording);
+  assert.equal(open(), undefined);
+  renderer.viewMode = 'camera';
+  renderer.playback.active = true;
+  assert.equal(open(), undefined);
+  renderer.playback.active = false;
+  recording = true;
+  assert.equal(open(), undefined);
+  recording = false;
+  const history = scene.sceneUndo.length;
+  const pose = { cameraToWorld: matrix.mat4.translation([3, 2, 1]) };
+  function moving() {
+    const pilot = open();
+    assert.ok(pilot.begin());
+    assert.ok(pilot.preview(pose));
+    assert.equal(node.renderNode.transform[12], 3);
+    return pilot;
+  }
+  const switched = moving();
+  renderer.viewMode = 'output';
+  assert.equal(await switched.commit(), false);
+  assert.equal(node.renderNode.transform[12], 0);
+  renderer.viewMode = 'camera';
+  const paused = moving();
+  renderer.playback.active = true;
+  assert.equal(paused.preview(pose), false);
+  assert.equal(node.renderNode.transform[12], 0);
+  renderer.playback.active = false;
+  const interrupted = moving();
+  const animation = { position: [10, 0, 0], rotation: [1, 2, 3] };
+  node.setPositionPreview(animation);
+  assert.equal(await interrupted.commit(), false);
+  assert.equal(node.positionPreview, animation);
+  assert.equal(node.renderNode.transform[12], 10);
+  assert.equal(open(), undefined);
+  node.setPositionPreview();
+  const stale = moving();
+  node.transformRuntime.setScale(2, 3, 4);
+  node.transformRuntime.setPosition(7, 0, 0);
+  assert.equal(await stale.commit(), false);
+  assert.equal(node.renderNode.transform[12], 7);
+  assert.deepEqual([...node.renderNode.scale], [2, 3, 4]);
+  node.resetRuntime();
+  const changed = moving();
+  scene.root.transformRuntime.setScale(0, 1, 1);
+  assert.equal(changed.preview(pose), false);
+  assert.equal(open(), undefined);
+  scene.root.transformRuntime.setScale(1, 1, 1);
+  const invalid = moving();
+  const bad = matrix.mat4.identity();
+  bad[0] = NaN;
+  assert.throws(() => invalid.preview({ cameraToWorld: bad }), RangeError);
+  assert.equal(node.renderNode.transform[12], 0);
+  const rejected = moving();
+  const failure = delayFailure(scene, 'persistComponentProperties');
+  const saving = rejected.commit();
+  await failure.ready;
+  assert.equal(node.renderNode.transform[12], 3);
+  failure.reject();
+  assert.equal(await saving, false);
+  assert.equal(node.renderNode.transform[12], 0);
+  assert.equal(scene.sceneUndo.length, history);
+  assert.equal(scene.cancelViewportDrag, undefined);
+  assert.ok(scene.saveErrors.has('transform-command'));
+  assert.equal(await moving().commit(), true);
+  assert.deepEqual([...node.transformRuntime.position], [3, 2, 1]);
+  assert.equal(scene.saveErrors.size, 0);
+});

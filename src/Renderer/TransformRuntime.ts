@@ -1,4 +1,4 @@
-import type { PositionPreview } from '../Animation/AnimationPlayer';
+import type { Position, PositionPreview } from '../Animation/AnimationPlayer';
 import type RenderNode from './Drawables/SceneNodes/RenderNode';
 
 // Local transforms feed float32 render matrices. Validate the complete vector
@@ -22,6 +22,8 @@ function checkVector(x: number, y: number, z: number) {
   checkCoordinate(z);
 }
 
+type TransformPreview = Omit<PositionPreview, 'beginDrag'>;
+
 // Live local coordinates are independent of both authoring and the sampled pose.
 // Each mask uses bits 0, 1 and 2 for X, Y and Z respectively.
 export default class TransformRuntime {
@@ -32,7 +34,7 @@ export default class TransformRuntime {
   private readonly angles = [0, 0, 0];
   private readonly factors = [1, 1, 1];
   private localEnabled = true;
-  private preview?: PositionPreview;
+  private preview?: TransformPreview;
 
   constructor(private readonly node: RenderNode) {
     node.bindPosition(this.offset, this);
@@ -90,7 +92,35 @@ export default class TransformRuntime {
     this.applyScale();
   }
 
-  setPreview(preview?: PositionPreview) {
+  // A pose preview owns only the sampled Transform. Animation may replace it at any time.
+  beginPosePreview() {
+    if (this.preview) return;
+    const position: Position = [this.offset[0], this.offset[1], this.offset[2]];
+    const rotation: Position = [this.angles[0], this.angles[1], this.angles[2]];
+    const pose = { position, rotation };
+    this.setPreview(pose);
+    const current = () => this.preview === pose;
+    return {
+      current,
+      update: (translate: Position, rotate: Position) => {
+        if (!current()) return false;
+        checkVector(...translate);
+        checkVector(...rotate);
+        for (let i = 0; i < 3; i++) {
+          position[i] = translate[i];
+          rotation[i] = rotate[i];
+        }
+        this.applyPosition();
+        this.applyRotation();
+        return true;
+      },
+      release: () => {
+        if (current()) this.setPreview();
+      },
+    };
+  }
+
+  setPreview(preview?: TransformPreview) {
     const previous = this.preview;
     this.preview = preview;
     const animated = preview?.position && preview.positionMask !== 0;

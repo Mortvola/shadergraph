@@ -21,8 +21,16 @@ export function placementName(node: SceneNode) {
   return path.reverse().join(' / ');
 }
 
-export function cameraWriteRestriction(viewport: Viewport, preview: boolean, parent?: SceneNode) {
-  if (viewport.mode !== 'scene') return 'Switch to Scene View to edit cameras.';
+export function editableCamera(node: SceneNode) {
+  return !!node.sceneObject.components.Transform && ((node.sceneObject.isTopLevel && !node.modifierNode)
+    || !!node.getTopLevelModifierNode()?.modifierNode);
+}
+
+export function cameraWriteRestriction(
+  viewport: Viewport, preview: boolean, parent?: SceneNode, mode: 'scene' | 'camera' = 'scene',
+) {
+  if (viewport.mode !== mode) return mode === 'scene'
+    ? 'Switch to Scene View to edit cameras.' : 'Switch to Camera View to pilot a camera.';
   if (preview || viewport.playback?.active || viewport.playback?.solo) {
     return 'Stop playback, preview or recording to edit the camera.';
   }

@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { AnimationPreviewActive } from '../AnimationEditor/AnimationDock';
 import { CameraPoseConversion } from '../Renderer/CameraPoseConversion';
 import { RenderView } from '../Renderer/RenderView';
-import { AlignmentViewport, cameraWriteRestriction, placementName } from '../Scene/CameraAuthoring';
+import { AlignmentViewport, cameraWriteRestriction, editableCamera, placementName } from '../Scene/CameraAuthoring';
 import type SceneNode from '../Scene/Types/SceneNode';
 import styles from './Inspector.module.scss';
 
@@ -21,11 +21,9 @@ export default observer(function CameraAlignment({ node }: { node: SceneNode }) 
   const unavailable = mode !== 'scene' ? 'Switch to Scene View to align cameras.'
     : !node.cameraRuntime || scene.selectedNode !== node || !scene.isOpenPlacement(node)
       ? 'Select an available camera in this hierarchy.' : undefined;
-  const editable = node.sceneObject.components.Transform && ((node.sceneObject.isTopLevel && !node.modifierNode)
-    || node.getTopLevelModifierNode()?.modifierNode);
   const blocked = unavailable || cameraWriteRestriction(viewport, preview, node.parent)
     || (scene.sceneHistoryPending ? 'Wait for the current scene edit to finish.'
-      : !editable ? 'This camera placement is read-only.' : undefined);
+      : !editableCamera(node) ? 'This camera placement is read-only.' : undefined);
 
   async function align(destination: 'camera' | 'view') {
     const camera = node.cameraRuntime;

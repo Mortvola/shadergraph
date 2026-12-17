@@ -1,6 +1,7 @@
 /* global document, Event, PointerEvent, WheelEvent, localStorage */
 import { createRoot } from 'react-dom/client';
 import { observer } from 'mobx-react-lite';
+import CameraPilotSession from '../../src/Scene/CameraPilotSession';
 import { useCameraPreview } from '../../src/Scene/CameraPreview';
 import SceneTransport from '../../src/AnimationEditor/SceneTransport';
 import { capture } from './cameraOutput.mjs';
@@ -66,6 +67,21 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     check(new Set([...picker().options].map(o => o.text)).size === 4, 'Identical camera labels');
     check(!host.querySelector('[data-kind]') && canvas.getBoundingClientRect().width === 200, 'Editor overlays or sizing');
     check(!renderer.camera.currentVelocity[0] && !renderer.camera.moveDirection[2], 'Held navigation continued');
+    const pilot = CameraPilotSession.open(sibling, renderer, () => false);
+    const start = pilot.begin();
+    const desired = start.cameraToWorld.slice();
+    desired[12] += 2;
+    scene.setSelected(first);
+    check(pilot.preview({ cameraToWorld: desired }), 'Pilot lost the pinned camera after selection');
+    await draw();
+    check(renderer.sceneView.position[0] === desired[12] && sibling.transformRuntime.position[0] === x
+      && picker().value === selected && scene.defaultCameraNode === first, 'Preview changed the wrong placement');
+    pilot.cancel();
+    await draw();
+    check(renderer.sceneView.position[0] === start.cameraToWorld[12] && !scene.cancelViewportDrag
+      && scene.sceneUndo.length === count && editor.every((v, i) => v === renderer.camera.cameraToWorld[i]),
+    'Pilot cancellation changed history or editor navigation');
+    scene.setSelected(sibling);
     const rect = canvas.getBoundingClientRect();
     const pointer = (type, dx) => canvas.dispatchEvent(new PointerEvent(type, {
       pointerId: 1, bubbles: true, clientX: rect.left + dx, clientY: rect.top + 100,

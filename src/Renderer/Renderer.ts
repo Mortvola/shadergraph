@@ -77,6 +77,7 @@ class Renderer implements RendererInterface {
   private mode: ViewMode = 'scene';
   private preview?: ViewCamera;
 
+  get previewCamera() { return this.preview; }
   set previewCamera(camera: ViewCamera | undefined) {
     if (camera === this.preview) return;
     this.preview = camera;

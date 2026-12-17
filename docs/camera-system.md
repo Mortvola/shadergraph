@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and C6.0 through C6.4 are complete. C6.5 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.5.0 are complete. C6.5.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -416,7 +416,7 @@ On rejection, restore the saved state, report the failure and leave history inta
 
 #### C6.2 implementation and verification
 
-Use `await scene.commitTransform(node, { translate, rotate })` for a completed authoring command. The [scene API](../src/Scene/Types/Types.ts) accepts any subset of local position, XYZ rotation in radians and scale. It copies the vectors synchronously, so the caller can reuse conversion storage. Keep temporary gesture previews separate and release them before committing. Existing Inspector and viewport gestures retain their own grouping.
+Use `await scene.commitTransform(node, { translate, rotate })` for a completed authoring command. The [scene API](../src/Scene/Types/Types.ts) accepts any subset of local position, XYZ rotation in radians and scale. It copies the vectors synchronously, so the caller can reuse conversion storage. Keep gesture previews separate from authored values. End input capture before committing. A Transform-only preview can remain visible while the save settles. Existing Inspector and viewport gestures retain their own grouping.
 
 [Scene](../src/Scene/Types/Scene.ts) finishes pending edits and rechecks the placement and world revision in the save queue. It compares against confirmed, inherited fields. Position differences up to 0.000001 per axis and equivalent quaternion orientations count as unchanged. Scale uses exact comparison so changing a small value to zero remains possible. Only changed vectors enter the existing property or override transaction. Success publishes the confirmed fields and records one undo entry. The method returns true only for a saved edit. A rejected request leaves the previous pose and history intact and reports the error under `transform-command`.
 
@@ -444,11 +444,27 @@ The [browser checks](../tests/inspector/cameraCreation.jsx) cover root fallback,
 
 #### Pilot controls (C6.5)
 
+- [x] **C6.5.0** — Implement the pilot session, temporary pose preview, commit and cancellation. Completed December 17, 2026.
+- [ ] **C6.5.1** — Add the Pilot Camera toggle, camera name, exit control, left-drag look and middle-drag pan.
+- [ ] **C6.5.2** — Add camera-relative W/S, A/D and Q/E movement, Shift for faster movement and wheel dolly. Group overlapping inputs into one gesture. Use a 250 ms wheel idle interval.
+- [ ] **C6.5.3** — Connect all focus, capture, playback and hierarchy transitions and verify conflict handling end to end.
+
 Camera View opens locked. Offer **Pilot Camera** for an available, editable preview. Show **Piloting** with the camera name and a visible exit control. Pin the target throughout. Selecting another object in the hierarchy leaves the pilot target unchanged. Route navigation inside the image to the camera and suppress viewport picking and object drags while piloting. Use dolly for movement along the viewing axis and leave the lens unchanged.
 
 - Capture the starting pose on first input. Preview the live Transform locally. End a pointer gesture on release, group held movement keys until the last release, and group wheel events until a short idle interval. Stop residual movement at the boundary. Submit one combined edit per changed gesture. Never save per frame.
 - Escape cancels any unfinished gesture and exits to locked Camera View. Explicit exit also discards unfinished input. Completed gestures remain undoable. Release capture, timers and held movement on every exit.
 - Cancel before changing view, preview target or hierarchy, entering playback or preview, undoing, redoing, or disposing the viewport. Also cancel on focus loss, unexpected capture loss, target removal, disablement or invalid parent conversion. Clear the temporary pose without undoing independent edits. Re-entry always starts locked.
+
+##### Session and preview ownership (C6.5.0)
+
+[CameraPilotSession](../src/Scene/CameraPilotSession.ts) is the programmatic foundation. The controls start in C6.5.1. Open a session with the pinned placement, renderer and a callback that reads the current animation preview or recording state. The session checks camera identity, mode, editability, playback and parent validity. Changing selection leaves it attached to the same camera.
+
+1. Call `begin()` on first input. It returns the starting world pose for this gesture. Keep that snapshot intact and supply desired world poses to `preview()`. A gesture holds the scene's viewport cancellation callback.
+2. [TransformRuntime](../src/Renderer/TransformRuntime.ts) samples position and rotation into the render node. The underlying live vectors, authored fields, animation bindings, lens and scale remain independent. The preview can release only its own sample. Animation can replace it safely.
+3. Call `commit()` once at the gesture boundary. The session detaches the cancellation callback, skips unchanged channels and commits one **Pilot Camera** edit through C6.2. The last sample stays visible until the save settles. While pending, new gestures are refused. Rejection reveals the prior confirmed pose.
+4. Call `cancel()` to abandon unfinished input and close the session. Already submitted edits follow normal scene history. A lost preview, changed parent, conflicting live pose or invalid target aborts further samples and prevents committing the gesture. The input owner must also call cancel immediately on exit, even if no further samples arrive.
+
+The [scene-history tests](../tests/scene-history/scene-history.test.cjs) cover 60 samples without writes, a single nested prefab save, no-op gestures, undo, redo, reload, rejected saves and animation taking over the pose. The [browser test](../tests/inspector/cameraPreview.jsx) checks the rendered preview and restoration while a different object is selected.
 
 #### Acceptance checks (C6.6)
 

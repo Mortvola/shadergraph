@@ -97,7 +97,7 @@ class SceneNode {
   private readonly liveTransform = new TransformRuntime(this.renderNode);
   private activation?: ReturnType<typeof createAtom>;
 
-  get transformRuntime(): Omit<TransformRuntime, 'setPreview' | 'positionDirty'> {
+  get transformRuntime(): Omit<TransformRuntime, 'setPreview' | 'beginPosePreview' | 'positionDirty'> {
     return this.liveTransform;
   }
 
@@ -564,6 +564,10 @@ class SceneNode {
     }
     this.activation.reportObserved();
     return this.renderNode.enabled && (this.parent?.active ?? true);
+  }
+
+  beginPosePreview() {
+    return this.liveTransform.beginPosePreview();
   }
 
   positionPreview?: PositionPreview;
