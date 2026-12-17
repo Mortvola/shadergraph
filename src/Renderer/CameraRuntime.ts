@@ -31,7 +31,7 @@ export function effectiveClips(settings: ClipSettings) {
   return { nearClip: 0.1, farClip: 1000 };
 }
 
-function worldRotation(node: RenderNodeInterface, result: Quat) {
+export function worldRotation(node: RenderNodeInterface, result: Quat) {
   if (node.parentNode) {
     worldRotation(node.parentNode, result);
     quat.multiply(result, node.qRotate, result);

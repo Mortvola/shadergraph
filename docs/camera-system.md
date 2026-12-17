@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and the C6.0 design are complete. C6.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5, C6.0 and C6.1 are complete. C6.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -362,7 +362,7 @@ C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-res
 ### C6 — Align, create and pilot cameras
 
 - [x] **C6.0** — Define camera commands, pose conversion, gesture lifetime, persistence and history. Completed December 17, 2026. Reviewed the editor and server save paths. The following decisions specify future behavior.
-- [ ] **C6.1** — Support arbitrary editor poses and lens settings. Verify world and local pose conversions.
+- [x] **C6.1** — Support arbitrary editor poses and lens settings. Verified world and local pose conversions on December 17, 2026.
 - [ ] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery.
 - [ ] **C6.3** — Add both alignment commands and verify their distinct effects on the scene.
 - [ ] **C6.4** — Extend object creation on the server and add Create Camera from View.
@@ -396,6 +396,13 @@ For a write, use the target's parent, or the chosen parent of a new camera. Trea
 Match projection mode, vertical field of view or orthographic half-height, and near and far planes. Preserve the destination's inactive lens setting or use the C2 default on creation. For the editor's pixel-based orthographic mode, capture rounded viewport height divided by 80 and the −200 to 200 clip range. When matching an authored orthographic camera, hold its world half-height through resize. Retain ordinary pixel-based navigation for unmatched editor views.
 
 Use [RenderView](../src/Renderer/RenderView.ts) dimensions before render scaling. At equal aspect ratios the matched lens and pose must reproduce the same frame. At different aspects keep vertical framing and allow horizontal coverage to differ. Check exact composition in Camera View. Align Camera to View preserves the destination lens, so even at equal aspect ratios its framing can differ.
+
+#### C6.1 implementation and verification
+
+- Use `EditorCamera.matchPose(source)` with an evaluated rigid pose. The editor retains a rotation matrix relative to its navigation heading. Matching stops residual motion and keeps the preference-backed pitch, yaw and offset unchanged. Copy the active lens with `destination.lens.matchLens(source.captureLens())`. A pixel-grid source needs a viewport height before capture.
+- Before writing a pose, update the editor pose and call [CameraPoseConversion](../src/Renderer/CameraPoseConversion.ts) with `toLocal(editor, node.parentNode, node)`. Pass the intended parent and omit the reference node for creation. The converter shares the runtime quaternion composition, uses the cached parent inverse and preserves equivalent local values to limit floating-point drift. Copy both returned vectors before queuing a save. The converter reuses its storage on the next call.
+- The [camera checks](../tests/rendering/camera.mjs) passed for both projections, rolled and vertical poses, orbit pivot changes, singular and mirrored hierarchies and 30 successive round trips per orientation. Stationary matched views retained their pose revision for 30 updates. `npm run test:rendering` recorded 45 frames and 14 uploads. `npm run test:viewport` passed 60 view switches and released all 136 tracked objects.
+- The C5 viewport benchmark reported zero stationary camera uniform writes in all three modes. Median stationary CPU submission times were 0.325 ms for Scene, 0.333 ms for Camera and 0.300 ms for Output across three profiles. This workload measures ordinary rendering and excludes alignment commands.
 
 #### Persistence and undo (C6.2 and C6.4)
 

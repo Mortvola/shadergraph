@@ -4,6 +4,7 @@ import { projectPoint, projectSegment } from '../../src/Scene/guideProjection';
 import { projectSpotLightGuide } from '../../src/Scene/spotLightGuide';
 import CameraProps from '../../src/Renderer/Properties/CameraProps';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
+import { CameraPoseConversion } from '../../src/Renderer/CameraPoseConversion';
 import EditorCamera from '../../src/Renderer/Camera';
 import { RenderView, SubmittedView } from '../../src/Renderer/RenderView';
 
@@ -58,7 +59,104 @@ function verifyCameraGuide(check) {
     'Distant finite far plane was lost at extreme clip ratio');
 }
 
+function verifyPoseConversion(check) {
+  const equal = (a, b, label) => check(a.every((v, i) => Math.abs(v - b[i]) < 1e-5), label);
+  const root = new RenderNode();
+  const parent = new RenderNode();
+  const node = new RenderNode();
+  root.addNode(parent);
+  parent.addNode(node);
+  root.setPosition(2, -1, 3);
+  root.setScale(-2, 3, 1);
+  root.setFromAngles(0.4, -1, 0.7);
+  parent.setScale(1, 0.5, 2);
+  parent.setFromAngles(-0.3, 1, 0.2);
+  node.setScale(0, -2, 1);
+  const runtime = new CameraProps({ fieldOfView: 65, nearClip: 0.2, farClip: 40 }).bind(node);
+  const conversion = new CameraPoseConversion();
+  const editor = new EditorCamera();
+  const source = new RenderView();
+  const target = new RenderView();
+  editor.changeRotation(33, 12);
+  for (const angles of [[0, 0, Math.PI], [Math.PI / 2, 0, 1], [-Math.PI / 2, 0, 0.3],
+    [7, Math.PI / 2, -4], [1, -Math.PI / 2, 0.5], [0.5, 2.5, 6.4]]) {
+    const pose = mat4.translation([1, 2, -3]);
+    mat4.rotateX(pose, angles[0], pose);
+    mat4.rotateY(pose, angles[1], pose);
+    mat4.rotateZ(pose, angles[2], pose);
+    const world = { cameraToWorld: pose, poseRevision: 1 };
+    const near = { angles: angles.map(v => v + 0.01), translate: [0, 0, 0] };
+    const direct = conversion.toLocal(world, null, near);
+    const restored = new RenderNode();
+    restored.setFromAngles(...direct.rotate);
+    equal(restored.transform.slice(0, 12), pose, 'Reconstructed XYZ rotation');
+    check(direct.rotate.every((v, i) => Math.abs(v - angles[i]) < 0.02), 'Nearest equivalent XYZ angles');
+    const local = conversion.toLocal(world, parent);
+    node.setPosition(...local.translate);
+    node.setFromAngles(...local.rotate);
+    runtime.evaluateView(source);
+    equal(source.cameraToWorld, pose, 'Rigid pose under rotated, mirrored and scaled ancestors');
+    editor.moveDirection[0] = editor.currentVelocity[0] = 1;
+    editor.moveCameraTo = vec4.create(10, 10, 10, 1);
+    editor.matchPose(source);
+    const revision = editor.poseRevision;
+    for (let i = 0; i < 30; i++) editor.updatePosition(1 / 60, i);
+    check(editor.poseRevision === revision && editor.rotateX === 337 && editor.finalRotateY === 33,
+      'Matching changed preferences or left movement active');
+    equal(editor.cameraToWorld, pose, 'Editor lost roll or vertical pose');
+    editor.setRotatePoint(vec4.create(2, 1, 0, 1));
+    editor.changeRotation(0, 0);
+    equal(editor.cameraToWorld, pose, 'Changing pivot moved the camera');
+    editor.changeRotation(0.001, 0.001);
+    check(editor.cameraToWorld.every((v, i) => Math.abs(v - pose[i]) < 0.001), 'First navigation jumped');
+    editor.changeRotation(-0.001, -0.001);
+    for (let i = 0; i < 30; i++) {
+      const edit = conversion.toLocal(editor, parent, node);
+      node.setPosition(...edit.translate);
+      node.setFromAngles(...edit.rotate);
+      runtime.evaluateView(source);
+      editor.matchPose(source);
+    }
+    equal(editor.cameraToWorld, pose, 'Repeated conversion drift');
+  }
+  target.lens.matchLens(source.captureLens());
+  source.update(400, 200);
+  target.update(800, 400);
+  equal(target.lens.matrix, source.lens.matrix, 'Perspective snapshot');
+  source.lens.mode = 'Orthographic';
+  source.setViewportPixelSize(800, 399.8);
+  source.update(1600, 800);
+  target.lens.matchLens(source.captureLens());
+  target.update(1200, 600);
+  equal(target.lens.matrix, source.lens.matrix, 'Pixel grid snapshot after resize');
+  runtime.setLens({ projection: 'Orthographic', nearClip: -3, farClip: 10, orthographicSize: 7 });
+  runtime.evaluateView(source);
+  source.update(400, 200);
+  target.lens.matchLens(source.captureLens());
+  target.update(320, 160);
+  equal(target.lens.matrix, source.lens.matrix, 'Authored orthographic snapshot');
+  check(target.lens.verticalFov === 65, 'Matching changed the inactive field of view');
+  editor.changeRotation(24, -10);
+  const beforePivot = mat4.copy(editor.cameraToWorld);
+  editor.setRotatePoint(vec4.create(1, 4, 0, 1));
+  editor.changeRotation(0, 0);
+  equal(editor.cameraToWorld, beforePivot, 'Rebasing a completed orbit changed the pose');
+  const invalid = mat4.identity();
+  invalid[12] = Infinity;
+  let invalidRejected = false;
+  try { conversion.toLocal({ cameraToWorld: invalid }, null); }
+  catch (error) { invalidRejected = error instanceof RangeError; }
+  check(invalidRejected, 'Accepted a nonfinite pose');
+  root.setScale(1, 0, 1);
+  runtime.evaluateView(source);
+  editor.matchPose(source);
+  let rejected = false;
+  try { conversion.toLocal(editor, parent); } catch (error) { rejected = error instanceof RangeError; }
+  check(rejected, 'Accepted a singular ancestor');
+}
+
 export function verifyCamera(check) {
+  verifyPoseConversion(check);
   verifyCameraGuide(check);
   const corner = projectPoint([-2, 2, 0, 2]);
   check(corner?.x === 0 && corner.y === 0, 'Top-left near corner');

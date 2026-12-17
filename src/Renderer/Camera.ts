@@ -1,4 +1,4 @@
-import type { Vec4 } from 'wgpu-matrix';
+import type { Mat4, Vec4 } from 'wgpu-matrix';
 import { vec4, mat4, quat, vec3 } from 'wgpu-matrix';
 import { normalizeDegrees, degToRad, radToDeg } from './Math';
 import { observable, runInAction } from 'mobx';
@@ -16,6 +16,9 @@ export default class EditorCamera implements CameraPose {
   private readonly yaw = quat.identity();
   private readonly movementRotation = mat4.identity();
   private previousYaw = 0;
+  private matchedBasis?: Mat4;
+  private initialPitch = 0;
+  private initialYaw = 0;
 
   @observable
   accessor offset = 5;
@@ -98,29 +101,38 @@ export default class EditorCamera implements CameraPose {
     this.updatePose();
   }
 
+  // Keep preference-backed angles intact. Subsequent orbit input is relative to this pose.
+  matchPose(source: CameraPose) {
+    const pose = source.cameraToWorld;
+    if (!pose.every(Number.isFinite)) throw new RangeError('Camera pose must be finite.');
+    this.stopMovement();
+    this.updateRotation = false;
+    this.initialPitch = this.rotateX;
+    this.initialYaw = this.finalRotateY;
+    // Use the right axis for a stable horizontal heading when looking straight up or down.
+    const heading = Math.hypot(pose[8], pose[10]) < 1e-6
+      ? Math.atan2(-pose[2], pose[0]) : Math.atan2(pose[8], pose[10]);
+    this.rotateY = radToDeg(heading);
+    const basis = this.matchedBasis ??= mat4.identity();
+    mat4.rotationY(-heading, basis);
+    mat4.multiply(basis, pose, basis);
+    basis[12] = basis[13] = basis[14] = 0;
+    for (let i = 0; i < 3; i++) {
+      this.position[i] = pose[12 + i] - pose[8 + i] * this.offset;
+    }
+    vec3.copy(this.position, this.finalTranslate);
+    this.previous.offset = NaN;
+    this.updatePose();
+  }
+
   computeRotationInfo() {
-    const p1 = vec4.transformMat4(vec4.create(0, 0, 0, 1), this.cameraToWorld)
-
-    const transform = mat4.identity()
-    mat4.translate(transform, this.finalTranslate, transform)
-    mat4.rotateY(transform, degToRad(this.finalRotateY), transform)
-    mat4.translate(transform, vec3.negate(this.finalTranslate), transform)
-    mat4.translate(transform, this.position, transform)
-
-    const p2 = vec4.transformMat4(vec4.create(0, 0, 0, 1), transform)
-
-    const v1 = vec3.subtract(p1, p2)
-    v1[1] = 0
-    vec3.normalize(v1, v1)
-
-    const angle = normalizeDegrees(radToDeg(Math.atan2(v1[0], v1[2])))
-
-    this.position = p2;
-    runInAction(() => {
-      this.finalRotateY = 0;
-    })
-    this.rotateY = angle
-    this.finalTranslate = this.rotationPoint.slice()
+    // Fold the completed orbit into the anchor and heading before changing pivot.
+    const angle = this.finalRotateY - this.initialYaw;
+    const pivot = this.finalTranslate;
+    vec3.rotateY(this.position, pivot, degToRad(angle), this.position);
+    this.rotateY = normalizeDegrees(this.rotateY + angle);
+    this.initialYaw = this.finalRotateY;
+    vec3.copy(this.rotationPoint, pivot);
   }
 
   setRotatePoint(point: Vec4) {
@@ -159,11 +171,12 @@ export default class EditorCamera implements CameraPose {
 
     const pose = this.cameraToWorld;
     mat4.translation(pivot, pose);
-    mat4.rotateY(pose, degToRad(this.finalRotateY), pose);
+    mat4.rotateY(pose, degToRad(this.finalRotateY - this.initialYaw), pose);
     mat4.translate(pose, vec3.negate(pivot, this.translation), pose);
     mat4.translate(pose, p, pose);
     mat4.rotateY(pose, degToRad(this.rotateY), pose);
-    mat4.rotateX(pose, degToRad(this.rotateX), pose);
+    if (this.matchedBasis) mat4.multiply(pose, this.matchedBasis, pose);
+    mat4.rotateX(pose, degToRad(this.rotateX - this.initialPitch), pose);
     mat4.translate(pose, vec3.set(0, 0, this.offset, this.translation), pose);
     this.poseRevision++;
   }

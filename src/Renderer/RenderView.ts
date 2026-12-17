@@ -8,6 +8,14 @@ export interface CameraPose {
 
 export type ParticleView = Pick<CameraPose, 'cameraToWorld'>;
 
+export type LensSnapshot = { nearClip: number, farClip: number } & (
+  { projection: 'Perspective', fieldOfView: number }
+  | { projection: 'Orthographic', orthographicSize: number }
+);
+
+const pixelsPerHalfExtent = 80;
+const gridDepth = 200;
+
 export class CameraProjection {
   mode: 'Perspective' | 'Orthographic' = 'Perspective';
   verticalFov = 45;
@@ -26,6 +34,14 @@ export class CameraProjection {
   private previousSize?: number;
   private previousWidth = 0;
   private previousHeight = 0;
+
+  matchLens(snapshot: LensSnapshot) {
+    this.mode = snapshot.projection;
+    this.near = snapshot.nearClip;
+    this.far = snapshot.farClip;
+    if (snapshot.projection === 'Perspective') this.verticalFov = snapshot.fieldOfView;
+    else this.orthographicSize = snapshot.orthographicSize;
+  }
 
   update(aspect: number, width: number, height: number) {
     const sameMode = this.previousMode === this.mode;
@@ -51,9 +67,9 @@ export class CameraProjection {
       // Editor orthographic zoom is defined in viewport pixels, independent of render scale.
       if (sameMode && this.previousSize === undefined
         && this.previousWidth === width && this.previousHeight === height) return;
-      const x = width / 80;
-      const y = height / 80;
-      mat4.ortho(-x, x, -y, y, -200, 200, this.matrix);
+      const x = width / pixelsPerHalfExtent;
+      const y = height / pixelsPerHalfExtent;
+      mat4.ortho(-x, x, -y, y, -gridDepth, gridDepth, this.matrix);
       this.previousSize = undefined;
       this.previousWidth = width;
       this.previousHeight = height;
@@ -84,6 +100,21 @@ export class RenderView {
   private sourceRevision = -1;
   private combinedPose = -1;
   private combinedProjection = -1;
+
+  captureLens(): LensSnapshot {
+    const { mode, verticalFov, orthographicSize, near, far } = this.lens;
+    if (mode === 'Perspective') {
+      return { projection: mode, fieldOfView: verticalFov, nearClip: near, farClip: far };
+    }
+    if (orthographicSize !== undefined) {
+      return { projection: mode, orthographicSize, nearClip: near, farClip: far };
+    }
+    const height = this.viewportHeight || this.height;
+    if (!height) throw new RangeError('A viewport height is required for the editor pixel grid.');
+    return {
+      projection: mode, orthographicSize: height / pixelsPerHalfExtent, nearClip: -gridDepth, farClip: gridDepth,
+    };
+  }
 
   setPose(source: CameraPose) {
     if (source === this.source && source.poseRevision === this.sourceRevision) return;
