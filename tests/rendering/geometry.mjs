@@ -8,7 +8,7 @@ import SceneObject from '../../src/Scene/Types/SceneObject';
 import Renderer from '../../src/Renderer/Renderer';
 import { gpu } from '../../src/Renderer/Gpu';
 import { cube } from '../../src/Renderer/Drawables/Shapes/cube';
-import { box } from '../../src/Renderer/Drawables/Shapes/box';
+import { box, defaultBoxDefinition } from '../../src/Renderer/Drawables/Shapes/box';
 import { GeometryBuilder, maxGeometryVertices, maxGeometryIndices } from '../../src/Renderer/Drawables/Geometry';
 import { plane } from '../../src/Renderer/Drawables/Shapes/plane';
 import { buildFbxGeometry } from '../../src/Fbx/Geometry';
@@ -142,13 +142,50 @@ function verifyShapes() {
     const hit = surface.hitTest(normal.map(v => 2 * v), normal.map(v => -v));
     check(hit?.t === 1.5, 'Cube picking on face ' + face);
   }
-  const legacy = box(2, 4, 6);
-  for (const [axis, half] of [1, 2, 3].entries()) {
-    const origin = [0, 0, 0], ray = [0, 0, 0];
-    origin[axis] = 5;
-    ray[axis] = -1;
-    check(legacy.hitTest(origin, ray)?.t === 5 - half, 'Legacy box dimension ' + axis);
+  verifyBoxes(unit);
+}
+
+function verifyBoxes(unit) {
+  const { width, height, depth, bevelRadius, bevelSegments } = defaultBoxDefinition;
+  check([width, height, depth, bevelRadius, bevelSegments].join() === '1,1,1,0,3', 'Box defaults');
+  const board = { ...defaultBoxDefinition, width: 4, height: 0.125, depth: 2.5 };
+  for (const [surface, dimensions] of [
+    [box(), [1, 1, 1]],
+    [box(2, 4, 6), [2, 4, 6]],
+    [box(board), [4, 0.125, 2.5]],
+    [box({ ...board, bevelSegments: 1 }), [4, 0.125, 2.5]],
+    [box({ ...board, bevelSegments: 64 }), [4, 0.125, 2.5]],
+  ]) {
+    const data = snapshot(surface);
+    check(surface.indexFormat === 'uint16' && data.vertices.length === 24 * 4, 'Flat box topology');
+    for (const key of ['indices', 'normals', 'texcoords']) {
+      check(data[key].join() === unit[key].join(), 'Flat box changed ' + key);
+    }
+    const scale = [...dimensions, 1];
+    check(data.vertices.every((v, i) => v === unit.vertices[i] * scale[i % 4]), 'Box face orientation');
+    check(surface.computeCentroid().join() === '0,0,0,1', 'Box center');
+    for (const [axis, size] of dimensions.entries()) {
+      check(surface.bounds.min[axis] === -size / 2 && surface.bounds.max[axis] === size / 2, 'Box bounds');
+      for (const sign of [-1, 1]) {
+        const origin = [0, 0, 0], ray = [0, 0, 0];
+        origin[axis] = sign * 5;
+        ray[axis] = -sign;
+        check(surface.hitTest(origin, ray)?.t === 5 - size / 2, 'Box face picking');
+        const other = (axis + 1) % 3;
+        origin[other] = dimensions[other] / 2 + 0.01;
+        check(!surface.hitTest(origin, ray), 'Picked outside box bounds');
+      }
+    }
   }
+  for (const key of ['width', 'height', 'depth']) {
+    for (const value of [0, -1, NaN, Infinity, Number.MIN_VALUE, 1e40, '2']) {
+      rejects(() => box({ ...board, [key]: value }), key + ' ' + value);
+    }
+  }
+  for (const value of [0, -1, 1.5, Infinity, NaN]) {
+    rejects(() => box({ ...board, bevelSegments: value }), 'segments ' + value);
+  }
+  rejects(() => box({ ...board, bevelRadius: 0.01 }), 'unsupported bevel');
 }
 
 // Exercise the real ASCII parser, transform hierarchy, model cache and Mesh upload.

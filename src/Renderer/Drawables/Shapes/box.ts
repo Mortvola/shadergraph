@@ -1,4 +1,21 @@
-import { GeometryBuilder } from '../Geometry';
+import { GeometryBuilder, type GeometryData } from '../Geometry';
+
+// Full outer dimensions in local X, Y and Z, centered on the origin.
+export interface BoxDefinition {
+  width: number;
+  height: number;
+  depth: number;
+  bevelRadius: number;
+  bevelSegments: number;
+}
+
+export const defaultBoxDefinition: Readonly<BoxDefinition> = Object.freeze({
+  width: 1,
+  height: 1,
+  depth: 1,
+  bevelRadius: 0,
+  bevelSegments: 3,
+});
 
 // One UV square per face. The two tangent axes preserve the original Cube orientation.
 const faces = [
@@ -11,11 +28,28 @@ const faces = [
 ];
 const corners = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
-export function box(width = 2, height = 2, depth = 2) {
-  const half = [width / 2, height / 2, depth / 2];
-  if (!half.every(value => Math.fround(value) > 0 && Number.isFinite(Math.fround(value)))) {
+function halfExtent(size: number) {
+  const half = Math.fround(size / 2);
+  if (!Number.isFinite(size) || !Number.isFinite(half) || half <= 0) {
     throw new RangeError('Expected positive finite box dimensions');
   }
+  return half;
+}
+
+export function box(definition: Readonly<BoxDefinition>): GeometryData;
+export function box(width?: number, height?: number, depth?: number): GeometryData;
+export function box(
+  input: number | Readonly<BoxDefinition> = defaultBoxDefinition.width,
+  height = defaultBoxDefinition.height,
+  depth = defaultBoxDefinition.depth,
+) {
+  const definition = typeof input === 'number' ? { ...defaultBoxDefinition, width: input, height, depth } : input;
+  const half = [halfExtent(definition.width), halfExtent(definition.height), halfExtent(definition.depth)];
+  if (definition.bevelRadius !== 0) throw new RangeError('Only flat boxes are supported');
+  if (!Number.isSafeInteger(definition.bevelSegments) || definition.bevelSegments < 1) {
+    throw new RangeError('Expected a positive integer bevel segment count');
+  }
+  // Flat faces need no subdivisions, regardless of the selected bevel detail.
   const mesh = new GeometryBuilder(24, 36);
   const face = [0, 0, 0, 0];
   const position = [0, 0, 0];

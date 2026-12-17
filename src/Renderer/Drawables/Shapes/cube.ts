@@ -1,5 +1,5 @@
-import { box } from './box';
+import { box, defaultBoxDefinition } from './box';
 
 export function cube() {
-  return box(1, 1, 1);
+  return box(defaultBoxDefinition);
 }
