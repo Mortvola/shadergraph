@@ -146,6 +146,7 @@ export interface SceneInterface {
 
   renameNode(node: SceneNode, name: string): Promise<void>;
 
+  readonly meshErrors: Map<SceneNode, string>;
   treeError: string | null;
 
 

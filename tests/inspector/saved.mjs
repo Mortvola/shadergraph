@@ -31,13 +31,16 @@ try {
   const emitter = await createScene(db, 'Emitter');
   const meshStage = await createScene(db, 'Mesh stage');
   const panel = await createScene(db, 'Panel');
+  const rack = await createScene(db, 'Rack');
+  const workshop = await createScene(db, 'Workshop');
   const { clip } = await post('animation-clips', {
     name: 'Slide', parentId: project.rootFolder, projectId: project.id,
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
-  for (const asset of [world, stage, rig, box, emitter, meshStage, panel]) {
+  for (const asset of [world, stage, rig, box, emitter, meshStage, panel, rack, workshop]) {
+    const type = [world, stage, meshStage, workshop].includes(asset) ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
-      [asset.name, [world, stage, meshStage].includes(asset) ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
+      [asset.name, type, asset.id, project.rootFolder]);
     const components = { Transform: {} };
     if (asset === stage || asset === meshStage) {
       components.Light = { lightType: 'directional', castShadows: true };
@@ -77,12 +80,15 @@ try {
   await place(stage, box);
   await place(meshStage, panel);
   await place(meshStage, panel);
+  await place(rack, panel);
+  for (let i = 0; i < 100; i++) await place(workshop, rack);
   const cubeProps = async () => (await db.query(
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;
   const original = await cubeProps();
+  const fixtures = JSON.stringify({ world, stage, meshStage, workshop, projectId: project.id });
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
-    evaluate(`window.verifySavedGeometry(${JSON.stringify({ world, stage, meshStage, projectId: project.id })})`),
+    evaluate(`window.verifySavedGeometry(${fixtures})`),
   [omitFont], 'es', origin);
   assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
   console.log('Saved geometry checks passed', geometry);

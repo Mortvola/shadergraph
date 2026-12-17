@@ -474,8 +474,13 @@ class SceneNode {
         drawable.enabled = preview?.components?.cubeEnabled?.[0] !== 0;
         runtime.material.setPose(preview?.components, preview?.materialMasks, preview?.pinnedMaterials);
       },
-      () => runInAction(() => {
-        this.scene.treeError = 'Could not render the ' + (cube ? 'cube' : 'mesh') + '. Reopen the scene to retry.';
+      failed => runInAction(() => {
+        if (failed) {
+          this.scene.meshErrors.set(this, 'Could not render the ' + (cube ? 'cube' : 'mesh')
+            + ' on ' + this.sceneObject.name.get() + '. Reopen the scene to retry.');
+        } else {
+          this.scene.meshErrors.delete(this);
+        }
       }),
     );
   }

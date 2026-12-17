@@ -263,7 +263,19 @@ class Scene implements SceneInterface {
   }> = new Map()
 
   @observable
-  accessor treeError: string | null = null;
+  private accessor hierarchyError: string | null = null;
+
+  // A recovered placement must not clear another placement's error or a
+  // hierarchy failure. Keep only bindings that currently have a failure.
+  readonly meshErrors = observable.map<SceneNode, string>(undefined, { deep: false });
+
+  get treeError(): string | null {
+    return this.hierarchyError ?? this.meshErrors.values().next().value ?? null;
+  }
+
+  set treeError(value: string | null) {
+    this.hierarchyError = value;
+  }
 
   readonly references = new ReferenceRemapper();
 

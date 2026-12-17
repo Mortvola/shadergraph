@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.4.5 complete. M2.4.6 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.4 complete. M2.5 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -160,7 +160,7 @@ Completed 2026-12-17. The existing Cube descriptor and renderer passed the compa
 - [x] [M2.1](#m21) Generate a centered box with positive width, height and depth. Start with unit dimensions, zero radius and three segments per rounded edge. Preserve flat faces and existing UV orientation at zero radius.
 - [x] [M2.2](#m22) Add a local bevel radius and integer segment count. One segment produces a chamfer. Additional segments approximate a rounded edge. Join faces, edges and corners without cracks, inverted faces or unintended shading seams.
 - [x] [M2.3](#m23) Define behavior at half the smallest dimension, where flat regions can collapse. Test thin boards, extreme aspect ratios, invalid inputs and reducing dimensions below an existing bevel diameter. Never silently rewrite inherited inputs.
-- [ ] [M2.4](#m24) Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
+- [x] [M2.4](#m24) Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
 - [ ] **M2.5** Test the tabletop, a piano panel and a sofa cushion under grazing light. Compare flat and rounded versions with the same camera and material.
 
 **Acceptance.** Widening the tabletop preserves its specified local radius. A checker texture reveals no accidental flips. Clicking through a cut-away corner selects the object behind it. Shadows and outlines follow the rounded silhouette. Undo, redo, cancel, prefab revert and reopening restore the expected geometry.
@@ -212,7 +212,7 @@ The generator computes the inset before converting coordinates to float32. An ax
 - [x] [M2.4.3](#m243) Bind loaded Mesh components to the renderer, bind materials and shadows, and update bounds, rendering, picking and outlines together. Acquire a valid replacement before releasing the previous mesh.
 - [x] [M2.4.4](#m244) Add creation commands and inspector controls. Show the effective radius when constrained and explain invalid input.
 - [x] [M2.4.5](#m245) Integrate live editing, cancellation, per-field prefab overrides, apply/revert and undo/redo. Keep the previous valid preview on invalid input. Group a continuous edit into one history entry.
-- [ ] **M2.4.6** Verify saved scenes, nested prefabs, Cube compatibility, performance and resource lifetime through repeated editing and reopening.
+- [x] [M2.4.6](#m246) Verify saved scenes, nested prefabs, Cube compatibility, performance and resource lifetime through repeated editing and reopening.
 
 <a id="m240"></a>
 #### M2.4.0 — Mesh descriptor and runtime
@@ -294,7 +294,29 @@ Completed 2026-12-17. [Mesh numeric fields](../src/Inspector/Mesh.tsx) use the e
 
 The inspector shows pending overrides in blue and enables Undo during a changed preview. Each dimension, bevel setting, material and shadow flag has its own override. A constrained radius remains derived. For example, setting Height to 0.4 on a placement inheriting a radius of 0.25 gives an effective radius of 0.2. Only Height becomes a local override. A flat box keeps its segment count and the label still offers Apply and Revert for a local segment override.
 
-**Verification.** Run `npm run test:inspector-saved`, `npm run test:inspector` and `npm run test:scene-history`. The [browser checks](../tests/inspector/mesh.jsx) exercise live bounds, shared geometry, cancellation, invalid drafts, sparse saved overrides, label actions and history. The [scene history tests](../tests/scene-history/scene-history.test.cjs) check write counts, nested material overrides, invalid input during Undo and cancellation of a precision repair. Repeated editing and resource stress tests remain in M2.4.6.
+**Verification.** Run `npm run test:inspector-saved`, `npm run test:inspector` and `npm run test:scene-history`. The [browser checks](../tests/inspector/mesh.jsx) exercise live bounds, shared geometry, cancellation, invalid drafts, sparse saved overrides, label actions and history. The [scene history tests](../tests/scene-history/scene-history.test.cjs) check write counts, nested material overrides, invalid input during Undo and cancellation of a precision repair. M2.4.6 covers repeated edits and resource lifetime.
+
+<a id="m246"></a>
+#### M2.4.6 — Integration and geometry lifetime verification
+
+Completed 2026-12-17. The [saved WebGPU fixture](../tests/rendering/saved-geometry.mjs) recreates the renderer on the same device and runs the [Mesh stress test](../tests/rendering/mesh-stress.mjs) against temporary PostgreSQL data. Each of 100 Rack placements contains a Panel with radius 0.25 and three bevel segments. The fixture drives the inspector property targets and the production save queue.
+
+| Workload | Observed result |
+| --- | --- |
+| Open 100 identical nested panels | One geometry, four geometry buffers, three instance buffers and one main draw |
+| Ten stationary frames, ten navigation frames and ten material and shadow changes | Zero extra geometry builds or uploads |
+| Increase the requested radius 100 times after reaching the maximum | No additional builds. Cancel returned to the original shared batch. |
+| Preview 300 distinct widths, waiting for every fifth replacement | 300 builds and 1,200 geometry buffers allocated cumulatively. One undo entry. Unchanged siblings retained the original batch. |
+| Undo, redo and transfer the width to Rack | Undo reused the shared original. Transfer converged on one geometry. Undo and redo restored the expected inheritance. |
+| Reopen 20 times, alternating Revert and a new width edit | Each load restored the preceding saved values. Every close left zero tracked geometry and instance buffers. |
+
+The Mesh workload recorded 345 builds, 3,077,616 bytes uploaded at creation and zero subsequent geometry writes. The 300 previews took 359 ms in one local headless Chrome run on macOS arm64. This includes asynchronous waits. Timing is informational. The assertions check work counts and ownership. After a replacement request returned, at most three geometries remained held across all placements (shared original, visible edit and pending edit). The probe counts explicit buffer destruction and excludes renderer initialization, driver memory and unrelated allocations. M5 will evaluate caching against these measurements.
+
+**Failure recovery.** The [lifetime fixture](../tests/rendering/geometry-lifetime.mjs) injects allocation failures, delayed and rejected material requests, device replacement with a pending edit and device loss. A recovered binding previously left a stale scene warning. The scene now tracks failures by placement and removes each warning on successful replacement or disposal. Unrelated hierarchy errors survive recovery. Device replacement verifies fresh acquisition and stale request rejection. Full renderer recovery after device loss is outside this check.
+
+**Cube compatibility.** A read-only check of The Music Room at 1400 × 1050 in Reference Photo Output found zero differing pixels against the M1.4 capture. The 331 Cube placements shared one geometry (1,032 bytes) and used 331 batches with 24 materials. Picking hit the Inlaid top. The count and checksum of 706 stored component rows, including their row versions, matched before and after. The automated fixture separately verifies 100 Cube reloads and checks the source Cube row.
+
+**Verification.** Run `npm run test:inspector-saved`, `npm run test:rendering`, `npm run test:scene-history` and `npm run test:inspector`. The local Music Room comparison requires the saved M1.4 reference capture and is separate from these tests. M2.5 covers visual evaluation under grazing light.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule

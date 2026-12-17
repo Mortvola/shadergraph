@@ -10,6 +10,7 @@ import { litDescriptor } from './shaders/descriptors/LitDescriptor';
 // One binding owns the presented lease and at most one replacement. Material
 // preparation may finish out of order, so only the pending lease can publish.
 export default class MeshBinding {
+  private hasError = false;
   private current?: GeometryLease;
   private pending?: GeometryLease;
   drawable?: DrawableComponent;
@@ -20,7 +21,7 @@ export default class MeshBinding {
     readonly runtime: CubeRuntime | MeshRuntime,
     private readonly materialChanged: () => void,
     private readonly prepare: (drawable: DrawableComponent) => void,
-    private readonly failed: () => void,
+    private readonly reportFailure: (failed: boolean) => void,
   ) {
     runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
     runtime.onMaterialChange = () => {
@@ -85,12 +86,19 @@ export default class MeshBinding {
       runtime.bindDrawable(drawable);
       this.node.addComponent(drawable);
       old?.release();
+      this.setFailure(false);
     } catch {
       if (lease && lease !== this.pending) return;
       this.pending?.release();
       this.pending = undefined;
-      this.failed();
+      this.setFailure(true);
     }
+  }
+
+  private setFailure(failed: boolean) {
+    if (this.hasError === failed) return;
+    this.hasError = failed;
+    this.reportFailure(failed);
   }
 
   private detach() {
@@ -111,5 +119,6 @@ export default class MeshBinding {
     this.pending?.release();
     this.pending = undefined;
     this.detach();
+    this.setFailure(false);
   }
 }

@@ -3,13 +3,14 @@ import { geometryManager } from '../../src/Renderer/GeometryManager';
 import { defaultBoxDefinition } from '../../src/Renderer/Drawables/Shapes/BoxDefinition';
 import { gpu } from '../../src/Renderer/Gpu';
 import DrawableComponent from '../../src/Renderer/Drawables/DrawableComponent';
+import Scene from '../../src/Scene/Types/Scene';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 
-function makeCube() {
-  const components = new Map([['Transform', {}], ['Cube', {}]]);
-  const object = SceneObject.fromDescriptor({ id: 1, name: 'Cube', components: [...components.keys()] }, components);
-  return new SceneNode(1, 1, object, {});
+function makeNode(type = 'Cube', props = {}) {
+  const components = new Map([['Transform', {}], [type, props]]);
+  const object = SceneObject.fromDescriptor({ id: 1, name: type, components: [...components.keys()] }, components);
+  return new SceneNode(1, 1, object, new Scene(1));
 }
 
 // Count actual destruction, including buffers allocated before a synchronous failure.
@@ -97,7 +98,7 @@ export async function verifyGeometryLifetime(check, renderer) {
       pending.push({ ...request, batch });
       return request.promise;
     };
-    const node = makeCube();
+    const node = makeNode();
     const original = pending[0].batch;
     check(original.vertexBuffer !== copy.vertexBuffer, 'Reacquired destroyed geometry');
     node.cubeRuntime.materialId = 1;
@@ -119,7 +120,7 @@ export async function verifyGeometryLifetime(check, renderer) {
     await Promise.resolve();
     check(!node.cubeDrawable, 'Late material resurrected the cube');
 
-    const failed = makeCube();
+    const failed = makeNode();
     pending[3].reject(failure);
     await Promise.resolve();
     check(failed.scene.treeError && !failed.cubeDrawable, 'Current material failure was ignored');
@@ -127,14 +128,47 @@ export async function verifyGeometryLifetime(check, renderer) {
     failed.cubeRuntime.materialId = 1;
     pending[4].resolve({});
     await Promise.resolve();
-    check(failed.cubeDrawable, 'Could not reacquire after failure');
+    check(failed.cubeDrawable && !failed.scene.treeError, 'Could not reacquire after failure');
     failed.sceneObject.removeComponent('Cube');
     failed.syncRenderComponent('Cube');
     allReleased('Component removal');
 
     // Device replacement is isolated to this browser fixture. No renderer-wide
     // recovery is required for the new device to acquire a fresh mesh batch.
-    const displaced = makeCube();
+    const displaced = makeNode();
+    const oldRequest = pending.at(-1);
+    const panel = makeNode('Mesh', { geometry: slab });
+    const initial = pending.at(-1);
+    initial.resolve({ drawable: initial.batch });
+    await Promise.resolve();
+    const resize = width => panel.sceneObject.components.Mesh.applyModifications({ geometry: { width } }, false);
+    const visible = panel.meshDrawable;
+    failAt = allocations + 3;
+    resize(4);
+    check(panel.scene.treeError && !panel.meshLoading && panel.meshDrawable === visible &&
+      !destroyed.has(initial.batch.vertexBuffer), 'Allocation failure removed the visible panel');
+    resize(5);
+    const slow = pending.at(-1);
+    resize(6);
+    const rejected = pending.at(-1);
+    rejected.reject(failure);
+    slow.resolve({ drawable: slow.batch });
+    await Promise.resolve();
+    check(panel.meshDrawable === visible && !panel.meshLoading &&
+      destroyed.has(slow.batch.vertexBuffer) && destroyed.has(rejected.batch.vertexBuffer),
+      'Stale completion or rejection displaced the visible panel');
+    panel.scene.treeError = 'Hierarchy error';
+    resize(7);
+    const recovered = pending.at(-1);
+    recovered.resolve({ drawable: recovered.batch });
+    await Promise.resolve();
+    check(panel.meshDrawable.drawable === recovered.batch && destroyed.has(initial.batch.vertexBuffer),
+      'Panel failed to recover after allocation or material failure');
+    check(panel.scene.treeError === 'Hierarchy error', 'Mesh recovery cleared an unrelated failure');
+    panel.scene.treeError = null;
+    check(!panel.scene.treeError, 'Mesh recovery retained a stale error');
+    resize(8);
+    const inFlight = pending.at(-1);
     let rebound;
     let invalidated = 0;
     const oldCube = geometryManager.acquireCube(true, () => {
@@ -157,17 +191,24 @@ export async function verifyGeometryLifetime(check, renderer) {
       const again = acquireSlab();
       check(again.batch === rebound.batch, 'Stale release evicted the replacement');
       again.release();
-      pending[5].resolve({});
+      oldRequest.resolve({});
+      inFlight.resolve({ drawable: inFlight.batch });
       await Promise.resolve();
-      check(!displaced.cubeDrawable, 'Old-device material attached after replacement');
+      check(!displaced.cubeDrawable && !panel.meshDrawable && !panel.meshLoading,
+        'Old-device drawable survived replacement');
+      const freshPanel = makeNode('Mesh', { geometry: slab });
+      const request = pending.at(-1);
+      request.resolve({ drawable: request.batch });
+      await Promise.resolve();
+      check(freshPanel.meshDrawable.drawable === rebound.batch, 'New panel missed the replacement geometry');
       let lost = false;
       const fresh = geometryManager.acquireCube(false, () => { lost = true; });
-      check(fresh.batch.vertexBuffer !== pending[5].batch.vertexBuffer, 'Reused old device buffers');
+      check(fresh.batch.vertexBuffer !== oldRequest.batch.vertexBuffer, 'Reused old device buffers');
       const error = await replacement.popErrorScope();
       check(!error, error?.message);
       replacement.destroy();
       await replacement.lost;
-      check(lost && !gpu.d && invalidated === 4, 'Device loss retained a cached batch');
+      check(lost && !freshPanel.meshDrawable && !gpu.d && invalidated === 4, 'Device loss retained a cached batch');
       rebound.release();
       fresh.release();
     } finally {

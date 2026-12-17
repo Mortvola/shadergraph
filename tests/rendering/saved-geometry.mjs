@@ -9,6 +9,7 @@ import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { check } from '../inspector/input.mjs';
+import { verifyMeshStress } from './mesh-stress.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
 async function ready(scene, nodes) {
@@ -21,12 +22,12 @@ async function ready(scene, nodes) {
 }
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
-window.verifySavedGeometry = async ({ projectId, world, stage, meshStage }) => {
+window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, workshop }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
   // Initialize shadow passes, then exclude the floor from mesh counts and picks.
-  const renderer = await Renderer.create();
+  let renderer = await Renderer.create();
   renderer.scene.removeNode(renderer.floor);
   const canvas = document.createElement('canvas');
   canvas.width = 320;
@@ -46,7 +47,7 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage }) => {
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Fixture', shaderId: 1, properties: [] }));
 
-  const { counts, live, instances, restore } = trackGeometry(device);
+  let { counts, live, instances, restore } = trackGeometry(device);
   function checkBuffers(geometries, batches, stage) {
     check(live.size === 4 * geometries && instances.size === 3 * batches,
       stage + ' live geometry/instance buffers ' + [live.size, instances.size]);
@@ -196,10 +197,23 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage }) => {
       panels.dispose();
     }
     checkBuffers(0, 0, 'Mesh prefab disposal');
+    // Recreate the renderer on the same device after the old scene is gone.
+    // Restart the probe after initialization. Renderer-owned 2D buffers use
+    // the same labels as the per-batch instance buffers.
+    const originalRenderer = counts;
+    restore();
+    renderer.clearCanvas(canvas);
+    renderer = await Renderer.create(false);
+    renderer.setCanvas(canvas);
+    store.mainView = renderer;
+    ({ counts, live, instances, restore } = trackGeometry(device));
+    const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers });
     const error = await device.popErrorScope();
     check(!error, error?.message);
-    return { cycles, reloads, total: counts, liveAfterClose: live.size + instances.size };
+    const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));
+    return { cycles, reloads, stress, total, liveAfterClose: live.size + instances.size };
   } finally {
+    renderer.clearCanvas(canvas);
     restore();
   }
 };

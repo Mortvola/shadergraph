@@ -1441,7 +1441,7 @@ function transformNode(id, transform = {}, extra = {}) {
   const object = sceneObjectModule.default.fromDescriptor(
     { id, name: 'Object', components: Object.keys(components) }, new Map(Object.entries(components)),
   );
-  return new SceneNode.default(id, 1, object, {});
+  return new SceneNode.default(id, 1, object, { meshErrors: new Map() });
 }
 
 test('world queries coalesce writes, skip unchanged branches and refresh cube bounds after a move', () => {
@@ -3831,12 +3831,14 @@ test('Mesh keeps its displayed geometry and bounds until the latest replacement 
   await new Promise(setImmediate);
   assert.equal(node.meshLoading, false);
   assert.equal(node.meshDrawable, second);
+  assert.ok(node.scene.meshErrors.has(node));
   near(node.meshWorldBounds.max, [9, 13, 3]);
   parent.transformRuntime.setPosition(2, 3, 4);
   near(node.meshWorldBounds.max, [6, 15, 7]);
   resize(10);
   node.releaseBindings();
   await complete(4);
+  assert.equal(node.scene.meshErrors.size, 0);
   assert.equal(node.meshDrawable, undefined);
   assert.equal(node.meshWorldBounds, undefined);
   assert.equal(node.renderNode.components.size, 0);
