@@ -23,9 +23,9 @@ import {
   type LightPropsInterface, type TransformPropsInterface,
 } from '../../Renderer/Types';
 import ParticleSystem from '../../Renderer/ParticleSystem/ParticleSystem';
-import DrawableComponent from '../../Renderer/Drawables/DrawableComponent';
-import { geometryManager, type GeometryLease } from '../../Renderer/GeometryManager';
-import { litDescriptor } from '../../Renderer/shaders/descriptors/LitDescriptor';
+import MeshBinding from '../../Renderer/MeshBinding';
+import type MeshProps from '../../Renderer/Properties/MeshProps';
+import type MeshRuntime from '../../Renderer/MeshRuntime';
 import TransformRuntime from '../../Renderer/TransformRuntime';
 import Http from '../../Http/src';
 import type ModifierNode from './ModifierNode';
@@ -131,6 +131,7 @@ class SceneNode {
     if (light) light.runtime.reset(light);
     const cube = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
     cube?.resetRuntime();
+    (this.sceneObject.components.Mesh as MeshProps | undefined)?.resetRuntime();
     this.liveCube?.material.reset();
     const player = this.sceneObject.components[ComponentType.AnimationPlayer] as AnimationPlayer | undefined;
     player?.resetRuntime();
@@ -141,30 +142,23 @@ class SceneNode {
     for (const child of this.children) child.resetRuntime();
   }
 
-  private cubeBounds?: { revision: number; min: number[]; max: number[] };
+  private binding?: MeshBinding;
+  private materialBinding?: ReturnType<typeof createAtom>;
 
-  // The built-in cube spans [-0.5, 0.5] on every axis. Project its half extents
-  // through the world basis, including shear from non-uniform parent scales.
-  get cubeWorldBounds() {
-    if (!this.liveCube) return;
-    const bounds = this.cubeBounds ??= { revision: -1, min: [0, 0, 0], max: [0, 0, 0] };
-    const revision = this.renderNode.worldRevision;
-    if (bounds.revision !== revision) {
-      const m = this.renderNode.transform;
-      for (let i = 0; i < 3; i++) {
-        const extent = (Math.abs(m[i]) + Math.abs(m[i + 4]) + Math.abs(m[i + 8])) * 0.5;
-        bounds.min[i] = m[i + 12] - extent;
-        bounds.max[i] = m[i + 12] + extent;
-      }
-      bounds.revision = revision;
-    }
-    return bounds;
+  private liveCube?: CubeRuntime;
+  private liveMesh?: MeshRuntime;
+
+  get meshRuntime(): (Pick<MeshRuntime, 'materialId' | 'castShadows' | 'geometry'> & {
+    readonly material: MaterialHandle,
+  }) | undefined {
+    return this.liveMesh;
   }
 
-  private cubeDrawable?: DrawableComponent;
-  private liveCube?: CubeRuntime;
-  private materialBinding?: ReturnType<typeof createAtom>;
-  private cubeLease?: GeometryLease;
+  get meshWorldBounds() { return this.binding?.worldBounds; }
+  get cubeWorldBounds() { return this.liveCube && this.meshWorldBounds; }
+  get meshLoading() { return this.binding?.loading ?? false; }
+  get meshDrawable() { return this.binding?.drawable; }
+  private get cubeDrawable() { return this.liveCube && this.meshDrawable; }
 
   get cubeRuntime(): (Pick<CubeRuntime, 'materialId' | 'castShadows'> & {
     readonly material: MaterialHandle,
@@ -177,6 +171,7 @@ class SceneNode {
   }
 
   materialChannels(key: MaterialKey) {
+    if (key.startsWith('material:Mesh:')) return this.liveMesh?.material.channels(key);
     return key.startsWith('material:Cube:') ? this.liveCube?.material.channels(key)
       : this.particleSystem?.runtime.material.channels(key);
   }
@@ -232,7 +227,7 @@ class SceneNode {
     this.syncRenderComponent(ComponentType.AnimationPlayer);
     this.transformChanged();
     // Acquire only after the rest of the placement has initialized successfully.
-    this.syncRenderComponent(ComponentType.Cube);
+    this.syncMesh();
   }
 
   isAncestor(node: SceneNode): boolean {
@@ -426,8 +421,8 @@ class SceneNode {
       return;
     }
 
-    if (type === ComponentType.Cube) {
-      this.syncCube();
+    if (type === ComponentType.Cube || type === ComponentType.Mesh) {
+      this.syncMesh();
       return;
     }
     if (type !== ComponentType.ParticleSystem) {
@@ -459,64 +454,30 @@ class SceneNode {
     this.renderNode.removeComponent(system);
   }
 
-  private detachCube() {
-    this.liveCube?.bindDrawable(undefined);
-    if (this.cubeDrawable) {
-      this.renderNode.removeComponent(this.cubeDrawable);
-      this.cubeDrawable = undefined;
-    }
-    this.cubeLease?.release();
-    this.cubeLease = undefined;
-  }
-
-  private releaseCube() {
-    if (!this.liveCube) return;
-    this.liveCube.material.clear();
-    this.liveCube.material.resolve = undefined;
-    this.liveCube.onMaterialChange = undefined;
-    this.detachCube();
-  }
-
-  private syncCube() {
-    const props = this.sceneObject.components[ComponentType.Cube] as CubeProps | undefined;
-    const runtime = props?.runtime;
-    if (this.liveCube === runtime) return;
-    this.releaseCube();
-    this.liveCube = runtime;
-    if (runtime) {
-      runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
-      runtime.onMaterialChange = () => { void this.refreshCubeMaterial(); };
-    }
-    void this.refreshCubeMaterial();
-  }
-
-  private async refreshCubeMaterial() {
+  private syncMesh() {
+    const components = this.sceneObject.components;
+    const cube = components.Cube as CubeProps | undefined;
+    const mesh = components.Mesh as MeshProps | undefined;
+    const runtime = mesh?.runtime ?? cube?.runtime;
+    if (this.binding?.runtime === runtime) return;
+    this.binding?.dispose();
+    this.binding = undefined;
+    this.liveCube = cube?.runtime;
+    this.liveMesh = mesh?.runtime;
     this.materialBinding?.reportChanged();
-    const runtime = this.liveCube;
     if (!runtime) return;
-    const materialId = runtime.materialId;
-    let lease: GeometryLease | undefined;
-    try {
-      // Acquire first so the last cube changing materials never loses its geometry.
-      lease = geometryManager.acquireCube(materialId !== undefined, () => {
-        if (this.cubeLease === lease) this.detachCube();
-      });
-      this.detachCube();
-      this.cubeLease = lease;
-      const drawable = await DrawableComponent.create(lease.batch, materialId ?? { shaderDescriptor: litDescriptor });
-      if (this.cubeLease !== lease) return;
-      runtime.bindDrawable(drawable);
-      drawable.enabled = this.positionPreview?.components?.cubeEnabled?.[0] !== 0;
-      drawable.materialRuntime = runtime.material;
-      const preview = this.positionPreview;
-      runtime.material.setPose(preview?.components, preview?.materialMasks, preview?.pinnedMaterials);
-      this.cubeDrawable = drawable;
-      this.renderNode.addComponent(drawable);
-    } catch {
-      if (lease && this.cubeLease !== lease) return;
-      this.detachCube();
-      runInAction(() => { this.scene.treeError = 'Could not render the cube. Reopen the scene to retry.'; });
-    }
+    this.binding = new MeshBinding(this.renderNode, runtime,
+      () => this.materialBinding?.reportChanged(),
+      drawable => {
+        if (!cube) return;
+        const preview = this.positionPreview;
+        drawable.enabled = preview?.components?.cubeEnabled?.[0] !== 0;
+        runtime.material.setPose(preview?.components, preview?.materialMasks, preview?.pinnedMaterials);
+      },
+      () => runInAction(() => {
+        this.scene.treeError = 'Could not render the ' + (cube ? 'cube' : 'mesh') + '. Reopen the scene to retry.';
+      }),
+    );
   }
 
   // Only permanent removal tears down bindings. Reparenting within a graph
@@ -527,7 +488,8 @@ class SceneNode {
     this.setPositionPreview();
     const player = this.sceneObject.components.AnimationPlayer as AnimationPlayer | undefined;
     player?.runtime.bind();
-    this.releaseCube();
+    this.binding?.dispose();
+    this.binding = undefined;
     this.releaseEmitter();
   }
 

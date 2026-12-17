@@ -29,15 +29,23 @@ try {
   const rig = await createScene(db, 'Rig');
   const box = await createScene(db, 'Box');
   const emitter = await createScene(db, 'Emitter');
+  const meshStage = await createScene(db, 'Mesh stage');
+  const panel = await createScene(db, 'Panel');
   const { clip } = await post('animation-clips', {
     name: 'Slide', parentId: project.rootFolder, projectId: project.id,
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
-  for (const asset of [world, stage, rig, box, emitter]) {
+  for (const asset of [world, stage, rig, box, emitter, meshStage, panel]) {
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
-      [asset.name, asset === world || asset === stage ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
+      [asset.name, [world, stage, meshStage].includes(asset) ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
     const components = { Transform: {} };
-    if (asset === stage) components.Light = { lightType: 'directional', castShadows: true };
+    if (asset === stage || asset === meshStage) {
+      components.Light = { lightType: 'directional', castShadows: true };
+    }
+    if (asset === panel) {
+      components.Transform.translate = [0, 1, 0];
+      components.Mesh = { geometry: { type: 'box', bevelRadius: 0.25 } };
+    }
     if (asset === world) {
       components.Light = { lightType: 'directional' };
       components.Camera = {};
@@ -67,12 +75,14 @@ try {
   await place(world, rig);
   await place(stage, box);
   await place(stage, box);
+  await place(meshStage, panel);
+  await place(meshStage, panel);
   const cubeProps = async () => (await db.query(
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;
   const original = await cubeProps();
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
-    evaluate(`window.verifySavedGeometry(${JSON.stringify({ world, stage, projectId: project.id })})`),
+    evaluate(`window.verifySavedGeometry(${JSON.stringify({ world, stage, meshStage, projectId: project.id })})`),
   [omitFont], 'es', origin);
   assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
   console.log('Saved geometry checks passed', geometry);

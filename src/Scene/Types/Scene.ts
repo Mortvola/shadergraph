@@ -624,7 +624,12 @@ class Scene implements SceneInterface {
         if (wasSavingProperty && this.saves.errors.has('component-property-edit')) {
           throw new Error('Resolve the component property save failure first.');
         }
-        const saved = this.objects.get(objectId)?.components.get(componentType);
+        const components = this.objects.get(objectId)?.components;
+        if (added && ((componentType === ComponentType.Mesh && components?.has(ComponentType.Cube))
+          || (componentType === ComponentType.Cube && components?.has(ComponentType.Mesh)))) {
+          throw new Error('Cube and Mesh cannot share a scene object.');
+        }
+        const saved = components?.get(componentType);
         const snapshot = props ?? saved;
         if (!snapshot || (added && saved)) {
           throw new Error('The component is already in the requested state.');

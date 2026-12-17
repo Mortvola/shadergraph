@@ -520,7 +520,7 @@ async function measure(renderer, device) {
   }
   async function ready(nodes) {
     const deadline = performance.now() + 10000;
-    while (nodes.some(n => !n.cubeDrawable)) {
+    while (nodes.some(n => !n.cubeDrawable || n.meshLoading)) {
       check(!scene.treeError && performance.now() < deadline, scene.treeError || 'Cube setup timed out');
       await new Promise(resolve => setTimeout(resolve, 1));
     }

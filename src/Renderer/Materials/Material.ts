@@ -105,6 +105,7 @@ class Material implements MaterialInterface {
     if (shaderId && shaderDescriptor && pipeline.fragmentStageBindings) {
       const { properties } = pipeline.fragmentStageBindings;
       this.plans.Cube = compileUniforms('Cube', shaderId, shaderDescriptor, properties);
+      this.plans.Mesh = compileUniforms('Mesh', shaderId, shaderDescriptor, properties);
       this.plans.ParticleSystem = compileUniforms('ParticleSystem', shaderId, shaderDescriptor, properties);
     }
     this.textures = textures;

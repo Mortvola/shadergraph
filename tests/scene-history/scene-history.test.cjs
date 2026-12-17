@@ -123,7 +123,11 @@ const meshSchema = load('src/Properties/Mesh.ts', {
 const inheritance = load('src/Properties/Inheritance.ts', {
   '../Renderer/Types': rendererTypes, './Particles': particleSchema, './Mesh': meshSchema,
 });
-const cubeGeometry = { acquireCube: () => ({ batch: { mesh: 'cube mesh' }, release() {} }) };
+function geometryLease({ width, height, depth } = boxDefinition.defaultBoxDefinition) {
+  const max = [width / 2, height / 2, depth / 2];
+  return { batch: { mesh: { bounds: { min: max.map(v => -v), max } } }, release() {} };
+}
+const cubeGeometry = { acquireCube: () => geometryLease(), acquireMesh: geometry => geometryLease(geometry) };
 const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
 const materialFields = load('src/Animation/Material.ts');
 const cubeTint = 'material:Cube:4:color:legacy_tint';
@@ -140,9 +144,12 @@ const SceneNode = load('src/Scene/Types/SceneNode.ts', {
   '../../Renderer/Types': rendererTypes,
   '../../Renderer/ParticleSystem/ParticleSystem': particleSystemModule,
   '../../Renderer/Drawables/Light': Light,
-  '../../Renderer/Drawables/DrawableComponent': { default: cubeDrawables },
+  '../../Renderer/MeshBinding': load('src/Renderer/MeshBinding.ts', {
+    './Drawables/DrawableComponent': { default: cubeDrawables },
+    './GeometryManager': { geometryManager: cubeGeometry },
+    './Materials/MaterialManager': { materialManager: sceneMaterials },
+  }),
   '../../Renderer/Materials/MaterialManager': { materialManager: sceneMaterials },
-  '../../Renderer/GeometryManager': { geometryManager: cubeGeometry },
   'wgpu-matrix': require('wgpu-matrix'),
   '../../Renderer/TransformRuntime': load('src/Renderer/TransformRuntime.ts'),
   '../../Renderer/Drawables/SceneNodes/RenderNode': renderNodes,
@@ -3747,6 +3754,93 @@ test('Mesh resolves geometry atomically and keeps authored radius and placement 
   assert.equal(sibling.runtime.materialId, 4);
 });
 
+test('Cube and Mesh exclude one another during load, concurrent addition and history restoration', async () => {
+  assert.throws(() => transformNode(1, {}, { Cube: {}, Mesh: {} }), /cannot share/);
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const scene = await createScene(db, 'One mesh');
+    const url = '/api/scene-objects/' + scene.objectId + '/components';
+    const add = type => request('POST', url, { type, props: {} });
+    const presence = (type, value, previous = null, restoreToken) =>
+      request('PUT', url + '/' + type + '/presence', { previous, value, restoreToken });
+    const results = await Promise.all([add('Cube'), presence('Mesh', {})]);
+    assert.equal(results.filter(r => r.ok).length, 1);
+    assert.equal(results.filter(r => r.status === 409).length, 1);
+    const [first, second] = results[0].ok ? ['Cube', 'Mesh'] : ['Mesh', 'Cube'];
+    const editor = await PropertyScene.fromDescriptor(scene);
+    await editor.setComponentPresence(editor.root, second, {});
+    assert.ok(editor.saveErrors.size);
+    assert.equal(editor.sceneUndo.length, 0);
+    assert.equal((await add(second)).status, 409);
+    const { restoreToken } = await expectSuccess(presence(first, null, {}));
+    await expectSuccess(add(second));
+    assert.equal((await presence(first, {}, null, restoreToken)).status, 409);
+    await expectSuccess(presence(second, null, {}));
+    await expectSuccess(presence(first, {}, null, restoreToken));
+  } finally {
+    await db.end();
+  }
+});
+
+test('Mesh keeps its displayed geometry and bounds until the latest replacement succeeds', async t => {
+  const pending = [];
+  t.mock.method(cubeDrawables, 'create', () => {
+    const request = Promise.withResolvers();
+    pending.push(request);
+    return request.promise;
+  });
+  const parent = transformNode(1, { translate: [5, 1, 0], scale: [-2, 3, 1] });
+  const node = transformNode(2, { rotate: [0, 0, Math.PI / 2] }, {
+    Mesh: { geometry: { width: 2, height: 4, depth: 6 } },
+  });
+  parent.addNode(node);
+  const props = node.sceneObject.components.Mesh;
+  const complete = async index => {
+    pending[index].resolve({});
+    await new Promise(setImmediate);
+  };
+  await complete(0);
+  const first = node.meshDrawable;
+  assert.ok(first);
+  const bounds = node.meshWorldBounds;
+  const near = (actual, expected) => assert.ok(actual.every((v, i) => Math.abs(v - expected[i]) < 1e-5), actual);
+  near(bounds.min, [1, -2, -3]);
+  near(bounds.max, [9, 4, 3]);
+  const resize = width => props.applyModifications({ geometry: { width } }, false);
+  resize(4);
+  resize(8);
+  assert.equal(node.meshDrawable, first);
+  near(node.meshWorldBounds.max, [9, 4, 3]);
+  await complete(1);
+  assert.equal(node.meshDrawable, first);
+  node.meshRuntime.castShadows = false;
+  await complete(2);
+  const second = node.meshDrawable;
+  assert.notEqual(second, first);
+  assert.equal(first.renderNode, null);
+  assert.equal(second.castShadows, false);
+  assert.equal(node.meshWorldBounds, bounds);
+  near(bounds.max, [9, 13, 3]);
+  resize(6);
+  pending[3].reject(new Error('Material unavailable'));
+  await new Promise(setImmediate);
+  assert.equal(node.meshLoading, false);
+  assert.equal(node.meshDrawable, second);
+  near(node.meshWorldBounds.max, [9, 13, 3]);
+  parent.transformRuntime.setPosition(2, 3, 4);
+  near(node.meshWorldBounds.max, [6, 15, 7]);
+  resize(10);
+  node.releaseBindings();
+  await complete(4);
+  assert.equal(node.meshDrawable, undefined);
+  assert.equal(node.meshWorldBounds, undefined);
+  assert.equal(node.renderNode.components.size, 0);
+});
+
 test('Mesh descriptors survive saves, guarded edits, component history and subtree restoration', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -4137,7 +4231,7 @@ test('created cubes persist and return with the same node after undo and redo', 
       assert.equal(cube.id, node.id);
       assert.equal(cube.sceneObject.components.Cube.castShadows.get(), true);
       await new Promise(setImmediate);
-      assert.equal([...cube.renderNode.components][0]?.mesh, 'cube mesh');
+      assert.deepEqual([...cube.renderNode.components][0]?.mesh.bounds.max, [0.5, 0.5, 0.5]);
     }
 
     await verify(scene.root);

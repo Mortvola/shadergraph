@@ -107,10 +107,10 @@ window.verifyBuiltins = async () => {
 
   async function draw(expectedUploads, expectedCaster) {
     const deadline = performance.now() + 10000;
-    while (!box.cubeDrawable && !scene.treeError && performance.now() < deadline) {
+    while ((!box.cubeDrawable || box.meshLoading) && !scene.treeError && performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 10));
     }
-    check(box.cubeDrawable, scene.treeError || 'Timed out loading cube material');
+    check(box.cubeDrawable && !box.meshLoading, scene.treeError || 'Timed out loading cube material');
     const before = uploads;
     casts = undefined;
     renderer.scene.updateTransforms();
@@ -311,6 +311,39 @@ window.verifyBuiltins = async () => {
   // Returning to the same asset can reuse the placement buffer from before Stop.
   const cubeWrites = writes.get(cubeBuffer);
   check(cubeWrites === (cubeBuffer === replacement ? 2 : 1), 'Unexpected cube uploads on reassignment');
+
+  // A procedural mesh can override the same material as a Cube without
+  // changing the other placement or rebuilding the surface for a material swap.
+  const panel = makeNode(12, { Transform: { translate: [0, 1, 1.5] },
+    Mesh: { geometry: { bevelRadius: 0.15 }, materialId: 2, castShadows: false } });
+  renderer.scene.addNode(panel.renderNode);
+  const waitForPanel = async () => {
+    const deadline = performance.now() + 10000;
+    while (panel.meshLoading && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 1));
+    }
+    check(panel.meshDrawable && !panel.meshLoading && !scene.treeError, scene.treeError || 'Mesh loading timed out');
+  };
+  await waitForPanel();
+  const surface = panel.meshDrawable.drawable.vertexBuffer;
+  const panelTint = panel.meshRuntime.material.parameter('tint');
+  panelTint.value = [0, 1, 0, 1];
+  expectPixel('Mesh live tint', await draw(0, true), [0, 255, 0]);
+  const panelBuffer = panel.meshDrawable.material.fragBindings.uniformsBuffer;
+  check(panelBuffer !== cubeBuffer && writes.get(panelBuffer) === 1, 'Mesh shared Cube parameter storage');
+  await draw(0, true);
+  check(writes.get(panelBuffer) === 1, 'Unchanged Mesh tint uploaded again');
+  panel.meshRuntime.materialId = 1;
+  await waitForPanel();
+  check(!panelTint.valid && panel.meshDrawable.drawable.vertexBuffer === surface,
+    'Mesh material swap rebuilt geometry');
+  expectPixel('Mesh changed material', await draw(0, true), [0, 0, 255]);
+  panel.resetRuntime();
+  await waitForPanel();
+  expectPixel('Mesh restored material', await draw(0, true), [255, 255, 255]);
+  renderer.scene.removeNode(panel.renderNode);
+  panel.releaseBindings();
+  expectPixel('Cube retained tint', await draw(0, true), [255, 0, 0]);
 
   // Exercise actual GPU batches without advancing the particles between draws.
   const emitter = makeNode(4, { Transform: {}, ParticleSystem: {

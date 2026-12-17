@@ -14,18 +14,20 @@ import { trackGeometry } from './geometry-probe.mjs';
 async function ready(scene, nodes) {
   const deadline = performance.now() + 10000;
   check(scene.root && nodes.length, scene.treeError || 'Missing saved hierarchy');
-  while (nodes.some(n => !n.cubeDrawable)) {
-    check(!scene.treeError && performance.now() < deadline, scene.treeError || 'Cube binding timed out');
+  while (nodes.some(n => !n.meshDrawable || n.meshLoading)) {
+    check(!scene.treeError && performance.now() < deadline, scene.treeError || 'Mesh binding timed out');
     await new Promise(resolve => setTimeout(resolve, 1));
   }
 }
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
-window.verifySavedGeometry = async ({ projectId, world, stage }) => {
+window.verifySavedGeometry = async ({ projectId, world, stage, meshStage }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
-  const renderer = await Renderer.create(false);
+  // Initialize shadow passes, then exclude the floor from mesh counts and picks.
+  const renderer = await Renderer.create();
+  renderer.scene.removeNode(renderer.floor);
   const canvas = document.createElement('canvas');
   canvas.width = 320;
   canvas.height = 200;
@@ -146,6 +148,54 @@ window.verifySavedGeometry = async ({ projectId, world, stage }) => {
       'Rebuilt or rewrote geometry during editing or switching');
     project.releaseScenes(scene);
     checkBuffers(0, 0, 'Project close');
+    const panels = await Scene.fromDescriptor(meshStage);
+    const shadows = renderer.directionalShadows;
+    const render = shadows.render;
+    let caster;
+    shadows.render = function(encoder, casters, ...args) {
+      caster = [...casters.keys()][0];
+      return render.call(this, encoder, casters, ...args);
+    };
+    try {
+      const [front, back] = panels.root.children;
+      await ready(panels, [front, back]);
+      panels.renderScene();
+      back.transformRuntime.setPosition(0, 1, -2);
+      back.meshRuntime.castShadows = false;
+      check(front.meshRuntime !== back.meshRuntime && front.meshDrawable.drawable === back.meshDrawable.drawable,
+        'Saved Mesh prefab failed to share geometry independently');
+      const pick = x => panels.root.renderNode.modelHitTest([x, 1 + x, 4, 1], [0, 0, -1, 0])?.node;
+      await draw(2);
+      check(caster === front.meshDrawable.drawable && pick(0) === front.renderNode, 'Missing rounded caster or hit');
+      const props = back.sceneObject.components.Mesh;
+      props.applyModifications({ geometry: { bevelRadius: 0 } }, true);
+      await ready(panels, [back]);
+      checkBuffers(2, 2, 'Flat and rounded prefabs');
+      const image = await draw(2, 2, true);
+      check(pick(0.48) === back.renderNode && front.meshRuntime.geometry.bevelRadius === 0.25,
+        'Cut-away corner blocked picking or affected sibling');
+      renderer.setOutlineMesh(front.renderNode);
+      const rounded = await draw(2, 2, true);
+      check(rounded.some((v, i) => v !== image[i]), 'Missing rounded outline');
+      const previous = front.meshDrawable;
+      front.sceneObject.components.Mesh.applyModifications({ geometry: { bevelSegments: 1 } }, true);
+      check(front.meshDrawable === previous && front.meshLoading, 'Removed visible mesh during replacement');
+      await ready(panels, [front]);
+      const chamfer = await draw(2, 2, true);
+      check(caster === front.meshDrawable.drawable && caster !== previous.drawable &&
+        chamfer.some((v, i) => v !== rounded[i]), 'Outline or shadow mesh stayed stale after chamfer');
+      front.meshRuntime.castShadows = false;
+      await draw(2, 2);
+      check(!caster, 'Disabled Mesh shadow still submitted');
+      panels.root.resetRuntime();
+      await draw(2, 2);
+      check(caster === front.meshDrawable.drawable, 'Runtime reset lost Mesh shadows');
+    } finally {
+      renderer.setOutlineMesh(null);
+      shadows.render = render;
+      panels.dispose();
+    }
+    checkBuffers(0, 0, 'Mesh prefab disposal');
     const error = await device.popErrorScope();
     check(!error, error?.message);
     return { cycles, reloads, total: counts, liveAfterClose: live.size + instances.size };

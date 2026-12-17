@@ -69,6 +69,10 @@ class SceneObject implements SceneObjectInterface {
   }
 
   private createComponent(componentType: ComponentType, descriptor: ComponentPropsDescriptor) {
+    if ((componentType === ComponentType.Mesh && this.components.Cube)
+      || (componentType === ComponentType.Cube && this.components.Mesh)) {
+      throw new Error('Cube and Mesh cannot share a scene object.');
+    }
     switch (componentType) {
       case ComponentType.Transform: {
         this.components[componentType] = new TransformProps(descriptor as TransformPropsDescriptor);
