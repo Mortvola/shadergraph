@@ -9194,3 +9194,81 @@ test('scene default camera selects one placement, rejects stale writes and follo
     await db.end();
   }
 });
+
+test('playback owns a temporary camera placement and follows structural history', async t => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const world = await createScene(db, 'Session');
+    const scene = await PropertyScene.fromDescriptor(world);
+    const source = await createScene(db, 'Rig');
+    const foreign = await PropertyScene.fromDescriptor(source);
+    await foreign.setComponentPresence(foreign.root, 'Camera', componentDefinitions.cameraProperties.decode());
+    await scene.instantiatePrefab(source.id, scene.root);
+    await scene.instantiatePrefab(source.id, scene.root);
+    const [first, second] = scene.root.children;
+    const playback = new playbackModule.default(scene.root, {});
+    assert.equal(playback.setActiveCamera(first), false);
+    playback.play();
+    assert.equal(playback.activeCameraStatus, 'unassigned');
+    await scene.setDefaultCamera(first);
+    assert.equal(playback.gameCameraRuntime, undefined);
+    playback.stop();
+    assert.equal(playback.gameCameraRuntime, first.cameraRuntime);
+    playback.seek(0.5);
+    assert.equal(playback.activeCamera, first);
+    assert.equal(playback.activeCameraStatus, 'resolved');
+    const history = scene.sceneUndo.length;
+    const revision = scene.defaultCameraRevision;
+    second.transformRuntime.enabled = false;
+    assert.equal(playback.setActiveCamera(second), false);
+    assert.equal(playback.activeCamera, first);
+    second.transformRuntime.enabled = true;
+    assert.ok(playback.setActiveCamera(second));
+    assert.equal(playback.setActiveCamera(scene.root), false);
+    assert.equal(playback.setActiveCamera(foreign.root), false);
+    assert.equal(playback.activeCamera, second);
+    assert.equal(playback.time, 0.5);
+    playback.play();
+    playback.pause();
+    playback.seek(1);
+    const lookup = t.mock.method(references.SceneReferenceIndex.prototype, 'lookup');
+    const walk = t.mock.method(references, 'descendants');
+    for (let i = 0; i < 100; i++) assert.equal(playback.gameCameraRuntime, second.cameraRuntime);
+    assert.equal(lookup.mock.callCount(), 0);
+    assert.equal(walk.mock.callCount(), 0);
+    assert.equal(scene.sceneUndo.length, history);
+    assert.equal(scene.defaultCameraRevision, revision);
+    assert.equal(scene.defaultCameraNode, first);
+    second.transformRuntime.enabled = false;
+    assert.equal(playback.activeCameraStatus, 'inactive');
+    second.transformRuntime.enabled = true;
+    await scene.deleteNode(second);
+    assert.equal(playback.activeCameraStatus, 'missing');
+    assert.equal(playback.gameCameraRuntime, undefined);
+    assert.equal(playback.setActiveCamera(second), false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(playback.activeCamera.actualNodeId, second.actualNodeId);
+    assert.notEqual(playback.activeCamera, second);
+    assert.equal(playback.activeCameraStatus, 'resolved');
+    playback.stop();
+    assert.equal(playback.activeCamera, undefined);
+    assert.equal(playback.gameCameraRuntime, first.cameraRuntime);
+    assert.equal(scene.references.entries.size, 0);
+    const other = new playbackModule.default(foreign.root, {});
+    other.play();
+    assert.ok(other.setActiveCamera(foreign.root));
+    await foreign.setComponentPresence(foreign.root, 'Camera', null);
+    assert.equal(other.activeCameraStatus, 'incompatible');
+    assert.equal(other.gameCameraRuntime, undefined);
+    await foreign.stepSceneHistory('undo');
+    assert.equal(other.activeCameraStatus, 'resolved');
+    assert.equal(other.gameCameraRuntime, foreign.root.cameraRuntime);
+    other.stop();
+  } finally {
+    await db.end();
+  }
+});

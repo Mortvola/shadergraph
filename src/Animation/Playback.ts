@@ -6,7 +6,10 @@ import type ParticleSystem from '../Renderer/ParticleSystem/ParticleSystem';
 import type SceneGraph from '../Renderer/Drawables/SceneNodes/SceneGraph';
 import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import AnimationPlayer, { type Position, type PositionPreview } from './AnimationPlayer';
-import { descendants, isSceneObjectReference, SceneReferenceIndex } from '../Scene/SceneObjectReference';
+import {
+  descendants, isSceneObjectReference, referenceFor, SceneReferenceIndex, type ReferenceStatus,
+} from '../Scene/SceneObjectReference';
+import type { TrackedReference } from '../Scene/ReferenceRemapper';
 import { Destination, type Input } from './TrackBindings';
 import {
   addressKey, constrainValue, rootPosition, sample, type Clip, type PropertySpec, type PropertyTrack,
@@ -497,9 +500,55 @@ export default class Playback {
     if (Number.isFinite(rate) && rate > 0) runInAction(() => { this.rate = rate; });
   }
 
+  private readonly shot = observable.box<TrackedReference | undefined>(undefined, { deep: false });
+
+  get activeCamera() { return this.shot.get()?.current.node; }
+
+  get activeCameraStatus(): ReferenceStatus {
+    const current = this.shot.get()?.current;
+    if (!current) return 'unassigned';
+    if (current.status !== 'resolved') return current.status;
+    if (!current.node?.sceneObject.components.Camera) return 'incompatible';
+    return current.node.active ? 'resolved' : 'inactive';
+  }
+
+  // Game View follows the saved choice only outside a session. Never substitute
+  // a different placement when the current camera becomes unavailable.
+  get gameCameraRuntime() {
+    return this.active ? this.activeCamera?.cameraRuntime : this.root.scene.defaultCameraRuntime;
+  }
+
+  private replaceShot(next?: TrackedReference) {
+    this.shot.get()?.dispose();
+    runInAction(() => this.shot.set(next));
+  }
+
+  setActiveCamera(node: SceneNode): boolean {
+    const scene = this.root.scene;
+    if (!this.active || scene.root !== this.root || !scene.cameraPlacements.has(node) || !node.cameraRuntime?.active) {
+      return false;
+    }
+    if (node === this.activeCamera) return true;
+    const address = referenceFor(this.root, node);
+    if (!address) return false;
+    const next = scene.references.track([this.root], address);
+    if (next.current.node !== node) {
+      next.dispose();
+      return false;
+    }
+    this.replaceShot(next);
+    return true;
+  }
+
   play() {
     const starting = !this.active;
-    if (starting || this.finished) this.root.resetRuntime();
+    if (starting || this.finished) {
+      this.root.resetRuntime();
+      const scene = this.root.scene;
+      const address = scene.defaultCamera;
+      this.replaceShot(address && scene.root === this.root && scene.rootStack.length === 1
+        ? scene.references.track([this.root], address) : undefined);
+    }
     if (this.finished) {
       this.finished = false;
       this.initial = true;
@@ -533,6 +582,7 @@ export default class Playback {
   }
 
   stop() {
+    this.replaceShot();
     this.finished = false;
     this.dispose?.();
     this.dispose = undefined;
@@ -837,7 +887,7 @@ export default class Playback {
     return end;
   }
 
-  async frame(now: number, scene: SceneGraph, update: (ms: number, delta: number) => Promise<void>) {
+  async frame(now: number, scene: SceneGraph, update: (ms: number, delta: number) => void | Promise<void>) {
     const solo = this.solo;
     // Preserve a stable snapshot across async simulation steps. Order matters
     // because the emitter index determines its replay seed.

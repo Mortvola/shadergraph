@@ -9,7 +9,7 @@ type Endpoint = SceneNode | { token: string, address: Address, objectId: number 
 type Binding = { root: Endpoint, target: Endpoint };
 type Status = ReferenceResolution['status'] | 'conflict';
 export type TrackedReference = {
-  readonly current: { readonly status: Status, readonly address: Address };
+  readonly current: { readonly status: Status, readonly address: Address, readonly node?: SceneNode };
   dispose(): void;
 };
 
@@ -46,8 +46,12 @@ export class ReferenceRemapper {
       bindings: [] as Binding[],
       update(status: Status, next?: Address) {
         const prior = state.get();
-        if (prior.status === status && (!next || referenceKey(prior.address) === referenceKey(next))) return;
-        state.set({ status, address: next ?? prior.address });
+        // A conversion can replace the placement even when its relative address is unchanged.
+        const target = entry.bindings.length === 1 ? entry.bindings[0].target : undefined;
+        const node = status === 'resolved' && live(target) ? target : undefined;
+        if (prior.status === status && prior.node === node
+          && (!next || referenceKey(prior.address) === referenceKey(next))) return;
+        state.set({ status, address: next ?? prior.address, node });
       },
     };
     const handle = { get current() { return state.get(); }, dispose: () => { this.entries.delete(entry); } };
@@ -60,8 +64,10 @@ export class ReferenceRemapper {
       }
       entry.bindings.push({ root, target: result.node });
     }
-    if (roots.length) this.entries.add(entry);
-    else entry.update('missing');
+    if (roots.length) {
+      entry.update('resolved');
+      this.entries.add(entry);
+    } else entry.update('missing');
     return handle;
   }
 

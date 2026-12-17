@@ -1,5 +1,4 @@
 import type Playback from '../Animation/Playback';
-import type ParticleSystem from './ParticleSystem/ParticleSystem';
 
 import type { Vec4 } from 'wgpu-matrix';
 import { mat4, quat, vec4 } from 'wgpu-matrix';
@@ -69,7 +68,30 @@ class Renderer implements RendererInterface {
   render = true;
 
   clock = new Clock();
-  playback?: Playback;
+  private session?: Playback;
+  private mode: 'scene' | 'game' = 'scene';
+  private readonly sceneView = new RenderView();
+  private viewGeneration = 0;
+
+  get playback() { return this.session; }
+  set playback(value: Playback | undefined) {
+    if (this.session === value) return;
+    this.session = value;
+    this.invalidateView();
+  }
+
+  get viewMode() { return this.mode; }
+  set viewMode(value: 'scene' | 'game') {
+    if (this.mode === value) return;
+    this.mode = value;
+    this.invalidateView();
+  }
+
+  private invalidateView() {
+    this.viewGeneration++;
+    this.sceneView.releasePose();
+  }
+
   private previousFrame?: number;
   private synchronized = false;
 
@@ -235,6 +257,7 @@ class Renderer implements RendererInterface {
   }
 
   setCanvas(canvas: HTMLCanvasElement) {
+    this.invalidateView();
     if (this.context) {
       this.context.unconfigure();
     }
@@ -263,6 +286,7 @@ class Renderer implements RendererInterface {
 
   clearCanvas(canvas: HTMLCanvasElement): void {
     if (this.context?.canvas === canvas) {
+      this.invalidateView();
       this.context.unconfigure();
       this.context = null;
       this.view.clearViewportPixelSize();
@@ -384,27 +408,7 @@ class Renderer implements RendererInterface {
           this.startFpsTime = timestamp;
         }
 
-        this.clock.update(timestamp);
-        this.camera.updatePosition(Math.min(0.1, wallDelta), timestamp);
-        this.view.setPose(this.camera);
-        const playback = this.playback;
-        if (playback && (playback.active || playback.solo)) {
-          this.synchronized = true;
-          await playback.frame(timestamp, this.scene, (ms, dt) => this.updateParticles(ms, dt));
-          await this.forParticles(ps => ps.present(this.view));
-        } else {
-          if (this.synchronized) {
-            for (const ps of this.scene.particleSystems) ps.resetSimulation();
-            this.synchronized = false;
-          }
-          this.scene.updateTransforms();
-          await this.updateParticles(this.clock.timestamp, this.clock.elapsedTime);
-        }
-
-        if (this.context) {
-          await this.drawScene(timestamp, this.view);
-          this.framesRendered += 1;
-        }
+        await this.renderFrame(timestamp, Math.min(0.1, wallDelta));
       }
 
       requestPostAnimationFrame(this.updateFrame);
@@ -413,14 +417,64 @@ class Renderer implements RendererInterface {
     }
   };
 
-  private updateParticles(ms: number, delta: number) {
-    return this.forParticles(ps => ps.update(ms, delta, this.view));
+  // Run one simulation frame independently of the animation-frame scheduler.
+  async renderFrame(timestamp: number, wallDelta: number) {
+    const generation = this.viewGeneration;
+    const playback = this.playback;
+    this.clock.update(timestamp);
+    if (playback && (playback.active || playback.solo)) {
+      this.synchronized = true;
+      await playback.frame(timestamp, this.scene, this.simulateParticles);
+    } else {
+      if (this.synchronized) {
+        for (const ps of this.scene.particleSystems) ps.resetSimulation();
+        this.synchronized = false;
+      }
+      this.scene.updateTransforms();
+      this.simulateParticles(this.clock.timestamp);
+    }
+
+    if (generation !== this.viewGeneration) return;
+    const view = this.resolveView(timestamp, wallDelta);
+    if (!view) return;
+    if (this.scene.particleSystems.size) {
+      await this.presentParticles(view);
+      if (!this.isCurrentView(view, generation)) return;
+    }
+    if (this.context) {
+      await this.drawScene(timestamp, view);
+      this.framesRendered += 1;
+    }
   }
 
-  private async forParticles(update: (ps: ParticleSystem, i: number) => Promise<void>) {
-    await Promise.all(Array.from(this.scene.particleSystems, async (ps, index) => {
+  private readonly simulateParticles = (ms: number) => {
+    for (const ps of this.scene.particleSystems) ps.simulate(ms);
+  };
+
+  private resolveView(timestamp?: number, wallDelta = 0) {
+    if (this.mode === 'scene') {
+      if (timestamp === undefined) return this.editorView();
+      this.camera.updatePosition(wallDelta, timestamp);
+      this.view.setPose(this.camera);
+      return this.view;
+    }
+    const camera = this.playback?.gameCameraRuntime;
+    if (camera?.prepareView(this.sceneView)) return this.sceneView;
+    this.sceneView.releasePose();
+    return undefined;
+  }
+
+  private isCurrentView(view: RenderView, generation: number) {
+    if (generation !== this.viewGeneration) return false;
+    if (view !== this.sceneView) return true;
+    const camera = this.playback?.gameCameraRuntime;
+    return !!camera?.active && view.hasPose(camera);
+  }
+
+  private async presentParticles(view: RenderView) {
+    await Promise.all(Array.from(this.scene.particleSystems, async ps => {
       try {
-        await update(ps, index);
+        await ps.present(view);
         this.particlePipelineErrors.delete(ps);
       } catch (error) {
         if (!(error instanceof CustomShaderPipelineError)) throw error;
@@ -451,9 +505,10 @@ class Renderer implements RendererInterface {
     return this.view;
   }
 
-  async drawScene(timestamp: number, view = this.editorView()) {
+  async drawScene(timestamp: number, view = this.resolveView()) {
+    const generation = this.viewGeneration;
     const context = this.context;
-    if (!context) {
+    if (!context || !view) {
       return;
     }
 
@@ -505,7 +560,8 @@ class Renderer implements RendererInterface {
     const { worldToCamera } = view;
 
     const lights = this.scene.getLights();
-    const directionalLights = lights.filter((light) => light.props.lightType === 'directional').slice(0, maxDirectionalLights);
+    const directionalLights = lights.filter(light => light.props.lightType === 'directional')
+      .slice(0, maxDirectionalLights);
     const shadowDirectionalIndex = this.directionalShadows
       ? directionalLights.findIndex((light) => light.props.castShadows)
       : -1;
@@ -586,7 +642,7 @@ class Renderer implements RendererInterface {
 
     await this.scene2d.updateLayout();
 
-    if (this.context === context
+    if (this.context === context && this.isCurrentView(view, generation)
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
       this.scene.addInstanceInfo(this);
@@ -631,7 +687,8 @@ class Renderer implements RendererInterface {
 
       if (this.debugView) {
         this.decalPass!.render(
-          canvasView, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
+          canvasView, this.depthTextureView!, commandEncoder,
+          this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
         );
       }
       else {
@@ -663,7 +720,8 @@ class Renderer implements RendererInterface {
           }
         }
         this.decalPass!.render(
-          this.decalView!, this.depthTextureView!, commandEncoder, this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
+          this.decalView!, this.depthTextureView!, commandEncoder,
+          this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
         );
 
         this.combinePass!.render(
@@ -688,8 +746,8 @@ class Renderer implements RendererInterface {
         );
 
         const outlineComponent = this.outlineNode?.active && this.outlineNode.sceneGraph === this.scene
-          ? [...this.outlineNode.components].find((component): component is typeof component & DrawableComponentInterface =>
-            isDrawableComponent(component) && component.drawable.type === DrawableType.Mesh)
+          ? [...this.outlineNode.components].find((c): c is typeof c & DrawableComponentInterface =>
+            isDrawableComponent(c) && c.drawable.type === DrawableType.Mesh)
           : undefined;
 
         const transparentBloom = this.transparentPass!.render(
@@ -711,7 +769,8 @@ class Renderer implements RendererInterface {
         if (outlineComponent) {
           this.outlinePass ??= new OutlinePass(createTexture(this.context));
           this.outlinePass.render(
-            canvasView, this.frameBindGroup.bindGroup, outlineComponent, commandEncoder, timedFrame?.recordPassRange('Selection outline'),
+            canvasView, this.frameBindGroup.bindGroup, outlineComponent, commandEncoder,
+            timedFrame?.recordPassRange('Selection outline'),
           );
         }
       }

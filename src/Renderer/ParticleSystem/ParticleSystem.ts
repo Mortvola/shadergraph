@@ -115,76 +115,79 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
       || this.lastTime < this.startTime + emitter.durationMs;
   }
 
-  public async update(time: number, elapsedTime: number, camera: ParticleView): Promise<void> {
-    if (this.renderNode && (!this.renderNode.active || this.preview?.particleEnabled?.[0] === 0)) {
-      if (this.initializationTime !== null) {
-        this.detachEmitter();
-      }
-      return;
+  public async update(time: number, _elapsedTime: number, camera: ParticleView): Promise<void> {
+    if (this.simulate(time) && !this.fixed) await this.present(camera);
+  }
+
+  // The frame driver presents once after the final animation pose, including
+  // frames that required several fixed simulation steps or none at all.
+  simulate(time: number): boolean {
+    if (!this.renderNode) return false;
+    if (!this.renderNode.active || this.preview?.particleEnabled?.[0] === 0) {
+      if (this.initializationTime !== null) this.detachEmitter();
+      return false;
     }
-    if (this.renderNode) {
-      const emitter = this.runtime.emitter;
-      const emitterDuration = emitter.durationMs;
-      if (!Number.isFinite(emitterDuration) || emitterDuration <= 0) {
-        throw new Error('Particle duration must be finite and positive')
-      }
-
-      if (this.rootNode.parentNode === null) {
-        this.renderNode.sceneGraph?.addNode(this.rootNode)
-      }
-
-      // Positions use emitter-root coordinates. Velocities already use world space.
-      const previousRoot = this.simulationSpace !== emitter.space && this.particles.size
-        ? mat4.clone(this.rootNode.transform) : undefined;
-      if (emitter.space === SpaceType.Local) {
-        const world = this.renderNode.transform;
-        this.rootNode.setPosition(world[12], world[13], world[14]);
-      } else {
-        this.rootNode.setPosition(0, 0, 0);
-      }
-
-      this.rootNode.computeTransform(this.rootNode.parentNode?.transform)
-
-      if (!this.rootNode.invertible) return;
-      if (previousRoot) {
-        const convert = mat4.multiply(this.rootNode.inverseTransform, previousRoot, previousRoot);
-        for (const particle of this.particles.values()) {
-          vec4.transformMat4(particle.position, convert, particle.position);
-        }
-      }
-      this.simulationSpace = emitter.space;
-
-      if (this.initializationTime === null || this.lastTime > time) {
-        this.emissionFraction = 0;
-        this.births = 0;
-        this.initializationTime = time;
-        this.startTime = this.initializationTime + emitter.startDelayMs;
-        this.lastTime = this.startTime - emitterDuration;
-
-        this.removeParticles()
-      }
-
-      // Update existing particles
-      for (const [, particle] of this.particles) {
-        this.updateParticle(particle, time);
-      }
-
-      // Keep advancing lastTime while disabled so missed bursts and births aren't replayed.
-      if (!this.runtime.emissionsEnabled) {
-        this.emissionFraction = 0;
-      } else if (
-        time >= this.startTime
-        && (
-          emitter.loop
-          || this.lastTime < this.startTime + emitterDuration
-        )
-      ) {
-        this.emit(time, emitter);
-        this.burst(time, emitter);
-      }
-      this.lastTime = time;
-      if (!this.fixed) await this.present(camera);
+    const emitter = this.runtime.emitter;
+    const emitterDuration = emitter.durationMs;
+    if (!Number.isFinite(emitterDuration) || emitterDuration <= 0) {
+      throw new Error('Particle duration must be finite and positive')
     }
+
+    if (this.rootNode.parentNode === null) {
+      this.renderNode.sceneGraph?.addNode(this.rootNode)
+    }
+
+    // Positions use emitter-root coordinates. Velocities already use world space.
+    const previousRoot = this.simulationSpace !== emitter.space && this.particles.size
+      ? mat4.clone(this.rootNode.transform) : undefined;
+    if (emitter.space === SpaceType.Local) {
+      const world = this.renderNode.transform;
+      this.rootNode.setPosition(world[12], world[13], world[14]);
+    } else {
+      this.rootNode.setPosition(0, 0, 0);
+    }
+
+    this.rootNode.computeTransform(this.rootNode.parentNode?.transform)
+
+    if (!this.rootNode.invertible) return false;
+    if (previousRoot) {
+      const convert = mat4.multiply(this.rootNode.inverseTransform, previousRoot, previousRoot);
+      for (const particle of this.particles.values()) {
+        vec4.transformMat4(particle.position, convert, particle.position);
+      }
+    }
+    this.simulationSpace = emitter.space;
+
+    if (this.initializationTime === null || this.lastTime > time) {
+      this.emissionFraction = 0;
+      this.births = 0;
+      this.initializationTime = time;
+      this.startTime = this.initializationTime + emitter.startDelayMs;
+      this.lastTime = this.startTime - emitterDuration;
+
+      this.removeParticles()
+    }
+
+    // Update existing particles
+    for (const [, particle] of this.particles) {
+      this.updateParticle(particle, time);
+    }
+
+    // Keep advancing lastTime while disabled so missed bursts and births aren't replayed.
+    if (!this.runtime.emissionsEnabled) {
+      this.emissionFraction = 0;
+    } else if (
+      time >= this.startTime
+      && (
+        emitter.loop
+        || this.lastTime < this.startTime + emitterDuration
+      )
+    ) {
+      this.emit(time, emitter);
+      this.burst(time, emitter);
+    }
+    this.lastTime = time;
+    return true;
   }
 
   private burst(time: number, emitter: EmitterSettings) {
@@ -400,7 +403,7 @@ class ParticleSystem extends Component implements ParticleSystemInterface {
   // camera movement. Rendering must never consume simulation randomness.
   async present(camera: ParticleView) {
     const pass = ++this.presentationId;
-    if (!this.renderNode || !this.particles.size) return;
+    if (!this.renderNode || !this.particles.size || !this.rootNode.invertible) return;
     const assets = this.runtime.assets;
     if (!this.runtime.renderer.enabled || assets.geometry === undefined) {
       this.resources?.cancel();

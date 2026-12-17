@@ -99,6 +99,14 @@ export class RenderView {
     }
   }
 
+  releasePose() {
+    this.source = undefined;
+  }
+
+  hasPose(source: CameraPose) {
+    return this.source === source;
+  }
+
   clearViewportPixelSize() {
     this.viewportWidth = 0;
     this.viewportHeight = 0;

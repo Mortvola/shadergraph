@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4 and C5.0 complete. C5.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4 and C5.0–C5.1 complete. C5.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -214,7 +214,7 @@ Separate objects at the same screen position can obscure each other's icons. Sel
 #### Delivery plan
 
 - [x] **C5.0** — Define the mode, ownership, framing and frame evaluation contracts below. Completed December 17, 2026. This is a design milestone. The running editor still uses Scene View.
-- [ ] **C5.1** — Choose the render camera after evaluating animation and transforms. Add transient active camera selection to the playback session and test its lifetime.
+- [x] **C5.1** — Playback-owned camera selection, final-pose camera evaluation and separate particle simulation and presentation. Completed December 17, 2026.
 - [ ] **C5.2** — Implement shared framing, aspect controls, the image rectangle and pointer conversion. Use the output aspect for camera guides.
 - [ ] **C5.3** — Add the mode control and locked Camera View with an explicit preview picker, mesh selection and optional selection outlines.
 - [ ] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
@@ -252,13 +252,21 @@ When a source is unavailable, clear the previous image and disable image picking
 
 #### Frame evaluation and output
 
-[Renderer](../src/Renderer/Renderer.ts) currently copies the editor pose before playback evaluates transforms. [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) can also present inside an ordinary update. C5.1 must cover both paths so a moving camera, its billboards and the rendered image agree in the same frame.
+[Renderer](../src/Renderer/Renderer.ts) evaluates the selected view after playback and transform updates. Ordinary frames and fixed-step playback share the same final presentation stage so a moving camera, its billboards and the rendered image agree in the same frame.
 
 1. Advance the existing animation and simulation clocks once. Retain any required fixed steps, including their intermediate transforms. Complete the final sampled pose and world transforms before reading the scene camera.
 2. Choose the source for the current mode. Evaluate the live placement with `CameraRuntime.prepareView` and honor its availability result. Use an independent [RenderView](../src/Renderer/RenderView.ts) for scene cameras so their lens never overwrites the editor lens. Only Scene View advances editor navigation.
 3. Present view-dependent particles from the final pose. Keep simulation independent of camera choice. Avoid a second presentation from the ordinary update path. Paused camera changes still update billboards without advancing particle state.
 4. Use the same evaluated view and target dimensions for uniforms, lighting, shadows, drawing and the submitted picking snapshot. Suppress editor-only contributions before draw and shadow submission. Publish the snapshot only after a successful submission. Ignore stale asynchronous results after changing mode, scene or target.
 5. Keep preview renderers independent. Switching modes must not recreate the scene, restart playback, advance simulation again or add an extra scene render pass. An unavailable camera must not stall playback. Keep reference resolution, hierarchy searches for camera selection and authored property reads out of the frame loop.
+
+#### C5.1 implementation and verification
+
+- `playback.activeCamera` exposes the session's expanded node. `activeCameraStatus` reports availability. `setActiveCamera(node)` returns a boolean. It rejects requests outside a session and rejects detached, foreign, ambiguous, inactive or incompatible targets without replacing the shot. A selected placement that later becomes inactive or loses its component stays bound for recovery.
+- `gameCameraRuntime` supplies the live handle for the session or the saved default at rest. The [reference remapper](../src/Scene/ReferenceRemapper.ts) exposes the verified node for single-root references and updates it on structural changes, including replacement at the same address. Reading the shot requires no reference index or descendant walk.
+- `renderer.viewMode` defaults to `scene`. The internal `game` source uses a separate `RenderView` and skips presentation and submission when unavailable. Playback continues. When the source changes while awaiting resources, the obsolete frame cannot publish a picking snapshot. The visible mode controls, clean Game output and unavailable-camera screen remain in C5.3–C5.4.
+- [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) advances with `simulate(time)`. The frame driver calls `present(view)` once after the final pose, including paused frames with no simulation step. Existing callers of `update(time, delta, view)` retain the combined behavior for ordinary updates.
+- `npm run test:rendering` exercises the [frame driver](../tests/rendering/playback-camera.mjs) with an animated parent, perspective and orthographic shots, a real billboard and seeded replay. It checks that stationary shots skip redundant camera uploads, switching views preserves simulation state and a superseded frame cannot reach picking. `npm run test:scene-history` covers temporary selection across repeated prefab placements, invalid switches, deletion and undo, component restoration and release on stop. The saved Inspector and animation/reference suites cover existing editor behavior.
 
 #### Framing and picking
 
