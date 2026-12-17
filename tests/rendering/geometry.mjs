@@ -13,6 +13,8 @@ import { GeometryBuilder, maxGeometryVertices, maxGeometryIndices } from '../../
 import { plane } from '../../src/Renderer/Drawables/Shapes/plane';
 import { buildFbxGeometry } from '../../src/Fbx/Geometry';
 import Mesh from '../../src/Renderer/Drawables/Mesh';
+import DrawableComponent from '../../src/Renderer/Drawables/DrawableComponent';
+import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
 import ModelManager from '../../src/Renderer/Models/ModelManager';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
@@ -182,10 +184,105 @@ function verifyBoxes(unit) {
       rejects(() => box({ ...board, [key]: value }), key + ' ' + value);
     }
   }
-  for (const value of [0, -1, 1.5, Infinity, NaN]) {
+  for (const value of [0, -1, 1.5, 65, Infinity, NaN]) {
     rejects(() => box({ ...board, bevelSegments: value }), 'segments ' + value);
   }
-  rejects(() => box({ ...board, bevelRadius: 0.01 }), 'unsupported bevel');
+  for (const value of [-1, NaN, Infinity, Number.MIN_VALUE, 0.0625, 1]) {
+    rejects(() => box({ ...board, bevelRadius: value }), 'radius ' + value);
+  }
+  rejects(() => box({ ...board, height: 0.1, bevelRadius: 0.05 }), 'half-height rounded up in float32');
+  for (const bevelSegments of [1, 2, 3, 6, 64]) {
+    verifyBevel({ ...board, bevelRadius: 0.05, bevelSegments });
+  }
+  verifyBevel({ ...board, width: 8, bevelRadius: 0.05 });
+  const fine = box({ ...board, bevelRadius: 0.01, bevelSegments: 64 });
+  const corner = fine.hitTest([1.996, 0.058, 5, 1], [0, 0, -1, 0]);
+  check(corner && corner.t > 3.75 && corner.t < 3.76, 'Missed small corner triangles');
+}
+
+function verifyBevel(definition) {
+  const { width, height, depth, bevelRadius: radius, bevelSegments: n } = definition;
+  const half = [width / 2, height / 2, depth / 2];
+  const surface = box(definition);
+  const { vertices, normals, texcoords, indices } = snapshot(surface);
+  check(surface.indexFormat === 'uint16' && surface.vertexCount === 24 + 24 * (n + 1) + 4 * (n + 1) * (n + 2)
+    && indices.length === 36 + 72 * n + 24 * n * n, 'Bevel topology ' + n);
+  check(surface.bounds.max.join() === half.join() && surface.bounds.min.join() === half.map(v => -v).join(),
+    'Bevel changed outer dimensions');
+  check(texcoords.every(v => v >= 0 && v <= 1), 'Bevel UV range');
+
+  // Weld only for the test so UV splits and hard normals cannot hide a crack.
+  const welded = new Map();
+  const ids = [];
+  const positions = [];
+  const directions = [];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (let i = 0; i < surface.vertexCount; i++) {
+    const p = Array.from(vertices.subarray(4 * i, 4 * i + 3));
+    const normal = Array.from(normals.subarray(4 * i, 4 * i + 3));
+    positions.push(p);
+    directions.push(normal);
+    const key = p.join();
+    if (!welded.has(key)) welded.set(key, i);
+    const id = welded.get(key);
+    ids.push(id);
+    const offset = p.map((v, axis) => Math.sign(v) * Math.max(0, Math.abs(v) - (half[axis] - radius)));
+    check(Math.abs(Math.hypot(...offset) - radius) < 1e-6, 'Bevel radius changed');
+    check(Math.abs(dot(normal, normal) - 1) < 1e-6, 'Non-unit normal');
+    if (n > 1) {
+      check(normal.join() === directions[id].join() && dot(normal, offset) > radius - 1e-6, 'Bevel normal seam');
+    }
+  }
+
+  const edges = new Map();
+  const subtract = (a, b) => a.map((v, i) => v - b[i]);
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    const [x, y, z] = subtract(positions[b], positions[a]);
+    const [u, v, w] = subtract(positions[c], positions[a]);
+    const cross = [y * w - z * v, z * u - x * w, x * v - y * u];
+    check(dot(cross, positions[a]) > 0, 'Inverted or collapsed bevel triangle');
+    if (n === 1) {
+      check([a, b, c].every(k => dot(cross, directions[k]) > 0.99999 * Math.hypot(...cross)), 'Smooth chamfer');
+    }
+    const du = k => texcoords[2 * k] - texcoords[2 * a];
+    const dv = k => texcoords[2 * k + 1] - texcoords[2 * a + 1];
+    check(du(b) * dv(c) - du(c) * dv(b) < 0, 'Flipped or collapsed bevel UVs');
+    for (const [from, to] of [[a, b], [b, c], [c, a]]) {
+      const edge = ids[from] * surface.vertexCount + ids[to];
+      check(!edges.has(edge), 'Duplicate directed bevel edge');
+      edges.set(edge, ids[to] * surface.vertexCount + ids[from]);
+    }
+  }
+  for (const reverse of edges.values()) check(edges.has(reverse), 'Open bevel seam');
+  const pick = (x, y) => surface.hitTest([x, y, 5, 1], [0, 0, -1, 0]);
+  check(Math.abs(pick(0, 0)?.t - (5 - half[2])) < 1e-6, 'Missed flat face');
+  check(!pick(half[0] - 0.001, half[1] - 0.001), 'Picked a cut-away corner');
+  const edge = pick(half[0] - radius / 2, 0);
+  check(edge && edge.t > 5 - half[2] && edge.t < 5 - half[2] + radius, 'Missed bevel strip');
+}
+
+async function verifyBevelDraw(renderer, device) {
+  const node = new RenderNode();
+  const { counts, live, instances, restore } = trackGeometry(device);
+  const mesh = await Mesh.create(box({ ...defaultBoxDefinition, bevelRadius: 0.2 }), 1);
+  try {
+    node.addComponent(await DrawableComponent.create(mesh));
+    renderer.scene.addNode(node);
+    renderer.scene.updateTransforms();
+    await renderer.drawScene(performance.now());
+    renderer.setOutlineMesh(node);
+    await renderer.drawScene(performance.now());
+    await device.queue.onSubmittedWorkDone();
+    check(counts.builds === 1 && counts.buffers === 4 && counts.draws === 2 && !counts.writes,
+      'Unexpected rounded mesh work ' + JSON.stringify(counts));
+  } finally {
+    renderer.setOutlineMesh(null);
+    renderer.scene.removeNode(node);
+    mesh.dispose();
+    restore();
+  }
+  check(!live.size && !instances.size, 'Bevel draw retained buffers');
 }
 
 // Exercise the real ASCII parser, transform hierarchy, model cache and Mesh upload.
@@ -428,6 +525,7 @@ window.verifyGeometry = async () => {
   canvas.height = 200;
   renderer.setCanvas(canvas);
   const result = await measure(renderer, device);
+  await verifyBevelDraw(renderer, device);
   await verifyImport();
   result.binaryModel = await verifyBinaryModel(renderer, device);
   await verifyIndexFormats();

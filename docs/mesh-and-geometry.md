@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2.1 complete. M2.2 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.2 complete. M2.3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -158,7 +158,7 @@ Completed 2026-12-17. The existing Cube descriptor and renderer passed the compa
 ## M2 — Configurable box with bevel support
 
 - [x] [M2.1](#m21) Generate a centered box with positive width, height and depth. Start with unit dimensions, zero radius and three segments per rounded edge. Preserve flat faces and existing UV orientation at zero radius.
-- [ ] **M2.2** Add a local bevel radius and integer segment count. One segment produces a chamfer. Additional segments approximate a rounded edge. Join faces, edges and corners without cracks, inverted faces or unintended shading seams.
+- [x] [M2.2](#m22) Add a local bevel radius and integer segment count. One segment produces a chamfer. Additional segments approximate a rounded edge. Join faces, edges and corners without cracks, inverted faces or unintended shading seams.
 - [ ] **M2.3** Define behavior at half the smallest dimension, where flat regions can collapse. Test thin boards, extreme aspect ratios, invalid inputs and reducing dimensions below an existing bevel diameter. Never silently rewrite inherited inputs.
 - [ ] **M2.4** Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
 - [ ] **M2.5** Test the tabletop, a piano panel and a sofa cushion under grazing light. Compare flat and rounded versions with the same camera and material.
@@ -173,6 +173,19 @@ Completed 2026-12-17. The [box generator](../src/Renderer/Drawables/Shapes/box.t
 The default bevel radius is 0 and the default segment count is 3. Each half-extent must remain positive and finite in float32. The generator validates these values and a positive integer segment count before allocating geometry. It rejects nonzero radii until M2.2. Every flat box uses 24 vertices and 36 indices with one full UV square per face, independent of segment count. Inspector editing and persistence are scheduled for M2.4.
 
 **Verification.** Run `npm run test:rendering` for the [box checks](../tests/rendering/geometry.mjs). These cover the unit box, a 2 × 4 × 6 box and a 4 × 0.125 × 2.5 tabletop, including bounds, centroid, winding, normals, UVs, hits and misses from all six directions, segment counts of 1, 3 and 64, and invalid inputs. The 64-cube baseline retained one geometry build, four buffers totaling 1,032 bytes, one default draw and zero subsequent geometry writes.
+
+<a id="m22"></a>
+### M2.2 — Chamfered and rounded boxes
+
+Completed 2026-12-17. The [box generator](../src/Renderer/Drawables/Shapes/box.ts) accepts 1–64 segments and a local radius from zero up to, but excluding, half the smallest dimension. A zero radius retains the 24-vertex flat path. Positive radii inset the six flat faces while preserving the outer dimensions. One segment gives each chamfer and corner a flat normal. Higher counts use radial normals that meet the face normals at the joins.
+
+Twelve quarter-cylinder strips and eight spherical corner grids share the same angular samples along their boundaries. Each patch projects its linear chamfer coordinates onto an adjacent face with the original UV orientation. This leaves intentional texture seams. The generator allocates exact buffers once per build. A three-segment bevel uses 200 vertices and 468 indices. At 64 segments the 18,744 vertices still fit 16-bit indices.
+
+**Picking.** The old fixed determinant threshold missed small triangles on a 64-segment corner with radius 0.01. [Ray intersection](../src/Renderer/Math.ts) now scales the parallelism check by triangle area and ray length.
+
+**Verification.** Run `npm run test:rendering`. The [geometry checks](../tests/rendering/geometry.mjs) compare joins by exact stored position, pair oppositely directed edges and check winding, UV orientation, normals, outer bounds, radius after widening, and ray hits and misses. They cover 1, 2, 3, 6 and 64 segments. A WebGPU check draws the same rounded mesh twice, including an outline, with one build and no subsequent geometry writes.
+
+M2.3 will address collapsed faces, extreme proportions and precision limits. M2.4 will expose the generator in the editor.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule

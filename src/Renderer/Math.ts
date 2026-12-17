@@ -26,7 +26,13 @@ export const intersectTriangle = (
 
   const det = vec3.dot(edge1, pvec);
 
-  if (Math.abs(det) < epsilon) {
+  // A fixed determinant cutoff discards small triangles on finely divided bevels.
+  // Scale by twice the triangle area and ray length, independent of aspect ratio.
+  const nx = edge1[1] * edge2[2] - edge1[2] * edge2[1];
+  const ny = edge1[2] * edge2[0] - edge1[0] * edge2[2];
+  const nz = edge1[0] * edge2[1] - edge1[1] * edge2[0];
+  const scaleSquared = (nx * nx + ny * ny + nz * nz) * vec3.dot(dir, dir);
+  if (det * det <= epsilon * epsilon * scaleSquared) {
     return null;
   }
 
