@@ -117,11 +117,11 @@ export class RenderView {
     this.viewportHeight = Math.max(1, Math.round(height));
   }
 
-  update(width: number, height: number) {
-    if (this.width !== width || this.height !== height) {
+  update(width: number, height: number, aspect = width / height) {
+    if (this.width !== width || this.height !== height || this.aspect[0] !== Math.fround(aspect)) {
       this.width = width;
       this.height = height;
-      this.aspect[0] = width / height;
+      this.aspect[0] = aspect;
       this.viewportRevision++;
     }
     this.lens.update(this.aspect[0], this.viewportWidth || width, this.viewportHeight || height);
@@ -144,7 +144,12 @@ export class SubmittedView {
   width = 0;
   height = 0;
 
-  capture(view: RenderView) {
+  valid = false;
+  outputAspect = 1;
+
+  capture(view: RenderView, outputAspect = view.aspect[0]) {
+    this.valid = true;
+    this.outputAspect = outputAspect;
     this.width = view.width;
     this.height = view.height;
     if (this.source === view && this.sourceRevision === view.revision) return;

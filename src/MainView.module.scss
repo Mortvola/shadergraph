@@ -121,3 +121,14 @@
     text-align: right;
   }
 }
+
+.customAspect {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.25rem;
+
+  input {
+    width: 5rem;
+  }
+}

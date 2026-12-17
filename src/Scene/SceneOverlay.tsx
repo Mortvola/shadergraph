@@ -1,7 +1,8 @@
 import React from 'react';
 import { Lightbulb, Star, Video } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
-import { vec4, type Mat4 } from 'wgpu-matrix';
+import { vec4 } from 'wgpu-matrix';
+import type { SubmittedView } from '../Renderer/RenderView';
 import type SceneNode from './Types/SceneNode';
 import type Renderer from '../Renderer/Renderer';
 import type Light from '../Renderer/Drawables/Light';
@@ -116,7 +117,7 @@ const SceneOverlay = observer(function SceneOverlay(
   const currentGuide = React.useRef<SpotGuide>();
 
   const overlay = React.useRef<HTMLDivElement>(null);
-  const projection = React.useRef<Mat4>();
+  const submitted = React.useRef<SubmittedView>();
   const { startDrag, isDragging, pointerHandlers } = useViewportDrag(scene);
   const spotDrag = useSpotLightDrag(scene);
   const { currentHandle } = spotDrag;
@@ -135,8 +136,9 @@ const SceneOverlay = observer(function SceneOverlay(
     return id;
   }
 
-  React.useEffect(() => renderer.addFrameListener(({ viewProjection }) => {
-    projection.current = viewProjection;
+  React.useEffect(() => renderer.addFrameListener(frame => {
+    submitted.current = frame;
+    const { viewProjection } = frame;
     const next: Marker[] = [];
     const { lights, clip, point } = scratch;
     lights.clear();
@@ -195,13 +197,14 @@ const SceneOverlay = observer(function SceneOverlay(
   }), [renderer, scene, currentHandle, scratch]);
 
   const activateMarker = React.useCallback((marker: Marker, event?: React.PointerEvent) => {
+    if (!submitted.current?.valid) return;
     if (event && (event.button !== 0 || isDragging() || currentHandle())) return;
     const node = findNode(scene, marker);
     if (!node) return;
     scene.setSelected(node);
-    if (!event || !overlay.current || !projection.current) return;
+    if (!event || !overlay.current) return;
     const anchor = marker.camera ? cameraPosition(marker.camera) : marker.light.worldPosition;
-    startDrag(event, overlay.current, node, projection.current, anchor, marker.camera ? 3 : 0);
+    startDrag(event, overlay.current, node, submitted.current.viewProjection, anchor, marker.camera ? 3 : 0);
   }, [scene, isDragging, currentHandle, startDrag]);
 
   return (
@@ -249,8 +252,9 @@ const SceneOverlay = observer(function SceneOverlay(
               const active = latest?.handles.find(({kind}) => kind === handle.kind);
               const node = scene.selectedNode;
               if (latest && active && node?.renderNode === latest.light.renderNode && overlay.current
-                  && projection.current && !isDragging()) {
-                spotDrag.startDrag(event, overlay.current, node, latest.light, active, projection.current);
+                  && submitted.current?.valid && !isDragging()) {
+                spotDrag.startDrag(event, overlay.current, node, latest.light, active,
+                  submitted.current.viewProjection);
               }
             }}
           />

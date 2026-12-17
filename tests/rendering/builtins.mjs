@@ -1,6 +1,7 @@
 /* global window, document, performance, setTimeout */
 import { RenderView } from '../../src/Renderer/RenderView';
 import { verifyPlaybackCamera } from './playback-camera.mjs';
+import { verifyViewport } from './viewport.jsx';
 import { verifyCamera } from './camera.mjs';
 import { verifyParticleAnimation } from './particle-animation.jsx';
 import { verifyRendererRetry } from './particle-renderer.jsx';
@@ -408,6 +409,7 @@ window.verifyBuiltins = async () => {
   cameraWrites([5, 6, 6, 5, 3]);
   unsubscribe();
   await verifyPlaybackCamera(check, writes);
+  await verifyViewport(check);
   const error = await device.popErrorScope();
   check(!error, error?.message);
   check(!errors.length, errors.join('\n'));

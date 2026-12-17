@@ -1,83 +1,97 @@
 import React from 'react';
 import { gpu } from './Renderer/Gpu';
 import type Renderer from './Renderer/Renderer';
+import { aspectRatio, fitViewport } from './Renderer/Viewport';
 
 type PropsType = {
   renderer: Renderer,
   renderScale?: number,
+  outputAspect?: number,
   children?: React.ReactNode,
   pointerHandlers?: Pick<React.DOMAttributes<HTMLCanvasElement>,
     'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'>,
   onWheel?: (event: React.WheelEvent<HTMLDivElement>) => void,
 }
 
-function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, scale: number) {
-  const maxSize = gpu.device.limits.maxTextureDimension2D;
-  const nextWidth = Math.max(1, Math.min(Math.round(width * scale), maxSize));
-  const nextHeight = Math.max(1, Math.min(Math.round(height * scale), maxSize));
-  if (canvas.width !== nextWidth) canvas.width = nextWidth;
-  if (canvas.height !== nextHeight) canvas.height = nextHeight;
-}
-
 const Canvas3d: React.FC<PropsType> = ({
   renderer,
   renderScale = 1,
+  outputAspect,
   children,
   pointerHandlers,
   onWheel,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const viewportPixels = React.useRef<{ width: number; height: number }>();
-  const scaleRef = React.useRef(renderScale);
+  const options = React.useRef({ renderScale, outputAspect });
+  const resize = React.useRef<() => void>();
 
   React.useLayoutEffect(() => {
-    scaleRef.current = renderScale;
-    if (canvasRef.current && viewportPixels.current) {
-      const { width, height } = viewportPixels.current;
-      resizeCanvas(canvasRef.current, width, height, renderScale);
-    }
-  }, [renderScale]);
+    options.current = { renderScale, outputAspect };
+    resize.current?.();
+  }, [renderScale, outputAspect]);
 
   React.useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) {
-      return;
+    const container = canvas?.parentElement;
+    if (!canvas || !container) return;
+
+    // Observe the available area, never the fitted canvas itself.
+    function measure(bounds: DOMRect, pixels?: ResizeObserverSize) {
+      return {
+        width: bounds.width, height: bounds.height,
+        pixelWidth: pixels?.inlineSize ?? bounds.width * devicePixelRatio,
+        pixelHeight: pixels?.blockSize ?? bounds.height * devicePixelRatio,
+      };
     }
-
-    const resize = (width: number, height: number) => {
-      viewportPixels.current = { width, height };
-      renderer.setViewportPixelSize(width, height);
-      resizeCanvas(canvas, width, height, scaleRef.current);
+    let size = measure(container.getBoundingClientRect());
+    const apply = () => {
+      const { renderScale, outputAspect } = options.current;
+      const ratio = renderer.viewMode === 'scene' ? undefined : outputAspect;
+      const frame = fitViewport(size, renderScale, gpu.device.limits.maxTextureDimension2D, ratio);
+      canvas.style.width = ratio ? `${frame.width}px` : '100%';
+      canvas.style.height = ratio ? `${frame.height}px` : '100%';
+      canvas.style.left = `${frame.left}px`;
+      canvas.style.top = `${frame.top}px`;
+      if (canvas.width !== frame.renderWidth) canvas.width = frame.renderWidth;
+      if (canvas.height !== frame.renderHeight) canvas.height = frame.renderHeight;
+      const aspect = outputAspect ?? aspectRatio(size.width, size.height);
+      renderer.setViewportPixelSize(size.pixelWidth, size.pixelHeight, aspect);
     };
-
-    const initialRect = canvas.getBoundingClientRect();
-    resize(initialRect.width * devicePixelRatio, initialRect.height * devicePixelRatio);
-    renderer.setCanvas(canvas);
+    resize.current = apply;
+    renderer.setCanvas(canvas, apply);
     renderer.start();
 
     const observer = new ResizeObserver(([entry]) => {
-      const pixels = entry.devicePixelContentBoxSize?.[0];
-      resize(
-        pixels?.inlineSize ?? entry.contentRect.width * devicePixelRatio,
-        pixels?.blockSize ?? entry.contentRect.height * devicePixelRatio,
-      );
+      size = measure(entry.contentRect, entry.devicePixelContentBoxSize?.[0]);
+      apply();
     });
     try {
-      observer.observe(canvas, { box: 'device-pixel-content-box' });
-    }
-    catch {
-      observer.observe(canvas);
+      observer.observe(container, { box: 'device-pixel-content-box' });
+    } catch {
+      observer.observe(container);
     }
 
+    // A display change can leave the CSS content box unchanged.
+    let density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    const onDensity = () => {
+      density.removeEventListener('change', onDensity);
+      density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      density.addEventListener('change', onDensity);
+      size = measure(container.getBoundingClientRect());
+      apply();
+    };
+    density.addEventListener('change', onDensity);
     return () => {
+      density.removeEventListener('change', onDensity);
       observer.disconnect();
+      resize.current = undefined;
       renderer.clearCanvas(canvas);
     };
   }, [renderer]);
 
   return (
-    <div className="canvas-wrapper" onWheel={onWheel}>
-      <canvas ref={canvasRef} {...pointerHandlers} />
+    <div className="canvas-wrapper" onWheel={onWheel} style={{ backgroundColor: outputAspect ? 'black' : undefined }}>
+      <canvas ref={canvasRef} style={{ position: 'absolute' }} {...pointerHandlers} />
       {children}
     </div>
   )

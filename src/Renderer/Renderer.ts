@@ -72,6 +72,8 @@ class Renderer implements RendererInterface {
   private mode: 'scene' | 'game' = 'scene';
   private readonly sceneView = new RenderView();
   private viewGeneration = 0;
+  private outputAspect?: number;
+  private resizeViewport?: () => void;
 
   get playback() { return this.session; }
   set playback(value: Playback | undefined) {
@@ -85,10 +87,12 @@ class Renderer implements RendererInterface {
     if (this.mode === value) return;
     this.mode = value;
     this.invalidateView();
+    this.resizeViewport?.();
   }
 
   private invalidateView() {
     this.viewGeneration++;
+    this.submitted.valid = false;
     this.sceneView.releasePose();
   }
 
@@ -256,8 +260,11 @@ class Renderer implements RendererInterface {
     return new Renderer(bindGroups.getBindGroupLayout0(), floor);
   }
 
-  setCanvas(canvas: HTMLCanvasElement) {
+  setCanvas(canvas: HTMLCanvasElement, resizeViewport?: () => void) {
     this.invalidateView();
+    this.outputAspect = undefined;
+    this.resizeViewport = resizeViewport;
+    this.resizeViewport?.();
     if (this.context) {
       this.context.unconfigure();
     }
@@ -280,7 +287,10 @@ class Renderer implements RendererInterface {
     this.scene2d.setCanvasDimensions(canvas.width, canvas.height);
   }
 
-  setViewportPixelSize(width: number, height: number) {
+  setViewportPixelSize(width: number, height: number, outputAspect?: number) {
+    this.viewGeneration++;
+    this.submitted.valid = false;
+    this.outputAspect = outputAspect;
     this.view.setViewportPixelSize(width, height);
   }
 
@@ -289,6 +299,8 @@ class Renderer implements RendererInterface {
       this.invalidateView();
       this.context.unconfigure();
       this.context = null;
+      this.resizeViewport = undefined;
+      this.outputAspect = undefined;
       this.view.clearViewportPixelSize();
       this.outlinePass?.destroy();
       this.outlinePass = null;
@@ -460,6 +472,7 @@ class Renderer implements RendererInterface {
     }
     const camera = this.playback?.gameCameraRuntime;
     if (camera?.prepareView(this.sceneView)) return this.sceneView;
+    this.submitted.valid = false;
     this.sceneView.releasePose();
     return undefined;
   }
@@ -555,7 +568,8 @@ class Renderer implements RendererInterface {
       this.renderedDimensions = [context.canvas.width, context.canvas.height];
     }
 
-    view.update(context.canvas.width, context.canvas.height);
+    // Fixed output framing is independent of integer backing-store rounding.
+    view.update(context.canvas.width, context.canvas.height, view === this.sceneView ? this.outputAspect : undefined);
     this.cameraUniforms.upload(gpu.device.queue, this.frameBindGroup.buffer, view);
     const { worldToCamera } = view;
 
@@ -649,7 +663,7 @@ class Renderer implements RendererInterface {
       this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight);
 
       if (this.frameListeners.size) {
-        this.submitted.capture(view);
+        this.submitted.capture(view, this.outputAspect);
         for (const listener of this.frameListeners) {
           listener(this.submitted);
         }

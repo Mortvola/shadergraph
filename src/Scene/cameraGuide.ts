@@ -22,7 +22,7 @@ export class CameraGuide {
     const lensRevision = view.lens.revision;
     const poseRevision = view.poseRevision;
     camera.evaluateView(view);
-    view.update(frame.width, frame.height);
+    view.update(frame.width, frame.height, frame.outputAspect);
 
     const lensChanged = view.lens.revision !== lensRevision;
     if (lensChanged) this.updateLens();

@@ -2,6 +2,8 @@ import React from 'react';
 import styles from './MainView.module.scss';
 import AnimationDock from './AnimationEditor/AnimationDock';
 import Canvas3d from './Canvas3d';
+import AspectRatio, { initialFraming } from './AspectRatio';
+import { viewportPoint } from './Renderer/Viewport';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
 import SceneOverlay from './Scene/SceneOverlay';
@@ -32,6 +34,7 @@ const MainView: React.FC = observer(() => {
   const [showDialog, setShowDialog] = React.useState(false);
   const [settingsProject, setSettingsProject] = React.useState<typeof project>();
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
+  const [framing, setFraming] = React.useState(initialFraming);
   const [renderScale, setRenderScale] = React.useState(1);
   const [showSelectionOutline, setShowSelectionOutline] = React.useState(true);
   const pointShadowSlots = project.pointShadowSlots;
@@ -82,15 +85,11 @@ const MainView: React.FC = observer(() => {
   }, [mainView, scene, graph]);
 
   const handleViewportPointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
-    if (!scene?.root || !submitted.current || event.button !== 0 || meshDrag.isDragging()) {
-      return;
-    }
+    if (!scene?.root || !submitted.current?.valid || event.button !== 0 || meshDrag.isDragging()) return;
     const bounds = event.currentTarget.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) {
-      return;
-    }
-    const x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
-    const y = 1 - (event.clientY - bounds.top) / bounds.height * 2;
+    const point = viewportPoint(bounds, event.clientX, event.clientY);
+    if (!point) return;
+    const { x, y } = point;
     const inverse = submitted.current.inverseViewProjection;
     const near = vec4.transformMat4(vec4.create(x, y, 0, 1), inverse);
     const far = vec4.transformMat4(vec4.create(x, y, 1, 1), inverse);
@@ -229,6 +228,7 @@ const MainView: React.FC = observer(() => {
                     Selection Outline
                   </label>
                 </div>
+                <AspectRatio value={framing} onChange={setFraming} />
                 <div className="dropdown-item">
                   <label>
                     Render Scale{' '}
@@ -282,6 +282,7 @@ const MainView: React.FC = observer(() => {
           <Canvas3d
             renderer={mainView}
             renderScale={renderScale}
+            outputAspect={framing.aspect}
             onWheel={handleWheel}
             pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}
           >
