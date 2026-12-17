@@ -1,14 +1,24 @@
 # Scene object references
 
-**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. This is a design and code audit. The camera reference and automatic remapping are still planned. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
+**C3.1.0 audit completed December 17, 2026.** Baseline editor `f08c941` and sibling game-server `86e5302`. This is a design and code audit. Open-scene tracking is implemented. Saved camera selection and persistent remapping are still planned. See the [camera roadmap](camera-system.md#c3) and [animation binding rules](animation-system.md).
 
 ## C3.1.1 implementation
 
 The [shared resolver](../src/Scene/SceneObjectReference.ts) uses the same serialized addresses as existing clips. Use `referenceFor(root, target)` for a known placement. It returns `undefined` for a detached or out-of-scope target. Build `new SceneReferenceIndex(descendants(root, false))` once per hierarchy snapshot and call `resolve(reference)` to distinguish resolved, invalid, missing and ambiguous addresses. Rebuild after structural changes. Resolve the object before testing component availability.
 
-[Playback](../src/Animation/Playback.ts) validates addresses during compilation, caches the index per player on demand and skips ambiguous tracks. Self-only tracks bypass the index. The [animation editor](../src/AnimationEditor/AnimationDock.tsx) excludes conflicting placements from binding choices. A changed address still requires remapping in C3.1.2.
+[Playback](../src/Animation/Playback.ts) validates addresses during compilation, caches the index per player on demand and skips ambiguous tracks. Self-only tracks bypass the index. The [animation editor](../src/AnimationEditor/AnimationDock.tsx) excludes conflicting placements from binding choices.
 
 Run `node --test tests/animation-*.test.mjs tests/scene-object-reference.test.mjs` for clip compatibility and resolver cases. The scene-history suite also checks the address after conversion and replay, plus paused playback when a duplicate appears and disappears.
+
+## Open-scene remapping
+
+**C3.1.2 completed December 17, 2026.** [Scene](../src/Scene/Types/Scene.ts) invokes the [reference remapper](../src/Scene/ReferenceRemapper.ts) after successful structural edits. An authoring consumer registers before the edit using `scene.references.track([root], address)`. Read `handle.current.status` and use `handle.current.address` only when resolved. Dispose the handle when its owner stops using it. Leaving the expanded tree clears registrations.
+
+- Moving a branch preserves the live root and target. The tracker recomputes their relative address, including added objects under prefab interiors. Leaving the root's scope reports missing. Moving back can recover the same live object.
+- Conversion replaces expanded nodes. The server's deleted row list identifies which definition IDs and nested modifier IDs to translate. Resolve within the replacement subtree, check scene object identity and recompute relative to the new owner. This also works when conversion produces no undo token.
+- Deletion suspends affected roots and targets. Only a restore with the matching history token, relative address and scene object ID can reconnect them. Without a token, deletion permanently invalidates the handle. Replay uses the existing scene history step. Rejected writes leave registrations unchanged.
+- For shared values, pass all consumer roots in one registration. Disagreement reports conflict and keeps the previous address. Missing and ambiguous references also withhold updates. Registration does not discover consumers in other scenes. Project clips remain unchanged until the complete consumer set can be verified.
+- This is an in-memory authoring API. There are no new database writes, history entries or frame callbacks. C3.1.3 covers persistent owners in unopened scenes and C3.2 introduces the saved camera owner.
 
 ## Decision
 
@@ -67,6 +77,6 @@ This covers scene-owned defaults without loading other editors. It does not enum
 
 ## Verification
 
-The baseline `npm run test:scene-history` passed 151 tests. The [conversion history fixture](../tests/scene-history/scene-history.test.cjs#L640) checks the surviving scene object and outer override after conversion and replay. It does not exercise a saved camera or prove clip remapping. The gaps above are code inspection findings.
+C3.1.2 passed 153 [scene-history tests](../tests/scene-history/scene-history.test.cjs) and 64 animation and [reference tests](../tests/scene-object-reference.test.mjs). These cover attached children through history, conversion from scene, player and self roots, rejected replay, nested conversion without a history token, consumer disagreement, scope changes and ID reuse. A reload check resolves the in-memory candidate against the reopened tree. It does not exercise persistence of that candidate.
 
 Before shipping persistence, test two placements of a nested prefab with B selected. Close the containing scene, change the definition, reopen, and verify B through conversion, undo, redo and reload. Repeat with an attached child, a player inside the conversion, a shared clip, and a target moved outside player scope. Cover deletion and ID reuse, same-name replacements, disabled ancestors, component removal, rejected writes, stale history and duplicate keys. Verify no per-frame tree walks or authoring calls.

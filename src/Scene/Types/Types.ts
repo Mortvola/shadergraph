@@ -6,6 +6,7 @@ import type {
   ComponentDescriptor, ComponentPropsDescriptor, ComponentType, LightPropsDescriptor,
   SceneObjectComponent as SceneObjectComponent,
 } from '../../Renderer/Types';
+import type { ReferenceRemapper } from '../ReferenceRemapper';
 import type SceneNode from './SceneNode';
 import type PropsBase from '../../Renderer/Properties/PropsBase';
 
@@ -35,6 +36,7 @@ export type SceneId = number;
 export type NodeId = number;
 
 export interface SceneInterface {
+  readonly references: ReferenceRemapper;
   name: string;
 
   id: number;

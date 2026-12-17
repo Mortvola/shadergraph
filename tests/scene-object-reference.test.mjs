@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ReferenceRemapper } from '../src/Scene/ReferenceRemapper.ts';
 import {
   descendants, referenceFor, referenceKey, SceneReferenceIndex,
 } from '../src/Scene/SceneObjectReference.ts';
@@ -67,4 +68,72 @@ test('ambiguous addresses stay ambiguous and malformed references cannot alias s
     { nodeId: Number.MAX_SAFE_INTEGER + 1, instancePath: [] }]) {
     assert.equal(index.resolve(invalid).status, 'invalid');
   }
+});
+
+test('shared targets require agreement and recover when scope returns', () => {
+  const remapper = new ReferenceRemapper();
+  const a = node(1, 10, node(42));
+  const b = node(1, 20, node(42));
+  const address = { instancePath: [], nodeId: 42 };
+  const shared = remapper.track([a, b], address);
+  const single = remapper.track([a], address);
+  const wrap = root => {
+    const wrapped = node(2, 30, root.children[0]);
+    wrapped.parent = root;
+    root.children = [wrapped];
+    remapper.moved();
+  };
+  wrap(a);
+  assert.equal(shared.current.status, 'conflict');
+  assert.equal(shared.current.address, address);
+  assert.deepEqual(single.current.address.instancePath, [30]);
+  wrap(b);
+  assert.equal(shared.current.status, 'resolved');
+  assert.deepEqual(shared.current.address, single.current.address);
+  const outside = a.children.pop();
+  outside.parent = undefined;
+  remapper.moved();
+  assert.equal(shared.current.status, 'missing');
+  assert.equal(single.current.status, 'missing');
+  outside.parent = a;
+  a.children.push(outside);
+  remapper.moved();
+  assert.equal(shared.current.status, 'resolved');
+  single.dispose();
+  remapper.clear();
+  assert.equal(shared.current.status, 'missing');
+  assert.equal(single.current.status, 'resolved');
+});
+
+test('deletion requires matching replay and object identity even if IDs are reused', () => {
+  const remapper = new ReferenceRemapper();
+  const child = node(2);
+  child.sceneObject.id = 5;
+  const root = node(1, undefined, child);
+  const address = referenceFor(root, child);
+  const tracked = remapper.track([root], address);
+  root.children = [];
+  child.parent = undefined;
+  remapper.removed(child, 'deletion');
+  const replacement = node(2);
+  replacement.sceneObject.id = 6;
+  replacement.parent = root;
+  root.children.push(replacement);
+  remapper.restored(replacement, 'unrelated');
+  assert.equal(tracked.current.status, 'missing');
+  remapper.restored(replacement, 'deletion');
+  assert.equal(tracked.current.status, 'missing');
+  const permanent = remapper.track([root], address);
+  remapper.removed(replacement);
+  remapper.moved();
+  assert.equal(permanent.current.status, 'missing');
+});
+
+test('ambiguous addresses cannot acquire a replacement by elimination', () => {
+  const root = node(1, undefined, node(42), node(42));
+  const remapper = new ReferenceRemapper();
+  const tracked = remapper.track([root], { instancePath: [], nodeId: 42 });
+  assert.equal(tracked.current.status, 'ambiguous');
+  remapper.removed(root.children.pop());
+  assert.equal(tracked.current.status, 'ambiguous');
 });

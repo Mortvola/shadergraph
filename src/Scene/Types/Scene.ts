@@ -1,3 +1,4 @@
+import { ReferenceRemapper } from '../ReferenceRemapper';
 import { comparer, observable, runInAction } from 'mobx';
 import { transformProperties } from '../../Properties/Components';
 import {
@@ -242,6 +243,8 @@ class Scene implements SceneInterface {
 
   @observable
   accessor treeError: string | null = null;
+
+  readonly references = new ReferenceRemapper();
 
   private readonly placements = new Map<number, Set<SceneNode>>();
 
@@ -1087,6 +1090,7 @@ class Scene implements SceneInterface {
         try {
           const move = await node.reparent(newParent);
           if (move) {
+            this.references.moved();
             this.recordSceneEdit({ kind: 'reparent', ...move }, 'Move ' + node.sceneObject.name.get());
           }
         } catch (error) {
@@ -1225,6 +1229,7 @@ class Scene implements SceneInterface {
       throw new Error('The move no longer matches the open scene hierarchy.');
     }
     await node.reparent(destination);
+    this.references.moved();
   }
 
   async stepSceneHistory(direction: 'undo' | 'redo'): Promise<void> {
@@ -1915,6 +1920,7 @@ class Scene implements SceneInterface {
         this.selectedNode = null;
         this.draggingNode = null;
         this.rootStack = [...stack, { id: tree.id, sceneId: tree.sceneId }];
+        this.references.clear();
         this.root = tree;
         this.placements.clear();
         this.indexSubtree(tree, true);
@@ -2016,9 +2022,13 @@ class Scene implements SceneInterface {
       const selected = this.selectedNode === node || this.selectedNode?.isAncestor(node);
       this.indexSubtree(node, false);
       node.detachSelf();
+      const modifierId = body.removedItemId === undefined ? body.root.id : node.actualNodeId;
+      this.references.converted(node, replacement, modifierId, body.deletedNodes ?? []);
       if (selected) {
         this.setSelected(replacement);
       }
+    } else {
+      this.references.removed(node);
     }
   }
 
@@ -2155,6 +2165,7 @@ class Scene implements SceneInterface {
     this.removeScene();
     runInAction(() => {
       if (this.root) this.indexSubtree(this.root, false);
+      this.references.clear();
       this.root = undefined;
       this.rootStack = [];
       this.selectedNode = null;
@@ -2162,7 +2173,7 @@ class Scene implements SceneInterface {
     });
   }
 
-  removeNode(node: SceneNode, deletedNodeIds: number[]) {
+  removeNode(node: SceneNode, deletedNodeIds: number[], token?: string) {
     const deleted = new Set(deletedNodeIds);
     const nodes = this.getNodesMap(node.actualSceneId);
     for (const id of deleted) {
@@ -2183,6 +2194,7 @@ class Scene implements SceneInterface {
     }
     this.indexSubtree(node, false);
     node.detachSelf();
+    this.references.removed(node, token);
   }
 
   async deleteNode(node: SceneNode): Promise<void> {
@@ -2218,7 +2230,7 @@ class Scene implements SceneInterface {
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
-        runInAction(() => { this.removeNode(node, result.deletedNodeIds); });
+        runInAction(() => { this.removeNode(node, result.deletedNodeIds, result.historyToken); });
       });
       if (failure) {
         throw failure;
@@ -2266,7 +2278,7 @@ class Scene implements SceneInterface {
       }
       const result = await response.body();
       edit.token = result.historyToken;
-      runInAction(() => { this.removeNode(target, result.deletedNodeIds); });
+      runInAction(() => { this.removeNode(target, result.deletedNodeIds, result.historyToken); });
     } else {
       const response = await Http.post<{ token: string }, ReplayResponse<SubtreeResponse>>(`${url}/restore`, { token });
       if (!response.ok) {
@@ -2274,7 +2286,8 @@ class Scene implements SceneInterface {
       }
       const result = await response.body();
       edit.token = result.historyToken;
-      await this.attachSavedSubtree(result, target);
+      const restored = await this.attachSavedSubtree(result, target);
+      if (restored) this.references.restored(restored, token);
     }
   }
 

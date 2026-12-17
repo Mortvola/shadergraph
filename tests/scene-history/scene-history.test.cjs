@@ -396,7 +396,9 @@ const cameraModule = load('src/Renderer/Properties/CameraProps.ts', {
 const editing = load('src/Properties/Editing.ts', {
   '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
 });
+const references = load('src/Scene/SceneObjectReference.ts');
 const sceneImports = {
+  '../ReferenceRemapper': load('src/Scene/ReferenceRemapper.ts', { './SceneObjectReference.ts': references }),
   '../../Properties/Components': componentDefinitions,
   '../../Properties/Inheritance': inheritance,
   '../../Properties/Editing': editing,
@@ -499,12 +501,21 @@ test('scene history replays placement, override, attachment, move, and deletion 
     assert.ok(child);
     const childId = child.id;
     const childObjectId = child.sceneObject.id;
+    const tracked = scene.references.track([scene.root], references.referenceFor(scene.root, child));
+    const local = scene.references.track([instance], references.referenceFor(instance, child));
     await scene.moveNode(instance, firstTarget);
     await scene.deleteNode(instance);
     assert.equal(scene.undoSceneLabel, 'Undo Delete Beacon prefab');
 
     const instancePath = `/api/tree-nodes/${main.id}/${instanceId}`;
     async function verify({ parent, rotation, attached = false }) {
+      assert.equal(tracked.current.status, attached ? 'resolved' : 'missing');
+      assert.equal(local.current.status, attached ? 'resolved' : 'missing');
+      if (attached) {
+        assert.equal(references.referenceKey(local.current.address), JSON.stringify([[], childId]));
+        const path = parent === firstTarget ? [outerA, instanceId] : [instanceId];
+        assert.equal(references.referenceKey(tracked.current.address), JSON.stringify([path, childId]));
+      }
       assert.equal(secondTarget.children.length, 0);
       const row = await db.query('select parent_node_id, root_scene_id from tree_nodes where id = $1', [instanceId]);
       const { rows: links } = await db.query(
@@ -575,6 +586,8 @@ test('scene history replays placement, override, attachment, move, and deletion 
     assert.match(scene.saveErrors.get('scene-history'), /subtree has changed/i);
     assert.equal(scene.redoSceneLabel, 'Redo Delete Beacon prefab');
     assert.equal(scene.canRedoScene, true);
+    assert.equal(tracked.current.status, 'resolved');
+    assert.equal(references.referenceKey(tracked.current.address), JSON.stringify([[outerA, instanceId], childId]));
     assert.equal(firstTarget.children[0].actualNodeId, instanceId);
     assert.equal(firstTarget.children[0].children[0].id, childId);
     const saved = await expectSuccess(request('GET', instancePath));
@@ -665,12 +678,22 @@ test('prefab conversion keeps original and generated identities across history',
       sceneId: world.id, modifierNodeId: placement.id, pathId: childId,
       change: { key: 'name', previous: null, value: 'Outer override' },
     }));
+    const tracked = scene.references.track([scene.root], references.referenceFor(scene.root, child));
+    const local = scene.references.track([parent], references.referenceFor(parent, child));
+    const self = scene.references.track([child], { instancePath: [], nodeId: null });
     async function verifyOuterReference() {
       const outer = await PropertyScene.fromDescriptor(world);
       const instance = outer.root.children[0];
       const leaf = instance.children[0].children[0];
       const address = JSON.parse(JSON.stringify(references.referenceFor(outer.root, leaf)));
       const modifier = scene.root.children[0].modifierNode;
+      const expectedId = modifier ? childId ^ modifier.id : childId;
+      assert.equal(tracked.current.status, 'resolved');
+      assert.equal(local.current.status, 'resolved');
+      assert.equal(self.current.status, 'resolved');
+      assert.equal(references.referenceKey(tracked.current.address), JSON.stringify([modifier ? [modifier.id] : [], expectedId]));
+      assert.equal(references.referenceKey(local.current.address), JSON.stringify([[], expectedId]));
+      assert.equal(references.referenceKey(self.current.address), '[[],null]');
       assert.deepEqual(address, modifier
         ? { instancePath: [placement.id, modifier.id], nodeId: childId ^ modifier.id }
         : { instancePath: [placement.id], nodeId: childId });
@@ -726,6 +749,41 @@ test('prefab conversion keeps original and generated identities across history',
     assert.equal(scene.root.children[0].children[0].sceneObject.id, objectId);
     const saved = await expectSuccess(request('GET', `/api/tree-nodes/${main.id}/${modifierId}`));
     assert.ok(saved.objects.some((object) => object.id === objectId && object.name === 'Renamed child'));
+  } finally {
+    await db.end();
+  }
+});
+
+test('conversion without history preserves the chosen nested placement across rewritten modifier IDs', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const main = await createScene(db, 'Nested conversion');
+    const inner = await createScene(db, 'Repeated');
+    const { rows: [{ id }] } = await db.query(
+      "insert into folder_items(name, type) values ('Nested prefabs', 'folder') returning id",
+    );
+    const scene = await Scene.fromDescriptor(main);
+    const group = await scene.addChild(undefined, 'Group', scene.root);
+    await scene.instantiatePrefab(inner.id, group);
+    await scene.instantiatePrefab(inner.id, group);
+    const chosen = group.children[1];
+    const oldId = chosen.actualNodeId;
+    const tracked = scene.references.track([scene.root], references.referenceFor(scene.root, chosen));
+    const label = scene.undoSceneLabel;
+    await scene.createPrefab(group, { id, addItem() {} });
+    assert.equal(scene.undoSceneLabel, label);
+    const modifierId = scene.root.children[0].actualNodeId;
+    assert.equal(tracked.current.status, 'resolved');
+    assert.equal(references.referenceKey(tracked.current.address),
+      JSON.stringify([[modifierId, oldId ^ modifierId], inner.rootNodeId]));
+    const reopened = await Scene.fromDescriptor(main);
+    const index = new references.SceneReferenceIndex(references.descendants(reopened.root, false));
+    const match = index.resolve(tracked.current.address);
+    assert.equal(match.node.actualNodeId, oldId ^ modifierId);
   } finally {
     await db.end();
   }
@@ -4217,7 +4275,6 @@ test('animation player presence persists but preview transforms stay on a single
 });
 
 const delivered = [];
-const references = load('src/Scene/SceneObjectReference.ts');
 const clipModule = load('src/Animation/Clip.ts', {
   '../Scene/SceneObjectReference.ts': references,
   '../Properties/Animation.ts': animationFields, './Material.ts': load('src/Animation/Material.ts'),

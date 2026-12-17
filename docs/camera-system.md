@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1, C2 and C3.1.0–C3.1.1 complete. C3.1.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1, C2 and C3.1.0–C3.1.2 complete. C3.1.3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -153,7 +153,7 @@ The [scene object reference audit](scene-object-references.md) covers the operat
 
 - [x] **C3.1.0** — Audit object identity, hierarchy edits, history and persistence. Completed December 17, 2026.
 - [x] **C3.1.1** — [Shared scene object references](../src/Scene/SceneObjectReference.ts) now serve animation editing and playback. Clip keys and the self-only playback shortcut are unchanged. Duplicate addresses cannot bind. Completed December 17, 2026.
-- [ ] **C3.1.2** — Capture structural correspondence for moves, conversion, deletion and supported history replay. Test remapping relative to different roots. Leave shared clips unchanged when consumers disagree.
+- [x] **C3.1.2** — [Open-scene reference tracking](scene-object-references.md#open-scene-remapping) follows moves, conversions, deletions and supported history replay. Shared references require matching candidates across supplied roots. Completed December 17, 2026.
 - [ ] **C3.1.3** — Follow reverse prefab dependencies for unopened scenes. Test transactional reference updates, stale writes, rollback and cache invalidation with fixture owners. Measure before adding a dependency index.
 - [ ] **C3.1.4** — Distinguish unassigned, invalid, missing, ambiguous, incompatible and inactive targets. Test safe recovery, explicit repair and runtime access without per-frame resolution.
 - [ ] **C3.2** — Persist a nullable scene default and wire it into the structural transaction and history. Implement **Make Active Camera** as an authored change to the scene default. Clearly distinguish it from previewing or temporarily switching cameras. Verify the closed-scene cases with real saved defaults.
