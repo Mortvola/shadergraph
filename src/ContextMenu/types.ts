@@ -7,6 +7,7 @@ export type MenuItemRecord = {
 export type MenuActionRecord = MenuItemRecord & {
   action: (x: number, y: number) => void,
   description?: string,
+  disabled?: boolean,
 }
 
 export const isMenuActionRecord = (r: unknown): r is MenuActionRecord => (

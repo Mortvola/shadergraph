@@ -23,7 +23,12 @@
     padding-bottom: 0.15rem;
     user-select: none;
 
-    &:hover {
+    &[aria-disabled="true"] {
+      color: #646464;
+      cursor: not-allowed;
+    }
+
+    &:not([aria-disabled="true"]):hover {
       background-color: gray;
     }
   }

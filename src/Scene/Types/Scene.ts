@@ -11,7 +11,7 @@ import Http from '../../Http/src';
 import SaveQueue from '../../State/SaveQueue';
 import { isTreeNodeDescriptor, type SceneDescriptor } from './Types';
 import type {
-  CameraState, ItemResponse,
+  CameraState, InitialTransform, ItemResponse,
   ModificationEntry,
   NodeId,
   ComponentPropertyInput, ComponentPropertyOptions, ComponentPropertyTarget, ComponentPropertyValue, PropertyEdit,
@@ -473,6 +473,7 @@ class Scene implements SceneInterface {
   }
 
   cancelViewportDrag?: () => void;
+  supportsInitialTransform = false;
   private treeNavigation = 0;
 
   get pendingSaves(): Promise<void> {
@@ -1599,6 +1600,7 @@ class Scene implements SceneInterface {
       const body = await response.body();
 
       scene.processNodeResponse(body)
+      scene.supportsInitialTransform = body.supportsInitialTransform === true;
 
       scene.cameraState = {
         defaultCamera: body.defaultCamera === undefined ? descriptor.defaultCamera ?? null : body.defaultCamera,
@@ -2517,15 +2519,20 @@ class Scene implements SceneInterface {
     component: { type: ComponentType, props: PropsBase } | undefined,
     name: string,
     parent: SceneNode,
+    initial?: InitialTransform,
   ) {
     if (this.sceneHistoryPending) {
       return;
     }
+    if (initial && (!this.supportsInitialTransform || !this.isOpenPlacement(parent))) return;
+    const navigation = this.treeNavigation;
+    const revision = initial && parent.renderNode.worldRevision;
     const { descriptor: parentDescriptor, modifierNode } = parent.getParentDescriptor()
 
     const payload = {
       ...parentDescriptor,
       name,
+      transform: initial && { translate: [...initial.translate], rotate: [...initial.rotate] },
       component: component
         ? {
           type: component.type,
@@ -2536,11 +2543,23 @@ class Scene implements SceneInterface {
 
     const sceneId = modifierNode?.modifierNode?.sceneId ?? parent.sceneId
 
+    if (initial && this.changedPreview && !this.changedPreview.commit()) return;
+    const wasSaving = this.transformSavePending;
+    const wasSavingProperty = this.propertySavePending;
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
       let subtree: SceneNode | undefined;
       await this.saves.enqueue('scene-create', 'Could not create the scene node.', async () => {
+        if (initial) {
+          if ((wasSaving && this.saves.errors.has('transform-edit'))
+            || (wasSavingProperty && this.saves.errors.has('component-property-edit'))) return;
+          if (navigation !== this.treeNavigation || !this.isOpenPlacement(parent)
+            || parent.renderNode.worldRevision !== revision || !parent.renderNode.invertible
+            || !comparer.structural(parent.getParentDescriptor().descriptor, parentDescriptor)) {
+            throw new Error('The parent changed before the object could be created.');
+          }
+        }
         const response = await Http.post<unknown, SubtreeResponse>(`/api/scene-objects/${sceneId}`, payload);
         if (!response.ok) {
           throw new Error(await response.errorMessage('The scene creation was rejected.'));
@@ -2549,13 +2568,13 @@ class Scene implements SceneInterface {
         if (body.historyToken) {
           this.recordSceneEdit({
             kind: 'create', sceneId, nodeId: body.root.id, parent: parentDescriptor, token: body.historyToken,
-          }, 'Create ' + name);
+          }, initial && component?.type === ComponentType.Camera ? 'Create Camera from View' : 'Create ' + name);
         } else {
           runInAction(() => { this.sceneRedo = []; });
         }
         subtree = await this.attachSavedSubtree(body, parent);
       });
-      return subtree;
+      return initial && navigation !== this.treeNavigation ? undefined : subtree;
     } finally {
       runInAction(() => { this.sceneHistoryPending = false; });
     }

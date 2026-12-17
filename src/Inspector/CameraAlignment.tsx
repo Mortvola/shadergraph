@@ -1,42 +1,13 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
 import { AnimationPreviewActive } from '../AnimationEditor/AnimationDock';
-import type Playback from '../Animation/Playback';
 import { CameraPoseConversion } from '../Renderer/CameraPoseConversion';
 import { RenderView } from '../Renderer/RenderView';
-import type Renderer from '../Renderer/Renderer';
-import type { ViewMode } from '../Renderer/Renderer';
-import type { TransformPropsInterface } from '../Renderer/Types';
+import { AlignmentViewport, cameraWriteRestriction, placementName } from '../Scene/CameraAuthoring';
 import type SceneNode from '../Scene/Types/SceneNode';
 import styles from './Inspector.module.scss';
 
-export const AlignmentViewport = React.createContext<{
-  renderer: Renderer; mode: ViewMode; playback?: Playback;
-} | undefined>(undefined);
-
 const alignCamera = 'Align Camera to View';
-
-function placementName(node: SceneNode) {
-  const path = [];
-  for (let current: SceneNode | undefined = node; current; current = current.parent) {
-    const name = current.sceneObject.name.get() || 'Object';
-    path.push(current.modifierNode ? name + ' #' + current.modifierNode.id : name);
-    if (current === node.scene.root) break;
-  }
-  return path.reverse().join(' / ');
-}
-
-function writeRestriction(node: SceneNode) {
-  if (!node.sceneObject.components.Transform || ((!node.sceneObject.isTopLevel || node.modifierNode)
-    && !node.getTopLevelModifierNode()?.modifierNode)) return 'This camera placement is read-only.';
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    // Track authored scale changes even when the parent is outside the Inspector.
-    const transform = parent.sceneObject.components.Transform as TransformPropsInterface | undefined;
-    if (transform?.scale.get().includes(0)) return 'A parent has zero scale. Restore its scale to align this camera.';
-  }
-  const parent = node.renderNode.parentNode;
-  if (parent && !parent.invertible) return 'The parent transform is not invertible.';
-}
 
 export default observer(function CameraAlignment({ node }: { node: SceneNode }) {
   const viewport = React.useContext(AlignmentViewport);
@@ -50,9 +21,11 @@ export default observer(function CameraAlignment({ node }: { node: SceneNode }) 
   const unavailable = mode !== 'scene' ? 'Switch to Scene View to align cameras.'
     : !node.cameraRuntime || scene.selectedNode !== node || !scene.isOpenPlacement(node)
       ? 'Select an available camera in this hierarchy.' : undefined;
-  const blocked = unavailable || (preview || playback?.active || playback?.solo
-    ? 'Stop playback, preview or recording to edit the camera.'
-    : scene.sceneHistoryPending ? 'Wait for the current scene edit to finish.' : writeRestriction(node));
+  const editable = node.sceneObject.components.Transform && ((node.sceneObject.isTopLevel && !node.modifierNode)
+    || node.getTopLevelModifierNode()?.modifierNode);
+  const blocked = unavailable || cameraWriteRestriction(viewport, preview, node.parent)
+    || (scene.sceneHistoryPending ? 'Wait for the current scene edit to finish.'
+      : !editable ? 'This camera placement is read-only.' : undefined);
 
   async function align(destination: 'camera' | 'view') {
     const camera = node.cameraRuntime;

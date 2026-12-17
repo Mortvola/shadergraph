@@ -9413,3 +9413,64 @@ test('combined Transform preserves sparse prefab overrides, pending edits, Apply
   assert.equal(scene.sceneUndo.length, history);
   assert.ok(scene.saveErrors.has('transform-command'));
 });
+
+test('initial Transform creation rejects malformed poses and captures the shot before history', async t => {
+  const db = await connectTestDatabase(t);
+  const main = await createScene(db, 'Camera creation');
+  const scene = await PropertyScene.fromDescriptor(main);
+  assert.equal(scene.supportsInitialTransform, true);
+  const url = '/api/scene-objects/' + main.id;
+  const transform = { translate: [5, -2, 7], rotate: [0.4, 1, -1.5] };
+  const component = { type: 'Camera', props: { fieldOfView: 70, nearClip: 1, farClip: 20 } };
+  const payload = { ...ordinaryParent(main.rootNodeId), name: 'Shot', component };
+  const counts = async () => (await db.query(`select
+    (select count(*) from scene_objects) as objects, (select count(*) from tree_nodes) as nodes,
+    (select count(*) from components) as components`)).rows[0];
+  const before = await counts();
+  for (const invalid of [null, {}, { translate: [0, 0, 0] }, { ...transform, translate: [3, 2] },
+    { ...transform, rotate: [1, 2, 3, 4] }, { ...transform, rotate: [0, '1', 2] },
+    { ...transform, translate: [0, null, 0] }]) {
+    const rejection = await request('POST', url, { ...payload, transform: invalid });
+    assert.equal(rejection.status, 422, JSON.stringify(invalid));
+  }
+  // Failure to capture an undoable attachment must roll back the inserted node and components.
+  const orphan = await request('POST', url, { ...payload, parentNodeId: null, transform });
+  assert.equal(orphan.status, 409);
+  assert.deepEqual(await counts(), before);
+  const camera = { type: 'Camera', props: new cameraModule.default(component.props) };
+  const post = t.mock.method(Http.default, 'post');
+  const patch = t.mock.method(Http.default, 'patch');
+  scene.supportsInitialTransform = false;
+  assert.equal(await scene.addChild(camera, 'Camera', scene.root, transform), undefined);
+  scene.supportsInitialTransform = true;
+  const stale = scene.addChild(camera, 'Camera', scene.root, transform);
+  scene.root.transformRuntime.setPosition(2, 1, 0);
+  assert.equal(await stale, undefined);
+  assert.equal(post.mock.callCount(), 0);
+  assert.equal(scene.canUndoScene, false);
+  const input = { ...transform, translate: [...transform.translate] };
+  const pending = scene.addChild(camera, 'Camera', scene.root, input);
+  input.translate[0] = 99;
+  const child = await pending;
+  assert.equal(scene.saveErrors.size, 0);
+  assert.equal(post.mock.callCount(), 1);
+  assert.equal(patch.mock.callCount(), 0);
+  assert.equal(scene.undoSceneLabel, 'Undo Create Camera from View');
+  const verify = node => {
+    assert.deepEqual([...node.transformRuntime.position], transform.translate);
+    assert.deepEqual([...node.transformRuntime.rotation], transform.rotate);
+    assert.deepEqual([...node.transformRuntime.scale], [1, 1, 1]);
+    assert.equal(node.cameraRuntime.fieldOfView, 70);
+  };
+  verify(child);
+  await scene.stepSceneHistory('undo');
+  assert.deepEqual(await counts(), before);
+  assert.equal(scene.canUndoScene, false);
+  await scene.stepSceneHistory('redo');
+  verify(scene.root.children[0]);
+  verify((await PropertyScene.fromDescriptor(main)).root.children[0]);
+  const ordinary = await scene.addChild({ type: 'Camera', props: new cameraModule.default() }, 'Camera', scene.root);
+  assert.deepEqual([...ordinary.transformRuntime.position], [0, 0, 0]);
+  assert.deepEqual([...ordinary.transformRuntime.rotation], [0, 0, 0]);
+  assert.equal(ordinary.cameraRuntime.fieldOfView, 45);
+});

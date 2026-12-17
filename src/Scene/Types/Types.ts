@@ -74,10 +74,13 @@ export interface SceneInterface {
 
   instantiatePrefab(sceneId: number, parent: SceneNode): Promise<void>;
 
+  readonly supportsInitialTransform: boolean;
+
   addChild(
     component: { type: ComponentType, props: PropsBase } | undefined,
     name: string,
     parent: SceneNode,
+    initial?: InitialTransform,
   ): Promise<SceneNode | undefined>
 
   deleteNode(node: SceneNode): Promise<void>;
@@ -283,6 +286,8 @@ export type TransformChannel = 'translate' | 'rotate' | 'scale';
 
 export type TransformPatch = Partial<Record<TransformChannel, readonly [number, number, number]>>;
 
+export type InitialTransform = Required<Pick<TransformPatch, 'translate' | 'rotate'>>;
+
 export type TransformPropsDescriptor = {
   enabled?: boolean;
   translate?: number[];
@@ -346,6 +351,7 @@ export const isTreeNodeDescriptor = (r: unknown): r is TreeNodeDescriptor => (
 )
 
 export type NodesResponse2 = Partial<CameraState> & {
+  supportsInitialTransform?: boolean;
   root: {
     id: number,
     sceneId: number,

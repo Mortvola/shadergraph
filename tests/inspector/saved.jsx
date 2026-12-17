@@ -1,9 +1,10 @@
 /* global window, document, getComputedStyle, performance */
 import { createRoot } from 'react-dom/client';
-import { AlignmentViewport } from '../../src/Inspector/CameraAlignment';
+import { AlignmentViewport } from '../../src/Scene/CameraAuthoring';
 import { RenderView } from '../../src/Renderer/RenderView';
 import Inspector from '../../src/Inspector/Inspector';
 import { verifyViewportLifecycle } from './viewportLifecycle.jsx';
+import { verifyCameraCreation } from './cameraCreation.jsx';
 import { verifyCameraPreview } from './cameraPreview.jsx';
 import { verifyCameraMarkers, verifyCameraNavigation } from './cameraMarkers.jsx';
 import Scene from '../../src/Scene/Types/Scene';
@@ -239,6 +240,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips);
+    await verifyCameraCreation({ world, renderer, view, click, clips });
     await verifyAlignment();
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');

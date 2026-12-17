@@ -6,6 +6,9 @@ import ContextMenu from '../ContextMenu/ContextMenu';
 import styles from '../Project/Project.module.scss'
 import { SceneItemType, type SceneInterface } from './Types/Types';
 import { ComponentType } from '../Renderer/Types';
+import { AnimationPreviewActive } from '../AnimationEditor/AnimationDock';
+import { AlignmentViewport, cameraWriteRestriction, placementName } from './CameraAuthoring';
+import { CameraPoseConversion } from '../Renderer/CameraPoseConversion';
 import CameraProps from '../Renderer/Properties/CameraProps';
 import CubeProps from '../Renderer/Properties/CubeProps';
 
@@ -35,7 +38,36 @@ const SceneToolbar: React.FC<PropsType> = observer(({
     setShowMenu(null);
   }
 
-  const menuItems = React.useCallback((): MenuItemLike[] => ([
+  const viewport = React.useContext(AlignmentViewport);
+  const preview = React.useContext(AnimationPreviewActive);
+  const [error, setError] = React.useState<string>();
+  const parent = showMenu && (scene?.selectedNode ?? scene?.root);
+  const blocked = !scene || !parent || !scene.isOpenPlacement(parent) ? 'Open an editable hierarchy first.'
+    : !viewport ? 'Open Scene View to create a camera.'
+      : cameraWriteRestriction(viewport, preview, parent)
+        ?? (!scene.supportsInitialTransform ? 'Update the server and reopen this scene to create a camera from view.'
+          : undefined);
+
+  async function createCameraFromView() {
+    if (blocked || !scene || !parent || !viewport || viewport.renderer.viewMode !== 'scene'
+      || (scene.selectedNode ?? scene.root) !== parent || cameraWriteRestriction(viewport, preview, parent)) return;
+    setError(undefined);
+    const { camera, view } = viewport.renderer;
+    try {
+      camera.stopMovement();
+      camera.updatePose();
+      const pose = new CameraPoseConversion().toLocal(camera, parent.renderNode);
+      const props = new CameraProps(view.captureLens());
+      const child = await scene.addChild({ type: ComponentType.Camera, props }, 'Camera', parent, pose);
+      if (child && scene.isOpenPlacement(child) && (scene.selectedNode ?? scene.root) === parent) {
+        scene.setSelected(child);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not create the camera.');
+    }
+  }
+
+  const menuItems = (): MenuItemLike[] => ([
     { name: 'Create scene object', action: async () => {
       if (scene) {
         scene.addNewItem(SceneItemType.SceneObject)
@@ -59,6 +91,10 @@ const SceneToolbar: React.FC<PropsType> = observer(({
         if (camera) scene.setSelected(camera);
       }
     } },
+    {
+      name: 'Create Camera from View', action: createCameraFromView, disabled: !!blocked,
+      description: blocked ?? (parent ? 'Create a camera under ' + placementName(parent) + '.' : undefined),
+    },
     { name: 'Create cube', action: async () => {
       const parent = scene?.selectedNode ?? scene?.root;
       if (scene && parent) {
@@ -72,7 +108,7 @@ const SceneToolbar: React.FC<PropsType> = observer(({
     // { name: 'Create 2D game object', action: () => { store.project.addNewItem('object2D') } },
     // { name: 'Create particle system', action: () => { store.project.addNewItem('particle') } },
     // { name: 'Create folder', action: () => { store.project.createFolder() } },
-  ]), [scene]);
+  ]);
 
   const undoLabel = scene?.undoSceneLabel ?? 'Undo scene edit';
   const redoLabel = scene?.redoSceneLabel ?? 'Redo scene edit';
@@ -104,6 +140,7 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       >
         <Redo2 size={14} aria-hidden="true" />
       </button>
+      {error && <small role="alert">{error}</small>}
       {
         showMenu
           ? <ContextMenu menuItems={menuItems} x={showMenu.x} y={showMenu.y} onClose={handleMenuClose} />

@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5 and C6.0 through C6.3 are complete. C6.4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.4 are complete. C6.5 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -365,7 +365,7 @@ C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-res
 - [x] **C6.1** — Support arbitrary editor poses and lens settings. Verified world and local pose conversions on December 17, 2026.
 - [x] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery. Completed December 17, 2026.
 - [x] **C6.3** — Add both alignment commands and verify their distinct effects on the scene. Completed December 17, 2026.
-- [ ] **C6.4** — Extend object creation on the server and add Create Camera from View.
+- [x] **C6.4** — Extend object creation on the server and add Create Camera from View. Completed December 17, 2026.
 - [ ] **C6.5** — Add explicit piloting in Camera View and verify gesture boundaries and cancellation.
 - [ ] **C6.6** — Verify the complete workflow, performance and resource lifetime.
 
@@ -410,7 +410,7 @@ Finish outstanding property drafts and serialize with the [scene save queue](../
 
 - **Owned Transform.** The existing server accepts one `PATCH /api/scene-objects/:id/components/Transform/properties` with separate `translate` and `rotate` paths. Send each changed vector with its expected previous state. Use the single-property path for one change. Record one component history entry after success. Undo and redo use the same atomic comparison and update. Calling the two existing Transform setters separately would split the gesture.
 - **Prefab placement.** Merge only changed vectors into the existing sparse Transform override and use one `persistOverrideEdit` with the placement address and before and after descriptors. Preserve unrelated overrides and inherited channels. Keep vector-level labels, Apply and Revert. Undo restores the prior override state, including absence. Verify that siblings and the source remain unchanged until Apply.
-- **Creation.** The sibling `game-server` currently builds an identity Transform in `SceneObjectsController.uploadSceneObject`. Extend `createSceneObject` in `app/validators/scene_object.ts` and `POST /api/scene-objects/:sceneId` with an optional `transform` containing required `translate` and `rotate` vectors of three finite numbers each. Default to identity when omitted and use unit scale. Pass the lens through the existing Camera component payload. Write the initial Transform, Camera and parent placement in the same transaction before capturing the subtree history token. Reuse `Scene.addChild` and its create history entry. Redo must restore the exact shot without follow-up edits. Deploy server support before enabling the command.
+- **Creation.** The sibling `game-server` accepts an optional `transform` on `POST /api/scene-objects/:sceneId`. Both `translate` and `rotate` must contain three finite numbers each. Omission keeps the identity Transform. Scale starts at one. The existing component payload supplies the Camera lens. The server writes both components and the parent placement before capturing the subtree history token. If an initial pose is supplied and a history snapshot cannot be captured, the transaction rolls back.
 
 On rejection, restore the saved state, report the failure and leave history intact. Test a conflict on the second vector and an invalid creation payload. Neither may leave a partial write or orphan. Ensure a late response cannot overwrite a newer preview or select an object in another hierarchy.
 
@@ -431,6 +431,16 @@ In Scene View, select a camera in the hierarchy. The [Camera Inspector](../src/I
 - Camera View and Output View disable both actions. Play, pause, clip preview and recording disable camera writes. A singular parent also prevents writing but still allows reading the world pose. In prefab isolation, the commands target the open hierarchy independently of default camera selection.
 
 The [saved Inspector tests](../tests/inspector/saved.jsx) verified roll and orthographic framing while paused, preview and recording restrictions, mirrored and singular parents, isolated source edits, sibling independence, undo, redo and reload. The [viewport suite](../tests/rendering/viewport-lifetime.jsx) verified button availability across 60 mode changes. All 158 scene-history tests passed.
+
+#### Create Camera from View (C6.4)
+
+Frame a shot in Scene View. Choose a parent in the hierarchy or clear selection to use the open root. Open the hierarchy **+** menu and choose **Create Camera from View** below **Create camera**. The [toolbar](../src/Scene/SceneToolbar.tsx) selects the new camera and stays in Scene View. Check the shot in Camera View. Different viewport aspects can change horizontal coverage. Ordinary **Create camera** retains its original defaults.
+
+Creation copies the editor's world pose, projection, active lens setting and clip planes. The editor converts the pose to parent-local coordinates and checks the parent again after pending saves. One undo removes the whole camera. Redo restores the saved composition even after navigating away. The default and pinned preview remain independent.
+
+Hover over a disabled entry to see the reason. [Camera authoring](../src/Scene/CameraAuthoring.ts) shares mode, playback, preview, recording and parent checks with alignment. Deploy the server changes first and reopen the scene. The editor checks `supportsInitialTransform` on the existing tree response. Older servers leave the command disabled. No database migration is required.
+
+The [browser checks](../tests/inspector/cameraCreation.jsx) cover root fallback, a rolled orthographic shot under a mirrored nested prefab, disabled actions, sibling isolation, undo, redo and reload. The [scene-history tests](../tests/scene-history/scene-history.test.cjs) verify a single creation request, rejected inputs, stale parents, transaction rollback and ordinary creation defaults.
 
 #### Pilot controls (C6.5)
 

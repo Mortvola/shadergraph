@@ -8,7 +8,7 @@ import type { GpuTimingSample } from './Renderer/GpuTiming';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import { useStores } from './State/store';
-import { AlignmentViewport } from './Inspector/CameraAlignment';
+import { AlignmentViewport } from './Scene/CameraAuthoring';
 import Inspector from './Inspector/Inspector';
 import Project from './Project/Project';
 import ShaderEditor from './ShaderEditor/ShaderEditor';
@@ -278,8 +278,8 @@ const MainView: React.FC = observer(() => {
             )}
           </SceneViewport>
         )}>
-          <Scene className={styles.scene} scene={scene} />
           <AlignmentViewport.Provider value={alignmentViewport}>
+            <Scene className={styles.scene} scene={scene} />
             <Inspector selectedItem={project.selectedItem} selectedNode={scene?.selectedNode} />
           </AlignmentViewport.Provider>
         </AnimationDock>

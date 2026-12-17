@@ -16,12 +16,17 @@ const MenuItem: React.FC<PropsType> = ({
   const [hoverTarget, setHoverTarget] = React.useState<HTMLDivElement | null>(null);
   const id = React.useId();
 
-  const handleClick: React.MouseEventHandler<HTMLDivElement> = () => {
+  const handleClick: React.MouseEventHandler<HTMLDivElement> = event => {
+    if (item.disabled) {
+      event.stopPropagation();
+      return;
+    }
     item.action(originPosition[0], originPosition[1]);
   }
 
   return (
     <div
+      aria-disabled={item.disabled}
       aria-describedby={hoverTarget ? id : undefined}
       onClick={handleClick}
       onMouseEnter={item.description ? (event) => setHoverTarget(event.currentTarget) : undefined}
