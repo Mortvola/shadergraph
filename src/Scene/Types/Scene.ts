@@ -2,6 +2,8 @@ import { descendants, SceneReferenceIndex, type ReferenceBinding, type SceneObje
 import { ReferenceRemapper } from '../ReferenceRemapper';
 import { quatd } from 'wgpu-matrix';
 import { comparer, observable, runInAction } from 'mobx';
+import { meshProperties, type MeshShape } from '../../Properties/Mesh';
+import type MeshProps from '../../Renderer/Properties/MeshProps';
 import { transformProperties } from '../../Properties/Components';
 import {
   patchProperty, propertyDefinition, propertyValue, removeProperty, snapshot,
@@ -618,6 +620,44 @@ class Scene implements SceneInterface {
         if (draft.group.node === node) this.applyTransformDraft(draft);
       }
     });
+  }
+
+  // Replace the whole group in one guarded write. Do not publish a new shape
+  // until the server has checked dependent placements, including closed scenes.
+  async changeMeshShape(node: SceneNode, type: MeshShape) {
+    const componentType = ComponentType.Mesh;
+    const owner = node.sceneObject.components.Mesh as MeshProps | undefined;
+    if (this.sceneHistoryPending || !this.isOpenPlacement(node) || !owner || owner.geometry.type.get() === type) return;
+    const geometry = meshProperties.decode({ geometry: { type } }).geometry;
+    const objectId = node.sceneObject.id;
+    const base = node.sceneObject.isTopLevel && !node.modifierNode;
+    const modifier = base ? undefined : node.getTopLevelModifierNode()?.modifierNode;
+    if (!base && !modifier) return;
+    const wasSaving = this.propertySavePending;
+    this.finishPropertyEdits();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      await this.saves.enqueue('mesh-shape', 'Could not change the mesh shape.', async () => {
+        if (wasSaving && this.saves.errors.has('component-property-edit')) {
+          throw new Error('Resolve the component property save failure first.');
+        }
+        if (!this.isOpenPlacement(node) || node.sceneObject.components.Mesh !== owner) {
+          throw new Error('The Mesh component changed before the shape could be saved.');
+        }
+        const placement = modifier && {
+          address: Scene.overrideAddress(node, modifier), modifier, objectId, componentType,
+          target: { nodeId: node.id, sceneId: node.sceneId },
+        };
+        const propagate = this.preparePropagation(objectId, componentType, placement ? node : undefined);
+        await this.persistPropertyDrafts([{
+          componentType, objectId, path: ['geometry'], value: { value: geometry },
+          defaultValue: undefined, placement,
+        }], 'Change Mesh Shape');
+        propagate();
+      });
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
   }
 
   async setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null) {
@@ -1592,7 +1632,7 @@ class Scene implements SceneInterface {
           }
           const after = resolveFields(type, base(), layers);
           const target = node.sceneObject;
-          Scene.applyFields(target, type, changedFields(before, after, fallback));
+          Scene.applyFields(target, type, changedFields(before, after, fallback, type));
           if (type === ComponentType.AnimationPlayer) {
             const player = target.components[type] as AnimationPlayer;
             for (const [path, field] of after) {
@@ -2108,6 +2148,12 @@ class Scene implements SceneInterface {
   }
 
   getApplyTargets(node: SceneNode, componentType: ComponentType, propertyPath?: string) {
+    if (componentType === ComponentType.Mesh && propertyPath?.startsWith('geometry.')
+      && (node.sceneObject.components.Mesh as MeshProps | undefined)?.geometry.type.override) {
+      // A replacement owns its parameters together. Applying one incompatible
+      // leaf to the parent would create a mixed definition.
+      propertyPath = 'geometry';
+    }
     const chain = modifierChain(node);
     const root = chain[0]?.node;
     const source = root?.modifierNode;

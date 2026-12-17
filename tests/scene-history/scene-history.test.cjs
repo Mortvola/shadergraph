@@ -117,7 +117,17 @@ const particleSchema = load('src/Properties/Particles.ts', {
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/ParticleSystem/Types': particleTypes,
 });
 const boxDefinition = load('src/Renderer/Drawables/Shapes/BoxDefinition.ts');
+// Exercise a second shape without exposing unfinished generators in the editor.
+const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', { './box': boxDefinition });
+const testPlate = definitions.defineShape('testPlate', { height: 0.125 }, input => {
+  if (!(input.height > 0)) throw new RangeError('Invalid height');
+  return input;
+}, input => input.height);
+const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
+  './ShapeDefinitions': { shapes: { ...definitions.shapes, testPlate } },
+});
 const meshSchema = load('src/Properties/Mesh.ts', {
+  '../Renderer/Drawables/Shapes/ShapeRegistry': shapeRegistry,
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
 });
 const inheritance = load('src/Properties/Inheritance.ts', {
@@ -183,8 +193,9 @@ const placementRuntime = load('src/Renderer/MeshPlacementRuntime.ts', {
 });
 const { default: MeshProps } = load('src/Renderer/Properties/MeshProps.ts', {
   '../../Properties/Mesh': meshSchema,
+  '../Drawables/Shapes/ShapeRegistry': shapeRegistry,
   '../MeshRuntime': load('src/Renderer/MeshRuntime.ts', {
-    './MeshPlacementRuntime': placementRuntime, './Drawables/Shapes/BoxDefinition': boxDefinition,
+    './MeshPlacementRuntime': placementRuntime, './Drawables/Shapes/ShapeRegistry': shapeRegistry,
   }),
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
@@ -422,6 +433,7 @@ const editing = load('src/Properties/Editing.ts', {
 });
 const references = load('src/Scene/SceneObjectReference.ts');
 const sceneImports = {
+  '../../Properties/Mesh': meshSchema,
   'wgpu-matrix': matrix,
   '../SceneObjectReference': references,
   '../ReferenceRemapper': load('src/Scene/ReferenceRemapper.ts', { './SceneObjectReference.ts': references }),
@@ -3980,6 +3992,129 @@ test('Mesh live edits save once, reject invalid prefixes and preserve nested mat
     await scene.stepSceneHistory('redo');
     assert.equal(owner.runtime.materialId, materialId);
     assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Mesh dispatch uses the selected defaults, validation, cache identity and builder', () => {
+  const { resolveGeometry, buildGeometry } = shapeRegistry;
+  const plate = meshSchema.meshProperties.decode({ geometry: { type: 'testPlate' } }).geometry;
+  const resolved = resolveGeometry(plate);
+  assert.equal(resolved.key, 'testPlate:0.125');
+  assert.equal(buildGeometry(resolved.geometry), 0.125);
+  assert.notEqual(resolveGeometry({ ...plate, height: 1 }).key, resolved.key);
+  assert.throws(() => resolveGeometry({ ...plate, depth: 2 }));
+  assert.throws(() => resolveGeometry({ type: 'constructor' }));
+  const props = new MeshProps({ geometry: { ...plate, height: 3 } });
+  props.applyModifications({ geometry: { type: 'testPlate' } }, true);
+  assert.deepEqual(structuredClone(props.geometry.settings), structuredClone(plate));
+  props.applyModifications({ geometry: { type: 'box' } }, false);
+  assert.equal(props.geometry.height.get(), 1);
+  assert.equal(props.hasOverrides, false);
+});
+
+test('Mesh shape replacement is atomic across save, reload, history and nested prefab overrides', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Shape leaf');
+    const rig = await createScene(db, 'Shape rig');
+    const world = await createScene(db, 'Shape world');
+    const original = { width: 4, height: 2, bevelRadius: 0.1 };
+    const plate = { type: 'testPlate', height: 0.125 };
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
+    const mixed = { geometry: { ...plate, width: 1 } };
+    assert.throws(() => meshSchema.meshProperties.decode(mixed));
+    assert.equal((await request('PUT', url + '/presence', { previous: null, value: mixed })).status, 422);
+    await expectSuccess(request('PUT', url + '/presence', {
+      previous: null, value: { geometry: original, castShadows: false, materialId: 0 },
+    }));
+    for (const [parent, sub] of [[rig, leaf], [world, rig]]) {
+      await expectSuccess(request('POST', '/api/tree-nodes/' + parent.id, {
+        ...ordinaryParent(parent.rootNodeId), subSceneId: sub.id,
+      }));
+    }
+    const scene = await PropertyScene.fromDescriptor(leaf);
+    const root = scene.root;
+    const owner = root.sceneObject.components.Mesh;
+    const runtime = owner.runtime;
+    const saved = async () => (await PropertyScene.fromDescriptor(leaf)).root.sceneObject.components.Mesh;
+    const descriptor = mesh => structuredClone(mesh.toDescriptor(false));
+    const before = descriptor(owner);
+    runtime.castShadows = true;
+    await scene.changeMeshShape(root, 'testPlate');
+    assert.equal(scene.saveErrors.size, 0);
+    assert.equal(scene.sceneUndo.length, 1);
+    assert.equal(owner.runtime, runtime);
+    assert.equal(runtime.castShadows, true);
+    assert.deepEqual(descriptor(owner), { ...before, geometry: plate });
+    assert.deepEqual(descriptor(await saved()), descriptor(owner));
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(descriptor(owner), before);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual(descriptor(owner).geometry, plate);
+    await scene.stepSceneHistory('undo');
+
+    const outer = await PropertyScene.fromDescriptor(world);
+    const node = outer.root.children[0].children[0];
+    const mesh = node.sceneObject.components.Mesh;
+    const fields = inspectorModules()['./Fields/ComponentFields'].meshFields;
+    outer.setComponentProperty(node, fields.width.target(mesh, node), 7);
+    await outer.pendingSaves;
+    assert.equal(mesh.geometry.width.override, true);
+    await scene.changeMeshShape(root, 'testPlate');
+    assert.match(scene.saveErrors.get('mesh-shape'), /Shape world.*width/);
+    assert.equal(scene.sceneUndo.length, 0);
+    assert.deepEqual(descriptor(owner), before);
+    assert.deepEqual(descriptor(await saved()), before);
+    const middle = await PropertyScene.fromDescriptor(rig);
+    await middle.changeMeshShape(middle.root.children[0], 'testPlate');
+    assert.match(middle.saveErrors.get('mesh-shape'), /Shape world.*width/);
+    assert.equal(middle.sceneUndo.length, 0);
+
+    await outer.changeMeshShape(node, 'testPlate');
+    assert.equal(outer.saveErrors.size, 0);
+    assert.deepEqual(structuredClone(mesh.toDescriptor(true)), { geometry: plate });
+    const act = async label => {
+      outer.getApplyTargets(node, 'Mesh', 'geometry.height').find(item => item.label.startsWith(label)).action();
+      await outer.pendingSaves;
+      assert.equal(outer.saveErrors.size, 0);
+    };
+    await act('Revert Override');
+    assert.deepEqual(descriptor(mesh), before);
+    await outer.stepSceneHistory('undo');
+    assert.deepEqual(descriptor(mesh).geometry, plate);
+    await act('Apply as override');
+    assert.equal(mesh.hasOverrides, false);
+    assert.deepEqual(descriptor(mesh).geometry, plate);
+    await outer.stepSceneHistory('undo');
+    assert.equal(mesh.geometry.type.override, true);
+    await act('Apply to');
+    assert.equal(mesh.hasOverrides, false);
+    assert.deepEqual(descriptor(await saved()).geometry, plate);
+    await outer.stepSceneHistory('undo');
+    assert.deepEqual(descriptor(await saved()), before);
+    assert.equal(mesh.geometry.type.override, true);
+    await outer.stepSceneHistory('undo');
+    assert.equal(mesh.geometry.width.get(), 7);
+    assert.equal(mesh.geometry.width.override, true);
+    await outer.stepSceneHistory('undo');
+    outer.setComponentProperty(node, fields.height.target(mesh, node), 5);
+    await outer.pendingSaves;
+    await scene.changeMeshShape(root, 'testPlate');
+    assert.equal(scene.saveErrors.size, 0);
+    assert.deepEqual(descriptor(await saved()).geometry, plate);
+    const reopened = await PropertyScene.fromDescriptor(world);
+    const placed = reopened.root.children[0].children[0];
+    const inherited = placed.sceneObject.components.Mesh;
+    assert.deepEqual(descriptor(inherited).geometry, { ...plate, height: 5 });
+    reopened.getApplyTargets(placed, 'Mesh', 'geometry.height').at(-1).action();
+    await reopened.pendingSaves;
+    assert.deepEqual(descriptor(inherited).geometry, plate);
   } finally {
     await db.end();
   }

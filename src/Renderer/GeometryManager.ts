@@ -1,8 +1,7 @@
 import { gpu } from './Gpu';
 import { GeometryResource } from './Drawables/GeometryResource';
 import Mesh from './Drawables/Mesh';
-import { box, defaultBoxDefinition, resolveBoxDefinition } from './Drawables/Shapes/box';
-import type { MeshGeometry } from '../Properties/Mesh';
+import { buildGeometry, resolveGeometry, shapes, type MeshGeometry } from './Drawables/Shapes/ShapeRegistry';
 
 export interface GeometryLease {
   readonly batch: Mesh;
@@ -17,16 +16,7 @@ type Entry = {
   users: Set<() => void>;
 };
 
-// Use exact, round-trippable numbers in a fixed order. Validate before lookup
-// so even a cache hit cannot hide an invalid segment count or dimension.
-function geometryKey(geometry: Readonly<MeshGeometry>) {
-  if (geometry.type !== 'box') throw new TypeError('Unsupported mesh geometry');
-  const { bevelRadius, bevelSegments } = resolveBoxDefinition(geometry);
-  return `box:${geometry.width}:${geometry.height}:${geometry.depth}:${bevelRadius}:${bevelSegments}`;
-}
-
-const unitCube = { type: 'box', ...defaultBoxDefinition } as const;
-const unitCubeKey = geometryKey(unitCube);
+const unitCube = resolveGeometry(shapes.box.defaults);
 
 // Each placement holds a lease, including while its material is loading.
 // Lookup and generation happen only on acquisition, never during rendering.
@@ -34,11 +24,12 @@ class GeometryManager {
   private readonly entries = new Map<string, Entry>();
 
   acquireCube(independent: boolean, onInvalidate: () => void): GeometryLease {
-    return this.acquire(unitCubeKey, unitCube, independent, onInvalidate);
+    return this.acquire(unitCube.key, unitCube.geometry, independent, onInvalidate);
   }
 
   acquireMesh(geometry: Readonly<MeshGeometry>, independent: boolean, onInvalidate: () => void): GeometryLease {
-    return this.acquire(geometryKey(geometry), geometry, independent, onInvalidate);
+    const resolved = resolveGeometry(geometry);
+    return this.acquire(resolved.key, resolved.geometry, independent, onInvalidate);
   }
 
   private acquire(key: string, geometry: Readonly<MeshGeometry>, independent: boolean, onInvalidate: () => void) {
@@ -73,7 +64,7 @@ class GeometryManager {
   }
 
   private createEntry(key: string, geometry: Readonly<MeshGeometry>): Entry {
-    const resource = new GeometryResource(gpu.device, box(geometry));
+    const resource = new GeometryResource(gpu.device, buildGeometry(geometry));
     const entry: Entry = { key, resource, sharedUsers: 0, users: new Set() };
     this.entries.set(key, entry);
     return entry;

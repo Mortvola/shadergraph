@@ -2,7 +2,7 @@ import type CameraProps from '../Renderer/Properties/CameraProps';
 import { validClipRange, type CameraSettings } from '../Renderer/CameraRuntime';
 import type MeshProps from '../Renderer/Properties/MeshProps';
 import type { MeshGeometry } from './Mesh';
-import { resolveBoxDefinition } from '../Renderer/Drawables/Shapes/BoxDefinition';
+import { resolveBoxDefinition, type BoxDefinition } from '../Renderer/Drawables/Shapes/BoxDefinition';
 import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
@@ -73,11 +73,13 @@ export function removeProperty(source: Record<string, unknown>, path: readonly s
   return result;
 }
 
-export type BoxField = Exclude<keyof MeshGeometry, 'type'>;
+export type BoxField = keyof BoxDefinition;
 
 export function boxEditError(owner: MeshProps, key: BoxField, value: number) {
   try {
-    resolveBoxDefinition({ ...owner.geometry.settings, [key]: value });
+    const geometry = owner.geometry.settings;
+    if (geometry.type !== 'box') return 'This Mesh is no longer a Box.';
+    resolveBoxDefinition({ ...geometry, [key]: value });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     return error.message;
@@ -86,14 +88,13 @@ export function boxEditError(owner: MeshProps, key: BoxField, value: number) {
 
 export function boxTarget(key: BoxField) {
   return (owner: MeshProps) => {
-    const property = owner.geometry[key];
     let fallback: Readonly<MeshGeometry> | undefined;
     return {
       path: ['geometry', key],
       validate: (value: number) => !boxEditError(owner, key, value),
       field: {
-        get: () => property.get(),
-        get override() { return property.override; },
+        get: () => owner.geometry[key].get(),
+        get override() { return owner.geometry[key].override; },
         replace: (value: number, override: boolean) => {
           // A repair preview temporarily replaces the fallback for an invalid
           // inherited combination. Restore that surface if the repair is cancelled.

@@ -1,5 +1,8 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
+import { meshShapeTypes, type MeshShape } from '../Properties/Mesh';
+import { ComponentType } from '../Renderer/Types';
+import Property from './Property';
 import { boxEditError, type BoxField } from '../Properties/Editing';
 import { ProjectItemType } from '../Project/Types/types';
 import { materialManager } from '../Renderer/Materials/MaterialManager';
@@ -43,17 +46,13 @@ const BoxNumber = observer(function BoxNumber({ owner, node, name }: Props & { n
   </>;
 });
 
-export default observer(function Mesh({ owner, node }: Props) {
-  const { project } = useStores();
-  const materials = project.getAllItemsOfType(ProjectItemType.Material)
-    .flatMap(item => item.itemId == null ? [] : [{ label: item.name, value: item.itemId }]);
-  const error = materialManager.getRenderError(owner.materialId.get());
+const BoxFields = observer(function BoxFields({ owner, node }: Props) {
   const geometry = owner.geometry.settings;
-  const effective = owner.runtime.geometry.bevelRadius;
+  const live = owner.runtime.geometry;
+  if (geometry.type !== 'box' || live.type !== 'box') return null;
+  const effective = live.bevelRadius;
   const limiting = (['width', 'height', 'depth'] as const).filter(axis => geometry[axis] / 2 === effective);
-  const row = { owner, node, className: styles.meshRow };
-  return <div>
-    <div className={styles.meshRow}><span>Shape:</span><span>Box</span></div>
+  return <>
     <BoxNumber owner={owner} node={node} name="width" />
     <BoxNumber owner={owner} node={node} name="height" />
     <BoxNumber owner={owner} node={node} name="depth" />
@@ -61,6 +60,36 @@ export default observer(function Mesh({ owner, node }: Props) {
     {!owner.geometryError && geometry.bevelRadius > effective &&
       <small role="status">Effective radius: {effective}. Limited by {limiting.join(', ')}.</small>}
     <BoxNumber owner={owner} node={node} name="bevelSegments" />
+  </>;
+});
+
+const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
+  box: { label: 'Box', Fields: BoxFields },
+};
+
+export default observer(function Mesh({ owner, node }: Props) {
+  const { project } = useStores();
+  const materials = project.getAllItemsOfType(ProjectItemType.Material)
+    .flatMap(item => item.itemId == null ? [] : [{ label: item.name, value: item.itemId }]);
+  const error = materialManager.getRenderError(owner.materialId.get());
+  const row = { owner, node, className: styles.meshRow };
+  const type = owner.geometry.type.get();
+  const { Fields } = inspectors[type];
+  const id = React.useId();
+  return <div>
+    <div className={styles.meshRow}>
+      <Property label="Shape" htmlFor={id} sceneNode={node} componentType={ComponentType.Mesh}
+        propertyPath="geometry" property={owner.geometry.type} />
+      <select id={id} value={type} disabled={meshShapeTypes.length === 1 || node.scene.sceneHistoryPending
+        || node.sceneObject.components.Mesh !== owner || !node.scene.isOpenPlacement(node)}
+        onChange={event => {
+          const next = meshShapeTypes.find(key => key === event.target.value);
+          if (next) void node.scene.changeMeshShape(node, next);
+        }}>
+        {meshShapeTypes.map(key => <option key={key} value={key}>{inspectors[key].label}</option>)}
+      </select>
+    </div>
+    <Fields key={type} owner={owner} node={node} />
     {owner.geometryError && <small role="alert">{owner.geometryError} Showing the last valid shape.</small>}
     <ChoiceField {...row} spec={meshFields.materialId} choices={materials}
       empty={{ label: 'Default lit', value: undefined, override: 0 }} />

@@ -1,33 +1,21 @@
 import type { MeshGeometry, MeshSettings } from '../Properties/Mesh';
-import { resolveBoxDefinition } from './Drawables/Shapes/BoxDefinition';
+import { resolveGeometry } from './Drawables/Shapes/ShapeRegistry';
 import MeshPlacementRuntime from './MeshPlacementRuntime';
 
-// No editor properties or GPU handles in the effective definition. Zero-radius
-// boxes share the same geometry at every valid segment count.
-function effectiveGeometry(geometry: MeshGeometry): Readonly<MeshGeometry> {
-  if (geometry.type !== 'box') throw new TypeError('Unsupported mesh geometry');
-  const { bevelRadius, bevelSegments } = resolveBoxDefinition(geometry);
-  return Object.freeze({ ...geometry, bevelRadius, bevelSegments });
-}
-
 export default class MeshRuntime extends MeshPlacementRuntime {
-  private current: Readonly<MeshGeometry>;
+  private current: ReturnType<typeof resolveGeometry>;
   onGeometryChange?: () => void;
 
   constructor(settings: MeshSettings) {
     super('Mesh', settings.materialId, settings.castShadows);
-    this.current = effectiveGeometry(settings.geometry);
+    this.current = resolveGeometry(settings.geometry);
   }
 
-  get geometry() { return this.current; }
+  get geometry() { return this.current.geometry; }
 
   setGeometry(geometry: MeshGeometry) {
-    const next = effectiveGeometry(geometry);
-    const old = this.current;
-    if (old.type === next.type && old.width === next.width && old.height === next.height
-      && old.depth === next.depth && old.bevelRadius === next.bevelRadius && old.bevelSegments === next.bevelSegments) {
-      return;
-    }
+    const next = resolveGeometry(geometry);
+    if (this.current.key === next.key) return;
     this.current = next;
     this.onGeometryChange?.();
   }

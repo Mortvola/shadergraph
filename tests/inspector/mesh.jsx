@@ -37,6 +37,8 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
     await finish(input);
     await saved();
   };
+  check(control('Shape')?.disabled && control('Shape').value === 'box'
+    && control('Shape').options.length === 1, 'Expected Box as the sole registered shape');
   check(control('Bevel Segments')?.disabled && control('Bevel Segments').value === '3'
     && control('Material').selectedOptions[0].textContent === 'Default lit', 'Incorrect Mesh defaults');
   const count = scene.sceneUndo.length;

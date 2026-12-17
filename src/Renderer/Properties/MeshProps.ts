@@ -1,6 +1,7 @@
 import { observable, runInAction } from 'mobx';
-import { meshProperties, type MeshGeometry } from '../../Properties/Mesh';
+import { meshDefaults, meshProperties, type GeometryFields, type MeshGeometry } from '../../Properties/Mesh';
 import type { OverrideDescriptorOf } from '../../Properties/Schema';
+import { shapeDefinition } from '../Drawables/Shapes/ShapeRegistry';
 import MeshRuntime from '../MeshRuntime';
 import { AuthoredProperty } from './Property';
 import PropsBase from './PropsBase';
@@ -9,53 +10,42 @@ import { removeUndefinedKeys } from './Types';
 export type MeshPropsDescriptor = OverrideDescriptorOf<typeof meshProperties>;
 const fields = meshProperties.fields;
 
-class GeometryProps extends PropsBase {
-  readonly type: AuthoredProperty<MeshGeometry['type']>;
-  readonly width: AuthoredProperty<number>;
-  readonly height: AuthoredProperty<number>;
-  readonly depth: AuthoredProperty<number>;
-  readonly bevelRadius: AuthoredProperty<number>;
-  readonly bevelSegments: AuthoredProperty<number>;
+// Keep stable wrappers during parameter edits. A shape change builds only the
+// new shape's wrappers, so inactive fields cannot leak into a save or preview.
+function geometryProps(data: MeshGeometry, override = false) {
+  const definition = shapeDefinition(data.type);
+  const keys = ['type', ...definition.keys] as const;
+  type Key = typeof keys[number];
+  const values: Partial<GeometryFields> = data;
+  const properties = Object.fromEntries(keys.map(key => {
+    const value = values[key];
+    if (value === undefined) throw new TypeError('Missing Mesh parameter ' + key);
+    const property = new AuthoredProperty(value, value);
+    if (override) property.replace(value, true);
+    return [key, property];
+  })) as { readonly [K in Key]: AuthoredProperty<GeometryFields[K]> };
 
-  constructor(data: MeshGeometry) {
-    super();
-    const defaults = fields.geometry.fields;
-    this.type = new AuthoredProperty(data.type, defaults.type.defaultValue);
-    this.width = new AuthoredProperty(data.width, defaults.width.defaultValue);
-    this.height = new AuthoredProperty(data.height, defaults.height.defaultValue);
-    this.depth = new AuthoredProperty(data.depth, defaults.depth.defaultValue);
-    this.bevelRadius = new AuthoredProperty(data.bevelRadius, defaults.bevelRadius.defaultValue);
-    this.bevelSegments = new AuthoredProperty(data.bevelSegments, defaults.bevelSegments.defaultValue);
-  }
-
-  get settings(): MeshGeometry {
-    return {
-      type: this.type.get(), width: this.width.get(), height: this.height.get(), depth: this.depth.get(),
-      bevelRadius: this.bevelRadius.get(), bevelSegments: this.bevelSegments.get(),
-    };
-  }
-
-  applyModifications(data: Partial<MeshGeometry>, override: boolean) {
-    this.type.applyModifications(data.type, override);
-    this.width.applyModifications(data.width, override);
-    this.height.applyModifications(data.height, override);
-    this.depth.applyModifications(data.depth, override);
-    this.bevelRadius.applyModifications(data.bevelRadius, override);
-    this.bevelSegments.applyModifications(data.bevelSegments, override);
-  }
-
-  toDescriptor(overridesOnly: boolean) {
-    if (!overridesOnly) return this.settings;
-    return removeUndefinedKeys({
-      type: this.type.toDescriptor(true), width: this.width.toDescriptor(true),
-      height: this.height.toDescriptor(true), depth: this.depth.toDescriptor(true),
-      bevelRadius: this.bevelRadius.toDescriptor(true), bevelSegments: this.bevelSegments.toDescriptor(true),
-    });
-  }
+  return {
+    ...properties,
+    get hasOverrides() { return keys.some(key => properties[key].override); },
+    get settings(): MeshGeometry {
+      return Object.fromEntries(keys.map(key => [key, properties[key].get()])) as MeshGeometry;
+    },
+    applyModifications(patch: Partial<GeometryFields>, local: boolean) {
+      for (const key of keys) {
+        const property: AuthoredProperty<GeometryFields[Key]> = properties[key];
+        property.applyModifications(patch[key], local);
+      }
+    },
+    toDescriptor(overridesOnly: boolean) {
+      const entries = keys.filter(key => !overridesOnly || properties[key].override);
+      return entries.length ? Object.fromEntries(entries.map(key => [key, properties[key].get()])) : undefined;
+    },
+  };
 }
 
 export default class MeshProps extends PropsBase {
-  readonly geometry: GeometryProps;
+  @observable.ref accessor geometry: ReturnType<typeof geometryProps>;
   readonly materialId: AuthoredProperty<number | undefined>;
   readonly castShadows: AuthoredProperty<boolean>;
   readonly runtime: MeshRuntime;
@@ -64,7 +54,7 @@ export default class MeshProps extends PropsBase {
   constructor(descriptor?: MeshPropsDescriptor) {
     super();
     const data = meshProperties.decode(descriptor);
-    this.geometry = new GeometryProps(data.geometry);
+    this.geometry = geometryProps(data.geometry);
     this.materialId = new AuthoredProperty(data.materialId, fields.materialId.defaultValue);
     this.castShadows = new AuthoredProperty(data.castShadows, fields.castShadows.defaultValue);
     this.runtime = new MeshRuntime(data);
@@ -80,14 +70,18 @@ export default class MeshProps extends PropsBase {
       if (data.geometry) {
         // A parent edit can invalidate an existing descendant combination. Preserve
         // its authored leaves for repair and keep the last renderable geometry.
+        const replacement = data.geometry.type !== undefined;
+        const base = replacement ? meshDefaults(data.geometry.type) : this.geometry.settings;
+        const next = { ...base, ...data.geometry } as MeshGeometry;
         try {
-          this.runtime.setGeometry({ ...this.geometry.settings, ...data.geometry });
+          this.runtime.setGeometry(next);
           this.geometryError = undefined;
         } catch (error) {
           if (!fromStorage || !(error instanceof RangeError)) throw error;
           this.geometryError = error.message;
         }
-        this.geometry.applyModifications(data.geometry, override);
+        if (next.type !== this.geometry.type.get()) this.geometry = geometryProps(next, override);
+        else this.geometry.applyModifications(replacement ? next : data.geometry, override);
       }
       if (reset || Object.hasOwn(descriptor, 'materialId')) {
         this.materialId.replace(data.materialId, override);

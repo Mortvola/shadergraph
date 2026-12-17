@@ -1,17 +1,22 @@
-import { defaultBoxDefinition as box, resolveBoxDefinition, validateBevelSegments }
-  from '../Renderer/Drawables/Shapes/BoxDefinition';
+import { validateBevelSegments } from '../Renderer/Drawables/Shapes/BoxDefinition';
 import {
-  assetReference, codec, defineComponent, enumeration, field, flag, group, numeric, optional,
-  type ValuesOf,
-} from './Schema';
+  resolveGeometry, shapeDefinition, shapes, type MeshGeometry, type MeshShape,
+} from '../Renderer/Drawables/Shapes/ShapeRegistry';
+import { assetReference, codec, defineComponent, enumeration, field, flag, group, numeric, optional,
+  type ValuesOf } from './Schema';
 
+export type { MeshGeometry, MeshShape };
+export const meshShapeTypes = Object.freeze(Object.keys(shapes) as [MeshShape, ...MeshShape[]]);
+const box = shapes.box.defaults;
 const dimension = numeric(Number.MIN_VALUE);
 const segments = codec('integer', validateBevelSegments, validateBevelSegments);
 
 const live = { scriptReadable: true, scriptWritable: true } as const;
+// Leaf codecs describe editable paths. Only the selected definition supplies
+// defaults and determines which paths can be present in a complete descriptor.
 const schema = defineComponent('Mesh', {
   geometry: group({
-    type: field(enumeration('box'), 'box'),
+    type: field(enumeration(...meshShapeTypes), box.type),
     width: field(dimension, box.width),
     height: field(dimension, box.height),
     depth: field(dimension, box.depth),
@@ -22,21 +27,26 @@ const schema = defineComponent('Mesh', {
   castShadows: field(flag, true, live),
 });
 
-export type MeshSettings = ValuesOf<typeof schema>;
-export type MeshGeometry = MeshSettings['geometry'];
+export type GeometryFields = ValuesOf<typeof schema>['geometry'];
+export type MeshSettings = Omit<ValuesOf<typeof schema>, 'geometry'> & { geometry: MeshGeometry };
 
-// Sparse overrides are validated as individual leaves. Only a complete definition
-// has enough information to check the radius against the dimensions and detail.
+export function meshDefaults(type: MeshShape = box.type) {
+  return shapeDefinition(type).defaults;
+}
+
+function complete(input: unknown): MeshSettings {
+  const patch = schema.decodeOverrides(input);
+  const defaults = meshDefaults(patch.geometry?.type);
+  const geometry = { ...defaults, ...patch.geometry, type: defaults.type } as MeshGeometry;
+  resolveGeometry(geometry);
+  return { castShadows: schema.fields.castShadows.defaultValue, ...patch, geometry };
+}
+
 export const meshProperties = Object.freeze({
   ...schema,
-  decode(input?: unknown) {
-    const settings = schema.decode(input);
-    resolveBoxDefinition(settings.geometry);
-    return settings;
-  },
+  decode(input: unknown = {}) { return complete(input); },
   encode(settings: MeshSettings) {
-    const descriptor = schema.encode(settings);
-    resolveBoxDefinition(descriptor.geometry);
-    return descriptor;
+    // Use sparse encoding after completion so inactive parameters stay absent.
+    return schema.encodeOverrides(complete(settings)) as MeshSettings;
   },
 });

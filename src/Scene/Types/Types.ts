@@ -1,3 +1,4 @@
+import type { MeshShape } from '../../Properties/Mesh';
 import { type FolderInterface, type ProjectItemType } from '../../Project/Types/types';
 import type { ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
 import { type PSString } from '../../Renderer/Properties/Property';
@@ -126,6 +127,7 @@ export interface SceneInterface {
   finishComponentPropertyEdit(field: object): void;
   finishPropertyEdits(): void;
 
+  changeMeshShape(node: SceneNode, type: MeshShape): Promise<void>;
   setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;
 
   beginPropertyEdit<T extends ComponentPropertyValue>(

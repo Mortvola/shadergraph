@@ -1,4 +1,4 @@
-import { meshProperties } from './Mesh';
+import { meshProperties, meshDefaults, type MeshShape } from './Mesh';
 import { particleProperties } from './Particles';
 import { comparer } from 'mobx';
 import { ComponentType } from '../Renderer/Types';
@@ -50,6 +50,11 @@ export function resolveFields(type: ComponentType, base: unknown, layers: Return
   const fields: Fields = new Map();
   function apply(value: unknown, local: boolean, path = '') {
     if (value === undefined) return;
+    if (type === ComponentType.Mesh && path === 'geometry' && value && typeof value === 'object'
+      && Object.hasOwn(value, 'type')) {
+      // A typed group replaces the inner shape. Untyped layers remain sparse.
+      for (const key of fields.keys()) if (key.startsWith('geometry.')) fields.delete(key);
+    }
     const nested = (type === ComponentType.ParticleSystem && particleProperties.isGroup(path))
       || (type === ComponentType.Mesh && meshProperties.isGroup(path));
     if (type !== ComponentType.Self && (!path || nested)) {
@@ -67,13 +72,34 @@ export function resolveFields(type: ComponentType, base: unknown, layers: Return
   return fields;
 }
 
-export function* changedFields(before: Fields, after: Fields, fallback: (path: string) => unknown) {
+export function* changedFields(
+  before: Fields, after: Fields, fallback: (path: string) => unknown, type: ComponentType,
+) {
+  const shape = after.get('geometry.type');
+  const defaults = type === ComponentType.Mesh ? meshDefaults(shape?.value as MeshShape | undefined) : undefined;
+  const replace = defaults && !comparer.structural(before.get('geometry.type'), shape);
+  if (replace) {
+    // Publish the whole new group, including parameters shared by both types.
+    // Skip retired leaves and keep unrelated live placement values intact.
+    for (const [key, initial] of Object.entries(defaults)) {
+      const path = 'geometry.' + key;
+      const next = after.get(path);
+      yield { path, value: next?.value ?? initial, local: next?.local ?? shape?.local ?? false };
+    }
+  }
+  const initial = (path: string) => {
+    if (defaults && path.startsWith('geometry.')) {
+      return defaults[path.slice('geometry.'.length) as keyof typeof defaults];
+    }
+    return fallback(path);
+  };
   for (const path of new Set([...before.keys(), ...after.keys()])) {
+    if (replace && path.startsWith('geometry.')) continue;
     const previous = before.get(path);
     const current = after.get(path);
     const local = current?.local ?? false;
-    const value = current ? current.value : fallback(path);
-    const oldValue = previous ? previous.value : fallback(path);
+    const value = current ? current.value : initial(path);
+    const oldValue = previous ? previous.value : initial(path);
     if ((previous?.local ?? false) === local && comparer.structural(oldValue, value)) {
       continue;
     }

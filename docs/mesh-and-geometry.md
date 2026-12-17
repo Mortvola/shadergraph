@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2 complete. M3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1, M2 and M3.0 complete. M3.1 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -354,6 +354,28 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule
+
+- [x] [M3.0 — Shape registration and replacement](#m30)
+- [ ] M3.1 — Shared rotational geometry and generator tests
+- [ ] M3.2 — Cylinder authoring and rendering
+- [ ] M3.3 — Cone and frustum
+- [ ] M3.4 — Sphere
+- [ ] M3.5 — Capsule
+- [ ] M3.6 — Visual, persistence and performance checks
+
+<a id="m30"></a>
+### M3.0 — Shape registration and replacement
+
+Completed 2026-12-17. Box remains the only production shape. The [Mesh Inspector](../src/Inspector/Mesh.tsx) shows a disabled Shape selector until a second shape is registered. Existing Boxes and legacy Cubes need no migration.
+
+- Register defaults, resolution and CPU generation in [ShapeDefinitions](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts). The [registry](../src/Renderer/Drawables/Shapes/ShapeRegistry.ts) derives the geometry type and dispatches by shape. Cache keys use the shape ID and effective parameter values in declaration order. Resolution and lookup run on geometry changes or acquisition. Steady frames use the existing batch.
+- Add editable paths to the [Mesh schema](../src/Properties/Mesh.ts), controls to the Inspector and matching validation to `game-server/app/services/MeshShapes.ts`. Keep the two catalogs in sync. Validate complete geometry after merging sparse values and reject inactive parameters. Missing base types still default to Box.
+- Changing Shape replaces the geometry group with the new defaults, including any parameters with matching names. Transform, material and shadow settings stay intact. One Undo restores the previous authored group, including any omitted defaults.
+- A prefab override with a type owns the entire shape. Apply and Revert act on the group. An override without a type inherits its shape and keeps independent parameter edits. The server checks affected enclosing scenes in the same transaction. If an inherited parameter would become invalid, the save fails with the scene and instance identified. Repair or revert that override first.
+
+**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [history suite](../tests/scene-history/scene-history.test.cjs) and the isolated server fixture register a test shape with a different Height default. They cover dispatch, removal of obsolete fields, reload, undo, redo, nested Apply and Revert, and rejection of incompatible overrides in closed scenes. The browser checks cover the single Box option and existing Box workflows. Exercise the enabled selector and cross-shape GPU replacement with the first production cylinder in M3.2.
+
+### Remaining M3 work
 
 | Shape | Proposed parameters | Music Room use |
 | --- | --- | --- |
