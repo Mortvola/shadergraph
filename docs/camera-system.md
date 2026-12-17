@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4 and C5.0–C5.5 complete. C5.6 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 complete. C6 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -12,7 +12,7 @@ Check off each milestone when its acceptance checks pass. Record the implementat
 - [x] [C2 — Author and persist camera components](#c2)
 - [x] [C3 — Select a default camera and resolve prefab instances](#c3)
 - [x] [C4 — Draw and select camera guides](#c4)
-- [ ] [C5 — Switch between Scene, Camera and Game views](#c5)
+- [x] [C5 — Switch between Scene, Camera and Game views](#c5)
 - [ ] [C6 — Align, create and pilot cameras](#c6)
 - [ ] [C7 — Animate and record cameras](#c7)
 - [ ] [C8 — Render multiple views and camera previews](#c8)
@@ -189,7 +189,7 @@ The guide evaluates the live optical pose even when `prepareView` rejects a disa
 #### C4.4 verification
 
 - `npm run test:inspector-saved` uses Chrome pointer input to drag one nested camera outside the viewport. Capture and release, one undoable edit, sibling isolation, cancellation and default selection are covered. The [browser tests](../tests/inspector/cameraMarkers.jsx) also check a camera and spotlight on the same object, component removal and undo, entering and leaving prefab isolation, and marker and near-plane alignment after a pan and resize.
-- The [output comparison](../tests/inspector/cameraOutput.mjs) found identical pixels and GPU render-pass counts on the 320 × 200 scene canvas and a separate 96 × 96 shader preview plane before and after mounting the selected camera overlay. C5 must verify the Game View UI when it exists, including hiding the overlay and editor ground plane.
+- The [output comparison](../tests/inspector/cameraOutput.mjs) found identical pixels and GPU render-pass counts on the 320 × 200 scene canvas and a separate 96 × 96 shader preview plane before and after mounting the selected camera overlay. C5.6 extends this check to all three viewport modes.
 - `npm run test:rendering` checks geometry, projected paths and stationary reuse. `npm run test:scene-history` covers persistence and prefab remapping.
 - `npm run bench:camera-overlay` mounts the production overlay with visible cameras and a selected guide. It asserts no stationary DOM writes or camera button renders, one button render when moving one camera, and no saves or history entries. Across 100 alternating cached mounts the listener count stayed constant. Unmount removed every listener and garbage collection released all 244 monitored node and runtime references across the fixtures.
 
@@ -213,13 +213,13 @@ Separate objects at the same screen position can obscure each other's icons. Sel
 
 #### Delivery plan
 
-- [x] **C5.0** — Define the mode, ownership, framing and frame evaluation contracts below. Completed December 17, 2026. This is a design milestone. The running editor still uses Scene View.
+- [x] **C5.0** — Define the mode, ownership, framing and frame evaluation contracts below. Completed December 17, 2026.
 - [x] **C5.1** — Playback-owned camera selection, final-pose camera evaluation and separate particle simulation and presentation. Completed December 17, 2026.
 - [x] **C5.2** — Implement shared framing, aspect controls, the image rectangle and pointer conversion. Use the output aspect for camera guides.
 - [x] **C5.3** — Add the mode control and locked Camera View with an explicit preview picker, mesh selection and optional selection outlines.
 - [x] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
 - [x] **C5.5** — Handle scene switches, cached re-entry, prefab isolation, structural edits, undo, redo and recovery. Release stale bindings and input capture.
-- [ ] **C5.6** — Verify end-to-end interaction, output isolation, performance and resource lifetime. Document controls and measured results.
+- [x] **C5.6** — Verify end-to-end interaction, output isolation, performance and resource lifetime. Document controls and measured results.
 
 #### C5.0 viewport contract
 
@@ -309,6 +309,33 @@ Within a hierarchy, preview and playback references follow verified moves and pr
 [Pointer capture](../src/Scene/useViewportCapture.ts) is shared by mesh, marker and spotlight gestures. Navigation cancels an unfinished gesture before draining pending saves. A root or mode change also releases capture and clears obsolete picking and overlay state.
 
 The [browser lifecycle checks](../tests/inspector/viewportLifecycle.jsx) exercise one mounted viewport through isolation, automatic Game View, cached re-entry, interrupted gestures and component recovery. The [scene-history suite](../tests/scene-history/scene-history.test.cjs) follows preview and playback references alongside saved camera changes through reparenting, conversion, deletion, undo and redo.
+
+#### C5.6 verification and baseline
+
+Completed December 17, 2026 against C5.5 (`36e440ed`). No production renderer changes were needed.
+
+**Controls.** Choose **Scene** to navigate and manipulate objects, **Camera** to inspect a pinned shot with mesh selection, or **Game** to see the scene default or active playback shot. In **View**, set **Aspect Ratio** and **Render Scale** independently. **Switch to Game View on Play** is optional. Stop restores the previous view unless you chose another one manually.
+
+**Interaction and lifetime.** Run `npm run test:viewport` with WebGPU-enabled Chrome. The [browser test](../tests/rendering/viewport-lifetime.jsx) mounts MainView with cached fixture data and a manually stepped renderer. It exercises four visits, each with five Camera → Game → Scene cycles, changing the preview placement each time. It uses square output at 50% render scale and checks the editor pose, framing, outline preference, shadow cascades, floor shadows and range circles. The floor and automatic Game preferences survive remounts. GPU timing, when supported, suspends in Game and resumes on return.
+
+All 60 switches preserved the separate 96 × 96 shader preview's pixels and GPU pass count. With the selected camera in this fixture, Scene had three frame listeners, Camera one and Game zero. Closing each viewport during automatic Game playback removed every listener and tracked binding. After forced collection Chrome released all 136 monitored references, including roots, placements, runtimes, playback sessions, shots, preview bindings, listeners and canvases. The renderer and project remained reachable. This checks JavaScript reachability. It does not measure driver memory or guarantee when the browser reclaims GPU resources.
+
+**Rendering.** Run `npm run bench:viewport` separately from other benchmarks. The [workload](../tests/performance/viewport.mjs) drives the production frame loop without React, editor floor or overlay. Each mode uses the same perspective shot, 640 × 360 at scale 1 and a seeded burst of 256 stationary billboards. The moving case alternates horizontal camera position between 0 and 0.1. The [runner](../tests/performance/run-viewport.mjs) reports medians across three fresh Chrome profiles. Recorded on Apple M1, macOS arm64, Chrome 159.0.8154.59.
+
+| Mode | Motion | CPU submission (ms) | Through queue completion (ms) | GPU timestamps (ms) |
+| --- | --- | ---: | ---: | ---: |
+| Scene | Stationary | 0.400 | 1.317 | 0.852 |
+| Scene | Moving | 0.400 | 1.242 | 0.786 |
+| Camera | Stationary | 0.367 | 1.300 | 0.852 |
+| Camera | Moving | 0.392 | 1.408 | 0.786 |
+| Game | Stationary | 0.367 | 1.217 | 0.786 |
+| Game | Moving | 0.417 | 1.283 | 0.852 |
+
+Each profile discards two warm-up batches and takes the median of seven batches of 12 frames. CPU submission measures elapsed time through encoding and submission. Queue completion includes the wait for the batch to finish, amortized per frame. GPU time is the median of nine separate timestamp samples from the first to last timed pass when supported. CPU and GPU work overlap. These columns cannot be added, and small differences near timestamp resolution do not establish a faster mode. The measurements exclude browser layout, paint and display latency. Use `npm run bench:camera-overlay` for the separate editor callback cost described in C4.
+
+In an untimed pass per profile, 20 Scene → Camera → Game → Scene cycles covered 240 frames. Every frame had one simulation call, one presentation, 256 billboard instances, one queue submission and 16 render passes. Stationary frames wrote zero camera buffers. Translation wrote three. Entering Camera from Scene or returning from Game to Scene wrote five. Camera → Game wrote two pose matrices because the two placements shared lens, aspect and position. These switch counts depend on the fixture.
+
+**Regression coverage.** `npm run test:rendering` covers fixed-step simulation, camera uploads and stale frames. `npm run test:inspector-saved` exercises saved scenes, gesture cancellation and camera recovery. `npm run test:scene-history` and `node --test tests/scene-object-reference.test.mjs` cover reference identity and history replay. The baseline establishes no hardware-independent timing threshold. Recheck on target devices before treating these timings as a budget.
 
 #### Acceptance checks
 
