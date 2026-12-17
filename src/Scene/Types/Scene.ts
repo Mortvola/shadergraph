@@ -759,12 +759,13 @@ class Scene implements SceneInterface {
     let before: FieldState = binding.before;
     let draft: ComponentPropertyDraft | undefined;
     const live = mode === 'live';
+    let invalid = false;
     // Reuse the same identity across keystrokes. Only a transition to or
     // from a changed value needs to invalidate the toolbar.
     const preview = {
       field: target.field, componentType: target.componentType, path: binding.path,
       commit: () => {
-        if (!current() || !draft || !this.isOpenPlacement(node)
+        if (!current() || invalid || !draft || !this.isOpenPlacement(node)
           || comparer.structural(before.value, draft.next.value)) {
           active.cancel();
           return false;
@@ -814,10 +815,14 @@ class Scene implements SceneInterface {
     const current = () => this.activePropertyEdit === active && !this.sceneHistoryPending
       && node.sceneObject.components[target.componentType] === component;
     return {
+      // Keep the last valid preview visible without allowing indirect commits
+      // (such as a history command) to save a prefix of an invalid input.
+      invalidate: () => { invalid = true; },
       preview: value => {
         if (!current()) return false;
         const candidate = binding.prepare(value);
         if (!candidate) return false;
+        invalid = false;
         draft = candidate;
         runInAction(() => {
           if (live) candidate.write({ value: candidate.next.value, override: before.override });
@@ -835,6 +840,7 @@ class Scene implements SceneInterface {
           runInAction(() => binding.write({ value, override: before.override }));
           return false;
         }
+        invalid = false;
         draft = candidate;
         if ((target.field.override ?? false) !== before.override) {
           runInAction(() => candidate.write({ value: candidate.next.value, override: before.override }));

@@ -18,17 +18,19 @@ const BoxNumber = observer(function BoxNumber({ owner, node, name }: Props & { n
   const { field, id, label } = useFieldControl({ owner, node, spec });
   const [error, setError] = React.useState<{ key: number; reason: string }>();
   const reject = (reason: string) => {
-    field.cancel();
+    field.invalidate();
     setError({ key: field.key, reason });
   };
   return <>
     <div className={styles.meshRow} key={field.key}>
       {label}
       <NumberInput id={id} value={field.value} readOnly={field.readOnly}
-        disabled={spec.enabled?.(owner) === false}
+        disabled={name === 'bevelSegments' && owner.geometry.bevelRadius.get() === 0}
+        onFocus={field.begin}
         onInvalidInput={() => reject('Enter a finite number.')}
         onChange={value => {
-          if (field.stage(value)) setError(undefined);
+          if (!field.previewing && !field.begin()) return;
+          if (field.preview(value)) setError(undefined);
           else reject(boxEditError(owner, name, value) ?? 'Cannot edit this value.');
         }}
         onEditCancel={field.cancel}

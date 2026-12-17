@@ -255,6 +255,7 @@ export type SceneDescriptor = Partial<CameraState> & {
 export type ComponentPropertyValue = number | boolean | string | readonly unknown[] | Record<string, unknown> | null | undefined;
 
 export type PropertyEdit<T> = {
+  invalidate(): void;
   preview(value: T): boolean;
   previewApplied(): boolean;
   commit(): void;

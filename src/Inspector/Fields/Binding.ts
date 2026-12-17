@@ -85,6 +85,7 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
       cancel();
       return false;
     },
+    invalidate() { edit?.invalidate(); },
     preview(value: T) { return !readOnly() && !!edit?.preview(value); },
     // Begin before the first silent mutation. Report each applied preview
     // immediately so cancellation and failed saves can restore the original.

@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.4.4 complete. M2.4.5 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.4.5 complete. M2.4.6 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -211,7 +211,7 @@ The generator computes the inset before converting coordinates to float32. An ax
 - [x] [M2.4.2](#m242) Implement server validation, serialization and persistence for definitions and merged prefab values. Validate material references. Check for legacy imported-model descriptors before enabling writes.
 - [x] [M2.4.3](#m243) Bind loaded Mesh components to the renderer, bind materials and shadows, and update bounds, rendering, picking and outlines together. Acquire a valid replacement before releasing the previous mesh.
 - [x] [M2.4.4](#m244) Add creation commands and inspector controls. Show the effective radius when constrained and explain invalid input.
-- [ ] **M2.4.5** Integrate live editing, cancellation, per-field prefab overrides, apply/revert and undo/redo. Keep the previous valid preview on invalid input. Group a continuous edit into one history entry.
+- [x] [M2.4.5](#m245) Integrate live editing, cancellation, per-field prefab overrides, apply/revert and undo/redo. Keep the previous valid preview on invalid input. Group a continuous edit into one history entry.
 - [ ] **M2.4.6** Verify saved scenes, nested prefabs, Cube compatibility, performance and resource lifetime through repeated editing and reopening.
 
 <a id="m240"></a>
@@ -283,9 +283,18 @@ Completed 2026-12-17. **Create Box** replaces **Create cube** in the scene toolb
 
 The [Mesh inspector](../src/Inspector/Mesh.tsx) displays Box as the only shape. Edit Width, Height and Depth in local units. Bevel Radius preserves the requested value and shows the effective radius and limiting dimensions when constrained. Zero radius disables Bevel Segments while retaining its authored count. Material and Cast Shadows use the existing property controls.
 
-Numeric inputs use deferred property edits. Enter or blur commits a valid value. Escape or an invalid draft restores the previous value. Validation uses the box resolver, reports invalid combinations inline and keeps the previous drawable visible. M2.4.5 will add continuous geometry previews and verify cancellation, history grouping and prefab actions.
+M2.4.4 initially used deferred property edits. Enter or blur commits a valid value. Escape or an invalid draft restores the previous value. Validation uses the box resolver, reports invalid combinations inline and keeps the previous drawable visible. M2.4.5 adds continuous geometry previews.
 
 **Verification.** Run `npm run test:inspector-saved` with the matching game-server checkout. The [browser test](../tests/inspector/mesh.jsx) covers creation, the legacy Cube restriction, constrained and restored radii, segment retention, invalid input, shadows, save and reopen, removal, re-addition and undo.
+
+<a id="m245"></a>
+#### M2.4.5 — Live Mesh editing and prefab history
+
+Completed 2026-12-17. [Mesh numeric fields](../src/Inspector/Mesh.tsx) use the existing live property edit session. Each valid value updates the selected placement immediately. Incomplete or invalid text keeps the last valid preview visible and blocks saving that draft, including through a history command. Correcting the text resumes the same edit. Enter or blur commits a valid change in one save and one undo entry. Escape or ending an invalid edit restores the starting value and override membership. Cancelling a repair also restores the geometry that was visible before the repair.
+
+The inspector shows pending overrides in blue and enables Undo during a changed preview. Each dimension, bevel setting, material and shadow flag has its own override. A constrained radius remains derived. For example, setting Height to 0.4 on a placement inheriting a radius of 0.25 gives an effective radius of 0.2. Only Height becomes a local override. A flat box keeps its segment count and the label still offers Apply and Revert for a local segment override.
+
+**Verification.** Run `npm run test:inspector-saved`, `npm run test:inspector` and `npm run test:scene-history`. The [browser checks](../tests/inspector/mesh.jsx) exercise live bounds, shared geometry, cancellation, invalid drafts, sparse saved overrides, label actions and history. The [scene history tests](../tests/scene-history/scene-history.test.cjs) check write counts, nested material overrides, invalid input during Undo and cancellation of a precision repair. Repeated editing and resource stress tests remain in M2.4.6.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule

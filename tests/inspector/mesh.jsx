@@ -4,7 +4,7 @@ import Inspector from '../../src/Inspector/Inspector';
 import Scene from '../../src/Scene/Types/Scene';
 import { check, settle, type, finish } from './input.mjs';
 
-export async function verifyMeshInspector({ world, legacyBox, view, click, label }) {
+export async function verifyMeshInspector({ world, meshStage, legacyBox, view, click, label, blue, menu }) {
   const scene = await Scene.fromDescriptor(world);
   const item = name => [...document.querySelectorAll('div')].find(el => el.textContent === name);
   async function saved() {
@@ -39,7 +39,25 @@ export async function verifyMeshInspector({ world, legacyBox, view, click, label
   };
   check(control('Bevel Segments')?.disabled && control('Bevel Segments').value === '3'
     && control('Material').selectedOptions[0].textContent === 'Default lit', 'Incorrect Mesh defaults');
-  await edit('Width', '4');
+  const count = scene.sceneUndo.length;
+  const width = control('Width');
+  type(width, '2', '3', '4');
+  await settle();
+  check(box.meshRuntime.geometry.width === 4 && box.meshWorldBounds.max[0] === 2
+    && scene.sceneUndo.length === count, 'Width was not a live preview');
+  await finish(width);
+  await saved();
+  check(scene.sceneUndo.length === count + 1, 'Typing split Mesh history');
+  await scene.stepSceneHistory('undo');
+  check(box.meshRuntime.geometry.width === 1, 'Width undo lost the original');
+  await scene.stepSceneHistory('redo');
+  await settle();
+  type(width, '8');
+  await settle();
+  await finish(width, 'Escape');
+  await saved();
+  check(width.value === '4' && box.meshRuntime.geometry.width === 4
+    && scene.sceneUndo.length === count + 1, 'Escape persisted a width');
   await edit('Height', '0.5');
   await edit('Depth', '2');
   await edit('Bevel Radius', '0.75');
@@ -49,20 +67,28 @@ export async function verifyMeshInspector({ world, legacyBox, view, click, label
   await edit('Bevel Radius', '0');
   check(control('Bevel Segments').disabled && control('Bevel Segments').value === '6', 'Flat box lost detail');
   await edit('Bevel Radius', '0.75');
-  const surface = box.meshDrawable;
+  const original = JSON.stringify(box.meshRuntime.geometry);
+  const beforeInvalid = scene.sceneUndo.length;
   for (const [name, draft, reason] of [
     ['Width', '0', 'positive'], ['Width', '1x', 'finite'], ['Bevel Segments', '1.5', '1 to 64'],
     ['Bevel Radius', '0.0000001', 'precision'],
   ]) {
     const input = control(name);
-    type(input, '2', draft);
+    type(input, '2');
+    await settle();
+    const surface = box.meshDrawable;
+    type(input, draft);
     await settle();
     check(document.querySelector('[role="alert"]')?.textContent.includes(reason), 'Missing error for ' + draft);
+    check(box.meshDrawable === surface, 'Invalid text discarded the last valid preview');
     await finish(input);
     await saved();
-    check(box.meshDrawable === surface && !document.querySelector('[role="alert"]'), 'Invalid mesh committed');
+    check(JSON.stringify(box.meshRuntime.geometry) === original && scene.sceneUndo.length === beforeInvalid
+      && !document.querySelector('[role="alert"]'), 'Invalid mesh committed');
   }
-  await edit('Height', '3');
+  type(control('Height'), '1', '', '3');
+  control('Height').blur();
+  await saved();
   control('Cast Shadows').click();
   await saved();
   const reopened = await Scene.fromDescriptor(world);
@@ -85,4 +111,68 @@ export async function verifyMeshInspector({ world, legacyBox, view, click, label
   }
   check(!scene.saveErrors.size && !scene.root.children.includes(box), 'Mesh undo failed');
   scene.dispose();
+
+  const panels = await Scene.fromDescriptor(meshStage);
+  const [front, back] = panels.root.children;
+  view.render(<Inspector selectedNode={front} />);
+  await settle();
+  const height = control('Height');
+  const shapeOf = node => node.meshRuntime.geometry;
+  const step = async direction => {
+    await panels.stepSceneHistory(direction);
+    await settle();
+    check(!panels.saveErrors.size, 'Mesh history failed ' + [...panels.saveErrors.values()].join());
+  };
+  const shared = back.meshDrawable.drawable;
+  type(height, '0.4', '0.2');
+  await settle();
+  check(blue('Height') && !blue('Bevel Radius') && panels.canUndoScene && !panels.sceneUndo.length
+    && shapeOf(front).bevelRadius === 0.1 && shapeOf(back).height === 1
+    && back.meshDrawable.drawable === shared, 'Constrained preview leaked into inheritance');
+  await finish(height, 'Escape');
+  check(!blue('Height') && !panels.canUndoScene && front.meshDrawable.drawable === shared,
+    'Cancelled placement did not recover shared geometry');
+  const change = async (name, ...values) => {
+    const input = control(name);
+    type(input, ...values);
+    await finish(input);
+    await panels.pendingSaves;
+    await settle();
+    check(blue(name) && !panels.saveErrors.size, 'Missing Mesh override ' + name);
+  };
+  await change('Height', '0.3', '0.4');
+  check(panels.sceneUndo.length === 1 && !blue('Bevel Radius'), 'Derived radius became an override');
+  const copy = await Scene.fromDescriptor(meshStage);
+  const props = copy.root.children[0].sceneObject.components.Mesh;
+  check(JSON.stringify(props.toDescriptor(true)) === '{"geometry":{"height":0.4}}'
+    && props.geometry.bevelRadius.get() === 0.25 && props.runtime.geometry.bevelRadius === 0.2,
+  'Saved placement lost authored radius or created extra overrides');
+  copy.dispose();
+  await step('undo');
+  check(!blue('Height') && shapeOf(front).bevelRadius === 0.25, 'Undo did not restore inherited radius');
+  await step('redo');
+  check(blue('Height') && shapeOf(front).bevelRadius === 0.2, 'Redo did not constrain radius');
+  await change('Width', '2');
+  await menu('Revert Override', 'Height', panels);
+  check(!blue('Height') && blue('Width') && shapeOf(front).bevelRadius === 0.25, 'Revert changed other fields');
+  await menu('Apply to Panel', 'Width', panels);
+  check(!blue('Width') && shapeOf(back).width === 2, 'Apply did not propagate width');
+  await step('undo');
+  check(blue('Width') && shapeOf(back).width === 1, 'Apply undo did not restore placement');
+  await step('redo');
+  check(!blue('Width') && shapeOf(back).width === 2, 'Apply redo failed');
+  await change('Bevel Segments', '5');
+  await change('Bevel Radius', '0');
+  check(control('Bevel Segments').disabled, 'Flat placement enabled segment editing');
+  await menu('Revert Override', 'Bevel Segments', panels);
+  check(!blue('Bevel Segments') && blue('Bevel Radius'), 'Disabled segment override cannot be reverted');
+  control('Cast Shadows').click();
+  await panels.pendingSaves;
+  await settle();
+  check(blue('Cast Shadows') && !front.meshRuntime.castShadows && back.meshRuntime.castShadows, 'Shadow override');
+  await menu('Revert Override', 'Cast Shadows', panels);
+  check(front.meshRuntime.castShadows && !blue('Cast Shadows'), 'Shadow revert');
+  view.render(null);
+  await settle();
+  panels.dispose();
 }

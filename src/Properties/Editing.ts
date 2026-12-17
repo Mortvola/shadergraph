@@ -87,15 +87,23 @@ export function boxEditError(owner: MeshProps, key: BoxField, value: number) {
 export function boxTarget(key: BoxField) {
   return (owner: MeshProps) => {
     const property = owner.geometry[key];
+    let fallback: Readonly<MeshGeometry> | undefined;
     return {
       path: ['geometry', key],
       validate: (value: number) => !boxEditError(owner, key, value),
       field: {
         get: () => property.get(),
         get override() { return property.override; },
-        // Rollback may restore an inherited precision conflict.
-        replace: (value: number, override: boolean) =>
-          owner.applyModifications({ geometry: { [key]: value } }, override, false, true),
+        replace: (value: number, override: boolean) => {
+          // A repair preview temporarily replaces the fallback for an invalid
+          // inherited combination. Restore that surface if the repair is cancelled.
+          if (owner.geometryError) fallback = owner.runtime.geometry;
+          owner.applyModifications({ geometry: { [key]: value } }, override, false, true);
+          if (owner.geometryError && fallback) {
+            owner.runtime.setGeometry(fallback);
+            fallback = undefined;
+          }
+        },
       },
     };
   };

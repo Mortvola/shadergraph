@@ -36,7 +36,7 @@ export const meshFields = {
   depth: inspectorField(mesh, 'geometry.depth', { label: 'Depth' }, boxTarget('depth')),
   bevelRadius: inspectorField(mesh, 'geometry.bevelRadius', { label: 'Bevel Radius' }, boxTarget('bevelRadius')),
   bevelSegments: inspectorField(mesh, 'geometry.bevelSegments', {
-    label: 'Bevel Segments', enabled: owner => owner.geometry.bevelRadius.get() > 0,
+    label: 'Bevel Segments',
   }, boxTarget('bevelSegments')),
   materialId: inspectorField(mesh, 'materialId', { label: 'Material', control: 'select' }, owner => ({
     field: {

@@ -417,6 +417,7 @@ const cameraModule = load('src/Renderer/Properties/CameraProps.ts', {
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const editing = load('src/Properties/Editing.ts', {
+  '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
   '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
 });
 const references = load('src/Scene/SceneObjectReference.ts');
@@ -3920,6 +3921,68 @@ test('Mesh descriptors survive saves, guarded edits, component history and subtr
   }
 });
 
+test('Mesh live edits save once, reject invalid prefixes and preserve nested material overrides', async t => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Panel');
+    const rig = await createScene(db, 'Stand');
+    const world = await createScene(db, 'Workshop');
+    const { rows: [{ id: materialId }] } = await db.query(
+      "insert into materials(name, shader_id, properties) values ('Steel', 1, '[]') returning id",
+    );
+    await expectSuccess(request('POST', '/api/scene-objects/' + leaf.objectId + '/components',
+      { type: 'Mesh', props: { materialId } }));
+    for (const [parent, sub] of [[rig, leaf], [world, rig]]) {
+      await expectSuccess(request('POST', '/api/tree-nodes/' + parent.id, {
+        ...ordinaryParent(parent.rootNodeId), subSceneId: sub.id,
+      }));
+    }
+    const fields = inspectorModules()['./Fields/ComponentFields'].meshFields;
+    const scene = await PropertyScene.fromDescriptor(world);
+    const node = scene.root.children[0].children[0];
+    const owner = node.sceneObject.components.Mesh;
+    const target = fields.depth.target(owner, node);
+    const writes = t.mock.method(Http.default, 'put');
+    const bad = scene.beginPropertyEdit(node, target);
+    assert.ok(bad.preview(3));
+    assert.equal(bad.preview(0), false);
+    bad.invalidate();
+    assert.equal(owner.runtime.geometry.depth, 3);
+    await scene.stepSceneHistory('undo');
+    assert.equal(owner.runtime.geometry.depth, 1);
+    assert.equal(writes.mock.callCount(), 0);
+    assert.equal(scene.canUndoScene, false);
+
+    const edit = scene.beginPropertyEdit(node, target);
+    for (const value of [2, 2.5, 2.55]) assert.ok(edit.preview(value));
+    assert.equal(writes.mock.callCount(), 0);
+    edit.commit();
+    await scene.pendingSaves;
+    assert.equal(writes.mock.callCount(), 1);
+    assert.equal(scene.sceneUndo.length, 1);
+    scene.setComponentProperty(node, fields.materialId.target(owner, node), 0);
+    await scene.pendingSaves;
+    const saved = async () => (await PropertyScene.fromDescriptor(world)).root.children[0].children[0]
+      .sceneObject.components.Mesh;
+    assert.deepEqual(structuredClone((await saved()).toDescriptor(true)), { geometry: { depth: 2.55 }, materialId: 0 });
+    scene.getApplyTargets(node, 'Mesh', 'materialId').find(item => item.label === 'Revert Override').action();
+    await scene.pendingSaves;
+    assert.equal(owner.runtime.materialId, materialId);
+    assert.deepEqual(structuredClone((await saved()).toDescriptor(true)), { geometry: { depth: 2.55 } });
+    await scene.stepSceneHistory('undo');
+    assert.equal(owner.materialId.get(), 0);
+    await scene.stepSceneHistory('redo');
+    assert.equal(owner.runtime.materialId, materialId);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
 test('Mesh prefab validation merges nested geometry and permits conflict repair and guarded apply', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -3961,7 +4024,14 @@ test('Mesh prefab validation merges nested geometry and permits conflict repair 
     assert.deepEqual(structuredClone(props.toDescriptor(true)), local);
     const wider = { geometry: { width: 10000 } };
     await expectSuccess(edit(address, wide, wider));
-    const conflict = await reopen();
+    const repairScene = await PropertyScene.fromDescriptor(scene);
+    const panel = repairScene.root.children[0].children[0];
+    const conflict = panel.sceneObject.components.Mesh;
+    const { meshFields } = inspectorModules()['./Fields/ComponentFields'];
+    const repair = repairScene.beginPropertyEdit(panel, meshFields.bevelRadius.target(conflict, panel));
+    assert.ok(repair.preview(0.2));
+    assert.equal(conflict.runtime.geometry.bevelRadius, 0.15);
+    repair.cancel();
     assert.match(conflict.geometryError, /precision/);
     assert.equal(conflict.runtime.geometry.bevelRadius, 0);
     assert.deepEqual(structuredClone(conflict.toDescriptor(true)), local);
