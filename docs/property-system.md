@@ -1,6 +1,6 @@
 # Property system design and migration plan
 
-**Status — Milestones 1–9 and 10.0–10.5.0 complete. Milestone 10.5.1 (animation setup and retained heap) is next.** [Remaining technical debt](#remaining-technical-debt) includes the milestone 10 animation memory review. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
+**Status — Milestones 1–9 and 10.0–10.5.1 complete. Milestone 10.5.2 (animation fan-out) is next.** [Remaining technical debt](#remaining-technical-debt) includes the cost of editable particle curves. The ten main milestones below track the property redesign independently of the [animation milestones](animation-system.md). Scripting is a design requirement for the runtime API. Choosing a language and building a script host are future work.
 
 **Runtime performance is the first constraint.** Resolve inheritance when authored data changes. Give rendering, simulation, animation and scripts direct access to live component state. A runtime write can invalidate a matrix or a GPU buffer, but it must never create a prefab override, save to the database or change either undo or redo history.
 
@@ -863,6 +863,12 @@ All 23 workloads passed their original budgets. The [10.0 comparison](property-b
 
 The [scaling suite](property-benchmarks.md#milestone-1050--scaling-baseline) captures seven workloads at three sizes on the runtime from `664087a`. Compare new measurements with `npm run bench:scaling`. The original 23 workloads and their limits remain unchanged. Use these new measurements to prioritize profiling in 10.5.1–10.5.4 and require matching outputs before accepting a change.
 
+## Milestone 10.5.1 — Animation setup and retained heap
+
+The [paired 8.0 comparison](property-benchmarks.md#milestone-1051--animation-setup-and-retained-heap) matched all five workload outputs with identical shader batching. Dense playback used 2.94 MiB less total heap. The loaded scene is smaller, while initial binding takes longer and the active pose adds more memory. Use `npm run bench:animation-setup` to separate those costs from particle simulation and check retention after Stop and disposal.
+
+The [emitter diagnostic](property-benchmarks.md#particle-property-allocation-diagnostic) traced most of the 512-emitter fixture's memory to property construction. Keeping the existing change notifications protects in-place curve editing. No production behavior or benchmark limits changed.
+
 ## Remaining technical debt
 
 The checklist tracks follow-up work from milestone 8.7 and the Inspector migration.
@@ -870,7 +876,8 @@ The checklist tracks follow-up work from milestone 8.7 and the Inspector migrati
 ### Performance verification
 
 - [x] **Repeat the five workload checks.** The [eight timing misses](property-benchmarks.md#outstanding-timing-checks) from 8.7 did not recur on either revision in the [9.5.8 comparison](property-benchmarks.md#milestone-958--particle-inspector-integration). All 18 workloads passed unchanged budgets. Profile these workloads if the misses recur.
-- [ ] **Account for animation setup and memory costs.** All five animation workloads passed, but setup took longer than in 8.0. Dense playback retained an extra 1.04 MiB while allocating about 96% less per step. Repeat the [comparison](property-benchmarks.md#milestone-87-integration-verification) at milestone 10, including setup, retained heap, allocation and output checksums. Use the same shader timing method on both revisions because 8.6 introduced batches of eight samples.
+- [x] **Account for animation setup and memory costs.** The [10.5.1 review](#milestone-1051--animation-setup-and-retained-heap) repeated the 8.0 comparison and measured the loaded scene, playback, Stop and disposal separately. Keep the [allocation sampling results](property-benchmarks.md#allocation-sampling-against-milestone-100) in the 10.6 review.
+- [ ] **Reduce the cost of unused particle curves.** The [diagnostic](property-benchmarks.md#particle-property-allocation-diagnostic) found an 88.39 MiB difference across 512 emitters when point observability was removed. Investigate creating editable points on demand while preserving first-edit synchronization, curve identity, independent placements, descriptors and history. Measure setup, retained heap, first edit and steady playback before adopting a change.
 
 ### Milestone 9 — Inspector
 
@@ -974,8 +981,8 @@ Keep the editor usable after each milestone. Migrate one component at a time thr
 | [x] | 10.4.4. Verify scene and binding lifetimes | [Distinguish cached scene switches, prefab navigation, reparenting and permanent removal](#milestone-1044--scene-and-binding-lifetimes). Check emitters, subscriptions, pending loads and fresh bindings on return. |
 | [x] | 10.4.5. [Verify runtime integration](#milestone-1045--runtime-integration-verification) | Repeat isolation, rendering and persistence tests, compare performance against unchanged references and record remaining issues. |
 | [x] | 10.5.0. Establish scaling baseline | [Capture three sizes per workload](#milestone-1050--scaling-baseline) before changing runtime behavior. |
-| [ ] | 10.5.1. Investigate setup and retained memory | Compare animation with 8.0 using identical shader timing. Separate scene construction from playback startup and measure retained heap. |
-| [ ] | 10.5.2. Profile animation fan-out | Compare independent players with nested sequences and overlapping blends. Verify events and poses. |
+| [x] | 10.5.1. Investigate setup and retained memory | [Compare with 8.0 using identical shader timing](#milestone-1051--animation-setup-and-retained-heap) and separate construction, initial binding, playback and teardown. |
+| [ ] | 10.5.2. Profile animation fan-out | Compare independent players with nested sequences and overlapping blends. Investigate initial binding time and active pose memory. Verify events and poses. |
 | [ ] | 10.5.3. Profile paused updates | Trace a single live material edit across a large paused scene. Preserve fallback channels and avoid needless simulation replay. |
 | [ ] | 10.5.4. Investigate navigation memory | Measure repeated prefab entry and Back, cached switching and disposal. Identify retained objects and check whether memory settles. |
 | [ ] | 10.5.5. Verify scaling changes | Repeat correctness checks and compare scaling measurements and existing workload budgets with unchanged references. |

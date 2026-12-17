@@ -667,3 +667,74 @@ A second three-launch comparison matched all 21 outputs. Follow up on these meas
 - At 512 emitters the paused edit took 0.0231 ms. The fixture consumed 147.857 MiB while active, and playback startup accounted for 10.1 ms of 436 ms setup. Profile emitter construction and animation separately before attributing this memory to playback.
 - At 512 players the nested workload took 3.3 times the independent frame time. Inspect sequence evaluation and blending separately. The two workloads differ in both respects.
 - With 512 leaf nodes, heap grew 2.657 MiB across 30 measured prefab round trips. After 10 additional profiled trips and disposal, the residual was 2.633 MiB. The repeat measured 2.660 MiB growth and 2.634 MiB residual. Cached switching left 0.001 MiB on repeat. Check longer runs and retaining paths in 10.5.4 to distinguish bounded caches from continuing retention. The residual alone cannot establish a leak.
+
+## Milestone 10.5.1 — Animation setup and retained heap
+
+On December 16, 2026 the paired runs used Apple M1, Chrome 159.0.8154.59 and the same installed dependencies. The control was `fb038c2` (8.0) and the current runtime was `45e32cc`. All five workloads matched all three output checksums and passed the original budgets and the normalized control comparison. No reference files or limits changed.
+
+### Comparable playback measurements
+
+The table shows 8.0 → current. Each metric is the median across three Chrome launches. Setup includes fixture generation. Retained heap follows 12 warmup steps and forced collection. Allocation and GC use individual steps.
+
+| Workload | Median ms | p95 ms | Setup ms | Retained MiB | Sampled KiB/step | Collections/20 steps |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dense tracks | 2.5 → 0.8 | 3.0 → 1.2 | 77.8 → 64.9 | 15.96 → 13.02 | 2239.3 → 110.5 | 18 → 2 |
+| Partial channels | 0.4 → 0.2 | 0.5 → 0.2 | 22.1 → 20.5 | 7.14 → 5.46 | 395.8 → 36.0 | 4 → 0 |
+| Layer blend | 0.5 → 0.2 | 0.8 → 0.3 | 26.3 → 21.7 | 7.21 → 5.65 | 739.5 → 56.8 | 8 → 0 |
+| Shader parameters | 0.2125 → 0.0375 | 0.25 → 0.0625 | 129.8 → 119.6 | 40.69 → 37.73 | 332.8 → 28.0 | 4 → 0 |
+| Material swap | 0.9 → 0.1 | 1.7 → 0.3 | 120.9 → 111.4 | 40.39 → 37.34 | 754.7 → 74.6 | 10 → 1 |
+
+To reproduce, use isolated copies of both revisions with the same dependencies. Use the current `tests/browser.mjs` and performance `run.mjs`, `workloads.mjs`, `check.mjs` and `budgets.mjs` in both. Keep the 8.0 material evaluation API in its copy of `animation.mjs`. Extract its step body as `evaluate(sampleTick)`, seek at `sampleTick / 64` and copy the current `step` and `step.timed` definitions from `materials`. This batches eight distinct shader samples ending at the original checksum position on both revisions. Material swaps still use one evaluation. Run `node tests/performance/check.mjs --animation --capture FILE` in each copy and compare the captures using `compare` with `animationWorkloads`.
+
+The [8.7 comparison](#milestone-87-integration-verification) reported 1.04 MiB extra dense heap over 8.0. This run measured 2.94 MiB less overall and about 95% less allocation per step. A second current capture measured 13.00 MiB retained and 76.5 ms setup for dense tracks. Setup timings varied enough that the memory comparison is more informative.
+
+### Allocation sampling against milestone 10.0
+
+The additional 10.0 reference recorded two misses in the first run. Values below are sampled bytes per step. The last two columns use the same 512-byte sampling interval in temporary copies of both revisions. Standard captures use 16,384 bytes.
+
+| Workload | 10.0 limit | First | Repeat | Finer 10.0 (`2ff51a6`) | Finer current |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Partial channels | 35,865.97 | 36,889.2 | 36,093.6 | 29,820.0 | 29,615.2 |
+| Shader parameters | 27,864.40 | 28,686.4 | 27,048.4 | 24,308.6 | 23,853.2 |
+
+All five workloads passed the paired finer comparison. Keep the standard misses visible for 10.6. The finer estimates provide no evidence of a sustained allocation increase in these two workloads.
+
+### Setup and teardown checkpoints
+
+Run `npm run bench:animation-setup` or `node tests/performance/run-animation-setup.mjs --json`. For the historical run copy both [the fixture](../tests/performance/animation-setup.mjs) and [the runner](../tests/performance/run-animation-setup.mjs) into the prepared control above. Each launch warms and discards a whole fixture before measuring it again. The runner forces collection between phases, outside timed regions. These phase timings should be compared within this experiment. Summing them will not reproduce the uninterrupted playback benchmark.
+
+- Inputs include the descriptors and clips. Descriptor processing populates the scene cache. The fixture builds each unique component set once and temporarily supplies those objects to the normal tree loader. Hierarchy time includes attaching runtime nodes, indexing placements, scene graph registration and constructing Playback.
+- Play includes runtime reset and the initial binding observer. The binding column times the observer and its synchronous first rebuild within Play. Pose evaluates a seek to 0.5 seconds and verifies the result. The emitter fixture then runs one seeded simulation update per emitter without GPU presentation.
+- Stop leaves the scene loaded. Disposal removes the graph, calls `Scene.dispose` where available and releases fixture references. The 8.0 runtime predates that method. All three launches on both revisions agreed on pose checksums of 558592, 17408, 22528 and 256 in table order.
+
+| Workload | Descriptors ms | Components ms | Hierarchy ms | Play ms | Binding within Play ms | Pose ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 dense targets | 4.5 → 3.5 | 20.6 → 12.5 | 13.0 → 12.6 | 12.6 → 14.9 | 8.6 → 11.5 | 5.7 → 2.4 |
+| 512 independent players | 2.9 → 3.0 | 16.5 → 10.2 | 7.1 → 6.6 | 7.3 → 9.5 | 5.4 → 8.1 | 1.9 → 0.9 |
+| 512 nested blends | 3.4 → 3.0 | 28.2 → 18.8 | 7.2 → 6.0 | 8.4 → 11.8 | 6.6 → 10.2 | 3.7 → 2.0 |
+| 512 animated emitter tints | 3.5 → 3.5 | 437.7 → 418.1 | 11.1 → 10.3 | 14.2 → 15.8 | 9.9 → 10.5 | 2.6 → 1.0 |
+
+All heap readings below are cumulative MiB above the pre-input checkpoint. Small negative values reflect heap noise. The simulation checkpoint added 0.36 MiB for 512 live particles in the current run.
+
+| Workload | Before Play | After pose | After Stop | After disposal |
+| --- | ---: | ---: | ---: | ---: |
+| Dense | 13.582 → 9.571 | 15.24 → 12.19 | 14.302 → 10.308 | 0.059 → 0.005 |
+| Players | 9.794 → 6.395 | 10.63 → 8.05 | 10.080 → 6.721 | −0.003 → −0.007 |
+| Nested | 12.161 → 8.696 | 13.33 → 11.25 | 12.437 → 8.999 | 0.013 → 0.016 |
+| Emitters | 159.355 → 146.620 | 160.09 → 147.83 | 159.691 → 147.113 | 0.033 → 0.054 |
+
+Component construction saved 3.91 MiB in the dense fixture, while starting playback and applying a pose added 2.62 MiB over the loaded scene versus 1.65 MiB in 8.0. The corresponding nested increment increased from 1.17 to 2.56 MiB. Profile initial binding and active destinations in 10.5.2. The close-to-zero disposal readings cover one warmed lifecycle per fixture. Repeated prefab navigation remains a separate 10.5.4 investigation.
+
+### Particle property allocation diagnostic
+
+The emitter component phase added 144.07 MiB before any animation or particle update. To separate costs, a temporary copy deferred `ParticleSystemProps.bindRuntime` until all components existed, then deferred the first `resetRuntime` until all bindings existed. Both methods ran before tree construction. The diagnostic used the same three-launch protocol and the same verified pose.
+
+| Phase for 512 emitters | Time ms | Incremental MiB |
+| --- | ---: | ---: |
+| Construct components before binding | 319.2 | 130.78 |
+| Connect property reactions and build authored values | 97.5 | 10.45 |
+| Restore live values and prepare samplers | 17.5 | 0.54 |
+
+A second temporary copy used plain point arrays in `PSCurve` to estimate the cost of deep observability. Construction fell to 79.0 ms and 42.39 MiB. The 88.39 MiB difference includes observable point and control-handle storage. This experiment removes change tracking for in-place edits and cannot ship as implemented.
+
+Investigate lazy creation of editable default curves separately. Preserve per-placement independence, in-place point and handle edits, descriptor round trips, runtime synchronization, prefab overrides and undo/redo. Compare unopened and fully edited curves, including the cost of the first edit. Keep the existing particle gesture and playback budgets.
