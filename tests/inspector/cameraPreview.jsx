@@ -3,18 +3,17 @@ import { createRoot } from 'react-dom/client';
 import { observer } from 'mobx-react-lite';
 import { useCameraPreview } from '../../src/Scene/CameraPreview';
 import SceneTransport from '../../src/AnimationEditor/SceneTransport';
-import Playback from '../../src/Animation/Playback';
 import { capture } from './cameraOutput.mjs';
 import SceneViewport from '../../src/SceneViewport';
 import { check, settle, finish, type } from './input.mjs';
 
-const Preview = observer(function Preview({ renderer, scene }) {
-  const { controls, mode, message, playPreference, onScenePlay } =
-    useCameraPreview(renderer, scene.root, renderer.playback);
+export const Preview = observer(function Preview({ renderer, scene, clips }) {
+  const { controls, mode, message, playPreference, onScenePlay, playback } =
+    useCameraPreview(renderer, scene.root, clips);
   return <>
     {controls}
     {playPreference}
-    <SceneTransport playback={renderer.playback} onScenePlay={onScenePlay} />
+    <SceneTransport playback={playback} onScenePlay={onScenePlay} />
     <div style={{ width: 320, height: 200 }}>
       <SceneViewport renderer={renderer} scene={scene} mode={mode} renderScale={1} outputAspect={1}>
         {message}
@@ -29,8 +28,6 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
   style.textContent = '.canvas-wrapper { width:100%; height:100%; position:relative }';
   const view = createRoot(host);
   const original = renderer.context.canvas;
-  const playback = new Playback(scene.root, clips);
-  renderer.playback = playback;
   const start = renderer.start;
   renderer.start = () => {};
   const floor = [...renderer.floor.components][0].drawable;
@@ -50,7 +47,7 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
   const mode = value => change(host.querySelector('[aria-label="Viewport mode"]'), value);
   try {
     scene.setSelected(sibling);
-    view.render(<Preview scene={scene} renderer={renderer} />);
+    view.render(<Preview scene={scene} renderer={renderer} clips={clips} />);
     await settle();
     await draw();
     check(floors === 1, 'Scene missing editor floor');
@@ -119,7 +116,7 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
       && scene.sceneUndo.length === count, 'Preview picker changed history or default camera');
 
     scene.setSelected(null);
-    view.render(<Preview key="fresh" scene={scene} renderer={renderer} />);
+    view.render(<Preview key="fresh" scene={scene} renderer={renderer} clips={clips} />);
     await settle();
     await mode('camera');
     await draw();
@@ -128,7 +125,8 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     await change(picker(), selected);
     await draw();
     check(renderer.sceneView.hasPose(sibling.cameraRuntime), 'Unable to choose a camera from the empty state');
-    await verifyGameView({ host, scene, renderer, playback, mode, picker, selected, first, sibling, draw });
+    await verifyGameView({ host, scene, renderer, playback: renderer.playback, mode, picker, selected,
+      first, sibling, draw });
     await verifyPlayPreference(host, mode, picker, selected);
     check(floors === 2 && scene.sceneUndo.length === count, 'Game View submitted the floor or changed history');
   } finally {
@@ -136,8 +134,6 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     renderer.setOutlineMesh(null);
     renderer.showShadowCascades = false;
     renderer.debugView = false;
-    playback.stop();
-    renderer.playback = undefined;
     host.remove();
     style.remove();
     sibling.parent.transformRuntime.enabled = true;

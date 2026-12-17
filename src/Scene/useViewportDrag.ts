@@ -2,12 +2,12 @@ import React from 'react';
 import { mat4, vec4, type Mat4, type Vec4 } from 'wgpu-matrix';
 import { ComponentType, type TransformPropsInterface } from '../Renderer/Types';
 import type { PositionPreview } from '../Animation/AnimationPlayer';
+import useViewportCapture from './useViewportCapture';
 import type SceneNode from './Types/SceneNode';
 import type { SceneInterface } from './Types/Types';
 
 type Position = [number, number, number];
 type Drag = {
-  target: HTMLElement;
   pointerId: number;
   node: SceneNode;
   x: number;
@@ -24,17 +24,7 @@ type Drag = {
 };
 
 export default function useViewportDrag(scene: SceneInterface | undefined, enabled = true) {
-  const drag = React.useRef<Drag>();
-
-  React.useLayoutEffect(() => () => {
-    const current = drag.current;
-    drag.current = undefined;
-    if (current?.target.hasPointerCapture(current.pointerId)) current.target.releasePointerCapture(current.pointerId);
-    if (current?.preview) current.preview.finish(true);
-    else if (current) {
-      scene?.finishTransformPosition(current.node, current.start);
-    }
-  }, [scene, enabled]);
+  const { drag, capture, finish } = useViewportCapture<Drag>(scene, enabled);
 
   const startDrag = React.useCallback((
     event: React.PointerEvent,
@@ -44,7 +34,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     worldAnchor: Vec4,
     threshold = 0,
   ) => {
-    if (!scene || !enabled || event.button !== 0 || drag.current || scene.sceneHistoryPending) {
+    if (!scene || !enabled || event.button !== 0 || scene.cancelViewportDrag || scene.sceneHistoryPending) {
       return;
     }
 
@@ -67,8 +57,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     const [x, y, z] = node.positionPreview?.position ?? transform.translate.get();
     const preview = node.positionPreview?.beginDrag();
     if (!preview) scene.finishPropertyEdits();
-    drag.current = {
-      target,
+    const state: Drag = {
       preview,
       pointerId: event.pointerId,
       node,
@@ -83,9 +72,12 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
       moved: false,
       threshold,
     };
-    target.setPointerCapture(event.pointerId);
+    capture(target, state, cancelled => {
+      if (preview) preview.finish(cancelled);
+      else scene.finishTransformPosition(node, cancelled ? state.start : undefined);
+    });
     event.stopPropagation();
-  }, [scene, enabled]);
+  }, [scene, enabled, capture]);
 
   function moveDrag(event: React.PointerEvent) {
     const current = drag.current;
@@ -129,9 +121,7 @@ export default function useViewportDrag(scene: SceneInterface | undefined, enabl
     if (!cancelled) {
       moveDrag(event);
     }
-    drag.current = undefined;
-    if (current.preview) current.preview.finish(cancelled);
-    else scene?.finishTransformPosition(current.node, cancelled ? current.start : undefined);
+    finish.current?.(cancelled);
     event.stopPropagation();
   }
 

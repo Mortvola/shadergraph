@@ -37,6 +37,7 @@ export type SceneId = number;
 export type NodeId = number;
 
 export interface SceneInterface {
+  cancelViewportDrag?: () => void;
   readonly references: ReferenceRemapper;
   readonly cameraPlacements: ReadonlySet<SceneNode>;
   readonly defaultCamera: SceneObjectReference | null;

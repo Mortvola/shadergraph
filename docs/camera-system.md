@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4 and C5.0–C5.4 complete. C5.5 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4 and C5.0–C5.5 complete. C5.6 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -218,7 +218,7 @@ Separate objects at the same screen position can obscure each other's icons. Sel
 - [x] **C5.2** — Implement shared framing, aspect controls, the image rectangle and pointer conversion. Use the output aspect for camera guides.
 - [x] **C5.3** — Add the mode control and locked Camera View with an explicit preview picker, mesh selection and optional selection outlines.
 - [x] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
-- [ ] **C5.5** — Handle scene switches, cached re-entry, prefab isolation, structural edits, undo, redo and recovery. Release stale bindings and input capture.
+- [x] **C5.5** — Handle scene switches, cached re-entry, prefab isolation, structural edits, undo, redo and recovery. Release stale bindings and input capture.
 - [ ] **C5.6** — Verify end-to-end interaction, output isolation, performance and resource lifetime. Document controls and measured results.
 
 #### C5.0 viewport contract
@@ -299,6 +299,16 @@ Game View disables viewport interactions and hides selection outlines, the camer
 Choosing a view manually cancels automatic restoration for that session. To switch automatically again, turn the preference off and back on. Stop will then restore the most recent manual choice. Stepping, seeking and solo clip playback do not trigger the switch.
 
 The [saved Inspector checks](../tests/inspector/cameraPreview.jsx) compare pixels and GPU pass counts for a fixed shot at rest, playing and paused. They exercise unavailable cameras, default recovery, input isolation and returning to the pinned preview. The [frame tests](../tests/rendering/playback-camera.mjs) cover moving cameras, particle presentation and completed playback.
+
+#### Hierarchy changes and recovery (C5.5)
+
+The [viewport](../src/Scene/CameraPreview.tsx) owns a playback session for the current expanded root. Switching scenes, reopening a cached scene and entering or leaving prefab isolation start in Scene View with the editor pose intact. The old playback session, preview binding and automatic Game View restoration end with the old root. On return to the containing scene, Game uses the revalidated default camera.
+
+Within a hierarchy, preview and playback references follow verified moves and prefab conversions. Removing a camera component or deleting its placement retires the old runtime handle immediately. Undo can restore the tracked shot with a fresh handle. An unavailable shot stays unavailable until its placement recovers or the user chooses another camera. The saved scene default follows its own structural history.
+
+[Pointer capture](../src/Scene/useViewportCapture.ts) is shared by mesh, marker and spotlight gestures. Navigation cancels an unfinished gesture before draining pending saves. A root or mode change also releases capture and clears obsolete picking and overlay state.
+
+The [browser lifecycle checks](../tests/inspector/viewportLifecycle.jsx) exercise one mounted viewport through isolation, automatic Game View, cached re-entry, interrupted gestures and component recovery. The [scene-history suite](../tests/scene-history/scene-history.test.cjs) follows preview and playback references alongside saved camera changes through reparenting, conversion, deletion, undo and redo.
 
 #### Acceptance checks
 

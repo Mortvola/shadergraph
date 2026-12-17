@@ -95,6 +95,7 @@ class Renderer implements RendererInterface {
   get playback() { return this.session; }
   set playback(value: Playback | undefined) {
     if (this.session === value) return;
+    this.camera.stopMovement();
     this.session = value;
     this.invalidateView();
   }
@@ -411,6 +412,7 @@ class Renderer implements RendererInterface {
   }
 
   removeSceneNode(node: RenderNodeInterface, keepBatches = false) {
+    this.invalidateView();
     this.scene.removeNode(node, keepBatches);
   }
 

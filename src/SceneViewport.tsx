@@ -1,4 +1,5 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import type Renderer from './Renderer/Renderer';
 import type { ViewMode } from './Renderer/Renderer';
 import type { SceneInterface } from './Scene/Types/Types';
@@ -10,23 +11,27 @@ import useViewportDrag from './Scene/useViewportDrag';
 import { vec4 } from 'wgpu-matrix';
 import type { SubmittedView } from './Renderer/RenderView';
 
-export default function SceneViewport({ renderer, scene, renderScale, outputAspect, mode, children }: {
+export default observer(function SceneViewport({
+  renderer, scene, renderScale, outputAspect, mode, children,
+}: {
   renderer: Renderer; scene?: SceneInterface; renderScale: number; outputAspect?: number;
   mode: ViewMode; children?: React.ReactNode;
 }) {
+  const root = scene?.root;
   const submitted = React.useRef<SubmittedView>();
   const interactive = mode !== 'game';
   const meshDrag = useViewportDrag(scene, mode === 'scene');
 
   React.useLayoutEffect(() => {
     submitted.current = undefined;
-    if (scene && interactive) {
+    if (root && interactive) {
       return renderer.addFrameListener((view) => { submitted.current = view; });
     }
-  }, [renderer, scene, interactive]);
+  }, [renderer, root, interactive]);
 
   const handleViewportPointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
-    if (!scene?.root || !submitted.current?.valid || event.button !== 0 || meshDrag.isDragging()) return;
+    if (!root || scene?.root !== root || !submitted.current?.valid
+      || event.button !== 0 || meshDrag.isDragging()) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const point = viewportPoint(bounds, event.clientX, event.clientY);
     if (!point) return;
@@ -39,9 +44,9 @@ export default function SceneViewport({ renderer, scene, renderScale, outputAspe
     }
     const origin = vec4.divScalar(near, near[3]);
     const ray = vec4.subtract(vec4.divScalar(far, far[3]), origin);
-    const hit = scene.root.renderNode.modelHitTest(origin, ray);
+    const hit = root.renderNode.modelHitTest(origin, ray);
     if (hit && hit.t <= 1) {
-      const pending = [scene.root];
+      const pending = [root];
       for (let node = pending.pop(); node; node = pending.pop()) {
         if (node.renderNode === hit.node) {
           scene.setSelected(node);
@@ -78,4 +83,4 @@ export default function SceneViewport({ renderer, scene, renderScale, outputAspe
     {scene && mode === 'scene' && <SceneOverlay key={scene.id} renderer={renderer} scene={scene} />}
     {children}
   </Canvas3d>;
-}
+});

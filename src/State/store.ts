@@ -134,6 +134,7 @@ class Store implements StoreInterface {
   private async waitForSceneSaves(isCurrent: () => boolean): Promise<boolean> {
     while (isCurrent()) {
       const scene = this.scene;
+      scene?.cancelViewportDrag?.();
       const pending = scene?.pendingSaves;
       await pending;
       if (!isCurrent()) return false;

@@ -103,7 +103,7 @@ class SceneNode {
 
   private liveCamera?: CameraRuntime;
 
-  get cameraRuntime(): Omit<CameraRuntime, 'syncAuthored'> | undefined {
+  get cameraRuntime(): Omit<CameraRuntime, 'syncAuthored' | 'release'> | undefined {
     return this.liveCamera;
   }
 
@@ -408,7 +408,9 @@ class SceneNode {
     }
     if (type === ComponentType.Camera) {
       const props = this.sceneObject.components[type] as CameraProps | undefined;
-      this.liveCamera = props?.bind(this.renderNode);
+      const next = props?.bind(this.renderNode);
+      if (next !== this.liveCamera) this.liveCamera?.release();
+      this.liveCamera = next;
       return;
     }
     if (type === ComponentType.Light) {
@@ -522,6 +524,8 @@ class SceneNode {
   // Only permanent removal tears down bindings. Reparenting within a graph
   // keeps the same handles, command timeline and in-flight requests.
   releaseBindings() {
+    this.liveCamera?.release();
+    this.liveCamera = undefined;
     this.cubeRequest++;
     this.setPositionPreview();
     const player = this.sceneObject.components.AnimationPlayer as AnimationPlayer | undefined;

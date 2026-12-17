@@ -2,7 +2,8 @@ import React from 'react';
 import { observer } from 'mobx-react-lite';
 import type Renderer from '../Renderer/Renderer';
 import type { ViewMode } from '../Renderer/Renderer';
-import type Playback from '../Animation/Playback';
+import Playback from '../Animation/Playback';
+import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import { cameraStatus, type TrackedReference } from './ReferenceRemapper';
 import { descendants, referenceFor, referenceKey, referenceLabels } from './SceneObjectReference';
 import type SceneNode from './Types/SceneNode';
@@ -45,7 +46,19 @@ const GameCameraMessage = observer(function GameCameraMessage({ playback }: { pl
 });
 
 // Called by the observing viewport owner. Selection changes never retarget an existing preview.
-export function useCameraPreview(renderer: Renderer, root?: SceneNode, playback?: Playback) {
+export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: ClipLibrary) {
+  const playback = React.useMemo(() => root && clips ? new Playback(root, clips) : undefined, [root, clips]);
+  React.useLayoutEffect(() => {
+    renderer.playback = playback;
+    return () => {
+      // Scene removal may already have stopped and detached this session.
+      if (renderer.playback === playback) {
+        playback?.stop();
+        renderer.playback = undefined;
+      }
+    };
+  }, [renderer, playback]);
+
   const [choice, setChoice] = React.useState<Choice>();
   const current = choice?.root === root ? choice : undefined;
   const [switchOnPlay, setSwitchOnPlay] = React.useState(
@@ -120,5 +133,5 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, playback?
     : mode === 'camera' && !camera && <div className={styles.cameraMessage} role="status">
       {status === 'unassigned' ? 'Choose a camera to preview' : 'Preview camera · ' + referenceLabels[status]}
     </div>;
-  return { controls, mode, message, playPreference, onScenePlay };
+  return { controls, mode, message, playPreference, onScenePlay, playback };
 }

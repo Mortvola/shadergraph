@@ -1,6 +1,7 @@
 /* global window, document, getComputedStyle, performance */
 import { createRoot } from 'react-dom/client';
 import Inspector from '../../src/Inspector/Inspector';
+import { verifyViewportLifecycle } from './viewportLifecycle.jsx';
 import { verifyCameraPreview } from './cameraPreview.jsx';
 import { verifyCameraMarkers, verifyCameraNavigation } from './cameraMarkers.jsx';
 import Scene from '../../src/Scene/Types/Scene';
@@ -145,6 +146,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     check(checkScene.defaultCameraNode?.parent.actualNodeId === first.parent.actualNodeId,
       'Default camera did not restore the right nested placement');
     await verifyCameraNavigation(checkScene, renderer, scene, center);
+    await verifyViewportLifecycle(renderer, clips, checkScene, scene);
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips);

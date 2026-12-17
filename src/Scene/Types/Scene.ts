@@ -331,7 +331,11 @@ class Scene implements SceneInterface {
   private indexSubtree(root: SceneNode, add: boolean) {
     const pending = [root];
     for (let node = pending.pop(); node; node = pending.pop()) {
-      if (!add) node.releaseBindings();
+      if (!add) {
+        // A structural write can leave a gap before the updated default arrives.
+        if (this.defaultCameraNode === node) runInAction(() => { this.cameraBinding = { status: 'missing' }; });
+        node.releaseBindings();
+      }
       const id = node.sceneObject.id;
       const entries = this.placements.get(id);
       if (add) {
@@ -454,6 +458,7 @@ class Scene implements SceneInterface {
     return this.saves.errors;
   }
 
+  cancelViewportDrag?: () => void;
   private treeNavigation = 0;
 
   get pendingSaves(): Promise<void> {
@@ -589,6 +594,7 @@ class Scene implements SceneInterface {
     const objectId = node.sceneObject.id;
     const added = props !== null;
     const wasSavingProperty = this.propertySavePending;
+    this.cancelViewportDrag?.();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
@@ -1167,6 +1173,7 @@ class Scene implements SceneInterface {
       throw new Error('Wait for the current scene edit to finish.');
     }
 
+    this.cancelViewportDrag?.();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let moveError: Error | undefined;
@@ -1323,6 +1330,7 @@ class Scene implements SceneInterface {
     if (direction === 'undo' ? !this.canUndoScene : !this.canRedoScene) {
       return;
     }
+    this.cancelViewportDrag?.();
     // A toolbar click may already have committed on blur. Direct commands
     // must commit the focused edit once before replaying the save queue.
     const preview = this.changedPreview;
@@ -2001,6 +2009,7 @@ class Scene implements SceneInterface {
   }
 
   private async navigateTree(nodeId: number, sceneId: number, stack: SceneInterface['rootStack'], reload = false) {
+    this.cancelViewportDrag?.();
     this.finishPropertyEdits();
     const request = ++this.treeNavigation;
     let pending: Promise<void>;
@@ -2089,6 +2098,7 @@ class Scene implements SceneInterface {
     if (this.sceneHistoryPending) {
       throw new Error('Wait for the current scene edit to finish.');
     }
+    this.cancelViewportDrag?.();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let failure: unknown;
@@ -2276,11 +2286,15 @@ class Scene implements SceneInterface {
   }
 
   removeScene() {
+    this.cancelViewportDrag?.();
     // A late prefab navigation must not put an inactive scene back on screen.
     this.treeNavigation++;
     if (this.renderedScene) {
       const playback = store.mainView.playback;
-      if (playback?.root === this.renderedScene) playback.stop();
+      if (playback?.root === this.renderedScene) {
+        playback.stop();
+        store.mainView.playback = undefined;
+      }
       store.mainView.removeSceneNode(this.renderedScene.renderNode, true);
       this.renderedScene = undefined
     }
@@ -2331,6 +2345,7 @@ class Scene implements SceneInterface {
       throw new Error('Wait for the current scene edit to finish.');
     }
 
+    this.cancelViewportDrag?.();
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     let failure: Error | undefined;

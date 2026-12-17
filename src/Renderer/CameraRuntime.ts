@@ -50,7 +50,10 @@ export default class CameraRuntime implements CameraPose {
     this.clips = effectiveClips(settings);
   }
 
-  get active() { return this.node.active; }
+  // Detached render nodes can still be locally enabled while an in-flight frame holds this handle.
+  private released = false;
+  release() { this.released = true; }
+  get active() { return !this.released && this.node.active; }
   get poseRevision() { return this.revision; }
   get projection() { return this.values.projection; }
   get fieldOfView() { return this.values.fieldOfView; }

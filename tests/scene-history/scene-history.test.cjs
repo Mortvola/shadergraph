@@ -9028,6 +9028,21 @@ test('closed scene references follow nested edits atomically with guarded histor
     const scene = await PropertyScene.fromDescriptor(source);
     const child = await scene.addChild({ type: 'Camera', props: new cameraModule.default() }, 'Camera', scene.root);
     const address = (instancePath, nodeId = child.id) => ({ instancePath, nodeId });
+    const initialHandle = child.cameraRuntime;
+    const preview = scene.references.track([scene.root], address([]));
+    const session = new playbackModule.default(scene.root, {});
+    session.seek(0);
+    assert.ok(session.setActiveCamera(child));
+    function checkShot() {
+      const placement = preview.current.node;
+      assert.equal(session.activeCamera, placement);
+      assert.equal(session.gameCameraRuntime, placement?.cameraRuntime);
+      if (placement) {
+        assert.ok(scene.cameraPlacements.has(placement));
+        assert.equal(placement.sceneObject.id, child.sceneObject.id);
+        assert.deepEqual(preview.current.address, references.referenceFor(scene.root, placement));
+      }
+    }
     const initial = address([outer, second]);
     const unrelated = address([], null);
     for (const [id, ref] of [[middle.id, address([first])], [world.id, initial]]) {
@@ -9050,11 +9065,14 @@ test('closed scene references follow nested edits atomically with guarded histor
       source.rootNodeId);
     await db.query('delete from fixture_rejections where scene_id=$1', [world.id]);
     await scene.moveNode(child, destination);
+    checkShot();
+    assert.equal(preview.current.node, child);
     const attached = address([outer, second, mount]);
     await verify(middle, address([first, mount]), 1);
     await verify(world, attached, 1);
     async function step(direction) {
       await scene.stepSceneHistory(direction);
+      checkShot();
       assert.equal(scene.saveErrors.has('scene-history'), false, scene.saveErrors.get('scene-history'));
     }
     await step('undo');
@@ -9068,6 +9086,10 @@ test('closed scene references follow nested edits atomically with guarded histor
       "insert into folder_items(name, type) values ('Reference conversion', 'folder') returning id");
     await scene.createPrefab(child, { id, items: [], addItem(item) { this.items.push(item); } });
     const modifier = scene.root.children.find(node => node.actualNodeId !== mount).actualNodeId;
+    checkShot();
+    assert.equal(initialHandle.active, false);
+    assert.notEqual(preview.current.node, child);
+    assert.equal(preview.current.node.actualNodeId, modifier);
     const converted = address([outer, second, modifier], child.id ^ modifier);
     await verify(world, converted, 5);
     const reopened = await PropertyScene.fromDescriptor(world);
@@ -9089,14 +9111,21 @@ test('closed scene references follow nested edits atomically with guarded histor
     await step('undo');
     const target = scene.root.children.find(node => node.id === child.id);
     await scene.deleteNode(target);
+    checkShot();
+    assert.equal(preview.current.status, 'missing');
     await verify(world, null, 9);
     await reopened.refreshCachedCamera();
     assert.equal(reopened.defaultCameraStatus, 'unassigned');
     await step('undo');
+    assert.equal(preview.current.node.id, child.id);
     await verify(world, initial, 10);
     await reopened.refreshCachedCamera();
     assert.equal(reopened.defaultCameraNode.parent.actualNodeId, second);
     await step('redo');
+    assert.equal(preview.current.status, 'missing');
+    session.stop();
+    preview.dispose();
+    assert.equal(scene.references.entries.size, 0);
     await verify(world, null, 11);
     await db.query('update scenes set default_camera=$2, default_camera_revision=default_camera_revision+1 where id=$1',
       [world.id, unrelated]);
@@ -9265,7 +9294,9 @@ test('playback owns a temporary camera placement and follows structural history'
     const other = new playbackModule.default(foreign.root, {});
     other.play();
     assert.ok(other.setActiveCamera(foreign.root));
+    const retired = other.gameCameraRuntime;
     await foreign.setComponentPresence(foreign.root, 'Camera', null);
+    assert.equal(retired.active, false);
     assert.equal(other.activeCameraStatus, 'incompatible');
     assert.equal(other.gameCameraRuntime, undefined);
     await foreign.stepSceneHistory('undo');

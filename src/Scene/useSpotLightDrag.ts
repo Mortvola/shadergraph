@@ -1,4 +1,5 @@
 import React from 'react';
+import useViewportCapture from './useViewportCapture';
 import { mat4, quat, vec3, vec4, type Mat4, type Vec4 } from 'wgpu-matrix';
 import type Light from '../Renderer/Drawables/Light';
 import { getEulerAngles, radToDeg } from '../Renderer/Math';
@@ -96,20 +97,15 @@ function angleAction(
 }
 
 export default function useSpotLightDrag(scene: SceneInterface) {
-  const drag = React.useRef<Drag>();
-
-  React.useEffect(() => () => {
-    const current = drag.current;
-    drag.current = undefined;
-    if (current) current.action.finish(true);
-  }, [scene]);
+  const { drag, capture, finish } = useViewportCapture<Drag>(scene);
 
   function startDrag(
     event: React.PointerEvent, overlay: HTMLDivElement, node: SceneNode, light: Light,
     handle: SpotHandle, viewProjection: Mat4,
   ) {
     const canEdit = (node.sceneObject.isTopLevel && !node.modifierNode) || node.getTopLevelModifierNode()?.modifierNode;
-    if (event.button !== 0 || drag.current || scene.sceneHistoryPending || node.positionPreview || !canEdit) return;
+    if (event.button !== 0 || scene.cancelViewportDrag || scene.sceneHistoryPending
+      || node.positionPreview || !canEdit) return;
     const { width, height } = overlay.getBoundingClientRect();
     const clipToWorld = mat4.inverse(viewProjection);
     if (!width || !height || !clipToWorld.every(Number.isFinite)) return;
@@ -123,11 +119,11 @@ export default function useSpotLightDrag(scene: SceneInterface) {
       : angleAction(scene, node, light, handle, origin, direction);
     if (!action) return;
 
-    drag.current = {
+    const state: Drag = {
       pointerId: event.pointerId, x: event.clientX, y: event.clientY, width, height,
       clipToWorld, handle, light, action, moved: false,
     };
-    overlay.setPointerCapture(event.pointerId);
+    capture(overlay, state, cancelled => action.finish(cancelled || !state.moved));
     event.stopPropagation();
   }
 
@@ -156,8 +152,7 @@ export default function useSpotLightDrag(scene: SceneInterface) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     if (!cancelled) moveDrag(event);
-    drag.current = undefined;
-    current.action.finish(cancelled || !current.moved);
+    finish.current?.(cancelled);
     event.stopPropagation();
   }
 

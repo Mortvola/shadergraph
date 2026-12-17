@@ -108,6 +108,7 @@ const spotHandleLabels = {
 const SceneOverlay = observer(function SceneOverlay(
   { renderer, scene }: { renderer: Renderer; scene: SceneInterface },
 ) {
+  const root = scene.root;
   const [markers, setMarkers] = React.useState<Marker[]>([]);
   const lastMarkers = React.useRef(markers);
   const scratch = React.useMemo(() => ({
@@ -136,7 +137,17 @@ const SceneOverlay = observer(function SceneOverlay(
     return id;
   }
 
-  React.useEffect(() => renderer.addFrameListener(frame => {
+  React.useLayoutEffect(() => {
+    submitted.current = undefined;
+    lastMarkers.current = [];
+    setMarkers(lastMarkers.current);
+    currentGuide.current = undefined;
+    setSpotGuide(undefined);
+    scratch.lights.clear();
+  }, [root, scratch]);
+
+  React.useLayoutEffect(() => renderer.addFrameListener(frame => {
+    if (scene.root !== root) return;
     submitted.current = frame;
     const { viewProjection } = frame;
     const next: Marker[] = [];
@@ -194,7 +205,7 @@ const SceneOverlay = observer(function SceneOverlay(
         const nextHandle = nextGuide.handles[index];
         return handle.kind === nextHandle.kind && handle.x === nextHandle.x && handle.y === nextHandle.y;
       }) ? previous : nextGuide);
-  }), [renderer, scene, currentHandle, scratch]);
+  }), [renderer, scene, root, currentHandle, scratch]);
 
   const activateMarker = React.useCallback((marker: Marker, event?: React.PointerEvent) => {
     if (!submitted.current?.valid) return;

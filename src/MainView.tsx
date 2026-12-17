@@ -19,17 +19,14 @@ import NavDropdown from 'react-bootstrap/NavDropdown';
 import Modal from 'react-bootstrap/Modal';
 import OpenProjectDialog from './OpenProjectDialog';
 import { Container } from 'react-bootstrap';
-import Playback from './Animation/Playback';
 import SceneTransport from './AnimationEditor/SceneTransport';
 
 const MainView: React.FC = observer(() => {
   const store = useStores();
   const { mainView, scene, project, graph } = store;
 
-  const root = scene?.root;
-  const playback = React.useMemo(() => root && !graph ? new Playback(root, project.clips) : undefined,
-    [root, graph, project.clips]);
-  const viewport = useCameraPreview(mainView, root, playback);
+  const viewport = useCameraPreview(mainView, scene?.root, graph ? undefined : project.clips);
+  const { playback } = viewport;
 
   const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
@@ -123,14 +120,6 @@ const MainView: React.FC = observer(() => {
       setShowDialog(false);
     }
   }
-
-  React.useLayoutEffect(() => {
-    mainView.playback = playback;
-    return () => {
-      playback?.stop();
-      mainView.playback = undefined;
-    };
-  }, [mainView, playback]);
 
   return (
     <>
