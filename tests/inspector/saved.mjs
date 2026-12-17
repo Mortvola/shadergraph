@@ -25,6 +25,7 @@ await db.connect();
 try {
   const project = await post('projects');
   const world = await createScene(db, 'Stage');
+  const stage = await createScene(db, 'Geometry');
   const rig = await createScene(db, 'Rig');
   const box = await createScene(db, 'Box');
   const emitter = await createScene(db, 'Emitter');
@@ -32,10 +33,11 @@ try {
     name: 'Slide', parentId: project.rootFolder, projectId: project.id,
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
-  for (const asset of [world, rig, box, emitter]) {
+  for (const asset of [world, stage, rig, box, emitter]) {
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
-      [asset.name, asset === world ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
+      [asset.name, asset === world || asset === stage ? 'scene' : 'tree-node', asset.id, project.rootFolder]);
     const components = { Transform: {} };
+    if (asset === stage) components.Light = { lightType: 'directional', castShadows: true };
     if (asset === world) {
       components.Light = { lightType: 'directional' };
       components.Camera = {};
@@ -63,6 +65,17 @@ try {
   await place(rig, emitter);
   await place(world, rig);
   await place(world, rig);
+  await place(stage, box);
+  await place(stage, box);
+  const cubeProps = async () => (await db.query(
+    'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
+  )).rows;
+  const original = await cubeProps();
+  const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
+    evaluate(`window.verifySavedGeometry(${JSON.stringify({ world, stage, projectId: project.id })})`),
+  [omitFont], 'es', origin);
+  assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
+  console.log('Saved geometry checks passed', geometry);
   const args = JSON.stringify({ world, projectId: project.id, clipId: clip.id });
   const result = await runBrowser('tests/inspector/saved.jsx', async ({ evaluate, page }) => {
     // Drive each requested drag with trusted pointer input, including capture outside the canvas.
@@ -111,7 +124,7 @@ try {
     'select default_camera as camera from scenes where id=$1', [world.id]);
   assert.equal(cameras.rows[0].camera.nodeId, box.rootNodeId);
   assert.equal(cameras.rows[0].camera.instancePath.length, 2);
-  assert.equal((await db.query("select id from node_modifications where scene_object ? 'Camera'")).rowCount, 0);
+  assert.equal((await db.query('select id from node_modifications where scene_object ? \'Camera\'')).rowCount, 0);
   const players = await db.query(
     'select props from components where scene_object_id in ($1,$2) and type=\'AnimationPlayer\'',
     [world.objectId, box.objectId]);

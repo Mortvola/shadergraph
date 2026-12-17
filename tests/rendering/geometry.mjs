@@ -1,5 +1,7 @@
-/* global window, document, performance, setTimeout, Response, GPUBufferUsage */
+/* global window, document, performance, setTimeout, Response, fetch */
 import { verifyGeometryLifetime } from './geometry-lifetime.mjs';
+import { trackGeometry } from './geometry-probe.mjs';
+import foldUrl from './fixtures/fold.fbx?url';
 import Http from '../../src/Http/src';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
@@ -224,6 +226,52 @@ async function verifyImport() {
   }
 }
 
+// Original binary FBX 7400 fixture with compressed arrays. Two adjacent quads
+// share control points across a hard edge. The other mesh has its own model transform.
+async function verifyBinaryModel(renderer, device) {
+  const manager = new ModelManager();
+  const get = Http.get;
+  const { counts, live, instances, restore } = trackGeometry(device);
+  let requests = 0;
+  Http.get = async url => {
+    check(url === '/api/models/9', 'Unexpected model request');
+    requests++;
+    return fetch(foldUrl);
+  };
+  try {
+    const model = await manager.getModel(9);
+    check(model && model === await manager.getModel(9) && requests === 1, 'Binary model load or cache');
+    renderer.scene.addNode(model);
+    renderer.scene.updateTransforms();
+    const pick = x => model.modelHitTest([x, 1, 2, 1], [0, 0, -1, 0]);
+    const left = pick(-0.6), right = pick(0.6);
+    check(left?.node.name === 'Fold' && right?.node.name === 'Triangle' && !pick(0), 'Binary FBX picking');
+    const transform = right.node.transform;
+    check(Math.abs(transform[1] - 0.2) < 1e-6 && Math.abs(transform[4] + 0.1) < 1e-6,
+      'Lost model rotation or nonuniform scale');
+    const fold = snapshot(left.drawable.mesh);
+    check(fold.indices.join() === '0,1,3,1,2,3,4,5,7,5,6,7', 'FBX quad winding');
+    check(fold.vertices.slice(12, 16).join() === fold.vertices.slice(16, 20).join() &&
+      fold.normals.slice(12, 20).join() === '0,0,1,0,1,0,0,0' &&
+      fold.texcoords.slice(6, 10).join() === '1,0,0,0', 'FBX hard edge or UV seam merged');
+    check(right.drawable.mesh.indexCount === 3 && right.drawable.indexBuffer.size === 8, 'FBX triangle padding');
+    for (let i = 0; i < 2; i++) await renderer.drawScene(performance.now());
+    await device.queue.onSubmittedWorkDone();
+    check(counts.builds === 2 && counts.buffers === 8 && counts.bytes === 472 && !counts.writes &&
+      counts.draws === 4 && counts.instances === 4 && live.size === 8 && instances.size === 6,
+      'Binary FBX rendering ' + JSON.stringify(counts));
+    renderer.scene.removeNode(model);
+    manager.modelMap.clear();
+    left.drawable.dispose();
+    right.drawable.dispose();
+    check(!live.size && !instances.size, 'Binary fixture teardown retained buffers');
+    return counts;
+  } finally {
+    Http.get = get;
+    restore();
+  }
+}
+
 function verifySharing(source, batch) {
   for (const key of ['mesh', 'vertexBuffer', 'normalBuffer', 'texcoordBuffer', 'indexBuffer']) {
     check(batch[key] && source[key] === batch[key], 'Expected shared ' + key);
@@ -245,39 +293,8 @@ async function measure(renderer, device) {
   shaderManager.shaders.set(1, { id: 1, descriptor: litDescriptor });
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Fixture', shaderId: 1, properties: [] }));
-  // Mesh uploads are mapped at creation. Count subsequent queue writes separately
-  // from the per-frame uniform writes for transforms and material parameters.
-  const geometryUsage = GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX;
-  const counts = { builds: 0, buffers: 0, bytes: 0, writes: 0, draws: 0, instances: 0 };
-  const queue = device.queue;
-  const write = queue.writeBuffer;
-  queue.writeBuffer = function(buffer, ...args) {
-    if (buffer.usage & geometryUsage) counts.writes++;
-    return write.call(this, buffer, ...args);
-  };
-  const generate = GeometryBuilder.prototype.finish;
-  const create = device.createBuffer;
-  const render = Mesh.prototype.render;
-  GeometryBuilder.prototype.finish = function(...args) {
-    counts.builds++;
-    return generate.apply(this, args);
-  };
-  device.createBuffer = function(descriptor) {
-    const buffer = create.call(this, descriptor);
-    if (descriptor.usage & geometryUsage) {
-      counts.buffers++;
-      counts.bytes += buffer.size;
-    }
-    return buffer;
-  };
   let cubeSurface;
-  Mesh.prototype.render = function(pass) {
-    if (this.mesh === cubeSurface) {
-      counts.draws++;
-      counts.instances += this.numInstances;
-    }
-    return render.call(this, pass);
-  };
+  const { counts, restore } = trackGeometry(device, surface => surface === cubeSurface);
   let frame = 0;
   async function draw() {
     renderer.scene.updateTransforms();
@@ -340,10 +357,7 @@ async function measure(renderer, device) {
     for (const child of root.children) child.releaseBindings();
     return { cold, mixedDraws, warmFrames, warmFrameMedianMs: +median(samples).toFixed(3) };
   } finally {
-    queue.writeBuffer = write;
-    device.createBuffer = create;
-    Mesh.prototype.render = render;
-    GeometryBuilder.prototype.finish = generate;
+    restore();
   }
 }
 
@@ -378,6 +392,7 @@ window.verifyGeometry = async () => {
   renderer.setCanvas(canvas);
   const result = await measure(renderer, device);
   await verifyImport();
+  result.binaryModel = await verifyBinaryModel(renderer, device);
   await verifyIndexFormats();
   result.releasedBuffers = await verifyGeometryLifetime(check, renderer);
   const error = await device.popErrorScope();

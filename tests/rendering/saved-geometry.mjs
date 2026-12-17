@@ -1,0 +1,155 @@
+/* global window, document, performance, setTimeout */
+import { gpu } from '../../src/Renderer/Gpu';
+import Renderer from '../../src/Renderer/Renderer';
+import Scene from '../../src/Scene/Types/Scene';
+import Project from '../../src/Project/Types/Project';
+import { store } from '../../src/State/store';
+import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
+import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
+import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
+import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
+import { check } from '../inspector/input.mjs';
+import { trackGeometry } from './geometry-probe.mjs';
+
+async function ready(scene, nodes) {
+  const deadline = performance.now() + 10000;
+  check(scene.root && nodes.length, scene.treeError || 'Missing saved hierarchy');
+  while (nodes.some(n => !n.cubeDrawable)) {
+    check(!scene.treeError && performance.now() < deadline, scene.treeError || 'Cube binding timed out');
+    await new Promise(resolve => setTimeout(resolve, 1));
+  }
+}
+
+// Runs against the isolated PostgreSQL fixture before the saved inspector edits.
+window.verifySavedGeometry = async ({ projectId, world, stage }) => {
+  check(await gpu.ready(), 'WebGPU unavailable');
+  const device = gpu.device;
+  device.pushErrorScope('validation');
+  const renderer = await Renderer.create(false);
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 200;
+  renderer.camera.rotateX = 0;
+  renderer.camera.position[1] = 1;
+  renderer.setCanvas(canvas);
+  const pixels = document.createElement('canvas');
+  pixels.width = canvas.width;
+  pixels.height = canvas.height;
+  const context = pixels.getContext('2d', { willReadFrequently: true });
+  const project = new Project();
+  await project.open(projectId);
+  store.mainView = renderer;
+  store.project = project;
+  shaderManager.shaders.set(1, { id: 1, descriptor: litDescriptor });
+  materialManager.materialItems.set(1, new MaterialItem(materialManager,
+    { id: 1, name: 'Fixture', shaderId: 1, properties: [] }));
+
+  const { counts, live, instances, restore } = trackGeometry(device);
+  function checkBuffers(geometries, batches, stage) {
+    check(live.size === 4 * geometries && instances.size === 3 * batches,
+      stage + ' live geometry/instance buffers ' + [live.size, instances.size]);
+  }
+  async function draw(expected, batches = 1, sample = false) {
+    const before = { ...counts };
+    renderer.scene.updateTransforms();
+    await renderer.drawScene(performance.now());
+    if (sample) context.drawImage(canvas, 0, 0);
+    await device.queue.onSubmittedWorkDone();
+    check(counts.draws - before.draws === batches && counts.instances - before.instances === expected,
+      'Unexpected saved draw ' + JSON.stringify({ before, counts }));
+    if (sample) return context.getImageData(0, 0, canvas.width, canvas.height).data;
+  }
+  const cycles = 100;
+  try {
+    for (let i = 0; i < cycles; i++) {
+      const scene = await Scene.fromDescriptor(world);
+      try {
+        const boxes = scene.root.children.map(rig => rig.children.find(n => n.cubeRuntime));
+        check(boxes.length === 2 && boxes.every(Boolean), 'Missing nested prefab placements');
+        await ready(scene, boxes);
+        scene.renderScene();
+        await draw(2);
+        checkBuffers(1, 1, 'Reload ' + i);
+      } finally {
+        scene.dispose();
+      }
+      checkBuffers(0, 0, 'Dispose ' + i);
+    }
+    const reloads = { ...counts };
+    check(reloads.builds === cycles && reloads.buffers === cycles * 4 && reloads.bytes === cycles * 1032 &&
+      reloads.writes === 0, 'Unexpected reload work ' + JSON.stringify(reloads));
+
+    const items = project.getAllItemsOfType('scene');
+    const active = items.find(item => item.itemId === stage.id);
+    const cached = items.find(item => item.itemId === world.id);
+    const scene = await active.getItem();
+    const [first, second] = scene.root.children;
+    await ready(scene, [first, second]);
+    const shared = first.cubeDrawable.drawable;
+    check(first.id === second.id && first.actualNodeId !== second.actualNodeId &&
+      first.cubeRuntime !== second.cubeRuntime && second.cubeDrawable.drawable === shared, 'Prefab isolation');
+    scene.renderScene();
+    const background = await draw(2, 1, true);
+    first.transformRuntime.setPosition(0, 1, 0);
+    const image = await draw(2, 1, true);
+    const center = 4 * (100 * canvas.width + 160);
+    check(image.slice(center, center + 3).some((v, i) => v !== background[center + i]), 'Missing visible cube');
+    const pick = () => scene.root.renderNode.modelHitTest([0, 1, 4, 1], [0, 0, -1, 0]);
+    check(pick()?.node === first.renderNode && second.renderNode.translate[0] === 3, 'Picking or transform isolation');
+    renderer.setOutlineMesh(first.renderNode);
+    const outlined = await draw(2, 1, true);
+    renderer.setOutlineMesh(null);
+    check(outlined.some((value, i) => value !== image[i]), 'Missing selection outline');
+    first.cubeRuntime.castShadows = false;
+    for (let i = 0; i < 10; i++) {
+      const custom = i % 2 === 0;
+      first.cubeRuntime.materialId = custom ? 1 : undefined;
+      await ready(scene, [first]);
+      const batch = first.cubeDrawable.drawable;
+      check(batch.vertexBuffer === shared.vertexBuffer && (batch !== shared) === custom &&
+        !first.cubeDrawable.castShadows && second.cubeDrawable.castShadows, 'Material or shadow isolation');
+      await draw(2, custom ? 2 : 1);
+      checkBuffers(1, custom ? 2 : 1, 'Material swap');
+    }
+
+    // Keep the sibling outside the frustum for the before/after pixel comparison.
+    second.transformRuntime.setPosition(100, 1, 0);
+    const beforeDelete = await draw(2, 1, true);
+    const id = second.actualNodeId;
+    await scene.deleteNode(second);
+    check(!second.cubeDrawable && pick()?.node === first.renderNode, 'Deletion affected survivor');
+    const survivor = await draw(1, 1, true);
+    check(survivor.every((value, i) => beforeDelete[i] === value),
+      'Visible survivor changed after deleting offscreen sibling');
+    for (const direction of ['undo', 'redo', 'undo']) {
+      await scene.stepSceneHistory(direction);
+      const restored = scene.root.children.find(n => n.actualNodeId === id);
+      check(!scene.saveErrors.size && !!restored === (direction === 'undo'), 'Prefab history ' + direction);
+      if (restored) {
+        await ready(scene, [restored]);
+        check(restored.cubeDrawable.drawable === shared, 'Undo did not reuse surviving geometry');
+      }
+      await draw(restored ? 2 : 1);
+    }
+
+    scene.removeScene();
+    const other = await cached.getItem();
+    await ready(other, other.root.children.map(rig => rig.children.find(n => n.cubeRuntime)));
+    other.renderScene();
+    await draw(2);
+    other.removeScene();
+    check(await active.getItem() === scene && first.cubeDrawable.drawable === shared, 'Cached scene rebuilt');
+    scene.renderScene();
+    await draw(2);
+    checkBuffers(1, 1, 'Cached scenes');
+    check(counts.builds === cycles + 1 && counts.buffers === 4 * (cycles + 1) && !counts.writes,
+      'Rebuilt or rewrote geometry during editing or switching');
+    project.releaseScenes(scene);
+    checkBuffers(0, 0, 'Project close');
+    const error = await device.popErrorScope();
+    check(!error, error?.message);
+    return { cycles, reloads, total: counts, liveAfterClose: live.size + instances.size };
+  } finally {
+    restore();
+  }
+};

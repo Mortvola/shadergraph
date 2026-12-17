@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1.1 through M1.3 complete. M1.4 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 complete. M2.1 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -8,7 +8,7 @@
 
 Check off a milestone when its acceptance checks pass. Record the date, decisions, tests, measurements and remaining issues under that milestone. Keep each stage independently reviewable.
 
-- [ ] [M1 — Mesh architecture and reusable geometry resources](#m1)
+- [x] [M1 — Mesh architecture and reusable geometry resources](#m1)
 - [ ] [M2 — Configurable box with bevel support](#m2)
 - [ ] [M3 — Cylinder, cone, sphere and capsule](#m3)
 - [ ] [M4 — Profiles and lathe geometry](#m4)
@@ -49,7 +49,7 @@ Prefer storing shape parameters on the component initially. Two identical defini
 - [x] **M1.1** Inventory the cube, box and imported mesh paths. Document buffer ownership, renderer consumers, server validation and compatibility constraints. Decide whether to extend Cube or introduce a separate procedural component with an explicit conversion command.
 - [x] **M1.2** Define the generator input and output contract. Specify local axes, origin, winding, normals, UV seams, index width, bounds and limits on vertex and index counts. Validate sizes before allocation.
 - [x] **M1.3** Implement acquisition, sharing, replacement and disposal for the unit cube. Keep per-placement state separate. Reuse existing renderer facilities where they satisfy the contract.
-- [ ] **M1.4** Exercise the complete path with an existing scene, a prefab with two placements and an imported model. Capture baseline counts for generation, upload, live resources and draw calls.
+- [x] [M1.4](#m14) Exercise the complete path with an existing scene, a prefab with two placements and an imported model. Capture baseline counts for generation, upload, live resources and draw calls.
 
 **Acceptance.** Existing scenes open without a rewrite. The unit cube retains its silhouette, face textures, selection, shadows and material behavior. Two placements can share buffers. Removing one leaves the other drawable. Reopening the scene repeatedly does not accumulate live resources.
 
@@ -132,7 +132,27 @@ Completed 2026-12-17. [GeometryManager](../src/Renderer/GeometryManager.ts) cach
 
 **Verification.** Run `npm run test:rendering` or `npm run bench:geometry` for the [WebGPU lifetime checks](../tests/rendering/geometry-lifetime.mjs). The fixture counts actual buffer destruction, injects geometry and instance allocation failures, exercises stale material completions and switches to a second WebGPU device before destroying it. The original device released all 62 tracked buffers exactly once across these scenarios. The 64-cube benchmark retained one build, four geometry buffers (1,032 bytes), one default draw, two mixed-material draws and zero subsequent geometry uploads. The inspector and scene-history suites cover component changes, failed expansion, cached navigation, reparenting, emitter replacement and final disposal.
 
-**Remaining work.** M1.4 should verify existing project data, repeated scene reloads, two placements of one prefab and a representative imported model. Imported model and preview caches retain their existing ownership policies. Measure the cost of immediate eviction during editing and undo in M5 before adding retention.
+<a id="m14"></a>
+### M1.4 — Compatibility and resource lifetime
+
+Completed 2026-12-17. The existing Cube descriptor and renderer passed the compatibility checks without a migration. The [test instrumentation](../tests/rendering/geometry-probe.mjs) counts geometry builds, mapped vertex and index allocations, subsequent queue writes and main mesh draws. Live counts track buffers from creation until an explicit destroy call. Driver memory, shadow passes and outline passes are outside these counts.
+
+| Workload | Builds and geometry upload | Live geometry / instance buffers | Main mesh draws per frame |
+| --- | --- | --- | --- |
+| The Music Room, 331 Cube placements | 1 build, 1,032 bytes | 4 geometry buffers, 331 batches | 331 |
+| Two placements of the same prefab | 1 build, 1,032 bytes | 4 / 3 | 1 with 2 instances |
+| Change one placement's material | No additional work on geometry | 4 / 6 | 2 |
+| Remove one placement after restoring the default material | No additional work on geometry | 4 / 3 | 1 with 1 instance |
+| 100 fresh loads of two nested prefab placements | 100 builds, 103,200 bytes total | 4 / 3 per load, 0 / 0 after every disposal | 1 with 2 instances |
+| Binary FBX, two meshes, two frames | 2 builds, 472 bytes total | 8 / 6, then 0 / 0 after explicit teardown | 2 |
+
+**Existing project.** Open The Music Room read-only and capture the Reference Photo camera in Output at 1400 × 1050. Compare the decoded pixels with the pre-M1 capture at the same size. The comparison found zero differing pixels. A ray hit the coffee table's Inlaid top. The component count (706) and checksum of stored properties were unchanged. This check uses the local project and reference capture, separate from the automated fixtures.
+
+**Saved scenes.** Run `npm run test:inspector-saved` with PostgreSQL, the sibling game-server and WebGPU Chrome. The [saved fixture](../tests/rendering/saved-geometry.mjs) uses a temporary database. It checks independent transforms, picking, the selection outline, shadow flags, ten material changes, pixel stability after deleting an offscreen sibling, undo, redo and cached scene switching. The source Cube row retained its values and row version. The 100 reloads plus the editing sequence required 101 builds, 404 geometry buffers and zero subsequent geometry writes. Closing the project released all tracked buffers.
+
+**Imports.** Run `npm run test:rendering` for the rendering suite or `npm run bench:geometry` for the [geometry checks](../tests/rendering/geometry.mjs) alone. Alongside the ASCII cases, the original [binary FBX 7.4 fixture](../tests/rendering/fixtures/fold.fbx) exercises compressed arrays, winding, hard edges, a UV seam, nonuniform scale, rotation, picking, cache reuse and index padding. The test explicitly clears its model cache and disposes both meshes. Automatic model eviction and broader FBX mapping support remain outside this check.
+
+**M5 follow-up.** The Music Room used 24 materials across 331 batches. Measure whether compatible placements can batch together while preserving per-placement material overrides, shadows and picking. Measure immediate eviction during editing and undo before changing retention. Imported model and preview caches retain their existing ownership policies.
 
 <a id="m2"></a>
 ## M2 — Configurable box with bevel support
