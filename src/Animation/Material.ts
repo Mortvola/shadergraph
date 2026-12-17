@@ -3,7 +3,7 @@ import type { ShaderDescriptor } from '../Renderer/shaders/ShaderDescriptor';
 import type MaterialRuntime from '../Renderer/Materials/MaterialRuntime';
 import type { Authored } from './Bindings';
 
-export type Slot = 'Cube' | 'ParticleSystem';
+export type Slot = 'Cube' | 'Mesh' | 'ParticleSystem';
 export const labels = {
   float: ['Value'], vec2f: ['X', 'Y'], vec3f: ['X', 'Y', 'Z'], vec4f: ['X', 'Y', 'Z', 'W'],
   color: ['R', 'G', 'B', 'A'],

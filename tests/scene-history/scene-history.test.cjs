@@ -51,7 +51,7 @@ const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'p
   [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
 const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
-    AnimationPlayer: 'AnimationPlayer', Camera: 'Camera' },
+    Mesh: 'Mesh', AnimationPlayer: 'AnimationPlayer', Camera: 'Camera' },
 };
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
@@ -116,8 +116,12 @@ const particleSchema = load('src/Properties/Particles.ts', {
   './Animation': animationFields,
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/ParticleSystem/Types': particleTypes,
 });
+const boxDefinition = load('src/Renderer/Drawables/Shapes/BoxDefinition.ts');
+const meshSchema = load('src/Properties/Mesh.ts', {
+  './Schema': load('src/Properties/Schema.ts'), '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
+});
 const inheritance = load('src/Properties/Inheritance.ts', {
-  '../Renderer/Types': rendererTypes, './Particles': particleSchema,
+  '../Renderer/Types': rendererTypes, './Particles': particleSchema, './Mesh': meshSchema,
 });
 const cubeGeometry = { acquireCube: () => ({ batch: { mesh: 'cube mesh' }, release() {} }) };
 const cubeDrawables = { create: async (drawable, material) => ({ mesh: drawable.mesh, material }) };
@@ -150,6 +154,7 @@ const propsBase = load('src/Renderer/Properties/PropsBase.ts', { './Types': prop
 const componentDefinitions = load('src/Properties/Components.ts', {
   './Animation': animationFields,
   './Particles': particleSchema,
+  './Mesh': meshSchema,
   './Schema': load('src/Properties/Schema.ts'),
   '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
 });
@@ -166,9 +171,19 @@ const propertyBase = load('src/Renderer/Properties/PropertyBase.ts');
 const properties = load('src/Renderer/Properties/Property.ts', {
   '../ParticleSystem/Types': particleTypes, './PropertyBase': propertyBase, 'wgpu-matrix': require('wgpu-matrix'),
 });
+const placementRuntime = load('src/Renderer/MeshPlacementRuntime.ts', {
+  './Materials/MaterialRuntime': materialRuntime,
+});
+const { default: MeshProps } = load('src/Renderer/Properties/MeshProps.ts', {
+  '../../Properties/Mesh': meshSchema,
+  '../MeshRuntime': load('src/Renderer/MeshRuntime.ts', {
+    './MeshPlacementRuntime': placementRuntime, './Drawables/Shapes/BoxDefinition': boxDefinition,
+  }),
+  './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
+});
 const cubeModule = load('src/Renderer/Properties/CubeProps.ts', {
   '../../Properties/Components': componentDefinitions,
-  '../CubeRuntime': load('src/Renderer/CubeRuntime.ts', { './Materials/MaterialRuntime': materialRuntime }),
+  '../CubeRuntime': load('src/Renderer/CubeRuntime.ts', { './MeshPlacementRuntime': placementRuntime }),
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const AnimationPlayer = load('src/Animation/AnimationPlayer.ts', {
@@ -3648,6 +3663,87 @@ test('applying a prefab root name updates the Project entry through undo and red
     delete store.project;
     await db.end();
   }
+});
+
+test('Mesh schema validates complete boxes and preserves independent override paths', () => {
+  const schema = componentDefinitions.createPropertyRegistry().find('Mesh');
+  const defaults = { geometry: { type: 'box', ...boxDefinition.defaultBoxDefinition }, castShadows: true };
+  assert.deepEqual(JSON.parse(JSON.stringify(schema.encode(schema.decode()))), defaults);
+  assert.ok(schema.isGroup('geometry'));
+  assert.ok(schema.entries.every(entry => !entry.animatable));
+  assert.ok(schema.entries.filter(entry => entry.path[0] === 'geometry').every(entry => !entry.scriptWritable));
+  for (const patch of [{ geometry: { width: 2 } }, { materialId: 0, castShadows: false }, { materialId: 27 }]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(schema.encodeOverrides(schema.decodeOverrides(patch)))), patch);
+  }
+  for (const geometry of [{ type: 'sphere' }, { width: 0 }, { height: NaN }, { depth: -1 }, { bevelRadius: -1 },
+    { bevelSegments: 1.5 }, { bevelSegments: 65 }, { materialId: 2 }]) {
+    assert.throws(() => schema.decodeOverrides({ geometry }));
+  }
+  for (const data of [{ width: 2 }, { castShadows: 0 }, { materialId: -1 }, { materialId: null },
+    { geometry: { bevelRadius: 1e-12 } }]) assert.throws(() => schema.decode(data));
+  const modifications = new Map([[12, { sceneObject: { Mesh: { geometry: { width: 4 } } } }]]);
+  const fields = inheritance.resolveFields('Mesh', defaults, [{ entry: { modifier: { modifications } },
+    pathId: 12, local: true }]);
+  assert.equal(fields.get('geometry.width').value, 4);
+  assert.equal(fields.get('geometry.width').inherited, 1);
+  assert.equal(fields.get('geometry.height').local, false);
+});
+
+test('Mesh resolves geometry atomically and keeps authored radius and placement overrides separate', () => {
+  const source = { geometry: { height: 0.3, bevelRadius: 0.2 }, materialId: 4 };
+  const props = new MeshProps(source);
+  const sibling = new MeshProps(source);
+  const live = props.runtime;
+  const descriptor = () => JSON.parse(JSON.stringify(props.toDescriptor(false)));
+  assert.equal(props.toDescriptor(true), undefined);
+  assert.equal(live.geometry.bevelRadius, 0.15);
+  assert.equal(descriptor().geometry.bevelRadius, 0.2);
+  assert.ok(Object.isFrozen(live.geometry));
+  assert.notEqual(live.material, sibling.runtime.material);
+  assert.equal(live.material.slot, 'Mesh');
+  let builds = 0, bindings = 0;
+  live.onGeometryChange = () => builds++;
+  live.onMaterialChange = () => bindings++;
+  const prior = live.geometry;
+  props.applyModifications({ geometry: { bevelRadius: 0.25 } }, true);
+  assert.equal(props.hasOverrides, true);
+  assert.equal(live.geometry, prior);
+  assert.deepEqual(JSON.parse(JSON.stringify(props.toDescriptor(true))), { geometry: { bevelRadius: 0.25 } });
+  const before = descriptor();
+  assert.throws(() => props.applyModifications({ geometry: { width: 1e10 }, materialId: 3, castShadows: false }, true));
+  assert.deepEqual(descriptor(), before);
+  assert.equal(live.geometry, prior);
+  assert.equal(builds + bindings, 0);
+  props.applyModifications({ geometry: { height: 1, depth: 2 } }, false);
+  assert.equal(builds, 1);
+  assert.equal(live.geometry.bevelRadius, 0.25);
+  assert.equal(sibling.runtime.geometry.bevelRadius, 0.15);
+  const target = {};
+  live.bindDrawable(target);
+  props.applyModifications({ materialId: 0, castShadows: false }, true);
+  assert.equal(builds, 1);
+  assert.equal(bindings, 1);
+  assert.equal(target.castShadows, false);
+  assert.equal(descriptor().materialId, 0);
+  assert.equal(live.materialId, undefined);
+  const saved = descriptor();
+  live.materialId = 8;
+  live.castShadows = true;
+  live.setGeometry({ ...live.geometry, width: 5 });
+  assert.deepEqual(descriptor(), saved);
+  props.resetRuntime();
+  assert.equal(live.geometry.width, 1);
+  assert.equal(live.materialId, undefined);
+  assert.equal(target.castShadows, false);
+  props.applyModifications({}, false, true);
+  assert.equal(props.hasOverrides, false);
+  assert.equal(props.toDescriptor(true), undefined);
+  assert.deepEqual(descriptor(), JSON.parse(JSON.stringify(componentDefinitions.meshProperties.decode())));
+  const flat = live.geometry;
+  props.applyModifications({ geometry: { bevelSegments: 32 } }, true);
+  assert.equal(live.geometry, flat);
+  assert.equal(descriptor().geometry.bevelSegments, 32);
+  assert.equal(sibling.runtime.materialId, 4);
 });
 
 test('Cube definitions distinguish inheritance, Default lit and assigned materials', () => {

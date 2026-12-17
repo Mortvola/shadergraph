@@ -4,6 +4,7 @@ import {
   numeric, optional, PropertyRegistry, record, text, vector3,
 } from './Schema';
 import { defaultPointShadowDistance, minPointShadowDistance } from '../Renderer/PointShadowSettings';
+import { meshProperties } from './Mesh';
 import { particleProperties } from './Particles';
 import type { Machine } from '../Animation/Machine';
 
@@ -65,7 +66,7 @@ export const playerProperties = defineComponent('AnimationPlayer', {
   machine: field(optional<Machine, Machine>(machine), undefined, { overridable: false, scriptReadable: true }),
 });
 
-export { particleProperties };
+export { meshProperties, particleProperties };
 export const { enabled: emissionsEnabled, rate: emissionRate } = particleProperties.fields.emissions.fields;
 
 export function createPropertyRegistry() {
@@ -73,6 +74,7 @@ export function createPropertyRegistry() {
   registry.register(lightProperties);
   registry.register(cameraProperties);
   registry.register(cubeProperties);
+  registry.register(meshProperties);
   registry.register(transformProperties);
   registry.register(playerProperties);
   registry.register(particleProperties);

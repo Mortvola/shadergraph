@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.3 complete. M2.4 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.4.0 complete. M2.4.1 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -160,7 +160,7 @@ Completed 2026-12-17. The existing Cube descriptor and renderer passed the compa
 - [x] [M2.1](#m21) Generate a centered box with positive width, height and depth. Start with unit dimensions, zero radius and three segments per rounded edge. Preserve flat faces and existing UV orientation at zero radius.
 - [x] [M2.2](#m22) Add a local bevel radius and integer segment count. One segment produces a chamfer. Additional segments approximate a rounded edge. Join faces, edges and corners without cracks, inverted faces or unintended shading seams.
 - [x] [M2.3](#m23) Define behavior at half the smallest dimension, where flat regions can collapse. Test thin boards, extreme aspect ratios, invalid inputs and reducing dimensions below an existing bevel diameter. Never silently rewrite inherited inputs.
-- [ ] **M2.4** Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
+- [ ] [M2.4](#m24) Integrate creation, inspector editing, persistence, prefab overrides and history. If conversion is needed, keep it explicit and undoable. Preserve placement, children, references, materials and existing animation behavior.
 - [ ] **M2.5** Test the tabletop, a piano panel and a sofa cushion under grazing light. Compare flat and rounded versions with the same camera and material.
 
 **Acceptance.** Widening the tabletop preserves its specified local radius. A checker texture reveals no accidental flips. Clicking through a cut-away corner selects the object behind it. Shadows and outlines follow the rounded silhouette. Undo, redo, cancel, prefab revert and reopening restore the expected geometry.
@@ -202,6 +202,44 @@ The generator computes the inset before converting coordinates to float32. An ax
 **Precision policy.** Reject a positive inset that rounds to zero or loses its UV span. For a positive radius, require the effective radius divided by the segment count to be at least twice the larger of the half-extent times 2⁻²³ and 2⁻¹⁴⁹ on each axis. This conservative margin can reject borderline meshes. Validation runs before buffer allocation. M2.4 should display the reason and keep the previous valid mesh bound during invalid edits.
 
 **Verification.** Run `npm run test:rendering`. The [geometry checks](../tests/rendering/geometry.mjs) cover all 64 segment counts across the seven combinations of collapsed axes, decimal dimensions, resizing and restoration, thin boards and extreme proportions. They reject the three precision failures found during planning, including a unit box with radius 0.499999999, a radius of 0.0000001 at 64 segments and a 10000 × 0.1 × 10000 board with radius 0.001 at 64 segments. The WebGPU fixture draws a clamped slab, rejects an invalid replacement and draws the original mesh with an outline.
+
+<a id="m24"></a>
+### M2.4 — Mesh component integration
+
+- [x] [M2.4.0](#m240) Define the Mesh descriptor, property schema and runtime state.
+- [ ] **M2.4.1** Generalize GeometryManager to share resources by effective geometry, including equivalent unit Cubes. Retain existing lease, replacement and device invalidation guarantees.
+- [ ] **M2.4.2** Implement server validation, serialization and persistence for definitions and merged prefab values. Validate material references. Check for legacy imported-model descriptors before enabling writes.
+- [ ] **M2.4.3** Load Mesh components into scenes, bind materials and shadows, and update bounds, rendering, picking and outlines together. Acquire a valid replacement before releasing the previous mesh.
+- [ ] **M2.4.4** Add creation commands and inspector controls. Show the effective radius when constrained and explain invalid input.
+- [ ] **M2.4.5** Integrate live editing, cancellation, per-field prefab overrides, apply/revert and undo/redo. Keep the previous valid preview on invalid input. Group a continuous edit into one history entry.
+- [ ] **M2.4.6** Verify saved scenes, nested prefabs, Cube compatibility, performance and resource lifetime through repeated editing and reopening.
+
+<a id="m240"></a>
+#### M2.4.0 — Mesh descriptor and runtime
+
+Completed 2026-12-17. The [Mesh schema](../src/Properties/Mesh.ts) defaults to the following authored values. An omitted material uses Default lit on a base component and inherits the parent material on a placement. A placement can explicitly select Default lit with `materialId: 0`.
+
+```json
+{
+  "geometry": {
+    "type": "box",
+    "width": 1,
+    "height": 1,
+    "depth": 1,
+    "bevelRadius": 0,
+    "bevelSegments": 3
+  },
+  "castShadows": true
+}
+```
+
+[MeshProps](../src/Renderer/Properties/MeshProps.ts) tracks individual fields. A width override stores only `{"geometry":{"width":4}}`. Validate individual overrides as sparse values, then check the complete merged definition with the [box resolver](../src/Renderer/Drawables/Shapes/BoxDefinition.ts) before accepting changes. Preserve the requested radius and segment count in authored data.
+
+[MeshRuntime](../src/Renderer/MeshRuntime.ts) keeps an immutable effective geometry snapshot per placement. It limits the radius and uses one canonical segment count for flat boxes. Equivalent edits keep the current snapshot and skip geometry notifications. [Placement state](../src/Renderer/MeshPlacementRuntime.ts) handles material and shadow changes independently for both Cube and Mesh. Runtime writes leave authored descriptors unchanged. No GPU allocations, render-loop property traversal or database operations are required by these classes.
+
+The existing `ComponentType.Mesh` name also appears in legacy model code. Scene loading and creation remain disabled for procedural Mesh at this stage. Keep Cube supported, defer conversion and leave Mesh animation channels and script bindings for separate work.
+
+**Verification.** Run `npm run test:properties` for schema and type checks, `npm run test:scene-history` for [descriptor, inheritance and runtime checks](../tests/scene-history/scene-history.test.cjs), and `npm run test:rendering` for existing Cube and box regressions.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule

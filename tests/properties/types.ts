@@ -1,5 +1,6 @@
+import type MeshRuntime from '../../src/Renderer/MeshRuntime';
 import type { ParticleHandle } from '../../src/Renderer/ParticleSystem/ParticleRuntime';
-import { lightProperties, particleProperties, playerProperties } from '../../src/Properties/Components';
+import { lightProperties, meshProperties, particleProperties, playerProperties } from '../../src/Properties/Components';
 import {
   codec, defineComponent, field, flag, type DescriptorOf, type ValuesOf,
 } from '../../src/Properties/Schema';
@@ -73,3 +74,16 @@ if (tint) {
 }
 // @ts-expect-error Animation submission is internal to the renderer
 emitter.material.setPose({});
+
+const mesh: DescriptorOf<typeof meshProperties> = meshProperties.decode();
+mesh.geometry.type = 'box';
+meshProperties.encodeOverrides({ geometry: { width: 2 } });
+// @ts-expect-error Unsupported shape
+mesh.geometry.type = 'sphere';
+// @ts-expect-error Dimensions belong under geometry
+meshProperties.encodeOverrides({ width: 2 });
+// @ts-expect-error Material belongs to the placement
+meshProperties.encodeOverrides({ geometry: { materialId: 3 } });
+declare const runtimeMesh: MeshRuntime;
+// @ts-expect-error Runtime geometry is read-only
+runtimeMesh.geometry.width = 3;

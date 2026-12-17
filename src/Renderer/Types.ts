@@ -15,6 +15,8 @@ import type LightProps from './Properties/LightProps';
 import type AnimationPlayer from '../Animation/AnimationPlayer';
 import type { PlayerDescriptor } from '../Animation/AnimationPlayer';
 import type CubeProps from './Properties/CubeProps';
+import type MeshProps from './Properties/MeshProps';
+import type { MeshPropsDescriptor } from './Properties/MeshProps';
 import type { AuthoredProperty, PSVec3Type } from './Properties/Property';
 import type { ValueType } from './ShaderBuilder/GraphDescriptor';
 import type { TransformPropsDescriptor } from '../Scene/Types/Types';
@@ -227,6 +229,7 @@ export type ComponentPropsDescriptor =
   LightPropsDescriptor |
   ParticleSystemPropsDescriptor |
   DecalPropsDescriptor |
+  MeshPropsDescriptor |
   ModelPropsDescriptor
 
 export type ComponentDescriptor = {
@@ -277,7 +280,7 @@ export interface LightInterface extends ComponentInterface {
 }
 
 export type SceneObjectComponent = CameraProps | AnimationPlayer | TransformProps | ParticleSystemProps
-  | LightProps | CubeProps
+  | LightProps | CubeProps | MeshProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
   enabled: AuthoredProperty<boolean>;
