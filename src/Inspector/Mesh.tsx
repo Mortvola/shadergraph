@@ -3,7 +3,7 @@ import { observer } from 'mobx-react-lite';
 import { meshShapeTypes, type MeshShape } from '../Properties/Mesh';
 import { ComponentType } from '../Renderer/Types';
 import Property from './Property';
-import { boxEditError, type BoxField } from '../Properties/Editing';
+import { meshEditError, type MeshNumberField } from '../Properties/Editing';
 import { ProjectItemType } from '../Project/Types/types';
 import { materialManager } from '../Renderer/Materials/MaterialManager';
 import type MeshProps from '../Renderer/Properties/MeshProps';
@@ -16,7 +16,7 @@ import styles from './Inspector.module.scss';
 
 type Props = { owner: MeshProps; node: SceneNode };
 
-const BoxNumber = observer(function BoxNumber({ owner, node, name }: Props & { name: BoxField }) {
+const MeshNumber = observer(function MeshNumber({ owner, node, name }: Props & { name: MeshNumberField }) {
   const spec = meshFields[name];
   const { field, id, label } = useFieldControl({ owner, node, spec });
   const [error, setError] = React.useState<{ key: number; reason: string }>();
@@ -34,7 +34,7 @@ const BoxNumber = observer(function BoxNumber({ owner, node, name }: Props & { n
         onChange={value => {
           if (!field.previewing && !field.begin()) return;
           if (field.preview(value)) setError(undefined);
-          else reject(boxEditError(owner, name, value) ?? 'Cannot edit this value.');
+          else reject(meshEditError(owner, name, value) ?? 'Cannot edit this value.');
         }}
         onEditCancel={field.cancel}
         onEditEnd={() => {
@@ -53,18 +53,30 @@ const BoxFields = observer(function BoxFields({ owner, node }: Props) {
   const effective = live.bevelRadius;
   const limiting = (['width', 'height', 'depth'] as const).filter(axis => geometry[axis] / 2 === effective);
   return <>
-    <BoxNumber owner={owner} node={node} name="width" />
-    <BoxNumber owner={owner} node={node} name="height" />
-    <BoxNumber owner={owner} node={node} name="depth" />
-    <BoxNumber owner={owner} node={node} name="bevelRadius" />
+    <MeshNumber owner={owner} node={node} name="width" />
+    <MeshNumber owner={owner} node={node} name="height" />
+    <MeshNumber owner={owner} node={node} name="depth" />
+    <MeshNumber owner={owner} node={node} name="bevelRadius" />
     {!owner.geometryError && geometry.bevelRadius > effective &&
       <small role="status">Effective radius: {effective}. Limited by {limiting.join(', ')}.</small>}
-    <BoxNumber owner={owner} node={node} name="bevelSegments" />
+    <MeshNumber owner={owner} node={node} name="bevelSegments" />
+  </>;
+});
+
+const CylinderFields = observer(function CylinderFields({ owner, node }: Props) {
+  const row = { owner, node, className: styles.meshRow };
+  return <>
+    <MeshNumber owner={owner} node={node} name="radius" />
+    <MeshNumber owner={owner} node={node} name="height" />
+    <MeshNumber owner={owner} node={node} name="radialSegments" />
+    <CheckboxField {...row} labelFirst spec={meshFields.capTop} />
+    <CheckboxField {...row} labelFirst spec={meshFields.capBottom} />
   </>;
 });
 
 const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
   box: { label: 'Box', Fields: BoxFields },
+  cylinder: { label: 'Cylinder', Fields: CylinderFields },
 };
 
 export default observer(function Mesh({ owner, node }: Props) {

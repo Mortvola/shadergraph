@@ -76,7 +76,11 @@ if (tint) {
 emitter.material.setPose({});
 
 const mesh: DescriptorOf<typeof meshProperties> = meshProperties.decode();
-mesh.geometry.type = 'box';
+if (mesh.geometry.type === 'cylinder') {
+  mesh.geometry.radius = 2;
+  // @ts-expect-error A complete cylinder cannot contain Box fields
+  mesh.geometry.width = 3;
+}
 meshProperties.encodeOverrides({ geometry: { width: 2 } });
 // @ts-expect-error Unsupported shape
 mesh.geometry.type = 'sphere';
@@ -86,4 +90,7 @@ meshProperties.encodeOverrides({ width: 2 });
 meshProperties.encodeOverrides({ geometry: { materialId: 3 } });
 declare const runtimeMesh: MeshRuntime;
 // @ts-expect-error Runtime geometry is read-only
-runtimeMesh.geometry.width = 3;
+runtimeMesh.geometry.height = 3;
+meshProperties.encodeOverrides({ geometry: { type: 'cylinder', capTop: false, radius: 2, radialSegments: 32 } });
+// @ts-expect-error Cylinder caps are boolean
+meshProperties.encodeOverrides({ geometry: { capBottom: 1 } });

@@ -1,4 +1,4 @@
-import { boxTarget, cubeTarget } from '../../Properties/Editing';
+import { meshTarget, cubeTarget } from '../../Properties/Editing';
 import { ComponentType } from '../../Renderer/Types';
 import { inspectorField } from './Metadata';
 
@@ -31,13 +31,19 @@ export const playerFields = {
 
 const mesh = ComponentType.Mesh;
 export const meshFields = {
-  width: inspectorField(mesh, 'geometry.width', { label: 'Width' }, boxTarget('width')),
-  height: inspectorField(mesh, 'geometry.height', { label: 'Height' }, boxTarget('height')),
-  depth: inspectorField(mesh, 'geometry.depth', { label: 'Depth' }, boxTarget('depth')),
-  bevelRadius: inspectorField(mesh, 'geometry.bevelRadius', { label: 'Bevel Radius' }, boxTarget('bevelRadius')),
+  radius: inspectorField(mesh, 'geometry.radius', { label: 'Radius' }, meshTarget('radius')),
+  radialSegments: inspectorField(mesh, 'geometry.radialSegments', {
+    label: 'Radial Segments',
+  }, meshTarget('radialSegments')),
+  capTop: inspectorField(mesh, 'geometry.capTop', { label: 'Top Cap' }, meshTarget('capTop')),
+  capBottom: inspectorField(mesh, 'geometry.capBottom', { label: 'Bottom Cap' }, meshTarget('capBottom')),
+  width: inspectorField(mesh, 'geometry.width', { label: 'Width' }, meshTarget('width')),
+  height: inspectorField(mesh, 'geometry.height', { label: 'Height' }, meshTarget('height')),
+  depth: inspectorField(mesh, 'geometry.depth', { label: 'Depth' }, meshTarget('depth')),
+  bevelRadius: inspectorField(mesh, 'geometry.bevelRadius', { label: 'Bevel Radius' }, meshTarget('bevelRadius')),
   bevelSegments: inspectorField(mesh, 'geometry.bevelSegments', {
     label: 'Bevel Segments',
-  }, boxTarget('bevelSegments')),
+  }, meshTarget('bevelSegments')),
   materialId: inspectorField(mesh, 'materialId', { label: 'Material', control: 'select' }, owner => ({
     field: {
       get: () => owner.materialId.get(),

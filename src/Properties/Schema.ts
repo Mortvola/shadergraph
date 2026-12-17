@@ -149,8 +149,10 @@ type Shape<F extends Fields, M extends Mode> = {
     : F[K] extends Field ? ReturnType<F[K]['codec'][M extends 'values' | 'overrides' ? 'decode' : 'encode']> : never
 };
 type Result<F extends Fields, M extends Mode> = M extends Sparse ? Partial<Shape<F, M>> : WithOptional<Shape<F, M>>;
-export type ValuesOf<C extends { fields: Fields }> = Result<C['fields'], 'values'>;
-export type DescriptorOf<C extends { fields: Fields }> = Result<C['fields'], 'descriptor'>;
+// Complete values may be a discriminated union (Mesh). The component codecs
+// determine which fields coexist, while sparse overrides use the field catalog.
+export type ValuesOf<C extends { decode(input: unknown): unknown }> = ReturnType<C['decode']>;
+export type DescriptorOf<C extends { encode(values: never): unknown }> = ReturnType<C['encode']>;
 export type OverridesOf<C extends { fields: Fields }> = Result<C['fields'], 'overrides'>;
 export type OverrideDescriptorOf<C extends { fields: Fields }> = Result<C['fields'], 'patch'>;
 

@@ -117,8 +117,12 @@ const particleSchema = load('src/Properties/Particles.ts', {
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/ParticleSystem/Types': particleTypes,
 });
 const boxDefinition = load('src/Renderer/Drawables/Shapes/BoxDefinition.ts');
-// Exercise a second shape without exposing unfinished generators in the editor.
-const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', { './box': boxDefinition });
+const revolution = load('src/Renderer/Drawables/Shapes/revolve.ts');
+const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', { './revolve': revolution });
+const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
+  './box': boxDefinition, './cylinder': cylinderModule,
+});
+// Exercise a shared parameter with a different default from Box and Cylinder.
 const testPlate = definitions.defineShape('testPlate', { height: 0.125 }, input => {
   if (!(input.height > 0)) throw new RangeError('Invalid height');
   return input;
@@ -127,6 +131,7 @@ const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
   './ShapeDefinitions': { shapes: { ...definitions.shapes, testPlate } },
 });
 const meshSchema = load('src/Properties/Mesh.ts', {
+  '../Renderer/Drawables/Shapes/revolve': revolution,
   '../Renderer/Drawables/Shapes/ShapeRegistry': shapeRegistry,
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
 });
@@ -428,7 +433,7 @@ const cameraModule = load('src/Renderer/Properties/CameraProps.ts', {
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const editing = load('src/Properties/Editing.ts', {
-  '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
+  '../Renderer/Drawables/Shapes/ShapeRegistry': shapeRegistry,
   '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
 });
 const references = load('src/Scene/SceneObjectReference.ts');
@@ -4025,11 +4030,16 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     const rig = await createScene(db, 'Shape rig');
     const world = await createScene(db, 'Shape world');
     const original = { width: 4, height: 2, bevelRadius: 0.1 };
-    const plate = { type: 'testPlate', height: 0.125 };
+    const cylinder = { type: 'cylinder', radius: 0.5, height: 1, radialSegments: 32, capTop: true, capBottom: true };
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
-    const mixed = { geometry: { ...plate, width: 1 } };
-    assert.throws(() => meshSchema.meshProperties.decode(mixed));
-    assert.equal((await request('PUT', url + '/presence', { previous: null, value: mixed })).status, 422);
+    for (const invalid of [
+      { width: 1 }, { radius: 0 }, { radius: 1e-45 }, { radius: 1e39 }, { height: -1 }, { height: 1e-49 },
+      { radialSegments: 2 }, { radialSegments: 513 }, { radialSegments: 3.5 }, { capTop: 1 }, { capBottom: 'false' },
+    ]) {
+      const value = { geometry: { ...cylinder, ...invalid } };
+      assert.throws(() => meshSchema.meshProperties.decode(value));
+      assert.equal((await request('PUT', url + '/presence', { previous: null, value })).status, 422);
+    }
     await expectSuccess(request('PUT', url + '/presence', {
       previous: null, value: { geometry: original, castShadows: false, materialId: 0 },
     }));
@@ -4046,17 +4056,17 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     const descriptor = mesh => structuredClone(mesh.toDescriptor(false));
     const before = descriptor(owner);
     runtime.castShadows = true;
-    await scene.changeMeshShape(root, 'testPlate');
+    await scene.changeMeshShape(root, 'cylinder');
     assert.equal(scene.saveErrors.size, 0);
     assert.equal(scene.sceneUndo.length, 1);
     assert.equal(owner.runtime, runtime);
     assert.equal(runtime.castShadows, true);
-    assert.deepEqual(descriptor(owner), { ...before, geometry: plate });
+    assert.deepEqual(descriptor(owner), { ...before, geometry: cylinder });
     assert.deepEqual(descriptor(await saved()), descriptor(owner));
     await scene.stepSceneHistory('undo');
     assert.deepEqual(descriptor(owner), before);
     await scene.stepSceneHistory('redo');
-    assert.deepEqual(descriptor(owner).geometry, plate);
+    assert.deepEqual(descriptor(owner).geometry, cylinder);
     await scene.stepSceneHistory('undo');
 
     const outer = await PropertyScene.fromDescriptor(world);
@@ -4066,19 +4076,19 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     outer.setComponentProperty(node, fields.width.target(mesh, node), 7);
     await outer.pendingSaves;
     assert.equal(mesh.geometry.width.override, true);
-    await scene.changeMeshShape(root, 'testPlate');
+    await scene.changeMeshShape(root, 'cylinder');
     assert.match(scene.saveErrors.get('mesh-shape'), /Shape world.*width/);
     assert.equal(scene.sceneUndo.length, 0);
     assert.deepEqual(descriptor(owner), before);
     assert.deepEqual(descriptor(await saved()), before);
     const middle = await PropertyScene.fromDescriptor(rig);
-    await middle.changeMeshShape(middle.root.children[0], 'testPlate');
+    await middle.changeMeshShape(middle.root.children[0], 'cylinder');
     assert.match(middle.saveErrors.get('mesh-shape'), /Shape world.*width/);
     assert.equal(middle.sceneUndo.length, 0);
 
-    await outer.changeMeshShape(node, 'testPlate');
+    await outer.changeMeshShape(node, 'cylinder');
     assert.equal(outer.saveErrors.size, 0);
-    assert.deepEqual(structuredClone(mesh.toDescriptor(true)), { geometry: plate });
+    assert.deepEqual(structuredClone(mesh.toDescriptor(true)), { geometry: cylinder });
     const act = async label => {
       outer.getApplyTargets(node, 'Mesh', 'geometry.height').find(item => item.label.startsWith(label)).action();
       await outer.pendingSaves;
@@ -4087,15 +4097,15 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     await act('Revert Override');
     assert.deepEqual(descriptor(mesh), before);
     await outer.stepSceneHistory('undo');
-    assert.deepEqual(descriptor(mesh).geometry, plate);
+    assert.deepEqual(descriptor(mesh).geometry, cylinder);
     await act('Apply as override');
     assert.equal(mesh.hasOverrides, false);
-    assert.deepEqual(descriptor(mesh).geometry, plate);
+    assert.deepEqual(descriptor(mesh).geometry, cylinder);
     await outer.stepSceneHistory('undo');
     assert.equal(mesh.geometry.type.override, true);
     await act('Apply to');
     assert.equal(mesh.hasOverrides, false);
-    assert.deepEqual(descriptor(await saved()).geometry, plate);
+    assert.deepEqual(descriptor(await saved()).geometry, cylinder);
     await outer.stepSceneHistory('undo');
     assert.deepEqual(descriptor(await saved()), before);
     assert.equal(mesh.geometry.type.override, true);
@@ -4105,16 +4115,30 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     await outer.stepSceneHistory('undo');
     outer.setComponentProperty(node, fields.height.target(mesh, node), 5);
     await outer.pendingSaves;
-    await scene.changeMeshShape(root, 'testPlate');
+    await scene.changeMeshShape(root, 'cylinder');
     assert.equal(scene.saveErrors.size, 0);
-    assert.deepEqual(descriptor(await saved()).geometry, plate);
+    assert.deepEqual(descriptor(await saved()).geometry, cylinder);
     const reopened = await PropertyScene.fromDescriptor(world);
     const placed = reopened.root.children[0].children[0];
     const inherited = placed.sceneObject.components.Mesh;
-    assert.deepEqual(descriptor(inherited).geometry, { ...plate, height: 5 });
+    assert.deepEqual(descriptor(inherited).geometry, { ...cylinder, height: 5 });
     reopened.getApplyTargets(placed, 'Mesh', 'geometry.height').at(-1).action();
     await reopened.pendingSaves;
-    assert.deepEqual(descriptor(inherited).geometry, plate);
+    assert.deepEqual(descriptor(inherited).geometry, cylinder);
+    reopened.setComponentProperty(placed, fields.capBottom.target(inherited, placed), false);
+    await reopened.pendingSaves;
+    const instance = (await PropertyScene.fromDescriptor(world)).root.children[0].children[0];
+    assert.deepEqual(structuredClone(instance.sceneObject.components.Mesh.toDescriptor(true)),
+      { geometry: { capBottom: false } });
+    assert.equal((await saved()).runtime.geometry.capBottom, true);
+    await scene.changeMeshShape(root, 'box');
+    assert.match(scene.saveErrors.get('mesh-shape'), /Shape world.*capBottom/);
+    reopened.getApplyTargets(placed, 'Mesh', 'geometry.capBottom')[0].action();
+    await reopened.pendingSaves;
+    assert.equal((await saved()).runtime.geometry.capBottom, false);
+    await reopened.stepSceneHistory('undo');
+    assert.equal((await saved()).runtime.geometry.capBottom, true);
+    assert.equal(inherited.geometry.capBottom.override, true);
   } finally {
     await db.end();
   }

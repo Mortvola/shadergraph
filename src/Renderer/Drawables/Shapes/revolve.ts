@@ -3,6 +3,21 @@ import { GeometryBuilder, maxGeometryIndices } from '../Geometry';
 export const defaultRadialSegments = 32;
 export const maxRadialSegments = 512;
 
+export function validateRadialSegments(n: unknown) {
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 3 || n > maxRadialSegments) {
+    throw new RangeError('Expected 3 to ' + maxRadialSegments + ' radial segments');
+  }
+  return n;
+}
+
+export function validateRingRadius(radius: number, n: number) {
+  // Leave at least two float32 steps across the smallest angular interval.
+  if (!Number.isFinite(radius) || radius < 0 || !Number.isFinite(Math.fround(radius))
+    || (radius > 0 && radius / n < 2 * 2 ** -149)) {
+    throw new RangeError('Invalid radius at float32 precision');
+  }
+}
+
 type Normal = readonly [radial: number, vertical: number];
 
 export interface ProfilePoint {
@@ -32,9 +47,7 @@ function unit(radial: number, vertical: number): Normal {
 // translated profile has the same local origin as the corresponding primitive.
 function prepare(profile: readonly ProfilePoint[], n: number) {
   const last = profile.length - 1;
-  if (!Number.isInteger(n) || n < 3 || n > maxRadialSegments) {
-    throw new RangeError('Expected 3 to ' + maxRadialSegments + ' radial segments');
-  }
+  validateRadialSegments(n);
   // Only the two end bands can drop from two triangles to one per wedge.
   if (last < 1 || (last - 1) * 6 * n > maxGeometryIndices) throw new RangeError('Invalid profile length');
   const bottom = profile[0].y;
@@ -52,11 +65,7 @@ function prepare(profile: readonly ProfilePoint[], n: number) {
       throw new RangeError('Profile heights must increase at float32 precision');
     }
     previousY = storedY;
-    // Leave at least two float32 steps across the smallest angular interval.
-    if (!Number.isFinite(radius) || radius < 0 || !Number.isFinite(Math.fround(radius))
-      || (radius > 0 && radius / n < 2 * 2 ** -149)) {
-      throw new RangeError('Invalid radius at float32 precision');
-    }
+    validateRingRadius(radius, n);
     if (!radius && i > 0 && i < last) throw new RangeError('Only profile endpoints may touch the axis');
     if (sharp && (i === 0 || i === last || normal)) throw new RangeError('Invalid sharp profile join');
     vertices += !radius ? n : (sharp ? 2 : 1) * (n + 1);

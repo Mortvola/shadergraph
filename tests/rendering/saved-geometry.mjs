@@ -191,6 +191,32 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, worksh
       panels.root.resetRuntime();
       await draw(2, 2);
       check(caster === front.meshDrawable.drawable, 'Runtime reset lost Mesh shadows');
+      const current = front.meshDrawable;
+      const cylinder = { geometry: { type: 'cylinder', radius: 0.5, height: 1 } };
+      front.sceneObject.components.Mesh.applyModifications(cylinder, true);
+      check(front.meshDrawable === current && front.meshLoading, 'Box disappeared during shape switch');
+      await ready(panels, [front]);
+      back.meshRuntime.castShadows = false;
+      panels.root.transformRuntime.setScale(-2, 1, 0.5);
+      const outlined = await draw(2, 2, true);
+      const batch = front.meshDrawable.drawable;
+      check(caster === batch && batch !== current.drawable && batch.mesh.vertexCount === 132
+        && pick(0) === front.renderNode && front.meshWorldBounds.max[0] === 1, 'Mirrored cylinder binding');
+      renderer.setOutlineMesh(null);
+      const plain = await draw(2, 2, true);
+      check(plain.some((v, i) => v !== outlined[i]), 'Missing cylinder outline');
+      props.applyModifications(cylinder, true);
+      await ready(panels, [back]);
+      check(back.meshDrawable.drawable === batch, 'Cylinders did not share geometry');
+      checkBuffers(1, 1, 'Box to cylinder');
+      const builds = counts.builds;
+      await draw(2);
+      await draw(2);
+      check(counts.builds === builds, 'Cylinder regenerated during steady frames');
+      props.applyModifications({ geometry: { capBottom: false } }, true);
+      await ready(panels, [back]);
+      check(back.meshDrawable.drawable.mesh.indexCount === 288, 'Open cylinder used closed geometry');
+      checkBuffers(2, 2, 'Cylinder cap change');
     } finally {
       renderer.setOutlineMesh(null);
       shadows.render = render;

@@ -1,8 +1,8 @@
 import type CameraProps from '../Renderer/Properties/CameraProps';
 import { validClipRange, type CameraSettings } from '../Renderer/CameraRuntime';
 import type MeshProps from '../Renderer/Properties/MeshProps';
-import type { MeshGeometry } from './Mesh';
-import { resolveBoxDefinition, type BoxDefinition } from '../Renderer/Drawables/Shapes/BoxDefinition';
+import type { GeometryFields, MeshGeometry } from './Mesh';
+import { resolveGeometry } from '../Renderer/Drawables/Shapes/ShapeRegistry';
 import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
@@ -73,29 +73,30 @@ export function removeProperty(source: Record<string, unknown>, path: readonly s
   return result;
 }
 
-export type BoxField = keyof BoxDefinition;
+type MeshField = Exclude<keyof GeometryFields, 'type'>;
+export type MeshNumberField = { [K in MeshField]: GeometryFields[K] extends number ? K : never }[MeshField];
 
-export function boxEditError(owner: MeshProps, key: BoxField, value: number) {
+export function meshEditError(owner: MeshProps, key: MeshField, value: number | boolean) {
   try {
     const geometry = owner.geometry.settings;
-    if (geometry.type !== 'box') return 'This Mesh is no longer a Box.';
-    resolveBoxDefinition({ ...geometry, [key]: value });
+    if (!Object.hasOwn(geometry, key)) return 'This parameter is unavailable for the selected shape.';
+    resolveGeometry({ ...geometry, [key]: value });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     return error.message;
   }
 }
 
-export function boxTarget(key: BoxField) {
+export function meshTarget<K extends MeshField>(key: K) {
   return (owner: MeshProps) => {
     let fallback: Readonly<MeshGeometry> | undefined;
     return {
       path: ['geometry', key],
-      validate: (value: number) => !boxEditError(owner, key, value),
+      validate: (value: GeometryFields[K]) => !meshEditError(owner, key, value),
       field: {
-        get: () => owner.geometry[key].get(),
+        get: () => owner.geometry[key].get() as GeometryFields[K],
         get override() { return owner.geometry[key].override; },
-        replace: (value: number, override: boolean) => {
+        replace: (value: GeometryFields[K], override: boolean) => {
           // A repair preview temporarily replaces the fallback for an invalid
           // inherited combination. Restore that surface if the repair is cancelled.
           if (owner.geometryError) fallback = owner.runtime.geometry;

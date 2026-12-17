@@ -101,11 +101,15 @@ function verifyOrientation(model, view, pixels, frame, size) {
     const y = Math.floor((1 - clip[1] / clip[3]) * frame.height / 2);
     return pixels.slice((y * frame.width + x) * 4, (y * frame.width + x) * 4 + 3);
   };
-  for (const face of [
+  const faces = model.meshRuntime.geometry.type === 'cylinder' ? [
+    (u, v) => [Math.sin(2 * Math.PI * u) * w / 2, -v * h, Math.cos(2 * Math.PI * u) * d / 2],
+    (u, v) => [u * w, h / 2, v * d],
+  ] : [
     (u, v) => [u * w, -v * h, d / 2],
     (u, v) => [w / 2, -v * h, -u * d],
     (u, v) => [u * w, h / 2, v * d],
-  ]) {
+  ];
+  for (const face of faces) {
     const red = sample(face(-0.1, -0.04));
     const cyan = sample(face(0.093, 0.04));
     check(red[0] > 1.5 * red[2] && cyan[2] > 1.5 * cyan[0],
@@ -146,8 +150,7 @@ window.verifyBevels = async (capture = false) => {
     const model = objects[target];
     const row = [];
     let prior;
-    for (const segments of profiles) {
-      const geometry = { bevelRadius: segments ? subject.radius : 0, bevelSegments: segments || 3 };
+    async function renderGeometry(geometry) {
       model.sceneObject.components.Mesh.applyModifications({ geometry }, false);
       const deadline = performance.now() + 10000;
       while (objects.some(node => node.meshLoading)) {
@@ -158,7 +161,11 @@ window.verifyBevels = async (capture = false) => {
       renderer.scene.updateTransforms();
       await renderer.drawScene(performance.now());
       ctx.drawImage(frame, 0, 0);
-      const pixels = ctx.getImageData(0, 0, frame.width, frame.height).data;
+      return ctx.getImageData(0, 0, frame.width, frame.height).data;
+    }
+    for (const segments of profiles) {
+      const geometry = { bevelRadius: segments ? subject.radius : 0, bevelSegments: segments || 3 };
+      const pixels = await renderGeometry(geometry);
       const mesh = model.meshDrawable.drawable.mesh;
       let changed = 0;
       if (prior) {
@@ -172,6 +179,12 @@ window.verifyBevels = async (capture = false) => {
       for (const sheet of sheets) sheet.draw(sample, rows.length, row.length);
       row.push({ segments, bytes, vertices: mesh.vertexCount, triangles: mesh.indexCount / 3, changed });
       prior = pixels;
+    }
+    if (subject.surface === 'Checker') {
+      // Keep the same lit texture and camera through a Box-to-Cylinder replacement.
+      const height = subject.size[1];
+      const pixels = await renderGeometry({ type: 'cylinder', radius: 1, height, radialSegments: 64 });
+      verifyOrientation(model, view, pixels, frame, [2, height, 2]);
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);

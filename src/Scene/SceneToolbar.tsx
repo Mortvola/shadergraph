@@ -10,6 +10,7 @@ import { AnimationPreviewActive } from '../AnimationEditor/AnimationDock';
 import { AlignmentViewport, cameraWriteRestriction, placementName } from './CameraAuthoring';
 import { CameraPoseConversion } from '../Renderer/CameraPoseConversion';
 import CameraProps from '../Renderer/Properties/CameraProps';
+import { meshShapeTypes } from '../Properties/Mesh';
 import MeshProps from '../Renderer/Properties/MeshProps';
 
 type PropsType = {
@@ -95,15 +96,16 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       name: 'Create Camera from View', action: createCameraFromView, disabled: !!blocked,
       description: blocked ?? (parent ? 'Create a camera under ' + placementName(parent) + '.' : undefined),
     },
-    { name: 'Create Box', action: async () => {
-      const parent = scene?.selectedNode ?? scene?.root;
-      if (scene && parent) {
-        const box = await scene.addChild({ type: ComponentType.Mesh, props: new MeshProps() }, 'Box', parent);
-        if (box) {
-          scene.setSelected(box);
-        }
-      }
-    } },
+    ...meshShapeTypes.map(type => {
+      const name = type[0].toUpperCase() + type.slice(1);
+      return { name: 'Create ' + name, action: async () => {
+        const parent = scene?.selectedNode ?? scene?.root;
+        if (!scene || !parent) return;
+        const props = new MeshProps({ geometry: { type } });
+        const node = await scene.addChild({ type: ComponentType.Mesh, props }, name, parent);
+        if (node) scene.setSelected(node);
+      } };
+    }),
 
     // { name: 'Create 2D game object', action: () => { store.project.addNewItem('object2D') } },
     // { name: 'Create particle system', action: () => { store.project.addNewItem('particle') } },

@@ -1,3 +1,4 @@
+import { validateRadialSegments } from '../Renderer/Drawables/Shapes/revolve';
 import { validateBevelSegments } from '../Renderer/Drawables/Shapes/BoxDefinition';
 import {
   resolveGeometry, shapeDefinition, shapes, type MeshGeometry, type MeshShape,
@@ -8,6 +9,8 @@ import { assetReference, codec, defineComponent, enumeration, field, flag, group
 export type { MeshGeometry, MeshShape };
 export const meshShapeTypes = Object.freeze(Object.keys(shapes) as [MeshShape, ...MeshShape[]]);
 const box = shapes.box.defaults;
+const cylinder = shapes.cylinder.defaults;
+const radialSegments = codec('integer', validateRadialSegments, validateRadialSegments);
 const dimension = numeric(Number.MIN_VALUE);
 const segments = codec('integer', validateBevelSegments, validateBevelSegments);
 
@@ -17,6 +20,10 @@ const live = { scriptReadable: true, scriptWritable: true } as const;
 const schema = defineComponent('Mesh', {
   geometry: group({
     type: field(enumeration(...meshShapeTypes), box.type),
+    radius: field(dimension, cylinder.radius),
+    radialSegments: field(radialSegments, cylinder.radialSegments),
+    capTop: field(flag, cylinder.capTop),
+    capBottom: field(flag, cylinder.capBottom),
     width: field(dimension, box.width),
     height: field(dimension, box.height),
     depth: field(dimension, box.depth),

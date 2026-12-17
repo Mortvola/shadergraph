@@ -1,4 +1,4 @@
-/* global document */
+/* global document, Event */
 import SceneToolbar from '../../src/Scene/SceneToolbar';
 import Inspector from '../../src/Inspector/Inspector';
 import Scene from '../../src/Scene/Types/Scene';
@@ -24,6 +24,15 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
+  item('Create Cylinder').click();
+  await saved();
+  const cylinder = scene.selectedNode;
+  check(cylinder?.meshRuntime?.geometry.type === 'cylinder' && cylinder.parent === scene.root,
+    'Cylinder creation or selection failed');
+  await scene.stepSceneHistory('undo');
+  scene.setSelected(null);
+  await settle();
+  await click('Add scene item');
   item('Create Box').click();
   await saved();
   const box = scene.selectedNode;
@@ -37,8 +46,16 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
     await finish(input);
     await saved();
   };
-  check(control('Shape')?.disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 1, 'Expected Box as the sole registered shape');
+  check(!control('Shape').disabled && control('Shape').value === 'box'
+    && control('Shape').options.length === 2, 'Expected Box and Cylinder');
+  const selectShape = async (value, current = scene) => {
+    const select = control('Shape');
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await current.pendingSaves;
+    await settle();
+    check(!current.saveErrors.size && select.value === value, 'Shape switch failed ' + value);
+  };
   check(control('Bevel Segments')?.disabled && control('Bevel Segments').value === '3'
     && control('Material').selectedOptions[0].textContent === 'Default lit', 'Incorrect Mesh defaults');
   const count = scene.sceneUndo.length;
@@ -99,6 +116,38 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(shape?.width === 4 && shape.height === 3 && shape.depth === 2 && shape.bevelRadius === 0.75
     && shape.bevelSegments === 6 && !runtime.castShadows, 'Reopened Mesh did not match edits');
   reopened.dispose();
+  const history = scene.sceneUndo.length;
+  await selectShape('cylinder');
+  check(!control('Width') && !control('Bevel Radius') && control('Height').value === '1'
+    && control('Radius').value === '0.5' && control('Radial Segments').value === '32'
+    && control('Top Cap').checked && control('Bottom Cap').checked && !control('Cast Shadows').checked,
+  'Wrong cylinder defaults or placement values');
+  check(scene.sceneUndo.length === history + 1, 'Shape replacement split history');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(control('Width').value === '4' && control('Bevel Radius').value === '0.75', 'Lost Box on undo');
+  await scene.stepSceneHistory('redo');
+  await saved();
+  type(control('Radius'), '1', '2');
+  await settle();
+  check(box.meshWorldBounds.max[0] === 2, 'Cylinder radius preview');
+  await finish(control('Radius'), 'Escape');
+  await saved();
+  check(box.meshWorldBounds.max[0] === 0.5, 'Cylinder preview cancellation');
+  await edit('Radial Segments', '3.5');
+  check(box.meshRuntime.geometry.radialSegments === 32, 'Accepted fractional detail');
+  await edit('Radius', '1.25');
+  await edit('Height', '2');
+  await edit('Radial Segments', '24');
+  control('Top Cap').click();
+  await saved();
+  const restored = await Scene.fromDescriptor(world);
+  const result = restored.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(result.type === 'cylinder' && result.radius === 1.25 && result.height === 2 && result.radialSegments === 24
+    && !result.capTop && result.capBottom && !('width' in result), 'Cylinder did not round trip');
+  restored.dispose();
+  await selectShape('box');
+  check(control('Width').value === '1' && !control('Radius'), 'Box retained inactive parameters');
   await click('Remove Mesh');
   await saved();
   check(!box.meshRuntime && !control('Width'), 'Mesh removal failed');
@@ -108,7 +157,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(box.meshRuntime?.geometry.width === 1 && control('Width').value === '1', 'Adding Mesh failed');
   view.render(null);
   await settle();
-  for (let i = 0; i < 20 && scene.canUndoScene && !scene.saveErrors.size; i++) {
+  for (let i = 0; i < 32 && scene.canUndoScene && !scene.saveErrors.size; i++) {
     await scene.stepSceneHistory('undo');
   }
   check(!scene.saveErrors.size && !scene.root.children.includes(box), 'Mesh undo failed');
@@ -174,6 +223,10 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(blue('Cast Shadows') && !front.meshRuntime.castShadows && back.meshRuntime.castShadows, 'Shadow override');
   await menu('Revert Override', 'Cast Shadows', panels);
   check(front.meshRuntime.castShadows && !blue('Cast Shadows'), 'Shadow revert');
+  await selectShape('cylinder', panels);
+  check(blue('Shape') && shapeOf(back).type === 'box', 'Cylinder override changed its sibling');
+  await menu('Revert Override', 'Shape', panels);
+  check(!blue('Shape') && shapeOf(front).type === 'box', 'Shape revert failed');
   view.render(null);
   await settle();
   panels.dispose();

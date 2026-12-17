@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1, M2, M3.0 and M3.1 complete. M3.2 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 and M2 complete. M3 is complete through M3.2. Cylinder rim bevels are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -17,6 +17,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 
 ## Current implementation
 
+- Mesh supports Box and [Cylinder](#m32). Create either in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
 - The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
 - [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) owns its four GPU buffers. [Mesh](../src/Renderer/Drawables/Mesh.ts) owns the instance buffers for one render batch.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
@@ -281,7 +282,7 @@ Instances share geometry buffers and maintain independent runtime material param
 
 Completed 2026-12-17. **Create Box** replaces **Create cube** in the scene toolbar. It creates and selects a unit box under the selection or scene root. Existing Cubes retain their inspector and data. **Add Component → Mesh** adds the same defaults to an eligible object. A Cube blocks this command and a Mesh already on the object is omitted from the menu.
 
-The [Mesh inspector](../src/Inspector/Mesh.tsx) displays Box as the only shape. Edit Width, Height and Depth in local units. Bevel Radius preserves the requested value and shows the effective radius and limiting dimensions when constrained. Zero radius disables Bevel Segments while retaining its authored count. Material and Cast Shadows use the existing property controls.
+The [Mesh inspector](../src/Inspector/Mesh.tsx) initially displayed Box as the only shape. M3.2 enables the selector. Edit Width, Height and Depth in local units. Bevel Radius preserves the requested value and shows the effective radius and limiting dimensions when constrained. Zero radius disables Bevel Segments while retaining its authored count. Material and Cast Shadows use the existing property controls.
 
 M2.4.4 initially used deferred property edits. Enter or blur commits a valid value. Escape or an invalid draft restores the previous value. Validation uses the box resolver, reports invalid combinations inline and keeps the previous drawable visible. M2.4.5 adds continuous geometry previews.
 
@@ -357,7 +358,8 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 
 - [x] [M3.0 — Shape registration and replacement](#m30)
 - [x] [M3.1 — Shared rotational geometry and generator tests](#m31)
-- [ ] M3.2 — Cylinder authoring and rendering
+- [x] [M3.2 — Cylinder authoring and rendering](#m32)
+- [ ] [M3.2.1 — Cylinder rim bevels](#m321)
 - [ ] M3.3 — Cone and frustum
 - [ ] M3.4 — Sphere
 - [ ] M3.5 — Capsule
@@ -366,14 +368,14 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 <a id="m30"></a>
 ### M3.0 — Shape registration and replacement
 
-Completed 2026-12-17. Box remains the only production shape. The [Mesh Inspector](../src/Inspector/Mesh.tsx) shows a disabled Shape selector until a second shape is registered. Existing Boxes and legacy Cubes need no migration.
+Completed 2026-12-17. At this stage Box was the only production shape. M3.2 enables the [Mesh Inspector](../src/Inspector/Mesh.tsx) selector. Existing Boxes and legacy Cubes need no migration.
 
 - Register defaults, resolution and CPU generation in [ShapeDefinitions](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts). The [registry](../src/Renderer/Drawables/Shapes/ShapeRegistry.ts) derives the geometry type and dispatches by shape. Cache keys use the shape ID and effective parameter values in declaration order. Resolution and lookup run on geometry changes or acquisition. Steady frames use the existing batch.
 - Add editable paths to the [Mesh schema](../src/Properties/Mesh.ts), controls to the Inspector and matching validation to `game-server/app/services/MeshShapes.ts`. Keep the two catalogs in sync. Validate complete geometry after merging sparse values and reject inactive parameters. Missing base types still default to Box.
 - Changing Shape replaces the geometry group with the new defaults, including any parameters with matching names. Transform, material and shadow settings stay intact. One Undo restores the previous authored group, including any omitted defaults.
 - A prefab override with a type owns the entire shape. Apply and Revert act on the group. An override without a type inherits its shape and keeps independent parameter edits. The server checks affected enclosing scenes in the same transaction. If an inherited parameter would become invalid, the save fails with the scene and instance identified. Repair or revert that override first.
 
-**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [history suite](../tests/scene-history/scene-history.test.cjs) and the isolated server fixture register a test shape with a different Height default. They cover dispatch, removal of obsolete fields, reload, undo, redo, nested Apply and Revert, and rejection of incompatible overrides in closed scenes. The browser checks cover the single Box option and existing Box workflows. Exercise the enabled selector and cross-shape GPU replacement with the first production cylinder in M3.2.
+**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [history suite](../tests/scene-history/scene-history.test.cjs) retains a local test shape with a different Height default for dispatch checks. M3.2 replaced the temporary server fixture with production Cylinder data for reload, undo, redo, nested Apply and Revert, and rejection of incompatible overrides in closed scenes.
 
 <a id="m31"></a>
 ### M3.1 — Shared rotational geometry and generator tests
@@ -384,9 +386,31 @@ Completed 2026-12-17. The [revolve generator](../src/Renderer/Drawables/Shapes/r
 - U starts at −Z, passes through −X, +Z and +X, and repeats the first sample exactly. V follows distance along the profile from 0 at the top to 1 at the bottom. Each zero-radius endpoint emits one triangle per wedge with a midpoint U. Cone tips use the wedge direction. Sphere and capsule profiles supply vertical pole normals.
 - Top and bottom caps default to enabled and can be omitted independently. Each nonzero capped end has a separate rim and center, flat normals and planar UVs. Open ends retain existing back-face culling.
 - Heights must increase strictly. Only endpoints may touch the axis. Reject collapsed float32 heights, tapers, angular spacing and side UV intervals. Equal-radius bands must use identical radii. M4 can revisit horizontal steps, reversals and interior axis contacts.
-- The generator calculates exact vertex and index capacities before allocating geometry buffers. A closed 32-segment cylinder uses 132 vertices and 384 indices. A capped cone at the same detail uses 98 vertices and 192 indices. Both use 16-bit indices. M3.2 will register the first rotational shape and connect it to the existing cache, Inspector and persistence paths.
+- The generator calculates exact vertex and index capacities before allocating geometry buffers. A closed 32-segment cylinder uses 132 vertices and 384 indices. A capped cone at the same detail uses 98 vertices and 192 indices. Both use 16-bit indices. M3.2 registers the first rotational shape and connects it to the existing cache, Inspector and persistence paths.
 
 **Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. Sphere and capsule samples exercise the profile contract. Their production parameter handling remains in M3.4 and M3.5.
+
+<a id="m32"></a>
+### M3.2 — Cylinder authoring and rendering
+
+Completed 2026-12-17. Choose **Add scene item → Create Cylinder** to create and select a cylinder under the selection or scene root. Alternatively, change **Mesh → Shape** between Box and Cylinder. Each switch resets geometry to the new defaults in one undoable edit. Transform, material and Cast Shadows stay intact.
+
+| Inspector field | Stored key | Default | Valid input |
+| --- | --- | --- | --- |
+| Radius | `radius` | 0.5 | Positive, with enough float32 precision for the radial detail |
+| Height | `height` | 1 | Positive, with a representable half-height |
+| Radial Segments | `radialSegments` | 32 | Integer from 3 to 512 |
+| Top Cap | `capTop` | true | Boolean |
+| Bottom Cap | `capBottom` | true | Boolean |
+
+The [cylinder definition](../src/Renderer/Drawables/Shapes/cylinder.ts) uses two equal-radius rings around local Y. Removing a cap leaves that end open. Back-face culling follows the material. The [Inspector](../src/Inspector/Mesh.tsx) and server validate numbers and booleans by field. Complete descriptors contain the active shape's fields. A sparse cap override can explicitly store false. No scene migration is required.
+
+**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [saved Inspector checks](../tests/inspector/mesh.jsx) cover creation, live editing, cancellation, shape switching and reload. [Saved rendering checks](../tests/rendering/saved-geometry.mjs) cover picking under mirrored nonuniform scale, outlines, shadows and resource release. Two matching cylinders shared one batch and four geometry buffers with no rebuilds on subsequent frames. Opening one bottom cap reduced its index count from 384 to 288. The [studio check](../tests/rendering/showcase/visual.mjs) verifies texture orientation on the side and top cap using a lit material.
+
+<a id="m321"></a>
+### M3.2.1 — Cylinder rim bevels
+
+Define radius limits for one and two closed ends, how open ends behave, and how to handle a vanishing flat cap or straight wall. Preserve requested values during resizing. Test precision limits, UVs, normals, cache identity, Inspector feedback and round trips before starting M3.3.
 
 ### Remaining M3 work
 
