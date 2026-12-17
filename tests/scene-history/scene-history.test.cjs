@@ -398,6 +398,7 @@ const editing = load('src/Properties/Editing.ts', {
 });
 const references = load('src/Scene/SceneObjectReference.ts');
 const sceneImports = {
+  'wgpu-matrix': matrix,
   '../SceneObjectReference': references,
   '../ReferenceRemapper': load('src/Scene/ReferenceRemapper.ts', { './SceneObjectReference.ts': references }),
   '../../Properties/Components': componentDefinitions,
@@ -6782,13 +6783,18 @@ function playerControls(node) {
 
 // Use the production SceneObject so explicit renames and player field synchronization
 // follow the same paths as a scene opened by the editor.
-async function nestedPersistenceScene(t, player = false, components = {}) {
+async function connectTestDatabase(t) {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
     user: process.env.DB_USER, database: process.env.DB_DATABASE,
   });
   await db.connect();
   t.after(() => db.end());
+  return db;
+}
+
+async function nestedPersistenceScene(t, player = false, components = {}) {
+  const db = await connectTestDatabase(t);
   const actor = await createScene(db, 'Actor');
   const rig = await createScene(db, 'Rig');
   const world = await createScene(db, 'Stage');
@@ -9306,4 +9312,104 @@ test('playback owns a temporary camera placement and follows structural history'
   } finally {
     await db.end();
   }
+});
+
+test('combined Transform saves one atomic edit, skips equivalent poses and rejects stale writes', async (t) => {
+  const db = await connectTestDatabase(t);
+  const main = await createScene(db, 'Combined transform');
+  const scene = await PropertyScene.fromDescriptor(main);
+  const parent = await scene.addChild(undefined, 'Parent', scene.root);
+  const node = await scene.addChild(undefined, 'Child', parent);
+  const live = node.transformRuntime;
+  const read = async () => (await db.query(
+    'select props from components where scene_object_id = $1 and type = $2', [node.sceneObject.id, 'Transform'],
+  )).rows[0].props;
+  const before = await read();
+  const history = scene.sceneUndo.length;
+  const patch = t.mock.method(Http.default, 'patch');
+  const pose = { translate: [3, 4, 5], rotate: [0, 1, 2], scale: [-1, 2, 3] };
+  const input = { ...pose, translate: [...pose.translate] };
+  const saving = scene.commitTransform(node, input);
+  input.translate[0] = 10;
+  assert.equal(await saving, true);
+  assert.equal(patch.mock.callCount(), 1);
+  assert.match(patch.mock.calls[0].arguments[0], /Transform\/properties$/);
+  assert.equal(scene.sceneUndo.length, history + 1);
+  assert.deepEqual(await read(), pose);
+  assert.deepEqual([...live.position], pose.translate);
+  assert.deepEqual([...live.rotation], pose.rotate);
+  assert.deepEqual([...live.scale], pose.scale);
+  await scene.stepSceneHistory('undo');
+  assert.deepEqual(await read(), before);
+  assert.deepEqual([...live.position], before.translate);
+  assert.deepEqual([...live.rotation], before.rotate);
+  assert.equal(await scene.commitTransform(node, { translate: [1e-8, 0, 0], rotate: [0, 0, 2 * Math.PI] }), false);
+  assert.equal(await scene.commitTransform(node, { translate: [1, 2, 3], rotate: [0, NaN, 1] }), false);
+  assert.equal(patch.mock.callCount(), 2);
+  assert.equal(scene.canRedoScene, true);
+  await scene.stepSceneHistory('redo');
+  assert.deepEqual(await read(), pose);
+  const stale = scene.commitTransform(node, before);
+  parent.transformRuntime.setPosition(1, 0, 0);
+  assert.equal(await stale, false);
+  assert.equal(patch.mock.callCount(), 3);
+  assert.match(scene.saveErrors.get('transform-command'), /parent changed/);
+  const external = { ...pose, rotate: [1, 2, 3] };
+  await db.query('update components set props = $1 where scene_object_id = $2 and type = $3',
+    [JSON.stringify(external), node.sceneObject.id, 'Transform']);
+  assert.equal(await scene.commitTransform(node, before), false);
+  assert.equal(patch.mock.callCount(), 4);
+  assert.deepEqual(await read(), external);
+  assert.deepEqual([...live.position], pose.translate);
+  assert.deepEqual([...live.rotation], pose.rotate);
+  assert.equal(scene.sceneUndo.length, history + 1);
+  assert.equal(scene.sceneHistoryPending, false);
+});
+
+test('combined Transform preserves sparse prefab overrides, pending edits, Apply and Revert', async (t) => {
+  const { db, scene, local: first, sibling, reopened } = await nestedPersistenceScene(t, false, {
+    Transform: { translate: [1, 2, 3] },
+  });
+  const modifier = first.getTopLevelModifierNode().modifierNode;
+  const read = async () => (await db.query(
+    'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
+    [scene.id, modifier.id],
+  )).rows[0]?.scene_object.Transform;
+  const pose = { translate: [4, 5, 6], rotate: [0, 1, 0] };
+  const scale = [2, 1, 1];
+  const update = t.mock.method(scene, 'updateOverride');
+  scene.setTransformAxis(first, 'scale', 0, 2);
+  assert.equal(await scene.commitTransform(first, pose), true);
+  assert.equal(update.mock.callCount(), 2);
+  assert.deepEqual(await read(), { ...pose, scale });
+  assert.deepEqual([...sibling.transformRuntime.position], [1, 2, 3]);
+  assert.deepEqual([...first.transformRuntime.position], pose.translate);
+  await scene.stepSceneHistory('undo');
+  assert.deepEqual(await read(), { scale });
+  assert.deepEqual([...first.transformRuntime.position], [1, 2, 3]);
+  assert.equal(first.sceneObject.components.Transform.rotate.override, false);
+  await scene.stepSceneHistory('redo');
+  assert.deepEqual(await read(), { ...pose, scale });
+  assert.equal(first.sceneObject.components.Transform.rotate.override, true);
+  await scene.revertOverride(first, modifier, 'Transform', 'rotate');
+  assert.deepEqual(await read(), { translate: pose.translate, scale });
+  await scene.applyOverride(first, modifier, 'Transform', 'translate');
+  assert.deepEqual(await read(), { scale });
+  assert.deepEqual([...sibling.transformRuntime.position], pose.translate);
+  assert.equal(await scene.commitTransform(first, pose), true);
+  assert.deepEqual(await read(), { rotate: pose.rotate, scale });
+  const [saved, other] = await reopened();
+  assert.deepEqual([...saved.transformRuntime.rotation], pose.rotate);
+  assert.deepEqual([...other.transformRuntime.rotation], [0, 0, 0]);
+  assert.equal(scene.saveErrors.size, 0);
+  // A second editor changed the same override. The stale editor must retain both original channels.
+  const history = scene.sceneUndo.length;
+  const replacement = { translate: [8, 3, 9], rotate: [1, 0, 0] };
+  assert.equal(await saved.scene.commitTransform(saved, replacement), true);
+  assert.equal(await scene.commitTransform(first, { translate: [3, 2, 1], rotate: [0, 0, 1] }), false);
+  assert.deepEqual(await read(), { ...replacement, scale });
+  assert.deepEqual([...first.transformRuntime.position], pose.translate);
+  assert.deepEqual([...first.transformRuntime.rotation], pose.rotate);
+  assert.equal(scene.sceneUndo.length, history);
+  assert.ok(scene.saveErrors.has('transform-command'));
 });

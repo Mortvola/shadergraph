@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C5, C6.0 and C6.1 are complete. C6.2 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C5 and C6.0 through C6.2 are complete. C6.3 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -363,7 +363,7 @@ C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-res
 
 - [x] **C6.0** — Define camera commands, pose conversion, gesture lifetime, persistence and history. Completed December 17, 2026. Reviewed the editor and server save paths. The following decisions specify future behavior.
 - [x] **C6.1** — Support arbitrary editor poses and lens settings. Verified world and local pose conversions on December 17, 2026.
-- [ ] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery.
+- [x] **C6.2** — Save a combined Transform edit and verify history, prefab overrides and recovery. Completed December 17, 2026.
 - [ ] **C6.3** — Add both alignment commands and verify their distinct effects on the scene.
 - [ ] **C6.4** — Extend object creation on the server and add Create Camera from View.
 - [ ] **C6.5** — Add explicit piloting in Camera View and verify gesture boundaries and cancellation.
@@ -413,6 +413,14 @@ Finish outstanding property drafts and serialize with the [scene save queue](../
 - **Creation.** The sibling `game-server` currently builds an identity Transform in `SceneObjectsController.uploadSceneObject`. Extend `createSceneObject` in `app/validators/scene_object.ts` and `POST /api/scene-objects/:sceneId` with an optional `transform` containing required `translate` and `rotate` vectors of three finite numbers each. Default to identity when omitted and use unit scale. Pass the lens through the existing Camera component payload. Write the initial Transform, Camera and parent placement in the same transaction before capturing the subtree history token. Reuse `Scene.addChild` and its create history entry. Redo must restore the exact shot without follow-up edits. Deploy server support before enabling the command.
 
 On rejection, restore the saved state, report the failure and leave history intact. Test a conflict on the second vector and an invalid creation payload. Neither may leave a partial write or orphan. Ensure a late response cannot overwrite a newer preview or select an object in another hierarchy.
+
+#### C6.2 implementation and verification
+
+Use `await scene.commitTransform(node, { translate, rotate })` for a completed authoring command. The [scene API](../src/Scene/Types/Types.ts) accepts any subset of local position, XYZ rotation in radians and scale. It copies the vectors synchronously, so the caller can reuse conversion storage. Keep temporary gesture previews separate and release them before committing. Existing Inspector and viewport gestures retain their own grouping.
+
+[Scene](../src/Scene/Types/Scene.ts) finishes pending edits and rechecks the placement and world revision in the save queue. It compares against confirmed, inherited fields. Position differences up to 0.000001 per axis and equivalent quaternion orientations count as unchanged. Scale uses exact comparison so changing a small value to zero remains possible. Only changed vectors enter the existing property or override transaction. Success publishes the confirmed fields and records one undo entry. The method returns true only for a saved edit. A rejected request leaves the previous pose and history intact and reports the error under `transform-command`.
+
+The [scene-history suite](../tests/scene-history/scene-history.test.cjs) passed all 158 tests against a temporary database. Coverage includes request counts, input reuse, undo and redo, a conflict on the second vector, parent movement while queued and a competing editor on a nested placement. Reload, sibling isolation, pending axis edits, Apply and Revert were verified. The existing server handles these transactions.
 
 #### Pilot controls (C6.5)
 

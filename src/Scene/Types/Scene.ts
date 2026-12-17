@@ -1,5 +1,6 @@
 import { descendants, SceneReferenceIndex, type ReferenceBinding, type SceneObjectReference } from '../SceneObjectReference';
 import { ReferenceRemapper } from '../ReferenceRemapper';
+import { quatd } from 'wgpu-matrix';
 import { comparer, observable, runInAction } from 'mobx';
 import { transformProperties } from '../../Properties/Components';
 import {
@@ -15,7 +16,8 @@ import type {
   NodeId,
   ComponentPropertyInput, ComponentPropertyOptions, ComponentPropertyTarget, ComponentPropertyValue, PropertyEdit,
   NodesResponse2, SceneId, SceneInterface, SceneItemType, SceneObjectDescriptor,
-  SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPropsDescriptor, TreeNodeDescriptor,
+  SceneObjectInterface, SceneObjectModifications, TransformChannel, TransformPatch, TransformPropsDescriptor,
+  TreeNodeDescriptor,
 } from './Types';
 import SceneNode, { type ParentDescriptor } from './SceneNode';
 import SceneObject, { type ComponentMap } from './SceneObject';
@@ -109,6 +111,9 @@ type ComponentPropertyEdit = {
 
 type FieldState = { value: ComponentPropertyValue; override: boolean };
 
+type PropertyWrite = Pick<ComponentPropertyDraft,
+  'objectId' | 'componentType' | 'path' | 'value' | 'defaultValue' | 'placement'>;
+
 type ComponentPropertyDraft = {
   field: object;
   key: string;
@@ -185,6 +190,15 @@ type SceneEdit = CameraEdit | TransformEdit | ComponentPropertyEdit | ComponentP
 type RecordedSceneEdit = SceneEdit & { label: string };
 
 const transformLabels = { translate: 'Position', rotate: 'Rotation', scale: 'Scale' };
+
+function sameTransformVector(channel: TransformChannel, before: number[], after: number[]) {
+  // Do not round a small nonzero scale to zero. That changes parent invertibility.
+  if (channel === 'scale') return before.every((v, i) => v === after[i]);
+  if (channel === 'translate') return before.every((v, i) => Math.abs(v - after[i]) <= 1e-6);
+  const a = quatd.fromEuler(before[0], before[1], before[2], 'xyz');
+  const b = quatd.fromEuler(after[0], after[1], after[2], 'xyz');
+  return Math.abs(quatd.dot(a, b)) >= 1 - 1e-13;
+}
 
 function propertyLabel(property: string) {
   const words = property.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
@@ -949,7 +963,7 @@ class Scene implements SceneInterface {
     this.objects.get(objectId)?.components.set(componentType, props);
   }
 
-  private async persistPropertyDrafts(drafts: ComponentPropertyDraft[]) {
+  private async persistPropertyDrafts(drafts: PropertyWrite[], label?: string) {
     const [{ objectId, componentType, placement }] = drafts;
     if (placement) {
       const { address, modifier, target } = placement;
@@ -977,7 +991,7 @@ class Scene implements SceneInterface {
     if (changes.some(({ before, after }) => !comparer.structural(before, after))) {
       const edit: ComponentPropertyEdit = { kind: 'component-property', objectId, componentType, changes };
       await this.persistComponentProperties(edit, false);
-      this.recordSceneEdit(edit, componentEditLabel(changes.map(({ path }) => path), componentType));
+      this.recordSceneEdit(edit, label ?? componentEditLabel(changes.map(({ path }) => path), componentType));
     }
   }
 
@@ -1025,6 +1039,72 @@ class Scene implements SceneInterface {
     if (group?.node !== node || group.channel !== channel || group.axis !== axis) return;
     this.transformGroup = undefined;
     this.flushTransformDraft();
+  }
+
+  // Commit a complete local edit. Leave live previews to the gesture owner and publish only confirmed fields.
+  async commitTransform(node: SceneNode, patch: TransformPatch): Promise<boolean> {
+    if (this.sceneHistoryPending || !this.isOpenPlacement(node)) return false;
+    const componentType = ComponentType.Transform;
+    const objectId = node.sceneObject.id;
+    const owned = node.sceneObject.isTopLevel && !node.modifierNode;
+    const modifier = owned ? undefined : node.getTopLevelModifierNode()?.modifierNode;
+    if (!owned && !modifier) return false;
+    const placement = modifier && {
+      modifier, address: Scene.overrideAddress(node, modifier), objectId, componentType,
+      target: { nodeId: node.id, sceneId: node.sceneId },
+    };
+    // Snapshot before awaiting the queue. Camera and gizmo callers can reuse their scratch vectors.
+    const vectors: { channel: TransformChannel; value: number[] }[] = [];
+    for (const channel of Object.keys(patch) as TransformChannel[]) {
+      if (!Object.hasOwn(transformLabels, channel)) return false;
+      try {
+        vectors.push({ channel, value: transformProperties.fields[channel].codec.decode(patch[channel]) });
+      } catch (error) {
+        if (error instanceof TypeError) return false;
+        throw error;
+      }
+    }
+    if (!vectors.length) return false;
+    const parent = node.parent;
+    const revision = node.renderNode.worldRevision;
+    this.cancelViewportDrag?.();
+    if (this.changedPreview && !this.changedPreview.commit()) return false;
+    const wasSaving = this.transformSavePending;
+    const wasSavingProperty = this.propertySavePending;
+    this.finishPropertyEdits();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    let saved = false;
+    try {
+      await this.saves.enqueue('transform-command', 'Could not save the transform.', async () => {
+        if ((wasSaving && this.saves.errors.has('transform-edit'))
+          || (wasSavingProperty && this.saves.errors.has('component-property-edit'))) return;
+        const base = this.objects.get(objectId)?.components.get(componentType);
+        if (!base || !this.isOpenPlacement(node) || node.parent !== parent || node.sceneObject.id !== objectId
+          || node.renderNode.worldRevision !== revision
+          || (placement && (node.getTopLevelModifierNode()?.modifierNode !== modifier
+            || !comparer.structural(placement.address, Scene.overrideAddress(node, placement.modifier))))) {
+          throw new Error('The target or its parent changed before the transform could be saved.');
+        }
+        const fields = resolveFields(componentType, base, placementLayers(node));
+        const writes: PropertyWrite[] = [];
+        for (const { channel, value } of vectors) {
+          const field = transformProperties.fields[channel];
+          const prior = field.codec.decode(fields.get(channel)?.value ?? field.defaultValue);
+          if (sameTransformVector(channel, prior, value)) continue;
+          writes.push({
+            objectId, componentType, placement, path: [channel], value: { value }, defaultValue: field.defaultValue,
+          });
+        }
+        if (!writes.length) return;
+        const propagate = this.preparePropagation(objectId, componentType, placement ? node : undefined);
+        await this.persistPropertyDrafts(writes, 'Change Transform');
+        saved = true;
+        propagate();
+      });
+      return saved;
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
   }
 
   setTransformPosition(node: SceneNode, position: [number, number, number]): void {

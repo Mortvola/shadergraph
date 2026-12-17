@@ -106,6 +106,8 @@ export interface SceneInterface {
 
   finishTransformAxis(node: SceneNode, channel: TransformChannel, axis: 0 | 1 | 2): void;
 
+  commitTransform(node: SceneNode, patch: TransformPatch): Promise<boolean>;
+
   setTransformPosition(node: SceneNode, position: [number, number, number]): void;
 
   finishTransformPosition(node: SceneNode, restore?: [number, number, number]): void;
@@ -278,6 +280,8 @@ type ComponentPropertyField<T extends ComponentPropertyValue> = {
 };
 
 export type TransformChannel = 'translate' | 'rotate' | 'scale';
+
+export type TransformPatch = Partial<Record<TransformChannel, readonly [number, number, number]>>;
 
 export type TransformPropsDescriptor = {
   enabled?: boolean;
