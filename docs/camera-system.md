@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4 complete. C5 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4 and C5.0 complete. C5.1 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -48,7 +48,7 @@ Resolve inheritance on authored changes. Read direct live values during renderin
 
 Use the object's world position, including displacement from its parent. Compose rotations to obtain a rigid camera orientation. Parent or local scale must never stretch the image or change the lens. Cover rotated children under nonuniform parent scale in tests.
 
-Keep lens and framing controls on the camera. Keep environment lighting, skybox, fog and the default camera on the scene. Consider reusable rendering profiles for anti-aliasing, shadow quality, bloom, ambient occlusion and color processing. A security camera could use a cheaper profile than the main view.
+Keep the lens on the camera. The viewport owns output framing in C5. Keep environment lighting, skybox, fog and the default camera on the scene. Consider reusable rendering profiles for anti-aliasing, shadow quality, bloom, ambient occlusion and color processing. A security camera could use a cheaper profile than the main view.
 
 ## Milestones
 
@@ -211,13 +211,75 @@ Separate objects at the same screen position can obscure each other's icons. Sel
 <a id="c5"></a>
 ### C5 — Switch between Scene, Camera and Game views
 
-| Mode | View source | Interaction |
-| --- | --- | --- |
-| Scene | Editor camera | Free navigation and normal scene editing |
-| Camera | Selected preview camera | Locked by default. Show the framing boundary and mask unused space for a fixed aspect ratio. |
-| Game | Active camera during play, default camera at rest | Clean output without icons, outlines, handles, guides or the editor ground plane |
+#### Delivery plan
 
-Switching modes must preserve the prior editor pose, scene history and runtime selection. Game View must work without starting simulation. Test picking within a letterboxed viewport and switching scenes while previewing. Consider target resolution presets, background color and skybox selection here.
+- [x] **C5.0** — Define the mode, ownership, framing and frame evaluation contracts below. Completed December 17, 2026. This is a design milestone. The running editor still uses Scene View.
+- [ ] **C5.1** — Choose the render camera after evaluating animation and transforms. Add transient active camera selection to the playback session and test its lifetime.
+- [ ] **C5.2** — Implement shared framing, aspect controls, the image rectangle and pointer conversion. Use the output aspect for camera guides.
+- [ ] **C5.3** — Add the mode control and locked Camera View with an explicit preview picker, mesh selection and optional selection outlines.
+- [ ] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
+- [ ] **C5.5** — Handle scene switches, cached re-entry, prefab isolation, structural edits, undo, redo and recovery. Release stale bindings and input capture.
+- [ ] **C5.6** — Verify end-to-end interaction, output isolation, performance and resource lifetime. Document controls and measured results.
+
+#### C5.0 viewport contract
+
+Offer **Scene**, **Camera** and **Game** on the main viewport. Display one view at a time. Changing modes is independent of starting, pausing or stopping playback.
+
+| Behavior | Scene | Camera | Game |
+| --- | --- | --- | --- |
+| View source | Editor navigation camera | Explicit preview placement | Session active placement, otherwise the scene default |
+| Navigation | Orbit, zoom and move | Locked | Locked |
+| Viewport selection | Meshes, icons and handles | Meshes inside the image | None |
+| Viewport dragging | Existing editing gestures | None | None |
+| Selection outline | Honor editor preference | Honor editor preference | Hidden |
+| Icons, guides, handles and range circles | Existing behavior | Hidden | Hidden |
+| Editor ground plane and its shadows | Existing behavior | Hidden | Hidden |
+| Framing | Entire viewport | Output frame with boundary | Clean output frame |
+
+The lock applies to viewport gestures. The hierarchy and Inspector remain available. Editing a Transform or lens there updates the image through the existing property and history paths. In Game View keep editor diagnostics, timing displays and controls outside the image. Do not hide authored scene geometry that happens to serve as a floor.
+
+#### Ownership and transitions
+
+- **Editor viewport.** [MainView](../src/MainView.tsx) owns the mode, preview binding and aspect choice. Open a scene in Scene View. Leave the editor camera and its stored navigation preferences untouched while looking through another camera. Stop held movement and cancel unfinished viewport drags on departure. Restore the same pose, lens and editor display preferences on return. A view switch creates no scene edit, prefab override or database write.
+- **Camera View.** On first entry, use the selected camera placement if available. Otherwise show the camera picker. List placements with hierarchy context so repeated prefab instances can be distinguished. Keep the preview pinned while selecting other objects, including other cameras. Use the picker to change shots. Retain that choice across mode switches within the same hierarchy. Neither preview selection nor the picker changes the saved default or the running shot.
+- **Saved scene.** The C3 default remains the only persisted camera selection. **Make Active Camera** and **Clear Default Camera** retain their existing scene history behavior. A default change updates Game View at rest and initializes the next playback session. It leaves an existing session's shot unchanged.
+- **Playback session.** [Playback](../src/Animation/Playback.ts) initializes the active placement from the default when a session starts, including a seek from rest. Provide an in-memory operation to switch to a compatible placement in the running scene. Reject foreign or invalid targets without losing the current shot. Pause, resume, seeks within the session and pausing at the end retain the shot. Restarting after completion initializes it again. Stop or disposal releases it. A pinned clip preview alone does not start a session. Neither switching modes nor changing the active shot resets time or creates history.
+- **Game View.** Use session lifetime (`active`) to choose the source. The `playing` flag only controls time advancement. At rest show the default without invoking Play or resetting simulation. An active session with an unavailable shot stays unavailable even if the saved default is valid.
+
+Use the [scene reference rules](scene-object-references.md) for placement identity. Resolve on selection or structural change and retain the live handle for frame evaluation. Follow verified remaps and recheck compatibility after component changes. Never choose a replacement by name, list order or a reused ID. Inactive ancestors and removed components keep their diagnostic binding so reactivation or restoration can recover it. Deletion follows the existing removal and history rules.
+
+When a source is unavailable, clear the previous image and disable image picking. Use the [reference diagnostics](../src/Scene/SceneObjectReference.ts) to distinguish unassigned, invalid, missing, ambiguous, conflicting, incompatible and inactive targets. Offer **Scene** as a way back, the preview picker in Camera View, and guidance to repair the default or stop playback in Game View. Never silently render through the editor camera or another placement. Entering a different scene or prefab isolation clears the preview and returns to Scene View. Dispose the previous root's session and listeners. On return, revalidate the containing scene's saved default and leave its editor navigation intact. With no scene, keep free editor navigation available.
+
+#### Frame evaluation and output
+
+[Renderer](../src/Renderer/Renderer.ts) currently copies the editor pose before playback evaluates transforms. [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) can also present inside an ordinary update. C5.1 must cover both paths so a moving camera, its billboards and the rendered image agree in the same frame.
+
+1. Advance the existing animation and simulation clocks once. Retain any required fixed steps, including their intermediate transforms. Complete the final sampled pose and world transforms before reading the scene camera.
+2. Choose the source for the current mode. Evaluate the live placement with `CameraRuntime.prepareView` and honor its availability result. Use an independent [RenderView](../src/Renderer/RenderView.ts) for scene cameras so their lens never overwrites the editor lens. Only Scene View advances editor navigation.
+3. Present view-dependent particles from the final pose. Keep simulation independent of camera choice. Avoid a second presentation from the ordinary update path. Paused camera changes still update billboards without advancing particle state.
+4. Use the same evaluated view and target dimensions for uniforms, lighting, shadows, drawing and the submitted picking snapshot. Suppress editor-only contributions before draw and shadow submission. Publish the snapshot only after a successful submission. Ignore stale asynchronous results after changing mode, scene or target.
+5. Keep preview renderers independent. Switching modes must not recreate the scene, restart playback, advance simulation again or add an extra scene render pass. An unavailable camera must not stall playback. Keep reference resolution, hierarchy searches for camera selection and authored property reads out of the frame loop.
+
+#### Framing and picking
+
+Start with **Free**, **16:9**, **16:10**, **4:3**, **1:1**, **9:16** and **Custom**. Default to Free. Accept finite, positive custom width and height values as a ratio. Keep the last valid frame during incomplete input. Share the aspect choice between Camera and Game views for the editor session. Keep it independent of render scale, camera components and scene history.
+
+Free fills the available viewport. For a fixed ratio, center the largest matching image rectangle inside the viewport and mask the remaining area. [Canvas3d](../src/Canvas3d.tsx) must distinguish CSS layout pixels from device pixels and scaled GPU dimensions. Apply render scale to the fitted image and preserve its aspect when limiting texture size. Use the same effective output aspect for the selected camera's Scene View frustum. The Scene navigation lens continues to use the full viewport.
+
+Map pointer coordinates relative to the displayed image rectangle. Reject points in the bars before hit testing, without changing selection. Convert normalized image coordinates to WebGPU clip coordinates with Y inverted and depth endpoints 0 and 1. Use the matching submitted inverse matrix. Invalidate stale picking data during resize and view changes.
+
+#### Acceptance checks
+
+| Step | Evidence required |
+| --- | --- |
+| C5.1 | Animate a camera parent and compare the sampled pose, billboard axes and submitted frame. Exercise both projections, paused seeks, restart, active switches and stop. Verify unchanged history and identical simulation state across modes. |
+| C5.2 | Check center, edges and bars in landscape and portrait layouts, custom ratios, resize, device pixel ratio and render scale changes. Compare the guide to the output framing. |
+| C5.3 | Preview one of two identical prefab cameras. Select another object and edit it through the Inspector. Verify the shot stays pinned, navigation and dragging are blocked, and returning to Scene restores the original view. |
+| C5.4 | Compare output at rest, playing and paused. Check floor shadows, range circles, outlines, guides and icons are absent. Test an unassigned default and an invalid active shot without fallback. |
+| C5.5 | Exercise disable, removal, deletion, undo, reparenting, prefab conversion, isolation and cached scene switching. Check exact placement identity, diagnostic recovery and release of old listeners. |
+| C5.6 | Extend the C4 browser and WebGPU checks. Compare camera uploads, presentation counts, frame cost and retained references across repeated mode switches. Verify shader previews and saved editor preferences remain unaffected. |
+
+C6 owns piloting and alignment. C8 covers simultaneous previews. Defer fixed-resolution output and render targets to C9. Background color, skybox selection and environment lighting require a separate environment design.
 
 <a id="c6"></a>
 ### C6 — Align, create and pilot cameras
@@ -246,7 +308,7 @@ Start with a small live preview of the selected camera in Scene View. Compare on
 <a id="c9"></a>
 ### C9 — Support render targets, viewport rectangles and culling masks
 
-Add texture outputs, normalized viewport X/Y/width/height and layer visibility. Exercise split-screen, picture-in-picture, minimaps, security monitors and rearview mirrors. Define render ordering, clear behavior, target resizing and feedback-loop prevention. Consider camera stacking and reflection probes separately.
+Add fixed-resolution presets, texture outputs, normalized viewport X/Y/width/height and layer visibility. Exercise split-screen, picture-in-picture, minimaps, security monitors and rearview mirrors. Define render ordering, clear behavior, target resizing and feedback-loop prevention. Consider camera stacking and reflection probes separately.
 
 <a id="c10"></a>
 ### C10 — Sequence shots and add advanced controls
@@ -259,7 +321,6 @@ Consider follow and look-at controls, priority-based temporary cameras, exposure
 
 | Before | Question |
 | --- | --- |
-| C5 | Which aspect presets, background settings and framing controls belong in the initial UI? |
 | C6 | Should aligning an existing camera copy lens settings as well as pose? |
 | C8 | What preview resolution, refresh policy and shadow budget keep the editor responsive? |
 | C10 | How should scripts, sequences and temporary gameplay cameras arbitrate active camera changes? |
