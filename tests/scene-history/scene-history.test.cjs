@@ -9217,7 +9217,9 @@ test('playback owns a temporary camera placement and follows structural history'
     assert.equal(playback.activeCameraStatus, 'unassigned');
     await scene.setDefaultCamera(first);
     assert.equal(playback.gameCameraRuntime, undefined);
+    assert.equal(playback.gameCameraStatus, 'unassigned');
     playback.stop();
+    assert.equal(playback.gameCameraStatus, 'resolved');
     assert.equal(playback.gameCameraRuntime, first.cameraRuntime);
     playback.seek(0.5);
     assert.equal(playback.activeCamera, first);
@@ -9249,6 +9251,7 @@ test('playback owns a temporary camera placement and follows structural history'
     second.transformRuntime.enabled = true;
     await scene.deleteNode(second);
     assert.equal(playback.activeCameraStatus, 'missing');
+    assert.equal(playback.gameCameraStatus, 'missing');
     assert.equal(playback.gameCameraRuntime, undefined);
     assert.equal(playback.setActiveCamera(second), false);
     await scene.stepSceneHistory('undo');

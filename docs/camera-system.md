@@ -1,6 +1,6 @@
 # Camera system design and implementation plan
 
-**Status — C1 through C4 and C5.0–C5.3 complete. C5.4 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
+**Status — C1 through C4 and C5.0–C5.4 complete. C5.5 is next.** C1–C7 cover the initial authoring and runtime work. C8–C10 extend it to multiple views, render targets and sequencing. These milestones are independent of the [property](property-system.md) and [animation](animation-system.md) roadmaps.
 
 **Goal.** In The Music Room, frame a shot of the piano, create a camera from that view, then navigate away and return to the saved composition. Animate a move toward the sheet music and preview it without changing the saved camera or advancing the simulation twice.
 
@@ -217,13 +217,13 @@ Separate objects at the same screen position can obscure each other's icons. Sel
 - [x] **C5.1** — Playback-owned camera selection, final-pose camera evaluation and separate particle simulation and presentation. Completed December 17, 2026.
 - [x] **C5.2** — Implement shared framing, aspect controls, the image rectangle and pointer conversion. Use the output aspect for camera guides.
 - [x] **C5.3** — Add the mode control and locked Camera View with an explicit preview picker, mesh selection and optional selection outlines.
-- [ ] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
+- [x] **C5.4** — Add Game View, clean output at rest and during playback, and unavailable-camera diagnostics.
 - [ ] **C5.5** — Handle scene switches, cached re-entry, prefab isolation, structural edits, undo, redo and recovery. Release stale bindings and input capture.
 - [ ] **C5.6** — Verify end-to-end interaction, output isolation, performance and resource lifetime. Document controls and measured results.
 
 #### C5.0 viewport contract
 
-Offer **Scene**, **Camera** and **Game** on the main viewport. Display one view at a time. Changing modes is independent of starting, pausing or stopping playback.
+Offer **Scene**, **Camera** and **Game** on the main viewport. Display one view at a time. Changing modes never changes playback. Playback leaves the view alone by default.
 
 | Behavior | Scene | Camera | Game |
 | --- | --- | --- | --- |
@@ -264,7 +264,7 @@ When a source is unavailable, clear the previous image and disable image picking
 
 - `playback.activeCamera` exposes the session's expanded node. `activeCameraStatus` reports availability. `setActiveCamera(node)` returns a boolean. It rejects requests outside a session and rejects detached, foreign, ambiguous, inactive or incompatible targets without replacing the shot. A selected placement that later becomes inactive or loses its component stays bound for recovery.
 - `gameCameraRuntime` supplies the live handle for the session or the saved default at rest. The [reference remapper](../src/Scene/ReferenceRemapper.ts) exposes the verified node for single-root references and updates it on structural changes, including replacement at the same address. Reading the shot requires no reference index or descendant walk.
-- `renderer.viewMode` defaults to `scene`. The internal `game` source uses a separate `RenderView` and skips presentation and submission when unavailable. Playback continues. When the source changes while awaiting resources, the obsolete frame cannot publish a picking snapshot. C5.3 exposes Scene and Camera modes. Game View controls and diagnostics remain in C5.4.
+- `renderer.viewMode` defaults to `scene`. The internal `game` source uses a separate `RenderView` and skips presentation and submission when unavailable. Playback continues. When the source changes while awaiting resources, the obsolete frame cannot publish a picking snapshot. C5.3 exposes Scene and Camera modes. C5.4 adds Game View and its diagnostics.
 - [ParticleSystem](../src/Renderer/ParticleSystem/ParticleSystem.ts) advances with `simulate(time)`. The frame driver calls `present(view)` once after the final pose, including paused frames with no simulation step. Existing callers of `update(time, delta, view)` retain the combined behavior for ordinary updates.
 - `npm run test:rendering` exercises the [frame driver](../tests/rendering/playback-camera.mjs) with an animated parent, perspective and orthographic shots, a real billboard and seeded replay. It checks that stationary shots skip redundant camera uploads, switching views preserves simulation state and a superseded frame cannot reach picking. `npm run test:scene-history` covers temporary selection across repeated prefab placements, invalid switches, deletion and undo, component restoration and release on stop. The saved Inspector and animation/reference suites cover existing editor behavior.
 
@@ -282,11 +282,23 @@ Map pointer coordinates relative to the displayed image rectangle. Reject points
 
 #### Locked Camera View (C5.3)
 
-Use the **Scene / Camera** selector in the top toolbar. On first entry, an active camera selected in the hierarchy opens immediately. Otherwise choose a placement from **Preview camera**. Paths include placement IDs when names repeat. The preview stays pinned when selecting a mesh or another camera. Returning to Scene restores navigation. Re-entering Camera in the same hierarchy restores the preview.
+Choose **Camera** in the top toolbar’s viewport selector. On first entry, an active camera selected in the hierarchy opens immediately. Otherwise choose a placement from **Preview camera**. Paths include placement IDs when names repeat. The preview stays pinned when selecting a mesh or another camera. Returning to Scene restores navigation. Re-entering Camera in the same hierarchy restores the preview.
 
 The [preview binding](../src/Scene/CameraPreview.tsx) belongs to the viewport and uses the scene reference tracker. The renderer receives the live camera handle. An unavailable shot displays a status in place of the image and disables picking. Use the picker to switch or return to Scene. **View → Selection Outline** applies to both modes. Camera View hides the editor floor and its shadows, markers, guides, range circles and shadow cascade visualization.
 
 The [saved Inspector test](../tests/inspector/cameraPreview.jsx) checks repeated prefab placements, mesh picking, live edits, navigation locks, loss and recovery of the preview, editor floor submission and cleanup. The [rendering test](../tests/rendering/playback-camera.mjs) switches shots during paused playback and while particle presentation is pending.
+
+#### Game View (C5.4)
+
+Choose **Game** in the viewport selector to see the output at the aspect ratio set in **View → Aspect Ratio**. At rest the image follows the scene default. During a session it follows the active shot, including on pause, after seeking and at the end of playback. Stop returns to the current default. Switching views preserves the pinned Camera View placement and playback time.
+
+Game View disables viewport interactions and hides selection outlines, the camera frame border, editor overlays, shadow cascade colors and GPU timing. It preserves those preferences for other modes. Use the hierarchy and Inspector to select and edit objects. If the camera is unavailable, a message replaces the image and identifies the affected source. Restore the camera, stop the session or return to **Scene** to repair the default.
+
+**View → Switch to Game View on Play** is off by default and saved locally in this browser. Enable it while stopped to switch on the next scene Play. Enable it while playing or paused to switch immediately without changing playback. Pause and the end of playback keep the current view. Disabling the preference or stopping playback restores the previous view, including a pinned camera. If you started in Game, you stay there.
+
+Choosing a view manually cancels automatic restoration for that session. To switch automatically again, turn the preference off and back on. Stop will then restore the most recent manual choice. Stepping, seeking and solo clip playback do not trigger the switch.
+
+The [saved Inspector checks](../tests/inspector/cameraPreview.jsx) compare pixels and GPU pass counts for a fixed shot at rest, playing and paused. They exercise unavailable cameras, default recovery, input isolation and returning to the pinned preview. The [frame tests](../tests/rendering/playback-camera.mjs) cover moving cameras, particle presentation and completed playback.
 
 #### Acceptance checks
 

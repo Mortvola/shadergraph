@@ -1,12 +1,14 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
 import type Renderer from '../Renderer/Renderer';
+import type { ViewMode } from '../Renderer/Renderer';
+import type Playback from '../Animation/Playback';
 import { cameraStatus, type TrackedReference } from './ReferenceRemapper';
 import { descendants, referenceFor, referenceKey, referenceLabels } from './SceneObjectReference';
 import type SceneNode from './Types/SceneNode';
 import styles from '../MainView.module.scss';
 
-type Choice = { root: SceneNode; binding?: TrackedReference; locked: boolean };
+type Choice = { root: SceneNode; binding?: TrackedReference; mode: ViewMode };
 
 const CameraPicker = observer(function CameraPicker({ root, selected, choose }: {
   root: SceneNode; selected?: SceneNode; choose: (node: SceneNode) => void;
@@ -29,14 +31,53 @@ const CameraPicker = observer(function CameraPicker({ root, selected, choose }: 
   </select>;
 });
 
+const GameCameraMessage = observer(function GameCameraMessage({ playback }: { playback: Playback }) {
+  const status = playback.gameCameraStatus;
+  if (status === 'resolved') return null;
+  const source = playback.active ? 'Playback camera' : 'Default camera';
+  let help = 'Select a camera in the hierarchy and choose Make Active Camera in the Inspector.';
+  if (playback.active) help = 'Stop playback to return to the scene default.';
+  else if (playback.root.scene.rootStack.length > 1) help = 'Return to the scene to use its default camera.';
+  else if (status === 'inactive') help = 'Enable the camera and its parents or choose another default camera.';
+  return <div className={styles.cameraMessage} role="status">
+    <div><strong>{source} · {referenceLabels[status]}</strong><br />{help}</div>
+  </div>;
+});
+
 // Called by the observing viewport owner. Selection changes never retarget an existing preview.
-export function useCameraPreview(renderer: Renderer, root?: SceneNode) {
+export function useCameraPreview(renderer: Renderer, root?: SceneNode, playback?: Playback) {
   const [choice, setChoice] = React.useState<Choice>();
   const current = choice?.root === root ? choice : undefined;
-  const locked = !!current?.locked;
+  const [switchOnPlay, setSwitchOnPlay] = React.useState(
+    () => localStorage.getItem('switchToGameViewOnPlay') === 'true',
+  );
+  // Keep the user's choice and its tracked placement intact under the temporary Game view.
+  const [session, setSession] = React.useState<{ playback: Playback; automatic: boolean }>();
+  const active = playback?.active ? playback : undefined;
+  const mode = session?.automatic && session.playback === active ? 'game' : current?.mode ?? 'scene';
+  React.useLayoutEffect(() => {
+    if (session && session.playback !== active) setSession(undefined);
+  }, [active, session]);
+
+  function onScenePlay() {
+    if (playback && session?.playback !== playback) setSession({ playback, automatic: switchOnPlay });
+  }
+
+  const playPreference = <div className="dropdown-item">
+    <label>
+      <input type="checkbox" checked={switchOnPlay} onChange={event => {
+        const enabled = event.currentTarget.checked;
+        setSwitchOnPlay(enabled);
+        if (active) setSession({ playback: active, automatic: enabled });
+        localStorage.setItem('switchToGameViewOnPlay', String(enabled));
+      }} />{' '}
+      Switch to Game View on Play
+    </label>
+  </div>;
+
   const binding = current?.binding;
-  const status = locked ? cameraStatus(binding) : 'unassigned';
-  const node = locked ? binding?.current.node : undefined;
+  const status = mode === 'camera' ? cameraStatus(binding) : 'unassigned';
+  const node = mode === 'camera' ? binding?.current.node : undefined;
   const camera = status === 'resolved' ? node?.cameraRuntime : undefined;
 
   React.useLayoutEffect(() => {
@@ -45,8 +86,8 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode) {
   React.useLayoutEffect(() => () => binding?.dispose(), [binding]);
   React.useLayoutEffect(() => {
     renderer.previewCamera = camera;
-    renderer.viewMode = locked ? 'camera' : 'scene';
-  }, [renderer, locked, camera]);
+    renderer.viewMode = mode;
+  }, [renderer, mode, camera]);
   React.useLayoutEffect(() => () => {
     renderer.viewMode = 'scene';
     renderer.previewCamera = undefined;
@@ -57,23 +98,27 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode) {
     const address = referenceFor(root, target);
     if (!address) return;
     const next = root.scene.references.track([root], address);
-    setChoice({ root, locked: true, binding: next });
+    setChoice({ root, mode: 'camera', binding: next });
   }, [root]);
 
   const controls = root && <div className={styles.viewControls}>
-    <select aria-label="Viewport mode" value={locked ? 'camera' : 'scene'} onChange={event => {
-      const enter = event.currentTarget.value === 'camera';
+    <select aria-label="Viewport mode" value={mode} onChange={event => {
+      const next = event.currentTarget.value as ViewMode;
+      if (session?.automatic) setSession({ ...session, automatic: false });
       const selected = root.scene.selectedNode;
-      if (enter && !current && selected?.cameraRuntime?.active) choose(selected);
-      else setChoice({ root, binding, locked: enter });
+      if (next === 'camera' && !binding && selected?.cameraRuntime?.active) choose(selected);
+      else setChoice({ root, binding, mode: next });
     }}>
       <option value="scene">Scene</option>
       <option value="camera">Camera</option>
+      {playback && <option value="game">Game</option>}
     </select>
-    {locked && <CameraPicker root={root} selected={node} choose={choose} />}
+    {mode === 'camera' && <CameraPicker root={root} selected={node} choose={choose} />}
   </div>;
-  const message = locked && !camera && <div className={styles.cameraMessage} role="status">
-    {status === 'unassigned' ? 'Choose a camera to preview' : 'Preview camera · ' + referenceLabels[status]}
-  </div>;
-  return { controls, locked, message };
+  const message = mode === 'game' && playback
+    ? <GameCameraMessage playback={playback} />
+    : mode === 'camera' && !camera && <div className={styles.cameraMessage} role="status">
+      {status === 'unassigned' ? 'Choose a camera to preview' : 'Preview camera · ' + referenceLabels[status]}
+    </div>;
+  return { controls, mode, message, playPreference, onScenePlay };
 }

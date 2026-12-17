@@ -4,7 +4,7 @@ import createPreviewPlane from '../../src/ShaderEditor/createPreviewPlane';
 import { check } from './input.mjs';
 
 // Read the GPU canvas directly, independently of the editor's DOM overlay.
-async function capture(renderer) {
+export async function capture(renderer) {
   const canvas = renderer.context.canvas;
   const image = document.createElement('canvas');
   image.width = canvas.width;

@@ -1,5 +1,6 @@
 import React from 'react';
 import type Renderer from './Renderer/Renderer';
+import type { ViewMode } from './Renderer/Renderer';
 import type { SceneInterface } from './Scene/Types/Types';
 import styles from './MainView.module.scss';
 import Canvas3d from './Canvas3d';
@@ -9,19 +10,20 @@ import useViewportDrag from './Scene/useViewportDrag';
 import { vec4 } from 'wgpu-matrix';
 import type { SubmittedView } from './Renderer/RenderView';
 
-export default function SceneViewport({ renderer, scene, renderScale, outputAspect, locked, children }: {
+export default function SceneViewport({ renderer, scene, renderScale, outputAspect, mode, children }: {
   renderer: Renderer; scene?: SceneInterface; renderScale: number; outputAspect?: number;
-  locked: boolean; children?: React.ReactNode;
+  mode: ViewMode; children?: React.ReactNode;
 }) {
   const submitted = React.useRef<SubmittedView>();
-  const meshDrag = useViewportDrag(scene, !locked);
+  const interactive = mode !== 'game';
+  const meshDrag = useViewportDrag(scene, mode === 'scene');
 
   React.useLayoutEffect(() => {
     submitted.current = undefined;
-    if (scene) {
+    if (scene && interactive) {
       return renderer.addFrameListener((view) => { submitted.current = view; });
     }
-  }, [renderer, scene]);
+  }, [renderer, scene, interactive]);
 
   const handleViewportPointerDown: React.PointerEventHandler<HTMLCanvasElement> = (event) => {
     if (!scene?.root || !submitted.current?.valid || event.button !== 0 || meshDrag.isDragging()) return;
@@ -43,7 +45,7 @@ export default function SceneViewport({ renderer, scene, renderScale, outputAspe
       for (let node = pending.pop(); node; node = pending.pop()) {
         if (node.renderNode === hit.node) {
           scene.setSelected(node);
-          if (!locked) {
+          if (mode === 'scene') {
             meshDrag.startDrag(event, event.currentTarget, node, submitted.current.viewProjection, hit.point, 3);
           }
           return;
@@ -55,7 +57,7 @@ export default function SceneViewport({ renderer, scene, renderScale, outputAspe
   };
 
   const handleWheel: React.WheelEventHandler<HTMLDivElement> = (event) => {
-    if (locked || meshDrag.isDragging()) {
+    if (mode !== 'scene' || meshDrag.isDragging()) {
       event.stopPropagation();
       return;
     }
@@ -70,9 +72,10 @@ export default function SceneViewport({ renderer, scene, renderScale, outputAspe
   }
 
   return <Canvas3d renderer={renderer} renderScale={renderScale} outputAspect={outputAspect}
-    className={locked ? styles.cameraFrame : undefined} onWheel={handleWheel}
-    pointerHandlers={{ ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown }}>
-    {scene && !locked && <SceneOverlay key={scene.id} renderer={renderer} scene={scene} />}
+    className={mode === 'camera' ? styles.cameraFrame : undefined} onWheel={handleWheel}
+    pointerHandlers={interactive
+      ? { ...meshDrag.pointerHandlers, onPointerDown: handleViewportPointerDown } : undefined}>
+    {scene && mode === 'scene' && <SceneOverlay key={scene.id} renderer={renderer} scene={scene} />}
     {children}
   </Canvas3d>;
 }

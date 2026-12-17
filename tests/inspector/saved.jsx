@@ -147,7 +147,7 @@ window.verifySavedInspector = async ({ world, projectId, clipId }, dragOutside) 
     await verifyCameraNavigation(checkScene, renderer, scene, center);
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
-    await verifyCameraPreview(scene, renderer, first, sibling, input('X'));
+    await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips);
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
     type(input('X'), '0');
     await settle();

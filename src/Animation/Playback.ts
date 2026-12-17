@@ -508,6 +508,10 @@ export default class Playback {
 
   // Game View follows the saved choice only outside a session. Never substitute
   // a different placement when the current camera becomes unavailable.
+  get gameCameraStatus() {
+    return this.active ? this.activeCameraStatus : this.root.scene.defaultCameraStatus;
+  }
+
   get gameCameraRuntime() {
     return this.active ? this.activeCamera?.cameraRuntime : this.root.scene.defaultCameraRuntime;
   }

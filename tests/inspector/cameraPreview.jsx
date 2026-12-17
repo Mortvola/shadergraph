@@ -1,28 +1,36 @@
-/* global document, Event, PointerEvent, WheelEvent */
+/* global document, Event, PointerEvent, WheelEvent, localStorage */
 import { createRoot } from 'react-dom/client';
 import { observer } from 'mobx-react-lite';
 import { useCameraPreview } from '../../src/Scene/CameraPreview';
+import SceneTransport from '../../src/AnimationEditor/SceneTransport';
+import Playback from '../../src/Animation/Playback';
+import { capture } from './cameraOutput.mjs';
 import SceneViewport from '../../src/SceneViewport';
 import { check, settle, finish, type } from './input.mjs';
 
 const Preview = observer(function Preview({ renderer, scene }) {
-  const { controls, locked, message } = useCameraPreview(renderer, scene.root);
+  const { controls, mode, message, playPreference, onScenePlay } =
+    useCameraPreview(renderer, scene.root, renderer.playback);
   return <>
     {controls}
+    {playPreference}
+    <SceneTransport playback={renderer.playback} onScenePlay={onScenePlay} />
     <div style={{ width: 320, height: 200 }}>
-      <SceneViewport renderer={renderer} scene={scene} locked={locked} renderScale={1} outputAspect={1}>
+      <SceneViewport renderer={renderer} scene={scene} mode={mode} renderScale={1} outputAspect={1}>
         {message}
       </SceneViewport>
     </div>
   </>;
 });
 
-export async function verifyCameraPreview(scene, renderer, first, sibling, input) {
+export async function verifyCameraPreview(scene, renderer, first, sibling, input, clips) {
   const host = document.body.appendChild(document.createElement('div'));
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent = '.canvas-wrapper { width:100%; height:100%; position:relative }';
   const view = createRoot(host);
   const original = renderer.context.canvas;
+  const playback = new Playback(scene.root, clips);
+  renderer.playback = playback;
   const start = renderer.start;
   renderer.start = () => {};
   const floor = [...renderer.floor.components][0].drawable;
@@ -120,8 +128,16 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     await change(picker(), selected);
     await draw();
     check(renderer.sceneView.hasPose(sibling.cameraRuntime), 'Unable to choose a camera from the empty state');
+    await verifyGameView({ host, scene, renderer, playback, mode, picker, selected, first, sibling, draw });
+    await verifyPlayPreference(host, mode, picker, selected);
+    check(floors === 2 && scene.sceneUndo.length === count, 'Game View submitted the floor or changed history');
   } finally {
     view.unmount();
+    renderer.setOutlineMesh(null);
+    renderer.showShadowCascades = false;
+    renderer.debugView = false;
+    playback.stop();
+    renderer.playback = undefined;
     host.remove();
     style.remove();
     sibling.parent.transformRuntime.enabled = true;
@@ -133,4 +149,134 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
   }
   check(scene.references.entries.size === bindings && renderer.frameListeners.size === listeners
     && renderer.viewMode === 'scene', 'Preview resources retained after close');
+}
+
+async function verifyGameView({ host, scene, renderer, playback, mode, picker, selected, first, sibling, draw }) {
+  const canvas = host.querySelector('canvas');
+  const status = () => host.querySelector('[role=status]')?.textContent;
+  sibling.resetRuntime();
+  const [x, y, z] = first.transformRuntime.position;
+  function frameCube() {
+    first.transformRuntime.setPosition(x, y, z + 5);
+    first.cameraRuntime.setLens({ nearClip: 1, farClip: 100 });
+  }
+  frameCube();
+  await mode('game');
+  await draw();
+  check(!playback.active && renderer.sceneView.hasPose(first.cameraRuntime), 'Game did not open at rest');
+  check(!picker() && !status() && !host.querySelector('[data-kind]') && !renderer.frameListeners.size,
+    'Game retained editor UI or picking');
+  const rect = canvas.getBoundingClientRect();
+  check(rect.width === 200 && rect.height === 200, 'Game lost output framing');
+  scene.setSelected(first);
+  const offset = renderer.camera.offset;
+  canvas.dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles: true, clientX: rect.left + 100, clientY: rect.top + 100,
+  }));
+  canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, ctrlKey: true, deltaY: 20 }));
+  check(scene.selectedNode === first && renderer.camera.offset === offset, 'Game accepted viewport gestures');
+  const baseline = await capture(renderer);
+  check(baseline.pixels.some((value, i) => value !== baseline.pixels[i % 4]), 'Game comparison image was blank');
+  const compare = async label => {
+    const image = await capture(renderer);
+    check(image.passes === baseline.passes && image.pixels.every((v, i) => v === baseline.pixels[i]),
+      label + ' changed clean Game pixels or GPU passes');
+  };
+  renderer.setOutlineMesh(sibling.renderNode);
+  renderer.showShadowCascades = true;
+  renderer.debugView = true;
+  await compare('Editor preferences');
+  playback.play();
+  frameCube();
+  await compare('Play');
+  playback.pause();
+  await compare('Pause');
+  check(playback.setActiveCamera(sibling), 'Could not change session shot');
+  await draw();
+  check(renderer.sceneView.hasPose(sibling.cameraRuntime), 'Pause lost active shot');
+  sibling.parent.transformRuntime.enabled = false;
+  await draw();
+  check(status()?.includes('Playback camera · Inactive') && status().includes('Stop playback')
+    && !renderer.sceneView.hasPose(first.cameraRuntime), 'Inactive shot fell back to default');
+  playback.stop();
+  await draw();
+  check(!status() && renderer.sceneView.hasPose(first.cameraRuntime), 'Stop did not restore default');
+  first.parent.transformRuntime.enabled = false;
+  await draw();
+  check(status()?.includes('Default camera · Inactive') && status().includes('Enable'), 'Inactive default guidance');
+  first.parent.transformRuntime.enabled = true;
+  await scene.setDefaultCamera(null);
+  await draw();
+  check(status()?.includes('Default camera · Unassigned') && status().includes('Make Active Camera'),
+    'Missing default did not explain recovery');
+  await scene.stepSceneHistory('undo');
+  await draw();
+  check(!status() && renderer.sceneView.hasPose(first.cameraRuntime), 'Default repair did not recover');
+  await mode('camera');
+  await draw();
+  check(picker().value === selected && renderer.sceneView.hasPose(sibling.cameraRuntime), 'Game lost pinned preview');
+}
+
+async function verifyPlayPreference(host, mode, picker, selected) {
+  const preference = host.querySelector('input[type=checkbox]');
+  const current = () => host.querySelector('[aria-label="Viewport mode"]').value;
+  const click = async action => {
+    host.querySelector('[aria-label="' + action + ' scene"]').click();
+    await settle();
+  };
+  const toggle = async () => {
+    preference.click();
+    await settle();
+  };
+  check(!preference.checked, 'Game on Play must default off');
+  await click('Play');
+  check(current() === 'camera', 'Play changed modes without opting in');
+  await toggle();
+  check(current() === 'game', 'Enabling while playing did not switch immediately');
+  await toggle();
+  check(current() === 'camera' && picker().value === selected, 'Disabling while playing lost the pinned camera');
+  await click('Pause');
+  await toggle();
+  check(current() === 'game' && host.querySelector('[aria-label="Play scene"]'),
+    'Enabling while paused did not switch or resumed playback');
+  await toggle();
+  check(current() === 'camera' && picker().value === selected, 'Disabling while paused lost the pinned camera');
+  await click('Stop');
+  await toggle();
+  check(localStorage.getItem('switchToGameViewOnPlay') === 'true', 'Preference was not saved');
+  await click('Step forward');
+  check(current() === 'camera', 'Stepping switched views');
+  await click('Play');
+  check(current() === 'game', 'Play did not switch to Game');
+  await click('Pause');
+  check(current() === 'game', 'Pause restored the previous mode');
+  await click('Play');
+  await click('Stop');
+  check(current() === 'camera' && picker().value === selected, 'Stop lost the pinned camera');
+  await click('Play');
+  await mode('scene');
+  await click('Pause');
+  await click('Play');
+  check(current() === 'scene', 'Resume overrode manual view selection');
+  await click('Stop');
+  check(current() === 'scene', 'Stop overrode manual view selection');
+  await click('Play');
+  check(current() === 'game', 'Manual choice prevented switching in a new session');
+  await click('Stop');
+  check(current() === 'scene', 'Stop did not restore Scene');
+  await click('Play');
+  await mode('camera');
+  await toggle();
+  check(current() === 'camera', 'Disabling after a manual switch restored a stale view');
+  await toggle();
+  check(current() === 'game', 'Re-enabling did not switch to Game');
+  await click('Stop');
+  check(current() === 'camera' && picker().value === selected, 'Stop forgot the new manual choice');
+  await toggle();
+  await mode('game');
+  await click('Play');
+  await toggle();
+  await click('Stop');
+  check(current() === 'game', 'Enabling in Game changed the view on Stop');
+  await toggle();
 }

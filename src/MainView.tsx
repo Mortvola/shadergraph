@@ -27,7 +27,9 @@ const MainView: React.FC = observer(() => {
   const { mainView, scene, project, graph } = store;
 
   const root = scene?.root;
-  const preview = useCameraPreview(mainView, root);
+  const playback = React.useMemo(() => root && !graph ? new Playback(root, project.clips) : undefined,
+    [root, graph, project.clips]);
+  const viewport = useCameraPreview(mainView, root, playback);
 
   const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
@@ -41,7 +43,7 @@ const MainView: React.FC = observer(() => {
     mainView.pointShadowSlotCount = pointShadowSlots;
   }, [mainView, pointShadowSlots]);
   const [gpuTiming, setGpuTiming] = React.useState<GpuTimingSample | null>();
-  const gpuTimingVisible = showGpuTiming && !graph;
+  const gpuTimingVisible = showGpuTiming && !graph && viewport.mode !== 'game';
   React.useEffect(() => {
     if (gpuTimingVisible) {
       setGpuTiming(undefined);
@@ -54,9 +56,9 @@ const MainView: React.FC = observer(() => {
     mainView.fitShadowCascadesToView = fitShadowCascades;
   }, [mainView, fitShadowCascades]);
   React.useLayoutEffect(() => {
-    mainView.showShadowCascades = showShadowCascades && !preview.locked;
+    mainView.showShadowCascades = showShadowCascades;
     return () => { mainView.showShadowCascades = false; };
-  }, [mainView, showShadowCascades, preview.locked]);
+  }, [mainView, showShadowCascades]);
 
   const [floorCastShadows, setFloorCastShadows] = React.useState(
     () => localStorage.getItem('floorCastShadows') !== 'false',
@@ -122,8 +124,6 @@ const MainView: React.FC = observer(() => {
     }
   }
 
-  const playback = React.useMemo(() => root && !graph ? new Playback(root, project.clips) : undefined,
-    [root, graph, project.clips]);
   React.useLayoutEffect(() => {
     mainView.playback = playback;
     return () => {
@@ -172,6 +172,7 @@ const MainView: React.FC = observer(() => {
                     Selection Outline
                   </label>
                 </div>
+                {viewport.playPreference}
                 <AspectRatio value={framing} onChange={setFraming} />
                 <div className="dropdown-item">
                   <label>
@@ -218,16 +219,16 @@ const MainView: React.FC = observer(() => {
                 </div>
               </NavDropdown>
             </Nav>
-            {preview.controls}
-            {playback && <SceneTransport playback={playback} />}
+            {viewport.controls}
+            {playback && <SceneTransport playback={playback} onScenePlay={viewport.onScenePlay} />}
           </Container>
         </Navbar>
         <AnimationDock playback={playback} project={project} open={animationOpen && !graph} node={scene?.selectedNode}
           show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
           <SceneViewport renderer={mainView} scene={scene} renderScale={renderScale}
-            outputAspect={framing.aspect} locked={preview.locked}>
-            {preview.message}
-            {showGpuTiming && (
+            outputAspect={framing.aspect} mode={viewport.mode}>
+            {viewport.message}
+            {gpuTimingVisible && (
               <aside className={styles.gpuTiming} aria-label="GPU timing">
                 {gpuTiming === undefined ? 'Waiting for GPU timing…' : gpuTiming === null ? 'GPU timing unavailable' : (
                   <dl>
@@ -273,7 +274,7 @@ const MainView: React.FC = observer(() => {
                 )}
               </aside>
             )}
-            {showShadowCascades && !preview.locked && (
+            {showShadowCascades && viewport.mode === 'scene' && (
               <ul className={styles.cascadeLegend} aria-label="Shadow cascade colors">
                 {[...shadowCascadeColors, outsideShadowRangeColor].map((color, index) => (
                   <li key={index}>

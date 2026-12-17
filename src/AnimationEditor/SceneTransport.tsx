@@ -5,7 +5,9 @@ import type Playback from '../Animation/Playback';
 import { stepFrame } from '../Animation/Transport';
 import s from './AnimationDock.module.scss';
 
-export default observer(function SceneTransport({ playback }: { playback: Playback }) {
+export default observer(function SceneTransport({ playback, onScenePlay }: {
+  playback: Playback; onScenePlay: () => void;
+}) {
   const solo = playback.solo;
   const time = solo?.time ?? playback.time;
   const playing = solo?.playing ?? playback.playing;
@@ -24,7 +26,14 @@ export default observer(function SceneTransport({ playback }: { playback: Playba
     })}
     {button('Step back', <StepBack />, () => step(-1))}
     {button(playing ? 'Pause' : 'Play', playing ? <Pause /> : <Play />,
-      () => solo ? solo.toggle() : playing ? playback.pause() : playback.play())}
+      () => {
+        if (solo) solo.toggle();
+        else if (playing) playback.pause();
+        else {
+          playback.play();
+          onScenePlay();
+        }
+      })}
     {button('Step forward', <StepForward />, () => step(1))}
     {button('Stop', <Square />, () => solo ? solo.stop() : playback.stop())}
     <input aria-label="Playback time" type="range" min={0} step="any"

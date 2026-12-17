@@ -57,6 +57,8 @@ const requestPostAnimationFrame = (task: (timestamp: number) => void) => {
 const circlesDefs = makeShaderDataDefinitions(circles);
 const circlesStructure = makeStructuredView(circlesDefs.structs.Circles);
 
+export type ViewMode = 'scene' | 'camera' | 'game';
+
 type ViewCamera = Pick<CameraRuntime, 'active' | 'prepareView' | 'cameraToWorld' | 'poseRevision'>;
 
 type BindGroup = {
@@ -72,7 +74,7 @@ class Renderer implements RendererInterface {
 
   clock = new Clock();
   private session?: Playback;
-  private mode: 'scene' | 'camera' | 'game' = 'scene';
+  private mode: ViewMode = 'scene';
   private preview?: ViewCamera;
 
   set previewCamera(camera: ViewCamera | undefined) {
@@ -98,7 +100,7 @@ class Renderer implements RendererInterface {
   }
 
   get viewMode() { return this.mode; }
-  set viewMode(value: 'scene' | 'camera' | 'game') {
+  set viewMode(value: ViewMode) {
     if (this.mode === value) return;
     if (this.mode === 'scene') this.camera.stopMovement();
     this.mode = value;
@@ -715,7 +717,7 @@ class Renderer implements RendererInterface {
         timedFrame?.recordPass('Geometry'),
       );
 
-      if (this.debugView) {
+      if (this.mode === 'scene' && this.debugView) {
         this.decalPass!.render(
           canvasView, this.depthTextureView!, commandEncoder,
           this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
@@ -759,7 +761,7 @@ class Renderer implements RendererInterface {
           commandEncoder,
           this.frameBindGroup.bindGroup,
           this.previewCheckerboard,
-          this.showShadowCascades,
+          this.mode === 'scene' && this.showShadowCascades,
           timedFrame?.recordPass('Deferred lighting'),
         )
 
@@ -775,7 +777,8 @@ class Renderer implements RendererInterface {
           timedFrame?.recordPass('Unlit'),
         );
 
-        const outlineComponent = this.outlineNode?.active && this.outlineNode.sceneGraph === this.scene
+        const outlineComponent = this.mode !== 'game' && this.outlineNode?.active
+          && this.outlineNode.sceneGraph === this.scene
           ? [...this.outlineNode.components].find((c): c is typeof c & DrawableComponentInterface =>
             isDrawableComponent(c) && c.drawable.type === DrawableType.Mesh)
           : undefined;
