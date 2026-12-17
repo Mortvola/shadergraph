@@ -6,7 +6,9 @@ import Renderer from '../../src/Renderer/Renderer';
 import { gpu } from '../../src/Renderer/Gpu';
 import { cube } from '../../src/Renderer/Drawables/Shapes/cube';
 import { box } from '../../src/Renderer/Drawables/Shapes/box';
-import SurfaceMesh from '../../src/Renderer/Drawables/SurfaceMesh';
+import { GeometryBuilder, maxGeometryVertices, maxGeometryIndices } from '../../src/Renderer/Drawables/Geometry';
+import { plane } from '../../src/Renderer/Drawables/Shapes/plane';
+import { buildFbxGeometry } from '../../src/Fbx/Geometry';
 import Mesh from '../../src/Renderer/Drawables/Mesh';
 import ModelManager from '../../src/Renderer/Models/ModelManager';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
@@ -18,10 +20,100 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+function read(surface, key) {
+  const buffer = new ArrayBuffer(surface.byteLength(key));
+  surface.copyTo(key, buffer);
+  if (key !== 'indices') return new Float32Array(buffer);
+  return surface.indexFormat === 'uint16' ? new Uint16Array(buffer) : new Uint32Array(buffer);
+}
+
+function snapshot(surface) {
+  return Object.fromEntries(['vertices', 'normals', 'texcoords', 'indices'].map(key => [key, read(surface, key)]));
+}
+
+function rejects(fn, label) {
+  try {
+    fn();
+  } catch (error) {
+    if (error instanceof RangeError) return;
+    throw error;
+  }
+  throw new Error('Expected rejection of ' + label);
+}
+
+function verifyBuilder() {
+  for (const [v, i] of [[2, 3], [3, 4], [3.5, 3], [3, 0], [NaN, 3], [3, Infinity],
+    [maxGeometryVertices + 1, 3], [3, maxGeometryIndices + 3]]) {
+    rejects(() => new GeometryBuilder(v, i), 'capacity ' + [v, i]);
+  }
+  rejects(() => box(1, -1, 1), 'negative dimension');
+  rejects(() => plane(0, 1), 'zero dimension');
+  const builder = new GeometryBuilder(3, 3);
+  const n = [0, 0, 4], uv = [0, 0];
+  rejects(() => builder.addVertex(1e40, 0, 0, n, uv), 'float32 overflow');
+  rejects(() => builder.addVertex(0, 0, 0, [0, 0, 0], uv), 'zero normal');
+  rejects(() => builder.addVertex(0, 0, 0, [0, 1], uv), 'partial normal');
+  rejects(() => builder.addVertex(0, 0, 0, n, [NaN, 0]), 'invalid UV');
+  builder.addVertex(-1, 0, 2, n, uv);
+  builder.addVertex(5, 0, 2, n, uv);
+  builder.addVertex(-1, 3, 2, n, uv);
+  rejects(() => builder.finish(), 'incomplete mesh');
+  for (const i of [-1, 0.1, 3, 65536, NaN]) rejects(() => builder.addFace([0, 1, i]), 'index ' + i);
+  rejects(() => builder.addFace([0, 1]), 'short face');
+  rejects(() => builder.addFace([0, 1, 2, 0, 1]), 'unsupported polygon');
+  builder.addFace([0, 1, 2]);
+  const triangle = builder.finish();
+  rejects(() => builder.addFace([0, 1, 2]), 'late face');
+  rejects(() => builder.addVertex(0, 0, 0, n, uv), 'late vertex');
+  n[2] = 0;
+  read(triangle, 'vertices').fill(0);
+  check(triangle.computeCentroid().join() === '1,1,2,1', 'Arithmetic vertex mean');
+  check(triangle.bounds.min.join() === '-1,0,2' && triangle.bounds.max.join() === '5,3,2', 'Local bounds');
+  check(read(triangle, 'normals').join() === '0,0,1,0,0,0,1,0,0,0,1,0', 'Normalized copied normals');
+  check(triangle.hitTest([0, 1, 4, 1], [0, 0, -1, 0])?.t === 2, 'Triangle picking');
+  const panel = plane(4, 2);
+  check(panel.bounds.max.join() === '2,1,0' && panel.bounds.min.join() === '-2,-1,0', 'Flat bounds');
+}
+
+async function verifyIndexFormats() {
+  const n = [0, 0, 1], uv = [0, 0];
+  for (const last of [65535, 65536]) {
+    const builder = new GeometryBuilder(65537, 3);
+    for (let i = 0; i < 65537; i++) builder.addVertex(i, i % 2, 0, n, uv);
+    builder.addFace([0, 1, last]);
+    const data = builder.finish();
+    const mesh = await Mesh.create(data, 1);
+    check(read(data, 'indices')[2] === last, 'Sparse index truncated');
+    check(mesh.indexFormat === (last === 65535 ? 'uint16' : 'uint32'), 'Index format at ' + last);
+    check(mesh.indexBuffer.size === (last === 65535 ? 8 : 12) && data.indexCount === 3, 'Index alignment');
+  }
+  const dense = new GeometryBuilder(3, 65538);
+  dense.addVertex(0, 0, 0, n, uv);
+  dense.addVertex(1, 0, 0, n, uv);
+  dense.addVertex(0, 1, 0, n, uv);
+  for (let i = 0; i < 65538; i += 3) dense.addFace([0, 1, 2]);
+  check(dense.finish().indexFormat === 'uint16', 'Long list of small indices');
+}
+
+function verifyFbxFallbacks() {
+  const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+  const polygonIndices = [0, 1, -3];
+  const data = buildFbxGeometry({ positions, polygonIndices, normals: [0, 0, 0],
+    uvIndices: [0, 5], uv: [0.5, 1] });
+  check(read(data, 'normals').join() === '0,0,1,0,0,0,1,0,0,0,1,0', 'Missing FBX normals');
+  check(read(data, 'texcoords').join() === '0.5,1,0,0,0,0', 'Missing FBX UVs');
+  for (const invalid of [[0, 1, -4], [0, 1, 2], [0, -2], [0, 0.5, -3], [0, 0, -1]]) {
+    rejects(() => buildFbxGeometry({ positions, polygonIndices: invalid }), 'FBX face ' + invalid);
+  }
+  const mixed = buildFbxGeometry({ positions, polygonIndices: [0, 1, 2, 0, -2, ...polygonIndices] });
+  check(mixed.vertexCount === 3 && mixed.indexCount === 3, 'Supported faces after an FBX n-gon');
+}
+
 function verifyShapes() {
-  const unit = cube();
+  const surface = cube();
+  const unit = snapshot(surface);
   check(unit.vertices.length === 96 && unit.normals.length === 96 &&
-    unit.texcoords.length === 48 && unit.indexes.length === 36, 'Unit cube attribute counts');
+    unit.texcoords.length === 48 && unit.indices.length === 36, 'Unit cube attribute counts');
   // Each row is the outward normal, then the corners at UV (0,0) and (1,0).
   const faces = [
     [[0, 0, 1], [-1, 1, 1], [1, 1, 1]],
@@ -33,7 +125,7 @@ function verifyShapes() {
   ];
   for (const [face, [normal, left, right]] of faces.entries()) {
     const start = face * 4;
-    check(unit.indexes.slice(face * 6, face * 6 + 6).map(i => i - start).join() === '0,1,3,1,2,3',
+    check(unit.indices.slice(face * 6, face * 6 + 6).map(i => i - start).join() === '0,1,3,1,2,3',
       'Cube winding on face ' + face);
     check(unit.texcoords.slice(start * 2, start * 2 + 8).join() === '0,0,0,1,1,1,1,0', 'Cube UVs');
     for (const [corner, top] of [left, left, right, right].entries()) {
@@ -43,7 +135,7 @@ function verifyShapes() {
       check(unit.vertices.slice(offset, offset + 4).join() === [...xyz, 1].join() &&
         unit.normals.slice(offset, offset + 4).join() === [...normal, 0].join(), 'Cube face ' + face);
     }
-    const hit = unit.hitTest(normal.map(v => 2 * v), normal.map(v => -v));
+    const hit = surface.hitTest(normal.map(v => 2 * v), normal.map(v => -v));
     check(hit?.t === 1.5, 'Cube picking on face ' + face);
   }
   const legacy = box(2, 4, 6);
@@ -55,7 +147,7 @@ function verifyShapes() {
   }
 }
 
-// Exercise the real ASCII parser, transform hierarchy, model cache and direct Mesh constructor.
+// Exercise the real ASCII parser, transform hierarchy, model cache and Mesh upload.
 const fixture = `Objects: {
   Model: 1, "Model::Root", "Mesh" {
   }
@@ -95,8 +187,11 @@ async function verifyImport() {
   const manager = new ModelManager();
   const get = Http.get;
   let requests = 0;
-  Http.get = async () => {
+  Http.get = async url => {
     requests++;
+    if (url === '/api/models/8') {
+      return new Response(fixture.replace('LayerElementNormal', 'NoNormals').replace('LayerElementUV', 'NoUV'));
+    }
     return new Response(fixture);
   };
   try {
@@ -106,11 +201,19 @@ async function verifyImport() {
     model.updateTransforms();
     const hit = model.modelHitTest([0, 0, 1, 1], [0, 0, -1, 0]);
     check(hit?.node.name === 'Quad' && hit.t === 1, 'Imported quad picking');
-    const { mesh } = hit.drawable;
-    check(mesh.indexes.join() === '0,1,3,1,2,3' && mesh.texcoords.join() === '0,0,0,1,1,1,1,0' &&
+    const mesh = snapshot(hit.drawable.mesh);
+    check(mesh.indices.join() === '0,1,3,1,2,3' && mesh.texcoords.join() === '0,0,0,1,1,1,1,0' &&
       mesh.normals.join() === Array(4).fill('0,0,1,0').join(), 'Imported quad attributes');
     const batch = hit.drawable.separateBatch();
     verifySharing(hit.drawable, batch);
+    const bare = await manager.getModel(8);
+    check(bare, 'Missing FBX attributes prevented loading');
+    bare.updateTransforms();
+    const bareHit = bare.modelHitTest([0, 0, 1, 1], [0, 0, -1, 0]);
+    check(bareHit, 'Missing FBX attributes prevented picking');
+    const bareMesh = snapshot(bareHit.drawable.mesh);
+    check(bareMesh.normals.join() === mesh.normals.join() && bareMesh.texcoords.length === 8 &&
+      bareMesh.texcoords.every(v => v === 0), 'FBX attribute fallback');
   } finally {
     Http.get = get;
   }
@@ -147,10 +250,10 @@ async function measure(renderer, device) {
     if (buffer.usage & geometryUsage) counts.writes++;
     return write.call(this, buffer, ...args);
   };
-  const generate = SurfaceMesh.prototype.generateBuffers;
+  const generate = GeometryBuilder.prototype.finish;
   const create = device.createBuffer;
   const render = Mesh.prototype.render;
-  SurfaceMesh.prototype.generateBuffers = function(...args) {
+  GeometryBuilder.prototype.finish = function(...args) {
     counts.builds++;
     return generate.apply(this, args);
   };
@@ -233,7 +336,7 @@ async function measure(renderer, device) {
     queue.writeBuffer = write;
     device.createBuffer = create;
     Mesh.prototype.render = render;
-    SurfaceMesh.prototype.generateBuffers = generate;
+    GeometryBuilder.prototype.finish = generate;
   }
 }
 
@@ -246,7 +349,7 @@ function measureCubeGeneration() {
   function batch() {
     const start = performance.now();
     let indices = 0;
-    for (let i = 0; i < 1000; i++) indices += cube().indexes.length;
+    for (let i = 0; i < 1000; i++) indices += cube().indexCount;
     check(indices === 36000, 'Unexpected cube generation result');
     return performance.now() - start;
   }
@@ -256,6 +359,8 @@ function measureCubeGeneration() {
 
 window.verifyGeometry = async () => {
   verifyShapes();
+  verifyBuilder();
+  verifyFbxFallbacks();
   check(await gpu.ready(), 'WebGPU adapter unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -266,6 +371,7 @@ window.verifyGeometry = async () => {
   renderer.setCanvas(canvas);
   const result = await measure(renderer, device);
   await verifyImport();
+  await verifyIndexFormats();
   const error = await device.popErrorScope();
   check(!error, error?.message);
   return { ...result, thousandCubesMedianMs: measureCubeGeneration() };

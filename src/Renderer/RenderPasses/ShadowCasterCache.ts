@@ -25,7 +25,7 @@ export default class ShadowCasterCache {
     for (const [mesh, ranges] of casters) {
       const entry = this.cachedCasters.get(mesh);
       if (!entry || entry.vertexBuffer !== mesh.vertexBuffer || entry.indexBuffer !== mesh.indexBuffer
-        || entry.indexCount !== mesh.mesh.indexes.length) {
+        || entry.indexCount !== mesh.mesh.indexCount) {
         return false;
       }
 
@@ -61,7 +61,7 @@ export default class ShadowCasterCache {
       this.cachedCasters.set(mesh, {
         vertexBuffer: mesh.vertexBuffer,
         indexBuffer: mesh.indexBuffer,
-        indexCount: mesh.mesh.indexes.length,
+        indexCount: mesh.mesh.indexCount,
         matrices,
       });
     }

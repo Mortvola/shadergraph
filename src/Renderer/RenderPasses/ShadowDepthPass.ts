@@ -26,7 +26,9 @@ export default class ShadowDepthPass {
     });
     this.pipeline = gpu.device.createRenderPipeline({
       label: 'Shadow depth pipeline',
-      layout: gpu.device.createPipelineLayout({ bindGroupLayouts: [this.matrixLayout, bindGroups.getBindGroupLayout1()] }),
+      layout: gpu.device.createPipelineLayout({
+        bindGroupLayouts: [this.matrixLayout, bindGroups.getBindGroupLayout1()],
+      }),
       vertex: {
         module,
         entryPoint: 'vs',
@@ -76,7 +78,7 @@ export default class ShadowDepthPass {
       pass.setVertexBuffer(0, mesh.vertexBuffer);
       pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
       for (const { firstInstance, count } of ranges) {
-        pass.drawIndexed(mesh.mesh.indexes.length, count, 0, 0, firstInstance);
+        pass.drawIndexed(mesh.mesh.indexCount, count, 0, 0, firstInstance);
       }
     }
     pass.end();

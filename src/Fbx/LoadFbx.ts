@@ -1,121 +1,27 @@
 import * as FBXParser from 'fbx-parser'
 import { vec3 } from 'wgpu-matrix';
-import SurfaceMesh from '../Renderer/Drawables/SurfaceMesh';
+import { buildFbxGeometry } from './Geometry';
 import { degToRad } from '../Renderer/Math';
 import type FbxNode from './FbxNode';
 import FbxGeometryNode from './FbxGeometryNode';
 import FbxContainerNode from './FbxContainerNode';
 import Http from '../Http/src';
 
-// export const yieldToMain = () => {
-//   return new Promise(resolve => {
-//     setTimeout(resolve, 0);
-//   });
-// }
+function loadGeometry(geometry: FBXParser.FBXReaderNode) {
+  const normals = geometry.node('LayerElementNormal');
+  const uv = geometry.node('LayerElementUV');
+  const directNormals = normals?.node('MappingInformationType')?.prop(0, 'string') === 'ByPolygonVertex'
+    && normals.node('ReferenceInformationType')?.prop(0, 'string') === 'Direct';
+  const indexedUV = uv?.node('MappingInformationType')?.prop(0, 'string') === 'ByPolygonVertex'
+    && uv.node('ReferenceInformationType')?.prop(0, 'string') === 'IndexToDirect';
 
-const loadGeometry = async (
-  geometry: FBXParser.FBXReaderNode,
-  geoPctComplete: (pct: number) => void,
-): Promise<SurfaceMesh | undefined> => {
-  const vertices = geometry?.node('Vertices')?.prop(0, 'number[]') ?? [];
-  const indexes = geometry?.node('PolygonVertexIndex')?.prop(0, 'number[]') ?? [];
-  const normalsNode = geometry?.node('LayerElementNormal');
-  const uvNode = geometry?.node('LayerElementUV');
-
-  const normals = normalsNode
-    ?.node('Normals')
-    ?.prop(0, 'number[]') ?? [];
-
-  const mappingInformationType = normalsNode
-    ?.node('MappingInformationType')
-    ?.prop(0, 'string');
-
-  const referenceInformationType = normalsNode
-    ?.node('ReferenceInformationType')
-    ?.prop(0, 'string');
-
-  const uv = uvNode
-    ?.node('UV')
-    ?.prop(0, 'number[]') ?? [];
-
-  const uvIndex = uvNode
-    ?.node('UVIndex')
-    ?.prop(0, 'number[]') ?? [];
-
-  const uvMappingInformationType = uvNode
-    ?.node('MappingInformationType')
-    ?.prop(0, 'string');
-
-  const uvReferenceInformationType = uvNode
-    ?.node('ReferenceInformationType')
-    ?.prop(0, 'string');
-
-
-  if (vertices.length !== 0 && indexes.length !== 0) {
-    const m = new SurfaceMesh();
-
-    let index: number[] = [];
-
-    for (let i = 0; i < indexes.length; i += 1) {
-      if (indexes[i] >= 0) {
-        index.push(indexes[i]);
-      }
-      else {
-        index.push(-indexes[i] - 1);
-
-        const v: number[] = [];
-
-        for (let n = 0; n < index.length; n += 1) {
-          const texcoord: number[] = [];
-          const norms: number[] = [];
-
-          const offset = i + 1 - index.length + n;
-
-          if(
-            uvMappingInformationType === 'ByPolygonVertex'
-            && uvReferenceInformationType === 'IndexToDirect'
-          ) {
-            texcoord.push(uv[uvIndex[offset] * 2 + 0])
-            texcoord.push(uv[uvIndex[offset] * 2 + 1])
-          }
-
-          if (
-            mappingInformationType === 'ByPolygonVertex'
-            && referenceInformationType === 'Direct'
-          ) {
-            norms.push(normals[(offset) * 3 + 0])
-            norms.push(normals[(offset) * 3 + 1])
-            norms.push(normals[(offset) * 3 + 2])
-          }
-
-          v[n] = m.addVertex(
-            vertices[index[n] * 3 + 0],
-            vertices[index[n] * 3 + 1],
-            vertices[index[n] * 3 + 2],
-            norms,
-            texcoord,
-          )
-        }
-
-        // let norms: number[] | undefined = undefined;
-
-        // if (
-        //   mappingInformationType === 'ByPolygonVertex'
-        //   && referenceInformationType === 'Direct'
-        // ) {
-        //   norms = [
-        //     ...normals.slice((i + 1 - index.length) * 3, (i + 1) * 3)
-        //   ]
-        // }
-
-        m.addFace(v)
-
-        index = [];
-      }
-    }
-
-    return m;
-  }
+  return buildFbxGeometry({
+    positions: geometry.node('Vertices')?.prop(0, 'number[]') ?? [],
+    polygonIndices: geometry.node('PolygonVertexIndex')?.prop(0, 'number[]') ?? [],
+    normals: directNormals ? normals.node('Normals')?.prop(0, 'number[]') : undefined,
+    uv: indexedUV ? uv.node('UV')?.prop(0, 'number[]') : undefined,
+    uvIndices: indexedUV ? uv.node('UVIndex')?.prop(0, 'number[]') : undefined,
+  });
 }
 
 const addTransformProperties = (sceneNode: FbxNode, node: FBXParser.FBXReaderNode) => {
@@ -228,14 +134,10 @@ const traverseTree = async (
 
         switch (node.fbxNode.name) {
           case 'Geometry': {
-            const geometry = await loadGeometry(node, geoPctComplete);
+            const geometry = loadGeometry(node);
 
             if (geometry) {
-              const results = await geometry.generateBuffers();
-
-              const geometryNode = new FbxGeometryNode(
-                geometry, results.vertices, results.normals, results.texcoords, results.indices,
-              );
+              const geometryNode = new FbxGeometryNode(geometry);
 
               geometryNode.name =  node.prop(1, 'string')?.split('::')[1] ?? '';
               if (geometryNode.name === '') {

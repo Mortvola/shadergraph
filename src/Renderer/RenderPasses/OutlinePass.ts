@@ -193,7 +193,7 @@ class OutlinePass {
     passEncoder.setVertexBuffer(0, mesh.vertexBuffer);
     passEncoder.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
 
-    passEncoder.drawIndexed(mesh.mesh.indexes.length, 1, 0, 0, node.instanceIndex);
+    passEncoder.drawIndexed(mesh.mesh.indexCount, 1, 0, 0, node.instanceIndex);
 
     passEncoder.end();
 

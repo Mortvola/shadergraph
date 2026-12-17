@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1.1 complete. M1.2 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1.1 and M1.2 complete. M1.3 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -15,10 +15,10 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 - [ ] [M5 — Caching, sharing and performance validation](#m5)
 - [ ] [M6 — Rebuild and evaluate The Music Room](#m6)
 
-## Starting point
+## Current implementation
 
-- The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) duplicates vertices per face for flat normals and a full UV square. The separate [box helper](../src/Renderer/Drawables/Shapes/box.ts) uses eight corners. Audit their callers before consolidating them. Preserve the unit cube's orientation and texture mapping.
-- [SurfaceMesh](../src/Renderer/Drawables/SurfaceMesh.ts) holds CPU geometry. [Mesh](../src/Renderer/Drawables/Mesh.ts) creates WebGPU buffers, supports 16-bit and 32-bit indices and can share a source mesh's buffers. Establish who releases those buffers before expanding sharing.
+- The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
+- [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [Mesh](../src/Renderer/Drawables/Mesh.ts) creates WebGPU buffers, supports 16-bit and 32-bit indices and can share a source mesh's buffers. Establish who releases those buffers before expanding sharing.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
 - The editor has an FBX import entry point. Check imported meshes for regressions. Evaluate glTF separately. PBR materials, softer shadows, environment lighting and camera post-processing have separate visual goals and can proceed independently.
 
@@ -47,7 +47,7 @@ Prefer storing shape parameters on the component initially. Two identical defini
 **First deliverable.** Trace one existing Cube from the saved scene through loading, instancing, rendering, picking and disposal. Record the baseline before adding a new shape.
 
 - [x] **M1.1** Inventory the cube, box and imported mesh paths. Document buffer ownership, renderer consumers, server validation and compatibility constraints. Decide whether to extend Cube or introduce a separate procedural component with an explicit conversion command.
-- [ ] **M1.2** Define the generator input and output contract. Specify local axes, origin, winding, normals, UV seams, index width, bounds and limits on vertex and index counts. Validate sizes before allocation.
+- [x] **M1.2** Define the generator input and output contract. Specify local axes, origin, winding, normals, UV seams, index width, bounds and limits on vertex and index counts. Validate sizes before allocation.
 - [ ] **M1.3** Implement acquisition, sharing, replacement and disposal for the unit cube. Keep per-placement state separate. Reuse existing renderer facilities where they satisfy the contract.
 - [ ] **M1.4** Exercise the complete path with an existing scene, a prefab with two placements and an imported model. Capture baseline counts for generation, upload, live resources and draw calls.
 
@@ -60,13 +60,13 @@ Completed 2026-12-17 against editor revision `cce0eb87`. The tests exercise the 
 
 **Component decision.** Use a separate **Mesh** component for new procedural shapes in M2. Keep Cube as a supported unit cube with its existing descriptor, inspector, prefab overrides, material targets and animation channels. Both components should acquire geometry from the same renderer service. The first Mesh definition should group shape inputs under geometry and keep material and shadow properties on the placement. Identical definitions share immutable geometry automatically. Defer linked assets and automatic migration. Any later conversion command must preserve references and explicitly handle children, scale, overrides and animation.
 
-#### Current paths and ownership
+#### Paths and ownership at the M1.1 baseline
 
 | Path | Findings and implications |
 | --- | --- |
 | Load and edit | [SceneObject](../src/Scene/Types/SceneObject.ts) constructs CubeProps from the component descriptor and applies modifications. [Component metadata](../src/Properties/Components.ts) exposes materialId and castShadows. Transform supplies size. [Animation](../src/Properties/Animation.ts) targets cubeEnabled. Register Mesh separately across loading, property metadata, editing, the inspector and animation support. |
 | Placement and lifetime | [SceneNode](../src/Scene/Types/SceneNode.ts) caches a module-wide promise for the unit Mesh. Default cubes use that drawable directly. A selected material creates a separate batch. A request counter rejects stale async bindings. [Scene](../src/Scene/Types/Scene.ts) calls releaseBindings on subtree removal. Reparenting retains the placement. Removing a cube clears its binding but leaves the shared promise alive. M1.3 must cover failed requests, late completions, permanent removal, scene replacement and device replacement. |
-| CPU geometry | [SurfaceMesh](../src/Renderer/Drawables/SurfaceMesh.ts) stores four numbers per position and normal, two per UV and triangle indices. Quads split along the second-to-fourth corner diagonal. The legacy box supplies positions and indices only. No active production caller of that helper was found. Preserve picking dimensions while deciding whether to retire it. |
+| CPU geometry | `SurfaceMesh` stores four numbers per position and normal, two per UV and triangle indices. Quads split along the second-to-fourth corner diagonal. The legacy box supplies positions and indices only. No active production caller of that helper was found. Preserve picking dimensions while deciding whether to retire it. |
 | GPU resources | [Mesh](../src/Renderer/Drawables/Mesh.ts) maps three vertex buffers and one index buffer at creation. separateBatch shares these four buffers and the CPU surface. [Drawable](../src/Renderer/Drawables/Drawable.ts) allocates instance matrices, color data and a bind group per batch. No explicit last-consumer disposal exists for the shared geometry. Track batch and geometry lifetimes separately. |
 | Rendering and picking | [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) updates instance buffers and submits batches. [ShadowDepthPass](../src/Renderer/RenderPasses/ShadowDepthPass.ts) and [OutlinePass](../src/Renderer/RenderPasses/OutlinePass.ts) bind mesh buffers and use the CPU index count directly. [DrawableComponent](../src/Renderer/Drawables/DrawableComponent.ts) transforms rays to local space and returns world-space hits. Keep CPU triangles, draw counts and GPU geometry consistent. |
 | Models and previews | [LoadFbx](../src/Fbx/LoadFbx.ts) expands polygon vertices. [ModelManager](../src/Renderer/Models/ModelManager.ts) caches pending requests and loaded model trees by ID and calls the Mesh constructor directly. [ParticleResources](../src/Renderer/ParticleSystem/ParticleResources.ts) borrows the first drawable and separates its batch. Shader previews and the renderer floor use [planes](../src/Renderer/Drawables/Shapes/plane.ts). Keep these paths working when changing buffer creation. |
@@ -88,12 +88,34 @@ Run `npm run bench:geometry` in WebGPU-enabled Chrome. It also runs at the end o
 
 The buffer total is 384 bytes each for positions and normals, 192 for UVs and 72 for 36 unsigned 16-bit indices. It excludes instance uniforms, CPU heap overhead and driver allocations. The timing includes waiting for submitted GPU work and is not a GPU-only timestamp. The import check runs outside the measured workload. It verifies concurrent and cached requests, quad triangulation, normals, UVs, picking and batch sharing. Binary FBX, unsupported attribute mappings, repeated scene disposal, prefab expansion and device recreation still need integration coverage in M1.4 or M5.
 
-#### Follow-up work
+<a id="m12"></a>
+### M1.2 — Geometry data contract and construction
 
-- **M1.2** Replace repeated array concatenation during construction. Remove unreachable expansion code after the early return in generateBuffers. Define missing attribute handling for legacy boxes and FBX mapping modes. Test malformed and unsupported polygons before replacing the importer path.
-- **M1.2** Select index width from the largest referenced vertex index. The current count-based choice can truncate a sparse high index and unnecessarily widen a long list of small indices. Cover 65,535 and 65,536, invalid references and WebGPU alignment.
-- **M1.2** Verify centroid semantics with an asymmetric fixture. SurfaceMesh currently advances by eight numbers for four-number positions and divides by the scalar array length. Keep local bounds distinct from a computed centroid.
-- **M1.3–M1.4** Keep the regression scenarios when changing the resource boundary. Update the measurement hooks if generation or upload moves. Verify last-user disposal independently of batch removal and check that reloads do not accumulate GPU resources.
+Completed 2026-12-17. [GeometryBuilder and GeometryData](../src/Renderer/Drawables/Geometry.ts) replace SurfaceMesh. The generator supplies exact vertex and triangle-list index counts before allocation. The builder writes directly into typed arrays, validates each input and computes local bounds from the stored float32 positions. Calling finish requires complete buffers. GeometryData keeps the arrays private and copies bytes directly into mapped GPU memory. Picking reads the same CPU triangles.
+
+| Contract | Behavior |
+| --- | --- |
+| Coordinates | Right-handed local space, Y up. Boxes are centered on the origin. The centered XY plane faces +Z. FBX keeps model-local positions and node transforms. |
+| Positions and normals | Four float32 values each. Position W is 1 and normal W is 0. Normals are normalized. Reject zero normals, non-finite values and float32 overflow. |
+| UVs and seams | Two finite float32 values per vertex. Duplicate vertices across hard edges and UV seams. The box retains the original cube's six face orientations. |
+| Faces | Emit counterclockwise front faces. Supply three or four already emitted vertex indices. A quad splits into (0,1,3) and (1,2,3). |
+| Indices | Choose 16 bits through maximum referenced index 65,535 and 32 bits starting at 65,536. Round GPU allocation up to four bytes without changing the draw count. |
+| Bounds and centroid | Store local XYZ minima and maxima. Compute the arithmetic mean of all emitted positions on demand, including duplicates at seams. This can differ from the center of the bounds. |
+| Per-surface limits | At most 4,194,304 vertices and 12,582,912 indices. These implementation limits bound each position or normal buffer to 64 MiB, UVs to 32 MiB and indices to 48 MiB. They apply to the expanded FBX geometry too. Revisit with large model workloads in M5. |
+
+[FBX construction](../src/Fbx/Geometry.ts) preflights polygon boundaries and position indices before allocating output. Missing, incomplete or zero normals use the face normal. Missing or unsupported UV mappings and invalid UV references use (0,0). Malformed polygons or a degenerate face that needs a generated normal fail the import. Polygons with more than four corners remain unsupported and are skipped with a console warning. Supported faces in the same mesh are retained. Imported surfaces now use the same Mesh.create path as generated surfaces.
+
+**Verification.** The [geometry checks](../tests/rendering/geometry.mjs) cover capacity and attribute validation, an asymmetric centroid, bounds, picking, winding, UVs, 16/32-bit boundaries, sparse and dense index lists, GPU padding, FBX fallbacks and mixed polygon sizes. The build counter now tracks GeometryBuilder.finish. The comparison uses the M1.1 browser and workload. Timings vary between runs.
+
+| Measurement | M1.1 | M1.2 sample |
+| --- | --- | --- |
+| Median CPU time for 1,000 independent cubes | 9.5 ms | 2.5 ms |
+| Median warm frame with queue completion | 1.5 ms | 1.1 ms |
+| Default cube geometry for 64 placements | 1 build, 4 buffers, 1,032 bytes | Unchanged |
+| Default / mixed material draws | 1 / 2 | Unchanged |
+| Additional geometry builds, allocations and writes | 0 | 0 |
+
+**Remaining work.** M1.3 owns acquisition, sharing and disposal. M1.4 should exercise repeated scene reloads, prefab placements, device replacement and a representative imported model. Keep the M1.1 count checks when moving the resource boundary.
 
 <a id="m2"></a>
 ## M2 — Configurable box with bevel support

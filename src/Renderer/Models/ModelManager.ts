@@ -80,30 +80,7 @@ const parseFbxModel = async (
   }
 
   if (isFbxGeometryNode(node)) {
-    // Have we already created this mesh?
-    // let mesh = this.meshes.get(`${name}:${node.name}`)
-
-    // if (!mesh) {
-      // No, create the mesh now.
-      const mesh = new Mesh(node.mesh, node.vertices, node.normals, node.texcoords, node.indices, 1);
-
-    //   this.meshes.set(`${name}:${node.name}`, mesh)
-    // }
-
-    // let materialDescriptor: MaterialDescriptor | undefined
-
-    // if (nodeMaterials) {
-    //   const materialId = nodeMaterials[node.name]
-
-    //   if (materialId !== undefined) {
-    //     materialDescriptor = await this.getMaterial(materialId);
-    //   }
-    // }
-
-    // if (!materialDescriptor) {
-    //   materialDescriptor = litMaterial;
-    // }
-
+    const mesh = await Mesh.create(node.mesh, 1);
     const drawableNode = new RenderNode();
     const drawable = await DrawableComponent.create(mesh);
 

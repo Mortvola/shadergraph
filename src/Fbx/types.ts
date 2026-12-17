@@ -1,5 +1,5 @@
 import type { Quat, Vec3 } from 'wgpu-matrix';
-import type SurfaceMesh from '../Renderer/Drawables/SurfaceMesh';
+import type { GeometryData } from '../Renderer/Drawables/Geometry';
 
 export interface FbxNodeInterface {
   name: string;
@@ -14,15 +14,7 @@ export interface FbxNodeInterface {
 }
 
 export interface FbxGeometryNodeInterface extends FbxNodeInterface {
-  mesh: SurfaceMesh;
-
-  vertices: number[];
-
-  normals: number[];
-
-  texcoords: number[];
-
-  indices: number[];
+  readonly mesh: GeometryData;
 }
 
 export interface FbxContainerNodeInterface extends FbxNodeInterface {
