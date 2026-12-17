@@ -6,8 +6,8 @@ import MeshPlacementRuntime from './MeshPlacementRuntime';
 // boxes share the same geometry at every valid segment count.
 function effectiveGeometry(geometry: MeshGeometry): Readonly<MeshGeometry> {
   if (geometry.type !== 'box') throw new TypeError('Unsupported mesh geometry');
-  const { bevelRadius } = resolveBoxDefinition(geometry);
-  return Object.freeze({ ...geometry, bevelRadius, bevelSegments: bevelRadius ? geometry.bevelSegments : 1 });
+  const { bevelRadius, bevelSegments } = resolveBoxDefinition(geometry);
+  return Object.freeze({ ...geometry, bevelRadius, bevelSegments });
 }
 
 export default class MeshRuntime extends MeshPlacementRuntime {

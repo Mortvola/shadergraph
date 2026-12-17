@@ -6,6 +6,8 @@ import Http from '../../src/Http/src';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 import Renderer from '../../src/Renderer/Renderer';
+import { geometryManager } from '../../src/Renderer/GeometryManager';
+import MeshProps from '../../src/Renderer/Properties/MeshProps';
 import { gpu } from '../../src/Renderer/Gpu';
 import { cube } from '../../src/Renderer/Drawables/Shapes/cube';
 import { box, defaultBoxDefinition, resolveBoxDefinition } from '../../src/Renderer/Drawables/Shapes/box';
@@ -310,29 +312,60 @@ function verifyBevel(definition) {
   check(edge && edge.t > 4 && edge.t < 4 + radius, 'Missed bevel strip');
 }
 
-async function verifyBevelDraw(renderer, device) {
+async function verifyManagedGeometry(renderer, device) {
   const node = new RenderNode();
   const { counts, live, instances, restore } = trackGeometry(device);
-  const definition = { ...defaultBoxDefinition, height: 0.3, bevelRadius: 0.2 };
-  const mesh = await Mesh.create(box(definition), 1);
+  const unit = { type: 'box', ...defaultBoxDefinition };
+  const definition = { ...unit, height: 0.3, bevelRadius: 0.2 };
+  const runtime = new MeshProps({ geometry: definition, castShadows: false, materialId: 1 }).runtime;
+  const leases = [];
+  function acquire(geometry, independent = false) {
+    const lease = geometryManager.acquireMesh(geometry, independent, () => {});
+    leases.push(lease);
+    return lease;
+  }
   try {
-    node.addComponent(await DrawableComponent.create(mesh));
+    const flat = acquire({ ...unit, bevelSegments: 64 });
+    const legacy = geometryManager.acquireCube(false, () => {});
+    leases.push(legacy);
+    check(flat.batch === legacy.batch && acquire(unit).batch === flat.batch, 'Unit box and Cube split');
+    rejects(() => acquire({ ...unit, bevelSegments: 0 }), 'invalid detail on cache hit');
+    const rounded = acquire(definition);
+    const clamped = acquire({ ...definition, bevelRadius: 0.15 });
+    const custom = acquire(runtime.geometry, true);
+    check(rounded.batch === clamped.batch, 'Clamped radii split');
+    verifySharing(rounded.batch, custom.batch);
+    check(counts.builds === 2 && counts.buffers === 8 && instances.size === 9, 'Equivalent meshes rebuilt');
+
+    const variants = [
+      { width: 1 + Number.EPSILON }, { height: 0.4 }, { depth: 2 }, { bevelRadius: 0.1 }, { bevelSegments: 4 },
+    ].map(change => acquire({ ...definition, ...change }));
+    check(new Set([flat, rounded, ...variants].map(lease => lease.batch.vertexBuffer)).size === 7,
+      'Distinct geometry keys collided');
+    for (const lease of variants) lease.release();
+    check(live.size === 8, 'Temporary resources retained');
+    const replacement = acquire({ ...definition, width: 1 + Number.EPSILON });
+    check(replacement.batch.vertexBuffer !== variants[0].batch.vertexBuffer, 'Reused an evicted buffer');
+    replacement.release();
+
+    node.addComponent(await DrawableComponent.create(rounded.batch));
     renderer.scene.addNode(node);
     renderer.scene.updateTransforms();
     await renderer.drawScene(performance.now());
-    rejects(() => box({ ...definition, bevelRadius: 1e-12 }), 'unrepresentable replacement');
+    rejects(() => acquire({ ...definition, bevelRadius: 1e-12 }), 'unrepresentable replacement');
     renderer.setOutlineMesh(node);
     await renderer.drawScene(performance.now());
     await device.queue.onSubmittedWorkDone();
-    check(counts.builds === 1 && counts.buffers === 4 && counts.draws === 2 && !counts.writes,
-      'Unexpected rounded mesh work ' + JSON.stringify(counts));
+    check(counts.builds === 8 && counts.buffers === 32 && counts.draws === 2 && !counts.writes,
+      'Unexpected managed mesh work ' + JSON.stringify(counts));
   } finally {
     renderer.setOutlineMesh(null);
     renderer.scene.removeNode(node);
-    mesh.dispose();
+    for (const lease of leases) lease.release();
     restore();
   }
-  check(!live.size && !instances.size, 'Bevel draw retained buffers');
+  check(!live.size && !instances.size, 'Managed geometry retained buffers');
+  return counts;
 }
 
 // Exercise the real ASCII parser, transform hierarchy, model cache and Mesh upload.
@@ -575,7 +608,7 @@ window.verifyGeometry = async () => {
   canvas.height = 200;
   renderer.setCanvas(canvas);
   const result = await measure(renderer, device);
-  await verifyBevelDraw(renderer, device);
+  result.managed = await verifyManagedGeometry(renderer, device);
   await verifyImport();
   result.binaryModel = await verifyBinaryModel(renderer, device);
   await verifyIndexFormats();

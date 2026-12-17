@@ -58,5 +58,6 @@ export function resolveBoxDefinition(definition: Readonly<BoxDefinition>) {
       }
     }
   }
-  return { half, bevelRadius, maxBevelRadius, bevelSegments: segments };
+  // Detail is irrelevant for flat boxes, including the legacy unit Cube.
+  return { half, bevelRadius, maxBevelRadius, bevelSegments: bevelRadius ? segments : 1 };
 }

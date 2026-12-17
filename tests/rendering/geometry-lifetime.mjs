@@ -1,5 +1,6 @@
 /* global navigator, GPUBufferUsage */
 import { geometryManager } from '../../src/Renderer/GeometryManager';
+import { defaultBoxDefinition } from '../../src/Renderer/Drawables/Shapes/BoxDefinition';
 import { gpu } from '../../src/Renderer/Gpu';
 import DrawableComponent from '../../src/Renderer/Drawables/DrawableComponent';
 import SceneNode from '../../src/Scene/Types/SceneNode';
@@ -39,16 +40,41 @@ export async function verifyGeometryLifetime(check, renderer) {
   const allReleased = stage => check(buffers.size === destroyed.size, stage + ' leaked geometry or instance buffers');
   const createDrawable = DrawableComponent.create;
   try {
-    for (const index of [3, 7]) {
+    const slab = { type: 'box', ...defaultBoxDefinition, width: 3, bevelRadius: 0.2 };
+    const acquireSlab = (independent = false, invalidate = () => {}) =>
+      geometryManager.acquireMesh(slab, independent, invalidate);
+    function failAllocation(request, index) {
       failAt = allocations + index;
       try {
-        acquire();
+        request();
         throw new Error('Expected allocation failure');
       } catch (error) {
         if (error !== failure) throw error;
       }
+    }
+    for (const index of [3, 7]) {
+      failAllocation(acquire, index);
       allReleased('Partial allocation');
     }
+
+    const survivor = acquire();
+    for (const index of [3, 7]) {
+      failAllocation(acquireSlab, index);
+      check(buffers.size - destroyed.size === 7 && !destroyed.has(survivor.batch.indexBuffer),
+        'Failed replacement affected the original resource');
+    }
+    const replacementSlab = acquireSlab();
+    failAllocation(() => acquireSlab(true), 2);
+    const secondSlab = acquireSlab();
+    check(secondSlab.batch === replacementSlab.batch && !destroyed.has(secondSlab.batch.vertexBuffer),
+      'Failed independent allocation evicted a live batch');
+    survivor.release();
+    check(destroyed.has(survivor.batch.indexBuffer) && !destroyed.has(secondSlab.batch.indexBuffer),
+      'Eviction crossed geometry keys');
+    replacementSlab.release();
+    secondSlab.release();
+    allReleased('Replacement');
+
     const a = acquire(), b = acquire(), custom = acquire(true);
     check(a.batch === b.batch && a.batch !== custom.batch &&
       custom.batch.vertexBuffer === a.batch.vertexBuffer, 'Batch ownership');
@@ -109,12 +135,28 @@ export async function verifyGeometryLifetime(check, renderer) {
     // Device replacement is isolated to this browser fixture. No renderer-wide
     // recovery is required for the new device to acquire a fresh mesh batch.
     const displaced = makeCube();
+    let rebound;
+    let invalidated = 0;
+    const oldCube = geometryManager.acquireCube(true, () => {
+      invalidated++;
+      rebound = acquireSlab(false, () => invalidated++);
+    });
+    const oldSlab = acquireSlab(false, () => invalidated++);
+    const oldCustom = acquireSlab(true, () => invalidated++);
     const adapter = await navigator.gpu.requestAdapter();
     const replacement = await adapter.requestDevice();
     try {
       replacement.pushErrorScope('validation');
       gpu.d = replacement;
       allReleased('Device replacement');
+      check(invalidated === 3 && rebound.batch.vertexBuffer !== oldSlab.batch.vertexBuffer,
+        'Replacement reused stale geometry or missed a lease');
+      oldCube.release();
+      oldSlab.release();
+      oldCustom.release();
+      const again = acquireSlab();
+      check(again.batch === rebound.batch, 'Stale release evicted the replacement');
+      again.release();
       pending[5].resolve({});
       await Promise.resolve();
       check(!displaced.cubeDrawable, 'Old-device material attached after replacement');
@@ -125,7 +167,8 @@ export async function verifyGeometryLifetime(check, renderer) {
       check(!error, error?.message);
       replacement.destroy();
       await replacement.lost;
-      check(lost && !gpu.d, 'Device loss retained a cached batch');
+      check(lost && !gpu.d && invalidated === 4, 'Device loss retained a cached batch');
+      rebound.release();
       fresh.release();
     } finally {
       gpu.d = device;

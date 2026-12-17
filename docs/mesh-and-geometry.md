@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M2.4.0 complete. M2.4.1 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M2.4.1 complete. M2.4.2 is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -207,7 +207,7 @@ The generator computes the inset before converting coordinates to float32. An ax
 ### M2.4 — Mesh component integration
 
 - [x] [M2.4.0](#m240) Define the Mesh descriptor, property schema and runtime state.
-- [ ] **M2.4.1** Generalize GeometryManager to share resources by effective geometry, including equivalent unit Cubes. Retain existing lease, replacement and device invalidation guarantees.
+- [x] [M2.4.1](#m241) Generalize GeometryManager to share resources by effective geometry, including equivalent unit Cubes. Retain existing lease, replacement and device invalidation guarantees.
 - [ ] **M2.4.2** Implement server validation, serialization and persistence for definitions and merged prefab values. Validate material references. Check for legacy imported-model descriptors before enabling writes.
 - [ ] **M2.4.3** Load Mesh components into scenes, bind materials and shadows, and update bounds, rendering, picking and outlines together. Acquire a valid replacement before releasing the previous mesh.
 - [ ] **M2.4.4** Add creation commands and inspector controls. Show the effective radius when constrained and explain invalid input.
@@ -240,6 +240,17 @@ Completed 2026-12-17. The [Mesh schema](../src/Properties/Mesh.ts) defaults to t
 The existing `ComponentType.Mesh` name also appears in legacy model code. Scene loading and creation remain disabled for procedural Mesh at this stage. Keep Cube supported, defer conversion and leave Mesh animation channels and script bindings for separate work.
 
 **Verification.** Run `npm run test:properties` for schema and type checks, `npm run test:scene-history` for [descriptor, inheritance and runtime checks](../tests/scene-history/scene-history.test.cjs), and `npm run test:rendering` for existing Cube and box regressions.
+
+<a id="m241"></a>
+#### M2.4.1 — Shared procedural geometry
+
+Completed 2026-12-17. [GeometryManager](../src/Renderer/GeometryManager.ts) caches each active geometry definition on the current device. The key uses shape type, exact dimensions, effective radius and effective segment count in a fixed order. The [box resolver](../src/Renderer/Drawables/Shapes/BoxDefinition.ts) limits the radius and maps flat boxes to one segment for both the runtime and cache. Cube uses a precomputed unit-box key. The renderer reads the acquired batch directly during steady frames.
+
+Default placements share a batch. Independent material batches share the CPU surface and four geometry buffers while owning their instance buffers. The last lease immediately evicts its entry. Acquire the replacement before releasing a previous lease so a failed allocation leaves the previous resource usable. Device invalidation detaches all affected entries before notifying callers. A callback can acquire replacement geometry without a stale release evicting it.
+
+**Verification.** Run `npm run test:rendering` or `npm run bench:geometry`. The [mixed fixture](../tests/rendering/geometry.mjs) checks equivalent Cube and Mesh definitions, clamped radii, distinct dimensions one floating-point step apart, independent batches, eviction and reacquisition. Seven distinct definitions and one rebuild after eviction produced eight builds, 32 geometry buffers, 53,584 bytes and zero subsequent geometry writes. Both frames drew the same rounded mesh. The 64-cube baseline retained one build, four geometry buffers totaling 1,032 bytes and one default draw. The [lifetime fixture](../tests/rendering/geometry-lifetime.mjs) released all 98 tracked original-device buffers exactly once across allocation failures, material changes, removal, device replacement and reacquisition.
+
+The tests acquire procedural geometry directly. Scene binding remains scheduled for M2.4.3. M5 will measure whether retaining unused resources improves interactive editing.
 
 <a id="m3"></a>
 ## M3 — Cylinder, cone, sphere and capsule
