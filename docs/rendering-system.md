@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.0 complete, December 18, 2026.** See the [baseline, captures and implementation decisions](rendering-r1.0.md). R1.1 is next.
+**Status — R1.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.2 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -86,7 +86,7 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 ### R1 — Material rendering
 
 - [x] **R1.0 — Baseline, architecture, color management and compatibility.** Complete the checklist below and record the decisions before changing lighting calculations.
-- [ ] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
+- [x] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
 - [ ] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
 - [ ] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose color, metallic, roughness, normal strength, occlusion and emission controls. Compare a standard material and an equivalent custom graph under the same light.
 - [ ] **R1.4 — Texture semantics, normals and ORM.** Implement color and data sampling, separate maps, packed ORM and tangent-space normal mapping. Compare packed and separate results. Check UV seams, mirrored transforms and imported meshes.
@@ -170,4 +170,4 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.1 direct lighting with the [deferred layout](rendering-r1.0.md#deferred-layout-decision). Compare mixed legacy and PBR surfaces in the material lab before converting any room materials.
+**Next step.** Implement R1.2. Expose the lighting model and PBR inputs on Display, preserve inactive connections and test switching, undo, serialization and reopening. Keep the saved Music Room as the legacy control.

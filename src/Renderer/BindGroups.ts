@@ -22,7 +22,7 @@ class BindGroups {
       entries: [
         { // Projection matrix
           binding: 0,
-          visibility: GPUShaderStage.VERTEX,
+          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
           buffer: {},
         },
         { // View matrix

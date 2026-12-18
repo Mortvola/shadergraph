@@ -36,7 +36,14 @@ async function run(ids, origin) {
 
 if (values.capture) await mkdir(values.capture, { recursive: true });
 const lab = await run([]);
-const results = { platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, lab };
+const pbr = await run([null, null, true]);
+const results = { platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, lab, pbr };
+for (const key of ['left', 'right']) {
+  for (const card of ['lit', 'unlit']) {
+    if (String(lab.controls[key][card]) !== String(pbr.controls[key][card])) throw new Error('Changed legacy ' + card);
+  }
+  if (String(lab.controls[key].spheres) === String(pbr.controls[key].spheres)) throw new Error('Missing PBR');
+}
 if (room.length) {
   const reads = new Map();
   const server = editorReads((url, body) => reads.set(url, createHash('sha256').update(body).digest('hex')));

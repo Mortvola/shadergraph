@@ -175,12 +175,17 @@ class ShaderGraph {
 
     if (channel !== 'composited') {
       // Channel inspection shows the graph output before lighting and blending.
+      delete settings.model;
       settings.lit = false;
       settings.transparent = false;
       settings.depthWriteEnabled = true;
       fragmentBody ||= 'var fragOut = vertexOut.color;';
       const value = channel === 'alpha' ? 'vec3f(clamp(fragOut.a, 0.0, 1.0))' : 'fragOut.rgb';
       fragmentBody += `\nfragOut = vec4f(${value}, 1.0);`;
+    }
+
+    if (settings.model === 'pbr' && drawableType !== DrawableType.Mesh) {
+      throw new Error('PBR currently supports only opaque meshes');
     }
 
     for (let i = 0; i < fragProperties.length; i += 1) {
@@ -235,7 +240,7 @@ class ShaderGraph {
   
       ${voronoiFunction}
   
-      ${getFragmentStage(fragmentBody, settings.lit, bloom, channel === 'composited')}
+      ${getFragmentStage(fragmentBody, settings, bloom, channel === 'composited')}
       `,
       vertProperties,
       fragProperties,

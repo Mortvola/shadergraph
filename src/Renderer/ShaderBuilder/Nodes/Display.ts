@@ -32,6 +32,20 @@ class Display extends OperationNode {
       new InputPort(this, 'float', 'a'),
     ]
 
+    if (this.settings.model === 'pbr') {
+      for (const { port, value } of nodeDescriptor?.portValues ?? []) {
+        if (!Array.isArray(value) ? !Number.isFinite(value) : !value.every(Number.isFinite)) {
+          throw new Error('Invalid PBR input ' + port);
+        }
+      }
+      const metallic = new InputPort(this, 'float', 'metallic');
+      const roughness = new InputPort(this, 'float', 'roughness');
+      roughness.value!.value = 0.5;
+      this.inputPorts[0].value!.value = [1, 1, 1, 1];
+      this.inputPorts[1].value!.value = 1;
+      this.inputPorts.push(metallic, roughness);
+    }
+
     reaction(
       () => ({
         ...this.settings,
@@ -77,6 +91,16 @@ class Display extends OperationNode {
   output(editMode: boolean): string {
     const [value] = this.getExpression(editMode)
 
+    if (this.settings.model === 'pbr') {
+      const [metallic, roughness] = this.inputPorts.slice(2).map(port => {
+        const [expression, type] = port.getValue(editMode);
+        if (type !== 'float') throw new Error('PBR ' + port.name + ' must be a scalar');
+        return expression;
+      });
+      return `var fragOut = ${value};
+        let surfaceMetallic = f32(${metallic});
+        let surfaceRoughness = f32(${roughness});`;
+    }
     return `var fragOut = ${value};`;
   }
 

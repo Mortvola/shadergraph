@@ -1,8 +1,93 @@
+import { octFold, pbrLighting } from './functions/pbr';
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
 import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from '../DirectionalShadowCascades';
 import { pointShadowMapBindings, pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
+
+// Select the model once per pixel. Generate both loops from one source so
+// attenuation, cone tests and shadow sampling stay in sync.
+function lightLoops(pbr: boolean) {
+  const evaluate = (color: string, weight: string) => {
+    const args = `viewDir, normal, lightDirection, ${color}, ${weight}`;
+    return pbr ? `directLight(surface, ${args})` : `blinnPhong(${args})`;
+  };
+  return /*wgsl*/`
+  var lighting: Lighting;
+  lighting.diffuse = vec3f(0.0);
+  lighting.specular = vec3f(0.0);
+
+  for (var i: u32; i < lights.numDirectional; i++) {
+    var light = lights.directional[i];
+
+    var lightColor = light.color.rgb;
+    var lightDirection = normalize(light.direction.xyz);
+
+    var visibility = 1.0;
+    if (i32(i) == lights.shadowDirectionalIndex) {
+      visibility = directionalVisibility(position);
+    }
+    var result = ${evaluate('lightColor', 'visibility')};
+
+    lighting.diffuse += result.diffuse;
+    lighting.specular += result.specular;
+  }
+
+  for (var i: u32 = 0; i < lights.numPointLights; i++) {
+    let pointLight = lights.pointLights[i];
+    let offset = position - pointLight.position.xyz;
+    ${pbr ? 'if (all(offset == vec3f(0))) { continue; }' : ''}
+    let lightDirection = normalize(-offset);
+    // Both models contribute zero behind the horizon.
+    if (dot(normal, lightDirection) <= 0.0) {
+      continue;
+    }
+
+    let lightColor = pointLight.color.rgb;
+    let distance = length(offset);
+    let falloff = pointLight.attConstant + pointLight.attLinear * distance
+      + pointLight.attQuadratic * distance * distance;
+    let attenuation = 1.0 / ${pbr ? 'max(falloff, 1e-8)' : 'falloff'};
+
+    var shadow = 1.0;
+    if (pointLight.shadowSlot >= 0) {
+      shadow = pointVisibility(offset, normal, distance, pointLight.shadowSlot, pointLight.shadowDistance);
+    }
+    let result = ${evaluate('lightColor', 'attenuation * shadow')};
+
+    lighting.diffuse += result.diffuse;
+    lighting.specular += result.specular;
+  }
+
+  for (var i: u32 = 0; i < lights.numSpotLights; i++) {
+    let spotLight = lights.spotLights[i];
+    let toLight = spotLight.position.xyz - position;
+    let distance = length(toLight);
+    if (distance <= 0.0 || distance >= spotLight.range) {
+      continue;
+    }
+
+    let lightDirection = toLight / distance;
+    let coneCosine = dot(lightDirection, spotLight.directionToLight.xyz);
+    if (coneCosine < spotLight.outerCosine || dot(normal, lightDirection) <= 0.0) {
+      continue;
+    }
+
+    var cone = 1.0;
+    if (spotLight.innerCosine > spotLight.outerCosine) {
+      cone = smoothstep(spotLight.outerCosine, spotLight.innerCosine, coneCosine);
+    }
+    let distanceFade = 1.0 - smoothstep(0.0, spotLight.range, distance);
+    var visibility = 1.0;
+    if (i32(i) == lights.shadowSpotIndex) {
+      visibility = spotVisibility(position);
+    }
+    let result = ${evaluate('spotLight.color.rgb', 'cone * distanceFade * visibility')};
+    lighting.diffuse += result.diffuse;
+    lighting.specular += result.specular;
+  }
+`;
+}
 
 export const deferredCombine = /*wgsl*/`
 ${common}
@@ -10,6 +95,8 @@ ${common}
 ${fullscreen}
 
 ${blinnPhongFunction}
+${octFold}
+${pbrLighting}
 
 @group(1) @binding(0) var textureSampler: sampler;
 @group(1) @binding(1) var albedoTexture: texture_2d<f32>;
@@ -170,92 +257,22 @@ fn shadowCascadeColor(depth: f32) -> vec3f {
   return mix(cascadeColors[cascade], cascadeColors[cascade + 1u], cascadeBlend(cascade, depth));
 }
 
-fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f
-{
-  var ambientColor = vec3f(1.0, 1.0, 1.0);
-  var ambientStrength = f32(0.25);
+fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f {
+  let viewDir = normalize(-position);
+  ${lightLoops(false)}
+  return (vec3f(0.25) + lighting.diffuse + lighting.specular) * albedo;
+}
 
-  var viewDir = normalize(-position);
-
-  var lighting: Lighting;
-  lighting.diffuse = vec3f(0.0);
-  lighting.specular = vec3f(0.0);
-
-  for (var i: u32; i < lights.numDirectional; i++) {
-    var light = lights.directional[i];
-
-    var lightColor = light.color.rgb;
-    var lightDirection = normalize(light.direction.xyz);
-  
-    var visibility = 1.0;
-    if (i32(i) == lights.shadowDirectionalIndex) {
-      visibility = directionalVisibility(position);
-    }
-    var result = blinnPhong(viewDir, normal, lightDirection, lightColor, visibility);
-
-    lighting.diffuse += result.diffuse;
-    lighting.specular += result.specular;
-  }
-
-  for (var i: u32 = 0; i < lights.numPointLights; i++) {
-    let pointLight = lights.pointLights[i];
-    let offset = position - pointLight.position.xyz;
-    let lightDirection = normalize(-offset);
-    // Blinn-Phong contributes zero diffuse and specular at or behind the horizon.
-    if (dot(normal, lightDirection) <= 0.0) {
-      continue;
-    }
-
-    let lightColor = pointLight.color.rgb;
-    let distance = length(offset);
-    var attenuation = 1.0 
-      / (pointLight.attConstant + pointLight.attLinear * distance + pointLight.attQuadratic * distance * distance);
-
-    var shadow = 1.0;
-    if (pointLight.shadowSlot >= 0) {
-      shadow = pointVisibility(offset, normal, distance, pointLight.shadowSlot, pointLight.shadowDistance);
-    }
-    let result = blinnPhong(viewDir, normal, lightDirection, lightColor, attenuation * shadow);
-
-    lighting.diffuse += result.diffuse;
-    lighting.specular += result.specular;
-  }
-
-  for (var i: u32 = 0; i < lights.numSpotLights; i++) {
-    let spotLight = lights.spotLights[i];
-    let toLight = spotLight.position.xyz - position;
-    let distance = length(toLight);
-    if (distance <= 0.0 || distance >= spotLight.range) {
-      continue;
-    }
-
-    let lightDirection = toLight / distance;
-    let coneCosine = dot(lightDirection, spotLight.directionToLight.xyz);
-    if (coneCosine < spotLight.outerCosine || dot(normal, lightDirection) <= 0.0) {
-      continue;
-    }
-
-    var cone = 1.0;
-    if (spotLight.innerCosine > spotLight.outerCosine) {
-      cone = smoothstep(spotLight.outerCosine, spotLight.innerCosine, coneCosine);
-    }
-    let distanceFade = 1.0 - smoothstep(0.0, spotLight.range, distance);
-    var visibility = 1.0;
-    if (i32(i) == lights.shadowSpotIndex) {
-      visibility = spotVisibility(position);
-    }
-    let result = blinnPhong(viewDir, normal, lightDirection, spotLight.color.rgb, cone * distanceFade * visibility);
-    lighting.diffuse += result.diffuse;
-    lighting.specular += result.specular;
-  }
-
-  return (ambientStrength * ambientColor + lighting.diffuse + lighting.specular) * albedo;
+fn shadePbr(surface: Surface, position: vec3f, normal: vec3f) -> vec3f {
+  let viewDir = select(normalize(-position), vec3f(0, 0, 1), projectionMatrix[3][3] == 1.0);
+  ${lightLoops(true)}
+  return displayP3(lighting.diffuse + lighting.specular);
 }
 
 fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
   for (var i: u32 = 0; i < circles.numCircles; i++) {
     var circle = circles.circles[i];
-    
+
     var d = distance(wp.xz, circle.position.xz);
 
     if (d >= circle.radius && d < circle.radius + circle.thickness) {
@@ -274,20 +291,21 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
 {
   var albedo = textureSample(albedoTexture, textureSampler, vertexOut.texcoord).rgb;
   var position = textureLoad(positionTexture, vec2i(vertexOut.position.xy), 0);
-  let normalSample = textureSample(normalTexture, textureSampler, vertexOut.texcoord).xyz;
+  let packed = textureLoad(normalTexture, vec2i(vertexOut.position.xy), 0);
+  let isPbr = packed.w <= -1.0;
+  let normalSample = packed.xyz;
   var decal = textureSample(decalTexture, textureSampler, vertexOut.texcoord);
 
-  if (showCheckerboard && all(normalSample == vec3f(0.0)) && decal.a == 0.0) {
+  if (showCheckerboard && !isPbr && all(normalSample == vec3f(0.0)) && decal.a == 0.0) {
     let square = vec2u(vertexOut.position.xy) / 16u;
     let shade = select(0.20, 0.40, ((square.x + square.y) % 2u) == 0u);
     return vec4f(vec3f(shade), 1.0);
   }
 
-  if (showShadowCascades && any(normalSample != vec3f(0.0))) {
+  if (showShadowCascades && (isPbr || any(normalSample != vec3f(0.0)))) {
     return vec4f(shadowCascadeColor(-position.z), 1.0);
   }
 
-  let normal = normalize(normalSample);
   var id = position.w;
   position.w = 1;
 
@@ -295,7 +313,12 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
 
   albedo = mix(albedo, decal.rgb, decal.aaa);
 
-  albedo = lighting(albedo, position.xyz, normal);
+  if (isPbr) {
+    let surface = pbrSurface(saturate(albedo), packed.z, -packed.w - 1.0);
+    albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy));
+  } else {
+    albedo = lighting(albedo, position.xyz, normalize(normalSample));
+  }
 
   if (id == 0.0) {
     albedo = rangeCircles(wp, albedo);

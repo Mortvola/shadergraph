@@ -1,0 +1,427 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "frames": 41,
+  "lab": {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "layout": {
+      "samples": 65160,
+      "maxDegrees": 0.05719539447543133,
+      "maxScalarError": 0.0004875000000000018
+    },
+    "attachmentLimit": 32,
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050,
+    "placements": 6,
+    "materials": 6,
+    "batches": 6,
+    "coldMs": 1042.9000000059605,
+    "cold": {
+      "builds": 2,
+      "buffers": 8,
+      "bytes": 110560,
+      "writes": 0,
+      "draws": 6,
+      "instances": 6,
+      "instanceBuffers": 18,
+      "allocatedInstanceBytes": 960000
+    },
+    "warm": {
+      "writes": 20,
+      "bytes": 7124,
+      "instanceBytes": 960
+    },
+    "memory": {
+      "geometryBytes": 110560,
+      "instanceBytes": 960000,
+      "sampledTextureBytes": 4,
+      "deferredColorBytes": 47040000
+    },
+    "still": {
+      "host": {
+        "samples": 41,
+        "medianMs": 0.2,
+        "p95Ms": 0.4
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 4.4,
+        "p95Ms": 6.4
+      }
+    },
+    "gpuFrame": {
+      "samples": 41,
+      "medianMs": 9.503,
+      "p95Ms": 11.993
+    },
+    "controls": {
+      "left": {
+        "lit": [
+          128,
+          128,
+          128
+        ],
+        "unlit": [
+          128,
+          128,
+          128
+        ],
+        "spheres": [
+          [
+            90,
+            15,
+            3
+          ],
+          [
+            72,
+            35,
+            20
+          ],
+          [
+            234,
+            149,
+            0
+          ],
+          [
+            255,
+            243,
+            218
+          ]
+        ]
+      },
+      "right": {
+        "lit": [
+          70,
+          70,
+          70
+        ],
+        "unlit": [
+          128,
+          128,
+          128
+        ],
+        "spheres": [
+          [
+            98,
+            16,
+            3
+          ],
+          [
+            51,
+            25,
+            14
+          ],
+          [
+            100,
+            64,
+            7
+          ],
+          [
+            60,
+            58,
+            52
+          ]
+        ]
+      }
+    },
+    "edit": {
+      "changed": {
+        "writes": 22,
+        "bytes": 9364,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 1
+      },
+      "unchanged": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "host": {
+        "samples": 41,
+        "medianMs": 0.2,
+        "p95Ms": 0.4
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 4.2,
+        "p95Ms": 6.2
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 9.503,
+        "p95Ms": 12.059
+      }
+    },
+    "images": {
+      "lab-left": "5b8eeea60e9eefec5501046e93d57134f738c74974daea84cdd07aab543ec889",
+      "lab-right": "e13a1dbeb174d1936b5a534bb675175b1f13a084a241c01d42e8c27e8fff16dc"
+    }
+  },
+  "pbr": {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "projectId": null,
+    "sceneId": null,
+    "layout": {
+      "samples": 65160,
+      "maxDegrees": 0.05719539447543133,
+      "maxScalarError": 0.0004875000000000018
+    },
+    "attachmentLimit": 32,
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050,
+    "placements": 6,
+    "materials": 6,
+    "batches": 6,
+    "coldMs": 104,
+    "cold": {
+      "builds": 2,
+      "buffers": 8,
+      "bytes": 110560,
+      "writes": 0,
+      "draws": 6,
+      "instances": 6,
+      "instanceBuffers": 18,
+      "allocatedInstanceBytes": 960000
+    },
+    "warm": {
+      "writes": 20,
+      "bytes": 7124,
+      "instanceBytes": 960
+    },
+    "memory": {
+      "geometryBytes": 110560,
+      "instanceBytes": 960000,
+      "sampledTextureBytes": 4,
+      "deferredColorBytes": 47040000
+    },
+    "still": {
+      "host": {
+        "samples": 41,
+        "medianMs": 0.2,
+        "p95Ms": 0.4
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 4.1,
+        "p95Ms": 6
+      }
+    },
+    "gpuFrame": {
+      "samples": 41,
+      "medianMs": 9.437,
+      "p95Ms": 11.665
+    },
+    "controls": {
+      "left": {
+        "lit": [
+          128,
+          128,
+          128
+        ],
+        "unlit": [
+          128,
+          128,
+          128
+        ],
+        "spheres": [
+          [
+            62,
+            30,
+            17
+          ],
+          [
+            59,
+            45,
+            36
+          ],
+          [
+            35,
+            28,
+            13
+          ],
+          [
+            113,
+            111,
+            106
+          ]
+        ]
+      },
+      "right": {
+        "lit": [
+          70,
+          70,
+          70
+        ],
+        "unlit": [
+          128,
+          128,
+          128
+        ],
+        "spheres": [
+          [
+            66,
+            32,
+            19
+          ],
+          [
+            46,
+            34,
+            26
+          ],
+          [
+            5,
+            4,
+            1
+          ],
+          [
+            15,
+            15,
+            14
+          ]
+        ]
+      }
+    },
+    "edit": {
+      "changed": {
+        "writes": 22,
+        "bytes": 9380,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 1
+      },
+      "unchanged": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "host": {
+        "samples": 41,
+        "medianMs": 0.2,
+        "p95Ms": 0.4
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 4.2,
+        "p95Ms": 5.9
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 9.175,
+        "p95Ms": 11.01
+      }
+    },
+    "images": {
+      "pbr-left": "21428984ea31c0e2f4679267dd8cf852b2d0bfd7ddb172a56cea14c9b0d88914",
+      "pbr-right": "bef8f6420ef791b1316a73fc126dbc01c8e58d3eb118719b3e41b154c339b17c"
+    }
+  },
+  "room": {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "projectId": 14,
+    "sceneId": 252,
+    "cameras": [
+      {
+        "name": "Reference Photo",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          -0.8311450689390039,
+          1.4705311152586236,
+          2.438641605645872
+        ],
+        "rotate": [
+          -0.3041407522629716,
+          -0.25583654820191704,
+          -0.0846707025205639
+        ]
+      },
+      {
+        "name": "Reference Photo 2",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          1.21202002383445,
+          1.4922278922785235,
+          2.4869536890928234
+        ],
+        "rotate": [
+          -0.3185876687350342,
+          0.6222046136547154,
+          0.168414508653069
+        ]
+      },
+      {
+        "name": "Reference Photo 3",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          -1.5868744341371137,
+          1.5926312370218354,
+          -1.2239585864970646
+        ],
+        "rotate": [
+          0.5137516773122413,
+          -2.330772010104215,
+          0.381180100327409
+        ]
+      }
+    ],
+    "attachmentLimit": 32,
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050,
+    "placements": 1159,
+    "materials": 100,
+    "batches": 230,
+    "coldMs": 3408.7000000178814,
+    "cold": {
+      "builds": 89,
+      "buffers": 356,
+      "bytes": 1192120,
+      "writes": 0,
+      "draws": 230,
+      "instances": 1159,
+      "instanceBuffers": 690,
+      "allocatedInstanceBytes": 36800000
+    },
+    "warm": {
+      "writes": 692,
+      "bytes": 191604,
+      "instanceBytes": 185440
+    },
+    "memory": {
+      "geometryBytes": 1192120,
+      "instanceBytes": 36800000,
+      "sampledTextureBytes": 102681840,
+      "deferredColorBytes": 47040000
+    },
+    "still": {
+      "host": {
+        "samples": 41,
+        "medianMs": 1.5,
+        "p95Ms": 2.2
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 8.1,
+        "p95Ms": 10.5
+      }
+    },
+    "gpuFrame": {
+      "samples": 41,
+      "medianMs": 9.437,
+      "p95Ms": 14.287
+    },
+    "images": {
+      "room-1": "af4ebdf7de0014514546f591890f986c56c33c8ff1ffe807236bca67d3f49398",
+      "room-2": "a6c3214dbee97021f861e8a54519bc960c1eba0d2d505c9aee5c36515a57f8e6",
+      "room-3": "1fe4d36b87b41cd361ce8985d44bf05be32600b22c71ecf714e601b0c5be7060"
+    },
+    "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b"
+  }
+}

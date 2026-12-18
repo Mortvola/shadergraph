@@ -286,7 +286,9 @@ class StageGraph {
     }
   }
 
-  generateCode(editMode: boolean, previewPort?: OutputPortInterface): [string, PropertyInterface[], ShaderModuleSettings] {
+  generateCode(
+    editMode: boolean, previewPort?: OutputPortInterface,
+  ): [string, PropertyInterface[], ShaderModuleSettings] {
     const previewDependencies = previewPort ? this.getDependencyOrder([previewPort.node]) : undefined;
     // Resolve cycles before consulting port types, which can follow upstream wires.
     this.validateConnections(previewDependencies ?? this.getDependencyOrder(this.nodes));
@@ -314,7 +316,15 @@ class StageGraph {
       const display = this.getDisplayNode()
 
       if (display?.settings) {
-        settings.lit = display.settings.lit;
+        if (display.settings.model !== undefined && display.settings.model !== 'pbr') {
+          throw new Error('Unknown Display lighting model');
+        }
+        const pbr = display.settings.model === 'pbr';
+        if (pbr && (display.settings.transparent || !display.settings.depthWriteEnabled)) {
+          throw new Error('PBR requires opaque surfaces with depth writes enabled');
+        }
+        if (pbr) settings.model = 'pbr';
+        settings.lit = pbr || display.settings.lit;
 
         // Transparency must be disabled if lit is enabled.
         settings.transparent = settings.lit ? false : display.settings.transparent;

@@ -2,6 +2,7 @@
 import Scene from '../../src/Scene/Types/Scene';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
+import { DrawableType } from '../../src/Renderer/Drawables/DrawableInterface';
 import ShaderGraph from '../../src/Renderer/ShaderBuilder/ShaderGraph';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
@@ -10,6 +11,32 @@ import { textureManager } from '../../src/Renderer/Textures/TextureManager';
 import { check } from '../inspector/input.mjs';
 import { surfaceShader } from './showcase/studio.mjs';
 import { installTintMaterial } from './tint-material.mjs';
+
+function checkSurfaceDescriptor() {
+  const compile = (settings, drawable = DrawableType.Mesh, portValues = []) => {
+    const descriptor = surfaceShader(1);
+    const display = descriptor.graphDescriptor.fragment.nodes.at(-1);
+    descriptor.lit = false;
+    display.settings = { model: 'pbr', ...settings };
+    display.portValues = portValues;
+    const graph = new ShaderGraph(descriptor);
+    return graph.generateShaderCode(drawable, []);
+  };
+  const [source, , , settings] = compile({});
+  check(settings.lit && settings.model === 'pbr' && source.includes('surfaceRoughness = f32(0.5)') &&
+    source.includes('surfaceMetallic = f32(0)'), 'PBR defaults or legacy precedence');
+  for (const [args, message] of [
+    [[{ transparent: true }], 'opaque surfaces'],
+    [[{ depthWriteEnabled: false }], 'opaque surfaces'],
+    [[{}, DrawableType.Billboard], 'opaque meshes'],
+    [[{ model: 'unknown' }], 'Unknown Display'],
+    [[{}, DrawableType.Mesh, [{ port: 'roughness', value: NaN }]], 'Invalid PBR'],
+  ]) {
+    let diagnostic;
+    try { compile(...args); } catch (error) { diagnostic = error.message; }
+    check(diagnostic?.includes(message), 'Missing diagnostic for ' + message);
+  }
+}
 
 function checkCompatibility() {
   for (const [nested, legacy, expected] of [
@@ -37,8 +64,9 @@ function checkCompatibility() {
   }
 }
 
-export function materialLab(renderer, device) {
+export function materialLab(renderer, device, pbr) {
   checkCompatibility();
+  if (pbr) checkSurfaceDescriptor();
   const scene = new Scene(1);
   const objects = [];
   function add(name, components) {
@@ -56,7 +84,16 @@ export function materialLab(renderer, device) {
   const light = add('Key', { Transform: { rotate: [-0.42, -0.65, 0] },
     Light: { lightType: 'directional', color: [0.72, 0.72, 0.72, 1], castShadows: false } });
   const { exposed } = installTintMaterial();
-  // These legacy controls differ only in tint. R1.1 will compare surface response.
+  if (pbr) {
+    const stage = exposed.graphDescriptor.fragment;
+    stage.nodes[0].settings.model = 'pbr';
+    for (const [id, name, value] of [[3, 'metallic', 0], [4, 'roughness', 0.5]]) {
+      exposed.properties.push({ propertyId: name, name, dataType: 'float', value });
+      stage.nodes.push({ id, type: 'property', name });
+      stage.edges.push([{ id, port: name }, { id: 1, port: name }]);
+    }
+  }
+  const roughness = [0.16, 0.55, 0.27, 0.92];
   const swatches = [
     ['Lacquer', [0.43, 0.115, 0.052, 1]], ['Leather', [0.29, 0.16, 0.1, 1]],
     ['Brass', [0.83, 0.57, 0.19, 1]], ['Paper', [0.86, 0.83, 0.75, 1]],
@@ -64,6 +101,11 @@ export function materialLab(renderer, device) {
   const nodes = swatches.map(([name, value], i) => {
     const id = i + 10;
     const properties = [{ name: 'Tint', propertyId: 'tint', builtin: false, value: { dataType: 'color', value } }];
+    if (pbr) {
+      for (const [key, scalar] of [['metallic', i === 2 ? 1 : 0], ['roughness', roughness[i]]]) {
+        properties.push({ name: key, propertyId: key, builtin: false, value: { dataType: 'float', value: scalar } });
+      }
+    }
     const item = new MaterialItem(materialManager, { id, name, shaderId: 2, properties });
     item.syncShader(exposed);
     materialManager.materialItems.set(id, item);

@@ -1,3 +1,6 @@
+import type { ShaderModuleSettings } from '../ShaderBuilder/Types';
+import { octFold, packSurface } from './functions/pbr';
+
 const fragmentOut = (lit: boolean, bloom: boolean) => {
   if (lit) {
     return /*wgsl*/`
@@ -20,15 +23,17 @@ const fragmentOut = (lit: boolean, bloom: boolean) => {
     : ''
 }
 
-const store = (lit: boolean, bloom: boolean, emitBloom: boolean) => {
+const store = (lit: boolean, bloom: boolean, emitBloom: boolean, pbr: boolean) => {
   if (lit) {
     return /*wgsl*/`
     var out: FragmentOut;
 
-    out.color = fragOut;
+    ${pbr ? 'out.color = vec4f(saturate(fragOut.rgb), 1.0);' : 'out.color = fragOut;'}
     out.position = vertexOut.fragPos;
     out.position.w = vertexOut.id;
-    out.normal = select(-1.0, 1.0, frontFacing) * vertexOut.normal;
+    out.normal = ${pbr
+      ? 'packSurface(vertexOut.normal.xyz, frontFacing, surfaceMetallic, surfaceRoughness)'
+      : 'select(-1.0, 1.0, frontFacing) * vertexOut.normal'};
 
     return out;
     `
@@ -58,8 +63,13 @@ const store = (lit: boolean, bloom: boolean, emitBloom: boolean) => {
     : 'return fragOut;'
 }
 
-export const  getFragmentStage = (body: string, lit: boolean, bloom: boolean, emitBloom = true): string => {
+export const getFragmentStage = (
+  body: string, settings: ShaderModuleSettings, bloom: boolean, emitBloom = true,
+): string => {
+  const { lit, model } = settings;
+  const pbr = model === 'pbr';
   return /*wgsl*/`
+    ${pbr ? octFold + packSurface : ''}
     ${fragmentOut(lit, bloom)}
 
     @fragment
@@ -72,7 +82,7 @@ export const  getFragmentStage = (body: string, lit: boolean, bloom: boolean, em
           : 'var fragOut = vertexOut.color;'
       }
 
-      ${store(lit, bloom, emitBloom)}
+      ${store(lit, bloom, emitBloom, pbr)}
     }
   `
 }

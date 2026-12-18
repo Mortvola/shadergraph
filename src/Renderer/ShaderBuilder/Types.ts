@@ -201,6 +201,7 @@ export enum BlendMode {
 }
 
 export type DisplaySettings = {
+  model?: 'pbr';
   transparent: boolean;
   blendMode: BlendMode;
   cullMode: CullMode;
@@ -211,13 +212,8 @@ export type DisplaySettings = {
 export const isDisplaySettings = (r: unknown): r is DisplaySettings => (
   (r as DisplaySettings)?.blendMode !== undefined
 )
-export type ShaderModuleSettings = {
-  transparent: boolean;
-  blendMode: BlendMode;
-  cullMode: CullMode;
-  depthWriteEnabled: boolean;
-  lit: boolean;
-};
+
+export type ShaderModuleSettings = DisplaySettings;
 
 export type ShaderSource = {
   code: string;
