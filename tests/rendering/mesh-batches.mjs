@@ -1,4 +1,5 @@
 /* global performance, setTimeout */
+import { verifyBatchSelection } from './batch-selection.mjs';
 import Playback from '../../src/Animation/Playback';
 import { trackGeometry } from './geometry-probe.mjs';
 import { maxInstances } from '../../src/Renderer/Constants';
@@ -194,6 +195,8 @@ export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPix
       for (const c of components) c.material = original;
       await frame('Restored opaque material', [3], [white, white, white]);
     }
+    shadows.render = render;
+    await verifyBatchSelection({ left, box, right, parent, motion, renderer, device, draw });
   } finally {
     shadows.render = render;
     for (const node of [left, right]) {

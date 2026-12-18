@@ -125,7 +125,7 @@ window.verifyBuiltins = async () => {
       const column = Math.floor((1 + clip[0] / clip[3]) * canvas.width / 2);
       pixels.drawImage(canvas, column, 100, 1, 1, 0, 0, 1, 1);
       return [...pixels.getImageData(0, 0, 1, 1).data].slice(0, 3);
-    });
+    }, canvas);
     await queue.onSubmittedWorkDone();
     check(uploads - before === expectedUploads, 'Frame ' + frames + ' light uploads ' + (uploads - before));
     check(casts === expectedCaster, 'Frame ' + frames + ' shadow caster ' + casts);

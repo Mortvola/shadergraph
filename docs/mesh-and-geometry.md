@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1 and M5.2.0 through M5.2.3 complete. M5.2.4 combined batching verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1 and M5.2.0 through M5.2.4 complete. M5.2.5 benchmarking is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -767,7 +767,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.2.1](#m521) Correct CPU matrix storage and split batches safely at capacity.
   - [x] [M5.2.2](#m522) Batch compatible opaque placements.
   - [x] [M5.2.3](#m523) Handle changes to scripted and animated material overrides.
-  - [ ] M5.2.4 Verify shadows, picking, outlines and resource lifetime with batching enabled.
+  - [x] [M5.2.4](#m524) Verify shadows, picking, outlines and resource lifetime with batching enabled.
   - [ ] M5.2.5 Repeat benchmarks and publish measured improvements.
 - [ ] M5.3 Reduce draws for mirrored instances.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
@@ -924,7 +924,7 @@ At the current 160,000 GPU instance bytes per batch, 24 room batches would requi
 
 **Verification.** Run `npm run test:rendering` and the read-only `npm run --silent bench:mesh -- 12 231` with the original project. The [benchmark](../tests/performance/mesh.mjs) checks actual groups against the independent reference, enforces allocation peaks and confirms zero additional geometry work after warm-up. The room drew all 331 placements using one 1,032-byte surface. Its 41-frame median was 3.9 ms at 1400 × 1050, with a 7.0 ms p95. Treat timing as advisory. The alternating mirrored grid still needed 64 draws in one batch.
 
-The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and independent bindings, pixel colors, picking, shadow ranges and rejoining after resets. Synthetic transparent and decal bindings exercise the selector and restoration of opaque grouping. The [lifetime checks](../tests/rendering/geometry-lifetime.mjs) cover identical asset IDs resolving to distinct objects, allocation failure and late arrivals. The [capacity fixture](../tests/rendering/instance-capacity.mjs) submits 2,001 separate leases through the shared material path. M5.2.4 will verify selection and lifetime across combined scenarios.
+The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and independent bindings, pixel colors, picking, shadow ranges and rejoining after resets. Synthetic transparent and decal bindings exercise the selector and restoration of opaque grouping. The [lifetime checks](../tests/rendering/geometry-lifetime.mjs) cover identical asset IDs resolving to distinct objects, allocation failure and late arrivals. The [capacity fixture](../tests/rendering/instance-capacity.mjs) submits 2,001 separate leases through the shared material path.
 
 <a id="m523"></a>
 ### M5.2.3 — Dynamic material overrides
@@ -936,6 +936,15 @@ The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and inde
 **Batching.** M5.2.2 already selects batches by effective material identity. A placement with an active override keeps its private batch as values change, even when its values equal another placement's. Removing the last override returns it to the shared opaque batch. No per-frame comparison between placements is required.
 
 **Verification.** The [WebGPU test](../tests/rendering/mesh-batches.mjs) checks pixels and batch membership through playback, pause, scrubbing, pinning, script writes and resets. After the first animated draw it verifies six changed uniform uploads, none for masked writes or repeated samples, stable private buffers, zero geometry builds or uploads and release of private instance buffers on stop. The [Inspector test](../tests/inspector/components.jsx) exercises key creation. The [scene history suite](../tests/scene-history/scene-history.test.cjs) covers clip validation and reload, rebinding and isolation from scene saves and undo history.
+
+<a id="m524"></a>
+### M5.2.4 — Selection, shadows and lifetime across batch changes
+
+**2026-12-17.** The [combined WebGPU test](../tests/rendering/batch-selection.mjs) submits 998 off-camera placements followed by three visible placements sharing the same unit box and material. Animating the left Mesh moves the right Cube from the first overflow slot to the last slot in the original batch. A scripted tint then puts the Cube in its own batch. The test repeats the split and rejoin cycle, toggles activation and shadow flags, replaces and restores the Mesh material, then removes the selected Mesh while it has a private batch.
+
+**Verification.** Run `npm run test:rendering`. Sixteen pairs of frames compare the first rendered selection after each change with an unselected reference. Changed pixels must stay within the projected bounds of the selected box, with coverage on both sides. Disabled and deleted targets must produce no outline or pick hit. Rays check all three positions. The test reads the submitted transforms in each directional shadow range to identify casters independently of the placement's instance index.
+
+The shared batch survived every transition with zero additional geometry builds, buffer allocations or uploads for the surface. The test counts live instance buffers separately, checks reuse between paired frames and verifies immediate release of the deleted Mesh's private buffers and parameter handle. No renderer changes were needed.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
