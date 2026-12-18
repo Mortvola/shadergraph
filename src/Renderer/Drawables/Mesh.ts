@@ -1,4 +1,7 @@
-import type { Vec4 } from 'wgpu-matrix';
+import type { MaterialInterface, RenderPassInterface } from '../Types';
+import type DrawableComponent from './DrawableComponent';
+import { maxInstances } from '../Constants';
+import type { Mat4, Vec4 } from 'wgpu-matrix';
 import type { GeometryData } from './Geometry';
 import { GeometryResource } from './GeometryResource';
 import Drawable from './Drawable';
@@ -6,7 +9,64 @@ import type DrawableInterface from './DrawableInterface';
 import { gpu } from '../Gpu';
 import { DrawableType } from './DrawableInterface';
 
+// Sign of the world transform's linear determinant, including all ancestors.
+export function reflected(m: Mat4, i = 0) {
+  const a = i * 16;
+  return m[a] * (m[a + 5] * m[a + 10] - m[a + 6] * m[a + 9])
+    - m[a + 4] * (m[a + 1] * m[a + 10] - m[a + 2] * m[a + 9])
+    + m[a + 8] * (m[a + 1] * m[a + 6] - m[a + 2] * m[a + 5]) < 0;
+}
+
 class Mesh extends Drawable {
+  // Undefined keeps order-sensitive and unmanaged batches on the run scanner.
+  firstMirrored?: boolean;
+  windingSplit = 0;
+  private pendingCount = 0;
+  private pending?: (DrawableComponent | undefined)[];
+  private pendingPass?: RenderPassInterface;
+  private pendingMaterial?: MaterialInterface;
+
+  override get full() { return this.numInstances + this.pendingCount >= maxInstances; }
+
+  beginInstances(component: DrawableComponent, material: MaterialInterface, transform: Mat4) {
+    const { settings, mirroredPipeline } = material.pipeline;
+    const slot = component.materialRuntime?.slot;
+    const group = component.geometryLease && !component.emitter && (slot === 'Mesh' || slot === 'Cube') &&
+      mirroredPipeline && !material.decal && !settings.transparent && settings.depthWriteEnabled !== false;
+    this.firstMirrored = group ? reflected(transform) : undefined;
+    this.windingSplit = 0;
+  }
+
+  // Only the opposite winding waits. Each component still owns a slot in
+  // this batch, even though its final offset depends on later placements.
+  deferInstance(component: DrawableComponent, pass: RenderPassInterface, material: MaterialInterface) {
+    if (!this.pendingCount) {
+      this.pendingPass = pass;
+      this.pendingMaterial = material;
+    }
+    (this.pending ??= [])[this.pendingCount++] = component;
+    return this.pendingCount === 1;
+  }
+
+  flushInstances() {
+    this.windingSplit = this.numInstances;
+    for (let i = 0; i < this.pendingCount; i++) {
+      const component = this.pending![i]!;
+      const node = component.renderNode!;
+      component.instanceIndex = this.numInstances;
+      this.addInstanceInfo(node.transform, node.inverseTransform, component.color);
+      this.pendingPass!.addDrawable(component, this, this.pendingMaterial!);
+    }
+  }
+
+  clearPending() {
+    // Retain capacity without retaining scene nodes after a frame or failure.
+    this.pending!.fill(undefined, 0, this.pendingCount);
+    this.pendingCount = 0;
+    this.pendingPass = undefined;
+    this.pendingMaterial = undefined;
+  }
+
   readonly mesh: GeometryData;
   readonly vertexBuffer: GPUBuffer;
   readonly normalBuffer: GPUBuffer;

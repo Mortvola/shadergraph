@@ -139,7 +139,7 @@ async function measure(renderer, kind, projectId, sceneId) {
     }
     await draw();
     const draws = counts.draws;
-    check(draws === (kind === 'mirrored' ? nodes.length : target), kind + ' draws ' + draws);
+    check(draws === (kind === 'mirrored' ? 2 : target), kind + ' draws ' + draws);
     const cold = { ...counts };
     async function sample(move) {
       const times = [];
@@ -168,7 +168,7 @@ async function measure(renderer, kind, projectId, sceneId) {
       new Set(groups.map(group => group[0].drawable)).size === target,
       kind + ' incorrect material or surface partition');
     const projectedDraws = projectedWindingDraws(groups);
-    check(projectedDraws === (kind === 'mirrored' ? 2 : target), kind + ' projected draws ' + projectedDraws);
+    check(projectedDraws === draws, kind + ' projected draws ' + projectedDraws);
     return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, projectedDraws,
       cold, cpuBytes,
       cpuMatrixBytes, gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };

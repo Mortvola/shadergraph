@@ -5,9 +5,8 @@ import type Component from '../Component';
 import type Light from '../Light';
 import type RangeCircle from '../RangeCircle';
 import RenderNode, { isRenderNode } from './RenderNode';
-import { maxInstances } from '../../Constants';
 import Drawable from '../Drawable';
-import Mesh from '../Mesh';
+import Mesh, { reflected } from '../Mesh';
 import type DrawableComponent from '../DrawableComponent';
 
 class SceneGraph implements SceneGraphInterface {
@@ -104,6 +103,8 @@ class SceneGraph implements SceneGraphInterface {
     this.rootRenderNode.updateTransforms();
   }
 
+  private readonly mixedBatches: (Mesh | undefined)[] = [];
+  private mixedCount = 0;
   private readonly overflowOwners = new Set<Drawable>();
 
   finishInstances() {
@@ -115,7 +116,22 @@ class SceneGraph implements SceneGraphInterface {
   }
 
   addInstanceInfo(renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null) {
-    let selected: { drawable: Mesh; instanceIndex: number } | undefined;
+    try {
+      return this.collectInstances(renderer, exclude, outline);
+    } finally {
+      for (let i = 0; i < this.mixedCount; i++) {
+        this.mixedBatches[i]!.clearPending();
+        this.mixedBatches[i] = undefined;
+      }
+      this.mixedCount = 0;
+    }
+  }
+
+  private collectInstances(
+    renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null,
+  ) {
+    let selected: DrawableComponent | undefined;
+    let selectedBatch: Mesh | undefined;
     const stack: RenderNodeInterface[] = [this.rootRenderNode];
 
     for (let i = 0; i < stack.length; i++) {
@@ -136,21 +152,31 @@ class SceneGraph implements SceneGraphInterface {
           if (!pass) continue;
 
           let batch = c.batchFor(material);
-          if (batch.numInstances >= maxInstances && batch instanceof Drawable) {
+          if (batch instanceof Drawable && batch.full) {
             batch = batch.overflowBatch(this.overflowOwners);
+          }
+          if (batch instanceof Mesh) {
+            if (node === outline && !selected) {
+              selected = c;
+              selectedBatch = batch;
+            }
+            if (!batch.numInstances) {
+              batch.beginInstances(c, material, node.transform);
+            } else if (batch.firstMirrored !== undefined && reflected(node.transform) !== batch.firstMirrored) {
+              if (batch.deferInstance(c, pass, material)) this.mixedBatches[this.mixedCount++] = batch;
+              continue;
+            }
           }
           c.instanceIndex = batch.numInstances;
           batch.addInstanceInfo(node.transform, node.inverseTransform, c.color);
           pass.addDrawable(c, batch, material);
-          if (node === outline && !selected && batch instanceof Mesh) {
-            selected = { drawable: batch, instanceIndex: c.instanceIndex };
-          }
         }
       }
 
       stack.push(...node.nodes)
     }
-    return selected;
+    for (let i = 0; i < this.mixedCount; i++) this.mixedBatches[i]!.flushInstances();
+    return selected && selectedBatch ? { drawable: selectedBatch, instanceIndex: selected.instanceIndex } : undefined;
   }
 
   getRangeCircles(): RangeCircle[] {

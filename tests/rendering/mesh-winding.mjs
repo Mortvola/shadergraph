@@ -4,13 +4,13 @@ import { check } from '../inspector/input.mjs';
 
 // Test-only model for one already resolved, capacity-limited batch. Evaluate
 // world matrices independently of the renderer's packed matrix determinant.
-function expectedWindingDraws(batch, group = true) {
+function expectedWindingDraws(batch) {
   if (!batch.length) return [];
   check(batch.length <= maxInstances, 'Partition by capacity before winding');
   const { material } = batch[0];
   const { settings, mirroredPipeline } = material.pipeline;
   if (!mirroredPipeline) return [batch];
-  const reorder = group && !material.decal && !settings.transparent && settings.depthWriteEnabled !== false &&
+  const reorder = !material.decal && !settings.transparent && settings.depthWriteEnabled !== false &&
     batch.every(c => c.geometryLease && !c.emitter && ['Mesh', 'Cube'].includes(c.materialRuntime?.slot));
   const draws = [];
   const byWinding = new Map();
@@ -61,7 +61,7 @@ function verifyOrdering(material) {
 }
 
 // Exercise the actual render pass and count writes per buffer, independently
-// of the projected grouping. The current renderer draws contiguous runs.
+// of the reference partition. Verify ranges and final placement indices.
 export async function verifyMeshWinding({ box, left, right, frame, writes }) {
   const nodes = [box, left, right];
   const components = nodes.map(node => node.meshDrawable);
@@ -76,16 +76,15 @@ export async function verifyMeshWinding({ box, left, right, frame, writes }) {
   };
   try {
     const white = [255, 255, 255];
-    for (const [signs, current, target] of [
-      ['+++', 1, 1], ['---', 1, 1], ['+--', 2, 2], ['-++', 2, 2], ['+-+', 3, 2], ['-+-', 3, 2],
+    for (const [signs, target] of [
+      ['+++', 1], ['---', 1], ['+--', 2], ['-++', 2], ['+-+', 2], ['-+-', 2],
     ]) {
       nodes.forEach((node, i) => node.transformRuntime.setScale(signs[i] === '-' ? -1 : 1, 1, 1));
       const before = buffers.map(b => writes.get(b));
       ranges.length = 0;
       await frame('Winding ' + signs, [3], [white, white, white]);
-      const runs = expectedWindingDraws(components, false);
-      check(runs.length === current && ranges.length === current &&
-        projectedWindingDraws([components]) === target, signs + ' unexpected winding draw count');
+      const runs = expectedWindingDraws(components);
+      check(runs.length === target && ranges.length === target, signs + ' unexpected winding draw count');
       let offset = 0;
       for (const [i, run] of runs.entries()) {
         const [first, count] = ranges[i];

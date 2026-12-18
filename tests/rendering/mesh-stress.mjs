@@ -243,10 +243,9 @@ export async function verifyRotationStress({ gallery, shapes, ready, draw, count
       const then = performance.now();
       for (let i = 0; i < frames; i++) await draw(size, batches);
       frameMs = (performance.now() - then) / frames;
-      // Keep instance order. One reflected run between two regular runs
-      // changes the draw count without creating new batches or geometry.
+      // Two regular runs surrounding a reflected run share one regular draw.
       for (const group of groups.slice(5, 15)) group.transformRuntime.setScale(-1.25, 1, 0.8);
-      await draw(size, 3 * batches);
+      await draw(size, 2 * batches);
       check(projectedWindingDraws(expectedMeshBatches(nodes.map(n => n.meshDrawable))) === 2 * batches,
         'Expected two winding groups per rotational shape');
       for (const group of groups) group.transformRuntime.setScale(-1.25, 1, 0.8);
@@ -315,9 +314,9 @@ export async function verifyLatheStress({ latheStage, ready, draw, counts, check
         const start = performance.now();
         for (let i = 0; i < frames; i++) await draw(5, 2);
         frameMs = (performance.now() - start) / frames;
-        // A reflected run between two regular legs splits their batch into three draws.
+        // Regular legs share one draw and the reflected pair shares another.
         for (const node of legs.slice(1, 3)) node.transformRuntime.setScale(-1.25, 1, 0.8);
-        await draw(5, 4);
+        await draw(5, 3);
         check(projectedWindingDraws(expectedMeshBatches(nodes.map(n => n.meshDrawable))) === 3,
           'Expected two leg draws and one vase draw');
         for (const node of nodes) node.transformRuntime.setScale(-1.25, 1, 0.8);

@@ -4,6 +4,7 @@ import Billboard from '../../src/Renderer/Drawables/Billboard';
 import DrawableComponent from '../../src/Renderer/Drawables/DrawableComponent';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
 import { geometryManager } from '../../src/Renderer/GeometryManager';
+import MaterialRuntime from '../../src/Renderer/Materials/MaterialRuntime';
 import OutlinePass from '../../src/Renderer/RenderPasses/OutlinePass';
 import { trackGeometry } from './geometry-probe.mjs';
 
@@ -36,14 +37,18 @@ export async function verifyInstanceCapacity(check, renderer, device) {
       node.setPosition(i * 2, 0, 0);
       const component = create();
       component.geometryLease = lease;
+      component.materialRuntime = new MaterialRuntime('Cube');
       component.color[0] = i;
       component.castShadows = i % capacity !== 1;
       node.addComponent(component);
       root.addNode(node);
       return component;
     });
-    async function draw(size) {
-      for (let i = 0; i < placements.length; i++) placements[i].enabled = i < size;
+    async function draw(size, alternate = false) {
+      for (const [i, component] of placements.entries()) {
+        component.enabled = i < size;
+        component.renderNode.setScale(1, alternate && i % 2 ? -1 : 1, 1);
+      }
       const last = placements[size - 1];
       renderer.setOutlineMesh(last?.renderNode ?? placements[0].renderNode);
       selected = undefined;
@@ -53,7 +58,8 @@ export async function verifyInstanceCapacity(check, renderer, device) {
       await device.queue.onSubmittedWorkDone();
       const batches = [...casters.keys()];
       const expected = Math.ceil(size / capacity);
-      check(batches.length === expected && counts.draws - before.draws === expected &&
+      const draws = alternate ? expected * 2 - Number(size % capacity === 1) : expected;
+      check(batches.length === expected && counts.draws - before.draws === draws &&
         counts.instances - before.instances === size, 'Incorrect submission at ' + size);
       checkBuffers(1, Math.max(1, expected), 'Capacity ' + size);
       check(counts.builds === 1 && counts.buffers === 4 && !counts.writes, 'Overflow rebuilt geometry');
@@ -61,7 +67,9 @@ export async function verifyInstanceCapacity(check, renderer, device) {
         check(!selected, 'Disabled placement retained a stale outline');
         return batches;
       }
-      check(selected?.drawable === batches.at(-1) && selected.instanceIndex === (size - 1) % capacity,
+      const lastIndex = (size - 1) % capacity;
+      const selectedIndex = alternate && lastIndex % 2 === 0 ? lastIndex / 2 : lastIndex;
+      check(selected?.drawable === batches.at(-1) && selected.instanceIndex === selectedIndex,
         'Outline used the wrong batch or index at ' + size);
       check(root.modelHitTest([(size - 1) * 2, 0, 2, 1], [0, 0, -1, 0])?.node === last.renderNode,
         'Picking lost the last placement');
@@ -71,11 +79,16 @@ export async function verifyInstanceCapacity(check, renderer, device) {
         'Unexpected geometry or matrix capacity');
         const length = Math.min(capacity, size - index * capacity);
         const ranges = casters.get(batch);
-        check(ranges.length === (length > 2 ? 2 : 1) && ranges[0].firstInstance === 0 && ranges[0].count === 1 &&
-          (length <= 2 || (ranges[1].firstInstance === 2 && ranges[1].count === length - 2)),
+        // The second placement skips shadows. In a mixed batch it becomes
+        // the first instance of the second winding, including in overflow.
+        const split = alternate ? Math.ceil(length / 2) : 1;
+        const tail = length - split - 1;
+        check(ranges.length === (tail > 0 ? 2 : 1) && ranges[0].firstInstance === 0 && ranges[0].count === split &&
+          (tail <= 0 || (ranges[1].firstInstance === split + 1 && ranges[1].count === tail)),
         'Incorrect batch-local shadow ranges');
         for (let local = 0; local < length; local++) {
-          const i = index * capacity + local;
+          const source = alternate ? (local < split ? local * 2 : (local - split) * 2 + 1) : local;
+          const i = index * capacity + source;
           check(placements[i].drawable === mesh && placements[i].instanceIndex === local &&
             batch.modelMatrices[local * 16 + 12] === i * 2 && batch.inverseModelMatrices[local * 16 + 12] === -i * 2 &&
             batch.instanceInfo.views[local].color[0] === i, 'Misplaced instance ' + i);
@@ -94,7 +107,7 @@ export async function verifyInstanceCapacity(check, renderer, device) {
       return createBuffer.call(this, descriptor);
     };
     try {
-      await draw(capacity + 1);
+      await draw(capacity + 1, true);
     } catch (error) {
       if (error !== failure) throw error;
       rejected = true;
@@ -107,10 +120,13 @@ export async function verifyInstanceCapacity(check, renderer, device) {
     const pair = await draw(capacity + 1);
     const full = await draw(2 * capacity + 1);
     check(full[1] === pair[1], 'Growth replaced a reusable batch');
+    const mixed = await draw(2 * capacity + 1, true);
+    check(mixed.every((batch, i) => batch === full[i]), 'Winding replaced overflow buffers');
     const repeat = await draw(2 * capacity + 1);
     check(repeat.every((batch, i) => batch === full[i]), 'Steady frame allocated new overflow');
     const smaller = await draw(2 * capacity);
     check(smaller[1] === pair[1] && !instances.has(full[2].modelMatrixBuffer), 'Shrink retained spare buffers');
+    await draw(2 * capacity - 1, true);
     await draw(0);
     const rebuilt = await draw(capacity + 1);
     check(rebuilt[1] !== pair[1], 'Reused disposed overflow');

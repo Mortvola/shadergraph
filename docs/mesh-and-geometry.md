@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1, M5.2 and M5.3.0 complete. M5.3.1 winding grouping is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1, M5.2, M5.3.0 and M5.3.1 complete. M5.3.2 correctness verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -771,7 +771,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.2.5](#m525) Repeat benchmarks and publish measured improvements.
 - [ ] M5.3 Reduce draws for mirrored instances.
   - [x] [M5.3.0](#m530) Define winding compatibility, establish baselines and test draw projections.
-  - [ ] M5.3.1 Group compatible instances by winding within each existing batch.
+  - [x] [M5.3.1](#m531) Group compatible instances by winding within each existing batch.
   - [ ] M5.3.2 Verify selection, picking, shadows, animated and inherited reflections, and overflow.
   - [ ] M5.3.3 Repeat benchmarks and publish measured results.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
@@ -1006,7 +1006,7 @@ All four commands passed in each of the six trials. Across the three current tri
 <a id="m530"></a>
 ### M5.3.0 — Winding compatibility and regression tests
 
-**2026-12-17.** [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) currently draws each contiguous run of matching winding. The [test model](../tests/rendering/mesh-winding.mjs) projects the cost of grouping those runs. Production submission stays unchanged until M5.3.1.
+**2026-12-17.** [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) drew each contiguous run of matching winding at M5.3.0. The [test model](../tests/rendering/mesh-winding.mjs) projects the cost of grouping those runs. These measurements precede M5.3.1.
 
 #### Eligibility and ordering
 
@@ -1018,7 +1018,7 @@ All four commands passed in each of the six trials. Across the three current tri
 
 #### Main-pass draw budget
 
-| Workload | Batches | Current draws | M5.3.1 target |
+| Workload | Batches | M5.3.0 draws | M5.3.1 target |
 | --- | ---: | ---: | ---: |
 | Three placements, uniform winding of either sign | 1 | 1 | 1 |
 | Three placements, two contiguous runs | 1 | 2 | 2 |
@@ -1031,6 +1031,28 @@ All four commands passed in each of the six trials. Across the three current tri
 **Verification.** Run `npm run test:rendering` for the six WebGPU sign patterns and grid benchmarks. The fixture captures submitted ranges, checks placement data, pixels, picks and shadow flags, and verifies one write per existing model, inverse and instance-info buffer per frame. Test-only cases cover ordering exclusions, parent transforms, singular scale and an alternating 1,001-placement group projected to take three draws across two batches. Run `npm run test:inspector-saved` for the rotational and Lathe workloads and `npm run --silent bench:mesh -- 12 231` for the read-only room. The [benchmark](../tests/performance/mesh.mjs) reports `projectedDraws` separately from `cold.draws` after the timed frames.
 
 **M5.3.1 acceptance.** Switch the measured draw assertions to the projected targets when grouping lands. Reuse the existing GPU buffers and pipeline variants. Avoid steady-state allocations, extra uploads and geometry work. Keep uniform batches on a single draw without repacking. Compare timings against [M5.2.5](#m525), including the shared and unique grids, to detect overhead where grouping cannot reduce draws.
+
+<a id="m531"></a>
+### M5.3.1 — Group opaque instances by winding
+
+**2026-12-17.** All [M5.3.0 draw targets](#m530) were met. The alternating 64-box grid now uses two main-pass draws in one batch. The partially mirrored rotational scene uses ten draws across five batches and the Lathe scene uses three across two. Uniform winding still requires one draw per batch. The read-only Music Room run retained 24 draws for 331 placements.
+
+**Submission.** [SceneGraph](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) resolves the pass, material and capacity before grouping. Each eligible [Mesh](../src/Renderer/Drawables/Mesh.ts) takes its first placement's world winding as the leading group. Matching instances write directly to their final slots. Only opposite-winding placements wait in a reusable array. They count toward capacity immediately and append in traversal order when collection ends. Shadow ranges receive final indices and the outline resolves the selected placement's slot after both groups finish. Frame cleanup drops pending references even if overflow allocation fails.
+
+**Cost.** [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) uses the saved split and the two existing pipeline variants. It skips the second determinant scan for eligible meshes. Uniform batches need no queue or repacking. Mixed batches retain CPU scratch capacity up to the largest deferred group observed while alive. Each placement writes its instance data once. The [WebGPU fixture](../tests/rendering/mesh-winding.mjs) verifies one upload each for model matrices, inverse matrices and instance data. The ordering exclusions and equal-depth caveat from M5.3.0 still apply.
+
+**Verification.** Run `npm run test:rendering`, `npm run test:inspector-saved` and `npm run --silent bench:mesh -- 12 231`. The [capacity fixture](../tests/rendering/instance-capacity.mjs) covers failed growth and recovery, moving the selection within overflow, shadow ranges, transforms and colors. Alternating 2,001 placements takes five draws across three batches. Restoring uniform winding reuses those batches in three draws.
+
+**Timing check.** Three standard 41-frame trials crossed the [M5.2.5](#m525) investigation threshold for stationary p95 on the shared grid (2.6 → 4.0 ms) and unique grid (3.8 → 5.3 ms). Six pairs against `84bcd672`, reversing run order halfway through, showed different outliers for moving shared and stationary mixed grids. To check sensitivity to sample size, three more pairs used temporary copies with only the frame count increased to 401. The table gives the median of each trial statistic in ms, previous → current.
+
+| Grid | Still median | Still p95 | Moving median | Moving p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Shared | 0.8 → 0.8 | 3.4 → 3.4 | 0.8 → 0.8 | 3.5 → 3.2 |
+| Unique | 1.1 → 1.1 | 4.9 → 4.7 | 1.2 → 1.2 | 5.1 → 4.6 |
+| Mixed | 0.8 → 0.8 | 3.3 → 3.1 | 0.8 → 0.8 | 3.2 → 3.0 |
+| Mirrored | 0.8 → 0.8 | 3.5 → 3.4 | 0.8 → 0.8 | 3.5 → 3.2 |
+
+The longer samples showed no sustained timing regression. The mirrored draw reduction produced no measurable median frame-time change on this small grid. Keep the standard workload unchanged for M5.3.3 and recheck outliers with longer samples.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

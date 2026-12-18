@@ -87,6 +87,8 @@ class Drawable implements DrawableInterface {
     throw new Error('Instance capacity exceeded for ' + this.name);
   }
 
+  get full() { return this.numInstances >= maxInstances; }
+
   overflowBatch(owners: Set<Drawable>): Drawable {
     if (this.overflow?.owners !== owners) {
       this.clearOverflow();
@@ -95,7 +97,7 @@ class Drawable implements DrawableInterface {
     }
     const pool = this.overflow;
     const last = pool.batches[pool.used - 1];
-    if (last && last.numInstances < maxInstances) return last;
+    if (last && !last.full) return last;
     const batch = pool.batches[pool.used] ??= this.separateBatch();
     pool.used++;
     return batch;
