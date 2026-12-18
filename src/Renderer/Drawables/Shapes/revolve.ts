@@ -35,6 +35,18 @@ export interface RevolutionOptions {
   readonly capTop?: boolean;
 }
 
+export function validateRotationalShape(input: Required<RevolutionOptions> & { height: number }) {
+  const { height, radialSegments, capTop, capBottom } = input;
+  validateRadialSegments(radialSegments);
+  const half = Math.fround(height / 2);
+  if (!Number.isFinite(height) || !Number.isFinite(half) || half <= 0) {
+    throw new RangeError('Expected a positive finite height');
+  }
+  if (typeof capTop !== 'boolean' || typeof capBottom !== 'boolean') {
+    throw new RangeError('Expected boolean cap settings');
+  }
+}
+
 function unit(radial: number, vertical: number): Normal {
   const length = Math.hypot(radial, vertical);
   if (!Number.isFinite(radial) || !Number.isFinite(vertical) || !length || radial < 0) {

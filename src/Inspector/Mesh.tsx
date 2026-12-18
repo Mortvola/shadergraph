@@ -69,9 +69,10 @@ const BoxFields = observer(function BoxFields({ owner, node }: Props) {
 const CylinderFields = observer(function CylinderFields({ owner, node }: Props) {
   const row = { owner, node, className: styles.meshRow };
   const geometry = owner.geometry.settings;
-  if (geometry.type !== 'cylinder') return null;
+  const live = owner.runtime.geometry;
+  if (geometry.type !== 'cylinder' || live.type !== 'cylinder') return null;
   const ends = Number(geometry.capTop) + Number(geometry.capBottom);
-  const effective = owner.runtime.geometry.bevelRadius;
+  const effective = live.bevelRadius;
   // A resize with the rims inactive can leave a requested bevel too small
   // to restore. Keep its controls available for repair in that case.
   const capError = geometry.bevelRadius > 0 && !owner.geometryError
@@ -97,9 +98,25 @@ const CylinderFields = observer(function CylinderFields({ owner, node }: Props) 
   </>;
 });
 
+const ConeFields = observer(function ConeFields({ owner, node }: Props) {
+  const row = { owner, node, className: styles.meshRow };
+  const { topRadius, bottomRadius } = owner.geometry;
+  return <>
+    <MeshNumber owner={owner} node={node} name="topRadius" />
+    <MeshNumber owner={owner} node={node} name="bottomRadius" />
+    <MeshNumber owner={owner} node={node} name="height" />
+    <MeshNumber owner={owner} node={node} name="radialSegments" />
+    <CheckboxField {...row} labelFirst spec={meshFields.capTop} disabled={topRadius.get() === 0} />
+    <CheckboxField {...row} labelFirst spec={meshFields.capBottom} disabled={bottomRadius.get() === 0} />
+    {(topRadius.get() === 0 || bottomRadius.get() === 0) &&
+      <small role="status">A zero radius makes a tip. Set both radii above zero for a frustum.</small>}
+  </>;
+});
+
 const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
   box: { label: 'Box', Fields: BoxFields },
   cylinder: { label: 'Cylinder', Fields: CylinderFields },
+  cone: { label: 'Cone', Fields: ConeFields },
 };
 
 export default observer(function Mesh({ owner, node }: Props) {

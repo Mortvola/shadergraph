@@ -1,3 +1,4 @@
+import { cone, defaultConeDefinition } from '../../src/Renderer/Drawables/Shapes/cone';
 import { cylinder as buildCylinder, defaultCylinderDefinition, resolveCylinderDefinition }
   from '../../src/Renderer/Drawables/Shapes/cylinder';
 import { revolve } from '../../src/Renderer/Drawables/Shapes/revolve';
@@ -73,15 +74,25 @@ export function verifyRevolution({ check, snapshot, rejects }) {
         check(near ? Math.abs(hit?.t - 3) < 1e-5 : !hit || hit.t > 6, 'Independent caps');
       }
     }
-    for (const [lo, hi] of [[1, 0], [0, 1], [1, 0.5], [0.5, 1]]) {
-      const mesh = revolve([ring(lo, -1), ring(hi, 1)], { radialSegments: n });
-      const { directions } = inspect(mesh);
-      check(mesh.indexCount === (lo && hi ? 12 : 6) * n, 'Frustum topology');
-      const normal = directions[lo ? 0 : n];
-      check(Math.abs(normal[1] - (lo - hi) / Math.hypot(2, lo - hi)) < 1e-6, 'Frustum slope');
+    for (const [lo, hi] of [[1, 0], [0, 1], [1, 0.5], [0.5, 1], [1, 1]]) {
+      for (const capBottom of [false, true]) for (const capTop of [false, true]) {
+        const mesh = cone({ bottomRadius: lo, topRadius: hi, height: 2, radialSegments: n, capBottom, capTop });
+        const rings = Number(lo > 0) + Number(hi > 0);
+        const disks = Number(lo > 0 && capBottom) + Number(hi > 0 && capTop);
+        const { directions } = inspect(mesh, (rings - disks) * n);
+        check(mesh.indexCount === (rings + disks) * 3 * n, 'Frustum topology');
+        const normal = directions[lo ? 0 : n];
+        check(Math.abs(normal[1] - (lo - hi) / Math.hypot(2, lo - hi)) < 1e-6, 'Frustum slope');
+      }
     }
   }
 
+  const pointed = cone();
+  check(pointed.vertexCount === 98 && pointed.indexCount === 192, 'Default cone topology');
+  check(pointed.hitTest([0, 0, 1], [0, 0, -1])?.t === 0.75, 'Picked incorrect taper');
+  check(!pointed.hitTest([0.3, 0, 1], [0, 0, -1]), 'Picked outside cone');
+  const shade = cone({ ...defaultConeDefinition, topRadius: 0.25, capTop: false, capBottom: false });
+  check(!shade.hitTest([0.125, 1, 0], [0, -1, 0]), 'Open shade blocks an axial ray');
   for (const halfBody of [0, 1]) {
     // A sphere and a capsule share hemisphere samples. Their pole normals
     // stay vertical even though every wedge has a separate UV at the axis.

@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2 complete. M3 is complete through M3.2.1. Cone and frustum are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 and M2 complete. M3 is complete through M3.3. Sphere is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -17,7 +17,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 
 ## Current implementation
 
-- Mesh supports Box and [Cylinder](#m32). Create either in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
+- Mesh supports Box, [Cylinder](#m32) and [Cone](#m33). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
 - The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
 - [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) owns its four GPU buffers. [Mesh](../src/Renderer/Drawables/Mesh.ts) owns the instance buffers for one render batch.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
@@ -360,7 +360,7 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 - [x] [M3.1 — Shared rotational geometry and generator tests](#m31)
 - [x] [M3.2 — Cylinder authoring and rendering](#m32)
 - [x] [M3.2.1 — Cylinder rim bevels](#m321)
-- [ ] M3.3 — Cone and frustum
+- [x] [M3.3 — Cone and frustum](#m33)
 - [ ] M3.4 — Sphere
 - [ ] M3.5 — Capsule
 - [ ] M3.6 — Visual, persistence and performance checks
@@ -423,6 +423,25 @@ The [Inspector](../src/Inspector/Mesh.tsx) displays the requested values and exp
 The [generator](../src/Renderer/Drawables/Shapes/cylinder.ts) omits a vanished straight wall and uses a shared ring at the join, split for a sharp chamfer. When a cap shrinks to zero radius it becomes a pole. The side UVs span the complete profile including the rims. Each remaining flat cap maps its own diameter to the texture. The editor and server reject positive intervals that would lose float32 precision, using a conservative margin at the arc tangents and on very short walls.
 
 **Verification.** Run `npm run test:rendering`, `npm run test:scene-history` and `npm run test:inspector-saved`. The [geometry checks](../tests/rendering/revolve.mjs) cover all cap combinations, wall and cap collapse, exact edge pairing, normals, UVs, picking and the 32-bit index transition. At 512 radial segments and 64 segments per rim, a closed cylinder with a straight wall and flat caps uses 67,716 vertices. [Cache checks](../tests/rendering/geometry.mjs) compare clamped and inactive settings. The [lit studio](../tests/rendering/showcase/visual.mjs) checks UV orientation before and after beveling. History and Inspector checks cover live preview, cancellation, reopening, cap changes and nested prefab overrides.
+
+<a id="m33"></a>
+### M3.3 — Cone and frustum
+
+Completed 2026-12-17. Choose **Add scene item → Create Cone** or select **Cone** in the Mesh Inspector. The [Cone definition](../src/Renderer/Drawables/Shapes/cone.ts) covers both pointed and truncated cones. Changing a radius preserves the other parameters and supports live preview, cancellation and undo.
+
+| Property | Stored key | Default | Behavior |
+| --- | --- | --- | --- |
+| Top Radius | `topRadius` | 0 | Zero makes a tip at +Y |
+| Bottom Radius | `bottomRadius` | 0.5 | Zero makes a tip at −Y |
+| Height | `height` | 1 | Positive full height centered on local Y |
+| Radial Segments | `radialSegments` | 32 | Integer from 3 to 512 |
+| Top Cap, Bottom Cap | `capTop`, `capBottom` | Both enabled | Each cap closes its own nonzero ring |
+
+For a lampshade, set **Top Radius** to 0.25 and turn off both caps. A material with back-face culling hides the inside faces. Equal radii give straight sides. Use Cylinder for rim bevels. To invert a pointed cone, increase Top Radius before setting Bottom Radius to zero. Both radii cannot be zero. The editor and server also reject negative radii, unrepresentable dimensions and distinct radii that collapse to one float32 value.
+
+A tip disables the corresponding cap checkbox. The saved preference returns when that end expands. The runtime ignores that cap while its radius is zero, so toggling the inherited preference alone incurs no geometry rebuild. The shared rotational generator emits one triangle per wedge at the tip. At 32 segments a default capped cone has 98 vertices and 64 triangles. An open frustum has 66 vertices and 64 triangles.
+
+**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [Inspector checks](../tests/inspector/mesh.jsx) cover creation, shape changes, tip controls, cancellation, undo and open frustum reload. [History checks](../tests/scene-history/scene-history.test.cjs) cover validation, independent cap overrides, Apply, Revert and replay. [Topology checks](../tests/rendering/revolve.mjs) cover both tip orientations, taper directions, equal radii and all cap combinations. [Saved rendering](../tests/rendering/saved-geometry.mjs) checks mirrored nonuniform scale, picking, shadows, outlines and resource sharing. The [lit studio](../tests/rendering/showcase/visual.mjs) checks texture orientation on a cone and on open and capped frustums.
 
 ### Remaining M3 work
 

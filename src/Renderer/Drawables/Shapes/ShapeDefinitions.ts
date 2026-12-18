@@ -1,5 +1,6 @@
 import { box, defaultBoxDefinition, resolveBoxDefinition } from './box';
 import { cylinder, defaultCylinderDefinition, resolveCylinderDefinition } from './cylinder';
+import { cone, defaultConeDefinition, resolveConeDefinition } from './cone';
 import type { GeometryData } from '../Geometry';
 
 // The runtime catalog has no editor or property-system dependencies. Each
@@ -42,4 +43,5 @@ export const shapes = Object.freeze({
     return { ...input, bevelRadius, bevelSegments };
   }, box),
   cylinder: defineShape('cylinder', defaultCylinderDefinition, resolveCylinderDefinition, cylinder),
+  cone: defineShape('cone', defaultConeDefinition, resolveConeDefinition, cone),
 });

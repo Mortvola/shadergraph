@@ -24,15 +24,17 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
-  item('Create Cylinder').click();
-  await saved();
-  const cylinder = scene.selectedNode;
-  check(cylinder?.meshRuntime?.geometry.type === 'cylinder' && cylinder.parent === scene.root,
-    'Cylinder creation or selection failed');
-  await scene.stepSceneHistory('undo');
-  scene.setSelected(null);
-  await settle();
-  await click('Add scene item');
+  for (const shape of ['Cylinder', 'Cone']) {
+    item('Create ' + shape).click();
+    await saved();
+    const created = scene.selectedNode;
+    check(created?.meshRuntime?.geometry.type === shape.toLowerCase() && created.parent === scene.root,
+      shape + ' creation or selection failed');
+    await scene.stepSceneHistory('undo');
+    scene.setSelected(null);
+    await settle();
+    await click('Add scene item');
+  }
   item('Create Box').click();
   await saved();
   const box = scene.selectedNode;
@@ -47,7 +49,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
     await saved();
   };
   check(!control('Shape').disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 2, 'Expected Box and Cylinder');
+    && control('Shape').options.length === 3, 'Expected Box, Cylinder and Cone');
   const selectShape = async (value, current = scene) => {
     const select = control('Shape');
     select.value = value;
@@ -170,6 +172,34 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(result.type === 'cylinder' && result.radius === 1.25 && result.height === 2 && result.radialSegments === 24
     && !result.capTop && result.capBottom && !('width' in result), 'Cylinder did not round trip');
   restored.dispose();
+  await selectShape('cone');
+  check(!control('Bevel Radius') && !control('Radius') && control('Top Radius').value === '0'
+    && control('Bottom Radius').value === '0.5' && control('Top Cap').disabled && control('Top Cap').checked
+    && !control('Bottom Cap').disabled && !box.meshRuntime.geometry.capTop, 'Cone defaults or tip cap');
+  const coneHistory = scene.sceneUndo.length;
+  await edit('Bottom Radius', '0');
+  check(scene.sceneUndo.length === coneHistory && control('Bottom Radius').value === '0.5', 'Accepted two tips');
+  type(control('Top Radius'), '0.8');
+  await settle();
+  check(!control('Top Cap').disabled && box.meshRuntime.geometry.capTop
+    && box.meshWorldBounds.max[0] > 0.79, 'Frustum preview failed');
+  await finish(control('Top Radius'), 'Escape');
+  await saved();
+  check(control('Top Cap').disabled && box.meshWorldBounds.max[0] === 0.5, 'Cone preview cancellation');
+  await edit('Top Radius', '0.25');
+  for (const name of ['Top Cap', 'Bottom Cap']) {
+    control(name).click();
+    await saved();
+  }
+  await edit('Bottom Radius', '0');
+  check(control('Bottom Cap').disabled && !control('Bottom Cap').checked, 'Inverted cone tip');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  const shade = await Scene.fromDescriptor(world);
+  const open = shade.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(open.type === 'cone' && open.topRadius === 0.25 && open.bottomRadius === 0.5 && !open.capTop
+    && !open.capBottom && !('bevelRadius' in open), 'Open frustum reload');
+  shade.dispose();
   await selectShape('box');
   check(control('Width').value === '1' && !control('Radius'), 'Box retained inactive parameters');
   await click('Remove Mesh');
@@ -181,7 +211,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(box.meshRuntime?.geometry.width === 1 && control('Width').value === '1', 'Adding Mesh failed');
   view.render(null);
   await settle();
-  for (let i = 0; i < 32 && scene.canUndoScene && !scene.saveErrors.size; i++) {
+  for (let i = 0; i < 42 && scene.canUndoScene && !scene.saveErrors.size; i++) {
     await scene.stepSceneHistory('undo');
   }
   check(!scene.saveErrors.size && !scene.root.children.includes(box), 'Mesh undo failed');

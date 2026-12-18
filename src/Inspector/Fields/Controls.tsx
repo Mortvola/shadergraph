@@ -55,6 +55,7 @@ export const NumberField = observer(function NumberField<O extends object>(
 export const CheckboxField = observer(function CheckboxField<O extends object>(
   props: Props<O, boolean> & {
     labelFirst?: boolean;
+    disabled?: boolean;
     ariaLabel?: string;
     title?: string;
   },
@@ -64,7 +65,7 @@ export const CheckboxField = observer(function CheckboxField<O extends object>(
   return <div className={props.className} title={props.title}>
     {props.labelFirst && label}
     <input id={id} aria-label={props.ariaLabel} type="checkbox" title={props.spec.tooltip} checked={field.value}
-      disabled={field.readOnly} onChange={event => field.set(event.target.checked)} />
+      disabled={field.readOnly || props.disabled} onChange={event => field.set(event.target.checked)} />
     {!props.labelFirst && label}
   </div>;
 });

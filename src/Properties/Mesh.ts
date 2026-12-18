@@ -10,6 +10,7 @@ export type { MeshGeometry, MeshShape };
 export const meshShapeTypes = Object.freeze(Object.keys(shapes) as [MeshShape, ...MeshShape[]]);
 const box = shapes.box.defaults;
 const cylinder = shapes.cylinder.defaults;
+const cone = shapes.cone.defaults;
 const radialSegments = codec('integer', validateRadialSegments, validateRadialSegments);
 const dimension = numeric(Number.MIN_VALUE);
 const segments = codec('integer', validateBevelSegments, validateBevelSegments);
@@ -21,6 +22,8 @@ const schema = defineComponent('Mesh', {
   geometry: group({
     type: field(enumeration(...meshShapeTypes), box.type),
     radius: field(dimension, cylinder.radius),
+    topRadius: field(numeric(0), cone.topRadius),
+    bottomRadius: field(numeric(0), cone.bottomRadius),
     radialSegments: field(radialSegments, cylinder.radialSegments),
     capTop: field(flag, cylinder.capTop),
     capBottom: field(flag, cylinder.capBottom),

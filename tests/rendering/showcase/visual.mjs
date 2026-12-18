@@ -103,9 +103,14 @@ function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
   };
   const geometry = model.meshRuntime.geometry;
   // On a beveled cylinder V includes the chord lengths of both quarter arcs.
-  const segments = geometry.bevelSegments;
+  const segments = geometry.bevelSegments ?? 1;
   const length = h - 2 * bevel + 4 * segments * bevel * Math.sin(Math.PI / (4 * segments));
-  const faces = geometry.type === 'cylinder' ? [
+  const faces = geometry.type === 'cone' ? [
+    (u, v) => {
+      const r = (0.5 - v) * geometry.topRadius + (0.5 + v) * geometry.bottomRadius;
+      return [Math.sin(2 * Math.PI * u) * r, -v * h, Math.cos(2 * Math.PI * u) * r];
+    },
+  ] : geometry.type === 'cylinder' ? [
     (u, v) => [Math.sin(2 * Math.PI * u) * w / 2, -v * length, Math.cos(2 * Math.PI * u) * d / 2],
     (u, v) => [u * (w - 2 * bevel), h / 2, v * (d - 2 * bevel)],
   ] : [
@@ -113,6 +118,9 @@ function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
     (u, v) => [w / 2, -v * h, -u * d],
     (u, v) => [u * w, h / 2, v * d],
   ];
+  if (geometry.type === 'cone' && geometry.capTop) {
+    faces.push((u, v) => [2 * geometry.topRadius * u, h / 2, 2 * geometry.topRadius * v]);
+  }
   for (const face of faces) {
     const red = sample(face(-0.1, -0.04));
     const cyan = sample(face(0.093, 0.04));
@@ -192,6 +200,13 @@ window.verifyBevels = async (capture = false) => {
       const rounded = await renderGeometry({ bevelRadius: 0.2, bevelSegments: 6 });
       verifyOrientation(model, view, rounded, frame, [2, height, 2], 0.2);
       check(rounded.some((v, i) => v !== pixels[i]), 'Lit cylinder did not change after beveling');
+      const tapered = { type: 'cone', bottomRadius: 1, height, radialSegments: 64 };
+      for (const topRadius of [0, 0.6]) {
+        const surface = await renderGeometry({ ...tapered, topRadius });
+        verifyOrientation(model, view, surface, frame, [2, height, 2]);
+      }
+      const shade = await renderGeometry({ capTop: false, capBottom: false });
+      verifyOrientation(model, view, shade, frame, [2, height, 2]);
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);

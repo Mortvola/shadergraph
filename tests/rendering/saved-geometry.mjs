@@ -217,6 +217,26 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, worksh
       await ready(panels, [back]);
       check(back.meshDrawable.drawable.mesh.indexCount === 288, 'Open cylinder used closed geometry');
       checkBuffers(2, 2, 'Cylinder cap change');
+      const cone = { geometry: { type: 'cone' } };
+      front.sceneObject.components.Mesh.applyModifications(cone, true);
+      props.applyModifications(cone, true);
+      await ready(panels, [front, back]);
+      const pointed = front.meshDrawable.drawable;
+      checkBuffers(1, 1, 'Cylinder to cone');
+      const imageCone = await draw(2, 1, true);
+      check(caster === pointed && pointed.mesh.vertexCount === 98 && pointed.mesh.indexCount === 192
+        && pick(0) === front.renderNode && front.meshWorldBounds.max[0] === 1, 'Mirrored cone binding');
+      renderer.setOutlineMesh(front.renderNode);
+      const outlineCone = await draw(2, 1, true);
+      check(outlineCone.some((v, i) => v !== imageCone[i]), 'Missing cone outline');
+      const priorBuilds = counts.builds;
+      props.applyModifications({ geometry: { capTop: false } }, true);
+      await draw(2);
+      check(counts.builds === priorBuilds && back.meshDrawable.drawable === pointed, 'Tip cap rebuilt geometry');
+      props.applyModifications({ geometry: { topRadius: 0.25, capBottom: false } }, true);
+      await ready(panels, [back]);
+      check(back.meshDrawable.drawable.mesh.vertexCount === 66, 'Open frustum gained a disk');
+      checkBuffers(2, 2, 'Cone to open frustum');
     } finally {
       renderer.setOutlineMesh(null);
       shadows.render = render;

@@ -92,5 +92,11 @@ declare const runtimeMesh: MeshRuntime;
 // @ts-expect-error Runtime geometry is read-only
 runtimeMesh.geometry.height = 3;
 meshProperties.encodeOverrides({ geometry: { type: 'cylinder', capTop: false, radius: 2, radialSegments: 32 } });
+meshProperties.encodeOverrides({ geometry: { type: 'cone', topRadius: 0, bottomRadius: 1 } });
+if (mesh.geometry.type === 'cone') {
+  mesh.geometry.topRadius = 0.25;
+  // @ts-expect-error Rim bevels belong to Box and Cylinder
+  mesh.geometry.bevelRadius = 0.1;
+}
 // @ts-expect-error Cylinder caps are boolean
 meshProperties.encodeOverrides({ geometry: { capBottom: 1 } });

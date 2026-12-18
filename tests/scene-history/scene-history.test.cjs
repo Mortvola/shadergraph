@@ -123,6 +123,7 @@ const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', {
 });
 const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
   './box': boxDefinition, './cylinder': cylinderModule,
+  './cone': load('src/Renderer/Drawables/Shapes/cone.ts', { './revolve': revolution }),
 });
 // Exercise a shared parameter with a different default from Box and Cylinder.
 const testPlate = definitions.defineShape('testPlate', { height: 0.125 }, input => {
@@ -4162,6 +4163,69 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     await reopened.pendingSaves;
     assert.equal(inherited.runtime.geometry.bevelRadius, 0.75);
     assert.equal(reopened.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Cone validates both radii and preserves cap choices across prefab edits, Apply and history', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Shade');
+    const world = await createScene(db, 'Lamps');
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh/presence';
+    for (const invalid of [
+      { bottomRadius: 0 }, { topRadius: -1 }, { topRadius: 0.500000001 }, { bottomRadius: 1e-45 },
+      { topRadius: 1e40 }, { height: 0 }, { radialSegments: 513 }, { radialSegments: 2.5 },
+      { capTop: 1 }, { capBottom: 'false' }, { bevelRadius: 0 }, { radius: 1 },
+    ]) {
+      const value = { geometry: { type: 'cone', ...invalid } };
+      assert.throws(() => meshSchema.meshProperties.decode(value));
+      assert.equal((await request('PUT', url, { previous: null, value })).status, 422);
+    }
+    await expectSuccess(request('PUT', url, { previous: null, value: { geometry: { type: 'cone' } } }));
+    for (let i = 0; i < 2; i++) {
+      await expectSuccess(request('POST', '/api/tree-nodes/' + world.id, {
+        ...ordinaryParent(world.rootNodeId), subSceneId: leaf.id,
+      }));
+    }
+    const scene = await PropertyScene.fromDescriptor(world);
+    const [node, sibling] = scene.root.children;
+    const mesh = node.sceneObject.components.Mesh;
+    const fields = inspectorModules()['./Fields/ComponentFields'].meshFields;
+    const set = async (key, value) => {
+      scene.setComponentProperty(node, fields[key].target(mesh, node), value);
+      await scene.pendingSaves;
+      assert.equal(scene.saveErrors.size, 0);
+    };
+    const original = mesh.runtime.geometry;
+    assert.equal(mesh.geometry.capTop.get(), true);
+    assert.equal(original.capTop, false);
+    await set('capTop', false);
+    assert.equal(mesh.runtime.geometry, original);
+    await set('topRadius', 0.25);
+    assert.equal(mesh.runtime.geometry.capTop, false);
+    assert.equal(sibling.meshRuntime.geometry.topRadius, 0);
+    const saved = (await PropertyScene.fromDescriptor(world)).root.children[0].sceneObject.components.Mesh;
+    assert.deepEqual(structuredClone(saved.toDescriptor(true)), { geometry: { capTop: false, topRadius: 0.25 } });
+    scene.getApplyTargets(node, 'Mesh', 'geometry.topRadius')[0].action();
+    await scene.pendingSaves;
+    assert.equal(sibling.meshRuntime.geometry.topRadius, 0.25);
+    assert.equal(sibling.meshRuntime.geometry.capTop, true);
+    assert.equal(mesh.runtime.geometry.capTop, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(mesh.geometry.topRadius.override, true);
+    assert.equal(sibling.meshRuntime.geometry.topRadius, 0);
+    await scene.stepSceneHistory('redo');
+    scene.getApplyTargets(node, 'Mesh', 'geometry.capTop').at(-1).action();
+    await scene.pendingSaves;
+    assert.equal(mesh.runtime.geometry.capTop, true);
+    assert.equal(mesh.hasOverrides, false);
+    assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();
   }

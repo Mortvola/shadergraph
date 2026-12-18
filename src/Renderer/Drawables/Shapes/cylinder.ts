@@ -1,6 +1,6 @@
 import { validateBevelSegments } from './BoxDefinition';
 import {
-  defaultRadialSegments, revolve, validateRadialSegments, validateRingRadius, type ProfilePoint,
+  defaultRadialSegments, revolve, validateRotationalShape, validateRingRadius, type ProfilePoint,
 } from './revolve';
 
 export interface CylinderDefinition {
@@ -20,17 +20,10 @@ export const defaultCylinderDefinition: Readonly<CylinderDefinition> = Object.fr
 
 // Validate edits and cache lookups without generating a surface.
 export function resolveCylinderDefinition(input: Readonly<CylinderDefinition>) {
+  validateRotationalShape(input);
   const { radius, height, radialSegments, capTop, capBottom } = input;
-  validateRadialSegments(radialSegments);
   if (!(radius > 0)) throw new RangeError('Expected a positive cylinder radius');
   validateRingRadius(radius, radialSegments);
-  const half = Math.fround(height / 2);
-  if (!Number.isFinite(height) || !Number.isFinite(half) || half <= 0) {
-    throw new RangeError('Expected a positive finite cylinder height');
-  }
-  if (typeof capTop !== 'boolean' || typeof capBottom !== 'boolean') {
-    throw new RangeError('Expected boolean cylinder caps');
-  }
   const { bevelRadius: requested, bevelSegments } = input;
   validateBevelSegments(bevelSegments);
   if (!Number.isFinite(requested) || requested < 0) throw new RangeError('Expected a nonnegative bevel radius');
