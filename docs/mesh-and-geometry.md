@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1 and M5.2 complete. Next up is M5.3, reducing draws for mirrored instances.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1, M5.2 and M5.3.0 complete. M5.3.1 winding grouping is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -770,6 +770,10 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.2.4](#m524) Verify shadows, picking, outlines and resource lifetime with batching enabled.
   - [x] [M5.2.5](#m525) Repeat benchmarks and publish measured improvements.
 - [ ] M5.3 Reduce draws for mirrored instances.
+  - [x] [M5.3.0](#m530) Define winding compatibility, establish baselines and test draw projections.
+  - [ ] M5.3.1 Group compatible instances by winding within each existing batch.
+  - [ ] M5.3.2 Verify selection, picking, shadows, animated and inherited reflections, and overflow.
+  - [ ] M5.3.3 Repeat benchmarks and publish measured results.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
@@ -998,6 +1002,35 @@ All four commands passed in each of the six trials. Across the three current tri
 - **M5.3.** Measure winding changes separately from material grouping. Use the alternating mirrored grid to check draw reduction while preserving per-placement picking, outlines and shadow flags.
 - **M5.4.** The 63 bevel previews still rebuilt 63 surfaces and uploaded 562,968 bytes, including 31 revisits. Bevel and width sweeps peaked at three and four surfaces respectively (26,808 and 35,744 GPU geometry bytes, 480,000 and 640,000 GPU instance bytes). Undo reused the original surface. Keep the [retention experiment](#m510) as a control when evaluating editing changes.
 - **M5.5.** The saved-scene checks ended with zero tracked geometry and instance buffers. Preserve this requirement across deletion, scene switching and renderer recreation, including scenes with overflow and private batches.
+
+<a id="m530"></a>
+### M5.3.0 — Winding compatibility and regression tests
+
+**2026-12-17.** [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) currently draws each contiguous run of matching winding. The [test model](../tests/rendering/mesh-winding.mjs) projects the cost of grouping those runs. Production submission stays unchanged until M5.3.1.
+
+#### Eligibility and ordering
+
+- Resolve [material compatibility](#m520) and split at 1,000 instances first. Work inside each resulting batch. Keep separate materials, overrides, geometry, views, passes and overflow batches separate.
+- Only reorder managed opaque Mesh and Cube instances that write depth and have a mirrored pipeline. Preserve traversal order for transparent materials, decals, disabled depth writes, particles, imports and editor helpers. Pipelines without a mirrored variant already need one draw.
+- Use the sign of the world transform determinant, including all ancestors. A negative determinant reverses winding. Two reflections cancel. Zero stays on the regular path. Lit materials need the correct front face even with culling disabled.
+- Draw the first encountered winding first and retain traversal order within each winding. For example, regular A, mirrored B, regular C becomes A and C followed by B. Relative order across windings can change for exactly coplanar opaque faces at equal depth.
+- Keep each placement's model matrix, inverse, color, ID and shadow flag together. Resolve selection and shadow ranges using the final batch and slot. Preserve picking identity and the existing inverse-transpose normal transform.
+
+#### Main-pass draw budget
+
+| Workload | Batches | Current draws | M5.3.1 target |
+| --- | ---: | ---: | ---: |
+| Three placements, uniform winding of either sign | 1 | 1 | 1 |
+| Three placements, two contiguous runs | 1 | 2 | 2 |
+| Three placements, alternating from either sign | 1 | 3 | 2 |
+| 64 alternating rounded boxes | 1 | 64 | 2 |
+| 100 rotational meshes, middle ten prefab placements reflected | 5 | 15 | 10 |
+| Four Lathe legs with the middle pair reflected, plus a vase | 2 | 4 | 3 |
+| The Music Room | 24 | 24 | 24 |
+
+**Verification.** Run `npm run test:rendering` for the six WebGPU sign patterns and grid benchmarks. The fixture captures submitted ranges, checks placement data, pixels, picks and shadow flags, and verifies one write per existing model, inverse and instance-info buffer per frame. Test-only cases cover ordering exclusions, parent transforms, singular scale and an alternating 1,001-placement group projected to take three draws across two batches. Run `npm run test:inspector-saved` for the rotational and Lathe workloads and `npm run --silent bench:mesh -- 12 231` for the read-only room. The [benchmark](../tests/performance/mesh.mjs) reports `projectedDraws` separately from `cold.draws` after the timed frames.
+
+**M5.3.1 acceptance.** Switch the measured draw assertions to the projected targets when grouping lands. Reuse the existing GPU buffers and pipeline variants. Avoid steady-state allocations, extra uploads and geometry work. Keep uniform batches on a single draw without repacking. Compare timings against [M5.2.5](#m525), including the shared and unique grids, to detect overhead where grouping cannot reduce draws.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

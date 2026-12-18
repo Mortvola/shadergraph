@@ -1,4 +1,6 @@
 /* global performance, setTimeout */
+import { mat4 } from 'wgpu-matrix';
+import { projectedWindingDraws, verifyMeshWinding } from './mesh-winding.mjs';
 import { verifyBatchSelection } from './batch-selection.mjs';
 import Playback from '../../src/Animation/Playback';
 import { trackGeometry } from './geometry-probe.mjs';
@@ -50,8 +52,12 @@ function verifyBoundaries(component) {
       check(groups.length === 3 && groups[1][0] === a && groups[2][0] === b, 'Excluded placements regrouped');
     }
   }
-  const many = Array.from({ length: maxInstances + 1 }, () => ({ ...placement }));
+  const transforms = [mat4.identity(), mat4.scaling([-1, 1, 1])];
+  const many = Array.from({ length: maxInstances + 1 }, (_, i) => ({
+    ...placement, geometryLease: {}, renderNode: { transform: transforms[i % 2] },
+  }));
   const groups = expectedMeshBatches(many);
+  check(projectedWindingDraws(groups) === 3, 'Winding regrouped across the capacity boundary');
   check(groups.length === 2 && groups[0].length === maxInstances && groups[1].length === 1 &&
     groups.flat().every((item, i) => item === many[i]), 'Capacity split lost or reordered a placement');
 }
@@ -195,6 +201,7 @@ export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPix
       for (const c of components) c.material = original;
       await frame('Restored opaque material', [3], [white, white, white]);
     }
+    await verifyMeshWinding({ box, left, right, frame, writes });
     shadows.render = render;
     await verifyBatchSelection({ left, box, right, parent, motion, renderer, device, draw });
   } finally {

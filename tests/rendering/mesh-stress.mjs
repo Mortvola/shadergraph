@@ -2,6 +2,8 @@
 import Scene from '../../src/Scene/Types/Scene';
 import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
 import { lathes } from './showcase/studio.mjs';
+import { projectedWindingDraws } from './mesh-winding.mjs';
+import { expectedMeshBatches } from './mesh-batches.mjs';
 import { check } from '../inspector/input.mjs';
 
 // A hundred placements of Rack each inherit the same rounded Panel. Drive the
@@ -245,6 +247,8 @@ export async function verifyRotationStress({ gallery, shapes, ready, draw, count
       // changes the draw count without creating new batches or geometry.
       for (const group of groups.slice(5, 15)) group.transformRuntime.setScale(-1.25, 1, 0.8);
       await draw(size, 3 * batches);
+      check(projectedWindingDraws(expectedMeshBatches(nodes.map(n => n.meshDrawable))) === 2 * batches,
+        'Expected two winding groups per rotational shape');
       for (const group of groups) group.transformRuntime.setScale(-1.25, 1, 0.8);
       await draw(size, batches);
       check(counts.builds === warm.builds && counts.buffers === warm.buffers && counts.bytes === warm.bytes
@@ -314,6 +318,8 @@ export async function verifyLatheStress({ latheStage, ready, draw, counts, check
         // A reflected run between two regular legs splits their batch into three draws.
         for (const node of legs.slice(1, 3)) node.transformRuntime.setScale(-1.25, 1, 0.8);
         await draw(5, 4);
+        check(projectedWindingDraws(expectedMeshBatches(nodes.map(n => n.meshDrawable))) === 3,
+          'Expected two leg draws and one vase draw');
         for (const node of nodes) node.transformRuntime.setScale(-1.25, 1, 0.8);
         await draw(5, 2);
         for (const node of nodes) node.transformRuntime.setScale(1.25, 1, 0.8);

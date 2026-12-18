@@ -13,6 +13,7 @@ import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { check } from '../inspector/input.mjs';
+import { projectedWindingDraws } from '../rendering/mesh-winding.mjs';
 import { expectedMeshBatches } from '../rendering/mesh-batches.mjs';
 import { trackGeometry } from '../rendering/geometry-probe.mjs';
 
@@ -166,7 +167,10 @@ async function measure(renderer, kind, projectId, sceneId) {
       (room || group.length === nodes.length / target) && group.every(c => c.drawable === group[0].drawable)) &&
       new Set(groups.map(group => group[0].drawable)).size === target,
       kind + ' incorrect material or surface partition');
-    return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, cold, cpuBytes,
+    const projectedDraws = projectedWindingDraws(groups);
+    check(projectedDraws === (kind === 'mirrored' ? 2 : target), kind + ' projected draws ' + projectedDraws);
+    return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, projectedDraws,
+      cold, cpuBytes,
       cpuMatrixBytes, gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
   } finally {
     restore();
