@@ -1,9 +1,8 @@
 import console from 'node:console';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
 import { arch, cpus, platform, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
-import { Buffer } from 'node:buffer';
+import { editorReads } from './editor-reads.mjs';
 import { omitFont, runBrowser } from '../browser.mjs';
 
 const { values, positionals } = parseArgs({
@@ -17,21 +16,7 @@ if (!Number.isSafeInteger(frames) || frames <= 0 ||
   throw new Error('Usage: npm run bench:mesh -- [--frames POSITIVE_INTEGER] [PROJECT_ID SCENE_ID]');
 }
 
-// Give the isolated browser a blank origin. Only forward API reads to the
-// local editor, without cookies, redirects or editor startup side effects.
-const server = createServer(async (req, res) => {
-  if (req.method === 'GET' && req.url === '/') return res.end('<!doctype html><title>Mesh</title>');
-  if (req.method !== 'GET' || !req.url.startsWith('/api/')) return res.writeHead(403).end();
-  try {
-    const response = await globalThis.fetch('http://localhost:3000' + req.url, { redirect: 'error' });
-    const body = Buffer.from(await response.arrayBuffer());
-    res.writeHead(response.status, { 'Content-Type': response.headers.get('content-type') || 'application/json' });
-    res.end(body);
-  } catch (error) {
-    console.error(error.message);
-    res.writeHead(502).end();
-  }
-});
+const server = editorReads();
 try {
   let origin;
   if (room.length) {

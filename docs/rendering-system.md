@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — Proposed, December 18, 2026.** The milestones below are recommendations from the Music Room study. Implementation has not started.
+**Status — R1.0 complete, December 18, 2026.** See the [baseline, captures and implementation decisions](rendering-r1.0.md). R1.1 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -85,7 +85,7 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 
 ### R1 — Material rendering
 
-- [ ] **R1.0 — Baseline, architecture, color management and compatibility.** Complete the checklist below and record the decisions before changing lighting calculations.
+- [x] **R1.0 — Baseline, architecture, color management and compatibility.** Complete the checklist below and record the decisions before changing lighting calculations.
 - [ ] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
 - [ ] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
 - [ ] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose color, metallic, roughness, normal strength, occlusion and emission controls. Compare a standard material and an equivalent custom graph under the same light.
@@ -95,12 +95,12 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 
 #### R1.0 checklist
 
-- [ ] **Capture controls.** Follow the [comparison protocol](#comparison-and-performance-protocol) for the saved room. Build a repeatable material test scene with identical shapes representing lacquer, leather, brass and paper under one movable light. Include legacy lit and unlit controls.
-- [ ] **Measure the current renderer.** Add a dedicated rendering benchmark for the refined room. Preserve the [original mesh benchmark](../tests/performance/mesh.mjs), which expects 331 Cube placements and 24 materials. Record hardware, timing support, frame costs, memory, batches and uploads. Identify estimates and unavailable counters.
-- [ ] **Trace the color path.** Follow known color and data samples from [texture creation](../src/Renderer/Textures/TextureManager.ts) through graph sampling, lighting and presentation. Account for the current `rgba8unorm` textures and [`rgba16float` output](../src/Renderer/RenderSettings.ts). Identify every conversion and document how legacy graphs keep their current output.
-- [ ] **Choose the deferred layout.** Audit [fragment outputs](../src/Renderer/shaders/fragmentStage.ts), including the object ID in position.w. Compare available channels, additional render targets and reconstructing position from depth. Estimate bandwidth and memory at the reference resolution. Validate precision, material identification, picking and selection before choosing a layout.
-- [ ] **Define update costs.** Trace an edit from an exposed property to the GPU. Specify which structural changes require shader compilation and which ordinary value edits only dirty material data. Preserve pipeline reuse, material sharing and placement overrides. Require measurements before adding shader variants.
-- [ ] **Record compatibility decisions.** Specify graph loading and round trips, model switching, inactive connections, surface defaults and supported rendering paths. Document the shared interface between Standard PBR, custom graphs and the lighting pass.
+- [x] **Capture controls.** Follow the [comparison protocol](#comparison-and-performance-protocol) for the saved room. Build a repeatable material test scene with identical shapes representing lacquer, leather, brass and paper under one movable light. Include legacy lit and unlit controls.
+- [x] **Measure the current renderer.** Add a dedicated rendering benchmark for the refined room. Preserve the [original mesh benchmark](../tests/performance/mesh.mjs), which expects 331 Cube placements and 24 materials. Record hardware, timing support, frame costs, memory, batches and uploads. Identify estimates and unavailable counters.
+- [x] **Trace the color path.** Follow known color and data samples from [texture creation](../src/Renderer/Textures/TextureManager.ts) through graph sampling, lighting and presentation. Account for the current `rgba8unorm` textures and [`rgba16float` output](../src/Renderer/RenderSettings.ts). Identify every conversion and document how legacy graphs keep their current output.
+- [x] **Choose the deferred layout.** Audit [fragment outputs](../src/Renderer/shaders/fragmentStage.ts), including the object ID in position.w. Compare available channels, additional render targets and reconstructing position from depth. Estimate bandwidth and memory at the reference resolution. Validate precision, material identification, picking and selection before choosing a layout.
+- [x] **Define update costs.** Trace an edit from an exposed property to the GPU. Specify which structural changes require shader compilation and which ordinary value edits only dirty material data. Preserve pipeline reuse, material sharing and placement overrides. Require measurements before adding shader variants.
+- [x] **Record compatibility decisions.** Specify graph loading and round trips, model switching, inactive connections, surface defaults and supported rendering paths. Document the shared interface between Standard PBR, custom graphs and the lighting pass.
 
 **R1.0 exit criteria.** A repeatable baseline, a documented surface and color contract, a justified buffer layout and compatibility tests are ready for R1.1. The saved reference room and existing lighting behavior remain unchanged.
 
@@ -170,4 +170,4 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Begin with R1.0. Use identical test shapes with lacquer, leather, brass and paper under one light. This gives a repeatable test of the material model before environment lighting or camera effects complicate the comparison.
+**Next step.** Implement R1.1 direct lighting with the [deferred layout](rendering-r1.0.md#deferred-layout-decision). Compare mixed legacy and PBR surfaces in the material lab before converting any room materials.

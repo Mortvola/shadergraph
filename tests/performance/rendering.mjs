@@ -1,0 +1,222 @@
+/* global window, document, performance, setTimeout */
+import { checkLayout } from '../rendering/deferred-layout.mjs';
+import { outputFormat, positionFormat } from '../../src/Renderer/RenderSettings';
+import Playback from '../../src/Animation/Playback';
+import Project from '../../src/Project/Types/Project';
+import { store } from '../../src/State/store';
+import Renderer from '../../src/Renderer/Renderer';
+import { gpu } from '../../src/Renderer/Gpu';
+import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
+import { textureManager } from '../../src/Renderer/Textures/TextureManager';
+import { check } from '../inspector/input.mjs';
+import { trackGeometry } from '../rendering/geometry-probe.mjs';
+import { materialLab } from '../rendering/material-lab.mjs';
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size, 0);
+const drawable = n => n.meshDrawable ?? n.cubeDrawable;
+const names = ['Reference Photo', 'Reference Photo 2', 'Reference Photo 3'];
+
+async function room(renderer, projectId, sceneId) {
+  const project = store.project = new Project();
+  await project.open(projectId);
+  const scene = await project.getAllItemsOfType('scene').find(x => x.itemId === sceneId)?.getItem();
+  check(scene?.defaultCameraNode?.sceneObject.name.get() === names[0], 'Expected the saved Reference Photo view');
+  renderer.playback = new Playback(scene.root, project.clips);
+  renderer.viewMode = 'output';
+  scene.renderScene();
+  const nodes = [];
+  const cameras = new Map();
+  function visit(node) {
+    if (node.meshRuntime || node.cubeRuntime) nodes.push(node);
+    if (node.cameraRuntime) cameras.set(node.sceneObject.name.get(), node);
+    node.children.forEach(visit);
+  }
+  visit(scene.root);
+  check(nodes.length === 1159 && names.every(name => cameras.has(name)), 'Expected the refined Geometry Study');
+  const saved = { defaultCamera: scene.defaultCamera, defaultCameraRevision: scene.defaultCameraRevision };
+  return {
+    nodes,
+    cameras: names.map(name => {
+      const { cameraRuntime, transformRuntime } = cameras.get(name);
+      return { name, fieldOfView: cameraRuntime.fieldOfView,
+        translate: transformRuntime.position, rotate: transformRuntime.rotation };
+    }),
+    select(name) {
+      const node = cameras.get(name);
+      // Rebind only in this isolated browser. setDefaultCamera would enqueue a save.
+      scene.bindDefaultCamera({ ...saved, defaultCamera: { ...saved.defaultCamera, nodeId: node.id } });
+      check(scene.defaultCameraNode === node, 'Missing ' + name);
+    },
+    dispose() {
+      scene.bindDefaultCamera(saved);
+      project.releaseScenes(scene);
+    },
+  };
+}
+
+function stats(samples) {
+  const sorted = [...samples].sort((a, b) => a - b);
+  const n = sorted.length;
+  check(n && sorted.every(Number.isFinite), 'Missing frame samples');
+  return { samples: n, medianMs: +((sorted[Math.floor(n / 2)] + sorted[Math.floor((n - 1) / 2)]) / 2).toFixed(3),
+    p95Ms: +sorted[Math.ceil(n * 0.95) - 1].toFixed(3) };
+}
+
+// Collect timestamps separately so the viewport sampler's 150 ms throttle and
+// asynchronous readback do not perturb the host submission measurements.
+async function gpuTimes(renderer, draw, frames) {
+  if (!renderer.supportsGpuTiming) return null;
+  const samples = [];
+  const stop = renderer.startGpuTiming(sample => samples.push(sample));
+  try {
+    for (let i = 0; i < frames; i++) {
+      if (i) await wait(155);
+      await draw();
+      const deadline = performance.now() + 3000;
+      while (samples.length <= i && performance.now() < deadline) await wait(1);
+      check(samples[i], 'GPU timestamp readback failed');
+    }
+    return stats(samples.map(s => s.frameMs));
+  } finally {
+    stop();
+  }
+}
+
+async function uploads(queue, instances, draw, target) {
+  const write = queue.writeBuffer;
+  const writes = [];
+  queue.writeBuffer = function(buffer, offset, data, start = 0, size) {
+    const stride = data.BYTES_PER_ELEMENT ?? 1;
+    writes.push({ buffer, size: size === undefined ? data.byteLength - start * stride : size * stride });
+    return write.call(this, buffer, offset, data, start, size);
+  };
+  try {
+    await draw();
+    check(writes.length > 0 && writes.every(w => Number.isSafeInteger(w.size) && w.size >= 0), 'Invalid upload count');
+    const material = target?.meshDrawable.material.fragBindings.uniformsBuffer;
+    return { writes: writes.length, bytes: bytes(writes),
+      instanceBytes: bytes(writes.filter(w => instances.has(w.buffer))),
+      editedMaterialWrites: target && writes.filter(w => w.buffer === material).length };
+  } finally {
+    queue.writeBuffer = write;
+  }
+}
+
+window.renderBaseline = async (frames, projectId, sceneId) => {
+  check(await gpu.ready(), 'WebGPU unavailable');
+  const device = gpu.device;
+  check(outputFormat === 'rgba16float' && positionFormat === 'rgba32float', 'Revisit attachment budget');
+  device.pushErrorScope('validation');
+  const renderer = store.mainView = await Renderer.create();
+  renderer.scene.removeNode(renderer.floor);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1400;
+  canvas.height = 1050;
+  renderer.setCanvas(canvas);
+  renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
+  const copy = document.createElement('canvas');
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  const captures = {};
+  const probe = trackGeometry(device, () => true, { meshInstancesOnly: true });
+  const { counts, instances } = probe;
+  let fixture;
+  try {
+    const start = performance.now();
+    fixture = projectId ? await room(renderer, projectId, sceneId) : materialLab(renderer, device);
+    const { nodes } = fixture;
+    while (nodes.some(n => n.meshLoading || !drawable(n))) {
+      check(!nodes[0].scene.treeError && performance.now() - start < 30000,
+        nodes[0].scene.treeError || 'Scene load timed out');
+      await wait(5);
+    }
+    const materials = new Set(nodes.map(n => (n.meshRuntime ?? n.cubeRuntime).materialId));
+    for (const id of materials) check(!materialManager.getRenderError(id), 'Material failed ' + id);
+    check(materials.size === (projectId ? 100 : 6), 'Unexpected material count');
+    const batches = () => new Set(nodes.map(n => drawable(n).drawable)).size;
+    async function draw(capture) {
+      const before = counts.instances;
+      const begin = performance.now();
+      renderer.scene.updateTransforms();
+      await renderer.drawScene(begin);
+      const submitted = performance.now();
+      if (capture) ctx.drawImage(canvas, 0, 0);
+      await device.queue.onSubmittedWorkDone();
+      check(counts.instances - before === nodes.length, 'Missing or duplicate placements');
+      return { host: submitted - begin, elapsed: performance.now() - begin };
+    }
+    await draw();
+    const coldMs = performance.now() - start;
+    const cold = { ...counts };
+    const warm = await uploads(device.queue, instances, draw);
+    const textures = [...textureManager.textures.values()].map(t => t.texture);
+    check(textures.length === (projectId ? 100 : 1), 'Unexpected loaded textures ' + textures.length);
+    const memory = { geometryBytes: bytes(probe.live), instanceBytes: bytes(instances),
+      sampledTextureBytes: textures.reduce((sum, t) => sum + t.width * t.height * 4, 0),
+      deferredColorBytes: canvas.width * canvas.height * 32 };
+    async function measure(edit) {
+      const times = [];
+      for (let i = 0; i < frames; i++) {
+        const begin = performance.now();
+        edit?.(i);
+        const editMs = performance.now() - begin;
+        const t = await draw();
+        times.push({ host: t.host + editMs, elapsed: t.elapsed + editMs });
+      }
+      return { host: stats(times.map(t => t.host)), completed: stats(times.map(t => t.elapsed)) };
+    }
+    const still = await measure();
+    const gpuFrame = await gpuTimes(renderer, draw, frames);
+    async function capture(key) {
+      await draw(true);
+      captures[key] = copy.toDataURL('image/webp', 0.97);
+      const sample = (x, y = 762) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
+      return { lit: sample(551), unlit: sample(849), spheres: [198, 533, 867, 1202].map(x => sample(x, 463)) };
+    }
+    let edit, controls;
+    if (projectId) {
+      for (const [i, name] of names.entries()) {
+        fixture.select(name);
+        await capture('room-' + (i + 1));
+      }
+      check(new Set(Object.values(captures)).size === 3, 'Duplicate camera captures');
+    } else {
+      const left = await capture('lab-left');
+      fixture.light.transformRuntime.setRotation(-0.42, 1.22, 0);
+      const right = await capture('lab-right');
+      check(left.unlit.every((v, i) => Math.abs(v - 128) <= 2 && v === right.unlit[i]), 'Unlit gray changed');
+      check(Math.abs(left.lit[0] - right.lit[0]) > 12, 'Lit gray did not follow the key');
+      check(left.spheres.every(rgb => rgb[0] > 0) && new Set(left.spheres.map(String)).size === 4, 'Missing swatch');
+      controls = { left, right };
+      fixture.light.transformRuntime.setRotation(-0.42, -0.65, 0);
+      const target = nodes[0];
+      const tint = target.meshRuntime.material.parameter('tint');
+      const change = i => { tint.value = [i % 2 ? 0.5 : 0.3, 0.115, 0.052, 1]; };
+      change(0);
+      const changed = await uploads(device.queue, instances, draw, target);
+      const unchanged = await uploads(device.queue, instances, draw, target);
+      check(changed.editedMaterialWrites === 1 && unchanged.editedMaterialWrites === 0, 'Material dirty tracking');
+      await draw(true);
+      const red = ctx.getImageData(198, 463, 1, 1).data[0];
+      check(red < left.spheres[0][0] && ctx.getImageData(533, 463, 1, 1).data[0] === left.spheres[1][0],
+        'Tint edit must affect only the target');
+      let index = 1;
+      const toggle = () => change(index++);
+      edit = { changed, unchanged, ...await measure(toggle),
+        gpuFrame: await gpuTimes(renderer, () => { toggle(); return draw(); }, frames) };
+    }
+    check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes, 'Geometry churn');
+    return { projectId, sceneId, cameras: fixture.cameras, layout: projectId ? undefined : checkLayout(),
+      attachmentLimit: device.limits.maxColorAttachmentBytesPerSample, adapter: device.adapterInfo?.architecture,
+      width: canvas.width, height: canvas.height,
+      placements: nodes.length, materials: materials.size, batches: batches(), coldMs, cold, warm, memory,
+      still, gpuFrame, controls, edit, captures };
+  } finally {
+    probe.restore();
+    fixture?.dispose();
+    const error = await device.popErrorScope();
+    check(!error, error?.message);
+  }
+};
