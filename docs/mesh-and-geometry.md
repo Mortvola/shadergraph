@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 through M5.4.3 complete. M5.4.4 editing benchmarks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4 and M5.0 through M5.4 complete. M5.5 resource lifetime verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -774,12 +774,12 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.3.1](#m531) Group compatible instances by winding within each existing batch.
   - [x] [M5.3.2](#m532) Verify selection, picking, shadows, animated and inherited reflections, and overflow.
   - [x] [M5.3.3](#m533) Repeat benchmarks and publish measured results.
-- [ ] M5.4 Improve interactive editing and bound temporary allocations.
+- [x] [M5.4](#m544) Improve interactive editing and bound temporary allocations.
   - [x] [M5.4.0](#m540) Measure preview publications, geometry builds and temporary GPU allocations. Set acceptance criteria.
   - [x] [M5.4.1](#m541) Consolidate superseded geometry previews before acquiring resources.
   - [x] [M5.4.2](#m542) Bound temporary geometry, instance buffers and pending work.
   - [x] [M5.4.3](#m543) Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
-  - [ ] M5.4.4 Repeat the editing benchmarks and publish comparisons.
+  - [x] [M5.4.4](#m544) Repeat the editing benchmarks and publish comparisons.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
 
@@ -1195,6 +1195,69 @@ The limit covers both Mesh and Cube bindings. It does not cancel shared material
 | `npm run test:rendering` | Exercise allocation failures, rejected preparations, recovery, stale completions and device replacement in the [lifetime checks](../tests/rendering/geometry-lifetime.mjs). |
 
 The [nested prefab test](../tests/rendering/mesh-stress.mjs) also reverts a pending width override, undoes the revert and applies the pending override to Rack. Revert leaves all 100 panels on the original mesh. Apply converges on one shared replacement. Transfer undo, redo and 20 reopen cycles verify inheritance and persistence. These checks run outside the timed gestures. Compare the individual editing workloads against [M5.4.0](#m540) because the extra history operations change whole-suite totals.
+
+<a id="m544"></a>
+### M5.4.4 — Editing and rendering results
+
+**2026-12-18.** Consolidating synchronous edits reduced the median time for a burst of 300 widths by 97.2% and for 60 groups of five widths by 25.0%. Rendering all 63 bevel previews took essentially the same time. The reduction depends on how many requests are superseded before acquisition.
+
+**Method.** The [individual trials and preview samples](../tests/performance/mesh-m5.4.4.json) compare M5.4.0 (`46b93e0a`) with M5.4.3 (`ba64abc4`) on an Apple M1 with 8 GiB RAM, headless Chrome 159.0.8154.108 and WebGPU Metal 3. Each workload ran in three sequential pairs. M5.4.0 ran first in pairs one and three, M5.4.3 first in pair two. Both used the same [preview timers](../tests/rendering/mesh-stress.mjs) and retained their own allocation assertions. The renderer at M5.4.0 matches the [original baseline](#m540) at `803be756`. Only MeshBinding changed in production between the paired revisions.
+
+#### Editing
+
+One of 100 nested panels changed while its siblings retained the original rounded box. Each row compares the median elapsed time of three gestures. The totals include readiness waits and fixture checks. Commit, cancellation, persistence and history replay run outside the timer.
+
+| Gesture | Requests | Publications | Builds before → after | Elapsed ms before → after | Change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rendered bevel | 63 | 63 | 63 → 63 | 190.9 → 191.4 | +0.3% |
+| Single width burst | 300 | 1 | 300 → 1 | 110.9 → 3.1 | −97.2% |
+| Grouped width edits | 300 | 60 | 300 → 60 | 351.6 → 263.7 | −25.0% |
+
+**Rendered preview latency.** Each bevel sample starts immediately before the Inspector preview call. Publication ends when the runtime binds the replacement. Frame completion ends after the fixture observes readiness, checks the buffers, draws all 100 placements at 320 × 200 and waits for the GPU. It includes polling overhead and excludes monitor presentation. The width tests intentionally skip drawing, so their totals describe edit processing only.
+
+| Time from preview request | Median ms before → after | p95 ms before → after |
+| --- | ---: | ---: |
+| Drawable bound | 0.3 → 0.3 | 0.5 → 0.5 |
+| Frame completed on GPU | 2.5 → 2.4 | 6.4 → 5.9 |
+
+Each statistic is the median of three trial statistics, using nearest rank for p95. All trials submitted 126 draws for the bevel sweep. The 0.1 ms median difference in frame completion is too small to establish a noticeable improvement.
+
+**Allocations.** Each cell compares M5.4.0 → M5.4.3 in bytes. Cumulative geometry counts mapped uploads. Cumulative instance storage counts reserved buffer capacity, which differs from bytes written. Peaks include the shared original. All three trials agreed on counts and bytes.
+
+| Gesture | Geometry allocated | Instance storage allocated | Peak geometry | Peak instance storage |
+| --- | ---: | ---: | ---: | ---: |
+| Rendered bevel | 562,968 → 562,968 | 10,080,000 → 10,080,000 | 26,808 → 26,808 | 480,000 → 480,000 |
+| Single width burst | 2,680,800 → 8,936 | 48,000,000 → 160,000 | 26,808 → 17,872 | 480,000 → 320,000 |
+| Grouped width edits | 2,680,800 → 536,160 | 48,000,000 → 9,600,000 | 35,744 → 26,808 | 640,000 → 480,000 |
+
+Every build used four geometry buffers and three instance buffers. The single burst reduced the peak from three surfaces to two. Grouped edits reduced it from four to three. The rendered sweep held at three. All six saved-scene runs ended with zero tracked buffers.
+
+#### Static rendering and navigation
+
+Each timing cell gives median / p95 in milliseconds, aggregated as for the bevel sweep. The grids used 64 boxes at 320 × 200. The Music Room used its saved camera at 1400 × 1050 and read-only API requests.
+
+| Workload | Frames | Still before | Still after | Moving before | Moving after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Shared | 41 | 0.9 / 3.3 | 0.8 / 4.1 | 0.8 / 2.6 | 0.8 / 2.8 |
+| Shared | 401 | 0.8 / 3.2 | 0.8 / 3.2 | 0.8 / 3.1 | 0.8 / 2.9 |
+| Unique | 41 | 1.2 / 4.8 | 1.1 / 3.7 | 1.1 / 4.1 | 1.1 / 5.2 |
+| Unique | 401 | 1.1 / 4.4 | 1.1 / 4.2 | 1.3 / 5.1 | 1.2 / 4.8 |
+| Four materials | 41 | 0.8 / 3.2 | 0.8 / 1.8 | 0.8 / 3.2 | 0.8 / 2.7 |
+| Four materials | 401 | 0.8 / 3.4 | 0.8 / 3.1 | 0.8 / 3.2 | 0.8 / 3.1 |
+| Alternating mirrored | 41 | 0.8 / 3.2 | 0.8 / 3.3 | 0.8 / 1.7 | 0.8 / 2.6 |
+| Alternating mirrored | 401 | 0.8 / 3.2 | 0.7 / 3.1 | 0.8 / 3.3 | 0.8 / 3.1 |
+| The Music Room | 41 | 3.9 / 7.2 | 3.8 / 5.6 | — | — |
+| The Music Room | 401 | 3.4 / 5.1 | 3.4 / 5.2 | — | — |
+
+**Outlier checks.** At 41 frames, navigation p95 rose 27% for unique meshes and 53% for alternating reflections against the paired baseline. Stationary p95 for shared and four-material grids also exceeded the historical [M5.3.3](#m533) values by over 25%. At 401 frames, no median or p95 increased more than 25% against either the paired or historical 401-frame results. The short-sample increases did not persist.
+
+All draw counts, geometry builds, measured buffer capacities and warm instance uploads matched M5.3.3. The mirrored grid retained two draws, and The Music Room retained 24 draws for 331 placements. Both revisions generated 64 rounded boxes in a median of 1.6 ms at both sample lengths.
+
+#### Reproduction and follow-up
+
+Run `npm run test:inspector-saved` with the matching game-server checkout (`502b739`). Read the `Mesh editing trials` JSON for individual gestures. Use `bevel.preview.publicationMs` and `bevel.preview.frameMs` for the 63 samples in request order. For historical runs, add the two timers to M5.4.0 without changing its expected pending buffers. Use the [M5.3.3 commands](#m533) for grid and read-only room comparisons. Keep benchmark processes sequential.
+
+The 31 revisited bevel radii still rebuild, and each new batch reserves 160,000 instance bytes even for a single edited placement. Separate input events can still produce separate builds. Keep [immediate eviction](#m511) and evaluate remaining costs with higher-detail shapes before introducing a cache. M5.5 should verify disposal during pending work, scene switching and renderer recreation, including private and overflow batches.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

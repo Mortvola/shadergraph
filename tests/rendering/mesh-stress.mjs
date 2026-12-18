@@ -68,16 +68,23 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
       const bind = runtime.bindDrawable;
       const before = { ...counts };
       const peak = resetPeak();
+      const publicationMs = [];
+      const frameMs = [];
+      let inputTime;
       let publications = 0;
       runtime.bindDrawable = function(target) {
         bind.call(this, target);
-        if (target) publications++;
+        if (target) {
+          publications++;
+          if (render) publicationMs.push(performance.now() - inputTime);
+        }
       };
       const started = performance.now();
       try {
         for (let i = 1; i <= steps; i++) {
           const value = valueAt(i);
           const displayed = front.meshDrawable;
+          if (render) inputTime = performance.now();
           check(edit.preview(value), 'Mesh preview rejected at ' + i);
           check(front.meshLoading && front.meshDrawable === displayed, 'Lost displayed mesh at ' + i);
           const held = i <= interval ? 1 : 2;
@@ -86,8 +93,11 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
             await ready(scene, [front]);
             checkBuffers(2, 2, 'Published preview ' + i);
             check(publications === i / interval && batch(front) !== shared, 'Unexpected publication at ' + i);
-            if (render) await draw(size, 2);
-            else check(Math.abs(front.meshWorldBounds.max[0] - value / 2) < 1e-6, 'Stale preview bounds');
+            if (render) {
+              // draw waits for GPU completion. This excludes display presentation.
+              await draw(size, 2);
+              frameMs.push(performance.now() - inputTime);
+            } else check(Math.abs(front.meshWorldBounds.max[0] - value / 2) < 1e-6, 'Stale preview bounds');
           }
           check(batch(sibling) === shared, 'Sibling lost shared geometry');
         }
@@ -101,6 +111,11 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
         geometryBytes: counts.bytes - before.bytes, instanceBuffers: counts.instanceBuffers - before.instanceBuffers,
         instanceBytes: counts.allocatedInstanceBytes - before.allocatedInstanceBytes, peak,
       };
+      if (render) {
+        check(publicationMs.length === steps && frameMs.length === steps &&
+          frameMs.every((ms, i) => ms >= publicationMs[i] && publicationMs[i] >= 0), 'Missing preview timings');
+        result.preview = { publicationMs, frameMs };
+      }
       const groups = steps / interval;
       const surfaces = groups === 1 ? 2 : 3;
       check(result.builds === groups && result.geometryBuffers === groups * 4 &&
