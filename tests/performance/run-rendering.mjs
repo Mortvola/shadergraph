@@ -1,23 +1,29 @@
+import { deepStrictEqual } from 'node:assert';
 import { Buffer } from 'node:buffer';
 import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { arch, cpus, platform, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { URL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { omitFont, runBrowser } from '../browser.mjs';
 import { editorReads } from './editor-reads.mjs';
 
 const { values, positionals } = parseArgs({
-  options: { frames: { type: 'string', default: '41' }, capture: { type: 'string' } },
+  options: {
+    maps: { type: 'boolean' }, verify: { type: 'boolean' },
+    frames: { type: 'string', default: '41' }, capture: { type: 'string' },
+  },
   allowPositionals: true,
 });
 const room = positionals.map(Number);
 const frames = Number(values.frames);
-if ((room.length && room.length !== 2) ||
+if ((values.maps && room.length) || (room.length && room.length !== 2) ||
     [frames, ...room].some(n => !Number.isSafeInteger(n) || n < 1)) {
-  throw new Error('Usage: npm run bench:rendering -- [--frames N] [--capture DIRECTORY] [PROJECT_ID SCENE_ID]');
+  throw new Error('Usage: npm run bench:rendering -- [--frames N] [--capture DIRECTORY] '
+    + '[--verify] [--maps | PROJECT_ID SCENE_ID]');
 }
 
 async function run(ids, origin) {
@@ -35,32 +41,72 @@ async function run(ids, origin) {
 }
 
 if (values.capture) await mkdir(values.capture, { recursive: true });
-const lab = await run([]);
-const pbr = await run([null, null, 'pbr']);
-const standard = await run([null, null, 'standard']);
-const results = {
-  platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, lab, pbr, standard,
-};
-for (const key of ['left', 'right']) {
-  if (standard.images['standard-' + key] !== pbr.images['pbr-' + key] ||
-      JSON.stringify(standard.controls[key]) !== JSON.stringify(pbr.controls[key])) {
-    throw new Error('Standard and custom PBR differ under the ' + key + ' light');
+async function baseline() {
+  const lab = await run([]);
+  const pbr = await run([null, null, 'pbr']);
+  const standard = await run([null, null, 'standard']);
+  const results = {
+    platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, lab, pbr, standard,
+  };
+  for (const key of ['left', 'right']) {
+    if (standard.images['standard-' + key] !== pbr.images['pbr-' + key] ||
+        JSON.stringify(standard.controls[key]) !== JSON.stringify(pbr.controls[key])) {
+      throw new Error('Standard and custom PBR differ under the ' + key + ' light');
+    }
+    for (const card of ['lit', 'unlit']) {
+      deepStrictEqual(lab.controls[key][card], pbr.controls[key][card], 'Changed legacy ' + card);
+    }
+    if (String(lab.controls[key].spheres) === String(pbr.controls[key].spheres)) throw new Error('Missing PBR');
   }
-  for (const card of ['lit', 'unlit']) {
-    if (String(lab.controls[key][card]) !== String(pbr.controls[key][card])) throw new Error('Changed legacy ' + card);
+  if (room.length) {
+    const reads = new Map();
+    const server = editorReads((url, body) => reads.set(url, createHash('sha256').update(body).digest('hex')));
+    try {
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      results.room = await run(room, 'http://127.0.0.1:' + server.address().port);
+      results.room.inputSha256 = createHash('sha256').update(JSON.stringify([...reads].sort())).digest('hex');
+    } finally {
+      server.close();
+    }
   }
-  if (String(lab.controls[key].spheres) === String(pbr.controls[key].spheres)) throw new Error('Missing PBR');
+  return results;
 }
-if (room.length) {
-  const reads = new Map();
-  const server = editorReads((url, body) => reads.set(url, createHash('sha256').update(body).digest('hex')));
-  try {
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    results.room = await run(room, 'http://127.0.0.1:' + server.address().port);
-    results.room.inputSha256 = createHash('sha256').update(JSON.stringify([...reads].sort())).digest('hex');
-  } finally {
-    server.close();
+
+async function maps() {
+  const result = await run([null, null, 'maps']);
+  for (const light of ['left', 'right']) {
+    const hash = mode => result.images[mode + '-' + light];
+    for (const suffix of ['', '-normal']) {
+      if (hash('separate' + suffix) !== hash('orm' + suffix)) throw new Error('Packed maps differ ' + light + suffix);
+    }
+    if (new Set(['plain', 'orm', 'orm-normal'].map(hash)).size !== 3) throw new Error('Missing map response');
+  }
+  return { platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, ...result };
+}
+
+const results = await (values.maps ? maps() : baseline());
+// Exact reference checks are opt-in because capture hashes depend on the adapter and encoder.
+if (values.verify) {
+  const reference = JSON.parse(await readFile(new URL('./rendering-r1.3.json', import.meta.url), 'utf8'));
+  if (values.maps) {
+    const maps = JSON.parse(await readFile(new URL('./rendering-r1.4-maps.json', import.meta.url), 'utf8'));
+    deepStrictEqual(results.images, maps.images, 'Mapped captures changed');
+    for (const mode of Object.keys(maps.results)) {
+      for (const field of ['samples', 'activeTextureBytes', 'geometryBytes', 'instanceBytes', 'warm']) {
+        deepStrictEqual(results.results[mode][field], maps.results[mode][field], mode + ' changed ' + field);
+      }
+    }
+    for (const light of ['left', 'right']) {
+      deepStrictEqual(results.images['plain-' + light], reference.standard.images['standard-' + light]);
+    }
+  } else {
+    for (const key of ['lab', 'pbr', 'standard', ...(room.length ? ['room'] : [])]) {
+      for (const field of ['inputSha256', 'cameras', 'images', 'placements', 'materials', 'batches',
+        'cold', 'warm', 'memory', 'controls']) {
+        deepStrictEqual(results[key][field], reference[key][field], key + ' changed ' + field);
+      }
+    }
   }
 }
 console.log(JSON.stringify(results, null, 2));

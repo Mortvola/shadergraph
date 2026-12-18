@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.4.5 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.6 is next.
+**Status — R1.4 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.5 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -115,16 +115,22 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 - [x] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
 - [x] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
 - [x] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose Base Color, Metallic and Roughness. Compare a standard material and an equivalent custom graph under the same light.
-- [ ] **R1.4 — Texture semantics, normals and ORM.**
+- [x] **R1.4 — Texture semantics, normals and ORM.**
   - [x] **R1.4.0 — Sampling and compatibility contracts.** Define interpretations and channels. Verify shared texture views, filtering, sampler identity and graph round trips.
   - [x] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
   - [x] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
   - [x] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
   - [x] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
   - [x] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
-  - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
+  - [x] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.4.6 regression and performance — December 18, 2026
+
+The [comparison report](rendering-r1.4.md) records matched captures, resource counts, frame timings and reproduction commands. Both 41-frame compatibility runs matched all nine R1.3 capture hashes and the Music Room input digest. Packed ORM removed two samples and 2 MiB of active textures in the 512 × 512 fixture. The four swatches shared a single tangent allocation when normal mapping was enabled.
+
+Keep two findings visible for R1.5. Measure first-use latency separately from cached switches because the first normal-mapped switch varied from 21.5 to 561.5 ms. Repeated layout changes reused pipelines and geometry but replaced each material's uniform buffer and bind group. Check lifetime and allocation cost before making layout changes frequent. Keep numeric edits on the existing uniform path.
 
 #### R1.4.5 normal mapping — December 18, 2026
 
@@ -290,4 +296,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Run R1.4.6 regression and performance comparisons for separate, packed and normal-mapped materials.
+**Next step.** Evaluate clear coat for piano lacquer and the reusable walnut graph in R1.5.

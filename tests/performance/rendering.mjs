@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { measureMaps } from './material-maps.mjs';
 import { checkPbr, checkPbrScene } from '../rendering/pbr.mjs';
 import { checkLayout } from '../rendering/deferred-layout.mjs';
 import { outputFormat, positionFormat } from '../../src/Renderer/RenderSettings';
@@ -127,7 +128,8 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
   let fixture;
   try {
     const start = performance.now();
-    fixture = projectId ? await room(renderer, projectId, sceneId) : materialLab(renderer, device, mode);
+    fixture = projectId ? await room(renderer, projectId, sceneId)
+      : materialLab(renderer, device, mode === 'maps' ? 'standard' : mode);
     const { nodes } = fixture;
     while (nodes.some(n => n.meshLoading || !drawable(n))) {
       check(!nodes[0].scene.treeError && performance.now() - start < 30000,
@@ -169,14 +171,26 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       }
       return { host: stats(times.map(t => t.host)), completed: stats(times.map(t => t.elapsed)) };
     }
-    const still = await measure();
-    const gpuFrame = await gpuTimes(renderer, draw, frames);
     async function capture(key) {
       await draw(true);
       captures[key] = copy.toDataURL('image/webp', 0.97);
       const sample = (x, y = 762) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
       return { lit: sample(551), unlit: sample(849), spheres: [198, 533, 867, 1202].map(x => sample(x, 463)) };
     }
+    if (mode === 'maps') {
+      const maps = await measureMaps({
+        fixture, device, probe, draw, capture, measure, batches, bytes, stats,
+        timing: () => gpuTimes(renderer, draw, frames),
+        writes: target => uploads(device.queue, instances, draw, target),
+      });
+      fixture.dispose();
+      fixture = undefined;
+      check(!probe.live.size && !instances.size, 'Mapped lab retained mesh buffers');
+      return { ...maps, captures, adapter: device.adapterInfo?.architecture,
+        width: canvas.width, height: canvas.height };
+    }
+    const still = await measure();
+    const gpuFrame = await gpuTimes(renderer, draw, frames);
     let edit, controls;
     if (projectId) {
       for (const [i, name] of names.entries()) {

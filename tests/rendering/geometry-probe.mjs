@@ -79,12 +79,12 @@ export function trackGeometry(device, include = () => true, { meshInstancesOnly 
     return buffer;
   };
 
-  Mesh.prototype.render = function(pass, first = 0, count = this.numInstances) {
+  Mesh.prototype.render = function(pass, first = 0, count = this.numInstances, tangents) {
     if (include(this.mesh)) {
       counts.draws++;
       counts.instances += count;
     }
-    return render.call(this, pass, first, count);
+    return render.call(this, pass, first, count, tangents);
   };
   // For isolated manager-owned fixtures only. The retention experiment must
   // identify each deliberately idle entry. Production allows none.

@@ -1,0 +1,341 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "frames": 41,
+  "product": "Chrome/159.0.8154.108",
+  "jsVersion": "15.9.128.73",
+  "results": {
+    "plain": {
+      "samples": 0,
+      "activeTextureBytes": 0,
+      "geometryBytes": 110560,
+      "instanceBytes": 960000,
+      "switchMs": 15.299999982118607,
+      "pipelineMs": [],
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 6.5
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 8.716,
+        "p95Ms": 10.748
+      },
+      "edit": {
+        "field": "roughness",
+        "changed": {
+          "writes": 22,
+          "bytes": 9380,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 1
+        },
+        "unchanged": {
+          "writes": 20,
+          "bytes": 7124,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 0
+        },
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 6.5
+        }
+      }
+    },
+    "separate": {
+      "samples": 4,
+      "activeTextureBytes": 4194304,
+      "geometryBytes": 110560,
+      "instanceBytes": 960000,
+      "switchMs": 14,
+      "pipelineMs": [
+        2.899999976158142,
+        2.899999976158142
+      ],
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.1,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 6.4
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 8.847,
+        "p95Ms": 11.469
+      },
+      "edit": {
+        "field": "roughness",
+        "changed": {
+          "writes": 22,
+          "bytes": 9380,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 1
+        },
+        "unchanged": {
+          "writes": 20,
+          "bytes": 7124,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 0
+        },
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4,
+          "p95Ms": 6.6
+        }
+      }
+    },
+    "orm": {
+      "samples": 2,
+      "activeTextureBytes": 2097152,
+      "geometryBytes": 110560,
+      "instanceBytes": 960000,
+      "switchMs": 12.399999976158142,
+      "pipelineMs": [
+        2.800000011920929,
+        2.800000011920929
+      ],
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.1,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4,
+          "p95Ms": 6.4
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 8.978,
+        "p95Ms": 10.945
+      },
+      "edit": {
+        "field": "roughness",
+        "changed": {
+          "writes": 22,
+          "bytes": 9380,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 1
+        },
+        "unchanged": {
+          "writes": 20,
+          "bytes": 7124,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 0
+        },
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 6.5
+        }
+      }
+    },
+    "separate-normal": {
+      "samples": 5,
+      "activeTextureBytes": 5242880,
+      "geometryBytes": 144848,
+      "instanceBytes": 960000,
+      "switchMs": 21.5,
+      "pipelineMs": [
+        6.5,
+        6.5
+      ],
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.2
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.3,
+          "p95Ms": 6.4
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 9.503,
+        "p95Ms": 10.945
+      },
+      "edit": {
+        "field": "normalStrength",
+        "changed": {
+          "writes": 22,
+          "bytes": 9380,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 1
+        },
+        "unchanged": {
+          "writes": 20,
+          "bytes": 7124,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 0
+        },
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 6.7
+        }
+      }
+    },
+    "orm-normal": {
+      "samples": 3,
+      "activeTextureBytes": 3145728,
+      "geometryBytes": 144848,
+      "instanceBytes": 960000,
+      "switchMs": 15.300000011920929,
+      "pipelineMs": [
+        3.699999988079071,
+        3.699999988079071
+      ],
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.4,
+          "p95Ms": 7.1
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 8.454,
+        "p95Ms": 11.665
+      },
+      "edit": {
+        "field": "normalStrength",
+        "changed": {
+          "writes": 22,
+          "bytes": 9380,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 1
+        },
+        "unchanged": {
+          "writes": 20,
+          "bytes": 7124,
+          "instanceBytes": 960,
+          "editedMaterialWrites": 0
+        },
+        "host": {
+          "samples": 41,
+          "medianMs": 0.1,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 6.2
+        }
+      }
+    }
+  },
+  "tangentMs": 22.200000017881393,
+  "tangentBytes": 34288,
+  "residentMapBytes": 6291456,
+  "pipelines": 5,
+  "firstPass": {
+    "pipelines": 8,
+    "uniformBuffers": 25,
+    "uniformBytes": 800,
+    "bindGroups": 25,
+    "textures": 0
+  },
+  "cachedSwitch": {
+    "samples": 25,
+    "medianMs": 6.3,
+    "p95Ms": 9.1
+  },
+  "repeat": {
+    "pipelines": 0,
+    "uniformBuffers": 100,
+    "uniformBytes": 3200,
+    "bindGroups": 100,
+    "textures": 0
+  },
+  "adapter": "metal-3",
+  "width": 1400,
+  "height": 1050,
+  "images": {
+    "plain-left": "21428984ea31c0e2f4679267dd8cf852b2d0bfd7ddb172a56cea14c9b0d88914",
+    "plain-right": "bef8f6420ef791b1316a73fc126dbc01c8e58d3eb118719b3e41b154c339b17c",
+    "separate-left": "8bd3b2ee500b945f0f771e218a06b1aa28478c56a573557cc2398f87342f7569",
+    "separate-right": "87a4eeeb8a3d5e2cd56c96f71031e65efea93cea11c7afed09681969598304f7",
+    "orm-left": "8bd3b2ee500b945f0f771e218a06b1aa28478c56a573557cc2398f87342f7569",
+    "orm-right": "87a4eeeb8a3d5e2cd56c96f71031e65efea93cea11c7afed09681969598304f7",
+    "separate-normal-left": "b0cb8e58153c548873fd347e8208c9a94a655b6f9591c428014ba9fa8536363e",
+    "separate-normal-right": "2e9e228fe9f66a8a05f38086726bb5470f5e0cf214ae04695aaae7b05a6e25ae",
+    "orm-normal-left": "b0cb8e58153c548873fd347e8208c9a94a655b6f9591c428014ba9fa8536363e",
+    "orm-normal-right": "2e9e228fe9f66a8a05f38086726bb5470f5e0cf214ae04695aaae7b05a6e25ae"
+  }
+}
