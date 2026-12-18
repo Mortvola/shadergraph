@@ -51,10 +51,68 @@ function verifyImmediateEviction(check, device) {
   }
 }
 
+// Delay drawable preparation across microtask boundaries while allocating real
+// maximum-detail meshes. Count allocation-time peaks, including transient leases.
+async function verifyDelayedEdits(check, device) {
+  const { counts, checkBuffers, resetPeak, restore } = trackGeometry(device);
+  const create = DrawableComponent.create;
+  const requests = [];
+  let panel;
+  try {
+    DrawableComponent.create = batch => {
+      const request = Promise.withResolvers();
+      requests.push({ ...request, batch });
+      return request.promise;
+    };
+    const geometry = { type: 'box', bevelRadius: 0.1, bevelSegments: 64 };
+    panel = makeNode('Mesh', { geometry, materialId: 1 });
+    const finish = async index => {
+      const request = requests[index];
+      request.resolve({ drawable: request.batch });
+      await Promise.resolve();
+    };
+    await finish(0);
+    const visible = panel.meshDrawable;
+    const bytes = counts.bytes;
+    const peak = resetPeak();
+    const edit = async (width, materialId) => {
+      panel.sceneObject.components.Mesh.applyModifications({ geometry: { width }, materialId }, false);
+      await Promise.resolve();
+      check(panel.meshLoading && panel.meshDrawable === visible, 'Lost displayed panel while waiting');
+    };
+    await edit(2, 1);
+    checkBuffers(2, 2, 'First delayed replacement');
+    for (let width = 3; width <= 302; width++) await edit(width, 1);
+    check(requests.length === 2 && counts.builds === 2, 'Repeated work for blocked material');
+    checkBuffers(1, 1, 'Superseded delayed replacement');
+    await edit(303, 2);
+    checkBuffers(2, 2, 'Independent material');
+    await edit(304, 3);
+    checkBuffers(1, 1, 'Waiting for capacity');
+    await finish(1);
+    check(requests.length === 4 && panel.meshDrawable === visible, 'Stale completion displaced panel');
+    checkBuffers(2, 2, 'Latest delayed replacement');
+    await finish(3);
+    check(!panel.meshLoading && panel.meshWorldBounds.max[0] === 152, 'Latest width did not publish');
+    checkBuffers(1, 1, 'After delayed publication');
+    check(peak.geometryBytes === 2 * bytes && peak.instanceBytes === 320000 &&
+      counts.builds === 4 && counts.buffers === 16 && counts.instanceBuffers === 12,
+      'Exceeded delayed mesh budget ' + JSON.stringify({ peak, counts }));
+    panel.releaseBindings();
+    await finish(2);
+    checkBuffers(0, 0, 'Delayed completion after disposal');
+  } finally {
+    panel?.releaseBindings();
+    DrawableComponent.create = create;
+    restore();
+  }
+}
+
 // Count actual destruction, including buffers allocated before a synchronous failure.
 export async function verifyGeometryLifetime(check, renderer) {
   const device = gpu.device;
   verifyImmediateEviction(check, device);
+  await verifyDelayedEdits(check, device);
   const create = device.createBuffer;
   const buffers = new Set();
   const destroyed = new Set();
@@ -212,7 +270,8 @@ export async function verifyGeometryLifetime(check, renderer) {
     resize(5);
     await Promise.resolve();
     const slow = pending.at(-1);
-    resize(6);
+    // A distinct material can start while the first one is still unresolved.
+    panel.sceneObject.components.Mesh.applyModifications({ geometry: { width: 6 }, materialId: 1 }, false);
     await Promise.resolve();
     const rejected = pending.at(-1);
     rejected.reject(failure);

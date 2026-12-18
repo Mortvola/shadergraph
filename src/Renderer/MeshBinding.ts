@@ -11,7 +11,11 @@ import { litDescriptor } from './shaders/descriptors/LitDescriptor';
 // preparation may finish out of order, so only the pending lease can publish.
 export default class MeshBinding {
   private hasError = false;
-  private geometryQueued = false;
+  private queued?: 'microtask' | 'waiting';
+  // One slow material must not block switching to another. Bound the number
+  // of outstanding continuations even when the underlying load is shared.
+  private firstMaterial?: number;
+  private secondMaterial?: number;
   private current?: GeometryLease;
   private pending?: GeometryLease;
   drawable?: DrawableComponent;
@@ -27,24 +31,23 @@ export default class MeshBinding {
     runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
     runtime.onMaterialChange = () => {
       this.materialChanged();
-      if (!this.geometryQueued) void this.refresh();
+      if (this.queued !== 'microtask') void this.refresh();
     };
     if ('geometry' in runtime) runtime.onGeometryChange = () => this.queueGeometry();
     void this.refresh();
   }
 
-  get loading() { return this.geometryQueued || !!this.pending; }
+  get loading() { return !!this.queued || !!this.pending; }
 
   private queueGeometry() {
-    if (this.geometryQueued) return;
-    this.geometryQueued = true;
+    if (this.queued === 'microtask') return;
+    this.queued = 'microtask';
     // An earlier material promise may already have a continuation queued.
     // Revoke its right to publish before yielding to the microtask queue.
     this.pending?.release();
     this.pending = undefined;
     queueMicrotask(() => {
-      if (!this.geometryQueued) return;
-      this.geometryQueued = false;
+      if (this.queued !== 'microtask') return;
       // Read both geometry and material from the latest runtime state.
       void this.refresh();
     });
@@ -78,6 +81,23 @@ export default class MeshBinding {
   private async refresh() {
     const runtime = this.runtime;
     const id = runtime.materialId;
+    const key = id ?? 0;
+    const busy = this.firstMaterial === key || this.secondMaterial === key ||
+      (this.firstMaterial !== undefined && this.secondMaterial !== undefined);
+    // Keep the initial reservation across a material swap if there is no
+    // displayed lease to keep its geometry alive. Otherwise drop stale buffers
+    // before allocating the next replacement.
+    if (busy || this.current) {
+      this.pending?.release();
+      this.pending = undefined;
+    }
+    if (busy) {
+      this.queued = 'waiting';
+      return;
+    }
+    this.queued = undefined;
+    if (this.firstMaterial === undefined) this.firstMaterial = key;
+    else this.secondMaterial = key;
     const previous = this.pending;
     let lease: GeometryLease | undefined;
     const invalidate = () => {
@@ -109,6 +129,10 @@ export default class MeshBinding {
       this.pending?.release();
       this.pending = undefined;
       this.setFailure(true);
+    } finally {
+      if (this.firstMaterial === key) this.firstMaterial = undefined;
+      else this.secondMaterial = undefined;
+      if (this.queued === 'waiting') void this.refresh();
     }
   }
 
@@ -119,7 +143,7 @@ export default class MeshBinding {
   }
 
   private detach() {
-    this.geometryQueued = false;
+    this.queued = undefined;
     this.runtime.bindDrawable(undefined);
     if (this.drawable) this.node.removeComponent(this.drawable);
     this.drawable = undefined;

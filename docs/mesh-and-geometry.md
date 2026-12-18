@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 through M5.4.1 complete. M5.4.2 temporary resource limits are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 through M5.4.2 complete. M5.4.3 editing correctness is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -777,7 +777,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
   - [x] [M5.4.0](#m540) Measure preview publications, geometry builds and temporary GPU allocations. Set acceptance criteria.
   - [x] [M5.4.1](#m541) Consolidate superseded geometry previews before acquiring resources.
-  - [ ] M5.4.2 Bound temporary geometry, instance buffers and pending work.
+  - [x] [M5.4.2](#m542) Bound temporary geometry, instance buffers and pending work.
   - [ ] M5.4.3 Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
   - [ ] M5.4.4 Repeat the editing benchmarks and publish comparisons.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
@@ -1167,6 +1167,21 @@ Loading covers both queued and in-flight work. A geometry change immediately rel
 | Grouped width edits | 300 → 60 | 60 | 536,160 | 9,600,000 | 3 |
 
 **Verification.** One `npm run test:inspector-saved` run met all [baseline targets](#m540) for builds, allocations and peaks. The [retention experiment](../tests/rendering/geometry-retention.mjs) now measures 60 width acquisitions from 300 property changes. `npm run test:scene-history` covers stale completions, material changes and disposal before acquisition. `npm run test:rendering` exercises allocation failures, overlapping replacements and device invalidation. M5.4.2 will check resource limits beyond these fixtures. Timing comparisons remain scheduled for M5.4.4.
+
+<a id="m542"></a>
+### M5.4.2 — Bound outstanding drawable preparation
+
+**2026-12-18.** With drawable creation deliberately held open, 300 width changes separated by microtask checkpoints started 300 preparations on M5.4.1. Releasing superseded leases freed GPU buffers, but each caller still awaited the shared material load. The same test now starts one preparation while that material is blocked.
+
+[MeshBinding](../src/Renderer/MeshBinding.ts) allows one outstanding preparation per material and two overall per binding. The second slot lets a different material load while the first is slow. When both are occupied, a third material waits for either to settle. The binding retains only the latest requested state and reports loading while waiting. Success or failure frees a slot. Superseded completions cannot publish or report errors. Disposal drops queued work and releases leases immediately.
+
+The limit covers both Mesh and Cube bindings. It does not cancel shared material loads. Up to two obsolete preparations can retain JavaScript references until their promises settle, even after GPU buffers are destroyed. If both loads stall, the last valid drawable stays visible and the latest request waits. No polling or scheduling occurs on unchanged frames.
+
+**Verification**
+
+- `npm run test:scene-history` exercises 300 edits with the same blocked material, a switch to a second material and 300 further changes. Rejecting an obsolete request starts only the latest replacement. The test also covers late completion and disposal with both slots occupied.
+- `npm run test:rendering` uses [64-segment beveled boxes](../tests/rendering/geometry-lifetime.mjs) with delayed drawable creation and real GPU buffers. Across initial creation and 303 edits, four builds allocated 16 geometry and 12 instance buffers. The isolated placement peaked at two surfaces and 320,000 instance bytes. Both counts returned to zero on close. Separate checks inject allocation and material failures.
+- `npm run test:inspector-saved` checks the [M5.4.1 budgets](#m541) with a shared original, including fully rendered bevel previews and grouped edits.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

@@ -3861,7 +3861,7 @@ test('Mesh keeps its displayed geometry and bounds until the latest replacement 
   assert.equal(pending.length, 2);
   assert.equal(node.meshDrawable, first);
   near(node.meshWorldBounds.max, [9, 4, 3]);
-  await Promise.resolve();
+  await new Promise(globalThis.setImmediate);
   assert.equal(pending.length, 3);
   assert.equal(node.meshDrawable, first);
   node.meshRuntime.castShadows = false;
@@ -3916,6 +3916,58 @@ test('Mesh combines queued geometry with the latest material and drops queued wo
   assert.equal(acquire.mock.callCount(), 3);
   assert.equal(node.meshLoading, false);
   assert.equal(node.meshDrawable, undefined);
+});
+
+test('Mesh bounds outstanding drawable preparation across separate edit turns', async t => {
+  const requests = [];
+  const flush = () => new Promise(globalThis.setImmediate);
+  t.mock.method(cubeDrawables, 'create', (_, material) => {
+    const request = Promise.withResolvers();
+    requests.push({ ...request, material });
+    return request.promise;
+  });
+  const node = transformNode(1, {}, { Mesh: { geometry: { width: 1 }, materialId: 1 } });
+  const props = node.sceneObject.components.Mesh;
+  requests[0].resolve({});
+  await flush();
+  const visible = node.meshDrawable;
+  const edit = async (width, materialId) => {
+    props.applyModifications({ geometry: { width }, materialId }, true);
+    await Promise.resolve();
+    assert.equal(node.meshRuntime.geometry.width, width);
+    assert.equal(node.meshLoading, true);
+    assert.equal(node.meshDrawable, visible);
+  };
+  for (let i = 2; i <= 301; i++) await edit(i, 1);
+  assert.equal(requests.length - 1, 1);
+  await edit(302, 2);
+  assert.equal(requests[2].material, 2);
+  for (let i = 303; i <= 602; i++) await edit(i, i);
+  assert.equal(requests.length - 1, 2);
+  requests[2].reject(new Error('Superseded material'));
+  await flush();
+  assert.equal(node.scene.meshErrors.size, 0);
+  assert.equal(requests.length, 4);
+  assert.equal(requests[3].material, 602);
+  requests[3].resolve({});
+  await flush();
+  assert.equal(node.meshLoading, false);
+  assert.equal(node.meshWorldBounds.max[0], 301);
+  const latest = node.meshDrawable;
+  requests[1].resolve({});
+  await flush();
+  assert.equal(node.meshDrawable, latest);
+
+  for (const id of [3, 4, 5]) node.meshRuntime.materialId = id;
+  assert.equal(requests.length, 6);
+  assert.equal(node.meshLoading, true);
+  node.releaseBindings();
+  requests[4].resolve({});
+  requests[5].reject(new Error('Disposed material'));
+  await flush();
+  assert.equal(requests.length, 6);
+  assert.equal(node.meshDrawable, undefined);
+  assert.equal(node.scene.meshErrors.size, 0);
 });
 
 test('Mesh descriptors survive saves, guarded edits, component history and subtree restoration', async () => {
