@@ -121,7 +121,9 @@ const revolution = load('src/Renderer/Drawables/Shapes/revolve.ts');
 const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', {
   './revolve': revolution, './BoxDefinition': boxDefinition,
 });
+const sphereModule = load('src/Renderer/Drawables/Shapes/sphere.ts', { './revolve': revolution });
 const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
+  './sphere': sphereModule,
   './box': boxDefinition, './cylinder': cylinderModule,
   './cone': load('src/Renderer/Drawables/Shapes/cone.ts', { './revolve': revolution }),
 });
@@ -135,6 +137,7 @@ const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
 });
 const meshSchema = load('src/Properties/Mesh.ts', {
   '../Renderer/Drawables/Shapes/revolve': revolution,
+  '../Renderer/Drawables/Shapes/sphere': sphereModule,
   '../Renderer/Drawables/Shapes/ShapeRegistry': shapeRegistry,
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
 });
@@ -3704,7 +3707,7 @@ test('Mesh schema validates complete boxes and preserves independent override pa
   for (const patch of [{ geometry: { width: 2 } }, { materialId: 0, castShadows: false }, { materialId: 27 }]) {
     assert.deepEqual(JSON.parse(JSON.stringify(schema.encodeOverrides(schema.decodeOverrides(patch)))), patch);
   }
-  for (const geometry of [{ type: 'sphere' }, { width: 0 }, { height: NaN }, { depth: -1 }, { bevelRadius: -1 },
+  for (const geometry of [{ type: 'unknown' }, { width: 0 }, { height: NaN }, { depth: -1 }, { bevelRadius: -1 },
     { bevelSegments: 1.5 }, { bevelSegments: 65 }, { materialId: 2 }]) {
     assert.throws(() => schema.decodeOverrides({ geometry }));
   }
@@ -3897,7 +3900,7 @@ test('Mesh descriptors survive saves, guarded edits, component history and subtr
     const invalid = [
       { modelId: 9, materials: {} }, { geometry: null }, { geometry: [] }, { width: 1 },
       { castShadows: 0 }, { materialId: '0' }, { materialId: null }, { materialId: -1 }, { materialId: 1.5 },
-      ...[{ type: 'sphere' }, { width: 0 }, { height: -1 }, { width: 1e40 }, { depth: 1e-50 },
+      ...[{ type: 'unknown' }, { width: 0 }, { height: -1 }, { width: 1e40 }, { depth: 1e-50 },
         { radius: 1 }, { bevelSegments: 1.2 }, { bevelSegments: 65 }, { bevelSegments: 0 }, { bevelRadius: -1 },
         { bevelRadius: 0.499999999 }, { bevelRadius: 1e-7, bevelSegments: 64 },
         { width: 10000, height: 0.1, depth: 10000, bevelRadius: 0.001, bevelSegments: 64 },
@@ -4225,6 +4228,65 @@ test('Cone validates both radii and preserves cap choices across prefab edits, A
     await scene.pendingSaves;
     assert.equal(mesh.runtime.geometry.capTop, true);
     assert.equal(mesh.hasOverrides, false);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Sphere validates limits and preserves independent prefab detail and radius overrides', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Finial');
+    const world = await createScene(db, 'Pair');
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh/presence';
+    for (const invalid of [
+      { radius: 0 }, { radius: -1 }, { radius: 1e40 }, { radius: 1e-42, verticalSegments: 256 },
+      { verticalSegments: 1 }, { verticalSegments: 257 }, { verticalSegments: 3.5 },
+      { radialSegments: 2 }, { radialSegments: 513 }, { height: 1 }, { capTop: true }, { bevelRadius: 0 },
+    ]) {
+      const value = { geometry: { type: 'sphere', ...invalid } };
+      assert.throws(() => meshSchema.meshProperties.decode(value));
+      assert.equal((await request('PUT', url, { previous: null, value })).status, 422);
+    }
+    await expectSuccess(request('PUT', url, { previous: null, value: { geometry: { type: 'sphere' } } }));
+    for (let i = 0; i < 2; i++) {
+      await expectSuccess(request('POST', '/api/tree-nodes/' + world.id, {
+        ...ordinaryParent(world.rootNodeId), subSceneId: leaf.id,
+      }));
+    }
+    const scene = await PropertyScene.fromDescriptor(world);
+    const [node, sibling] = scene.root.children;
+    const mesh = node.sceneObject.components.Mesh;
+    const fields = inspectorModules()['./Fields/ComponentFields'].meshFields;
+    assert.deepEqual(structuredClone(mesh.runtime.geometry),
+      { type: 'sphere', radius: 0.5, radialSegments: 32, verticalSegments: 16 });
+    for (const [key, value] of [['radius', 2], ['verticalSegments', 11]]) {
+      scene.setComponentProperty(node, fields[key].target(mesh, node), value);
+      await scene.pendingSaves;
+    }
+    const saved = (await PropertyScene.fromDescriptor(world)).root.children[0].sceneObject.components.Mesh;
+    assert.deepEqual(structuredClone(saved.toDescriptor(true)), { geometry: { radius: 2, verticalSegments: 11 } });
+    const source = await PropertyScene.fromDescriptor(leaf);
+    await source.changeMeshShape(source.root, 'cylinder');
+    assert.match(source.saveErrors.get('mesh-shape'), /Pair.*verticalSegments/);
+    scene.getApplyTargets(node, 'Mesh', 'geometry.verticalSegments')[0].action();
+    await scene.pendingSaves;
+    assert.equal(sibling.meshRuntime.geometry.verticalSegments, 11);
+    assert.equal(sibling.meshRuntime.geometry.radius, 0.5);
+    await scene.stepSceneHistory('undo');
+    assert.equal(sibling.meshRuntime.geometry.verticalSegments, 16);
+    assert.equal(mesh.geometry.verticalSegments.override, true);
+    await scene.stepSceneHistory('redo');
+    scene.getApplyTargets(node, 'Mesh', 'geometry.radius').at(-1).action();
+    await scene.pendingSaves;
+    assert.equal(mesh.hasOverrides, false);
+    assert.equal(mesh.runtime.geometry.radius, 0.5);
+    assert.equal(mesh.runtime.geometry.verticalSegments, 11);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();

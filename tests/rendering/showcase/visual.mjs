@@ -105,7 +105,12 @@ function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
   // On a beveled cylinder V includes the chord lengths of both quarter arcs.
   const segments = geometry.bevelSegments ?? 1;
   const length = h - 2 * bevel + 4 * segments * bevel * Math.sin(Math.PI / (4 * segments));
-  const faces = geometry.type === 'cone' ? [
+  const faces = geometry.type === 'sphere' ? [
+    (u, v) => {
+      const r = geometry.radius * Math.cos(Math.PI * v);
+      return [Math.sin(2 * Math.PI * u) * r, -geometry.radius * Math.sin(Math.PI * v), Math.cos(2 * Math.PI * u) * r];
+    },
+  ] : geometry.type === 'cone' ? [
     (u, v) => {
       const r = (0.5 - v) * geometry.topRadius + (0.5 + v) * geometry.bottomRadius;
       return [Math.sin(2 * Math.PI * u) * r, -v * h, Math.cos(2 * Math.PI * u) * r];
@@ -207,6 +212,8 @@ window.verifyBevels = async (capture = false) => {
       }
       const shade = await renderGeometry({ capTop: false, capBottom: false });
       verifyOrientation(model, view, shade, frame, [2, height, 2]);
+      const ball = await renderGeometry({ type: 'sphere', radius: 0.72, radialSegments: 64, verticalSegments: 32 });
+      verifyOrientation(model, view, ball, frame, subject.size);
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);

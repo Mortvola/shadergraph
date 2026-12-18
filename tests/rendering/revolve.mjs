@@ -1,3 +1,4 @@
+import { sphere, defaultSphereDefinition } from '../../src/Renderer/Drawables/Shapes/sphere';
 import { cone, defaultConeDefinition } from '../../src/Renderer/Drawables/Shapes/cone';
 import { cylinder as buildCylinder, defaultCylinderDefinition, resolveCylinderDefinition }
   from '../../src/Renderer/Drawables/Shapes/cylinder';
@@ -93,6 +94,40 @@ export function verifyRevolution({ check, snapshot, rejects }) {
   check(!pointed.hitTest([0.3, 0, 1], [0, 0, -1]), 'Picked outside cone');
   const shade = cone({ ...defaultConeDefinition, topRadius: 0.25, capTop: false, capBottom: false });
   check(!shade.hitTest([0.125, 1, 0], [0, -1, 0]), 'Open shade blocks an axial ray');
+  const ball = sphere();
+  check(ball.bounds.min.join() === '-0.5,-0.5,-0.5' && ball.bounds.max.join() === '0.5,0.5,0.5',
+    'Default sphere bounds');
+  const hit = ball.hitTest([0, 0, 2, 1], [0, 0, -1, 0]);
+  check(Math.abs(hit?.t - 1.5) < 1e-6 && !ball.hitTest([0.45, 0.45, 2, 1], [0, 0, -1, 0]),
+    'Sphere picking ignored curvature');
+  for (const [radialSegments, verticalSegments] of [[3, 2], [7, 3], [32, 16], [13, 255], [512, 4]]) {
+    const radius = 1.25;
+    const mesh = sphere({ radius, radialSegments, verticalSegments });
+    const { directions, positions, texcoords } = inspect(mesh);
+    check(mesh.vertexCount === (verticalSegments - 1) * (radialSegments + 1) + 2 * radialSegments
+      && mesh.indexCount === 6 * radialSegments * (verticalSegments - 1), 'Sphere topology');
+    for (const [i, position] of positions.entries()) {
+      check(Math.abs(Math.hypot(...position) - radius) < 1e-6
+        && Math.hypot(...difference(position.map(v => v / radius), directions[i])) < 1e-6,
+      'Sphere analytic surface');
+      const latitude = texcoords[2 * i + 1] * Math.PI;
+      check(Math.abs(position[1] - radius * Math.cos(latitude)) < 1e-6, 'Sphere latitude UV');
+    }
+    for (let i = 0; i < radialSegments; i++) {
+      const j = mesh.vertexCount - radialSegments + i;
+      const u = Math.fround((i + 0.5) / radialSegments);
+      check(texcoords[2 * i] === u && texcoords[2 * j] === u && directions[i][1] === -1
+        && directions[j][1] === 1, 'Sphere pole split');
+    }
+  }
+  const denseSphere = sphere({ radius: 1, radialSegments: 512, verticalSegments: 256 });
+  check(denseSphere.indexFormat === 'uint32' && denseSphere.vertexCount === 131839, 'Dense sphere indices');
+  for (const verticalSegments of [1, 2.5, 257, NaN, Infinity]) {
+    rejects(() => sphere({ ...defaultSphereDefinition, verticalSegments }), 'invalid vertical segments');
+  }
+  for (const radius of [0, -1, 1e-42, 1e40, NaN]) {
+    rejects(() => sphere({ ...defaultSphereDefinition, radius, verticalSegments: 256 }), 'invalid sphere radius');
+  }
   for (const halfBody of [0, 1]) {
     // A sphere and a capsule share hemisphere samples. Their pole normals
     // stay vertical even though every wedge has a separate UV at the axis.

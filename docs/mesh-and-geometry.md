@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2 complete. M3 is complete through M3.3. Sphere is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 and M2 complete. M3 is complete through M3.4. Capsule is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -17,7 +17,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 
 ## Current implementation
 
-- Mesh supports Box, [Cylinder](#m32) and [Cone](#m33). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
+- Mesh supports Box, [Cylinder](#m32), [Cone](#m33) and [Sphere](#m34). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
 - The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
 - [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) owns its four GPU buffers. [Mesh](../src/Renderer/Drawables/Mesh.ts) owns the instance buffers for one render batch.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
@@ -361,7 +361,7 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 - [x] [M3.2 — Cylinder authoring and rendering](#m32)
 - [x] [M3.2.1 — Cylinder rim bevels](#m321)
 - [x] [M3.3 — Cone and frustum](#m33)
-- [ ] M3.4 — Sphere
+- [x] [M3.4 — Sphere](#m34)
 - [ ] M3.5 — Capsule
 - [ ] M3.6 — Visual, persistence and performance checks
 
@@ -388,7 +388,7 @@ Completed 2026-12-17. The [revolve generator](../src/Renderer/Drawables/Shapes/r
 - Heights must increase strictly. Only endpoints may touch the axis. Reject collapsed float32 heights, tapers, angular spacing and side UV intervals. Equal-radius bands must use identical radii. M4 can revisit horizontal steps, reversals and interior axis contacts.
 - The generator calculates exact vertex and index capacities before allocating geometry buffers. A closed 32-segment cylinder uses 132 vertices and 384 indices. A capped cone at the same detail uses 98 vertices and 192 indices. Both use 16-bit indices. M3.2 registers the first rotational shape and connects it to the existing cache, Inspector and persistence paths.
 
-**Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. Sphere and capsule samples exercise the profile contract. Their production parameter handling remains in M3.4 and M3.5.
+**Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. Sphere and capsule samples exercise the profile contract. M3.4 adds the production sphere. Capsule follows in M3.5.
 
 <a id="m32"></a>
 ### M3.2 — Cylinder authoring and rendering
@@ -443,13 +443,30 @@ A tip disables the corresponding cap checkbox. The saved preference returns when
 
 **Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. The [Inspector checks](../tests/inspector/mesh.jsx) cover creation, shape changes, tip controls, cancellation, undo and open frustum reload. [History checks](../tests/scene-history/scene-history.test.cjs) cover validation, independent cap overrides, Apply, Revert and replay. [Topology checks](../tests/rendering/revolve.mjs) cover both tip orientations, taper directions, equal radii and all cap combinations. [Saved rendering](../tests/rendering/saved-geometry.mjs) checks mirrored nonuniform scale, picking, shadows, outlines and resource sharing. The [lit studio](../tests/rendering/showcase/visual.mjs) checks texture orientation on a cone and on open and capped frustums.
 
+<a id="m34"></a>
+### M3.4 — Sphere
+
+Completed 2026-12-17. Choose **Add scene item → Create Sphere** or **Mesh → Shape → Sphere**. The sphere is centered on the local origin with poles on Y. A shape switch preserves material, shadow settings and transform. Undo restores the previous geometry.
+
+| Property | Stored key | Default | Valid input |
+| --- | --- | --- | --- |
+| Radius | `radius` | 0.5 | Positive and representable at the selected detail |
+| Radial Segments | `radialSegments` | 32 | 3–512 integer wedges around Y |
+| Vertical Segments | `verticalSegments` | 16 | 2–256 integer intervals from pole to pole |
+
+The [generator](../src/Renderer/Drawables/Shapes/sphere.ts) mirrors latitude samples and supplies radial unit normals to the shared rotational generator. Each pole uses one triangle per wedge and a separate midpoint U coordinate per tip. The texture seam is at −Z, with V running from 0 at the north pole to 1 at the south pole. An odd vertical count places two equal-radius rings on either side of the equator. Bounds follow the sampled mesh, so the horizontal span can be less than the diameter. Editor and server validation guard against float32 collapse near the poles.
+
+The default sphere uses 559 vertices and 960 triangles. Maximum detail uses 131,839 vertices and 32-bit indices. Matching placements share geometry. Editing the radius or either segment count selects a new cache entry without changing the other placements.
+
+**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. [Topology checks](../tests/rendering/revolve.mjs) cover odd and even detail, pole UVs, winding, edge pairing, normals, precision, picking and index width. [Saved rendering](../tests/rendering/saved-geometry.mjs) checks shared buffers, mirrored nonuniform scale, outlines and shadows. The [lit studio](../tests/rendering/showcase/visual.mjs) verifies texture orientation. [Inspector](../tests/inspector/mesh.jsx) and [history checks](../tests/scene-history/scene-history.test.cjs) cover creation, live preview, cancellation, reload, prefab conflicts, Apply, Revert and undo/redo.
+
 ### Remaining M3 work
 
 | Shape | Proposed parameters | Music Room use |
 | --- | --- | --- |
 | Cylinder | Radius, height, radial segments, caps, optional rim bevel | Music stand, lamp stem and piano pedals |
 | Cone or frustum | Top and bottom radii, height, radial segments, independent caps | Tapered lampshade and vase |
-| Sphere | Radius, radial and vertical segments | Finials and decorative details |
+| Sphere (complete) | Radius, radial and vertical segments | Finials and decorative details |
 | Capsule | Radius, total height and segment counts | Bolsters and rounded handles |
 
 - [x] Share the cylinder and frustum generator. Handle zero-radius tips, caps, smooth sides, UV seams and poles explicitly.

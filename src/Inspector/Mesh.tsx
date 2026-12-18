@@ -113,10 +113,19 @@ const ConeFields = observer(function ConeFields({ owner, node }: Props) {
   </>;
 });
 
+function SphereFields({ owner, node }: Props) {
+  return <>
+    <MeshNumber owner={owner} node={node} name="radius" />
+    <MeshNumber owner={owner} node={node} name="radialSegments" />
+    <MeshNumber owner={owner} node={node} name="verticalSegments" />
+  </>;
+}
+
 const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
   box: { label: 'Box', Fields: BoxFields },
   cylinder: { label: 'Cylinder', Fields: CylinderFields },
   cone: { label: 'Cone', Fields: ConeFields },
+  sphere: { label: 'Sphere', Fields: SphereFields },
 };
 
 export default observer(function Mesh({ owner, node }: Props) {

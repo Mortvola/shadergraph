@@ -237,6 +237,25 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, worksh
       await ready(panels, [back]);
       check(back.meshDrawable.drawable.mesh.vertexCount === 66, 'Open frustum gained a disk');
       checkBuffers(2, 2, 'Cone to open frustum');
+      const sphere = { geometry: { type: 'sphere' } };
+      front.sceneObject.components.Mesh.applyModifications(sphere, true);
+      props.applyModifications(sphere, true);
+      await ready(panels, [front, back]);
+      const ball = front.meshDrawable.drawable;
+      const selectedSphere = await draw(2, 1, true);
+      check(caster === ball && ball === back.meshDrawable.drawable && ball.mesh.vertexCount === 559
+        && ball.mesh.indexCount === 2880 && pick(0) === front.renderNode && front.meshWorldBounds.max[0] === 1,
+      'Mirrored sphere binding');
+      checkBuffers(1, 1, 'Shared spheres');
+      renderer.setOutlineMesh(null);
+      const sphereBuilds = counts.builds;
+      const unselectedSphere = await draw(2, 1, true);
+      check(unselectedSphere.some((v, i) => v !== selectedSphere[i]) && counts.builds === sphereBuilds,
+        'Sphere outline or steady geometry');
+      props.applyModifications({ geometry: { verticalSegments: 9 } }, true);
+      await ready(panels, [back]);
+      check(back.meshDrawable.drawable.mesh.indexCount === 1536, 'Vertical detail missing from sphere key');
+      checkBuffers(2, 2, 'Sphere detail change');
     } finally {
       renderer.setOutlineMesh(null);
       shadows.render = render;

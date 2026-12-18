@@ -1,6 +1,7 @@
 import { box, defaultBoxDefinition, resolveBoxDefinition } from './box';
 import { cylinder, defaultCylinderDefinition, resolveCylinderDefinition } from './cylinder';
 import { cone, defaultConeDefinition, resolveConeDefinition } from './cone';
+import { sphere, defaultSphereDefinition, resolveSphereDefinition } from './sphere';
 import type { GeometryData } from '../Geometry';
 
 // The runtime catalog has no editor or property-system dependencies. Each
@@ -44,4 +45,5 @@ export const shapes = Object.freeze({
   }, box),
   cylinder: defineShape('cylinder', defaultCylinderDefinition, resolveCylinderDefinition, cylinder),
   cone: defineShape('cone', defaultConeDefinition, resolveConeDefinition, cone),
+  sphere: defineShape('sphere', defaultSphereDefinition, resolveSphereDefinition, sphere),
 });

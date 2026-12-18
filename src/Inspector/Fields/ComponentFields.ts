@@ -37,6 +37,9 @@ export const meshFields = {
   radialSegments: inspectorField(mesh, 'geometry.radialSegments', {
     label: 'Radial Segments',
   }, meshTarget('radialSegments')),
+  verticalSegments: inspectorField(mesh, 'geometry.verticalSegments', {
+    label: 'Vertical Segments',
+  }, meshTarget('verticalSegments')),
   capTop: inspectorField(mesh, 'geometry.capTop', { label: 'Top Cap' }, meshTarget('capTop')),
   capBottom: inspectorField(mesh, 'geometry.capBottom', { label: 'Bottom Cap' }, meshTarget('capBottom')),
   width: inspectorField(mesh, 'geometry.width', { label: 'Width' }, meshTarget('width')),

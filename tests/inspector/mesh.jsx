@@ -24,7 +24,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
-  for (const shape of ['Cylinder', 'Cone']) {
+  for (const shape of ['Cylinder', 'Cone', 'Sphere']) {
     item('Create ' + shape).click();
     await saved();
     const created = scene.selectedNode;
@@ -49,7 +49,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
     await saved();
   };
   check(!control('Shape').disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 3, 'Expected Box, Cylinder and Cone');
+    && control('Shape').options.length === 4, 'Expected Box, Cylinder, Cone and Sphere');
   const selectShape = async (value, current = scene) => {
     const select = control('Shape');
     select.value = value;
@@ -200,6 +200,32 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(open.type === 'cone' && open.topRadius === 0.25 && open.bottomRadius === 0.5 && !open.capTop
     && !open.capBottom && !('bevelRadius' in open), 'Open frustum reload');
   shade.dispose();
+  await selectShape('sphere');
+  check(control('Radius').value === '0.5' && control('Vertical Segments').value === '16'
+    && control('Radial Segments').value === '32' && !control('Height') && !control('Top Cap')
+    && !control('Top Radius') && !control('Bevel Radius') && !control('Cast Shadows').checked, 'Sphere defaults');
+  const sphereHistory = scene.sceneUndo.length;
+  type(control('Radius'), '1.5');
+  await settle();
+  check(box.meshWorldBounds.max[1] === 1.5, 'Sphere radius preview');
+  await finish(control('Radius'), 'Escape');
+  await saved();
+  await edit('Vertical Segments', '1');
+  check(scene.sceneUndo.length === sphereHistory && box.meshWorldBounds.max[1] === 0.5
+    && box.meshRuntime.geometry.verticalSegments === 16, 'Cancelled or invalid sphere edit persisted');
+  await edit('Radius', '0.75');
+  await edit('Radial Segments', '19');
+  await edit('Vertical Segments', '9');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(control('Vertical Segments').value === '16', 'Sphere detail undo');
+  await scene.stepSceneHistory('redo');
+  await saved();
+  const sphereScene = await Scene.fromDescriptor(world);
+  const sphere = sphereScene.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(sphere.type === 'sphere' && sphere.radius === 0.75 && sphere.radialSegments === 19
+    && sphere.verticalSegments === 9 && !('height' in sphere), 'Sphere reload');
+  sphereScene.dispose();
   await selectShape('box');
   check(control('Width').value === '1' && !control('Radius'), 'Box retained inactive parameters');
   await click('Remove Mesh');

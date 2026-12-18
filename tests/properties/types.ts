@@ -83,14 +83,21 @@ if (mesh.geometry.type === 'cylinder') {
 }
 meshProperties.encodeOverrides({ geometry: { width: 2 } });
 // @ts-expect-error Unsupported shape
-mesh.geometry.type = 'sphere';
+mesh.geometry.type = 'unknown';
+if (mesh.geometry.type === 'sphere') {
+  mesh.geometry.verticalSegments = 12;
+  // @ts-expect-error Spheres have no caps
+  mesh.geometry.capTop = false;
+}
 // @ts-expect-error Dimensions belong under geometry
 meshProperties.encodeOverrides({ width: 2 });
 // @ts-expect-error Material belongs to the placement
 meshProperties.encodeOverrides({ geometry: { materialId: 3 } });
 declare const runtimeMesh: MeshRuntime;
-// @ts-expect-error Runtime geometry is read-only
-runtimeMesh.geometry.height = 3;
+if (runtimeMesh.geometry.type === 'sphere') {
+  // @ts-expect-error Runtime geometry is read-only
+  runtimeMesh.geometry.verticalSegments = 3;
+}
 meshProperties.encodeOverrides({ geometry: { type: 'cylinder', capTop: false, radius: 2, radialSegments: 32 } });
 meshProperties.encodeOverrides({ geometry: { type: 'cone', topRadius: 0, bottomRadius: 1 } });
 if (mesh.geometry.type === 'cone') {
