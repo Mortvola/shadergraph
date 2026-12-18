@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.4.3. M4.4.4 Inspector integration and accessibility checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.4.4. M4.5 editing and inheritance checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -525,12 +525,12 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 - [x] [M4.1 — Structured Mesh properties and cache identity](#m41)
 - [x] [M4.2 — Lathe geometry](#m42)
 - [x] [M4.3 — Registration and persistence](#m43)
-- [ ] **M4.4 — Numeric Inspector**
+- [x] **M4.4 — Numeric Inspector**
   - [x] [M4.4.0 — Profile table, radial segments and caps](#m440)
   - [x] [M4.4.1 — Point editing](#m441)
   - [x] [M4.4.2 — List operations](#m442)
   - [x] [M4.4.3 — Draft correction](#m443)
-  - [ ] **M4.4.4 — Inspector integration.** Verify keyboard behavior, focus, accessibility and regressions across all profile operations.
+  - [x] [M4.4.4 — Inspector integration and accessibility](#m444)
 - [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
 - [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
 
@@ -677,6 +677,23 @@ Completed 2026-12-17. Ordinary valid edits still commit on Enter or blur, and va
 **Manual check.** On a default Lathe, select the first row and move it down. The heights now read 1 and 0. Set the second height to 0.5, then the first to −0.5. The warning clears and the surface previews again. Choose Done, then Undo to restore the original pair. Repeat with Escape to verify cancellation.
 
 **Verification.** Run `npm run test:inspector-saved` for [draft correction, preview isolation, cancellation, history, selection changes and reload](../tests/inspector/mesh.jsx). Run `npm run test:inspector` and `npm run test:scene-history` for shared control and edit lifecycle regressions.
+
+<a id="m444"></a>
+### M4.4.4 — Inspector integration and accessibility
+
+Completed 2026-12-17. Only the selected point and its controls participate in the [profile table](../src/Inspector/LatheProfile.tsx) Tab order. Clicking another point still selects it. Reopening the table reveals the selected row.
+
+| Key | Behavior |
+| --- | --- |
+| Tab / Shift+Tab | Move forward or backward through the selected row and its fields. Continue to the toolbar or back to the profile disclosure. |
+| ↑ / ↓, Home / End | On a focused row, select the adjacent, first or last row. Numeric inputs keep their native caret behavior. |
+| Enter | On a row, focus Radius. In a numeric field, finish editing and return to the row. A multi-field draft stays open until Done or Cancel. |
+| Space | Toggle a focused Sharp checkbox or activate a focused button. |
+| Escape | Cancel the focused numeric edit or active profile draft and return to the selected row. Outside the panel, Escape remains available to other controls. |
+
+Toolbar actions, Done and Cancel return focus to the selected row. If history removes the focused row, focus follows the remaining selection. External controls keep their focus. A live status reports the selected point and total count. Affected inputs reference their validation message, and keyboard focus has a visible outline.
+
+**Verification.** Run `npm run test:inspector-saved` for [browser-driven keyboard and focus checks](../tests/inspector/mesh.jsx), including the 256-point limit, draft correction, validation links and Undo/Redo. Run `npm run test:inspector` for shared control regressions. For a manual screen reader check, focus a row, move to the next point and verify the announced position. Enter a negative radius and verify the error is read with the field.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

@@ -118,32 +118,44 @@ try {
   console.log('Saved geometry checks passed', geometry);
   const args = JSON.stringify({ world, meshStage, table, legacyBox: box, projectId: project.id, clipId: clip.id });
   const result = await runBrowser('tests/inspector/saved.jsx', async ({ evaluate, page }) => {
-    // Drive each requested drag with trusted pointer input, including capture outside the canvas.
+    // Trusted browser events exercise pointer capture, tab order and native button activation.
     let step = await evaluate(`(async () => {
-      window.waitForPointer = () => new Promise(resolve => { window.readyPointer = resolve; });
-      const pointer = window.waitForPointer();
-      window.savedChecks = window.verifySavedInspector(${args}, coordinates => new Promise(resolve => {
-        window.finishPointer = resolve;
-        window.readyPointer({ pointer: coordinates });
-      }));
-      return Promise.race([pointer, window.savedChecks]);
+      window.waitForInput = () => new Promise(resolve => { window.readyInput = resolve; });
+      const input = window.waitForInput();
+      const send = request => new Promise(resolve => {
+        window.finishInput = resolve;
+        window.readyInput(request);
+      });
+      window.savedChecks = window.verifySavedInspector(${args}, pointer => send({ pointer }),
+        (key, shift) => send({ key, shift }));
+      return Promise.race([input, window.savedChecks]);
     })()`);
-    while (step.pointer) {
-      const { x, y, outside, button = 'left', escape, command } = step.pointer;
-      const buttons = button === 'middle' ? 4 : 1;
-      const mouse = (type, x, buttons) => page('Input.dispatchMouseEvent',
-        { type, x, y, buttons, button, modifiers: command ? 4 : 0, clickCount: 1 });
-      await mouse('mousePressed', x, buttons);
-      if (!command) await mouse('mouseMoved', outside, buttons);
-      if (escape) {
-        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
-        await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape' });
+    while (step.pointer || step.key) {
+      if (step.key) {
+        const { key, shift } = step;
+        const windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, End: 35, Home: 36,
+          ArrowUp: 38, ArrowDown: 40 }[key];
+        const params = { key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode, modifiers: shift ? 8 : 0 };
+        await page('Input.dispatchKeyEvent', { ...params, type: 'keyDown',
+          text: key === 'Enter' ? '\r' : key === ' ' ? ' ' : '' });
+        await page('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
+      } else {
+        const { x, y, outside, button = 'left', escape, command } = step.pointer;
+        const buttons = button === 'middle' ? 4 : 1;
+        const mouse = (type, x, buttons) => page('Input.dispatchMouseEvent',
+          { type, x, y, buttons, button, modifiers: command ? 4 : 0, clickCount: 1 });
+        await mouse('mousePressed', x, buttons);
+        if (!command) await mouse('mouseMoved', outside, buttons);
+        if (escape) {
+          await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
+          await page('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape' });
+        }
+        await mouse('mouseReleased', command ? x : outside, 0);
       }
-      await mouse('mouseReleased', command ? x : outside, 0);
       step = await evaluate(`(() => {
-        const pointer = window.waitForPointer();
-        window.finishPointer();
-        return Promise.race([pointer, window.savedChecks]);
+        const input = window.waitForInput();
+        window.finishInput();
+        return Promise.race([input, window.savedChecks]);
       })()`);
     }
     return step;

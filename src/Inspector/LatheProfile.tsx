@@ -16,16 +16,18 @@ type CoordinateProps = {
   name: 'radius' | 'height';
   value: number | string;
   readOnly: boolean;
-  invalid: boolean;
+  errorId?: string;
+  selected: boolean;
 };
 
 // Keep unchanged inputs stable when a preview replaces all point records.
 const Coordinate = React.memo(function Coordinate({
-  editor, index, name, value, readOnly, invalid,
+  editor, index, name, value, readOnly, errorId, selected,
 }: CoordinateProps) {
   return <td>
     <NumberInput ariaLabel={(name === 'radius' ? 'Radius ' : 'Height ') + (index + 1)}
-      value={value} readOnly={readOnly} ariaInvalid={invalid || typeof value === 'string'}
+      value={value} readOnly={readOnly} tabIndex={selected ? 0 : -1}
+      ariaInvalid={!!errorId || typeof value === 'string'} ariaDescribedBy={errorId}
       onFocus={editor.begin} onChange={number => editor.change(index, name, number)}
       onInvalidInput={text => editor.change(index, name, text)}
       onEditCancel={editor.cancel} onEditEnd={editor.end} />
@@ -43,13 +45,31 @@ export default observer(function LatheProfile({ owner, node }: { owner: MeshProp
   const last = profile.length - 1;
   const panel = React.useRef<HTMLDivElement>(null);
   const body = React.useRef<HTMLTableSectionElement>(null);
-  const previousRow = React.useRef(selected);
+  const errorId = id + '-error';
+  const [focusRequest, focusSelection] = React.useReducer(count => count + 1, 0);
+  const previous = React.useRef({ selected, expanded, focusRequest, editor });
+  const focusedRow = React.useRef<HTMLTableRowElement | null>(null);
   React.useLayoutEffect(() => {
-    if (expanded && previousRow.current !== selected) {
-      body.current?.rows[selected]?.scrollIntoView({ block: 'nearest' });
+    const prior = previous.current;
+    previous.current = { selected, expanded, focusRequest, editor };
+    if (!expanded || prior.editor !== editor) {
+      focusedRow.current = null;
+      return;
     }
-    previousRow.current = selected;
-  }, [selected, expanded]);
+    const row = body.current?.rows[selected];
+    // History can remove the focused row. Never take focus from an external control.
+    const removed = focusedRow.current && !focusedRow.current.isConnected && document.activeElement === document.body;
+    const requested = focusRequest !== prior.focusRequest;
+    if (requested || removed) row?.focus({ preventScroll: true });
+    if (requested || removed || !prior.expanded || selected !== prior.selected) {
+      row?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selected, expanded, profile.length, focusRequest, editor]);
+
+  function operate(operation: Parameters<typeof editPoints>[0]) {
+    editPoints(operation);
+    focusSelection();
+  }
 
   const drafting = !!draft;
   React.useEffect(() => {
@@ -59,29 +79,36 @@ export default observer(function LatheProfile({ owner, node }: { owner: MeshProp
         editor.cancel();
       }
     };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      editor.cancel();
-    };
     document.addEventListener('pointerdown', away, true);
     document.addEventListener('focusin', away, true);
-    document.addEventListener('keydown', escape, true);
     return () => {
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('focusin', away, true);
-      document.removeEventListener('keydown', escape, true);
-      // A scene command can close a draft with a number still focused.
-      // Release it after React has restored focus for this render.
+      // A history command may close a draft without first blurring its input.
       const active = document.activeElement;
-      if (active instanceof HTMLInputElement && panel.current?.contains(active)) active.blur();
+      if (active instanceof HTMLInputElement && panel.current?.contains(active)) {
+        body.current?.rows[editor.selected]?.focus({ preventScroll: true });
+      }
     };
   }, [drafting, editor]);
 
-  function invalid(index: number, name: 'radius' | 'height') {
+  function panelKey(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing || !event.currentTarget.contains(event.target as Node)) return;
+    if (event.key === 'Escape' && drafting) {
+      event.preventDefault();
+      event.stopPropagation();
+      editor.cancel();
+      focusSelection();
+    } else if (event.target instanceof HTMLInputElement && event.target.type === 'text'
+      && (event.key === 'Enter' || event.key === 'Escape')) {
+      // NumberInput owns commit/cancel and blur. Restore the row after it finishes.
+      focusSelection();
+    }
+  }
+
+  function description(index: number, name: 'radius' | 'height') {
     return !!issue && (issue.first === index || issue.last === index)
-      && (!issue.coordinate || issue.coordinate === name);
+      && (!issue.coordinate || issue.coordinate === name) ? errorId : undefined;
   }
 
   return <>
@@ -92,7 +119,11 @@ export default observer(function LatheProfile({ owner, node }: { owner: MeshProp
         <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {profile.length} points
       </button>
     </div>
-    <div ref={panel} id={panelId} hidden={!expanded}>
+    <div ref={panel} id={panelId} hidden={!expanded} className={styles.profilePanel}
+      onKeyDownCapture={panelKey}>
+      <span className={styles.profileAnnouncement} role="status" aria-atomic="true">
+        Point {selected + 1} of {profile.length} selected
+      </span>
       <div className={styles.profileScroll}>
         <table aria-label="Lathe profile">
           <thead><tr>
@@ -101,30 +132,41 @@ export default observer(function LatheProfile({ owner, node }: { owner: MeshProp
           <tbody ref={body} key={field.key}>
             {profile.map(({ radius, height, sharp }, index) =>
               <tr key={index} aria-selected={selected === index} tabIndex={selected === index ? 0 : -1}
-                onFocus={() => editor.select(index)}
+                onFocus={event => {
+                  focusedRow.current = event.currentTarget;
+                  editor.select(index);
+                }}
+                onBlur={event => {
+                  if (event.relatedTarget) focusedRow.current = null;
+                }}
                 onClick={event => {
                   if (!(event.target instanceof HTMLInputElement)) event.currentTarget.focus();
                 }}
                 onKeyDown={event => {
-                  if (event.target !== event.currentTarget) return;
+                  if (event.target !== event.currentTarget || event.nativeEvent.isComposing) return;
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.currentTarget.querySelector('input')?.focus();
+                    return;
+                  }
                   const next = event.key === 'ArrowUp' ? Math.max(0, index - 1)
                     : event.key === 'ArrowDown' ? Math.min(last, index + 1)
                     : event.key === 'Home' ? 0 : event.key === 'End' ? last : undefined;
                   if (next === undefined) return;
                   event.preventDefault();
                   event.stopPropagation();
-                  const row = event.currentTarget.closest('tbody')?.rows[next];
-                  row?.focus({ preventScroll: true });
-                  row?.scrollIntoView({ block: 'nearest' });
+                  body.current?.rows[next]?.focus({ preventScroll: true });
                 }}>
                 <th scope="row">{index + 1}</th>
                 <Coordinate editor={editor} readOnly={readOnly} index={index} name="radius"
-                  value={radius} invalid={invalid(index, 'radius')} />
+                  value={radius} selected={selected === index} errorId={description(index, 'radius')} />
                 <Coordinate editor={editor} readOnly={readOnly} index={index} name="height"
-                  value={height} invalid={invalid(index, 'height')} />
+                  value={height} selected={selected === index} errorId={description(index, 'height')} />
                 <td>{index === 0 || index === last ? '—' :
                   <input type="checkbox" aria-label={'Sharp ' + (index + 1)} checked={sharp}
-                    disabled={readOnly} onChange={event => editor.sharp(index, event.currentTarget.checked)} />}</td>
+                    tabIndex={index === selected ? 0 : -1} disabled={readOnly}
+                    onChange={event => editor.sharp(index, event.currentTarget.checked)} />}</td>
               </tr>)}
           </tbody>
         </table>
@@ -132,26 +174,28 @@ export default observer(function LatheProfile({ owner, node }: { owner: MeshProp
       <div className={styles.profileActions} role="group" aria-label="Profile points">
         <button type="button" aria-label="Insert point" title="Insert after selected point"
           disabled={readOnly || !editor.canInsert || profile.length >= maxProfilePoints}
-          onClick={() => editPoints('insert')}>
+          onClick={() => operate('insert')}>
           <Plus size={16} />
         </button>
         <button type="button" aria-label="Remove point" title="Remove selected point"
-          disabled={readOnly || profile.length <= 2} onClick={() => editPoints('remove')}>
+          disabled={readOnly || profile.length <= 2} onClick={() => operate('remove')}>
           <Minus size={16} />
         </button>
         <button type="button" aria-label="Move point up" title="Move selected point up"
-          disabled={readOnly || selected === 0} onClick={() => editPoints('up')}>
+          disabled={readOnly || selected === 0} onClick={() => operate('up')}>
           <ArrowUp size={16} />
         </button>
         <button type="button" aria-label="Move point down" title="Move selected point down"
-          disabled={readOnly || selected === last} onClick={() => editPoints('down')}>
+          disabled={readOnly || selected === last} onClick={() => operate('down')}>
           <ArrowDown size={16} />
         </button>
       </div>
       {draft && <div className={styles.profileDraft}>
-        {issue ? <small role="alert">{issue.reason}</small> : <small role="status">Profile ready to save.</small>}
-        <button type="button" onClick={editor.cancel}>Cancel</button>
-        <button type="button" disabled={readOnly || !!issue} onClick={editor.done}>Done</button>
+        {issue ? <small id={errorId} role="alert">{issue.reason}</small>
+          : <small role="status">Profile ready to save.</small>}
+        <button type="button" onClick={() => { editor.cancel(); focusSelection(); }}>Cancel</button>
+        <button type="button" disabled={readOnly || !!issue}
+          onClick={() => { editor.done(); focusSelection(); }}>Done</button>
       </div>}
     </div>
   </>;

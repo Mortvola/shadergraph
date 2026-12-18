@@ -5,7 +5,7 @@ import Inspector from '../../src/Inspector/Inspector';
 import Scene from '../../src/Scene/Types/Scene';
 import { check, settle, type, finish } from './input.mjs';
 
-export async function verifyMeshInspector({ world, meshStage, table, legacyBox, view, click, label, blue, menu }) {
+export async function verifyMeshInspector({ world, meshStage, table, legacyBox, view, click, label, blue, menu, press }) {
   const scene = await Scene.fromDescriptor(world);
   const item = name => [...document.querySelectorAll('div')].find(el => el.textContent === name);
   async function saved() {
@@ -280,6 +280,24 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   rows()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
   await settle();
   check(rows()[0].ariaSelected === 'true' && document.activeElement === rows()[0], 'Profile row navigation');
+  async function keyTo(key, target, shift = false) {
+    await press(key, shift);
+    await settle();
+    check(document.activeElement === target, key + ' focus went to ' + document.activeElement.outerHTML.slice(0, 130));
+  }
+  await keyTo('ArrowDown', rows()[1]);
+  await keyTo('Enter', point(2, 'Radius'));
+  await keyTo('Home', point(2, 'Radius'));
+  check(point(2, 'Radius').selectionStart === 0, 'Home did not move the caret');
+  await keyTo('Enter', rows()[1]);
+  await keyTo('Tab', point(2, 'Radius'));
+  await keyTo('Tab', point(2, 'Height'));
+  await keyTo('Tab', action('Insert point'));
+  await keyTo('Tab', point(2, 'Height'), true);
+  await keyTo('Escape', rows()[1]);
+  await keyTo('Home', rows()[0]);
+  await keyTo('Tab', disclosure(), true);
+  await keyTo('Tab', rows()[0]);
   const turned = await Scene.fromDescriptor(world);
   const lathe = turned.root.children.find(child => child.id === box.id).meshRuntime.geometry;
   check(lathe.type === 'lathe' && lathe.profile.length === 2 && lathe.profile[1].height === 1, 'Lathe reload');
@@ -428,7 +446,8 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await savedLeg();
   check(done()?.disabled && radius.value === '-1' && !legs.sceneUndo.length, 'Invalid draft lost on Enter');
   await click('Cancel');
-  check(!legs.canUndoScene && !blue('Profile') && radius.value === '0.2', 'Saved an invalid edit prefix');
+  check(!legs.canUndoScene && !blue('Profile') && radius.value === '0.2'
+    && document.activeElement === rows()[0], 'Cancel saved an invalid prefix or lost row focus');
   type(radius, '0.3', '0.5', '');
   await settle();
   check(document.body.textContent.includes('finite radius'), 'Missing empty radius feedback');
@@ -448,7 +467,11 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await legs.stepSceneHistory('redo');
   await savedLeg();
   check(blue('Profile') && radius.value === '0.5', 'Profile redo');
-  point(2, 'Sharp').click();
+  rows()[1].focus();
+  await keyTo('Tab', point(2, 'Radius'));
+  await keyTo('Tab', point(2, 'Height'));
+  await keyTo('Tab', point(2, 'Sharp'));
+  await keyTo(' ', point(2, 'Sharp'));
   await savedLeg();
   check(!shapeOf(leg).profile[1].sharp && shapeOf(sibling).profile[1].sharp
     && legs.sceneUndo.length === 2, 'Sharp edit changed sibling or history');
@@ -497,6 +520,19 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   disclosure().click();
   await settle();
   check(action('Insert point').disabled, 'Profile maximum');
+  rows()[0].focus();
+  await keyTo('End', rows()[255]);
+  check([...rows()].filter(row => row.tabIndex === 0).length === 1
+    && [...document.querySelectorAll('table[aria-label="Lathe profile"] input')].filter(el => el.tabIndex === 0).length === 2
+    && document.body.textContent.includes('Point 256 of 256 selected'), 'Long profile tab stops or announcement');
+  const scroll = rows()[0].closest('table').parentElement;
+  scroll.scrollTop = 0;
+  disclosure().click();
+  await settle();
+  disclosure().click();
+  await settle();
+  check(scroll.scrollTop > 0 && rows()[255].getBoundingClientRect().bottom <= scroll.getBoundingClientRect().bottom + 1,
+    'Reopening did not reveal the selected row');
   const end = point(256, 'Radius');
   type(end, '0.8', '0.75');
   await settle();
@@ -511,9 +547,12 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   }
   async function profileAction(name, index) {
     const count = legs.sceneUndo.length;
-    await click(name);
+    action(name).focus();
+    await press('Enter');
+    await settle();
     await savedLeg();
-    check(legs.sceneUndo.length === count + 1 && rows()[index - 1].ariaSelected === 'true',
+    check(legs.sceneUndo.length === count + 1 && rows()[index - 1].ariaSelected === 'true'
+      && document.activeElement === rows()[index - 1],
       name + ' history or selection');
   }
   await selectPoint(1);
@@ -524,14 +563,19 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     && point(1, 'Height').value === '1' && point(2, 'Height').value === '0'
     && point(1, 'Height').ariaInvalid === 'true' && point(2, 'Height').ariaInvalid === 'true'
     && shapeOf(leg).profile[0].height === 0 && done()?.disabled, 'Invalid reorder or feedback');
+  const message = document.getElementById(point(1, 'Height').getAttribute('aria-describedby'));
+  check(message?.getAttribute('role') === 'alert' && point(2, 'Height').getAttribute('aria-describedby') === message.id
+    && !point(1, 'Radius').hasAttribute('aria-describedby'), 'Missing or unrelated validation description');
   type(point(2, 'Height'), '0.5');
   type(point(1, 'Height'), '-0.5');
   await finish(point(1, 'Height'));
-  check(!done().disabled && blue('Profile') && shapeOf(leg).profile[0].height === -0.5
+  check(!point(1, 'Height').hasAttribute('aria-describedby') && !done().disabled && blue('Profile')
+    && shapeOf(leg).profile[0].height === -0.5
     && shapeOf(sibling).profile[0].height === 0 && legs.sceneUndo.length === beforeMove, 'Corrected preview');
   await click('Done');
   await savedLeg();
-  check(legs.sceneUndo.length === beforeMove + 1 && !done(), 'Draft was not a single history edit');
+  check(legs.sceneUndo.length === beforeMove + 1 && !done() && document.activeElement === rows()[0],
+    'Done should commit one edit and restore focus');
   const corrected = await Scene.fromDescriptor(table);
   const fixed = shapeOf(corrected.root.children[0]).profile;
   check(fixed[0].height === -0.5 && fixed[1].height === 0.5 && fixed[0].sharp && !fixed[1].sharp,
@@ -545,7 +589,15 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   type(point(1, 'Height'), '-1');
   await settle();
   check(blue('Profile') && !done().disabled, 'Draft preview before Escape');
-  await finish(point(1, 'Height'), 'Escape');
+  const outside = document.body.appendChild(document.createElement('button'));
+  outside.focus();
+  let escaped = false;
+  outside.addEventListener('keydown', event => { escaped = event.key === 'Escape' && !event.defaultPrevented; });
+  await keyTo('Escape', outside);
+  check(escaped && done() && blue('Profile'), 'Profile intercepted Escape outside the table');
+  outside.remove();
+  point(1, 'Height').focus();
+  await keyTo('Escape', rows()[0]);
   check(!done() && !blue('Profile') && rows()[0].ariaSelected === 'true'
     && shapeOf(leg).profile[0].height === 0, 'Escape did not restore profile and selection');
   await click('Move point down');
@@ -591,6 +643,14 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await selectPoint(4);
   await profileAction('Insert point', 5);
   check(point(5, 'Height').value === '3' && point(5, 'Radius').value === '0.4', 'Endpoint extension');
+  await legs.stepSceneHistory('undo');
+  await savedLeg();
+  check(rows().length === 4 && document.activeElement === rows()[3], 'Undo lost focus on removed row');
+  disclosure().focus();
+  await legs.stepSceneHistory('redo');
+  await savedLeg();
+  check(rows().length === 5 && document.activeElement === disclosure(), 'Redo stole external focus');
+  await selectPoint(5);
   await profileAction('Remove point', 4);
   check(rows().length === 4 && action('Move point down').disabled, 'Removal of last point');
   const beforeRemoval = legs.sceneUndo.length;

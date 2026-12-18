@@ -11,6 +11,8 @@ type PropsType = {
   onEditCancel?: () => void,
   onInvalidInput?: (text: string) => void,
   ariaInvalid?: boolean,
+  ariaDescribedBy?: string,
+  tabIndex?: number,
   readOnly?: boolean,
   disabled?: boolean,
   title?: string,
@@ -31,6 +33,8 @@ const NumberInput: React.FC<PropsType> = ({
   title,
   ariaLabel,
   ariaInvalid,
+  ariaDescribedBy,
+  tabIndex,
 }) => {
   const [stringValue, setStringValue] = React.useState<string>(value.toString())
   const editing = React.useRef(false);
@@ -79,6 +83,8 @@ const NumberInput: React.FC<PropsType> = ({
       type="text"
       aria-label={ariaLabel}
       aria-invalid={ariaInvalid}
+      aria-describedby={ariaDescribedBy}
+      tabIndex={tabIndex}
       className={styles.input}
       value={stringValue}
       readOnly={readOnly}
