@@ -27,6 +27,10 @@ async function loadMesh(id: number) {
   return drawable instanceof Mesh ? drawable.separateBatch() : drawable;
 }
 
+function ownsBatch(drawable?: DrawableInterface): drawable is Mesh | Billboard {
+  return drawable instanceof Mesh || drawable instanceof Billboard;
+}
+
 export type ParticleBatch = {
   assets: ParticleAssets;
   drawable: DrawableInterface;
@@ -40,21 +44,23 @@ export default class ParticleResources {
   private requested?: ParticleAssets;
   private pending?: Promise<void>;
   private generation = 0;
-  private presentedMesh?: Mesh;
+  private presentedDrawable?: Mesh | Billboard;
 
   // A replacement may finish loading before the old particle nodes are updated.
   presented(batch: ParticleBatch) {
-    if (this.presentedMesh !== batch.drawable) this.presentedMesh?.dispose();
-    this.presentedMesh = batch.drawable instanceof Mesh ? batch.drawable : undefined;
+    if (this.presentedDrawable !== batch.drawable) this.presentedDrawable?.dispose();
+    this.presentedDrawable = ownsBatch(batch.drawable) ? batch.drawable : undefined;
   }
 
   dispose() {
     this.cancel();
-    this.presentedMesh?.dispose();
-    if (this.active?.drawable instanceof Mesh && this.active.drawable !== this.presentedMesh) {
+    this.presentedDrawable?.dispose();
+    if (ownsBatch(this.active?.drawable) && this.active.drawable !== this.presentedDrawable) {
       this.active.drawable.dispose();
     }
-    this.presentedMesh = undefined;
+    this.presentedDrawable = undefined;
+    this.active = undefined;
+    this.requested = undefined;
   }
 
   constructor(private readonly runtime: ParticleRuntime) {}
@@ -80,13 +86,13 @@ export default class ParticleResources {
     const current = () => generation === this.generation && this.runtime.assets === assets;
     const selection = assets.geometry;
     let kind: 'mesh' | 'material' = 'mesh';
-    let candidate: Mesh | undefined;
+    let candidate: Mesh | Billboard | undefined;
     try {
       if (selection === undefined) return;
       const drawable = this.active?.assets.geometry === selection
         ? this.active.drawable
         : selection === 'billboard' ? new Billboard() : await loadMesh(selection);
-      if (drawable instanceof Mesh && drawable !== this.active?.drawable) candidate = drawable;
+      if (ownsBatch(drawable) && drawable !== this.active?.drawable) candidate = drawable;
       if (!current()) return;
       kind = 'material';
       const create = await DrawableComponent.prepareBatch(drawable, assets.materialId);
@@ -94,7 +100,9 @@ export default class ParticleResources {
         const previous = this.active?.drawable;
         this.active = { assets, drawable, create };
         candidate = undefined;
-        if (previous instanceof Mesh && previous !== drawable && previous !== this.presentedMesh) previous.dispose();
+        if (ownsBatch(previous) && previous !== drawable && previous !== this.presentedDrawable) {
+          previous.dispose();
+        }
       }
     } catch (error) {
       if (current()) {

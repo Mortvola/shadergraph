@@ -19,7 +19,7 @@ import { defaultPointShadowSlotCount, pointShadowMapBindings, type PointShadowSl
 import ShadowDepthPass from './RenderPasses/ShadowDepthPass';
 import type Light from './Drawables/Light';
 import DrawableComponent from './Drawables/DrawableComponent';
-import type { RendererInterface, RenderNodeInterface, DrawableComponentInterface, LightPropsInterface } from './Types';
+import type { RendererInterface, RenderNodeInterface, LightPropsInterface } from './Types';
 import LightBuffer from './LightBuffer';
 import { maxDirectionalLights, maxPointLights, maxSpotLights } from './shaders/lights';
 import { gpu } from './Gpu';
@@ -34,7 +34,6 @@ import SceneGraph2D from './SceneGraph2d';
 import TransparentRenderPass2D from './RenderPasses/TransparentRenderPass2D';
 import OutlinePass from './RenderPasses/OutlinePass';
 import { isDrawableComponent } from './Drawables/SceneNodes/utils';
-import { DrawableType } from './Drawables/DrawableInterface';
 import Mesh from './Drawables/Mesh';
 import { plane } from './Drawables/Shapes/plane';
 import { circles } from './shaders/circles';
@@ -286,6 +285,7 @@ class Renderer implements RendererInterface {
     this.resizeViewport = resizeViewport;
     this.resizeViewport?.();
     if (this.context) {
+      this.scene.clearOverflow();
       this.context.unconfigure();
     }
 
@@ -317,6 +317,7 @@ class Renderer implements RendererInterface {
   clearCanvas(canvas: HTMLCanvasElement): void {
     if (this.context?.canvas === canvas) {
       this.invalidateView();
+      this.scene.clearOverflow();
       this.context.unconfigure();
       this.context = null;
       this.resizeViewport = undefined;
@@ -689,8 +690,17 @@ class Renderer implements RendererInterface {
     if (this.context === context && this.isCurrentView(view, generation)
       && context.canvas.width === this.renderedDimensions[0]
       && context.canvas.height === this.renderedDimensions[1]) {
-      this.scene.addInstanceInfo(this, this.mode === 'scene' ? undefined : this.floor);
-      this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight);
+      try {
+        const outline = this.scene.addInstanceInfo(this, this.mode === 'scene' ? undefined : this.floor,
+          this.mode === 'output' ? null : this.outlineNode);
+        this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight, outline);
+      } finally {
+        this.deferredRenderPass?.discardPending();
+        this.decalPass?.discardPending();
+        this.unlitRenderPass?.discardPending();
+        this.transparentPass?.discardPending();
+        this.scene.finishInstances();
+      }
 
       if (this.frameListeners.size) {
         this.submitted.capture(view, this.outputAspect);
@@ -708,6 +718,7 @@ class Renderer implements RendererInterface {
     shadowDirection: Vec4 | undefined,
     pointShadowLights: readonly ({ name: string | undefined; position: Vec4; distance: number } | undefined)[],
     spotShadowLight: SpotShadowLight | undefined,
+    outlineComponent: ReturnType<SceneGraph['addInstanceInfo']>,
   ) {
     if (this.context && this.frameBindGroup) {
       const commandEncoder = gpu.device.createCommandEncoder();
@@ -788,12 +799,6 @@ class Renderer implements RendererInterface {
           this.frameBindGroup.bindGroup,
           timedFrame?.recordPass('Unlit'),
         );
-
-        const outlineComponent = this.mode !== 'output' && this.outlineNode?.active
-          && this.outlineNode.sceneGraph === this.scene
-          ? [...this.outlineNode.components].find((c): c is typeof c & DrawableComponentInterface =>
-            isDrawableComponent(c) && c.drawable.type === DrawableType.Mesh)
-          : undefined;
 
         const transparentBloom = this.transparentPass!.render(
           this.screenTextureView!,

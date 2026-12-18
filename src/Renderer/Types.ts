@@ -4,7 +4,6 @@ import type { DrawableType } from './Drawables/DrawableInterface';
 import type DrawableInterface from './Drawables/DrawableInterface';
 import type { PropertyInterface, ShaderModuleSettings } from './ShaderBuilder/Types';
 import type { ShaderDescriptor } from './shaders/ShaderDescriptor';
-import type SceneNode2d from './Drawables/SceneNodes/SceneNode2d';
 import type ShaderGraph from './ShaderBuilder/ShaderGraph';
 import type { ParticleSystemPropsDescriptor } from './ParticleSystem/Types';
 import type { MaterialItemInterface } from '../State/types';
@@ -71,7 +70,7 @@ export interface RenderNodeInterface {
 }
 
 export interface RenderPassInterface {
-  addDrawable(drawable: DrawableComponentInterface | SceneNode2d): void;
+  addDrawable(component: DrawableComponentInterface, batch: DrawableInterface, material: MaterialInterface): void;
 }
 
 export type RenderPass2DInterface = object;

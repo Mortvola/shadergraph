@@ -13,8 +13,8 @@ class Billboard extends Drawable {
     passEncoder.draw(6, this.numInstances);
   }
 
-  addInstanceInfo(transform: Mat4, inverseTransform: Mat4, color: Vec4) {
-    super.addInstanceInfo(transform, inverseTransform, color)
+  protected separateBatch() {
+    return new Billboard();
   }
 
   hitTest(_p: Vec4, _viewTransform: Mat4): { point: Vec4, t: number, drawable: Drawable} | null {

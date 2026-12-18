@@ -5,6 +5,9 @@ import type Component from '../Component';
 import type Light from '../Light';
 import type RangeCircle from '../RangeCircle';
 import RenderNode, { isRenderNode } from './RenderNode';
+import { maxInstances } from '../../Constants';
+import Drawable from '../Drawable';
+import Mesh from '../Mesh';
 import type DrawableComponent from '../DrawableComponent';
 
 class SceneGraph implements SceneGraphInterface {
@@ -101,40 +104,53 @@ class SceneGraph implements SceneGraphInterface {
     this.rootRenderNode.updateTransforms();
   }
 
-  addInstanceInfo(renderer: RendererInterface, exclude?: RenderNodeInterface) {
-    let stack: RenderNodeInterface[] = [this.rootRenderNode]
+  private readonly overflowOwners = new Set<Drawable>();
 
-    while (stack.length > 0) {
-      const node = stack[0];
-      stack = stack.slice(1);
+  finishInstances() {
+    for (const owner of this.overflowOwners) owner.finishOverflow();
+  }
+
+  clearOverflow() {
+    for (const owner of this.overflowOwners) owner.clearOverflow();
+  }
+
+  addInstanceInfo(renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null) {
+    let selected: { drawable: Mesh; instanceIndex: number } | undefined;
+    const stack: RenderNodeInterface[] = [this.rootRenderNode];
+
+    for (let i = 0; i < stack.length; i++) {
+      const node = stack[i];
       if (node === exclude || !node.active) {
         continue;
       }
 
-      for (const component of Array.from(node.components)) {
-        const c = component as DrawableComponent
+      for (const component of node.components) {
+        const c = component as DrawableComponent;
 
         if (c.type === ComponentType.Drawable && c.enabled !== false) {
-          c.instanceIndex = c.drawable.numInstances;
-          c.drawable.addInstanceInfo(node.transform, node.inverseTransform, c.color);
+          const material = c.material;
+          const pass = material.decal && renderer.decalPass ? renderer.decalPass
+            : material.pipeline.settings.transparent && renderer.transparentPass ? renderer.transparentPass
+              : material.pipeline.settings.lit && renderer.deferredRenderPass ? renderer.deferredRenderPass
+                : renderer.unlitRenderPass;
+          if (!pass) continue;
 
-          if (c.material.decal && renderer.decalPass) {
-            renderer.decalPass.addDrawable(c);
+          let batch = c.drawable;
+          if (batch.numInstances >= maxInstances && batch instanceof Drawable) {
+            batch = batch.overflowBatch(this.overflowOwners);
           }
-          else if (c.material.pipeline.settings.transparent && renderer.transparentPass) {
-            renderer.transparentPass.addDrawable(c);
-          }
-          else if (c.material.pipeline.settings.lit && renderer.deferredRenderPass) {
-            renderer.deferredRenderPass.addDrawable(c);
-          }
-          else if (renderer.unlitRenderPass) {
-            renderer.unlitRenderPass.addDrawable(c);
+          c.instanceIndex = batch.numInstances;
+          batch.addInstanceInfo(node.transform, node.inverseTransform, c.color);
+          pass.addDrawable(c, batch, material);
+          if (node === outline && !selected && batch instanceof Mesh) {
+            selected = { drawable: batch, instanceIndex: c.instanceIndex };
           }
         }
       }
 
       stack.push(...node.nodes)
     }
+    return selected;
   }
 
   getRangeCircles(): RangeCircle[] {

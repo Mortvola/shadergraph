@@ -39,29 +39,29 @@ function drawInstances(pass: GPURenderPassEncoder, drawable: DrawableInterface, 
 class RenderPass implements RenderPassInterface {
   pipelines: PipelineEntry[] = [];
 
-  addDrawable(drawableNode: DrawableComponentInterface) {
-    const pipeline = drawableNode.material.pipeline;
+  addDrawable(component: DrawableComponentInterface, batch: DrawableInterface, material: MaterialInterface) {
+    // Register each batch once. Traversal fills the remaining slots before submission.
+    if (component.instanceIndex !== 0) return;
+    const { pipeline } = material;
+    let entry = this.pipelines.find(p => p.pipeline === pipeline);
+    if (!entry) {
+      entry = { pipeline, materials: new Map() };
+      this.pipelines.push(entry);
+    }
+    const batches = entry.materials.get(material);
+    if (batches) batches.push(batch);
+    else entry.materials.set(material, [batch]);
+  }
 
-    if (pipeline) {
-      let pipelineEntry = this.pipelines.find((p) => p.pipeline === pipeline) ?? null;
-
-      if (!pipelineEntry) {
-        pipelineEntry = { pipeline, materials: new Map() }
-
-        this.pipelines.push(pipelineEntry);
-      }
-
-      if (pipelineEntry) {
-        const materialDrawables = pipelineEntry.materials.get(drawableNode.material);
-
-        if (materialDrawables) {
-          materialDrawables.push(drawableNode.drawable)
-        }
-        else {
-          pipelineEntry.materials.set(drawableNode.material, [drawableNode.drawable])
-        }
+  // Debug views can skip a pass. A failed frame can also leave partial batches.
+  discardPending() {
+    if (!this.pipelines.length) return;
+    for (const entry of this.pipelines) {
+      for (const batches of entry.materials.values()) {
+        for (const batch of batches) batch.numInstances = 0;
       }
     }
+    this.pipelines.length = 0;
   }
 
   runPipelines(passEncoder: GPURenderPassEncoder) {
@@ -97,7 +97,7 @@ class RenderPass implements RenderPassInterface {
       }
     }
 
-    this.pipelines = [];
+    this.pipelines.length = 0;
     return hasBloomContributors;
   }
 }

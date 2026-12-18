@@ -1,6 +1,7 @@
 /* global window, document, performance, setTimeout, Response, fetch */
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
 import { verifyRevolution } from './revolve.mjs';
+import { verifyInstanceCapacity } from './instance-capacity.mjs';
 import { verifyGeometryLifetime } from './geometry-lifetime.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 import foldUrl from './fixtures/fold.fbx?url';
@@ -632,6 +633,7 @@ window.verifyGeometry = async () => {
   canvas.height = 200;
   renderer.setCanvas(canvas);
   const result = await measure(renderer, device);
+  result.capacity = await verifyInstanceCapacity(check, renderer, device);
   verifyCylinderCache();
   result.managed = await verifyManagedGeometry(renderer, device);
   await verifyImport();

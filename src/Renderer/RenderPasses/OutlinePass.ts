@@ -4,7 +4,6 @@ import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import { outlineShader } from '../shaders/outline';
 import { outlineApplyShader } from '../shaders/outlineApply';
-import type { DrawableComponentInterface } from '../Types';
 import type { GpuPassTimestampRange } from '../GpuTiming';
 
 const label = 'outline pass';
@@ -165,7 +164,7 @@ class OutlinePass {
   render(
     destinationView: GPUTextureView,
     frameBindGroup: GPUBindGroup,
-    node: DrawableComponentInterface,
+    node: { drawable: Mesh; instanceIndex: number },
     commandEncoder: GPUCommandEncoder,
     timing?: GpuPassTimestampRange,
   ) {
@@ -185,7 +184,7 @@ class OutlinePass {
     passEncoder.setPipeline(this.outlinePipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
 
-    const mesh = node.drawable as Mesh;
+    const mesh = node.drawable;
 
     // The main mesh pass has already uploaded this frame's instance transforms.
     passEncoder.setBindGroup(1, mesh.bindGroup);

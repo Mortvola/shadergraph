@@ -84,7 +84,12 @@ class ParticleMesh {
   dispose() { this.disposed = true; }
 }
 const particleResources = load('src/Renderer/ParticleSystem/ParticleResources.ts', {
-  '../Drawables/Billboard': { default: class Billboard {} },
+  '../Drawables/Billboard': { default: class Billboard {
+    dispose() {
+      assert.ok(!this.disposed, 'Billboard disposed twice');
+      this.disposed = true;
+    }
+  } },
   '../Drawables/DrawableComponent': { default: particleBatches },
   '../Drawables/Mesh': { default: ParticleMesh },
   '../Drawables/SceneNodes/RenderNode': renderNodes,
@@ -6613,7 +6618,8 @@ test('reparenting keeps in-flight loads and commands, permanent removal rejects 
   batches[1].resolve(() => ({ color: [] }));
   await delay(0);
   assert.equal(actor.cubeDrawable, undefined);
-  assert.equal(resources.active, lastBatch);
+  assert.ok(lastBatch.drawable.disposed);
+  assert.equal(resources.active, undefined, 'Late material replacement revived a disposed batch');
   assert.equal(detach.mock.callCount(), 1);
   assert.equal(emitter.renderNode, null);
   assert.equal(emitter.resources, undefined);
@@ -6642,6 +6648,7 @@ test('cached emitter suspension cancels pending batches and reuses completed bat
   graph.removeNode(node, true);
   pending.resolve(() => ({ color: [] }));
   await initial;
+  assert.ok(prepare.mock.calls[0].arguments[0].disposed, 'Abandoned billboard retained');
   assert.equal(emitter.resources.active, undefined);
   assert.equal(graph.rootRenderNode.nodes.length, 0);
   let batch;
@@ -6653,6 +6660,7 @@ test('cached emitter suspension cancels pending batches and reuses completed bat
     batch ??= emitter.presented;
     assert.ok(batch);
     assert.equal(emitter.presented, batch);
+    assert.ok(!batch.drawable.disposed);
     assert.equal(prepare.mock.callCount(), 2);
     assert.equal(emitter.rootNode.nodes.length, 2);
     assert.equal(graph.rootRenderNode.nodes.length, 2);
@@ -6661,6 +6669,7 @@ test('cached emitter suspension cancels pending batches and reuses completed bat
     assert.equal(emitter.particles.size, 0);
   }
   emitter.detachEmitter();
+  assert.ok(batch.drawable.disposed);
   assert.equal(emitter.resources, undefined);
 });
 
@@ -6676,6 +6685,7 @@ test('removing and reattaching an emitter releases the old render root and batch
   assert.ok(firstBatch);
   assert.equal(graph.rootRenderNode.nodes.length, 2);
   graph.removeNode(node);
+  assert.ok(firstBatch.drawable.disposed);
   assert.equal(graph.particleSystems.size, 0);
   assert.equal(graph.rootRenderNode.nodes.length, 0);
   assert.equal(emitter.rootNode.parentNode, null);
@@ -6757,11 +6767,13 @@ test('mesh replacements ignore stale requests, retain valid geometry and allow e
   emitter.runtime.update({ renderer: { mode: 'Mesh', meshId: 7 } });
   await present();
   assert.equal(p.drawable, original);
+  assert.ok(!original.drawable.disposed);
   emitter.runtime.setMesh(8);
   await present();
   requests[1].resolve(model(8));
   await delay(0);
   await present();
+  assert.ok(original.drawable.disposed);
   const prior = p.drawable.drawable;
   assert.equal(prior.id, 8);
   assert.equal(q.drawable.drawable, p.drawable.drawable);

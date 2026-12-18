@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1 and M5.2.0 complete. M5.2.1 instance capacity is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1, M5.2.0 and M5.2.1 complete. M5.2.2 opaque material batching is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -764,7 +764,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.1.2](#m512) Verify memory limits, resource lifetime and performance.
 - [ ] M5.2 Batch placements with compatible materials.
   - [x] [M5.2.0](#m520) Define compatibility and establish regression tests.
-  - [ ] M5.2.1 Correct CPU matrix storage and split batches safely at capacity.
+  - [x] [M5.2.1](#m521) Correct CPU matrix storage and split batches safely at capacity.
   - [ ] M5.2.2 Batch compatible opaque placements.
   - [ ] M5.2.3 Handle changes to scripted and animated material overrides.
   - [ ] M5.2.4 Verify shadows, picking, outlines and resource lifetime with batching enabled.
@@ -873,9 +873,7 @@ During rapid width changes the original shared surface, published preview, previ
 | Per-instance state | Transforms, colors, picking identity and shadow flags stay with the placement. Preserve the mapping to the submitted batch and instance index for shadows and outlines. Keep winding runs in placement order until M5.3. |
 | Capacity | Preserve input order within each compatible group. Start another batch at `maxInstances` (1,000). A 1,001-placement reference group yields batches of 1,000 and 1. |
 
-**Implementation constraints.** [SceneGraph](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) currently appends instance data before pass selection. [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) consumes the entire drawable on the first material submission and resets its count. Resolve the effective material once before choosing an instance slot and use that same binding for submission. Keep property lookup, inheritance, parameter comparisons and string key construction out of the frame loop. Preserve M5.1 lifetime rules and verify that batching reduces allocated instance memory as well as draws.
-
-**Capacity follow-up.** [Drawable](../src/Renderer/Drawables/Drawable.ts) silently skips writes after the limit. Both CPU matrix arrays reserve 64 floats per placement where 16 suffice. M5.2.1 must cover actual rendering below, at and above the limit, including overflow indices and cleanup. The current capacity check exercises the reference model only.
+**Implementation constraints.** [SceneGraph](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) must resolve the effective material before choosing an instance slot and use that same binding for submission. [RenderPass](../src/Renderer/RenderPasses/RenderPass.ts) consumes the entire batch on its first material submission. Keep property lookup, inheritance, parameter comparisons and string key construction out of the frame loop. Preserve M5.1 lifetime rules and verify that batching reduces allocated instance memory as well as draws.
 
 **Verification.** Run `npm run test:rendering`. A six-frame WebGPU fixture displays two Cubes and one unit Mesh simultaneously. It samples all three pixels, checks picking, instance colors, geometry identity and per-instance shadow ranges, and exercises a script write, animation pose, matching independent colors and separate resets. Expected group counts are 1, 2, 3, 3, 2 and 1. The reference tests also cover exclusions and distinct material objects using one pipeline.
 
@@ -890,6 +888,27 @@ During rapid width changes the original shared surface, published preview, previ
 | The Music Room | 331 | 24 | 331 |
 
 At the current 160,000 GPU instance bytes per batch, 24 room batches would require 3,840,000 bytes. The renderer still allocates 52,960,000 bytes. Winding changes can cause several draws per batch. Measure actual draw counts and memory again after implementation.
+
+<a id="m521"></a>
+### M5.2.1 — Instance capacity and matrix storage
+
+**Completed 2026-12-17.** Keep the shader and GPU buffer limit at 1,000 instances. [Drawable](../src/Renderer/Drawables/Drawable.ts) now reserves 16 floats per transform and 16 per inverse transform. The old arrays each reserved 64 floats per placement. CPU matrix storage fell from 512,000 to 128,000 bytes per batch (75%). GPU instance capacity remains 160,000 bytes per batch.
+
+**Submission.** [SceneGraph](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) resolves the material once, selects the pass and appends to the next available batch in traversal order. A mesh overflow batch retains the same geometry resource and owns only its instance data. Billboard particles can also spill into additional batches. Each full or partial batch registers once with the pass. Shadow ranges and selection outlines use the submitted batch and local index. Picking and the original drawable stay with the placement. Custom materials still have independent batches until M5.2.2.
+
+**Lifetime.** Only drawables that overflow participate in pool maintenance. Reuse active overflow batches between frames. Release unused ones at frame end, including when all placements are hidden. Release the entire pool on owner disposal, canvas replacement or detachment. Failed or skipped passes discard pending instance counts and shadow ranges so that the next submission starts cleanly.
+
+| Visible mesh placements | Submitted instances per batch | Geometry uploads after initial creation |
+| ---: | --- | ---: |
+| 999 | 999 | 0 |
+| 1,000 | 1,000 | 0 |
+| 1,001 | 1,000 + 1 | 0 |
+| 2,000 | 1,000 + 1,000 | 0 |
+| 2,001 | 1,000 + 1,000 + 1 | 0 |
+
+**Verification.** Run `npm run bench:geometry` for the [capacity fixture](../tests/rendering/instance-capacity.mjs) or `npm run test:rendering` for the full WebGPU suite including FBX and particle regressions. The fixture checks matrices, colors, shadow ranges, picking, outline submission, growth, steady reuse, shrinkage, zero visible instances, recovery after a partial GPU allocation failure and disposal. It also exercises 1,001 billboard instances. Run `npm run test:inspector-saved` for scene persistence and lifetime checks.
+
+**The Music Room.** The read-only `npm run --silent bench:mesh -- 12 231` run returned 42,368,000 CPU matrix bytes (40.4 MiB) across 331 batches. The previous allocation formula gives 169,472,000 bytes (161.6 MiB). The benchmark reports `cpuMatrixBytes` separately from CPU geometry, GPU geometry and GPU instance buffers. The room still uses 331 draws, 52,960,000 GPU instance bytes and one 1,032-byte cube surface. The 24-batch projection remains a target.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
@@ -913,5 +932,6 @@ Use the existing **The Music Room** project, **Reference Photo** camera and **4:
 | M2 | How should existing scaled cubes gain bevels? | Avoid automatic scale baking. Check parent scale, child transforms, negative scale and animation before offering conversion. |
 | [M4.0](#m40) | What is the override unit for profile edits? | The complete ordered profile. Radial count and caps remain independent when Shape is inherited. |
 | [M4.0](#m40) | Which profile paths are supported? | Straight segments with nondecreasing heights, horizontal steps and optional axis endpoints. Defer return paths and curved segments. |
+| [M5.2.1](#m521) | What happens when a mesh fills its instance buffers? | Keep the 1,000-instance layout and reuse additional batches while visible demand requires them. |
 | [M5.2.0](#m520) | Which placements can share an opaque batch? | Group by live geometry and effective material within one pass, subject to capacity. Preserve placement-specific data. |
 | M5 | Should unused geometry remain cached? | Decided in [M5.1.1](#m511). Evict on final lease release in the editor and runtime. Keep the bounded retention experiment for future comparisons. |

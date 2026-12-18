@@ -54,7 +54,7 @@ class Mesh extends Drawable {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.destroyInstanceBuffers();
+    super.dispose();
     this.resource.release();
   }
 

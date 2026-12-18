@@ -1,15 +1,23 @@
 import RenderPass from './RenderPass';
 import Mesh from '../Drawables/Mesh';
-import type { DrawableComponentInterface } from '../Types';
+import type DrawableInterface from '../Drawables/DrawableInterface';
+import type { DrawableComponentInterface, MaterialInterface } from '../Types';
 
 export type ShadowInstanceRange = { firstInstance: number; count: number };
 
 class DeferredRenderPass extends RenderPass {
   private shadowCasters = new Map<Mesh, ShadowInstanceRange[]>();
 
-  override addDrawable(component: DrawableComponentInterface) {
-    super.addDrawable(component);
-    const { drawable, instanceIndex, castShadows } = component;
+  override discardPending() {
+    super.discardPending();
+    this.shadowCasters.clear();
+  }
+
+  override addDrawable(
+    component: DrawableComponentInterface, drawable: DrawableInterface, material: MaterialInterface,
+  ) {
+    super.addDrawable(component, drawable, material);
+    const { instanceIndex, castShadows } = component;
     if (!castShadows || !(drawable instanceof Mesh) || instanceIndex >= drawable.numInstances) {
       return;
     }

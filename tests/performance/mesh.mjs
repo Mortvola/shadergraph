@@ -5,6 +5,7 @@ import { store } from '../../src/State/store';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 import Renderer from '../../src/Renderer/Renderer';
+import { maxInstances } from '../../src/Renderer/Constants';
 import { gpu } from '../../src/Renderer/Gpu';
 import { box, defaultBoxDefinition } from '../../src/Renderer/Drawables/Shapes/box';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
@@ -105,6 +106,10 @@ async function measure(renderer, kind, projectId, sceneId) {
       await new Promise(resolve => setTimeout(resolve, 1));
     }
     const batches = new Set(nodes.map(node => drawable(node).drawable));
+    const cpuMatrixBytes = [...batches].reduce((sum, batch) =>
+      sum + batch.modelMatrices.byteLength + batch.inverseModelMatrices.byteLength, 0);
+    check(cpuMatrixBytes === batches.size * 2 * 16 * Float32Array.BYTES_PER_ELEMENT * maxInstances,
+      kind + ' unexpected CPU matrix capacity');
     const materials = new Set(nodes.map(node => (node.meshRuntime ?? node.cubeRuntime).materialId));
     for (const id of materials) {
       const error = materialManager.getRenderError(id);
@@ -161,7 +166,7 @@ async function measure(renderer, kind, projectId, sceneId) {
         kind + ' incorrect material or surface partition');
     }
     return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, cold, cpuBytes,
-      gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
+      cpuMatrixBytes, gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
   } finally {
     restore();
     fixture?.dispose();
