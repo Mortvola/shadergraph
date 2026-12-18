@@ -5,6 +5,7 @@ import { pipelineManager } from '../Pipelines/PipelineManager';
 import type { MaterialInterface, PipelineInterface, StageBindings } from '../Types';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
 import type { MaterialDescriptor } from './MaterialDescriptor';
+import { standardPbr, standardPbrDescriptor } from '../shaders/descriptors/StandardPbr';
 import { shaderManager } from '../shaders/ShaderManager';
 import type { ShaderDescriptor } from '../shaders/ShaderDescriptor';
 import ShaderGraph from '../ShaderBuilder/ShaderGraph';
@@ -171,7 +172,10 @@ class Material implements MaterialInterface {
 
     let shaderDescriptor: ShaderDescriptor | undefined
 
-    if (
+    if (materialDescriptor?.shaderId === standardPbr.id) {
+      shaderDescriptor = standardPbrDescriptor(materialDescriptor.properties);
+    }
+    else if (
       materialDescriptor?.shaderDescriptor === undefined
       && typeof materialDescriptor?.shaderId === 'number'
       && materialDescriptor.shaderId >= 0

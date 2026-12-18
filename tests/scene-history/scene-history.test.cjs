@@ -7711,7 +7711,21 @@ test('Standard PBR material values round trip without a project shader', async (
   properties[0].value.value = [0.7, 0.2, 0.1, 1];
   properties[1].value.value = 1;
   properties[2].value.value = 0.25;
-  await expectSuccess(request('PATCH', path, { shaderId: 0, properties }));
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const { rows } = await db.query(
+      "insert into textures(name, filename) values ('Brushed metal', 'brushed.png') returning id");
+    for (const field of properties.slice(3)) field.value.value = rows[0].id;
+    await expectSuccess(request('PATCH', path, { shaderId: 0, properties }));
+    const deletion = await request('DELETE', '/api/textures/' + rows[0].id);
+    assert.equal(deletion.status, 409);
+  } finally {
+    await db.end();
+  }
   const reopened = await expectSuccess(request('GET', path));
   assert.equal(reopened.shaderId, 0);
   assert.deepEqual(reopened.properties, properties);

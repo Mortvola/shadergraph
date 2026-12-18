@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.4.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.2 is next.
+**Status — R1.4.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.3 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -118,13 +118,27 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 - [ ] **R1.4 — Texture semantics, normals and ORM.**
   - [x] **R1.4.0 — Sampling and compatibility contracts.** Define interpretations and channels. Verify shared texture views, filtering, sampler identity and graph round trips.
   - [x] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
-  - [ ] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
+  - [x] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
   - [ ] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
   - [ ] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
   - [ ] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
   - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.4.2 Standard PBR texture inputs — December 18, 2026
+
+1. Import a texture into the project. Select a Standard PBR material assigned to a directly lit Cube or Mesh. In the material Inspector, choose **Base Color Map**. White tint displays the decoded color at full strength. Texture alpha leaves the surface opaque.
+2. Assign **Metallic Map** and **Roughness Map**. Each scalar multiplies the map's linear red channel. Set the factor to 1 to use the channel unchanged. Assignments preserve authored values, so a Metallic factor of 0 still gives a nonmetallic surface.
+3. Swap images or select **None** to return to the current tint or scalar. Reopen the project and verify all assignments. Project textures appear in the selectors. An unresolved ID stays visible until replaced or cleared.
+
+All three maps use the mesh UVs, repeat addressing and linear filtering. Standard PBR retains shader ID `0` and the original factor IDs. The optional `texture2D` references are `baseColorMap`, `metallicMap` and `roughnessMap`. Old materials open with those fields unassigned and require no database migration. Texture selection is an asset edit. Animation and runtime parameters continue to control tint and factors.
+
+The [descriptor builder](../src/Renderer/shaders/descriptors/StandardPbr.ts) caches eight possible graphs by map presence. Unassigned maps contribute no texture bindings or samples. Swapping an assigned image reuses the pipeline. Adding or clearing a map selects the corresponding layout while preserving the live material object.
+
+The [WebGPU comparison](../tests/rendering/standard-pbr-maps.mjs) rendered all eight combinations on the same lit sphere. Each produced a distinct capture and matched its independent custom graph byte for byte. The [Inspector regression](../tests/rendering/standard-pbr.jsx) checks live changes, handles, save/reopen and old materials. The scene-history suite verifies persisted texture references and rejection of referenced texture deletion against PostgreSQL.
+
+A read-only run of `npm run bench:rendering -- --frames 3 14 252` reproduced the nine [R1.3 reference hashes](../tests/performance/rendering-r1.3.json) and Music Room input digest. The room retained 230 mesh draws, 102,681,840 sampled texture bytes and 191,604 steady upload bytes.
 
 #### R1.4.1 color and data sampling — December 18, 2026
 
@@ -241,4 +255,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.4.2 Base Color, Metallic and Roughness texture inputs for Standard PBR.
+**Next step.** Implement R1.4.3 packed ORM and separate occlusion inputs. Verify occlusion storage without changing direct lighting.

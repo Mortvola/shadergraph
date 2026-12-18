@@ -1,10 +1,13 @@
-/* global document, window, Event, PointerEvent */
+/* global document, window, Event, PointerEvent, GPUTextureUsage */
+import { compareStandardMaps } from './standard-pbr-maps.mjs';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { runInAction } from 'mobx';
 import Material from '../../src/Inspector/Material';
 import Http from '../../src/Http/src';
 import Project from '../../src/Project/Types/Project';
+import TextureProjectItem from '../../src/Project/Types/TextureProjectItem';
+import { textureManager } from '../../src/Renderer/Textures/TextureManager';
 import Folder from '../../src/Project/Types/Folder';
 import { store } from '../../src/State/store';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -22,6 +25,15 @@ window.checkStandardPbr = async () => {
   gpu.device.pushErrorScope('validation');
   const project = store.project = new Project();
   const folder = project.projectItems = new Folder(-1, 'Test', null, project);
+  for (const id of [51, 52]) {
+    runInAction(() => folder.items.push(new TextureProjectItem(id + 100, 'Image ' + id, folder, id)));
+    const texture = gpu.device.createTexture({
+      size: [1, 1], format: 'rgba8unorm', viewFormats: ['rgba8unorm-srgb'],
+      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    gpu.device.queue.writeTexture({ texture }, new Uint8Array([id === 51 ? 128 : 220, 96, 44, 0]), {}, [1, 1]);
+    textureManager.textures.set(id, { explicitTexture: texture });
+  }
   const root = createRoot(document.body.appendChild(document.createElement('div')));
   const original = { get: Http.get, patch: Http.patch, post: Http.post };
   const saves = [];
@@ -53,7 +65,8 @@ window.checkStandardPbr = async () => {
     const item = await asset.getItem();
     check(item.shaderId === standardPbr.id && item.shaderDescriptor === standardPbr.descriptor,
       'New material did not resolve the built-in shader');
-    check(record.properties.map(field => field.propertyId).join() === 'baseColor,metallic,roughness', 'Stable IDs');
+    check(record.properties.map(field => field.propertyId).join() ===
+      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap', 'Stable IDs');
     await mount(item);
     const select = document.querySelector('select');
     check(select.selectedOptions[0].text === 'Standard PBR' && select.options.length === 2, 'Shader choices');
@@ -96,13 +109,39 @@ window.checkStandardPbr = async () => {
     check(material.instance(runtime) !== material, 'Missing private animated binding');
     runtime.reset();
     check(material.instance(runtime) === material && saves.length === 3, 'Runtime pose persisted');
+    const setMap = async (label, value) => {
+      const control = input(label + ' Map');
+      control.value = String(value);
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      check(await materialManager.get(31, DrawableType.Mesh, []) === material, 'Material identity changed');
+      check(!materialManager.getRenderError(31), 'Map variant failed');
+    };
+    check(input('Base Color Map').selectedOptions[0].text === 'None', 'Default texture');
+    await setMap('Base Color', 51);
+    const mapped = material.pipeline;
+    check(mapped !== pipeline && material.textures.length === 1, 'Map assignment did not change layout');
+    await setMap('Base Color', 52);
+    check(material.pipeline === mapped && material.textures[0] === await textureManager.getView(52, 'srgb'),
+      'Texture swap failed or replaced pipeline');
+    await setMap('Base Color', '');
+    check(material.pipeline === pipeline && !material.textures.length, 'Map removal');
+    await setMap('Metallic', 51);
+    await setMap('Roughness', 52);
+    await setMap('Base Color', 51);
+    check(material.textures.length === 3 && saves.length === 9, 'Missing maps or duplicate saves');
+    check(metal === runtime.parameter('metallic') && metal.value === 0.75, 'Lost scalar or handle');
+    runtime.setPose({ [key]: [0.62] });
+    check(material.instance(runtime) !== material, 'Mapped animation binding');
     runtime.clear();
 
     runInAction(() => materialManager.materialItems.delete(31));
     const reopened = await materialManager.getItem(31);
     await mount(reopened);
     check(input('Roughness').value === '0.15' && input('Metallic').value === '0.75' &&
-      reopened.properties[0].value.value[0] === 0.4 && saves.length === 3, 'Reopened values');
+      reopened.properties[0].value.value[0] === 0.4 && saves.length === 9, 'Reopened values');
+    check(input('Base Color Map').value === '51' && input('Metallic Map').value === '51' &&
+      input('Roughness Map').value === '52', 'Reopened maps');
     check(reads.length === 2, 'Built-in shader fetched from the server');
     const changeShader = async id => {
       select.value = String(id);
@@ -113,8 +152,18 @@ window.checkStandardPbr = async () => {
     check(reopened.shaderId === -1 && !input('Metallic'), 'Decal selection');
     await changeShader(standardPbr.id);
     check(input('Metallic').value === '0' && input('Roughness').value === '0.5', 'Restored standard defaults');
-    check(saves.length === 5 && shaderManager.shaders.get(standardPbr.id) === standardPbr, 'Shader selection saves');
-    return 'Standard PBR creation, Inspector, persistence, animation and shader switching passed';
+    check(input('Metallic Map').value === '', 'Shader switch did not clear maps');
+    check(saves.length === 11 && shaderManager.shaders.get(standardPbr.id) === standardPbr, 'Shader selection saves');
+    await setMap('Metallic', 51);
+    check(input('Metallic').value === '0' && saves.length === 12, 'Map changed the default metallic factor');
+    record.properties = record.properties.slice(0, 3);
+    runInAction(() => materialManager.materialItems.delete(31));
+    const legacy = await materialManager.getItem(31);
+    await mount(legacy);
+    check(input('Metallic Map').value === '' && input('Roughness Map').value === '' &&
+      input('Base Color Map').value === '' && saves.length === 12, 'Legacy defaults caused a write');
+    await compareStandardMaps(gpu.device);
+    return 'Standard PBR Inspector, persistence, animation, shader switching and eight map comparisons passed';
   } finally {
     root.unmount();
     Object.assign(Http, original);
