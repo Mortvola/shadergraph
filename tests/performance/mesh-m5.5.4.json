@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-18",
+  "productionRevision": "f76c70ee",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "product": "Chrome/159.0.8154.108",
+    "gameServer": "502b739"
+  },
+  "savedScenes": {
+    "command": "npm run test:inspector-saved",
+    "cycles": 10,
+    "checkpoints": 54,
+    "peak": {
+      "cpuGeometryBytes": 17872,
+      "cpuInstanceBytes": 640000,
+      "gpuGeometryBytes": 17872,
+      "gpuInstanceBytes": 640000
+    },
+    "allocations": {
+      "builds": 10,
+      "buffers": 40,
+      "bytes": 49840,
+      "instanceBuffers": 69,
+      "allocatedInstanceBytes": 3680000
+    },
+    "final": {
+      "geometries": 0,
+      "leases": 0,
+      "reserved": 0,
+      "shared": 0,
+      "private": 0,
+      "overflow": 0,
+      "cpuGeometryBytes": 0,
+      "gpuGeometryBytes": 0,
+      "cpuInstanceBytes": 0,
+      "gpuInstanceBytes": 0,
+      "displayed": 0,
+      "pending": 0,
+      "queued": 0,
+      "waiting": 0,
+      "preparing": 0
+    },
+    "matchingClosurePaths": 2,
+    "perClosurePath": {
+      "cycles": 3,
+      "expanded": {
+        "geometries": 1,
+        "leases": 1026,
+        "reserved": 0,
+        "shared": 1,
+        "private": 1,
+        "overflow": 1,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "cpuInstanceBytes": 480000,
+        "gpuInstanceBytes": 480000,
+        "displayed": 1026,
+        "pending": 0,
+        "queued": 0,
+        "waiting": 0,
+        "preparing": 0
+      },
+      "trimmed": {
+        "geometries": 1,
+        "leases": 1026,
+        "reserved": 0,
+        "shared": 1,
+        "private": 1,
+        "overflow": 0,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "cpuInstanceBytes": 320000,
+        "gpuInstanceBytes": 320000,
+        "displayed": 1026,
+        "pending": 0,
+        "queued": 0,
+        "waiting": 0,
+        "preparing": 0
+      },
+      "closing": {
+        "geometries": 2,
+        "leases": 1027,
+        "reserved": 1,
+        "shared": 1,
+        "private": 1,
+        "overflow": 1,
+        "cpuGeometryBytes": 17872,
+        "gpuGeometryBytes": 17872,
+        "cpuInstanceBytes": 640000,
+        "gpuInstanceBytes": 640000,
+        "displayed": 1026,
+        "pending": 1,
+        "queued": 1,
+        "waiting": 0,
+        "preparing": 1
+      },
+      "released": {
+        "geometries": 0,
+        "leases": 0,
+        "reserved": 0,
+        "shared": 0,
+        "private": 0,
+        "overflow": 0,
+        "cpuGeometryBytes": 0,
+        "gpuGeometryBytes": 0,
+        "cpuInstanceBytes": 0,
+        "gpuInstanceBytes": 0,
+        "displayed": 0,
+        "pending": 0,
+        "queued": 0,
+        "waiting": 0,
+        "preparing": 1
+      },
+      "closed": {
+        "geometries": 0,
+        "leases": 0,
+        "reserved": 0,
+        "shared": 0,
+        "private": 0,
+        "overflow": 0,
+        "cpuGeometryBytes": 0,
+        "gpuGeometryBytes": 0,
+        "cpuInstanceBytes": 0,
+        "gpuInstanceBytes": 0,
+        "displayed": 0,
+        "pending": 0,
+        "queued": 0,
+        "waiting": 0,
+        "preparing": 0
+      }
+    }
+  },
+  "deviceLifetime": {
+    "command": "npm run test:rendering",
+    "cycles": 10,
+    "originalDeviceBuffersDestroyedPerCycle": 152
+  }
+}

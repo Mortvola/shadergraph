@@ -15,6 +15,7 @@ import { delayReplacement, verifyEditingView } from './mesh-editing.mjs';
 import { measureRetention } from './geometry-retention.mjs';
 import { installTintMaterial } from './tint-material.mjs';
 import { verifyMeshSwitching } from './mesh-switching.mjs';
+import { measureLifecycle } from './mesh-lifecycle.mjs';
 import { verifyMeshRemoval } from './mesh-removal.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
@@ -29,7 +30,7 @@ async function ready(scene, nodes) {
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
 window.verifySavedGeometry = async ({
-  projectId, world, stage, lifetime, meshStage, workshop, overflowStage, gallery, shapes, table, latheStage,
+  projectId, world, stage, lifetimes, meshStage, workshop, overflowStage, gallery, shapes, table, latheStage,
 }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
@@ -164,7 +165,6 @@ window.verifySavedGeometry = async ({
     check(Object.values(closed).every(value => value === 0), 'Project retained mesh resources');
     bindings.length = 0;
     installTintMaterial();
-    await verifyMeshRemoval({ lifetime, ready, draw, counts, ownership, checkBuffers });
     const panels = await Scene.fromDescriptor(meshStage);
     const shadows = renderer.directionalShadows;
     const render = shadows.render;
@@ -350,20 +350,24 @@ window.verifySavedGeometry = async ({
       legs.dispose();
     }
     checkBuffers(0, 0, 'Lathe prefab disposal');
-    const switching = await verifyMeshSwitching({
-      project, projectId, overflowStage, meshStage, ready, draw, counts, ownership, renderer,
-      replaceCanvas() {
-        const next = canvas.cloneNode();
-        renderer.setCanvas(next);
-        return next;
-      },
-      async recreate(previousCanvas) {
-        renderer.clearCanvas(previousCanvas);
-        renderer = await Renderer.create(false);
-        renderer.setCanvas(canvas);
-        store.mainView = renderer;
-        return renderer;
-      },
+    let switching;
+    const lifecycle = await measureLifecycle({ counts, ownership, resetPeak }, async (cycle, snapshot) => {
+      await verifyMeshRemoval({ lifetime: lifetimes[cycle], ready, draw, counts, ownership: snapshot, checkBuffers });
+      switching = await verifyMeshSwitching({
+        project, projectId, overflowStage, meshStage, ready, draw, counts, ownership: snapshot, renderer,
+        replaceCanvas() {
+          const next = canvas.cloneNode();
+          renderer.setCanvas(next);
+          return next;
+        },
+        async recreate(previousCanvas) {
+          renderer.clearCanvas(previousCanvas);
+          renderer = await Renderer.create(false);
+          renderer.setCanvas(canvas);
+          store.mainView = renderer;
+          return renderer;
+        },
+      });
     });
     const lathes = await verifyLatheStress({ latheStage, ready, draw, counts, checkBuffers });
     const rotations = await verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers });
@@ -371,7 +375,7 @@ window.verifySavedGeometry = async ({
     const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers, resetPeak });
     const error = await device.popErrorScope();
     check(!error, error?.message);
-    return { cycles, reloads, rotations, lathes, retention, stress, total: counts, switching,
+    return { cycles, reloads, rotations, lathes, retention, stress, total: counts, switching, lifecycle,
       ownership: { detached, retained, closed },
       liveAfterClose: live.size + instances.size };
   } finally {

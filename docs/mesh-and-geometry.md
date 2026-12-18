@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 through M5.5.3 complete. M5.5.4 lifecycle stress tests and memory measurements are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.5 complete. M5.6 benchmark comparisons are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -780,12 +780,12 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.4.2](#m542) Bound temporary geometry, instance buffers and pending work.
   - [x] [M5.4.3](#m543) Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
   - [x] [M5.4.4](#m544) Repeat the editing benchmarks and publish comparisons.
-- [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
+- [x] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
   - [x] [M5.5.0](#m550) Audit ownership, define lifetime expectations and identify measurement gaps.
   - [x] [M5.5.1](#m551) Verify deletion, component removal, undo/redo and shared ownership.
   - [x] [M5.5.2](#m552) Verify scene switching, caching and project closure with shared, private and overflow batches.
   - [x] [M5.5.3](#m553) Verify renderer recreation, device invalidation and outstanding asynchronous work.
-  - [ ] M5.5.4 Repeat lifecycle stress tests and publish resource and memory measurements.
+  - [x] [M5.5.4](#m554) Repeat lifecycle stress tests and publish resource and memory measurements.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
 
 <a id="m50"></a>
@@ -1351,6 +1351,25 @@ Both scenes remain cached during three round trips per project opening. The larg
 **Device replacement and loss.** A queued geometry change or a material change waiting for a preparation slot can own no lease and miss its invalidation callback. [GeometryManager](../src/Renderer/GeometryManager.ts) now advances a device revision before invalidating leases. [MeshBinding](../src/Renderer/MeshBinding.ts) uses it to retire obsolete work and keep late completions from releasing a new request's slot, even when the material ID matches. This requires no per-frame binding scan.
 
 **Verification.** The [WebGPU lifetime test](../tests/rendering/geometry-lifetime.mjs) uses real devices and controlled drawable preparation. It checks disposal of shared, private and overflow buffers, explicit reacquisition, late success and failure, and zero tracked buffers after loss. Automatic recovery of the renderer and its material, texture and pipeline caches remains outside this milestone. The saved project, rendering and scene history suites passed with `npm run test:inspector-saved`, `npm run test:rendering` and `npm run test:scene-history`.
+
+<a id="m554"></a>
+### M5.5.4 — Repeated mesh lifecycle measurements
+
+**2026-12-18.** All ten cycles matched the first cycle at each of 54 ownership checkpoints, including allocation totals and peaks checked separately at the end of each cycle. The [test harness](../tests/rendering/mesh-lifecycle.mjs) compares snapshots in order and retains only numbers and stage names. The [recorded results](../tests/performance/mesh-m5.5.4.json) report one cycle because all ten matched.
+
+**Saved scenes.** Run `npm run test:inspector-saved` and inspect `Mesh lifecycle trials` and `Mesh scene switching`. One browser session and probe span all cycles. Each cycle consumes a fresh saved tree for editing, component removal, reparenting, subtree deletion and undo/redo. It then exercises both [closure paths](#m552), three large-to-small-to-large round trips per path, one canvas and renderer replacement, and a late scene load. Each cycle built 10 surfaces and allocated 40 geometry buffers (49,840 bytes) and 69 instance buffers (3,680,000 bytes) cumulatively.
+
+| Checkpoint | CPU geometry bytes | GPU geometry bytes | CPU instance bytes | GPU instance bytes | Pending leases | Queued edits | Preparations |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Small frame | 8,936 | 8,936 | 320,000 | 320,000 | 0 | 0 | 0 |
+| Large frame | 8,936 | 8,936 | 480,000 | 480,000 | 0 | 0 | 0 |
+| Before close, at peak | 17,872 | 17,872 | 640,000 | 640,000 | 1 | 1 | 1 |
+| Immediately after close | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| After settlement and at cycle end | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+One superseded preparation remained immediately after component removal, subtree deletion and project closure. Each settled without publishing. CPU peaks sample managed typed arrays at checkpoints. GPU peaks track buffer creation and destruction, including transient allocations between checkpoints. The [measurement scope](#m550) excludes browser heap overhead and physical driver reclamation.
+
+**Device lifetime.** Run `npm run test:rendering` and inspect `lifetimeCycles` and `releasedBuffers`. Each of ten independent [device trials](../tests/rendering/geometry-lifetime.mjs) destroyed 152 tracked buffers on the original device. Separate checks found zero live mesh buffers on the replacement device after loss and late releases. These trials use controlled material preparation and are separate from the saved-scene byte totals.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

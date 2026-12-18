@@ -27,24 +27,27 @@ export async function verifyMeshRemoval({ lifetime, ready, draw, counts, ownersh
     await draw(4);
     const shared = batch(survivor);
     const original = survivor.meshDrawable;
-    const initial = ownership('Shared Cube and Mesh', nodes.map(n => n.binding));
+    const originalBindings = nodes.map(n => n.binding);
+    const initial = ownership('Shared Cube and Mesh', originalBindings);
     check(initial.shared === 1 && initial.leases === 4 && nodes.every(n => batch(n) === shared),
       'Fixture did not share the unit box');
     const unchanged = () => check(survivor.meshDrawable === original && batch(survivor) === shared &&
       !shared.disposed && !scene.saveErrors.size, 'Unrelated edit displaced surviving prefab');
 
     // Remove the component through persisted history while its replacement is preparing.
-    const oldBinding = board.binding;
     const removed = await delayReplacement(async () => {
       resize(2);
       await Promise.resolve();
+      ownership('Before component removal', originalBindings);
       checkBuffers(2, 2, 'Before component removal');
       await scene.setComponentPresence(board, 'Mesh', null);
       check(board.parent === root && !board.meshDrawable && !board.meshRuntime, 'Component removal lost node');
-      const state = ownership('Component removed', [survivor.binding, group.binding, nested.binding, oldBinding]);
+      const state = ownership('Component removed', originalBindings);
       check(state.leases === 3 && state.preparing === 1 && !state.pending, 'Removed component kept leases');
     });
     check(!removed.geometryLease && !board.meshDrawable, 'Removed component published late');
+    check(!ownership('Component removal settled', originalBindings).preparing,
+      'Component removal retained work');
     const builds = counts.builds;
     for (const direction of ['undo', 'redo', 'undo']) {
       await history(direction);
@@ -52,6 +55,7 @@ export async function verifyMeshRemoval({ lifetime, ready, draw, counts, ownersh
       if (present) await ready(scene, [board]);
       check(present ? batch(board) === shared : !board.meshDrawable, 'Component history lost sharing');
       await draw(present ? 4 : 3);
+      ownership('Component ' + direction, nodes.map(n => n.binding).filter(Boolean));
       checkBuffers(1, 1, 'Component ' + direction);
       unchanged();
     }
@@ -91,6 +95,7 @@ export async function verifyMeshRemoval({ lifetime, ready, draw, counts, ownersh
     const deleted = await delayReplacement(async () => {
       resize(4);
       await Promise.resolve();
+      ownership('Pending subtree replacement', bindings);
       checkBuffers(2, 3, 'Pending subtree replacement');
       await scene.deleteNode(group);
       const after = ownership('Deleted subtree', bindings);
@@ -109,7 +114,10 @@ export async function verifyMeshRemoval({ lifetime, ready, draw, counts, ownersh
     check(subtree.length === 2 && subtree.every(n => batch(n) === shared) && counts.builds === beforeRestore,
       'Restored subtree lost shared geometry');
     await draw(4);
+    const restoredBindings = [survivor, nested, ...subtree].map(n => n.binding);
+    ownership('Subtree undo', restoredBindings);
     await history('redo');
+    ownership('Subtree redo', restoredBindings);
     unchanged();
     checkBuffers(1, 1, 'Subtree redo');
     await draw(2);
@@ -131,7 +139,10 @@ export async function verifyMeshRemoval({ lifetime, ready, draw, counts, ownersh
       batch(fresh).modelMatrixBuffer !== shared.modelMatrixBuffer && counts.builds === beforeRestore + 1,
       'History reused evicted buffers or rebuilt more than once');
     await draw(1);
+    const freshBinding = fresh.binding;
+    ownership('Final placement undo', [freshBinding]);
     await history('redo');
+    ownership('Final placement redo', [freshBinding]);
     checkBuffers(0, 0, 'Final placement redo');
   } finally {
     scene.dispose();

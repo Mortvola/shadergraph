@@ -2,6 +2,7 @@
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
 import { verifyRevolution } from './revolve.mjs';
 import { verifyInstanceCapacity } from './instance-capacity.mjs';
+import { lifecycleCycles } from './mesh-lifecycle.mjs';
 import { verifyGeometryLifetime } from './geometry-lifetime.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 import foldUrl from './fixtures/fold.fbx?url';
@@ -639,7 +640,12 @@ window.verifyGeometry = async () => {
   await verifyImport();
   result.binaryModel = await verifyBinaryModel(renderer, device);
   await verifyIndexFormats();
-  result.releasedBuffers = await verifyGeometryLifetime(check, renderer);
+  result.lifetimeCycles = lifecycleCycles;
+  for (let cycle = 0; cycle < lifecycleCycles; cycle++) {
+    const released = await verifyGeometryLifetime(check, renderer);
+    if (cycle) check(released === result.releasedBuffers, 'Device lifetime allocation count changed');
+    result.releasedBuffers = released;
+  }
   const error = await device.popErrorScope();
   check(!error, error?.message);
   return { ...result, thousandCubesMedianMs: measureCubeGeneration() };
