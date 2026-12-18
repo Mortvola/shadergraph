@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-18",
+  "renderer": "4c94d6d8",
+  "trials": 3,
+  "project": 14,
+  "scene": 252,
+  "notes": "Three sequential 41/401-frame trials per design, initial design first. Temporary fixture adjusted to the saved placement, material, surface and batch counts. Frames include GPU completion. Views show the final design.",
+  "views": {
+    "docs/mesh-comparisons/music-room-m62-output.png": "10d5d4cc488302bbf57f92003b82298b1ffd46e04e1dc8c5e1a36f5a13452f54",
+    "docs/mesh-comparisons/music-room-m62-angle.png": "c70e6081a1ad978f222efc5dc875ea6b7d32e88218e40619da00913a111d4514"
+  },
+  "initial": {
+    "frames41": {
+      "medianMs": [
+        5.3,
+        7.5,
+        5.2
+      ],
+      "p95Ms": [
+        8.7,
+        9.2,
+        8.8
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 25,
+      "batches": 64,
+      "projectedBatches": 64,
+      "projectedDraws": 64,
+      "cold": {
+        "builds": 29,
+        "buffers": 116,
+        "bytes": 556112,
+        "writes": 0,
+        "draws": 64,
+        "instances": 392,
+        "instanceBuffers": 192,
+        "allocatedInstanceBytes": 10240000
+      },
+      "instanceUploads": {
+        "writes": 192,
+        "bytes": 62720
+      },
+      "cpuBytes": 556112,
+      "cpuMatrixBytes": 8192000,
+      "gpuBytes": 556112,
+      "instanceBytes": 10240000
+    },
+    "frames401": {
+      "medianMs": [
+        5.7,
+        5.5,
+        5.5
+      ],
+      "p95Ms": [
+        9.5,
+        9.7,
+        8.9
+      ]
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050
+  },
+  "final": {
+    "frames41": {
+      "medianMs": [
+        5,
+        5.2,
+        5.2
+      ],
+      "p95Ms": [
+        9.7,
+        9.5,
+        9.7
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 25,
+      "batches": 52,
+      "projectedBatches": 52,
+      "projectedDraws": 52,
+      "cold": {
+        "builds": 21,
+        "buffers": 84,
+        "bytes": 359760,
+        "writes": 0,
+        "draws": 52,
+        "instances": 392,
+        "instanceBuffers": 156,
+        "allocatedInstanceBytes": 8320000
+      },
+      "instanceUploads": {
+        "writes": 156,
+        "bytes": 62720
+      },
+      "cpuBytes": 359760,
+      "cpuMatrixBytes": 6656000,
+      "gpuBytes": 359760,
+      "instanceBytes": 8320000
+    },
+    "frames401": {
+      "medianMs": [
+        6.2,
+        5.1,
+        5.6
+      ],
+      "p95Ms": [
+        9.8,
+        9,
+        9.2
+      ]
+    }
+  },
+  "paired401": {
+    "notes": "Same runtime and assets. Replayed the pre-edit scene hierarchy from a local snapshot in the temporary runner. M6.1 ran first in pairs one and three.",
+    "M6.1": {
+      "medianMs": [
+        4.6,
+        4.8,
+        4.8
+      ],
+      "p95Ms": [
+        8.7,
+        8.7,
+        8.1
+      ]
+    },
+    "M6.2": {
+      "medianMs": [
+        5.7,
+        5.2,
+        6.3
+      ],
+      "p95Ms": [
+        9.6,
+        9,
+        10
+      ]
+    }
+  }
+}

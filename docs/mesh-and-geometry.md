@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M5 complete. M6 will rebuild and evaluate The Music Room.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M6 complete.** The [final Music Room comparison](#m65) records the visual results, rendering cost and remaining work.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -13,7 +13,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 - [x] [M3 — Cylinder, cone, sphere and capsule](#m3)
 - [x] [M4 — Profiles and lathe geometry](#m4)
 - [x] [M5 — Caching, sharing and performance validation](#m5)
-- [ ] [M6 — Rebuild and evaluate The Music Room](#m6)
+- [x] [M6 — Rebuild and evaluate The Music Room](#m6)
 
 ## Current implementation
 
@@ -1447,13 +1447,205 @@ npm run --silent test:inspector-saved
 
 Use the existing **The Music Room** project, **Reference Photo** camera and **4:3 Output** view. The reference photograph is `IMG_6756.HEIC`. Preserve the original scene and capture a baseline before editing a working copy. Follow the [camera workflow](camera-system.md) to keep the comparison reproducible.
 
-1. Start with the coffee table. Compare its corner silhouettes, edge highlights, apron and turned legs against the photograph.
-2. Refine the piano cabinetry, bench, sofa cushions, instrument case and picture frames with beveled boxes.
-3. Replace block-built stands, lamp stems, shades and vase sections with rotational shapes.
-4. Capture matched views at the same resolution, camera pose, field of view, lighting and materials. Inspect a second angle for hidden gaps, floating parts and intersections.
-5. Record visual improvements, geometry counts and performance changes. List remaining differences under geometry, materials, lighting or camera framing so each can inform the next project.
+- [x] [M6.0](#m60) Preserve the original, create an independent working copy and capture the baseline.
+- [x] [M6.1](#m61) Rebuild the coffee table. Compare its corner silhouettes, edge highlights, apron and turned legs against the photograph.
+- [x] [M6.2](#m62) Refine the piano cabinetry, bench, sofa cushions, instrument case and picture frames with beveled boxes.
+- [x] [M6.3](#m63) Replace block-built stands, lamp stems, shades and vase sections with rotational shapes.
+- [x] [M6.4](#m64) Capture matched views at the same resolution, camera pose, field of view, lighting and materials. Inspect a second angle for hidden gaps, floating parts and intersections.
+- [x] [M6.5](#m65) Record visual improvements, geometry counts and performance changes. List remaining differences under geometry, materials, lighting or camera framing so each can inform the next project.
 
 **Acceptance.** Reopen the working copy and reproduce the comparison. Attach or link the baseline and revised captures, record the review outcome and preserve the original project. Judge this milestone on silhouette and surface shape. Fabric folds, realistic reflections and soft shadows remain separate work.
+
+<a id="m60"></a>
+### M6.0 — Working copy and baseline
+
+**2026-12-18.** Use **The Music Room — Geometry Study** (local project 14, scene 252) for all modeling changes. Keep **The Music Room** (project 12, scene 231) as the read-only reference. The working copy is saved in the local editor database and server uploads. This repository contains the comparison images and measurements.
+
+The copy has its own folder tree, 370 nodes, 370 scene objects, 706 components, 27 materials, one shader and 27 textures with independent files. The default camera, material assignments, shader texture default and material texture references point to the copied records. Reopening the copy and comparing the remapped hierarchy, component values and texture contents verified the copy. Source records and file contents matched their pre-copy checksums after testing.
+
+| View | Position XYZ | Rotation XYZ in radians | Changed pixels after reopening |
+| --- | --- | --- | ---: |
+| [Reference Photo Output](mesh-comparisons/music-room-m6-output.png) | −0.49, 1.54, 3.25 | −0.269, −0.135, −0.04 | 0 |
+| [Coffee table from the sofa side](mesh-comparisons/music-room-m6-angle.png) | 1.42, 1.24, 2.54 | −0.32, 0.55, 0 | 0 |
+
+Both views used 1400 × 1050 Output, 4:3, a 45° vertical field of view and unchanged lights and materials. The second view used a temporary runtime pose. The saved default is Reference Photo, node 1036240473 in the copy. The two projects produced identical PNGs for each view, so each link serves both projects. Use these poses again for M6.4.
+
+**Baseline performance.** The [three paired trials](../tests/performance/mesh-m6.0.json) used the [M5.6 setup](#m56) with 41 stationary frames per run and reversed order in the second pair. Median / p95 frame times were 3.8 / 6.9 ms for the original and 4.0 / 6.1 ms for the copy, taking the median of each statistic. Both submitted 331 Cube placements with 24 active materials in 24 main-pass draws. One shared surface used 1,032 geometry bytes per side and four GPU buffers. Instance buffers reserved 3,840,000 GPU bytes and uploaded 52,960 bytes per warm frame.
+
+Reproduce the original with `npm run --silent bench:mesh -- 12 231` and, only before M6.1, the untouched copy with `npm run --silent bench:mesh -- 14 252`. The runner asserts the original cube layout. For subsequent modeling comparisons, measure the revised scene separately so the original regression check remains intact.
+
+<a id="m61"></a>
+### M6.1 — Coffee table
+
+**2026-12-18.** Open **The Music Room — Geometry Study**, project 14, scene 252, and select **Coffee table**. The rebuild is saved in the local database. Inspect the group from the Reference Photo camera in 4:3 Output and from the [temporary side pose](#m60).
+
+| View | M6.0 | M6.1 |
+| --- | --- | --- |
+| Reference Photo | [Original](mesh-comparisons/music-room-m6-output.png) | [Rebuilt](mesh-comparisons/music-room-m61-output.png) |
+| Sofa side | [Original](mesh-comparisons/music-room-m6-angle.png) | [Rebuilt](mesh-comparisons/music-room-m61-angle.png) |
+
+The 16 structural cubes became 34 beveled boxes and 20 lathes sharing ten surface definitions. The layered top uses a shallow vertical scale to keep the lip thin around broad corners. The inset uses the project's existing Marquetry finish. Each corner group contains a fluted post, seven reeds, a knee and rosette, a tapered leg and a pad foot. The four legs share one profile. The table moved slightly toward the piano and widened to better match the photograph. The book and loose music retained their local transforms.
+
+**Visual review.** The rounded lip now carries an edge highlight across the front corners. The flatter apron ends in vertical fluting, and the side view shows the curved transition from each knee to its narrower leg. The photograph has a scalloped outline, twisted lower trim and carved cabriole legs. The modeled edge follows a rounded rectangle, the trim is smooth and the leg curves use tilted rotational profiles. The existing wood grain and inlay are brighter than the photograph.
+
+**Verification.** The saved scene reopened at both M6.0 poses. The original project checksum, copied materials, shader, texture contents, default camera and 673 components outside the replaced structure matched the baseline. The scene now submits 315 Cube and 54 Mesh placements. Main-pass draws rose from 24 to 35, geometry storage from 1,032 to 220,224 bytes per side and GPU instance capacity from 3,840,000 to 5,600,000 bytes.
+
+The [measurements](../tests/performance/mesh-m6.1.json) used a temporary copy of the room benchmark with expectations adjusted for 369 placements, 25 active materials, 11 surfaces and 35 batches. The revised 41-frame median / p95 was 4.8 / 8.5 ms. Three longer 401-frame pairs measured 3.6 / 5.4 ms for the original and 4.2 / 6.2 ms for the revision. The higher short-sample p95 did not persist above the 25% investigation threshold. Warm frames added no geometry builds or uploads. The original benchmark remains unchanged.
+
+<a id="m62"></a>
+### M6.2 — Piano, bench, sofa, instrument case and frames
+
+**2026-12-18.** Reopen **The Music Room — Geometry Study** (local project 14, scene 252). The revised scene uses 93 beveled Mesh placements across these furnishings. Seventy replaced existing cubes and 23 add details. The original project's checksum matched M6.0. The coffee table, keyboard, saved camera, lights and all objects outside these furnishings matched the M6.1 snapshot. The material definitions, shader and texture contents were unchanged.
+
+| View at 1400 × 1050 | M6.1 | M6.2 |
+| --- | --- | --- |
+| Reference Photo | [Before](mesh-comparisons/music-room-m61-output.png) | [After](mesh-comparisons/music-room-m62-output.png) |
+| Sofa side | [Before](mesh-comparisons/music-room-m61-angle.png) | [After](mesh-comparisons/music-room-m62-angle.png) |
+
+**Visual review.** The piano has rounded cheeks, cabinet trim and brackets beneath the key bed. The bench has a softened lid, slimmer legs, knees and pads. The sofa has fuller seat and back cushions, rounded armrests and repositioned pillows. The instrument case has rounded shoulders, a raised pocket and a grip with anchors. Its tilt and height place it against the west wall on the carpet. The four frames have beveled rims and inner borders around the existing prints.
+
+Compared with the photograph, the upholstery still lacks folds and the instrument case has a simplified waist. The wood finish, artwork and light response also differ. The second angle makes the case silhouette and front bench legs easier to inspect.
+
+**Rendering cost.** The temporary benchmark used the M5.6 room workload with counts adjusted for 245 Cube and 147 Mesh placements, 25 active materials and the measured geometry in each design. The [individual trials](../tests/performance/mesh-m6.2.json) include three runs per sample length per design. The table gives median / p95 in milliseconds, aggregated as in [M6.1](#m61).
+
+| Scene | Surfaces | Main draws | Geometry bytes per side | GPU instance bytes | 41 frames | 401 frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M6.1 | 11 | 35 | 220,224 | 5,600,000 | 4.8 / 8.5 | 4.2 / 6.2 |
+| M6.2 first design | 29 | 64 | 556,112 | 10,240,000 | 5.3 / 8.8 | 5.5 / 9.5 |
+| M6.2 saved | 21 | 52 | 359,760 | 8,320,000 | 5.2 / 9.7 | 5.6 / 9.2 |
+
+Sharing bevel definitions across trim, hardware and upholstered parts and reducing segment counts saved 12 draws and 1,920,000 GPU instance bytes from the first design. Each frame still submitted all 392 placements. Warm frames uploaded 62,720 instance bytes without new geometry builds or uploads. The tests released all tracked mesh buffers at disposal.
+
+**Timing investigation.** Both 401-frame statistics rose more than 25% against the historical M6.1 run. To check the change under the same conditions, the temporary runner replayed the pre-edit M6.1 hierarchy and component snapshot with the same assets. Three 401-frame pairs, with the second pair in reverse order, measured 4.8 / 8.7 ms for M6.1 and 5.7 / 9.6 ms for M6.2. The paired increases were 18.8% and 10.3%. The extra detail has a measurable cost. The smaller set of bevel definitions reduced storage and draws without a clear frame-time improvement over the first design.
+
+<a id="m63"></a>
+### M6.3 — Lamps, vase and stands
+
+**2026-12-18.** Open **The Music Room — Geometry Study** (local project 14, scene 252). The lamp table, banker lamp, music stand and practice stool now use 32 cylinders, 12 lathes and five beveled boxes in place of 42 cubes. Seven additional parts include the shade bridge, swivel ends, chain pull and tripod feet.
+
+| 1400 × 1050 Output | M6.2 | M6.3 |
+| --- | --- | --- |
+| Reference Photo | [Before](mesh-comparisons/music-room-m62-output.png) | [After](mesh-comparisons/music-room-m63-output.png) |
+| Sofa side | [Before](mesh-comparisons/music-room-m62-angle.png) | [After](mesh-comparisons/music-room-m63-angle.png) |
+
+**Visual review.** The reading lamp has a continuous tapered linen shade with rolled edges. Four slim brass columns connect the stepped base to the upper gallery. The banker lamp has a horizontal green glass profile and a pull chain. A tapered vase with an open rim replaces the rectangular vessel. The bouquet moved slightly left to clear the shade. The music stand has a telescoping pole, collar and cylindrical tripod struts. Its rear foot clears the wall trim and all three feet meet the carpet. The practice stool has round legs and a rounded seat.
+
+The shade texture suggests pleats, while the silhouette remains smooth. The brass is brighter than in the photograph and the flowers retain their block shapes. The two captures use the [M6.0 camera poses](#m60). Reopening the saved scene confirmed that the lights, saved camera and all previous Mesh components matched the M6.2 snapshot. Material definitions and texture contents were unchanged. The original project checksum still matched M6.0.
+
+**Rendering cost.** The [measurements](../tests/performance/mesh-m6.3.json) used the room benchmark in a temporary checkout with counts adjusted to each layout. The M6.3 41-frame median / p95 was 5.6 / 8.4 ms. For the longer comparison, three pairs used the pre-edit M6.2 snapshot and saved M6.3 scene with identical assets, reversing order in the second pair. Times below are the medians of the trial statistics.
+
+| Scene | Placements | Surfaces | Main draws | Geometry bytes per side | GPU instance bytes | 401 frames, median / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| M6.2 | 392 | 21 | 52 | 359,760 | 8,320,000 | 5.1 / 8.8 |
+| M6.3 | 399 | 29 | 66 | 496,272 | 10,560,000 | 5.9 / 9.4 |
+
+All 32 new cylinders share one surface. The beveled parts reuse existing surfaces. The saved scene has 203 cubes and 196 Mesh placements with 25 active materials. Each warm frame uploaded 63,840 instance bytes with zero additional geometry builds or uploads. Disposal released all tracked mesh buffers.
+
+<a id="m64"></a>
+### M6.4 — Multi-angle inspection and fit corrections
+
+On 2026-12-18, the inspection of **The Music Room — Geometry Study** (project 14, scene 252) found two intersections hidden in the reference view. The music basket cut into the sofa arm and the sofa back extended into the window casing. Moving the basket toward the bench and shifting the sofa 0.068 units away from the window cleared both intersections. The overhead pair shows the space between the basket, bench and arm.
+
+| View | M6.0 baseline | M6.3 before corrections | M6.4 saved scene |
+| --- | --- | --- | --- |
+| Reference Photo | [Baseline](mesh-comparisons/music-room-m6-output.png) | [Before](mesh-comparisons/music-room-m63-output.png) | [After](mesh-comparisons/music-room-m64-output.png) |
+| Sofa side | [Baseline](mesh-comparisons/music-room-m6-angle.png) | [Before](mesh-comparisons/music-room-m63-angle.png) | [After](mesh-comparisons/music-room-m64-angle.png) |
+| Overhead | — | [Before](mesh-comparisons/music-room-m63-overhead.png) | [After](mesh-comparisons/music-room-m64-overhead.png) |
+
+All captures used 1400 × 1050 Output, 4:3 and a 45° vertical field of view. The first two views repeat the [M6.0 poses](#m60). The overhead view used position (0, 3.65, 0) and XYZ rotation (−1.5707963, 0, 0) in radians. Alternate poses were temporary. Reference Photo remains the default.
+
+Close-ups and low views guided the remaining adjustments. The piano casters and furniture feet now meet the carpet. The picture frames sit against the wall and the socket openings line up with the outlet. Both pages rest on the music stand tray against the board. Other corrections aligned the piano fittings, lamp base, metronome, stacked music and albums, and attached loose leaves to their stems.
+
+**Verification.** Only 85 existing transforms changed. The hierarchy, mesh definitions, camera, lights, materials and textures stayed unchanged. The original project 12 still matched its baseline checksum. The two pre-edit views matched the published M6.3 captures pixel for pixel. After reopening the saved scene, all ten repeated views including the three above showed zero changed pixels.
+
+All 27 checked floor contacts were within 0.00001 scene units of the carpet surface. Projecting mesh vertices onto separating axes found no remaining suspect overlaps between unrelated groups. This check screens for placement errors and allows intentional joints within assemblies. It does not prove that every triangle is free of intersections.
+
+<a id="m65"></a>
+### M6.5 — Final Music Room review
+
+**2026-12-18. M6 passed its shape and persistence checks.** The clearest improvement against `IMG_6756.HEIC` is the coffee table. Its rounded corners, layered rim, fluted apron and turned legs give the foreground the curved outline visible in the photograph. The sofa-side view shows the legs and apron more clearly. The piano and bench catch narrow highlights along their edges, the case has a rounded end, and the lamp shades taper smoothly. The tripod now has thin round supports. The table and sofa still differ in shape from the photograph.
+
+| Matched view | Original project 12 | Geometry Study project 14 |
+| --- | --- | --- |
+| Reference Photo | [Original Output](mesh-comparisons/music-room-m6-output.png) | [Final Output](mesh-comparisons/music-room-m64-output.png) |
+| Sofa side | [Original angle](mesh-comparisons/music-room-m6-angle.png) | [Final angle](mesh-comparisons/music-room-m64-angle.png) |
+
+Both projects reopened in separate read-only sessions at the [M6.0 camera settings](#m60). Each of the four new captures matched its linked image with zero differing pixels. The original project records and texture files still matched the baseline checksum. The [overhead inspection](#m64) documents placement corrections. The render comparison includes the table finish and prop changes from the rebuild, so use outlines and edge profiles to judge shape.
+
+#### Rendering cost
+
+The [six runs and capture checksums](../tests/performance/mesh-m6.5.json) compare the original and final scenes on the same Apple M1 using Chrome 159, WebGPU Metal and 1400 × 1050 Output. Each pair measured 401 stationary frames per scene after the cold draw, including GPU queue completion. The study ran first in pair two. The table reports the median of the three trial medians and the median of the three trial p95 values.
+
+| Metric | Original | Geometry Study |
+| --- | ---: | ---: |
+| Cube / Mesh placements | 331 / 0 | 203 / 196 |
+| Triangles across placements | 3,972 | 57,340 |
+| Shared surfaces / geometry buffers | 1 / 4 | 29 / 116 |
+| Active materials / main-pass draws | 24 / 24 | 25 / 66 |
+| Geometry bytes on each of CPU and GPU | 1,032 | 496,272 |
+| Reserved CPU matrix bytes | 3,072,000 | 8,448,000 |
+| Reserved GPU instance bytes | 3,840,000 | 10,560,000 |
+| Warm instance writes / bytes per frame | 72 / 52,960 | 198 / 63,840 |
+| Warm geometry builds / uploads | 0 / 0 | 0 / 0 |
+| Median / p95 frame time (ms) | 5.0 / 8.4 | 5.4 / 9.1 |
+
+The 196 Mesh placements comprise 132 boxes, 32 lathes and 32 cylinders. Triangle totals use each shape's index count divided by three per placement, before clipping and excluding additional passes. Shared geometry is counted once in the memory totals.
+
+Median frame time rose 0.4 ms (8%) and p95 rose 0.7 ms. Paired median differences were +0.3, +0.4 and +1.5 ms. Treat these as local measurements of the complete scenes. The largest memory increase came from reserving 160,000 GPU instance bytes per batch. The 42 additional batches reserved 6,720,000 more bytes while uploads grew by only 10,880 bytes per frame. Before scaling up to larger rooms, benchmark smaller initial batch capacities with growth on demand against the [M5.6 workloads](#m56).
+
+To repeat the timing comparison with the M6.4 snapshot of the study and the original project, run `npm run --silent bench:mesh -- --frames 401 12 231`. For `14 252`, use a temporary copy of [the workload](../tests/performance/mesh.mjs) with only the room assertions adjusted to the final placement, surface, geometry byte, material and batch counts above. Keep the original fixture checks in the repository.
+
+#### Remaining differences from the photograph
+
+| Area | Observed difference | Next experiment |
+| --- | --- | --- |
+| Geometry | The tabletop lacks the scalloped front edge and carved knees. The sofa cushions look rigid, the case lacks a fitted waist and the flowers are angular. | Try a custom outline with a swept rim for the table. Test imported meshes for upholstery and foliage. |
+| Materials | The wood is more orange and evenly striped. The leather lacks creases and varied sheen, and the framed prints differ from the originals. | Compare wood grain scale and roughness under fixed lighting. Test leather normal and roughness maps. |
+| Lighting | The piano casts a hard triangular shadow on the wall. The lamp area is brighter and the carpet shadows have sharper edges. | Start with a broad window light and softer shadows. Compare the wall and floor before adjusting material colors. |
+| Camera framing | The piano and picture frames align closely. More of the near table feet fits inside the render, and the window occupies less of the right edge. | Keep the piano and frames as landmarks. Check table height and window position before changing the camera or field of view. |
+
+**Recommended next step.** Test softer window lighting first. It affects the wall, carpet and furniture together and will make it easier to judge how much of the remaining color difference comes from the materials.
+
+### Music Room calibration after M6
+
+On 2026-12-18, project 14, scene 252 was updated using IMG_6756 and IMG_6757, followed by IMG_6761 from the opposite corner. The M6 captures and performance figures above describe the earlier layout. Project 12 remains unchanged.
+
+One scene unit now represents one meter. Measuring the saved geometry along the table’s local axes gives 1.2700 m long × 0.7112 m wide × 0.4572 m from carpet to tabletop (50 × 28 × 18 inches). The other furniture dimensions and camera poses are estimates fitted to shared landmarks. All three cameras use 4:3 Output with a fitted vertical field of view of 52.79°.
+
+| Camera | Source | Reopened Output |
+| --- | --- | --- |
+| Reference Photo (default) | IMG_6756.HEIC | [First view](mesh-comparisons/music-room-calibrated-6756.png) |
+| Reference Photo 2 | IMG_6757.HEIC | [Second view](mesh-comparisons/music-room-calibrated-6757.png) |
+| Reference Photo 3 | IMG_6761.HEIC | [Entryway](mesh-comparisons/music-room-calibrated-6761.png) |
+
+The four landscapes above the piano and the three west wall photographs use individual perspective-corrected textures from IMG_6757.HEIC. The print sizes and mat openings follow the photograph. The California map beside the music stand uses a perspective-corrected print from IMG_6757.HEIC on a 0.50 × 1.28 m board. Its size and lean are estimates. Eight page textures from the same photograph distinguish the piano score and notebook, the open music on the stand and the loose sheets on the coffee table. The basket and lamp table reuse those textures.
+
+**Room detail review.** The linked views above include the subsequent furniture and lighting pass. The piano nameboard, guitar anthology, Christmas counter and pillow fabric use details sampled from IMG_6756.HEIC. The stand, case, stool, bench, basket, floral arrangement, lamp and table hardware were refined against both views. Two additional directional lights approximate light reflected from the window side and ceiling. Shadow edges remain sharp. The upholstery folds, instrument case contour and carved table legs are approximate.
+
+After reopening project 14, both camera records matched the calibrated poses. All 27 checked contacts met the carpet, and the measured tabletop dimensions and height were unchanged. Project 12 still matched its baseline checksum. That two-view version contained 608 Cube and Mesh placements. The earlier M6.5 timings apply only to the historical comparison.
+
+#### Opposite corner and lighting study
+
+The third view uses the measured table, sofa, bench and keyboard to estimate camera placement. Reference Photo 3 sits at (−1.58687, 1.59263, −1.22396) with XYZ rotation (0.51375, −2.33077, 0.38118) in radians. To see it in the editor, select **Reference Photo 3**, choose **Make Active Camera** and use 4:3 Output. This changes the scene default. Use the same action on **Reference Photo** to restore the first view.
+
+The new entrance includes a paneled door, trim, switches, tile, doormat, register and mirror. The mirror uses a fixed reflection sampled from IMG_6761. It only matches that viewpoint. The second end table reuses the coffee table's leg profiles and holds speakers, frames, reading glasses and magazines. Some small prints reuse existing artwork. The third photo also informed the window position, sofa arms, pillows, keyboard and wristwatch.
+
+All three captures above show the reopened scene with its saved lighting. The first two camera records and six existing light records were preserved. The entrance adds one point light and one wide spotlight. The scene has 780 Cube and Mesh placements. All four new table feet meet the carpet. The coffee table still measures 50 × 28 × 18 inches.
+
+**Morning experiment.** Compare the [temporary morning preview](mesh-comparisons/music-room-morning-6761.png) with the [saved entry view](mesh-comparisons/music-room-calibrated-6761.png). Only runtime light values changed. Rechecking the database confirmed the saved state remained intact. The window brightness, shadow edges and upholstery highlights still differ from the photograph.
+
+| Light | Preview RGB | Additional local overrides |
+| --- | --- | --- |
+| Window fill | 0.157, 0.238, 0.290 | Rotation (0, −1.57, 0) radians |
+| Window bounce | 0.30, 0.52, 0.78 | — |
+| Afternoon key | 0.10, 0.16, 0.27 | — |
+| Ceiling bounce | 0.16, 0.175, 0.20 | — |
+| Entrance fill | 0.38, 0.354, 0.302 | — |
+| Hall wall wash | 0.865, 0.762, 0.636 | — |
+| Score light | 0.02, 0.025, 0.03 | — |
+| Reading glow | 0.42, 1.04, 1.75 | Position (0.16, 1.43, 0.99), quadratic attenuation 2.1 |
+
+For repeatable lighting comparisons, consider named scene lighting presets keyed by stable light references. Preview a preset using runtime values, restore the saved lights on exit and keep camera selection independent. A dedicated window light would let the reading lamp stay in place. The current experiment has no saved preset or editor switch.
 
 ## Decision log
 

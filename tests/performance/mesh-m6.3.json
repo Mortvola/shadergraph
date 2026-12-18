@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-18",
+  "renderer": "4c94d6d8",
+  "project": 14,
+  "scene": 252,
+  "trials": 3,
+  "notes": "Three 41-frame samples of M6.3 followed by three 401-frame pairs using the M6.2 snapshot and saved M6.3 scene with the same renderer and assets. M6.2 ran first except in the second pair. Times include GPU queue completion.",
+  "views": {
+    "docs/mesh-comparisons/music-room-m63-output.png": "2bffdfbd0b8558f98b158bf0920c1890a3c2393bbf51cb9ebb85d0419689be17",
+    "docs/mesh-comparisons/music-room-m63-angle.png": "d81f460a40eae9314a8ee8101b21fe02854b6dc63609c825a6d10bfd38dbd4e5"
+  },
+  "M6.3": {
+    "frames41": {
+      "medianMs": [
+        5.6,
+        5.6,
+        5.2
+      ],
+      "p95Ms": [
+        9.1,
+        8.4,
+        8
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 25,
+      "batches": 66,
+      "projectedBatches": 66,
+      "projectedDraws": 66,
+      "cold": {
+        "builds": 29,
+        "buffers": 116,
+        "bytes": 496272,
+        "writes": 0,
+        "draws": 66,
+        "instances": 399,
+        "instanceBuffers": 198,
+        "allocatedInstanceBytes": 10560000
+      },
+      "instanceUploads": {
+        "writes": 198,
+        "bytes": 63840
+      },
+      "cpuBytes": 496272,
+      "cpuMatrixBytes": 8448000,
+      "gpuBytes": 496272,
+      "instanceBytes": 10560000
+    },
+    "frames401": {
+      "medianMs": [
+        5.7,
+        5.9,
+        6
+      ],
+      "p95Ms": [
+        9.2,
+        9.4,
+        9.9
+      ]
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050
+  },
+  "M6.2": {
+    "frames401": {
+      "medianMs": [
+        5.1,
+        5.1,
+        5.5
+      ],
+      "p95Ms": [
+        8.4,
+        8.8,
+        9
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 25,
+      "batches": 52,
+      "projectedBatches": 52,
+      "projectedDraws": 52,
+      "cold": {
+        "builds": 21,
+        "buffers": 84,
+        "bytes": 359760,
+        "writes": 0,
+        "draws": 52,
+        "instances": 392,
+        "instanceBuffers": 156,
+        "allocatedInstanceBytes": 8320000
+      },
+      "instanceUploads": {
+        "writes": 156,
+        "bytes": 62720
+      },
+      "cpuBytes": 359760,
+      "cpuMatrixBytes": 6656000,
+      "gpuBytes": 359760,
+      "instanceBytes": 8320000
+    }
+  }
+}

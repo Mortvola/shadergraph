@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-18",
+  "renderer": "4c94d6d8",
+  "frames": 401,
+  "trials": 3,
+  "notes": "Paired stationary Reference Photo runs including GPU queue completion. Original ran first except in pair 2. Geometry totals count each placement using vertexCount and indexCount / 3 before clipping, excluding extra passes.",
+  "original": {
+    "project": 12,
+    "scene": 231,
+    "views": {
+      "docs/mesh-comparisons/music-room-m6-output.png": {
+        "sha256": "f1645d687bb332e209f93a4b89ce7ade6a914845c5fc6948e32369e952553bec",
+        "changedPixels": 0
+      },
+      "docs/mesh-comparisons/music-room-m6-angle.png": {
+        "sha256": "90a170fae6902a098023009dd90d3c1258c6b3927964bafdffa2a22c20d79552",
+        "changedPixels": 0
+      }
+    },
+    "geometry": {
+      "cube": {
+        "placements": 331,
+        "vertices": 7944,
+        "triangles": 3972
+      }
+    },
+    "frames401": {
+      "medianMs": [
+        5.1,
+        5,
+        4.6
+      ],
+      "p95Ms": [
+        8.4,
+        8.6,
+        8.3
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 24,
+      "batches": 24,
+      "projectedBatches": 24,
+      "projectedDraws": 24,
+      "cold": {
+        "builds": 1,
+        "buffers": 4,
+        "bytes": 1032,
+        "writes": 0,
+        "draws": 24,
+        "instances": 331,
+        "instanceBuffers": 72,
+        "allocatedInstanceBytes": 3840000
+      },
+      "instanceUploads": {
+        "writes": 72,
+        "bytes": 52960
+      },
+      "cpuBytes": 1032,
+      "cpuMatrixBytes": 3072000,
+      "gpuBytes": 1032,
+      "instanceBytes": 3840000
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050
+  },
+  "study": {
+    "project": 14,
+    "scene": 252,
+    "views": {
+      "docs/mesh-comparisons/music-room-m64-output.png": {
+        "sha256": "e21e4ae2d9035ffc347d07e012dc2f7df3316897e3c93277f5d2a415b343dc40",
+        "changedPixels": 0
+      },
+      "docs/mesh-comparisons/music-room-m64-angle.png": {
+        "sha256": "50e04d2206728ad18b9cc23a74acec52e8db3f04dcb0f66846cf171f0c4251f7",
+        "changedPixels": 0
+      }
+    },
+    "geometry": {
+      "cube": {
+        "placements": 203,
+        "vertices": 4872,
+        "triangles": 2436
+      },
+      "box": {
+        "placements": 132,
+        "vertices": 34248,
+        "triangles": 31008
+      },
+      "lathe": {
+        "placements": 32,
+        "vertices": 14041,
+        "triangles": 21848
+      },
+      "cylinder": {
+        "placements": 32,
+        "vertices": 2176,
+        "triangles": 2048
+      }
+    },
+    "frames401": {
+      "medianMs": [
+        5.4,
+        5.4,
+        6.1
+      ],
+      "p95Ms": [
+        9.1,
+        9,
+        9.3
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 25,
+      "batches": 66,
+      "projectedBatches": 66,
+      "projectedDraws": 66,
+      "cold": {
+        "builds": 29,
+        "buffers": 116,
+        "bytes": 496272,
+        "writes": 0,
+        "draws": 66,
+        "instances": 399,
+        "instanceBuffers": 198,
+        "allocatedInstanceBytes": 10560000
+      },
+      "instanceUploads": {
+        "writes": 198,
+        "bytes": 63840
+      },
+      "cpuBytes": 496272,
+      "cpuMatrixBytes": 8448000,
+      "gpuBytes": 496272,
+      "instanceBytes": 10560000
+    }
+  }
+}

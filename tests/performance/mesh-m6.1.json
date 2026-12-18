@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-18",
+  "renderer": "4c94d6d8",
+  "trials": 3,
+  "notes": "41-frame Geometry Study runs followed by 401-frame pairs with original first except the second pair. Temporary room fixture with updated counts. Times include GPU queue completion.",
+  "views": {
+    "docs/mesh-comparisons/music-room-m61-output.png": "41de12e9935f43a00d040f22eae456876c9648a8f6f4230b45827165b7bc942d",
+    "docs/mesh-comparisons/music-room-m61-angle.png": "acb356f2eaca5b7ea7225e5f7261d05df01abb346f1409220ef6266a3bd4ce1b"
+  },
+  "revised": {
+    "project": 14,
+    "scene": 252,
+    "frames41": {
+      "medianMs": [
+        5.2,
+        4.4,
+        4.8
+      ],
+      "p95Ms": [
+        10.7,
+        7.2,
+        8.5
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 25,
+      "batches": 35,
+      "projectedBatches": 35,
+      "projectedDraws": 35,
+      "cold": {
+        "builds": 11,
+        "buffers": 44,
+        "bytes": 220224,
+        "writes": 0,
+        "draws": 35,
+        "instances": 369,
+        "instanceBuffers": 105,
+        "allocatedInstanceBytes": 5600000
+      },
+      "instanceUploads": {
+        "writes": 105,
+        "bytes": 59040
+      },
+      "cpuBytes": 220224,
+      "cpuMatrixBytes": 4480000,
+      "gpuBytes": 220224,
+      "instanceBytes": 5600000
+    },
+    "frames401": {
+      "medianMs": [
+        4.2,
+        4.2,
+        4.1
+      ],
+      "p95Ms": [
+        6.5,
+        6,
+        6.2
+      ]
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050
+  },
+  "original": {
+    "project": 12,
+    "scene": 231,
+    "frames401": {
+      "medianMs": [
+        3.5,
+        3.8,
+        3.6
+      ],
+      "p95Ms": [
+        5.2,
+        5.6,
+        5.4
+      ]
+    },
+    "counts": {
+      "kind": "room",
+      "materials": 24,
+      "batches": 24,
+      "projectedBatches": 24,
+      "projectedDraws": 24,
+      "cold": {
+        "builds": 1,
+        "buffers": 4,
+        "bytes": 1032,
+        "writes": 0,
+        "draws": 24,
+        "instances": 331,
+        "instanceBuffers": 72,
+        "allocatedInstanceBytes": 3840000
+      },
+      "instanceUploads": {
+        "writes": 72,
+        "bytes": 52960
+      },
+      "cpuBytes": 1032,
+      "cpuMatrixBytes": 3072000,
+      "gpuBytes": 1032,
+      "instanceBytes": 3840000
+    }
+  }
+}
