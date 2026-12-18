@@ -1,18 +1,20 @@
 import { gpu } from './Gpu';
 import { GeometryResource } from './Drawables/GeometryResource';
-import Mesh from './Drawables/Mesh';
+import type Mesh from './Drawables/Mesh';
+import type { MaterialInterface } from './Types';
+import MeshBatchPool, { type MeshBatch } from './MeshBatchPool';
 import { buildGeometry, resolveGeometry, shapes, type MeshGeometry } from './Drawables/Shapes/ShapeRegistry';
 
 export interface GeometryLease {
   readonly batch: Mesh;
+  selectBatch(shared?: MaterialInterface): Mesh;
   release(): void;
 }
 
 type Entry = {
   key: string;
   resource: GeometryResource;
-  shared?: Mesh;
-  sharedUsers: number;
+  batches: MeshBatchPool;
   users: Set<() => void>;
 };
 
@@ -23,24 +25,25 @@ const unitCube = resolveGeometry(shapes.box.defaults);
 class GeometryManager {
   private readonly entries = new Map<string, Entry>();
 
-  acquireCube(independent: boolean, onInvalidate: () => void): GeometryLease {
-    return this.acquire(unitCube.key, unitCube.geometry, independent, onInvalidate);
+  acquireCube(materialId: number | undefined, onInvalidate: () => void): GeometryLease {
+    return this.acquire(unitCube.key, unitCube.geometry, materialId, onInvalidate);
   }
 
-  acquireMesh(geometry: Readonly<MeshGeometry>, independent: boolean, onInvalidate: () => void): GeometryLease {
+  acquireMesh(
+    geometry: Readonly<MeshGeometry>, materialId: number | undefined, onInvalidate: () => void,
+  ): GeometryLease {
     const resolved = resolveGeometry(geometry);
-    return this.acquire(resolved.key, resolved.geometry, independent, onInvalidate);
+    return this.acquire(resolved.key, resolved.geometry, materialId, onInvalidate);
   }
 
-  private acquire(key: string, geometry: Readonly<MeshGeometry>, independent: boolean, onInvalidate: () => void) {
+  private acquire(
+    key: string, geometry: Readonly<MeshGeometry>, materialId: number | undefined, onInvalidate: () => void,
+  ): GeometryLease {
     const entry = this.entries.get(key) ?? this.createEntry(key, geometry);
-    let batch: Mesh;
+    const pool = entry.batches;
+    let batch: MeshBatch;
     try {
-      if (independent) batch = Mesh.fromResource(entry.resource, 0);
-      else {
-        batch = entry.shared ??= Mesh.fromResource(entry.resource, 0);
-        entry.sharedUsers++;
-      }
+      batch = pool.reserve(materialId ?? 0);
     } catch (error) {
       this.evictIfUnused(entry);
       throw error;
@@ -48,11 +51,7 @@ class GeometryManager {
 
     const release = () => {
       if (!entry.users.delete(invalidate)) return;
-      if (independent) batch.dispose();
-      else if (--entry.sharedUsers === 0) {
-        batch.dispose();
-        entry.shared = undefined;
-      }
+      pool.release(batch);
       this.evictIfUnused(entry);
     };
     const invalidate = () => {
@@ -60,12 +59,19 @@ class GeometryManager {
       onInvalidate();
     };
     entry.users.add(invalidate);
-    return { batch, release };
+    return {
+      get batch() { return batch.mesh; },
+      selectBatch(shared) {
+        batch = pool.select(batch, shared ?? this, shared ? materialId ?? 0 : undefined);
+        return batch.mesh;
+      },
+      release,
+    };
   }
 
   private createEntry(key: string, geometry: Readonly<MeshGeometry>): Entry {
     const resource = new GeometryResource(gpu.device, buildGeometry(geometry));
-    const entry: Entry = { key, resource, sharedUsers: 0, users: new Set() };
+    const entry: Entry = { key, resource, batches: new MeshBatchPool(resource), users: new Set() };
     this.entries.set(key, entry);
     return entry;
   }

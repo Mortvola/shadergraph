@@ -94,7 +94,8 @@ const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size,
 async function measure(renderer, kind, projectId, sceneId) {
   const device = gpu.device;
   const room = kind === 'room';
-  const { counts, live, instances, restore, checkBuffers } = trackGeometry(device);
+  const { counts, live, instances, restore, checkBuffers, resetPeak } = trackGeometry(device);
+  const peak = resetPeak();
   let fixture;
   try {
     fixture = room ? await musicRoom(renderer, projectId, sceneId) : grid(renderer, kind);
@@ -120,14 +121,13 @@ async function measure(renderer, kind, projectId, sceneId) {
       ['vertices', 'normals', 'texcoords', 'indices'].reduce((n, key) => n + surface.byteLength(key), 0), 0);
     const expected = kind === 'unique' ? 64 : 1;
     const expectedBytes = expected * (room ? 1032 : 8936);
-    const maxDraws = kind === 'shared' ? 1 : nodes.length;
     const expectedMaterials = room ? 24 : kind === 'mixed' ? 4 : 1;
     check(materials.size === expectedMaterials && surfaces.size === expected &&
       counts.builds === expected && counts.buffers === 4 * expected && counts.bytes === expectedBytes &&
       bytes(live) === expectedBytes && cpuBytes === expectedBytes, kind + ' cold geometry ' +
       JSON.stringify({ ...counts, cpuBytes, materials: materials.size }));
-    const maxBatches = kind === 'mirrored' || kind === 'shared' ? 1 : nodes.length;
-    check(batches.size <= maxBatches, kind + ' batch budget');
+    const target = room ? 24 : kind === 'mixed' ? 4 : expected;
+    check(batches.size === target, kind + ' expected ' + target + ' batches, got ' + batches.size);
     checkBuffers(expected, batches.size, kind + ' cold');
     async function draw() {
       const before = counts.instances;
@@ -138,7 +138,7 @@ async function measure(renderer, kind, projectId, sceneId) {
     }
     await draw();
     const draws = counts.draws;
-    check(draws >= Math.max(expected, materials.size) && draws <= maxDraws, kind + ' draws ' + draws);
+    check(draws === (kind === 'mirrored' ? nodes.length : target), kind + ' draws ' + draws);
     const cold = { ...counts };
     async function sample(move) {
       const times = [];
@@ -157,14 +157,15 @@ async function measure(renderer, kind, projectId, sceneId) {
     check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes &&
       bytes(live) === expectedBytes, kind + ' warm geometry churn');
     checkBuffers(expected, batches.size, kind + ' warm');
+    check(peak.instanceBytes <= target * 160000 && [...batches].every(b => instances.has(b.modelMatrixBuffer)),
+      kind + ' unnecessary instance allocations or batch churn');
     // Evaluate the reference partition outside measured frames. Winding can
     // still require several draws per compatible batch.
     const groups = expectedMeshBatches(nodes.map(drawable));
-    if (!room) {
-      const target = kind === 'mixed' ? 4 : expected;
-      check(groups.length === target && groups.every(group => group.length === nodes.length / target),
-        kind + ' incorrect material or surface partition');
-    }
+    check(groups.length === target && groups.every(group =>
+      (room || group.length === nodes.length / target) && group.every(c => c.drawable === group[0].drawable)) &&
+      new Set(groups.map(group => group[0].drawable)).size === target,
+      kind + ' incorrect material or surface partition');
     return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, cold, cpuBytes,
       cpuMatrixBytes, gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
   } finally {

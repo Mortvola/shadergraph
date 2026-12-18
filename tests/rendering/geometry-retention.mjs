@@ -42,7 +42,8 @@ async function trial({ limit, byteLimit }, run) {
   };
   manager.evictIfUnused = function(entry) {
     if (entry.users.size || !limit) return evictIfUnused.call(this, entry);
-    check(!entry.shared && !idle.has(entry), 'Idle geometry retained a batch or was released twice');
+    check(!entry.batches.reservations.size && !entry.batches.resolved.size && !idle.has(entry),
+      'Idle geometry retained a batch or was released twice');
     const r = entry.resource;
     const cpu = ['vertices', 'normals', 'texcoords', 'indices'].reduce((n, key) => n + r.data.byteLength(key), 0);
     const size = cpu + r.vertexBuffer.size + r.normalBuffer.size + r.texcoordBuffer.size + r.indexBuffer.size;
@@ -73,7 +74,7 @@ async function verifyLimits(checkBuffers) {
   const stats = await trial({ limit: 32, byteLimit: 512 * 1024 }, async (stats, idle) => {
     function visit(width, bevelSegments = 12) {
       const lease = manager.acquireMesh({ ...shapes.box.defaults, width, bevelSegments, bevelRadius: 0.1 },
-        false, () => {});
+        0, () => {});
       lease.release();
       checkBuffers(idle.size, 0, 'Idle geometry only', idle);
     }

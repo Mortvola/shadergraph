@@ -1,3 +1,4 @@
+import type { GeometryLease } from '../GeometryManager';
 import type MaterialRuntime from '../Materials/MaterialRuntime';
 import type Material from '../Materials/Material';
 import type { Vec4} from 'wgpu-matrix';
@@ -16,6 +17,7 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
 
   private shared: Material;
   materialRuntime?: MaterialRuntime;
+  geometryLease?: GeometryLease;
   emitter?: object;
 
   set material(value: Material) {
@@ -24,6 +26,14 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
 
   get material(): Material {
     return this.shared.instance(this.materialRuntime);
+  }
+
+  batchFor(material: Material): DrawableInterface {
+    if (this.geometryLease) {
+      const share = material === this.shared && !material.decal && !material.pipeline.settings.transparent;
+      this.drawable = this.geometryLease.selectBatch(share ? material : undefined);
+    }
+    return this.drawable;
   }
 
   color = new Float32Array(4);

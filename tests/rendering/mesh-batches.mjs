@@ -94,6 +94,9 @@ export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPix
       });
       const groups = expectedMeshBatches(components);
       check(groups.map(group => group.length).join() === sizes.join(), label + ' incorrect effective materials');
+      check(new Set(components.map(c => c.drawable)).size === groups.length &&
+        groups.every(group => group.every(c => c.drawable === group[0].drawable)),
+        label + ' submitted incompatible groups');
       check(shadowMask?.join() === 'false,true,true', label + ' misplaced shadow flags');
       for (const [i, node] of [left, box, right].entries()) {
         const c = components[i];
@@ -116,6 +119,21 @@ export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPix
     await frame('Script reset', [2, 1], [white, white, red]);
     animation.setPose();
     await frame('Animation released', [3], [white, white, white]);
+
+    // Simulate a shader refresh between submissions without altering the
+    // actual GPU pipeline. Test the production selector for both exclusions.
+    const original = components[0].material;
+    for (const ordered of [
+      { ...original, decal: true },
+      { ...original, pipeline: { ...original.pipeline, settings: { transparent: true } } },
+    ]) {
+      for (const c of components) c.material = ordered;
+      const isolated = components.map(c => c.batchFor(ordered));
+      check(new Set(isolated).size === components.length && isolated.every(b => b.vertexBuffer === surface),
+        'Ordered material shared an instance batch or lost geometry');
+      for (const c of components) c.material = original;
+      await frame('Restored opaque material', [3], [white, white, white]);
+    }
   } finally {
     shadows.render = render;
     for (const node of [left, right]) {

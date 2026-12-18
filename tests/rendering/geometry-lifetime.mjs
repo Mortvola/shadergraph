@@ -22,23 +22,23 @@ function verifyImmediateEviction(check, device) {
     checkBuffers(0, 0, 'Before eviction tests');
     for (const { defaults } of Object.values(shapes)) {
       const stage = defaults.type;
-      const acquire = independent => geometryManager.acquireMesh(defaults, independent, () => {});
+      const acquire = materialId => geometryManager.acquireMesh(defaults, materialId, () => {});
       const before = counts.builds;
-      const first = acquire(false);
-      const other = acquire(true);
+      const first = acquire(0);
+      const other = acquire(1);
       checkBuffers(1, 2, stage + ' sharing');
       check(first.batch.mesh === other.batch.mesh && first.batch.indexBuffer === other.batch.indexBuffer,
         stage + ' did not share CPU and GPU geometry');
       first.release();
       checkBuffers(1, 1, stage + ' independent survivor');
-      const again = acquire(false);
+      const again = acquire(0);
       check(again.batch !== first.batch && again.batch.mesh === first.batch.mesh && counts.builds === before + 1,
         stage + ' should recreate only the shared batch');
       other.release();
       checkBuffers(1, 1, stage + ' shared survivor');
       again.release();
       checkBuffers(0, 0, stage + ' last lease');
-      const fresh = acquire(false);
+      const fresh = acquire(0);
       again.release();
       checkBuffers(1, 1, stage + ' stale release');
       check(fresh.batch.mesh !== first.batch.mesh && fresh.batch.indexBuffer !== first.batch.indexBuffer &&
@@ -76,13 +76,13 @@ export async function verifyGeometryLifetime(check, renderer) {
     return buffer;
   };
 
-  const acquire = (independent = false) => geometryManager.acquireCube(independent, () => {});
+  const acquire = (materialId = 0) => geometryManager.acquireCube(materialId, () => {});
   const allReleased = stage => check(buffers.size === destroyed.size, stage + ' leaked geometry or instance buffers');
   const createDrawable = DrawableComponent.create;
   try {
     const slab = { type: 'box', ...defaultBoxDefinition, width: 3, bevelRadius: 0.2 };
-    const acquireSlab = (independent = false, invalidate = () => {}) =>
-      geometryManager.acquireMesh(slab, independent, invalidate);
+    const acquireSlab = (materialId = 0, invalidate = () => {}) =>
+      geometryManager.acquireMesh(slab, materialId, invalidate);
     function failAllocation(request, index) {
       failAt = allocations + index;
       try {
@@ -97,6 +97,27 @@ export async function verifyGeometryLifetime(check, renderer) {
       allReleased('Partial allocation');
     }
 
+    // Real batch allocation and lifetime, with synthetic binding identities.
+    // One asset can resolve to distinct bindings, even on the same pipeline.
+    const left = acquire(3), right = acquire(3);
+    const shared = left.batch;
+    const material = { pipeline: { settings: { transparent: false } } };
+    const other = { ...material };
+    check(left.selectBatch(material) === shared && right.selectBatch(material) === shared,
+      'Opaque bindings did not adopt their reservation');
+    failAllocation(() => right.selectBatch(other), 2);
+    check(right.batch === shared && buffers.size - destroyed.size === 7, 'Failed split damaged the original batch');
+    const split = right.selectBatch(other);
+    check(split !== shared && split.vertexBuffer === shared.vertexBuffer, 'Material split lost geometry sharing');
+    check(right.selectBatch(material) === shared && destroyed.has(split.modelMatrixBuffer),
+      'Rejoin retained an unused batch');
+    const late = acquire(3);
+    check(late.batch === shared && late.selectBatch(material) === shared, 'Late placement missed live batch');
+    late.release();
+    left.release();
+    right.release();
+    allReleased('Resolved material batches');
+
     const survivor = acquire();
     for (const index of [3, 7]) {
       failAllocation(acquireSlab, index);
@@ -104,7 +125,7 @@ export async function verifyGeometryLifetime(check, renderer) {
         'Failed replacement affected the original resource');
     }
     const replacementSlab = acquireSlab();
-    failAllocation(() => acquireSlab(true), 2);
+    failAllocation(() => acquireSlab(1), 2);
     const secondSlab = acquireSlab();
     check(secondSlab.batch === replacementSlab.batch && !destroyed.has(secondSlab.batch.vertexBuffer),
       'Failed independent allocation evicted a live batch');
@@ -115,7 +136,7 @@ export async function verifyGeometryLifetime(check, renderer) {
     secondSlab.release();
     allReleased('Replacement');
 
-    const a = acquire(), b = acquire(), custom = acquire(true);
+    const a = acquire(), b = acquire(), custom = acquire(1);
     check(a.batch === b.batch && a.batch !== custom.batch &&
       custom.batch.vertexBuffer === a.batch.vertexBuffer, 'Batch ownership');
     a.release();
@@ -211,12 +232,12 @@ export async function verifyGeometryLifetime(check, renderer) {
     const inFlight = pending.at(-1);
     let rebound;
     let invalidated = 0;
-    const oldCube = geometryManager.acquireCube(true, () => {
+    const oldCube = geometryManager.acquireCube(1, () => {
       invalidated++;
-      rebound = acquireSlab(false, () => invalidated++);
+      rebound = acquireSlab(0, () => invalidated++);
     });
-    const oldSlab = acquireSlab(false, () => invalidated++);
-    const oldCustom = acquireSlab(true, () => invalidated++);
+    const oldSlab = acquireSlab(0, () => invalidated++);
+    const oldCustom = acquireSlab(1, () => invalidated++);
     const adapter = await navigator.gpu.requestAdapter();
     const replacement = await adapter.requestDevice();
     try {
@@ -245,7 +266,7 @@ export async function verifyGeometryLifetime(check, renderer) {
       await Promise.resolve();
       check(freshPanel.meshDrawable.drawable === rebound.batch, 'New panel missed the replacement geometry');
       let lost = false;
-      const fresh = geometryManager.acquireCube(false, () => { lost = true; });
+      const fresh = geometryManager.acquireCube(0, () => { lost = true; });
       check(fresh.batch.vertexBuffer !== oldRequest.batch.vertexBuffer, 'Reused old device buffers');
       const error = await replacement.popErrorScope();
       check(!error, error?.message);

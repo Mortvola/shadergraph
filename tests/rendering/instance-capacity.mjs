@@ -25,16 +25,17 @@ export async function verifyInstanceCapacity(check, renderer, device) {
     selected = target;
     return outline.call(this, view, frame, target, ...args);
   };
-  const lease = geometryManager.acquireCube(false, () => {});
-  const mesh = lease.batch;
+  const leases = Array.from({ length: 2 * maxInstances + 1 }, () => geometryManager.acquireCube(1, () => {}));
+  const mesh = leases[0].batch;
   const capacity = maxInstances;
   let billboard;
   try {
     const create = await DrawableComponent.prepareBatch(mesh, 1);
-    const placements = Array.from({ length: 2 * capacity + 1 }, (_, i) => {
+    const placements = leases.map((lease, i) => {
       const node = new RenderNode();
       node.setPosition(i * 2, 0, 0);
       const component = create();
+      component.geometryLease = lease;
       component.color[0] = i;
       component.castShadows = i % capacity !== 1;
       node.addComponent(component);
@@ -115,7 +116,7 @@ export async function verifyInstanceCapacity(check, renderer, device) {
     check(rebuilt[1] !== pair[1], 'Reused disposed overflow');
     renderer.setOutlineMesh(null);
     renderer.scene.removeNode(root);
-    lease.release();
+    for (const lease of leases) lease.release();
     checkBuffers(0, 0, 'Last lease with overflow');
 
     // Billboard particles use the same instance layout without geometry buffers.
@@ -136,7 +137,7 @@ export async function verifyInstanceCapacity(check, renderer, device) {
   } finally {
     renderer.setOutlineMesh(null);
     root.detachSelf();
-    lease.release();
+    for (const lease of leases) lease.release();
     billboard?.dispose();
     pass.render = render;
     OutlinePass.prototype.render = outline;

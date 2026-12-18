@@ -135,7 +135,7 @@ class SceneGraph implements SceneGraphInterface {
                 : renderer.unlitRenderPass;
           if (!pass) continue;
 
-          let batch = c.drawable;
+          let batch = c.batchFor(material);
           if (batch.numInstances >= maxInstances && batch instanceof Drawable) {
             batch = batch.overflowBatch(this.overflowOwners);
           }

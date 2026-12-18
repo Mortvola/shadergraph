@@ -319,7 +319,7 @@ function verifyCylinderCache() {
   const leases = [];
   function acquire(changes) {
     const geometry = { type: 'cylinder', ...defaultCylinderDefinition, ...changes };
-    const lease = geometryManager.acquireMesh(geometry, false, () => {});
+    const lease = geometryManager.acquireMesh(geometry, 0, () => {});
     leases.push(lease);
     return lease.batch;
   }
@@ -343,20 +343,20 @@ async function verifyManagedGeometry(renderer, device) {
   const definition = { ...unit, height: 0.3, bevelRadius: 0.2 };
   const runtime = new MeshProps({ geometry: definition, castShadows: false, materialId: 1 }).runtime;
   const leases = [];
-  function acquire(geometry, independent = false) {
-    const lease = geometryManager.acquireMesh(geometry, independent, () => {});
+  function acquire(geometry, materialId = 0) {
+    const lease = geometryManager.acquireMesh(geometry, materialId, () => {});
     leases.push(lease);
     return lease;
   }
   try {
     const flat = acquire({ ...unit, bevelSegments: 64 });
-    const legacy = geometryManager.acquireCube(false, () => {});
+    const legacy = geometryManager.acquireCube(0, () => {});
     leases.push(legacy);
     check(flat.batch === legacy.batch && acquire(unit).batch === flat.batch, 'Unit box and Cube split');
     rejects(() => acquire({ ...unit, bevelSegments: 0 }), 'invalid detail on cache hit');
     const rounded = acquire(definition);
     const clamped = acquire({ ...definition, bevelRadius: 0.15 });
-    const custom = acquire(runtime.geometry, true);
+    const custom = acquire(runtime.geometry, 1);
     check(rounded.batch === clamped.batch, 'Clamped radii split');
     verifySharing(rounded.batch, custom.batch);
     check(counts.builds === 2 && counts.buffers === 8 && instances.size === 9, 'Equivalent meshes rebuilt');

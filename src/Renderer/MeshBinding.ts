@@ -70,12 +70,13 @@ export default class MeshBinding {
     };
     try {
       lease = 'geometry' in runtime
-        ? geometryManager.acquireMesh(runtime.geometry, id !== undefined, invalidate)
-        : geometryManager.acquireCube(id !== undefined, invalidate);
+        ? geometryManager.acquireMesh(runtime.geometry, id, invalidate)
+        : geometryManager.acquireCube(id, invalidate);
       this.pending = lease;
       previous?.release();
       const drawable = await DrawableComponent.create(lease.batch, id ?? { shaderDescriptor: litDescriptor });
       if (lease !== this.pending) return;
+      drawable.geometryLease = lease;
       drawable.materialRuntime = runtime.material;
       this.prepare(drawable);
       const old = this.current;

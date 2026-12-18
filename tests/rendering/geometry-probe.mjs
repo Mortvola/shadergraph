@@ -78,8 +78,16 @@ export function trackGeometry(device, include = () => true) {
     let expectedBytes = 0;
     for (const [key, entry] of entries) {
       const r = entry.resource;
+      const pool = entry.batches;
+      const groups = new Set([...pool.reservations.values(), ...pool.resolved.values()]);
+      let users = 0;
+      for (const group of groups) {
+        if (!group.users || group.mesh.vertexBuffer !== r.vertexBuffer ||
+            !instances.has(group.mesh.modelMatrixBuffer)) throw new Error(stage + ' stale batch for ' + key);
+        users += group.users;
+      }
       if (entry.key !== key || r.device !== device || (entry.users.size === 0) !== Boolean(idle?.has(entry)) ||
-          Boolean(entry.shared) !== (entry.sharedUsers > 0) || entry.sharedUsers > entry.users.size) {
+          users !== entry.users.size) {
         throw new Error(stage + ' invalid ownership for ' + key);
       }
       for (const buffer of [r.vertexBuffer, r.normalBuffer, r.texcoordBuffer, r.indexBuffer]) {

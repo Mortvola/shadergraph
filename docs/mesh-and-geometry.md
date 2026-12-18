@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1, M5.2.0 and M5.2.1 complete. M5.2.2 opaque material batching is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1 and M5.2.0 through M5.2.2 complete. M5.2.3 dynamic material overrides is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -765,7 +765,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
 - [ ] M5.2 Batch placements with compatible materials.
   - [x] [M5.2.0](#m520) Define compatibility and establish regression tests.
   - [x] [M5.2.1](#m521) Correct CPU matrix storage and split batches safely at capacity.
-  - [ ] M5.2.2 Batch compatible opaque placements.
+  - [x] [M5.2.2](#m522) Batch compatible opaque placements.
   - [ ] M5.2.3 Handle changes to scripted and animated material overrides.
   - [ ] M5.2.4 Verify shadows, picking, outlines and resource lifetime with batching enabled.
   - [ ] M5.2.5 Repeat benchmarks and publish measured improvements.
@@ -862,7 +862,7 @@ During rapid width changes the original shared surface, published preview, previ
 <a id="m520"></a>
 ### M5.2.0 — Material compatibility and regression tests
 
-**2026-12-17.** The [reference grouping model](../tests/rendering/mesh-batches.mjs) runs only in tests. Production still allocates independent batches for authored material IDs. The model predicts how many batches are needed for a frame and leaves the choice of runtime data structures to M5.2.2.
+**2026-12-17.** The [reference grouping model](../tests/rendering/mesh-batches.mjs) runs only in tests. At M5.2.0 the renderer allocated independent batches for authored material IDs. The model predicts how many batches are needed for a frame and serves as the comparison for [M5.2.2](#m522).
 
 | Input | Compatibility rule |
 | --- | --- |
@@ -887,7 +887,7 @@ During rapid width changes the original shared surface, published preview, previ
 | 64 alternating mirrored boxes | 1 | 1 | 64 |
 | The Music Room | 331 | 24 | 331 |
 
-At the current 160,000 GPU instance bytes per batch, 24 room batches would require 3,840,000 bytes. The renderer still allocates 52,960,000 bytes. Winding changes can cause several draws per batch. Measure actual draw counts and memory again after implementation.
+At the current 160,000 GPU instance bytes per batch, 24 room batches would require 3,840,000 bytes. The M5.2.0 renderer allocated 52,960,000 bytes. Winding changes can cause several draws per batch.
 
 <a id="m521"></a>
 ### M5.2.1 — Instance capacity and matrix storage
@@ -908,7 +908,23 @@ At the current 160,000 GPU instance bytes per batch, 24 room batches would requi
 
 **Verification.** Run `npm run bench:geometry` for the [capacity fixture](../tests/rendering/instance-capacity.mjs) or `npm run test:rendering` for the full WebGPU suite including FBX and particle regressions. The fixture checks matrices, colors, shadow ranges, picking, outline submission, growth, steady reuse, shrinkage, zero visible instances, recovery after a partial GPU allocation failure and disposal. It also exercises 1,001 billboard instances. Run `npm run test:inspector-saved` for scene persistence and lifetime checks.
 
-**The Music Room.** The read-only `npm run --silent bench:mesh -- 12 231` run returned 42,368,000 CPU matrix bytes (40.4 MiB) across 331 batches. The previous allocation formula gives 169,472,000 bytes (161.6 MiB). The benchmark reports `cpuMatrixBytes` separately from CPU geometry, GPU geometry and GPU instance buffers. The room still uses 331 draws, 52,960,000 GPU instance bytes and one 1,032-byte cube surface. The 24-batch projection remains a target.
+**The Music Room.** The read-only `npm run --silent bench:mesh -- 12 231` run returned 42,368,000 CPU matrix bytes (40.4 MiB) across 331 batches. The previous allocation formula gives 169,472,000 bytes (161.6 MiB). The benchmark reports `cpuMatrixBytes` separately from CPU geometry, GPU geometry and GPU instance buffers. The M5.2.1 room used 331 draws, 52,960,000 GPU instance bytes and one 1,032-byte cube surface.
+
+<a id="m522"></a>
+### M5.2.2 — Opaque material batching
+
+**Completed 2026-12-17.** Each live [geometry entry](../src/Renderer/GeometryManager.ts) owns a [mesh batch pool](../src/Renderer/MeshBatchPool.ts). A material ID reserves instance storage while the material loads. This lets simultaneous placements share the initial allocation. Before submission, the renderer resolves the placement's effective material once and selects the batch by object identity within that geometry pool. Legacy Cubes and equivalent Mesh boxes can share a batch. The ordinary unchanged path compares identities without searching the pool, comparing shader values or resolving authored properties.
+
+**Isolation and lifetime.** [Managed components](../src/Renderer/Drawables/DrawableComponent.ts) use private batches for placement-specific uniforms, transparent materials and decals. Particles, imported models and editor helpers keep their original paths. An override can split from a group and rejoin it when the shared binding returns. A sole user can change keys in place. A split allocates the replacement before releasing the previous batch, so a failed allocation can be retried. The last user releases its instance buffers and any overflow immediately. Geometry stays live for the remaining leases. Hidden placements and cached scenes keep their leases under the existing ownership policy.
+
+| Workload | Batches before → after | Main draws before → after | CPU matrix bytes before → after | GPU instance bytes before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 64 rounded boxes with four materials | 64 → 4 | 64 → 4 | 8,192,000 → 512,000 | 10,240,000 → 640,000 |
+| The Music Room | 331 → 24 | 331 → 24 | 42,368,000 → 3,072,000 | 52,960,000 → 3,840,000 |
+
+**Verification.** Run `npm run test:rendering` and the read-only `npm run --silent bench:mesh -- 12 231` with the original project. The [benchmark](../tests/performance/mesh.mjs) checks actual groups against the independent reference, enforces allocation peaks and confirms zero additional geometry work after warm-up. The room drew all 331 placements using one 1,032-byte surface. Its 41-frame median was 3.9 ms at 1400 × 1050, with a 7.0 ms p95. Treat timing as advisory. The alternating mirrored grid still needed 64 draws in one batch.
+
+The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and independent bindings, pixel colors, picking, shadow ranges and rejoining after resets. Synthetic transparent and decal bindings exercise the selector and restoration of opaque grouping. The [lifetime checks](../tests/rendering/geometry-lifetime.mjs) cover identical asset IDs resolving to distinct objects, allocation failure and late arrivals. The [capacity fixture](../tests/rendering/instance-capacity.mjs) submits 2,001 separate leases through the shared material path. M5.2.3 will extend coverage of live overrides and animation transitions. M5.2.4 will verify selection and lifetime across combined scenarios.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
@@ -932,6 +948,7 @@ Use the existing **The Music Room** project, **Reference Photo** camera and **4:
 | M2 | How should existing scaled cubes gain bevels? | Avoid automatic scale baking. Check parent scale, child transforms, negative scale and animation before offering conversion. |
 | [M4.0](#m40) | What is the override unit for profile edits? | The complete ordered profile. Radial count and caps remain independent when Shape is inherited. |
 | [M4.0](#m40) | Which profile paths are supported? | Straight segments with nondecreasing heights, horizontal steps and optional axis endpoints. Defer return paths and curved segments. |
+| [M5.2.2](#m522) | How should material loading and submission share storage? | Reserve by asset ID and choose the submitted batch by effective material identity within each live geometry. |
 | [M5.2.1](#m521) | What happens when a mesh fills its instance buffers? | Keep the 1,000-instance layout and reuse additional batches while visible demand requires them. |
 | [M5.2.0](#m520) | Which placements can share an opaque batch? | Group by live geometry and effective material within one pass, subject to capacity. Preserve placement-specific data. |
 | M5 | Should unused geometry remain cached? | Decided in [M5.1.1](#m511). Evict on final lease release in the editor and runtime. Keep the bounded retention experiment for future comparisons. |
