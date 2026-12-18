@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 complete. M5.5.1 deletion and history verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 through M5.5.1 complete. M5.5.2 scene switching and project closure are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -782,7 +782,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.4.4](#m544) Repeat the editing benchmarks and publish comparisons.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
   - [x] [M5.5.0](#m550) Audit ownership, define lifetime expectations and identify measurement gaps.
-  - [ ] M5.5.1 Verify deletion, component removal, undo/redo and shared ownership.
+  - [x] [M5.5.1](#m551) Verify deletion, component removal, undo/redo and shared ownership.
   - [ ] M5.5.2 Verify scene switching, caching and project closure with shared, private and overflow batches.
   - [ ] M5.5.3 Verify renderer recreation, device invalidation and outstanding asynchronous work.
   - [ ] M5.5.4 Repeat lifecycle stress tests and publish resource and memory measurements.
@@ -1308,6 +1308,22 @@ Run `npm run test:rendering` for the [ownership checks](../tests/rendering/geome
 - **M5.5.2.** Combine private and overflow batches with cached scene switches. Check before and after the next frame because overflow trimming occurs at frame completion. Cover project closure during loading and an active scene outside the project tree. Verify ownership before closure and zero resources after disposal.
 - **M5.5.3.** The current renderer recreation test closes scenes and restarts tracking after renderer initialization because 2D buffers share instance labels. Track surviving mesh ownership across that gap. Distinguish same-device canvas replacement from device loss. Test queued and blocked edits, including bindings without a displayed lease, and stale callbacks after reacquisition. Automatic renderer recovery is outside this verification.
 - **M5.5.4.** Repeat the combined transitions. Compare equivalent checkpoints for growth, publish peak and final byte counts, and report asynchronous work before and after settlement. Keep instrumentation out of production paths.
+
+<a id="m551"></a>
+### M5.5.1 — Deletion and history with shared geometry
+
+**2026-12-18.** Run `npm run test:inspector-saved` for the [removal fixture](../tests/rendering/mesh-removal.mjs). Two scene-owned Mesh nodes and two placements of the same legacy Cube prefab initially share one unit-box surface and one batch. The fixture drives persisted scene operations while delaying individual drawable replacements. The private tint and temporary width changes are runtime-only so restoring a node uses its saved definition.
+
+| Transition | Verified result |
+| --- | --- |
+| Remove the Board mesh during preparation | Board stays in the tree. Three placements retain the original batch. The late result cannot publish. Undo, redo and undo again reuse live geometry. |
+| Move Board under Group, undo and redo during preparation | The same binding and pending lease survive all three moves. The prepared width becomes visible in the new location. |
+| Delete Group with a private tint and a pending child replacement | The private batch and replacement surface are released. Both prefab placements keep their original shared batch. Late completion acquires no lease. |
+| Undo and redo Group deletion | Both restored meshes reuse the sibling geometry without a build. Redo leaves two submitted placements. |
+| Delete an ordinary wrapper containing a prefab | The nested placement releases its lease and the other placement keeps its drawable and batch. See the [history limitation](scene-history-testing.md#mixed-subtree-history). |
+| Delete the final prefab placement, undo and redo | Deletion leaves zero tracked buffers before another frame. Undo builds once with fresh vertex and instance buffers. Redo returns to zero. |
+
+The ownership checks passed without changes to production resource management. The mixed-subtree history limitation is separate from GPU cleanup.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

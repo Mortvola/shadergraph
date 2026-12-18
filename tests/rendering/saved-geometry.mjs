@@ -13,6 +13,7 @@ import { check } from '../inspector/input.mjs';
 import { verifyLatheStress, verifyMeshStress, verifyRotationStress } from './mesh-stress.mjs';
 import { delayReplacement, verifyEditingView } from './mesh-editing.mjs';
 import { measureRetention } from './geometry-retention.mjs';
+import { verifyMeshRemoval } from './mesh-removal.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
 async function ready(scene, nodes) {
@@ -26,7 +27,7 @@ async function ready(scene, nodes) {
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
 window.verifySavedGeometry = async ({
-  projectId, world, stage, meshStage, workshop, gallery, shapes, table, latheStage,
+  projectId, world, stage, lifetime, meshStage, workshop, gallery, shapes, table, latheStage,
 }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
@@ -159,6 +160,7 @@ window.verifySavedGeometry = async ({
     const closed = ownership('Project close', bindings);
     check(Object.values(closed).every(value => value === 0), 'Project retained mesh resources');
     bindings.length = 0;
+    await verifyMeshRemoval({ lifetime, ready, draw, counts, ownership, checkBuffers });
     const panels = await Scene.fromDescriptor(meshStage);
     const shadows = renderer.directionalShadows;
     const render = shadows.render;

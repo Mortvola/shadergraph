@@ -30,6 +30,7 @@ try {
   const rig = await createScene(db, 'Rig');
   const box = await createScene(db, 'Box');
   const emitter = await createScene(db, 'Emitter');
+  const lifetime = await createScene(db, 'Mesh ownership');
   const meshStage = await createScene(db, 'Mesh stage');
   const panel = await createScene(db, 'Panel');
   const rack = await createScene(db, 'Rack');
@@ -51,11 +52,11 @@ try {
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
   const assets = [
-    world, stage, rig, box, emitter, meshStage, panel, rack, workshop, gallery, display,
+    world, stage, rig, box, emitter, lifetime, meshStage, panel, rack, workshop, gallery, display,
     table, leg, frame, room, latheStage, ...turnings, ...models,
   ];
   for (const asset of assets) {
-    const type = [world, stage, meshStage, workshop, gallery, table, room, latheStage].includes(asset)
+    const type = [world, stage, lifetime, meshStage, workshop, gallery, table, room, latheStage].includes(asset)
       ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
       [asset.name, type, asset.id, project.rootFolder]);
@@ -90,6 +91,15 @@ try {
   const place = (parent, prefab) => request('tree-nodes/' + parent.id, {
     parentNodeId: parent.rootNodeId, modifierNodeId: null, pathId: null, subSceneId: prefab.id,
   });
+  const addObject = (name, component) => request('scene-objects/' + lifetime.id, {
+    parentNodeId: lifetime.rootNodeId, modifierNodeId: null, pathId: null, name, component,
+  });
+  const mesh = { type: 'Mesh', props: {} };
+  await addObject('Group', mesh);
+  await addObject('Board', mesh);
+  const { root: wrapper } = await addObject('Wrapper');
+  await place(lifetime, box);
+  await place({ id: lifetime.id, rootNodeId: wrapper.id }, box);
   for (const [i, model] of models.entries()) {
     await request('scene-objects/' + model.objectId + '/components/Mesh/presence', {
       previous: null, value: { geometry: shapes[i] },
@@ -127,7 +137,7 @@ try {
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;
   const original = await cubeProps();
-  const fixtures = JSON.stringify({ world, stage, meshStage, workshop, gallery, shapes, table,
+  const fixtures = JSON.stringify({ world, stage, lifetime, meshStage, workshop, gallery, shapes, table,
     latheStage, projectId: project.id });
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
     evaluate(`window.verifySavedGeometry(${fixtures})`),

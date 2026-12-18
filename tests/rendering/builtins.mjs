@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { installTintMaterial } from './tint-material.mjs';
 import { vec4 } from 'wgpu-matrix';
 import { verifyMeshBatches } from './mesh-batches.mjs';
 import { RenderView } from '../../src/Renderer/RenderView';
@@ -46,15 +47,7 @@ window.verifyBuiltins = async () => {
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Blue', shaderId: 1, properties: [] }));
 
-  const exposed = window.structuredClone(litDescriptor);
-  exposed.properties = [{ propertyId: 'tint', name: 'Tint', dataType: 'color', value: [1, 1, 1, 1] }];
-  const stage = exposed.graphDescriptor.fragment;
-  stage.nodes.push({ id: 2, type: 'property', name: 'Tint' });
-  stage.edges.push([{ id: 2, port: 'Tint' }, { id: 1, port: 'rgb' }]);
-  shaderManager.shaders.set(2, { id: 2, descriptor: exposed });
-  const item = new MaterialItem(materialManager, { id: 2, name: 'Live', shaderId: 2, properties: [] });
-  item.syncShader(exposed);
-  materialManager.materialItems.set(2, item);
+  const { exposed, item } = installTintMaterial();
 
   const scene = {};
   function makeNode(id, components) {

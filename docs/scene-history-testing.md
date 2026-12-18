@@ -67,6 +67,13 @@ The integration tests exercise previews, cancellation, invalid input, one-step h
 7. Drag a parent in the viewport. Check that the child follows and can be picked at its new location. Undo once to restore the whole drag. Set the parent’s X scale to zero, verify the collapsed child cannot be picked, then restore the scale and pick it again.
 8. Preview a track keyed only on Translate X. Check that Y and Z retain their values. Stop playback and check that the authored position returns.
 
+<a id="mixed-subtree-history"></a>
+## Known limitation with mixed subtrees
+
+**2026-12-18.** With game-server `502b739`, deleting an ordinary parent containing a prefab placement can succeed without creating an undo entry. In the [M5.5.1 fixture](mesh-and-geometry.md#m551), moving Board under Group and then deleting Group with a prefab child left **Move Board** at the top of history. Undo tried to move a deleted node and reported that the hierarchy no longer matched.
+
+The server's `app/Models/SubtreeHistory.ts` excludes prefab modifiers when capturing an ordinary subtree. [Scene.deleteNode](../src/Scene/Types/Scene.ts) records deletion only when the server returns a history token. The current tests verify mixed-subtree cleanup separately from undoable ordinary subtree deletion and standalone prefab deletion. A follow-up should cover capture and replay of mixed subtrees and prevent stale history actions when a deletion lacks a token.
+
 ## Prefab path identity
 
 The integration suite deliberately makes an inner node's XOR path equal to the outer root's ID after saving a name override. It checks that the editor rejects the ambiguous hierarchy and that the server rejects targeted and legacy writes, child attachments and prefab placements. Removing the conflicting fixture restores the original override without extra children.
