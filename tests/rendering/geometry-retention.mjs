@@ -111,6 +111,7 @@ export async function measureRetention({ workshop, ready, draw, counts, checkBuf
     async function measure(policy, key) {
       const bevel = key === 'bevelRadius';
       const steps = bevel ? 63 : 300;
+      const requests = bevel ? steps : steps / 5;
       const capacity = Math.min(policy.limit, Math.floor(policy.byteLimit / (2 * panelBytes)));
       const expectedHits = bevel ? Math.min(31, capacity) : 0;
       const before = { ...counts };
@@ -141,7 +142,7 @@ export async function measureRetention({ workshop, ready, draw, counts, checkBuf
       });
       const builds = counts.builds - before.builds;
       const uploads = counts.bytes - before.bytes;
-      check(result.hits === expectedHits && result.liveHits === 1 && result.misses === steps - expectedHits &&
+      check(result.hits === expectedHits && result.liveHits === 1 && result.misses === requests - expectedHits &&
         result.peakEntries === capacity && result.evictions === (capacity ? builds - capacity : 0) &&
         result.peakBytes === capacity * 2 * panelBytes && builds === result.misses &&
         uploads === builds * panelBytes && counts.buffers - before.buffers === builds * 4 &&

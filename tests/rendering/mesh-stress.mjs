@@ -79,8 +79,8 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
           const displayed = front.meshDrawable;
           check(edit.preview(value), 'Mesh preview rejected at ' + i);
           check(front.meshLoading && front.meshDrawable === displayed, 'Lost displayed mesh at ' + i);
-          const held = i <= interval ? 2 : 3;
-          checkBuffers(held, held, 'Pending preview ' + i);
+          const held = i <= interval ? 1 : 2;
+          checkBuffers(held, held, 'Queued preview ' + i);
           if (i % interval === 0) {
             await ready(scene, [front]);
             checkBuffers(2, 2, 'Published preview ' + i);
@@ -100,13 +100,11 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
         geometryBytes: counts.bytes - before.bytes, instanceBuffers: counts.instanceBuffers - before.instanceBuffers,
         instanceBytes: counts.allocatedInstanceBytes - before.allocatedInstanceBytes, peak,
       };
-      // M5.4.0 baseline. Replace these eager allocation budgets when previews are consolidated.
-      // Multiple bursts can hold the shared original, the last publication,
-      // the pending replacement and its successor at the same time.
-      const surfaces = interval > 1 && interval < steps ? 4 : 3;
-      check(result.builds === steps && result.geometryBuffers === steps * 4 &&
-        result.geometryBytes === steps * 8936 && counts.writes === before.writes &&
-        result.instanceBuffers === steps * 3 && result.instanceBytes === steps * 160000,
+      const groups = steps / interval;
+      const surfaces = groups === 1 ? 2 : 3;
+      check(result.builds === groups && result.geometryBuffers === groups * 4 &&
+        result.geometryBytes === groups * 8936 && counts.writes === before.writes &&
+        result.instanceBuffers === groups * 3 && result.instanceBytes === groups * 160000,
         'Unexpected preview allocations ' + JSON.stringify(result));
       check(peak.geometryBytes === surfaces * 8936 && peak.instanceBytes === surfaces * 160000,
         'Unexpected preview peak ' + JSON.stringify(result));

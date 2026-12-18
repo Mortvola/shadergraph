@@ -206,11 +206,14 @@ export async function verifyGeometryLifetime(check, renderer) {
     const visible = panel.meshDrawable;
     failAt = allocations + 3;
     resize(4);
+    await Promise.resolve();
     check(panel.scene.treeError && !panel.meshLoading && panel.meshDrawable === visible &&
       !destroyed.has(initial.batch.vertexBuffer), 'Allocation failure removed the visible panel');
     resize(5);
+    await Promise.resolve();
     const slow = pending.at(-1);
     resize(6);
+    await Promise.resolve();
     const rejected = pending.at(-1);
     rejected.reject(failure);
     slow.resolve({ drawable: slow.batch });
@@ -220,6 +223,7 @@ export async function verifyGeometryLifetime(check, renderer) {
       'Stale completion or rejection displaced the visible panel');
     panel.scene.treeError = 'Hierarchy error';
     resize(7);
+    await Promise.resolve();
     const recovered = pending.at(-1);
     recovered.resolve({ drawable: recovered.batch });
     await Promise.resolve();
@@ -229,6 +233,7 @@ export async function verifyGeometryLifetime(check, renderer) {
     panel.scene.treeError = null;
     check(!panel.scene.treeError, 'Mesh recovery retained a stale error');
     resize(8);
+    await Promise.resolve();
     const inFlight = pending.at(-1);
     let rebound;
     let invalidated = 0;

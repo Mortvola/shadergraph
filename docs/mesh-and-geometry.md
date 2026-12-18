@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 complete. M5.4.1 preview consolidation is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 through M5.4.1 complete. M5.4.2 temporary resource limits are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -776,7 +776,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.3.3](#m533) Repeat benchmarks and publish measured results.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
   - [x] [M5.4.0](#m540) Measure preview publications, geometry builds and temporary GPU allocations. Set acceptance criteria.
-  - [ ] M5.4.1 Consolidate superseded geometry previews before acquiring resources.
+  - [x] [M5.4.1](#m541) Consolidate superseded geometry previews before acquiring resources.
   - [ ] M5.4.2 Bound temporary geometry, instance buffers and pending work.
   - [ ] M5.4.3 Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
   - [ ] M5.4.4 Repeat the editing benchmarks and publish comparisons.
@@ -1152,6 +1152,21 @@ Each new surface uses four immutable geometry buffers. Each new batch reserves t
 - **M5.4.2.** Limit each edited placement to its displayed mesh and one replacement in addition to the shared original. Cap allocations at four geometry buffers (8,936 bytes) and three instance buffers (160,000 bytes) per target build in this fixture. Bound queued requests independently of burst length. Keep [immediate eviction](#m511) and preserve the zero-build behavior for equivalent clamped values.
 - **M5.4.3.** Keep the last valid drawable, bounds and picking consistent until publication. Verify that stale, failed, cancelled and disposed requests cannot publish later. Cover commit and cancellation before queued work runs, a single undo entry per committed gesture, undo without rebuilding the shared original, redo, prefab transfer and reopen. Release all tracked buffers on close.
 - **M5.4.4.** Repeat three trials under comparable conditions. Compare counts and peaks against the targets and investigate median timing increases over 25%. Check static rendering and navigation against [M5.3.3](#m533). Report any remaining allocation costs separately from visible preview latency.
+
+<a id="m541"></a>
+### M5.4.1 — Consolidate geometry previews
+
+**2026-12-18.** [MeshBinding](../src/Renderer/MeshBinding.ts) queues one microtask per binding on the first geometry change. Property updates remain synchronous. The task acquires the latest geometry and material, even if no frame is drawn. Initial creation and material-only changes still start immediately. Separate browser events can each trigger a build, so these results apply to synchronous bursts.
+
+Loading covers both queued and in-flight work. A geometry change immediately releases any pending replacement so an already-resolved material promise cannot publish stale geometry. The displayed drawable and bounds stay in place until replacement succeeds. Detaching the binding cancels queued work.
+
+| Workload | Builds before → after | Published | Geometry bytes allocated | Instance bytes allocated | Peak surfaces |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rendered bevel | 63 → 63 | 63 | 562,968 | 10,080,000 | 3 |
+| Single width burst | 300 → 1 | 1 | 8,936 | 160,000 | 2 |
+| Grouped width edits | 300 → 60 | 60 | 536,160 | 9,600,000 | 3 |
+
+**Verification.** One `npm run test:inspector-saved` run met all [baseline targets](#m540) for builds, allocations and peaks. The [retention experiment](../tests/rendering/geometry-retention.mjs) now measures 60 width acquisitions from 300 property changes. `npm run test:scene-history` covers stale completions, material changes and disposal before acquisition. `npm run test:rendering` exercises allocation failures, overlapping replacements and device invalidation. M5.4.2 will check resource limits beyond these fixtures. Timing comparisons remain scheduled for M5.4.4.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

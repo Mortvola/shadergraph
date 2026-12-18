@@ -19,7 +19,7 @@ function load(file, imports = {}) {
   });
   const exports = {};
   vm.runInNewContext(outputText, {
-    exports, Error, TypeError, RangeError, setTimeout, clearTimeout,
+    exports, Error, TypeError, RangeError, setTimeout, clearTimeout, queueMicrotask: globalThis.queueMicrotask,
     require: (id) => id === 'mobx' ? mobx : imports[id] ?? {},
   }, { filename: file });
   return exports;
@@ -3851,10 +3851,18 @@ test('Mesh keeps its displayed geometry and bounds until the latest replacement 
   near(bounds.max, [9, 4, 3]);
   const resize = width => props.applyModifications({ geometry: { width } }, false);
   resize(4);
+  await Promise.resolve();
+  // The old completion is already ahead of the queued replacement.
+  pending[1].resolve({});
+  resize(5);
   resize(8);
+  assert.equal(node.meshLoading, true);
+  assert.equal(node.meshRuntime.geometry.width, 8);
+  assert.equal(pending.length, 2);
   assert.equal(node.meshDrawable, first);
   near(node.meshWorldBounds.max, [9, 4, 3]);
-  await complete(1);
+  await Promise.resolve();
+  assert.equal(pending.length, 3);
   assert.equal(node.meshDrawable, first);
   node.meshRuntime.castShadows = false;
   await complete(2);
@@ -3865,6 +3873,7 @@ test('Mesh keeps its displayed geometry and bounds until the latest replacement 
   assert.equal(node.meshWorldBounds, bounds);
   near(bounds.max, [9, 13, 3]);
   resize(6);
+  await Promise.resolve();
   pending[3].reject(new Error('Material unavailable'));
   await new Promise(setImmediate);
   assert.equal(node.meshLoading, false);
@@ -3874,12 +3883,39 @@ test('Mesh keeps its displayed geometry and bounds until the latest replacement 
   parent.transformRuntime.setPosition(2, 3, 4);
   near(node.meshWorldBounds.max, [6, 15, 7]);
   resize(10);
+  await Promise.resolve();
   node.releaseBindings();
   await complete(4);
   assert.equal(node.scene.meshErrors.size, 0);
   assert.equal(node.meshDrawable, undefined);
   assert.equal(node.meshWorldBounds, undefined);
   assert.equal(node.renderNode.components.size, 0);
+});
+
+test('Mesh combines queued geometry with the latest material and drops queued work on disposal', async t => {
+  const acquire = t.mock.method(cubeGeometry, 'acquireMesh');
+  const node = transformNode(1, {}, { Mesh: { geometry: { width: 1 } } });
+  assert.equal(acquire.mock.callCount(), 1);
+  await new Promise(globalThis.setImmediate);
+  const props = node.sceneObject.components.Mesh;
+  const change = (width, materialId) => props.applyModifications({ geometry: { width }, materialId }, false);
+  change(2, 1);
+  change(3, 2);
+  assert.equal(node.meshLoading, true);
+  assert.equal(acquire.mock.callCount(), 1);
+  await new Promise(globalThis.setImmediate);
+  assert.equal(acquire.mock.callCount(), 2);
+  assert.equal(node.meshDrawable.material, 2);
+  assert.equal(node.meshWorldBounds.max[0], 1.5);
+  node.meshRuntime.materialId = 3;
+  assert.equal(acquire.mock.callCount(), 3);
+  await new Promise(globalThis.setImmediate);
+  change(4, 4);
+  node.releaseBindings();
+  await new Promise(globalThis.setImmediate);
+  assert.equal(acquire.mock.callCount(), 3);
+  assert.equal(node.meshLoading, false);
+  assert.equal(node.meshDrawable, undefined);
 });
 
 test('Mesh descriptors survive saves, guarded edits, component history and subtree restoration', async () => {

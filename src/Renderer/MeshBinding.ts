@@ -11,6 +11,7 @@ import { litDescriptor } from './shaders/descriptors/LitDescriptor';
 // preparation may finish out of order, so only the pending lease can publish.
 export default class MeshBinding {
   private hasError = false;
+  private geometryQueued = false;
   private current?: GeometryLease;
   private pending?: GeometryLease;
   drawable?: DrawableComponent;
@@ -26,13 +27,28 @@ export default class MeshBinding {
     runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
     runtime.onMaterialChange = () => {
       this.materialChanged();
-      void this.refresh();
+      if (!this.geometryQueued) void this.refresh();
     };
-    if ('geometry' in runtime) runtime.onGeometryChange = () => { void this.refresh(); };
+    if ('geometry' in runtime) runtime.onGeometryChange = () => this.queueGeometry();
     void this.refresh();
   }
 
-  get loading() { return !!this.pending; }
+  get loading() { return this.geometryQueued || !!this.pending; }
+
+  private queueGeometry() {
+    if (this.geometryQueued) return;
+    this.geometryQueued = true;
+    // An earlier material promise may already have a continuation queued.
+    // Revoke its right to publish before yielding to the microtask queue.
+    this.pending?.release();
+    this.pending = undefined;
+    queueMicrotask(() => {
+      if (!this.geometryQueued) return;
+      this.geometryQueued = false;
+      // Read both geometry and material from the latest runtime state.
+      void this.refresh();
+    });
+  }
 
   // Project local bounds through the world basis, including negative scale and
   // shear. Keep the displayed bounds until the new drawable is ready.
@@ -103,6 +119,7 @@ export default class MeshBinding {
   }
 
   private detach() {
+    this.geometryQueued = false;
     this.runtime.bindDrawable(undefined);
     if (this.drawable) this.node.removeComponent(this.drawable);
     this.drawable = undefined;
