@@ -4075,6 +4075,26 @@ test('Mesh live edits save once, reject invalid prefixes and preserve nested mat
     const owner = node.sceneObject.components.Mesh;
     const target = fields.depth.target(owner, node);
     const writes = t.mock.method(Http.default, 'put');
+    const flush = () => new Promise(globalThis.setImmediate);
+    await flush();
+    for (const stage of ['queued', 'preparing', 'published']) {
+      const cancel = scene.beginPropertyEdit(node, target);
+      assert.ok(cancel.preview(4));
+      assert.equal(scene.canUndoScene, true);
+      if (stage === 'preparing') await Promise.resolve();
+      if (stage === 'published') await flush();
+      assert.equal(node.meshLoading, stage !== 'published');
+      assert.equal(node.meshWorldBounds.max[2], stage === 'published' ? 2 : 0.5);
+      cancel.cancel();
+      await flush();
+      await scene.pendingSaves;
+      assert.equal(writes.mock.callCount(), 0);
+      assert.equal(scene.sceneUndo.length, 0);
+      assert.equal(scene.canUndoScene, false);
+      assert.equal(owner.geometry.depth.override, false);
+      assert.equal(node.meshRuntime.geometry.depth, 1);
+      assert.equal(node.meshWorldBounds.max[2], 0.5);
+    }
     const bad = scene.beginPropertyEdit(node, target);
     assert.ok(bad.preview(3));
     assert.equal(bad.preview(0), false);
@@ -4088,8 +4108,11 @@ test('Mesh live edits save once, reject invalid prefixes and preserve nested mat
     const edit = scene.beginPropertyEdit(node, target);
     for (const value of [2, 2.5, 2.55]) assert.ok(edit.preview(value));
     assert.equal(writes.mock.callCount(), 0);
-    edit.commit();
+    assert.equal(node.meshLoading, true);
+    assert.ok(edit.commit());
     await scene.pendingSaves;
+    await flush();
+    assert.equal(node.meshWorldBounds.max[2], 2.55 / 2);
     assert.equal(writes.mock.callCount(), 1);
     assert.equal(scene.sceneUndo.length, 1);
     scene.setComponentProperty(node, fields.materialId.target(owner, node), 0);

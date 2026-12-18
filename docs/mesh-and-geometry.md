@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 through M5.4.2 complete. M5.4.3 editing correctness is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 through M5.4.3 complete. M5.4.4 editing benchmarks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -778,7 +778,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.4.0](#m540) Measure preview publications, geometry builds and temporary GPU allocations. Set acceptance criteria.
   - [x] [M5.4.1](#m541) Consolidate superseded geometry previews before acquiring resources.
   - [x] [M5.4.2](#m542) Bound temporary geometry, instance buffers and pending work.
-  - [ ] M5.4.3 Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
+  - [x] [M5.4.3](#m543) Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
   - [ ] M5.4.4 Repeat the editing benchmarks and publish comparisons.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
@@ -1182,6 +1182,19 @@ The limit covers both Mesh and Cube bindings. It does not cancel shared material
 - `npm run test:scene-history` exercises 300 edits with the same blocked material, a switch to a second material and 300 further changes. Rejecting an obsolete request starts only the latest replacement. The test also covers late completion and disposal with both slots occupied.
 - `npm run test:rendering` uses [64-segment beveled boxes](../tests/rendering/geometry-lifetime.mjs) with delayed drawable creation and real GPU buffers. Across initial creation and 303 edits, four builds allocated 16 geometry and 12 instance buffers. The isolated placement peaked at two surfaces and 320,000 instance bytes. Both counts returned to zero on close. Separate checks inject allocation and material failures.
 - `npm run test:inspector-saved` checks the [M5.4.1 budgets](#m541) with a shared original, including fully rendered bevel previews and grouped edits.
+
+<a id="m543"></a>
+### M5.4.3 — Editing during drawable replacement
+
+**2026-12-18.** The [editing fixture](../tests/rendering/mesh-editing.mjs) delays publication of one real drawable while other placements continue updating. Releasing the delayed result also lets the test detect a stale drawable that briefly received a lease before a newer result replaced it. The checks passed with the M5.4.2 renderer unchanged.
+
+| Command | Coverage |
+| --- | --- |
+| `npm run test:scene-history` | Cancel before acquisition, during preparation and after publication. Each restores the inherited value and bounds with zero property writes, undo entries or local overrides. Committing several queued changes saves the final value once and creates one undo entry. |
+| `npm run test:inspector-saved` | Compare outlined frames, shadow caster identity, world bounds and ray hits while widening a panel. The displayed surface stays consistent through cancellation and a commit followed by undo and redo before the original replacement finishes. Undo reuses the shared mesh. Removing the component or closing the scene during preparation prevents late publication. |
+| `npm run test:rendering` | Exercise allocation failures, rejected preparations, recovery, stale completions and device replacement in the [lifetime checks](../tests/rendering/geometry-lifetime.mjs). |
+
+The [nested prefab test](../tests/rendering/mesh-stress.mjs) also reverts a pending width override, undoes the revert and applies the pending override to Rack. Revert leaves all 100 panels on the original mesh. Apply converges on one shared replacement. Transfer undo, redo and 20 reopen cycles verify inheritance and persistence. These checks run outside the timed gestures. Compare the individual editing workloads against [M5.4.0](#m540) because the extra history operations change whole-suite totals.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

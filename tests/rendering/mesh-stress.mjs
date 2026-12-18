@@ -4,6 +4,7 @@ import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
 import { lathes } from './showcase/studio.mjs';
 import { projectedWindingDraws } from './mesh-winding.mjs';
 import { expectedMeshBatches } from './mesh-batches.mjs';
+import { delayReplacement } from './mesh-editing.mjs';
 import { check } from '../inspector/input.mjs';
 
 // A hundred placements of Rack each inherit the same rounded Panel. Drive the
@@ -149,13 +150,21 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     await history('undo');
     check(batch(front) === shared && counts.builds === committed, 'Undo rebuilt shared original');
     checkBuffers(1, 1, 'Undo width');
-    await history('redo');
-    check(batch(front) !== shared && owner.geometry.width.override, 'Missing width redo');
-    const transfer = scene.getApplyTargets(front, 'Mesh', 'geometry.width')
-      .find(item => item.label === 'Apply as override in Rack');
-    check(transfer, 'Missing nested Mesh transfer');
-    transfer.action();
-    await scene.pendingSaves;
+    const changeOverride = async (direction, label) => delayReplacement(async () => {
+      await scene.stepSceneHistory(direction);
+      check(front.meshLoading && owner.geometry.width.override && batch(front) === shared &&
+        batch(sibling) === shared, 'Missing pending width override');
+      const target = scene.getApplyTargets(front, 'Mesh', 'geometry.width').find(item => item.label === label);
+      check(target, 'Missing ' + label);
+      target.action();
+      await scene.pendingSaves;
+    });
+    const reverted = await changeOverride('redo', 'Revert Override');
+    await ready(scene, nodes);
+    check(!reverted.geometryLease && !owner.geometry.width.override && !scene.saveErrors.size &&
+      nodes.every(n => batch(n) === shared && n.meshRuntime.geometry.width === 1), 'Pending revert failed');
+    checkBuffers(1, 1, 'Pending revert');
+    await changeOverride('undo', 'Apply as override in Rack');
     await ready(scene, nodes);
     check(!scene.saveErrors.size && nodes.every(n => batch(n) === batch(front)) && !owner.geometry.width.override,
       'Nested transfer did not converge on one geometry');

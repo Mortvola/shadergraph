@@ -11,6 +11,7 @@ import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { check } from '../inspector/input.mjs';
 import { verifyLatheStress, verifyMeshStress, verifyRotationStress } from './mesh-stress.mjs';
+import { delayReplacement, verifyEditingView } from './mesh-editing.mjs';
 import { measureRetention } from './geometry-retention.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
@@ -168,6 +169,9 @@ window.verifySavedGeometry = async ({
       const pick = x => panels.root.renderNode.modelHitTest([x, 1 + x, 4, 1], [0, 0, -1, 0])?.node;
       await draw(2);
       check(caster === front.meshDrawable.drawable && pick(0) === front.renderNode, 'Missing rounded caster or hit');
+      await verifyEditingView({
+        panels, front, back, renderer, draw, ready, counts, caster: () => caster, checkBuffers,
+      });
       const props = back.sceneObject.components.Mesh;
       props.applyModifications({ geometry: { bevelRadius: 0 } }, true);
       await ready(panels, [back]);
@@ -278,6 +282,24 @@ window.verifySavedGeometry = async ({
       await ready(panels, [back]);
       check(collapsed.mesh.indexCount === 2880 && collapsed === back.meshDrawable.drawable
         && counts.builds === collapseBuilds, 'Equivalent capsule heights rebuilt geometry');
+
+      const removed = await delayReplacement(async () => {
+        front.sceneObject.components.Mesh.applyModifications({ geometry: { height: 3 } }, true);
+        await Promise.resolve();
+        check(front.meshLoading, 'Expected replacement before component removal');
+        front.sceneObject.removeComponent('Mesh');
+        front.syncRenderComponent('Mesh');
+        checkBuffers(1, 1, 'Removed pending component');
+      });
+      check(!removed.geometryLease && !front.meshDrawable && !front.meshLoading, 'Removed component returned');
+      const closed = await delayReplacement(async () => {
+        props.applyModifications({ geometry: { height: 4 } }, true);
+        await Promise.resolve();
+        check(back.meshLoading, 'Expected pending replacement on close');
+        panels.dispose();
+        checkBuffers(0, 0, 'Closed during replacement');
+      });
+      check(!closed.geometryLease && !back.meshDrawable && !back.meshLoading, 'Closed mesh returned');
     } finally {
       renderer.setOutlineMesh(null);
       shadows.render = render;
