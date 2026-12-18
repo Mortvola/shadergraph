@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { verifyCoatLayout } from './coat-layout.mjs';
 import { verifyTextureInterpretation } from './texture-interpretation.mjs';
 import { installTintMaterial } from './tint-material.mjs';
 import { vec4 } from 'wgpu-matrix';
@@ -32,6 +33,7 @@ window.verifyBuiltins = async () => {
   const errors = [];
   device.addEventListener('uncapturederror', event => errors.push(event.error.message));
   device.pushErrorScope('validation');
+  const coatLayout = await verifyCoatLayout(device, check);
   await verifyTextureInterpretation(device, check);
   const renderer = await Renderer.create();
   const canvas = document.createElement('canvas');
@@ -464,5 +466,5 @@ window.verifyBuiltins = async () => {
   for (const [name, sample] of Object.entries({ background, moved, disabled })) {
     expectPixel(name, sample, [0, 0, 0]);
   }
-  return { frames, uploads };
+  return { frames, uploads, coatLayout };
 };
