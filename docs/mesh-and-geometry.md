@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 through M5.5.1 complete. M5.5.2 scene switching and project closure are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 through M5.5.2 complete. M5.5.3 renderer recreation and device invalidation are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -783,7 +783,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
   - [x] [M5.5.0](#m550) Audit ownership, define lifetime expectations and identify measurement gaps.
   - [x] [M5.5.1](#m551) Verify deletion, component removal, undo/redo and shared ownership.
-  - [ ] M5.5.2 Verify scene switching, caching and project closure with shared, private and overflow batches.
+  - [x] [M5.5.2](#m552) Verify scene switching, caching and project closure with shared, private and overflow batches.
   - [ ] M5.5.3 Verify renderer recreation, device invalidation and outstanding asynchronous work.
   - [ ] M5.5.4 Repeat lifecycle stress tests and publish resource and memory measurements.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
@@ -1324,6 +1324,24 @@ Run `npm run test:rendering` for the [ownership checks](../tests/rendering/geome
 | Delete the final prefab placement, undo and redo | Deletion leaves zero tracked buffers before another frame. Undo builds once with fresh vertex and instance buffers. Redo returns to zero. |
 
 The ownership checks passed without changes to production resource management. The mixed-subtree history limitation is separate from GPU cleanup.
+
+<a id="m552"></a>
+### M5.5.2 — Cached scene switches and project closure
+
+**2026-12-18.** Run `npm run test:inspector-saved` and inspect the `Mesh scene switching` JSON. The [switching fixture](../tests/rendering/mesh-switching.mjs) loads two scenes from the isolated project. One contains 32 prefab groups of 32 rounded panels. A live tint gives one panel a private batch. The other 1,023 panels occupy one shared batch and one overflow batch. The small scene contains two panels using the same surface and shared batch.
+
+Both scenes remain cached during three round trips per project opening. The large scene submits three draws and the small scene submits one. Each switch retains the previous overflow state until the destination's first frame finishes. Returning to the large scene allocates exactly three new instance buffers for overflow. Within each run the original surface, shared batch, private batch and tint handle remain live until project closure.
+
+| Checkpoint | Leases | Surfaces | Shared | Private | Overflow | Reserved | Instance bytes per side |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Large frame complete or before small frame | 1,026 | 1 | 1 | 1 | 1 | 0 | 480,000 |
+| Small frame complete or before large frame | 1,026 | 1 | 1 | 1 | 0 | 0 | 320,000 |
+| Large scene active with a pending replacement in the cached scene | 1,027 | 2 | 1 | 1 | 1 | 1 | 640,000 |
+| Immediately after project closure | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+**Closure during editing.** The first run closes with both scenes in the project tree. The second simulates a refreshed folder listing that omits the active scene, exercising the explicit active-scene fallback in [Project.releaseScenes](../src/Project/Types/Project.ts). Both runs close with one queued geometry change and one delayed drawable. The queued change never builds. All tracked buffers and overflow registrations disappear immediately. One obsolete preparation remains until the test releases the delayed result. It cannot publish, and the [ownership counters](#m550) then all reach zero.
+
+**Closure during scene loading.** Two callers share a single load. The fixture closes the project after the two-panel scene has acquired its leases and before [SceneProjectItem](../src/Project/Types/SceneProjectItem.ts) receives it. The item disposes the late scene, returns no scene to either caller and stays empty. The final check finds no live mesh resources.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

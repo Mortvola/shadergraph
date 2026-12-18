@@ -13,6 +13,8 @@ import { check } from '../inspector/input.mjs';
 import { verifyLatheStress, verifyMeshStress, verifyRotationStress } from './mesh-stress.mjs';
 import { delayReplacement, verifyEditingView } from './mesh-editing.mjs';
 import { measureRetention } from './geometry-retention.mjs';
+import { installTintMaterial } from './tint-material.mjs';
+import { verifyMeshSwitching } from './mesh-switching.mjs';
 import { verifyMeshRemoval } from './mesh-removal.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
@@ -27,7 +29,7 @@ async function ready(scene, nodes) {
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
 window.verifySavedGeometry = async ({
-  projectId, world, stage, lifetime, meshStage, workshop, gallery, shapes, table, latheStage,
+  projectId, world, stage, lifetime, meshStage, workshop, overflowStage, gallery, shapes, table, latheStage,
 }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
@@ -160,6 +162,10 @@ window.verifySavedGeometry = async ({
     const closed = ownership('Project close', bindings);
     check(Object.values(closed).every(value => value === 0), 'Project retained mesh resources');
     bindings.length = 0;
+    installTintMaterial();
+    const switching = await verifyMeshSwitching({
+      project, projectId, overflowStage, meshStage, ready, draw, counts, ownership, renderer,
+    });
     await verifyMeshRemoval({ lifetime, ready, draw, counts, ownership, checkBuffers });
     const panels = await Scene.fromDescriptor(meshStage);
     const shadows = renderer.directionalShadows;
@@ -363,7 +369,8 @@ window.verifySavedGeometry = async ({
     const error = await device.popErrorScope();
     check(!error, error?.message);
     const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));
-    return { cycles, reloads, rotations, lathes, retention, stress, total, ownership: { detached, retained, closed },
+    return { cycles, reloads, rotations, lathes, retention, stress, total, switching,
+      ownership: { detached, retained, closed },
       liveAfterClose: live.size + instances.size };
   } finally {
     renderer.clearCanvas(canvas);

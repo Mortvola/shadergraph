@@ -35,6 +35,8 @@ try {
   const panel = await createScene(db, 'Panel');
   const rack = await createScene(db, 'Rack');
   const workshop = await createScene(db, 'Workshop');
+  const bank = await createScene(db, 'Panel bank');
+  const overflowStage = await createScene(db, 'Overflow stage');
   const gallery = await createScene(db, 'Gallery');
   const display = await createScene(db, 'Display');
   const table = await createScene(db, 'Table');
@@ -52,11 +54,12 @@ try {
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
   const assets = [
-    world, stage, rig, box, emitter, lifetime, meshStage, panel, rack, workshop, gallery, display,
+    world, stage, rig, box, emitter, lifetime, meshStage, panel, rack, workshop, bank, overflowStage, gallery, display,
     table, leg, frame, room, latheStage, ...turnings, ...models,
   ];
   for (const asset of assets) {
-    const type = [world, stage, lifetime, meshStage, workshop, gallery, table, room, latheStage].includes(asset)
+    const type = [world, stage, lifetime, meshStage, workshop, overflowStage, gallery, table, room, latheStage]
+      .includes(asset)
       ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
       [asset.name, type, asset.id, project.rootFolder]);
@@ -133,18 +136,21 @@ try {
   await place(meshStage, panel);
   await place(rack, panel);
   for (let i = 0; i < 100; i++) await place(workshop, rack);
+  for (let i = 0; i < 32; i++) await place(bank, panel);
+  for (let i = 0; i < 32; i++) await place(overflowStage, bank);
   const cubeProps = async () => (await db.query(
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;
   const original = await cubeProps();
   const fixtures = JSON.stringify({ world, stage, lifetime, meshStage, workshop, gallery, shapes, table,
-    latheStage, projectId: project.id });
+    overflowStage, latheStage, projectId: project.id });
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
     evaluate(`window.verifySavedGeometry(${fixtures})`),
   [omitFont], 'es', origin);
   assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
   console.log('Geometry retention trials', JSON.stringify(geometry.retention));
   console.log('Mesh editing trials', JSON.stringify(geometry.stress));
+  console.log('Mesh scene switching', JSON.stringify(geometry.switching));
   console.log('Saved geometry checks passed', geometry);
   const args = JSON.stringify({ world, meshStage, table, frame, room, legacyBox: box,
     projectId: project.id, clipId: clip.id });

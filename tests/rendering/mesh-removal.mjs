@@ -1,11 +1,9 @@
 import Scene from '../../src/Scene/Types/Scene';
 import { check } from '../inspector/input.mjs';
 import { delayReplacement } from './mesh-editing.mjs';
-import { installTintMaterial } from './tint-material.mjs';
 
 // Scene-owned meshes and two placements of one Cube prefab use the same unit box.
 export async function verifyMeshRemoval({ lifetime, ready, draw, counts, ownership, checkBuffers }) {
-  installTintMaterial();
   const scene = await Scene.fromDescriptor(lifetime);
   const root = scene.root;
   const group = root.children.find(n => n.sceneObject.name.get() === 'Group');
