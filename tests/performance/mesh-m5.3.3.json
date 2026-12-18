@@ -1,0 +1,308 @@
+{
+  "date": "2026-12-17",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "gameServer": "502b739"
+  },
+  "baseline": "84bcd672",
+  "current": "80e1d424",
+  "gridPixels": [320, 200],
+  "roomPixels": [1400, 1050],
+  "firstRevisionPerPair": [
+    "baseline",
+    "current",
+    "baseline"
+  ],
+  "timingSamples": "Three trial statistics in milliseconds per revision and frame count. Count and buffer fields were constant across trials.",
+  "counts": {
+    "shared": {
+      "placements": 64,
+      "materials": 1,
+      "builds": 1,
+      "geometryBytesPerSide": 8936,
+      "batches": 1,
+      "cpuMatrixBytes": 128000,
+      "gpuInstanceBytes": 160000,
+      "instanceUploadsPerFrame": {
+        "writes": 3,
+        "bytes": 10240
+      },
+      "baselineDraws": 1,
+      "currentDraws": 1
+    },
+    "unique": {
+      "placements": 64,
+      "materials": 1,
+      "builds": 64,
+      "geometryBytesPerSide": 571904,
+      "batches": 64,
+      "cpuMatrixBytes": 8192000,
+      "gpuInstanceBytes": 10240000,
+      "instanceUploadsPerFrame": {
+        "writes": 192,
+        "bytes": 10240
+      },
+      "baselineDraws": 64,
+      "currentDraws": 64
+    },
+    "mixed": {
+      "placements": 64,
+      "materials": 4,
+      "builds": 1,
+      "geometryBytesPerSide": 8936,
+      "batches": 4,
+      "cpuMatrixBytes": 512000,
+      "gpuInstanceBytes": 640000,
+      "instanceUploadsPerFrame": {
+        "writes": 12,
+        "bytes": 10240
+      },
+      "baselineDraws": 4,
+      "currentDraws": 4
+    },
+    "mirrored": {
+      "placements": 64,
+      "materials": 1,
+      "builds": 1,
+      "geometryBytesPerSide": 8936,
+      "batches": 1,
+      "cpuMatrixBytes": 128000,
+      "gpuInstanceBytes": 160000,
+      "instanceUploadsPerFrame": {
+        "writes": 3,
+        "bytes": 10240
+      },
+      "baselineDraws": 64,
+      "currentDraws": 2
+    },
+    "room": {
+      "placements": 331,
+      "materials": 24,
+      "builds": 1,
+      "geometryBytesPerSide": 1032,
+      "batches": 24,
+      "cpuMatrixBytes": 3072000,
+      "gpuInstanceBytes": 3840000,
+      "instanceUploadsPerFrame": {
+        "writes": 72,
+        "bytes": 52960
+      },
+      "baselineDraws": 24,
+      "currentDraws": 24
+    }
+  },
+  "frames41": {
+    "baseline": {
+      "generation64MedianMs": [1.6, 1.6, 1.6],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.8, 0.9, 0.9],
+            "p95Ms": [2.9, 3.2, 4.1]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [2.7, 3.5, 1.3]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.2, 1.1, 1.1],
+            "p95Ms": [4.6, 4.8, 4.3]
+          },
+          "navigation": {
+            "medianMs": [1.1, 1.1, 1.1],
+            "p95Ms": [3.2, 5.1, 5.5]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.2, 2.1, 2.2]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [1.4, 3.1, 2.7]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.8, 1.3, 0.9],
+            "p95Ms": [2.8, 3.8, 3.4]
+          },
+          "navigation": {
+            "medianMs": [0.8, 1.5, 0.8],
+            "p95Ms": [3.6, 2.7, 3.6]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [4.5, 3.8, 3.9],
+            "p95Ms": [7.2, 5.9, 7.5]
+          }
+        }
+      }
+    },
+    "current": {
+      "generation64MedianMs": [1.6, 1.6, 1.6],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.9],
+            "p95Ms": [2.6, 3.8, 1.6]
+          },
+          "navigation": {
+            "medianMs": [0.9, 0.9, 0.8],
+            "p95Ms": [4.5, 2.8, 3]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.1, 1.1, 1.2],
+            "p95Ms": [5.7, 4.7, 4.6]
+          },
+          "navigation": {
+            "medianMs": [1.1, 1.1, 1.1],
+            "p95Ms": [4.2, 4.8, 2.8]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [0.7, 0.8, 0.8],
+            "p95Ms": [1.3, 1.3, 1.9]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [2.8, 3.4, 3.6]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.3, 2.7, 3.3]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.7],
+            "p95Ms": [3.9, 2, 2.4]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [4.7, 4.2, 3.6],
+            "p95Ms": [7.6, 6.7, 7.1]
+          }
+        }
+      }
+    }
+  },
+  "frames401": {
+    "baseline": {
+      "generation64MedianMs": [1.6, 1.5, 1.6],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.5, 3.6, 3.2]
+          },
+          "navigation": {
+            "medianMs": [0.7, 0.8, 0.8],
+            "p95Ms": [3.3, 3.6, 3]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.1, 1.1, 1.1],
+            "p95Ms": [4.3, 4.6, 4.5]
+          },
+          "navigation": {
+            "medianMs": [1.2, 1.2, 1.2],
+            "p95Ms": [4.9, 4.9, 4.9]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [0.8, 0.7, 0.8],
+            "p95Ms": [3.3, 3.3, 3]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.2, 3.3, 3.3]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.4, 3.5, 3.5]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [2.8, 4.1, 3.4]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [3.5, 3.6, 3.7],
+            "p95Ms": [5.1, 5.3, 5.8]
+          }
+        }
+      }
+    },
+    "current": {
+      "generation64MedianMs": [1.5, 1.6, 1.5],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.9],
+            "p95Ms": [3.8, 3.6, 3.8]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.7],
+            "p95Ms": [2.9, 3.1, 3.4]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1, 1.1, 1.1],
+            "p95Ms": [4, 4.9, 4.6]
+          },
+          "navigation": {
+            "medianMs": [1.2, 1.2, 1.2],
+            "p95Ms": [4.9, 4.9, 4.8]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [0.7, 0.8, 0.7],
+            "p95Ms": [3.1, 3.4, 2.6]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.7],
+            "p95Ms": [3, 2.8, 2.9]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.7, 0.8, 0.7],
+            "p95Ms": [3.1, 3.3, 3.4]
+          },
+          "navigation": {
+            "medianMs": [0.7, 0.8, 0.8],
+            "p95Ms": [3.5, 3.3, 3.5]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [3.5, 3.9, 3.6],
+            "p95Ms": [5.3, 5.8, 5.4]
+          }
+        }
+      }
+    }
+  }
+}

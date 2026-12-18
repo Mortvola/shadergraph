@@ -18,12 +18,13 @@ import { expectedMeshBatches } from '../rendering/mesh-batches.mjs';
 import { trackGeometry } from '../rendering/geometry-probe.mjs';
 
 const rounded = { ...defaultBoxDefinition, bevelRadius: 0.1, bevelSegments: 3 };
-const frames = 41;
 
 function statistics(samples) {
   samples.sort((a, b) => a - b);
+  const middle = Math.floor(samples.length / 2);
+  const median = samples.length % 2 ? samples[middle] : (samples[middle - 1] + samples[middle]) / 2;
   return {
-    medianMs: +samples[Math.floor(samples.length / 2)].toFixed(3),
+    medianMs: +median.toFixed(3),
     p95Ms: +samples[Math.ceil(samples.length * 0.95) - 1].toFixed(3),
   };
 }
@@ -92,7 +93,31 @@ async function musicRoom(renderer, projectId, sceneId) {
 
 const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size, 0);
 
-async function measure(renderer, kind, projectId, sceneId) {
+// Count each live instance buffer once on a separate warm frame. The two
+// matrices and packed instance data use 64 + 64 + 32 bytes per placement.
+async function measureUploads(queue, instances, draw, placements) {
+  const write = queue.writeBuffer;
+  const written = new Set();
+  let bytes = 0;
+  queue.writeBuffer = function(buffer, offset, data, start = 0, size) {
+    if (instances.has(buffer)) {
+      check(!written.has(buffer), 'Repeated instance upload in one frame');
+      written.add(buffer);
+      const stride = data.BYTES_PER_ELEMENT ?? 1;
+      bytes += size === undefined ? data.byteLength - start * stride : size * stride;
+    }
+    return write.call(this, buffer, offset, data, start, size);
+  };
+  try {
+    await draw();
+    check(written.size === instances.size && bytes === placements * 160, 'Unexpected instance upload volume');
+    return { writes: written.size, bytes };
+  } finally {
+    queue.writeBuffer = write;
+  }
+}
+
+async function measure(renderer, kind, frames, projectId, sceneId) {
   const device = gpu.device;
   const room = kind === 'room';
   const { counts, live, instances, restore, checkBuffers, resetPeak } = trackGeometry(device);
@@ -155,6 +180,7 @@ async function measure(renderer, kind, projectId, sceneId) {
     }
     const still = await sample(false);
     const navigation = room ? undefined : await sample(true);
+    const instanceUploads = await measureUploads(device.queue, instances, draw, nodes.length);
     check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes &&
       bytes(live) === expectedBytes, kind + ' warm geometry churn');
     checkBuffers(expected, batches.size, kind + ' warm');
@@ -170,7 +196,7 @@ async function measure(renderer, kind, projectId, sceneId) {
     const projectedDraws = projectedWindingDraws(groups);
     check(projectedDraws === draws, kind + ' projected draws ' + projectedDraws);
     return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, projectedDraws,
-      cold, cpuBytes,
+      cold, instanceUploads, cpuBytes,
       cpuMatrixBytes, gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
   } finally {
     restore();
@@ -179,7 +205,7 @@ async function measure(renderer, kind, projectId, sceneId) {
   }
 }
 
-window.measureMesh = async (projectId, sceneId) => {
+window.measureMesh = async (frames, projectId, sceneId) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -193,14 +219,14 @@ window.measureMesh = async (projectId, sceneId) => {
   renderer.camera.offset = 14;
   const results = [];
   if (projectId) {
-    results.push(await measure(renderer, 'room', projectId, sceneId));
+    results.push(await measure(renderer, 'room', frames, projectId, sceneId));
   } else {
     shaderManager.shaders.set(1, { id: 1, descriptor: litDescriptor });
     for (let id = 1; id <= 4; id++) {
       materialManager.materialItems.set(id, new MaterialItem(materialManager,
         { id, name: 'Fixture ' + id, shaderId: 1, properties: [] }));
     }
-    for (const kind of ['shared', 'unique', 'mixed', 'mirrored']) results.push(await measure(renderer, kind));
+    for (const kind of ['shared', 'unique', 'mixed', 'mirrored']) results.push(await measure(renderer, kind, frames));
   }
   const error = await device.popErrorScope();
   check(!error, error?.message);

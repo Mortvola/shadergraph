@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.2 and M5.3.0 through M5.3.2 complete. M5.3.3 benchmarking is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4 and M5.0 through M5.3 complete. M5.4 interactive editing is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -769,11 +769,11 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.2.3](#m523) Handle changes to scripted and animated material overrides.
   - [x] [M5.2.4](#m524) Verify shadows, picking, outlines and resource lifetime with batching enabled.
   - [x] [M5.2.5](#m525) Repeat benchmarks and publish measured improvements.
-- [ ] M5.3 Reduce draws for mirrored instances.
+- [x] [M5.3](#m533) Reduce draws for mirrored instances.
   - [x] [M5.3.0](#m530) Define winding compatibility, establish baselines and test draw projections.
   - [x] [M5.3.1](#m531) Group compatible instances by winding within each existing batch.
   - [x] [M5.3.2](#m532) Verify selection, picking, shadows, animated and inherited reflections, and overflow.
-  - [ ] M5.3.3 Repeat benchmarks and publish measured results.
+  - [x] [M5.3.3](#m533) Repeat benchmarks and publish measured results.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
@@ -1065,6 +1065,54 @@ The longer samples showed no sustained timing regression. The mirrored draw redu
 - **Overflow.** With 1,001 placements, the selected mirrored Cube moves to the last slot of the first batch. Animated and scripted material overrides, activation changes, replacement and deletion exercise slot changes, picking, shadow flags and private buffer release across the capacity boundary.
 
 **Decal corrections.** Actual WebGPU submissions replaced the simulated material checks. Transparent, decal and depth-write-disabled draws retain traversal order for regular, mirrored and regular placements. WebGPU rejected the original decal draw because group 3 expected a material sampler and texture. [DecalPipeline](../src/Renderer/Pipelines/DecalPipeline.ts) and [DecalPass](../src/Renderer/RenderPasses/DecalPass.ts) now use the same unfilterable position texture layout for group 3 and leave group 2 to the material. A pixel check then exposed reversed culling on reflected projectors. A clockwise pipeline variant restores the projected color while preserving decal order. The test checks the same magenta projection on a white receiver with either sign of X scale.
+
+<a id="m533"></a>
+### M5.3.3 — Measured cost of winding grouping
+
+**2026-12-17.** Grouping reduced main-pass draws on the alternating mirrored grid from 64 to 2 (96.9%). The 401-frame navigation median stayed at 0.8 ms. The draw savings are repeatable, but this small scene shows no consistent frame-time improvement. The Music Room has no additional draws to merge by winding.
+
+**Method.** The [individual trials](../tests/performance/mesh-m5.3.3.json) compare M5.3.0 (`84bcd672`) with M5.3.2 (`80e1d424`) on an Apple M1 with 8 GiB RAM, headless Chrome 159.0.8154.108 and WebGPU Metal 3. Both revisions used the same [benchmark](../tests/performance/mesh.mjs) with their own expected draw counts. At each sample length we ran three pairs, reversing revision order for the middle pair. Each workload had one initial draw, a stationary sample and, for the 320 × 200 grids, a moving-camera sample. The 1400 × 1050 room used its saved view and read-only API requests.
+
+| Workload | Placements | Batches | Draws before → after | Builds | Geometry bytes per side | CPU matrix / GPU instance capacity (bytes) | Warm instance writes / bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shared | 64 | 1 | 1 → 1 | 1 | 8,936 | 128,000 / 160,000 | 3 / 10,240 |
+| Unique | 64 | 64 | 64 → 64 | 64 | 571,904 | 8,192,000 / 10,240,000 | 192 / 10,240 |
+| Four materials | 64 | 4 | 4 → 4 | 1 | 8,936 | 512,000 / 640,000 | 12 / 10,240 |
+| Alternating mirrored | 64 | 1 | 64 → 2 | 1 | 8,936 | 128,000 / 160,000 | 3 / 10,240 |
+| The Music Room | 331 | 24 | 24 → 24 | 1 | 1,032 | 3,072,000 / 3,840,000 | 72 / 52,960 |
+
+All trials matched [M5.2.5](#m525) for builds, batches and buffer capacity. CPU and GPU geometry each used the listed bytes. Warm frames required no geometry builds, buffer creation or geometry writes. A separate untimed frame measured one upload per instance buffer on both revisions, totaling 160 bytes per placement. Capacity excludes JavaScript objects, including the [mixed-winding queue](#m531).
+
+**Frame times in ms.** Each cell gives the median of three trial medians and the median of their nearest-rank p95s, including the wait for GPU completion. The standard sample uses 41 frames per camera mode. The 401-frame sample checks for persistent regressions.
+
+| Workload | Frames | Still before | Still after | Moving before | Moving after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Shared | 41 | 0.9 / 3.2 | 0.8 / 2.6 | 0.8 / 2.7 | 0.9 / 3.0 |
+| Shared | 401 | 0.8 / 3.5 | 0.8 / 3.8 | 0.8 / 3.3 | 0.8 / 3.1 |
+| Unique | 41 | 1.1 / 4.6 | 1.1 / 4.7 | 1.1 / 5.1 | 1.1 / 4.2 |
+| Unique | 401 | 1.1 / 4.5 | 1.1 / 4.6 | 1.2 / 4.9 | 1.2 / 4.9 |
+| Four materials | 41 | 0.8 / 2.2 | 0.8 / 1.3 | 0.8 / 2.7 | 0.8 / 3.4 |
+| Four materials | 401 | 0.8 / 3.3 | 0.7 / 3.1 | 0.8 / 3.3 | 0.8 / 2.9 |
+| Alternating mirrored | 41 | 0.9 / 3.4 | 0.8 / 3.3 | 0.8 / 3.6 | 0.8 / 2.4 |
+| Alternating mirrored | 401 | 0.8 / 3.5 | 0.7 / 3.3 | 0.8 / 3.4 | 0.8 / 3.5 |
+| The Music Room | 41 | 3.9 / 7.2 | 4.2 / 7.1 | — | — |
+| The Music Room | 401 | 3.6 / 5.3 | 3.6 / 5.4 | — | — |
+
+The four-material navigation p95 rose 26% in the short sample and fell 12% in the longer one. No 401-frame timing increased more than 25% against the paired baseline. Shared and four-material stationary p95s exceeded the historical 41-frame results by more than 25% at 401 frames, but both revisions showed that difference. Generating 64 rounded boxes took 1.6 → 1.6 ms in the standard runs and 1.6 → 1.5 ms in the extended runs.
+
+**Saved scenes.** With partial reflection, the 100 rotational placements dropped from 15 to 10 draws across five batches (81,544 geometry bytes). The five Lathe placements dropped from four to three draws across two batches (194,312 bytes). Uniform winding still used five and two draws respectively. Across the full saved geometry suite the six fewer draws (2,594 → 2,588) accounted for the entire difference in draw counts. Both revisions submitted 117,214 instances and released all tracked buffers on close.
+
+**Next opportunity.** M5.4 should investigate avoiding builds for edits superseded before rendering. The 63 rendered bevel previews still required 63 builds and 562,968 bytes, peaking at 26,808 geometry and 480,000 instance bytes. The 300 width edits peaked at 35,744 and 640,000 bytes respectively. Keep the [retention trials](#m510) as a control for any proposal to trade memory for fewer rebuilds.
+
+**Reproduction.** Run the grids and room separately with the local scene server running for the room. The last command exercises the [saved fixtures](../tests/rendering/mesh-stress.mjs) in an isolated database.
+
+```sh
+npm run --silent bench:mesh
+npm run --silent bench:mesh -- 12 231
+npm run --silent bench:mesh -- --frames 401
+npm run --silent bench:mesh -- --frames 401 12 231
+npm run test:inspector-saved
+```
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
