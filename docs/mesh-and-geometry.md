@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.1. M4.2 lathe geometry is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.2. M4.3 Lathe registration and persistence is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -385,7 +385,7 @@ Completed 2026-12-17. The [revolve generator](../src/Renderer/Drawables/Shapes/r
 - Positive-radius rings share vertices across smooth joins. Straight sections use the profile slope. Smooth joins bisect the neighboring unit normals unless the caller supplies an analytic radial and vertical normal. A sharp join generates separate rings at the same positions.
 - U starts at −Z, passes through −X, +Z and +X, and repeats the first sample exactly. V follows distance along the profile from 0 at the top to 1 at the bottom. Each zero-radius endpoint emits one triangle per wedge with a midpoint U. Cone tips use the wedge direction. Sphere and capsule profiles supply vertical pole normals.
 - Top and bottom caps default to enabled and can be omitted independently. Each nonzero capped end has a separate rim and center, flat normals and planar UVs. Open ends retain existing back-face culling.
-- Heights must increase strictly. Only endpoints may touch the axis. Reject collapsed float32 heights, tapers, angular spacing and side UV intervals. Equal-radius bands must use identical radii. M4 can revisit horizontal steps, reversals and interior axis contacts.
+- At M3.1 heights had to increase strictly. [M4.2](#m42) adds horizontal steps. Only endpoints may touch the axis. Reject collapsed float32 heights, tapers, angular spacing and side UV intervals. Equal-radius bands must use identical radii.
 - The generator calculates exact vertex and index capacities before allocating geometry buffers. A closed 32-segment cylinder uses 132 vertices and 384 indices. A capped cone at the same detail uses 98 vertices and 192 indices. Both use 16-bit indices. M3.2 registers the first rotational shape and connects it to the existing cache, Inspector and persistence paths.
 
 **Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. The production sphere and capsule exercise the profile contract.
@@ -523,7 +523,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 
 - [x] [M4.0 — Profile model, constraints and architecture](#m40)
 - [x] [M4.1 — Structured Mesh properties and cache identity](#m41)
-- [ ] **M4.2 — Lathe geometry.** Extend the shared generator for horizontal steps. Test sharp and smooth joins, caps, poles, UVs, winding, bounds, picking, precision and index width. Keep the M3 shapes covered.
+- [x] [M4.2 — Lathe geometry](#m42)
 - [ ] **M4.3 — Registration and persistence.** Register Lathe in both catalogs. Connect creation, shape replacement, loading and nested prefab validation. Round-trip complete and sparse descriptors, including conflicting inherited edits.
 - [ ] **M4.4 — Numeric Inspector.** Add point insertion, removal, reordering, Radius, Height and Sharp controls, radial resolution and caps. Show live previews, constraint feedback and cancellation.
 - [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
@@ -589,7 +589,7 @@ The [shape registry](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) curre
 - Validate and compute identity when geometry changes or is acquired. Reuse the existing batch on steady frames. No per-frame profile traversal, serialization, inheritance resolution or geometry upload. Convert height to the generator's `y` coordinate at the geometry boundary.
 - Keep the [Mesh schema](../src/Properties/Mesh.ts), [edit targets](../src/Properties/Editing.ts) and `game-server/app/services/MeshShapes.ts` in agreement. Test the same valid and invalid examples on both sides. Existing projects require no data migration.
 
-**M4.0 review.** Checked the proposed contract against the current scalar registry, Mesh edit paths, server validator and [rotational generator](../src/Renderer/Drawables/Shapes/revolve.ts). The generator currently requires strictly increasing heights. Structured fields and horizontal steps remain implementation work in M4.1 and M4.2 respectively.
+**M4.0 review.** Checked the proposed contract against the current scalar registry, Mesh edit paths, server validator and [rotational generator](../src/Renderer/Drawables/Shapes/revolve.ts). The generator required strictly increasing heights at this stage. M4.1 and M4.2 address structured fields and horizontal steps respectively.
 
 <a id="m41"></a>
 ### M4.1 — Structured Mesh properties and cache identity
@@ -597,10 +597,21 @@ The [shape registry](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) curre
 Completed 2026-12-17. Lathe is available only as a test definition. M4.2 adds generation and M4.3 registers the production shape. The toolbar and Inspector continue to offer the five existing shapes. The production API rejects Lathe descriptors.
 
 - The [Mesh codec](../src/Properties/Mesh.ts) treats the ordered profile as a single collection of complete records. Each snapshot owns a frozen array and frozen points. [Mesh property wrappers](../src/Renderer/Properties/MeshProps.ts) observe replacements by reference so MobX preserves immutability. Existing non-Mesh properties keep their original observation behavior.
-- [Profile validation](../src/Renderer/Drawables/Shapes/LatheDefinition.ts) checks standalone values without assuming inherited cap settings or radial resolution. A complete definition adds the selected resolution and cap overlap checks. The standalone validator in `game-server/app/services/MeshShapes.ts` checks the same complete combinations. Both allow horizontal ledges. The current generator still requires increasing heights until M4.2.
+- [Profile validation](../src/Renderer/Drawables/Shapes/LatheDefinition.ts) checks standalone values without assuming inherited cap settings or radial resolution. A complete definition adds the selected resolution and cap overlap checks. The standalone validator in `game-server/app/services/MeshShapes.ts` checks the same complete combinations. Both allow horizontal ledges. M4.2 adds generator support for those ledges.
 - The [shape registry](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) requires an explicit key function for structured defaults. The Lathe key encodes radial count, effective caps and ordered tuples of radius, centered height and interior sharpness. Translating every height equally, toggling sharpness at an endpoint or changing a cap at a pole preserves identity. Authored values survive these changes. Existing scalar shapes keep their original keys.
 
 **Verification.** Run `npm run test:properties` and `npm run test:scene-history`. The [test-only shape](../tests/scene-history/scene-history.test.cjs) exercises the actual codec, property target, registry and runtime. The tests cover immutable defaults and snapshots, equivalent and distinct inputs, scalar keys, sparse overrides, malformed records, precision, axis contacts, horizontal steps and server parity. Reading unchanged runtime geometry 100 times produced zero additional key computations. The API test checks that an otherwise valid Lathe descriptor is rejected before registration. Run `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering` for compatibility with existing shapes.
+
+<a id="m42"></a>
+### M4.2 — Lathe geometry
+
+Completed 2026-12-17. The [Lathe builder](../src/Renderer/Drawables/Shapes/lathe.ts) converts authored heights to local Y and ignores endpoint Sharp values. It uses the [shared rotational generator](../src/Renderer/Drawables/Shapes/revolve.ts). Production registration remains scheduled for M4.3.
+
+- The editor and builder now use the same profile measurements and validity checks. Equal-height segments form horizontal bands. An increase in radius faces down, a decrease faces up. Consecutive steps at one height must continue in the same direction. Open the corresponding end before adding a step that would overlap its cap.
+- Sharp joins duplicate a ring for independent normals. Smooth joins share vertices and bisect the neighboring normals. V follows profile distance including each horizontal width. A horizontal segment ending on the axis closes the surface with one triangle per wedge and no additional cap.
+- Two distinct float32 radii can still project to identical X/Z positions at intermediate angles. The editor and server reserve a minimum horizontal width of twice the larger of the outer radius times 2⁻²³ and 2⁻¹⁴⁹ scene units. The check applies only to horizontal steps.
+
+**Verification.** Run `npm run test:rendering` for the [rotational geometry checks](../tests/rendering/revolve.mjs) and M3 regressions. The default Lathe and a translated pointed profile match the existing Cylinder and Cone buffers. A stepped leg checks both shelf directions, sharp and smooth joins, UV distances, bounds and picking. A two-ended finial and an open vase check pole topology, seam normals and open boundaries. A capped 256-point profile with every interior join sharp and 512 radial segments uses 262,656 vertices, 262,144 triangles and 32-bit indices. Run `npm run test:scene-history` for editor and server validation parity.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

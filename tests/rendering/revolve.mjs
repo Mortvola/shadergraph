@@ -1,3 +1,5 @@
+import { lathe } from '../../src/Renderer/Drawables/Shapes/lathe';
+import { defaultLatheDefinition, resolveLatheDefinition } from '../../src/Renderer/Drawables/Shapes/LatheDefinition';
 import { capsule, defaultCapsuleDefinition } from '../../src/Renderer/Drawables/Shapes/capsule';
 import { sphere, defaultSphereDefinition } from '../../src/Renderer/Drawables/Shapes/sphere';
 import { cone, defaultConeDefinition } from '../../src/Renderer/Drawables/Shapes/cone';
@@ -50,6 +52,75 @@ export function verifyRevolution({ check, snapshot, rejects }) {
     }
     check(boundaries === openEdges, 'Unexpected revolution boundary count ' + boundaries);
     return { positions, directions, texcoords };
+  }
+
+  const point = (radius, height, sharp = false) => ({ radius, height, sharp });
+  const turn = (profile, options) => lathe({ ...defaultLatheDefinition, profile, ...options });
+  function sameSurface(actual, expected, label) {
+    const buffers = snapshot(actual);
+    for (const [name, values] of Object.entries(snapshot(expected))) {
+      check(buffers[name].length === values.length && values.every((v, i) => buffers[name][i] === v),
+        label + ' ' + name);
+    }
+  }
+  sameSurface(lathe(), buildCylinder(), 'Default Lathe cylinder');
+  sameSurface(turn([point(0.5, 9, true), point(0, 10, true)]), cone(), 'Translated Lathe cone');
+
+  // The underside and upper shelf of a turned leg have opposite winding.
+  // Each step adds its radial width to profile distance even with no rise.
+  for (const sharp of [true, false]) {
+    const leg = turn([point(1, 0), point(1, 1, sharp), point(2, 1, sharp),
+      point(2, 2, sharp), point(1, 2, sharp), point(1, 3)]);
+    const { positions, directions, texcoords } = inspect(leg);
+    check(leg.bounds.min.join() === '-2,-1.5,-2' && leg.bounds.max.join() === '2,1.5,2', 'Lathe bounds');
+    check(leg.vertexCount === (sharp ? 12 : 8) * 33 && leg.indexCount === 36 * 32, 'Lathe collar topology');
+    const rings = sharp ? [0, 1, 1, 2, 2, 3, 3, 4, 4, 5] : [0, 1, 2, 3, 4, 5];
+    for (const [j, distance] of rings.entries()) {
+      const first = j * 33;
+      check(positions[first].join() === positions[first + 32].join()
+        && directions[first].join() === directions[first + 32].join()
+        && texcoords[first * 2] === 0 && texcoords[(first + 32) * 2] === 1
+        && texcoords[first * 2 + 1] === Math.fround(1 - distance / 5), 'Lathe collar UV seam');
+    }
+    const vertical = rings.map((_, j) => directions[j * 33][1]);
+    if (sharp) check(vertical.join() === '0,0,-1,-1,0,0,1,1,0,0', 'Sharp collar normals');
+    else check(vertical.every((y, i) => Math.abs(y - [0, -1, -1, 1, 1, 0][i] * Math.SQRT1_2) < 1e-6),
+      'Smooth collar normals');
+    for (const side of [1, -1]) {
+      const hit = leg.hitTest([1.5, 3 * side, 0.1], [0, -side, 0]);
+      check(Math.abs(hit?.t - 2.5) < 1e-5, 'Lathe collar picking');
+    }
+  }
+  const finial = turn([point(0, -2), point(0.8, -1), point(1, 0), point(0.6, 1), point(0, 2)],
+    { radialSegments: 17 });
+  inspect(finial);
+  check(finial.indexCount === 18 * 17, 'Lathe finial pole topology');
+  const vase = [point(0.7, 0), point(1.25, 1), point(0.45, 2), point(0.6, 2.5)];
+  for (const capBottom of [true, false]) {
+    const open = turn(vase, { capBottom, capTop: false, radialSegments: 13 });
+    const { directions } = inspect(open, capBottom ? 13 : 26);
+    for (let i = 0; i < vase.length; i++) {
+      check(directions[14 * i].join() === directions[14 * i + 13].join(), 'Vase normal seam');
+    }
+    const hit = open.hitTest([0.1, 3, 0.05], [0, -1, 0]);
+    check(capBottom ? Math.abs(hit?.t - 4.25) < 1e-5 : !hit, 'Open vase picking');
+  }
+  inspect(turn([point(0, 0), point(0.5, 0), point(1, 0), point(1, 1), point(0, 1)]));
+  inspect(turn([point(2, 0), point(1, 0), point(1, 1), point(2, 1)],
+    { capBottom: false, capTop: false, radialSegments: 3 }), 6);
+  const denseProfile = Array.from({ length: 256 }, (_, i) => point(1 + i % 2, i, true));
+  const denseLathe = turn(denseProfile, { radialSegments: 512 });
+  check(denseLathe.indexFormat === 'uint32' && denseLathe.vertexCount === 262656 && denseLathe.indexCount === 786432,
+    'Maximum Lathe detail');
+  for (const profile of [
+    [point(1, 0), point(2, 0)], [point(1, 0), point(1, 0), point(1, 1)],
+    [point(1, 0), point(2, 0), point(1, 0), point(1, 1)],
+    [point(2, 0), point(1, 0), point(1, 1)], [point(1, 0), point(1, 1), point(2, 1)],
+    [point(1 + 2 ** -24 - 1e-9, 0), point(1 + 2 ** -24 + 1e-9, 0), point(1, 1)],
+    [point(1, 0), point(1, 1e-12), point(1, 1)], [...denseProfile, point(2, 256)],
+  ]) {
+    rejects(() => resolveLatheDefinition({ ...defaultLatheDefinition, profile }), 'invalid Lathe definition');
+    rejects(() => turn(profile), 'invalid Lathe surface');
   }
 
   const unit = revolve(cylinder);

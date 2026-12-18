@@ -4118,6 +4118,7 @@ test('Editor and standalone server validators agree before production Lathe regi
     [a, { ...b, other: true }], [a, { ...b, sharp: 1 }], [a, point('1', 1)], [a, point(-1, 1)],
     [a, point(Infinity, 1)], [a, point(1, NaN)], [a, point(0, 0.5), b], [point(0, 0), point(0, 1)],
     [a, a, b], [a, c, b, c, d], [a, d, b], [a, b, c], [point(2, 0), a, b],
+    [point(1 + 2 ** -24 - 1e-9, 0), point(1 + 2 ** -24 + 1e-9, 0), b],
     [a, point(1, 1e-12), b], [a, point(1 + 1e-12, 1)], [a, b, point(1e12, 2)],
   ]) {
     assert.throws(() => decode({ profile }));

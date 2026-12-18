@@ -57,39 +57,84 @@ function unit(radial: number, vertical: number): Normal {
 
 // The profile runs bottom to top. Center the height before rounding, so a
 // translated profile has the same local origin as the corresponding primitive.
-function prepare(profile: readonly ProfilePoint[], n: number) {
+export function measureProfile(profile: readonly ProfilePoint[], n: number, capBottom: boolean, capTop: boolean) {
   const last = profile.length - 1;
   validateRadialSegments(n);
   // Only the two end bands can drop from two triangles to one per wedge.
   if (last < 1 || (last - 1) * 6 * n > maxGeometryIndices) throw new RangeError('Invalid profile length');
+  if (typeof capTop !== 'boolean' || typeof capBottom !== 'boolean') throw new RangeError('Expected boolean caps.');
   const bottom = profile[0].y;
-  const half = (profile[last].y - bottom) / 2;
-  const localY = (y: number) => (y - bottom) - half;
-  const bands: Normal[] = [];
-  const distances = [0];
+  const span = profile[last].y - bottom;
+  if (!Number.isFinite(span) || span <= 0) throw new RangeError('The last point must be above the first.');
+  // Horizontal runs may continue in one direction but never retrace a ledge.
+  let direction = 0;
   let previousY = -Infinity;
+  const distances = [0];
+  for (const [i, point] of profile.entries()) {
+    const { radius, y: height } = point;
+    const row = 'Point ' + (i + 1);
+    try {
+      validateRingRadius(radius, n);
+    } catch {
+      throw new RangeError(row + ' needs a representable nonnegative radius.');
+    }
+    if (radius === 0 && i && i !== last) throw new RangeError(row + ' must stay off the axis.');
+    const y = Math.fround((height - bottom) - span / 2);
+    if (!Number.isFinite(height) || !Number.isFinite(y)) {
+      throw new RangeError(row + ' exceeds float32 height precision.');
+    }
+    if (i) {
+      const previous = profile[i - 1];
+      const dy = height - previous.y;
+      const dr = radius - previous.radius;
+      if (dy < 0 || (dy > 0 && y <= previousY)) {
+        throw new RangeError(row + ' must be level with or distinctly above its predecessor.');
+      }
+      if (!radius && !previous.radius) throw new RangeError(row + ' needs a positive radius on this segment.');
+      if (dr && Math.fround(radius) === Math.fround(previous.radius)) {
+        throw new RangeError(row + ' needs equal radii or a larger radius change.');
+      }
+      if (dy === 0) {
+        if (!dr || direction * dr < 0) throw new RangeError(row + ' repeats or retraces a horizontal step.');
+        if ((i === 1 && capBottom && dr < 0) || (i === last && capTop && dr > 0)) {
+          throw new RangeError(row + ' overlaps a cap. Open that end or move the step.');
+        }
+        // Distinct radii can still project to the same float32 X/Z pair.
+        // Reserve two float32 steps before sampling the angular positions.
+        if (Math.abs(dr) < 2 * Math.max(Math.max(radius, previous.radius) * 2 ** -23, 2 ** -149)) {
+          throw new RangeError(row + ' needs a wider horizontal step for float32 precision.');
+        }
+        direction = Math.sign(dr);
+      } else direction = 0;
+      distances.push(distances[i - 1] + Math.hypot(dy, dr));
+    }
+    previousY = y;
+  }
+  const length = distances[last];
+  distances[0] = 1;
+  for (let i = 1; i <= last; i++) {
+    const next = Math.fround(1 - distances[i] / length);
+    if (next >= distances[i - 1]) {
+      throw new RangeError('Point ' + (i + 1) + ' needs more separation for texture coordinates.');
+    }
+    distances[i] = next;
+  }
+  return { bottom, half: span / 2, textureV: distances };
+}
+
+function prepare(profile: readonly ProfilePoint[], n: number, capBottom: boolean, capTop: boolean) {
+  const { bottom, half, textureV } = measureProfile(profile, n, capBottom, capTop);
+  const last = profile.length - 1;
+  const bands: Normal[] = [];
   let vertices = 0;
   let indices = 0;
-  for (let i = 0; i <= last; i++) {
-    const { radius, y, sharp, normal } = profile[i];
-    const storedY = Math.fround(localY(y));
-    if (!Number.isFinite(y) || !Number.isFinite(storedY) || storedY <= previousY) {
-      throw new RangeError('Profile heights must increase at float32 precision');
-    }
-    previousY = storedY;
-    validateRingRadius(radius, n);
-    if (!radius && i > 0 && i < last) throw new RangeError('Only profile endpoints may touch the axis');
+  for (const [i, { radius, y, sharp, normal }] of profile.entries()) {
     if (sharp && (i === 0 || i === last || normal)) throw new RangeError('Invalid sharp profile join');
     vertices += !radius ? n : (sharp ? 2 : 1) * (n + 1);
     if (!i) continue;
     const previous = profile[i - 1];
-    if (!radius && !previous.radius) throw new RangeError('A band must have a positive radius');
-    const dy = y - previous.y, dr = radius - previous.radius;
-    if (dr && Math.fround(radius) === Math.fround(previous.radius)) {
-      throw new RangeError('Profile taper is too small for float32 precision');
-    }
-    bands.push(unit(dy, -dr));
-    distances.push(distances[i - 1] + Math.hypot(dy, dr));
+    // A zero rise gives an outward step a downward normal and an inward step an upward one.
+    bands.push(unit(y - previous.y, previous.radius - radius));
     indices += (radius && previous.radius ? 6 : 3) * n;
   }
 
@@ -100,11 +145,10 @@ function prepare(profile: readonly ProfilePoint[], n: number) {
     if (normal && [below, above].some(side => side[0] * smooth[0] + side[1] * smooth[1] <= 0)) {
       throw new RangeError('Profile normal must face outward');
     }
-    const v = Math.fround(1 - distances[i] / distances[last]);
-    if (i && v >= Math.fround(1 - distances[i - 1] / distances[last])) {
-      throw new RangeError('Profile interval loses its UV span at float32 precision');
-    }
-    return { radius, y: localY(y), v, sharp, incoming: sharp ? below : smooth, outgoing: sharp ? above : smooth };
+    return {
+      radius, y: (y - bottom) - half, v: textureV[i], sharp,
+      incoming: sharp ? below : smooth, outgoing: sharp ? above : smooth,
+    };
   });
   return { rings, vertices, indices };
 }
@@ -113,7 +157,7 @@ function prepare(profile: readonly ProfilePoint[], n: number) {
 // Side V follows distance down the profile. Caps have independent planar UVs.
 export function revolve(profile: readonly ProfilePoint[], options: RevolutionOptions = {}) {
   const { radialSegments: n = defaultRadialSegments, capBottom = true, capTop = true } = options;
-  const { rings, vertices, indices } = prepare(profile, n);
+  const { rings, vertices, indices } = prepare(profile, n, capBottom, capTop);
   type Ring = typeof rings[number];
   const bottom = rings[0], top = rings[rings.length - 1];
   const lower = capBottom && bottom.radius > 0, upper = capTop && top.radius > 0;
