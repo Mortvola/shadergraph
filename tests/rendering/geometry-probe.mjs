@@ -4,7 +4,7 @@ import { geometryManager } from '../../src/Renderer/GeometryManager';
 import Mesh from '../../src/Renderer/Drawables/Mesh';
 
 // Install after renderer initialization. Restore in finally, including on assertion failures.
-export function trackGeometry(device, include = () => true) {
+export function trackGeometry(device, include = () => true, { meshInstancesOnly = false } = {}) {
   // Mesh uploads are mapped at creation. Count subsequent queue writes separately
   // from the per-frame uniform writes for transforms and material parameters.
   const geometryUsage = GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX;
@@ -31,6 +31,20 @@ export function trackGeometry(device, include = () => true) {
   const generate = GeometryBuilder.prototype.finish;
   const create = device.createBuffer;
   const render = Mesh.prototype.render;
+  // Renderer initialization also constructs 2D drawables with the same buffer
+  // labels. Limit attribution to synchronous mesh construction across handoffs.
+  const fromResource = Mesh.fromResource;
+  let constructing = 0;
+  if (meshInstancesOnly) {
+    Mesh.fromResource = function(...args) {
+      constructing++;
+      try {
+        return fromResource.apply(this, args);
+      } finally {
+        constructing--;
+      }
+    };
+  }
   GeometryBuilder.prototype.finish = function(...args) {
     counts.builds++;
     return generate.apply(this, args);
@@ -41,8 +55,9 @@ export function trackGeometry(device, include = () => true) {
       counts.buffers++;
       counts.bytes += buffer.size;
     }
-    const tracked = descriptor.usage & geometryUsage ? live
-      : ['instance color', 'model Matrix'].includes(descriptor.label) ? instances : undefined;
+    const instance = meshInstancesOnly ? constructing > 0
+      : ['instance color', 'model Matrix'].includes(descriptor.label);
+    const tracked = descriptor.usage & geometryUsage ? live : instance ? instances : undefined;
     if (tracked) {
       tracked.add(buffer);
       if (tracked === live) geometryBytes += buffer.size;
@@ -167,6 +182,7 @@ export function trackGeometry(device, include = () => true) {
   function restore() {
     queue.writeBuffer = write;
     device.createBuffer = create;
+    if (meshInstancesOnly) Mesh.fromResource = fromResource;
     Mesh.prototype.render = render;
     GeometryBuilder.prototype.finish = generate;
   }

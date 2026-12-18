@@ -336,12 +336,34 @@ export async function verifyGeometryLifetime(check, renderer) {
     });
     const oldSlab = acquireSlab(0, () => invalidated++);
     const oldCustom = acquireSlab(1, () => invalidated++);
+    const privateBatch = oldCustom.selectBatch();
+    const overflowOwners = new Set();
+    const extra = oldSlab.batch.overflowBatch(overflowOwners);
     const adapter = await navigator.gpu.requestAdapter();
     const replacement = await adapter.requestDevice();
+    const probe = trackGeometry(replacement);
     try {
       replacement.pushErrorScope('validation');
+      // Neither binding has a displayed lease. Both give up their initial
+      // reservation before the manager walks the invalidated device's leases.
+      const blocked = makeNode('Mesh', { geometry: slab });
+      const first = pending.at(-1);
+      blocked.meshRuntime.materialId = 1;
+      const second = pending.at(-1);
+      blocked.meshRuntime.materialId = 2;
+      const queued = makeNode('Mesh', { geometry: slab });
+      const queuedRequest = pending.at(-1);
+      queued.meshRuntime.setGeometry({ ...slab, width: 9 });
+      const beforeSwap = pending.length;
+      check(blocked.meshLoading && queued.meshLoading && !blocked.binding.pending && !queued.binding.pending,
+        'Missing lease-free queued work');
       gpu.d = replacement;
       allReleased('Device replacement');
+      check(privateBatch.disposed && extra.disposed && !overflowOwners.size,
+        'Device replacement retained private or overflow storage');
+      await Promise.resolve();
+      check(!blocked.meshLoading && !queued.meshLoading && pending.length === beforeSwap,
+        'Queued or blocked work survived device replacement');
       const [current] = geometryManager.entries.values();
       check(geometryManager.entries.size === 1 && current.resource.device === replacement,
         'Device replacement retained stale cache entries');
@@ -353,9 +375,28 @@ export async function verifyGeometryLifetime(check, renderer) {
       const again = acquireSlab();
       check(again.batch === rebound.batch, 'Stale release evicted the replacement');
       again.release();
+      // Explicitly request the same material as an obsolete preparation on
+      // this binding. Its old completion must not free the new slot.
+      blocked.meshRuntime.materialId = 1;
+      const retry = pending.at(-1);
+      check(pending.length === beforeSwap + 1 && retry.batch !== second.batch,
+        'Obsolete preparation prevented explicit reacquisition');
+      second.reject(failure);
+      first.resolve({ drawable: first.batch });
+      queuedRequest.resolve({ drawable: queuedRequest.batch });
       oldRequest.resolve({});
       inFlight.resolve({ drawable: inFlight.batch });
       await Promise.resolve();
+      check(!blocked.scene.treeError && blocked.meshLoading && !blocked.meshDrawable &&
+        blocked.binding.firstMaterial === 1 && blocked.binding.secondMaterial === undefined &&
+        !queued.meshDrawable && !queued.meshLoading && !queued.binding.queued &&
+        queued.binding.firstMaterial === undefined && pending.length === beforeSwap + 1,
+        'Retired completion changed replacement state');
+      retry.resolve({ drawable: retry.batch });
+      await Promise.resolve();
+      check(blocked.meshDrawable?.drawable === retry.batch, 'Fresh drawable failed to publish');
+      blocked.releaseBindings();
+      queued.releaseBindings();
       check(!displaced.cubeDrawable && !panel.meshDrawable && !panel.meshLoading,
         'Old-device drawable survived replacement');
       const freshPanel = makeNode('Mesh', { geometry: slab });
@@ -366,15 +407,30 @@ export async function verifyGeometryLifetime(check, renderer) {
       let lost = false;
       const fresh = geometryManager.acquireCube(0, () => { lost = true; });
       check(fresh.batch.vertexBuffer !== oldRequest.batch.vertexBuffer, 'Reused old device buffers');
+      const waiting = makeNode('Mesh', { geometry: slab });
+      const delayed = pending.at(-1);
+      waiting.meshRuntime.setGeometry({ ...slab, width: 10 });
+      await Promise.resolve();
+      check(waiting.meshLoading && !waiting.binding.pending, 'Expected edit waiting for the same material');
       const error = await replacement.popErrorScope();
       check(!error, error?.message);
       replacement.destroy();
       await replacement.lost;
+      check(!waiting.meshLoading, 'Lost device left a blocked edit');
+      probe.checkBuffers(0, 0, 'Device lost before late completion');
+      delayed.reject(failure);
+      await Promise.resolve();
+      check(!waiting.meshDrawable && !waiting.scene.treeError && pending.at(-1) === delayed &&
+        !waiting.binding.queued && waiting.binding.firstMaterial === undefined,
+        'Obsolete failure retried an edit after device loss');
+      waiting.releaseBindings();
       check(!geometryManager.entries.size, 'Lost device retained geometry entries');
       check(lost && !freshPanel.meshDrawable && !gpu.d && invalidated === 4, 'Device loss retained a cached batch');
       rebound.release();
       fresh.release();
+      probe.checkBuffers(0, 0, 'Late releases after device loss');
     } finally {
+      probe.restore();
       gpu.d = device;
       replacement.destroy();
     }

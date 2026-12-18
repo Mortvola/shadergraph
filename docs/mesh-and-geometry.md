@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 through M5.5.2 complete. M5.5.3 renderer recreation and device invalidation are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 through M5.5.3 complete. M5.5.4 lifecycle stress tests and memory measurements are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -784,7 +784,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.5.0](#m550) Audit ownership, define lifetime expectations and identify measurement gaps.
   - [x] [M5.5.1](#m551) Verify deletion, component removal, undo/redo and shared ownership.
   - [x] [M5.5.2](#m552) Verify scene switching, caching and project closure with shared, private and overflow batches.
-  - [ ] M5.5.3 Verify renderer recreation, device invalidation and outstanding asynchronous work.
+  - [x] [M5.5.3](#m553) Verify renderer recreation, device invalidation and outstanding asynchronous work.
   - [ ] M5.5.4 Repeat lifecycle stress tests and publish resource and memory measurements.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
 
@@ -1342,6 +1342,15 @@ Both scenes remain cached during three round trips per project opening. The larg
 **Closure during editing.** The first run closes with both scenes in the project tree. The second simulates a refreshed folder listing that omits the active scene, exercising the explicit active-scene fallback in [Project.releaseScenes](../src/Project/Types/Project.ts). Both runs close with one queued geometry change and one delayed drawable. The queued change never builds. All tracked buffers and overflow registrations disappear immediately. One obsolete preparation remains until the test releases the delayed result. It cannot publish, and the [ownership counters](#m550) then all reach zero.
 
 **Closure during scene loading.** Two callers share a single load. The fixture closes the project after the two-panel scene has acquired its leases and before [SceneProjectItem](../src/Project/Types/SceneProjectItem.ts) receives it. The item disposes the late scene, returns no scene to either caller and stays empty. The final check finds no live mesh resources.
+
+<a id="m553"></a>
+### M5.5.3 — Renderer recreation and device invalidation
+
+**2026-12-18. Same device.** The [saved scene fixture](../tests/rendering/mesh-switching.mjs) keeps both scenes cached through canvas replacement and renderer recreation. The [test probe](../tests/rendering/geometry-probe.mjs) tracks instance allocations during mesh construction so 2D buffers with identical labels no longer require a gap in tracking. Both transitions preserve all 1,026 leases, the shared geometry and the original shared and private batches. Each releases the old overflow batch, reducing instance storage from 480,000 to 320,000 bytes on each of the CPU and GPU. The next frame draws 1,024 panels in three draws and recreates one overflow batch without rebuilding geometry.
+
+**Device replacement and loss.** A queued geometry change or a material change waiting for a preparation slot can own no lease and miss its invalidation callback. [GeometryManager](../src/Renderer/GeometryManager.ts) now advances a device revision before invalidating leases. [MeshBinding](../src/Renderer/MeshBinding.ts) uses it to retire obsolete work and keep late completions from releasing a new request's slot, even when the material ID matches. This requires no per-frame binding scan.
+
+**Verification.** The [WebGPU lifetime test](../tests/rendering/geometry-lifetime.mjs) uses real devices and controlled drawable preparation. It checks disposal of shared, private and overflow buffers, explicit reacquisition, late success and failure, and zero tracked buffers after loss. Automatic recovery of the renderer and its material, texture and pipeline caches remains outside this milestone. The saved project, rendering and scene history suites passed with `npm run test:inspector-saved`, `npm run test:rendering` and `npm run test:scene-history`.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

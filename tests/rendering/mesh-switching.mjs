@@ -30,7 +30,7 @@ async function verifyLateScene(project, item, ready, ownership) {
 }
 
 export async function verifyMeshSwitching({
-  project, projectId, overflowStage, meshStage, ready, draw, counts, ownership, renderer,
+  project, projectId, overflowStage, meshStage, ready, draw, counts, ownership, renderer, replaceCanvas, recreate,
 }) {
   const item = descriptor => project.getAllItemsOfType('scene').find(entry => entry.itemId === descriptor.id);
   const cycles = 3;
@@ -58,7 +58,7 @@ export async function verifyMeshSwitching({
       await draw(panels.length, 3);
       const shared = sibling.meshDrawable.drawable;
       const isolated = accent.meshDrawable.drawable;
-      const graph = renderer.scene;
+      let graph = renderer.scene;
       function snapshot(stage, overflow) {
         const state = ownership(stage, bindings);
         check(state.geometries === 1 && state.displayed === nodes.length && state.leases === nodes.length &&
@@ -96,6 +96,27 @@ export async function verifyMeshSwitching({
       }
 
       if (outsideTree) {
+        const beforeSwap = counts.instanceBuffers;
+        const oldGraph = graph;
+        const material = accent.meshDrawable.material;
+        const nextCanvas = replaceCanvas();
+        snapshot('Canvas replaced', 0);
+        await draw(panels.length, 3);
+        snapshot('Replacement canvas rendered', 1);
+        large.removeScene();
+        renderer = await recreate(nextCanvas);
+        graph = renderer.scene;
+        check(graph !== oldGraph && !oldGraph.overflowOwners.size && !large.root.renderNode.parentNode,
+          'Old renderer retained scene or overflow');
+        snapshot('Renderer replaced', 0);
+        check(await smallItem.getItem() === small && await largeItem.getItem() === large,
+          'Renderer recreation evicted a cached scene');
+        large.renderScene();
+        await draw(panels.length, 3);
+        snapshot('Replacement renderer submitted', 1);
+        check(accent.meshDrawable.material === material && counts.instanceBuffers === beforeSwap + 6,
+          'Canvas or renderer replacement rebuilt material or base buffers');
+
         // Simulate a refreshed listing that no longer includes the active item.
         const folder = largeItem.parent;
         folder.addItems(folder.items.filter(entry => entry !== largeItem));

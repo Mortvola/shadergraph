@@ -24,6 +24,10 @@ const unitCube = resolveGeometry(shapes.box.defaults);
 // Lookup and generation happen only on acquisition, never during rendering.
 class GeometryManager {
   private readonly entries = new Map<string, Entry>();
+  private revision = 0;
+
+  // Queued edits may temporarily own no lease to receive invalidation.
+  get deviceRevision() { return this.revision; }
 
   acquireCube(materialId: number | undefined, onInvalidate: () => void): GeometryLease {
     return this.acquire(unitCube.key, unitCube.geometry, materialId, onInvalidate);
@@ -86,6 +90,7 @@ class GeometryManager {
   }
 
   invalidate(device: GPUDevice) {
+    this.revision++;
     // A callback can immediately reacquire any key on the replacement device.
     // Detach every old entry before invoking the first callback.
     const stale: Entry[] = [];

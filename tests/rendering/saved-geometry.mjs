@@ -55,7 +55,8 @@ window.verifySavedGeometry = async ({
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Fixture', shaderId: 1, properties: [] }));
 
-  let { counts, live, instances, restore, checkBuffers, resetPeak, ownership } = trackGeometry(device);
+  const { counts, live, instances, restore, checkBuffers, resetPeak, ownership } =
+    trackGeometry(device, undefined, { meshInstancesOnly: true });
   async function draw(expected, batches = 1, sample = false) {
     const before = { ...counts };
     renderer.scene.updateTransforms();
@@ -163,9 +164,6 @@ window.verifySavedGeometry = async ({
     check(Object.values(closed).every(value => value === 0), 'Project retained mesh resources');
     bindings.length = 0;
     installTintMaterial();
-    const switching = await verifyMeshSwitching({
-      project, projectId, overflowStage, meshStage, ready, draw, counts, ownership, renderer,
-    });
     await verifyMeshRemoval({ lifetime, ready, draw, counts, ownership, checkBuffers });
     const panels = await Scene.fromDescriptor(meshStage);
     const shadows = renderer.directionalShadows;
@@ -352,24 +350,28 @@ window.verifySavedGeometry = async ({
       legs.dispose();
     }
     checkBuffers(0, 0, 'Lathe prefab disposal');
-    // Recreate the renderer on the same device after the old scene is gone.
-    // Restart the probe after initialization. Renderer-owned 2D buffers use
-    // the same labels as the per-batch instance buffers.
-    const originalRenderer = counts;
-    restore();
-    renderer.clearCanvas(canvas);
-    renderer = await Renderer.create(false);
-    renderer.setCanvas(canvas);
-    store.mainView = renderer;
-    ({ counts, live, instances, restore, checkBuffers, resetPeak, ownership } = trackGeometry(device));
+    const switching = await verifyMeshSwitching({
+      project, projectId, overflowStage, meshStage, ready, draw, counts, ownership, renderer,
+      replaceCanvas() {
+        const next = canvas.cloneNode();
+        renderer.setCanvas(next);
+        return next;
+      },
+      async recreate(previousCanvas) {
+        renderer.clearCanvas(previousCanvas);
+        renderer = await Renderer.create(false);
+        renderer.setCanvas(canvas);
+        store.mainView = renderer;
+        return renderer;
+      },
+    });
     const lathes = await verifyLatheStress({ latheStage, ready, draw, counts, checkBuffers });
     const rotations = await verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers });
     const retention = await measureRetention({ workshop, ready, draw, counts, checkBuffers });
     const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers, resetPeak });
     const error = await device.popErrorScope();
     check(!error, error?.message);
-    const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));
-    return { cycles, reloads, rotations, lathes, retention, stress, total, switching,
+    return { cycles, reloads, rotations, lathes, retention, stress, total: counts, switching,
       ownership: { detached, retained, closed },
       liveAfterClose: live.size + instances.size };
   } finally {

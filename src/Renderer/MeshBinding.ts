@@ -11,6 +11,7 @@ import { litDescriptor } from './shaders/descriptors/LitDescriptor';
 // preparation may finish out of order, so only the pending lease can publish.
 export default class MeshBinding {
   private hasError = false;
+  private deviceRevision = geometryManager.deviceRevision;
   private queued?: 'microtask' | 'waiting';
   // One slow material must not block switching to another. Bound the number
   // of outstanding continuations even when the underlying load is shared.
@@ -31,23 +32,39 @@ export default class MeshBinding {
     runtime.material.resolve = () => materialManager.resolveParameters(runtime.materialId, runtime.material);
     runtime.onMaterialChange = () => {
       this.materialChanged();
+      this.syncDevice();
       if (this.queued !== 'microtask') void this.refresh();
     };
     if ('geometry' in runtime) runtime.onGeometryChange = () => this.queueGeometry();
     void this.refresh();
   }
 
-  get loading() { return !!this.queued || !!this.pending; }
+  get loading() {
+    return this.deviceRevision === geometryManager.deviceRevision && (!!this.queued || !!this.pending);
+  }
+
+  // Leases invalidate synchronously, but a waiting edit can have no lease.
+  // Retire its preparation slots before accepting work on a new device.
+  private syncDevice() {
+    if (this.deviceRevision === geometryManager.deviceRevision) return;
+    this.deviceRevision = geometryManager.deviceRevision;
+    this.queued = undefined;
+    this.firstMaterial = undefined;
+    this.secondMaterial = undefined;
+  }
 
   private queueGeometry() {
+    this.syncDevice();
     if (this.queued === 'microtask') return;
+    const revision = this.deviceRevision;
     this.queued = 'microtask';
     // An earlier material promise may already have a continuation queued.
     // Revoke its right to publish before yielding to the microtask queue.
     this.pending?.release();
     this.pending = undefined;
     queueMicrotask(() => {
-      if (this.queued !== 'microtask') return;
+      this.syncDevice();
+      if (revision !== this.deviceRevision || this.queued !== 'microtask') return;
       // Read both geometry and material from the latest runtime state.
       void this.refresh();
     });
@@ -79,6 +96,7 @@ export default class MeshBinding {
   }
 
   private async refresh() {
+    const revision = this.deviceRevision;
     const runtime = this.runtime;
     const id = runtime.materialId;
     const key = id ?? 0;
@@ -130,9 +148,13 @@ export default class MeshBinding {
       this.pending = undefined;
       this.setFailure(true);
     } finally {
-      if (this.firstMaterial === key) this.firstMaterial = undefined;
-      else this.secondMaterial = undefined;
-      if (this.queued === 'waiting') void this.refresh();
+      // A late result must not release a matching slot on a replacement device.
+      this.syncDevice();
+      if (revision === this.deviceRevision) {
+        if (this.firstMaterial === key) this.firstMaterial = undefined;
+        else this.secondMaterial = undefined;
+        if (this.queued === 'waiting') void this.refresh();
+      }
     }
   }
 
