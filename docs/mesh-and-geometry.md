@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.4.0. M4.4.1 point editing is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.4.1. M4.4.2 point insertion, removal and reordering are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -527,7 +527,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 - [x] [M4.3 — Registration and persistence](#m43)
 - [ ] **M4.4 — Numeric Inspector**
   - [x] [M4.4.0 — Profile table, radial segments and caps](#m440)
-  - [ ] **M4.4.1 — Point editing.** Edit Radius, Height and interior Sharp values with live previews.
+  - [x] [M4.4.1 — Point editing](#m441)
   - [ ] **M4.4.2 — List operations.** Insert, remove and reorder whole points.
   - [ ] **M4.4.3 — Draft correction.** Support invalid intermediate states, multi-field corrections and cancellation.
   - [ ] **M4.4.4 — Inspector integration.** Verify keyboard behavior, focus, accessibility and regressions across all profile operations.
@@ -632,11 +632,22 @@ The server compares ordered point records by value. Changing only material or sh
 <a id="m440"></a>
 ### M4.4.0 — Profile table, radial segments and caps
 
-Completed 2026-12-17. Select a Lathe and click the point count to collapse or reopen the [profile table](../src/Inspector/LatheProfile.tsx). Rows show authored Radius and Height in bottom-to-top order. Sharp shows a dash at either endpoint. Click a row or use Up, Down, Home and End to select one. Selection and expansion stay local to the Inspector. Point values are read-only until M4.4.1.
+Completed 2026-12-17. Select a Lathe and click the point count to collapse or reopen the [profile table](../src/Inspector/LatheProfile.tsx). Rows show authored Radius and Height in bottom-to-top order. Sharp shows a dash at either endpoint. Click a row or use Up, Down, Home and End to select one. Selection and expansion stay local to the Inspector. Inline editing arrived in [M4.4.1](#m441).
 
 [Radial Segments](../src/Inspector/Mesh.tsx) previews integer values from 3 through 512. Press Enter or leave the field to commit, or Escape to cancel. Top Cap and Bottom Cap retain their requested values at zero radius. An open cap that would overlap an end step stays disabled with an explanation. The blue Profile label still offers Apply and Revert for the whole profile when collapsed. Each cap and Radial Segments have separate overrides on an inherited Lathe.
 
 **Verification.** Run `npm run test:inspector-saved` for [table navigation, shape history, preview cancellation, persistence and prefab controls](../tests/inspector/mesh.jsx).
+
+<a id="m441"></a>
+### M4.4.1 — Point editing
+
+Completed 2026-12-17. Edit Radius or Height directly in the [profile table](../src/Inspector/LatheProfile.tsx). Each valid change previews the surface immediately. Enter or leaving the field commits one edit. Escape restores the starting profile. Invalid text or geometry leaves the last valid preview visible with an explanation. Correct the value in place or leave the field to discard the entire invalid edit. Corrections spanning multiple fields are planned for M4.4.3.
+
+Toggle Sharp on an interior point to split or smooth the join in one history step. The default two-point Lathe has only endpoints, so both Sharp cells show a dash. For a quick manual check, set the last Radius to zero to preview a cone. Top Cap becomes inactive. Press Escape to restore the starting radius and cap.
+
+An inherited Lathe shows a blue Profile label and enables Undo on the first changed preview. Apply and Revert still operate on the whole profile, independently of caps and radial segments. Row navigation only handles keys when the row itself has focus.
+
+**Verification.** Run `npm run test:inspector-saved` for [numeric focus, cancellation, correction, Sharp, undo/redo, placement isolation, reload and editing the last of 256 points](../tests/inspector/mesh.jsx).
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

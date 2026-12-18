@@ -200,6 +200,11 @@
     &:last-child { width: 3rem; }
   }
 
+  input[type="text"] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
   tbody tr {
     cursor: pointer;
 

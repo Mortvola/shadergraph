@@ -262,9 +262,10 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   check(label('Profile') && disclosure().textContent.includes('2 points')
     && control('Radial Segments').value === '32' && control('Top Cap').checked && control('Bottom Cap').checked
     && !control('Radius') && !control('Cast Shadows').checked, 'Lathe settings');
-  check(rows().length === 2 && rows()[0].cells[1].textContent === '0.5'
-    && rows()[1].cells[2].textContent === '1' && rows()[1].cells[3].textContent === '—'
-    && !rows()[0].querySelector('input'), 'Default profile display');
+  const point = (index, name) => rows()[index - 1].querySelector('input[aria-label="' + name + ' ' + index + '"]');
+  check(rows().length === 2 && point(1, 'Radius').value === '0.5'
+    && point(2, 'Height').value === '1' && rows()[1].cells[3].textContent === '—'
+    && !point(1, 'Sharp'), 'Default profile display');
   rows()[1].cells[2].click();
   await settle();
   check(rows()[1].ariaSelected === 'true', 'Profile row click');
@@ -397,18 +398,74 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   const [leg, sibling] = legs.root.children;
   view.render(<Inspector selectedNode={leg} />);
   await settle();
-  check(rows().length === 4 && rows()[1].cells[3].textContent === 'Yes'
-    && rows()[2].cells[1].textContent === '0.4' && !blue('Profile'), 'Inherited stepped profile');
+  check(rows().length === 4 && point(2, 'Sharp').checked
+    && point(3, 'Radius').value === '0.4' && !blue('Profile'), 'Inherited stepped profile');
+  async function savedLeg() {
+    await legs.pendingSaves;
+    await settle();
+    check(!legs.saveErrors.size, 'Lathe save failed ' + [...legs.saveErrors.values()].join());
+  }
+  const radius = point(1, 'Radius');
+  radius.focus();
+  radius.click();
+  radius.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  check(document.activeElement === radius, 'Row navigation stole numeric focus');
+  type(radius, '0.3', '0.5');
+  await settle();
+  check(blue('Profile') && legs.canUndoScene && !legs.sceneUndo.length
+    && shapeOf(leg).profile[0].radius === 0.5 && shapeOf(sibling).profile[0].radius === 0.2,
+  'Profile preview or placement isolation');
+  await finish(radius, 'Escape');
+  check(!blue('Profile') && !legs.canUndoScene && radius.value === '0.2', 'Cancelled profile override');
+  type(radius, '0.3', '-1');
+  await settle();
+  check(shapeOf(leg).profile[0].radius === 0.3 && document.body.textContent.includes('nonnegative radius'),
+    'Invalid point lost last valid preview or feedback');
+  await finish(radius);
+  await savedLeg();
+  check(!legs.canUndoScene && !blue('Profile') && radius.value === '0.2', 'Saved an invalid edit prefix');
+  type(radius, '0.3', '0.5', '');
+  await settle();
+  check(document.body.textContent.includes('finite radius'), 'Missing empty radius feedback');
+  type(radius, '0.5');
+  await finish(radius);
+  await savedLeg();
+  check(legs.sceneUndo.length === 1 && blue('Profile') && shapeOf(leg).profile[0].radius === 0.5,
+    'Corrected profile did not commit once');
+  await legs.stepSceneHistory('undo');
+  await savedLeg();
+  check(!blue('Profile') && radius.value === '0.2', 'Profile undo');
+  await legs.stepSceneHistory('redo');
+  await savedLeg();
+  check(blue('Profile') && radius.value === '0.5', 'Profile redo');
+  point(2, 'Sharp').click();
+  await savedLeg();
+  check(!shapeOf(leg).profile[1].sharp && shapeOf(sibling).profile[1].sharp
+    && legs.sceneUndo.length === 2, 'Sharp edit changed sibling or history');
+  const heightInput = point(2, 'Height');
+  type(heightInput, '0');
+  await settle();
+  check(shapeOf(leg).profile[1].height === 1 && document.body.textContent.includes('overlaps a cap'),
+    'Closed cap allowed overlapping step');
+  await finish(heightInput, 'Escape');
   control('Bottom Cap').click();
-  await legs.pendingSaves;
+  await savedLeg();
+  check(blue('Bottom Cap') && blue('Profile') && shapeOf(sibling).capBottom, 'Lathe cap override');
+  type(heightInput, '0');
   await settle();
-  check(blue('Bottom Cap') && !blue('Profile') && shapeOf(sibling).capBottom, 'Lathe cap override');
-  const owner = leg.sceneObject.components.Mesh;
-  const profile = [[0.4, 0], [0.2, 0], [0, 1]].map(([radius, height]) => ({ radius, height, sharp: false }));
-  legs.setComponentProperty(leg, meshFields.profile.target(owner, leg), profile);
-  await legs.pendingSaves;
-  await settle();
-  check(!legs.saveErrors.size && blue('Profile') && rows()[1].cells[3].textContent === 'No'
+  check(shapeOf(leg).profile[1].height === 0, 'Height preview');
+  heightInput.blur();
+  await savedLeg();
+  const tip = point(4, 'Radius');
+  type(tip, '0');
+  await finish(tip);
+  await savedLeg();
+  const restoredLegs = await Scene.fromDescriptor(table);
+  const restoredProfile = shapeOf(restoredLegs.root.children[0]).profile;
+  check(restoredProfile[0].radius === 0.5 && !restoredProfile[1].sharp
+    && restoredProfile[1].height === 0 && restoredProfile[3].radius === 0, 'Edited profile reload');
+  restoredLegs.dispose();
+  check(blue('Profile') && !point(2, 'Sharp').checked
     && control('Top Cap').checked && control('Top Cap').disabled && !shapeOf(leg).capTop
     && control('Bottom Cap').disabled && document.body.textContent.includes('overlaps a cap'),
   'Tip preference or overlapping cap feedback');
@@ -419,6 +476,19 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     && shapeOf(leg).capTop && rows().length === 4, 'Collapsed profile revert');
   await menu('Revert Override', 'Bottom Cap', legs);
   check(!blue('Bottom Cap') && shapeOf(leg).capBottom, 'Lathe cap revert');
+  const longProfile = Array.from({ length: 256 }, (_, height) => ({ radius: 1, height, sharp: false }));
+  legs.setComponentProperty(leg, meshFields.profile.target(leg.sceneObject.components.Mesh, leg), longProfile);
+  await savedLeg();
+  disclosure().click();
+  await settle();
+  const end = point(256, 'Radius');
+  type(end, '0.8', '0.75');
+  await settle();
+  check(document.activeElement === end && shapeOf(leg).profile[255].radius === 0.75
+    && point(255, 'Radius').value === '1', 'Long profile preview lost focus or changed its neighbor');
+  await finish(end, 'Escape');
+  check(end.value === '1', 'Long profile cancellation');
+  await menu('Revert Override', 'Profile', legs);
   view.render(null);
   await settle();
   legs.dispose();
