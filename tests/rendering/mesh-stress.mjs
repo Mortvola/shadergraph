@@ -6,7 +6,7 @@ import { check } from '../inspector/input.mjs';
 
 // A hundred placements of Rack each inherit the same rounded Panel. Drive the
 // inspector targets and the real save queue, measuring only mesh buffers.
-export async function verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers }) {
+export async function verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers, resetPeak }) {
   const start = { ...counts };
   const size = 100;
   const panels = scene => scene.root.children.map(rack => rack.children[0]);
@@ -14,7 +14,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
   const scene = await Scene.fromDescriptor(workshop);
   let editedId;
   const edits = 300;
-  let editMs;
+  let editMs, widthPeak;
   let bevel;
   try {
     const nodes = panels(scene);
@@ -62,6 +62,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     // Revisit every radius on the return trip. Keep the original alive on 99 siblings.
     const gesture = begin('bevelRadius');
     const sweep = { ...counts };
+    const peak = resetPeak();
     const steps = 63;
     const started = performance.now();
     for (let i = 0; i < steps; i++) {
@@ -73,11 +74,12 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
       check(batch(sibling) === shared && batch(front) !== shared, 'Bevel changed sibling geometry');
       await draw(size, 2);
     }
-    bevel = { steps, ms: performance.now() - started, builds: counts.builds - sweep.builds,
+    bevel = { steps, ...peak, ms: performance.now() - started, builds: counts.builds - sweep.builds,
       bytes: counts.bytes - sweep.bytes };
-    check(bevel.builds >= 32 && bevel.builds <= steps && bevel.bytes === bevel.builds * 8936 &&
+    check(bevel.builds === steps && bevel.bytes === bevel.builds * 8936 &&
       counts.buffers - sweep.buffers === bevel.builds * 4 &&
       counts.writes === sweep.writes, 'Unexpected bevel uploads');
+    check(peak.geometryBytes === 3 * 8936 && peak.instanceBytes <= 3 * 160000, 'Bevel memory budget');
     gesture.commit();
     await scene.pendingSaves;
     check(!scene.saveErrors.size && scene.sceneUndo.length === 1, 'Bevel gesture split history');
@@ -88,6 +90,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     checkBuffers(1, 1, 'Undo bevel');
 
     const edit = begin('width');
+    widthPeak = resetPeak();
     const before = { ...counts };
     const then = performance.now();
     for (let i = 1; i <= edits; i++) {
@@ -104,6 +107,8 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
       check(batch(sibling) === shared, 'Sibling lost shared geometry');
     }
     editMs = performance.now() - then;
+    // Shared, published, pending and incoming coexist during replacement.
+    check(widthPeak.geometryBytes === 4 * 8936 && widthPeak.instanceBytes <= 4 * 160000, 'Width memory budget');
     check(counts.builds - before.builds === edits && counts.buffers - before.buffers === 4 * edits,
       'Unexpected live edit allocations');
     edit.commit();
@@ -184,7 +189,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     checkBuffers(0, 0, 'Close ' + i);
   }
   check(counts.writes === start.writes, 'Rewrote immutable geometry');
-  return { size, bevel, edits, editMs, reloads,
+  return { size, bevel, edits, editMs, widthPeak, reloads,
     builds: counts.builds - start.builds, bytes: counts.bytes - start.bytes };
 }
 

@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 and M5.1.0 complete. M5.1.1 will select the geometry eviction policy.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4 and M5.0 through M5.1 complete. M5.2 material-compatible batching is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -758,10 +758,10 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
 **Acceptance.** Automated checks cover the count-based expectations above. Publish before-and-after measurements and investigate regressions before closing the milestone.
 
 - [x] [M5.0](#m50) Define workloads, capture baselines and set performance budgets.
-- [ ] M5.1 Evaluate geometry reuse, retention and eviction.
+- [x] M5.1 Evaluate geometry reuse, retention and eviction.
   - [x] [M5.1.0](#m510) Instrument cache reuse and compare retention policies.
-  - [ ] M5.1.1 Select and implement the eviction policy based on the experiments.
-  - [ ] M5.1.2 Verify memory limits, resource lifetime and performance.
+  - [x] [M5.1.1](#m511) Preserve immediate eviction and verify active sharing.
+  - [x] [M5.1.2](#m512) Verify memory limits, resource lifetime and performance.
 - [ ] M5.2 Batch placements with compatible materials.
 - [ ] M5.3 Reduce draws for mirrored instances.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
@@ -800,7 +800,7 @@ Each row starts with cold geometry. After one draw, sample 41 stationary frames,
 
 - Enforce zero additional geometry builds, allocations or writes during steady frames and navigation. Require four initial geometry buffers per unique effective definition. Keep draws, batches and instance capacity within the table's limits, preserve every placement and release all tracked buffers on disposal. Check the pending, published and undo counts above. Revisit these checks explicitly if a bounded retention policy is adopted.
 - Investigate a median or p95 exceeding its baseline by more than 25% across three comparable runs. Use the same rule for CPU batches and whole gestures. For example, the room median budget is 22.5 ms and the bevel sweep budget is 668 ms. Timing is advisory. Recheck the previous revision in the same environment before attributing a change to code.
-- M5.1 should weigh the 31 reverse-path misses against the cost of retaining unused meshes. Undo already shares live geometry. M5.2 has the largest measured memory opportunity given the room's 160,000 bytes per batch. Verify material overrides, transparency order, shadow ranges and picking before merging draws. M5.3 should measure draw reductions separately since the mirrored workload already shares one batch.
+- The [retention trials](#m510) evaluate the 31 reverse-path misses. Undo already shares live geometry. M5.2 has the largest measured memory opportunity given the room's 160,000 bytes per batch. Verify material overrides, transparency order, shadow ranges and picking before merging draws. M5.3 should measure draw reductions separately since the mirrored workload already shares one batch.
 
 <a id="m510"></a>
 ### M5.1.0 — Geometry retention experiments
@@ -826,6 +826,33 @@ Each row starts with cold geometry. After one draw, sample 41 stationary frames,
 
 **Recommendation for M5.1.1.** Keep immediate eviction for these workloads. The largest cache saved 49% of bevel builds and uploads, yet median total time changed by only 0.5 ms. The eight-entry policy had the lowest median, but its 221–515 ms range and the baseline's 519–786 ms range warrant more trials before claiming a speedup. Unique edits paid for retention without a single idle hit. If expensive shapes show visible stalls, repeat the gesture with those definitions before adding a production cache. The high-detail pressure check measures eviction correctness only.
 
+<a id="m511"></a>
+### M5.1.1 — Immediate eviction
+
+**Decided 2026-12-17.** Keep the existing [GeometryManager](../src/Renderer/GeometryManager.ts) policy for both editor and runtime. The [experiment](#m510) found fewer uploads on reverse edits, little change in total gesture time with full reuse and no reuse during unique edits. The idle budget is zero entries and zero bytes. Reconsider only if representative, more expensive meshes show repeatable editing stalls and a bounded cache measurably improves them.
+
+- Share one CPU surface and its four GPU buffers per effective definition on the current device while placements hold leases. Pending bindings and placements in cached scenes count as users. A material change can acquire a replacement before releasing its previous lease.
+- Dispose a batch's instance buffers when its final user leaves. Remove the entry and release the manager's resource reference synchronously on the last lease. A separately owned batch can hold the resource until its own disposal. Acquiring the same key again after eviction creates fresh geometry.
+- Device invalidation detaches stale entries before callbacks reacquire geometry. Late releases must leave replacement entries intact. No frame sweep, idle timer, runtime counters or new rendering work is required.
+
+<a id="m512"></a>
+### M5.1.2 — Lifetime and memory regression checks
+
+**Verified 2026-12-17.** The [test probe](../tests/rendering/geometry-probe.mjs) checks managed entries against actual live buffers, current device ownership, batch counts and the M5.0 instance capacity budget. Only the isolated M5.1.0 trials can declare specific entries idle. The probe tracks GPU buffer capacity from creation to destruction, including allocations inside a synchronous preview. These values exclude driver overhead and do not measure garbage collection.
+
+| 100-panel workload | Peak simultaneous surfaces | Peak geometry bytes on GPU | Instance byte ceiling |
+| --- | ---: | ---: | ---: |
+| 63 bevel previews, each published and rendered | 3 | 26,808 | 480,000 |
+| 300 width previews, every fifth published | 4 | 35,744 | 640,000 |
+
+During rapid width changes the original shared surface, published preview, previous pending preview and incoming replacement briefly coexist. Supersession reduces this to three, publication to two and undo to one. The [saved workload](../tests/rendering/mesh-stress.mjs) verifies the surviving original is reused without rebuilding.
+
+- `npm run test:rendering` exercises [last release and reacquisition](../tests/rendering/geometry-lifetime.mjs) for all six procedural shapes, allocation failures, pending bindings, separate batches and device replacement or loss. The M5.0 synthetic benchmarks enforce warm rendering and disposal budgets.
+- `npm run test:inspector-saved` verifies saved scenes, cached scene switches, deletion, history, retention experiments, renderer recreation and cleanup. Final managed entries and tracked buffers must both reach zero.
+- `npm run --silent bench:mesh -- 12 231` repeats the read-only Music Room comparison with the same ownership and disposal checks.
+
+**Run results.** Both editing workloads reached the ceilings above. The 63-step bevel sweep took 181 ms and the width sweep 336 ms. The Music Room retained the M5.0 counts of one build, four geometry buffers, 331 draws and 52,960,000 instance bytes. Its median frame time was 8.8 ms. Treat the differences from historical timings as run variability. Production execution is unchanged.
+
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
 
@@ -848,4 +875,4 @@ Use the existing **The Music Room** project, **Reference Photo** camera and **4:
 | M2 | How should existing scaled cubes gain bevels? | Avoid automatic scale baking. Check parent scale, child transforms, negative scale and animation before offering conversion. |
 | [M4.0](#m40) | What is the override unit for profile edits? | The complete ordered profile. Radial count and caps remain independent when Shape is inherited. |
 | [M4.0](#m40) | Which profile paths are supported? | Straight segments with nondecreasing heights, horizontal steps and optional axis endpoints. Defer return paths and curved segments. |
-| M5 | Should unused geometry remain cached? | The [retention trials](#m510) favor immediate eviction for the tested panels. Confirm the policy in M5.1.1. |
+| M5 | Should unused geometry remain cached? | Decided in [M5.1.1](#m511). Evict on final lease release in the editor and runtime. Keep the bounded retention experiment for future comparisons. |

@@ -1,5 +1,6 @@
 /* global GPUBufferUsage */
 import { GeometryBuilder } from '../../src/Renderer/Drawables/Geometry';
+import { geometryManager } from '../../src/Renderer/GeometryManager';
 import Mesh from '../../src/Renderer/Drawables/Mesh';
 
 // Install after renderer initialization. Restore in finally, including on assertion failures.
@@ -10,6 +11,16 @@ export function trackGeometry(device, include = () => true) {
   const counts = { builds: 0, buffers: 0, bytes: 0, writes: 0, draws: 0, instances: 0 };
   const live = new Set();
   const instances = new Set();
+  // Track allocation-time peaks, including replacements allocated just before
+  // the superseded lease is dropped within the same synchronous preview.
+  let geometryBytes = 0;
+  let instanceBytes = 0;
+  let peak;
+  function resetPeak() {
+    peak = { geometryBytes, instanceBytes };
+    return peak;
+  }
+  resetPeak();
   const queue = device.queue;
   const write = queue.writeBuffer;
   queue.writeBuffer = function(buffer, ...args) {
@@ -33,9 +44,15 @@ export function trackGeometry(device, include = () => true) {
       : ['instance color', 'model Matrix'].includes(descriptor.label) ? instances : undefined;
     if (tracked) {
       tracked.add(buffer);
+      if (tracked === live) geometryBytes += buffer.size;
+      else instanceBytes += buffer.size;
+      peak.geometryBytes = Math.max(peak.geometryBytes, geometryBytes);
+      peak.instanceBytes = Math.max(peak.instanceBytes, instanceBytes);
       const destroy = buffer.destroy;
       buffer.destroy = function() {
-        tracked.delete(this);
+        if (!tracked.delete(this)) throw new Error('Duplicate mesh buffer destruction');
+        if (tracked === live) geometryBytes -= this.size;
+        else instanceBytes -= this.size;
         return destroy.call(this);
       };
     }
@@ -49,11 +66,35 @@ export function trackGeometry(device, include = () => true) {
     }
     return render.call(this, pass, first, count);
   };
+  // For isolated manager-owned fixtures only. The retention experiment must
+  // identify each deliberately idle entry. Production allows none.
+  function checkBuffers(geometries, batches, stage, idle) {
+    const entries = geometryManager.entries;
+    if (entries.size !== geometries || live.size !== 4 * geometries || instances.size !== 3 * batches ||
+        instanceBytes > batches * 160000) {
+      throw new Error(stage + ' unexpected entries, geometry buffers, instance buffers or instance bytes ' +
+        [entries.size, live.size, instances.size, instanceBytes]);
+    }
+    let expectedBytes = 0;
+    for (const [key, entry] of entries) {
+      const r = entry.resource;
+      if (entry.key !== key || r.device !== device || (entry.users.size === 0) !== Boolean(idle?.has(entry)) ||
+          Boolean(entry.shared) !== (entry.sharedUsers > 0) || entry.sharedUsers > entry.users.size) {
+        throw new Error(stage + ' invalid ownership for ' + key);
+      }
+      for (const buffer of [r.vertexBuffer, r.normalBuffer, r.texcoordBuffer, r.indexBuffer]) {
+        if (!live.has(buffer)) throw new Error(stage + ' missing geometry buffer for ' + key);
+        expectedBytes += buffer.size;
+      }
+    }
+    if (geometryBytes !== expectedBytes) throw new Error(stage + ' unaccounted geometry bytes');
+  }
+
   function restore() {
     queue.writeBuffer = write;
     device.createBuffer = create;
     Mesh.prototype.render = render;
     GeometryBuilder.prototype.finish = generate;
   }
-  return { counts, live, instances, restore };
+  return { counts, live, instances, restore, checkBuffers, resetPeak };
 }

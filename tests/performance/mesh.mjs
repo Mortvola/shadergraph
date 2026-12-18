@@ -92,7 +92,7 @@ const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size,
 async function measure(renderer, kind, projectId, sceneId) {
   const device = gpu.device;
   const room = kind === 'room';
-  const { counts, live, instances, restore } = trackGeometry(device);
+  const { counts, live, instances, restore, checkBuffers } = trackGeometry(device);
   let fixture;
   try {
     fixture = room ? await musicRoom(renderer, projectId, sceneId) : grid(renderer, kind);
@@ -121,7 +121,8 @@ async function measure(renderer, kind, projectId, sceneId) {
       bytes(live) === expectedBytes && cpuBytes === expectedBytes, kind + ' cold geometry ' +
       JSON.stringify({ ...counts, cpuBytes, materials: materials.size }));
     const maxBatches = kind === 'mirrored' || kind === 'shared' ? 1 : nodes.length;
-    check(batches.size <= maxBatches && bytes(instances) <= maxBatches * 160000, kind + ' instance buffer budget');
+    check(batches.size <= maxBatches, kind + ' batch budget');
+    checkBuffers(expected, batches.size, kind + ' cold');
     async function draw() {
       const before = counts.instances;
       renderer.scene.updateTransforms();
@@ -149,12 +150,13 @@ async function measure(renderer, kind, projectId, sceneId) {
     const navigation = room ? undefined : await sample(true);
     check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes &&
       bytes(live) === expectedBytes, kind + ' warm geometry churn');
+    checkBuffers(expected, batches.size, kind + ' warm');
     return { kind, materials: materials.size, batches: batches.size, cold, cpuBytes,
       gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
   } finally {
     restore();
     fixture?.dispose();
-    if (fixture) check(!live.size && !instances.size, kind + ' retained buffers after disposal');
+    if (fixture) checkBuffers(0, 0, kind + ' disposal');
   }
 }
 

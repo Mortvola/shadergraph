@@ -75,7 +75,7 @@ async function verifyLimits(checkBuffers) {
       const lease = manager.acquireMesh({ ...shapes.box.defaults, width, bevelSegments, bevelRadius: 0.1 },
         false, () => {});
       lease.release();
-      checkBuffers(idle.size, 0, 'Idle geometry only');
+      checkBuffers(idle.size, 0, 'Idle geometry only', idle);
     }
     for (let i = 1; i <= 5; i++) visit(i);
     visit(1);
@@ -125,7 +125,7 @@ export async function measureRetention({ workshop, ready, draw, counts, checkBuf
           check(accepted, 'Retention preview failed');
           if (bevel || (i + 1) % 5 === 0) {
             await ready(scene, [front]);
-            checkBuffers(2 + idle.size, 2, 'Retention preview');
+            checkBuffers(2 + idle.size, 2, 'Retention preview', idle);
             check(front.meshRuntime.geometry[key] === value && sibling.meshDrawable.drawable === shared,
               'Stale preview or modified sibling');
             if (bevel) await draw(100, 2);
@@ -136,7 +136,7 @@ export async function measureRetention({ workshop, ready, draw, counts, checkBuf
         edit.cancel();
         await ready(scene, [front]);
         check(front.meshDrawable.drawable === shared && !scene.canUndoScene, 'Cancel lost original');
-        checkBuffers(1 + idle.size, 1, 'Retention cancel');
+        checkBuffers(1 + idle.size, 1, 'Retention cancel', idle);
       });
       const builds = counts.builds - before.builds;
       const uploads = counts.bytes - before.bytes;

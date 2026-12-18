@@ -1,4 +1,6 @@
 /* global navigator, GPUBufferUsage */
+import { trackGeometry } from './geometry-probe.mjs';
+import { shapes } from '../../src/Renderer/Drawables/Shapes/ShapeRegistry';
 import { geometryManager } from '../../src/Renderer/GeometryManager';
 import { defaultBoxDefinition } from '../../src/Renderer/Drawables/Shapes/BoxDefinition';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -13,9 +15,46 @@ function makeNode(type = 'Cube', props = {}) {
   return new SceneNode(1, 1, object, new Scene(1));
 }
 
+// No draw, frame boundary or explicit cache flush between release and checks.
+function verifyImmediateEviction(check, device) {
+  const { counts, checkBuffers, restore } = trackGeometry(device);
+  try {
+    checkBuffers(0, 0, 'Before eviction tests');
+    for (const { defaults } of Object.values(shapes)) {
+      const stage = defaults.type;
+      const acquire = independent => geometryManager.acquireMesh(defaults, independent, () => {});
+      const before = counts.builds;
+      const first = acquire(false);
+      const other = acquire(true);
+      checkBuffers(1, 2, stage + ' sharing');
+      check(first.batch.mesh === other.batch.mesh && first.batch.indexBuffer === other.batch.indexBuffer,
+        stage + ' did not share CPU and GPU geometry');
+      first.release();
+      checkBuffers(1, 1, stage + ' independent survivor');
+      const again = acquire(false);
+      check(again.batch !== first.batch && again.batch.mesh === first.batch.mesh && counts.builds === before + 1,
+        stage + ' should recreate only the shared batch');
+      other.release();
+      checkBuffers(1, 1, stage + ' shared survivor');
+      again.release();
+      checkBuffers(0, 0, stage + ' last lease');
+      const fresh = acquire(false);
+      again.release();
+      checkBuffers(1, 1, stage + ' stale release');
+      check(fresh.batch.mesh !== first.batch.mesh && fresh.batch.indexBuffer !== first.batch.indexBuffer &&
+        counts.builds === before + 2, stage + ' retained unused geometry');
+      fresh.release();
+      checkBuffers(0, 0, stage + ' final disposal');
+    }
+  } finally {
+    restore();
+  }
+}
+
 // Count actual destruction, including buffers allocated before a synchronous failure.
 export async function verifyGeometryLifetime(check, renderer) {
   const device = gpu.device;
+  verifyImmediateEviction(check, device);
   const create = device.createBuffer;
   const buffers = new Set();
   const destroyed = new Set();
@@ -87,6 +126,7 @@ export async function verifyGeometryLifetime(check, renderer) {
       'Geometry released with the default batch');
     const copy = custom.batch.separateBatch();
     custom.release();
+    check(!geometryManager.entries.size, 'Separate batch kept the managed entry alive');
     check(!destroyed.has(copy.vertexBuffer), 'Independent batch lost its geometry');
     copy.dispose();
     copy.dispose();
@@ -183,6 +223,9 @@ export async function verifyGeometryLifetime(check, renderer) {
       replacement.pushErrorScope('validation');
       gpu.d = replacement;
       allReleased('Device replacement');
+      const [current] = geometryManager.entries.values();
+      check(geometryManager.entries.size === 1 && current.resource.device === replacement,
+        'Device replacement retained stale cache entries');
       check(invalidated === 3 && rebound.batch.vertexBuffer !== oldSlab.batch.vertexBuffer,
         'Replacement reused stale geometry or missed a lease');
       oldCube.release();
@@ -208,6 +251,7 @@ export async function verifyGeometryLifetime(check, renderer) {
       check(!error, error?.message);
       replacement.destroy();
       await replacement.lost;
+      check(!geometryManager.entries.size, 'Lost device retained geometry entries');
       check(lost && !freshPanel.meshDrawable && !gpu.d && invalidated === 4, 'Device loss retained a cached batch');
       rebound.release();
       fresh.release();

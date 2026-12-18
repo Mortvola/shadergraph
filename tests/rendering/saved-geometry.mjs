@@ -51,11 +51,7 @@ window.verifySavedGeometry = async ({
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Fixture', shaderId: 1, properties: [] }));
 
-  let { counts, live, instances, restore } = trackGeometry(device);
-  function checkBuffers(geometries, batches, stage) {
-    check(live.size === 4 * geometries && instances.size === 3 * batches,
-      stage + ' live geometry/instance buffers ' + [live.size, instances.size]);
-  }
+  let { counts, live, instances, restore, checkBuffers, resetPeak } = trackGeometry(device);
   async function draw(expected, batches = 1, sample = false) {
     const before = { ...counts };
     renderer.scene.updateTransforms();
@@ -326,11 +322,11 @@ window.verifySavedGeometry = async ({
     renderer = await Renderer.create(false);
     renderer.setCanvas(canvas);
     store.mainView = renderer;
-    ({ counts, live, instances, restore } = trackGeometry(device));
+    ({ counts, live, instances, restore, checkBuffers, resetPeak } = trackGeometry(device));
     const lathes = await verifyLatheStress({ latheStage, ready, draw, counts, checkBuffers });
     const rotations = await verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers });
     const retention = await measureRetention({ workshop, ready, draw, counts, checkBuffers });
-    const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers });
+    const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers, resetPeak });
     const error = await device.popErrorScope();
     check(!error, error?.message);
     const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));

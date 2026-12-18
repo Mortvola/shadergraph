@@ -70,6 +70,9 @@ class GeometryManager {
     return entry;
   }
 
+  // Editor and runtime share only live entries. Drop the manager's reference
+  // synchronously on final release. A separately owned batch may still hold
+  // the resource, but later acquisitions must start with a fresh entry.
   private evictIfUnused(entry: Entry) {
     if (entry.users.size) return;
     if (this.entries.get(entry.key) === entry) this.entries.delete(entry.key);
