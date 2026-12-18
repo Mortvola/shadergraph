@@ -178,14 +178,16 @@ class SceneNode {
 
   get animatedMaterials() {
     // Only animation binding discovery observes material replacement.
-    if (this.sceneObject.components.Cube || this.sceneObject.components.ParticleSystem) {
+    const components = this.sceneObject.components;
+    if (components.Mesh || components.Cube || components.ParticleSystem) {
       (this.materialBinding ??= createAtom('Material binding')).reportObserved();
     }
-    const cubeId = this.liveCube?.materialId;
+    const surface = this.liveMesh ?? this.liveCube;
     const emitter = this.particleSystem?.runtime;
     const emitterId = emitter?.assets.materialId;
     return {
-      ...(cubeId && materialManager.animatedValues('Cube', cubeId, this.liveCube?.material)),
+      ...(surface?.materialId &&
+        materialManager.animatedValues(surface.material.slot, surface.materialId, surface.material)),
       ...(emitterId && materialManager.animatedValues('ParticleSystem', emitterId, emitter.material)),
     };
   }
@@ -469,9 +471,8 @@ class SceneNode {
     this.binding = new MeshBinding(this.renderNode, runtime,
       () => this.materialBinding?.reportChanged(),
       drawable => {
-        if (!cube) return;
         const preview = this.positionPreview;
-        drawable.enabled = preview?.components?.cubeEnabled?.[0] !== 0;
+        if (cube) drawable.enabled = preview?.components?.cubeEnabled?.[0] !== 0;
         runtime.material.setPose(preview?.components, preview?.materialMasks, preview?.pinnedMaterials);
       },
       failed => runInAction(() => {
@@ -545,7 +546,7 @@ class SceneNode {
       this.particleSystem.preview = values;
       this.particleSystem.runtime.material.setPose(values, preview?.materialMasks, preview?.pinnedMaterials);
     }
-    this.liveCube?.material.setPose(values, preview?.materialMasks, preview?.pinnedMaterials);
+    (this.liveMesh ?? this.liveCube)?.material.setPose(values, preview?.materialMasks, preview?.pinnedMaterials);
     if (this.cubeDrawable) {
       this.cubeDrawable.enabled = values?.cubeEnabled?.[0] !== 0;
     }

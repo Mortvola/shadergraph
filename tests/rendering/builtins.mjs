@@ -313,7 +313,7 @@ window.verifyBuiltins = async () => {
 
   // Keep an active cube override on the same asset as the paused mesh emitter.
   cube.materialId = 2;
-  await verifyMeshBatches({ makeNode, parent, box, draw, expectPixel, renderer });
+  await verifyMeshBatches({ makeNode, parent, box, draw, expectPixel, renderer, device, writes });
   cube.material.parameter('tint').value = [1, 0, 0, 1];
   expectPixel('shared asset cube', await draw(0, true), [255, 0, 0]);
   const cubeBuffer = box.cubeDrawable.material.fragBindings.uniformsBuffer;

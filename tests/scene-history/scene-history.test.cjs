@@ -7674,12 +7674,15 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Cube', 'material:Cube:10:float:strength', 2, 'y'),
       componentTrack('Cube', 'material:Cube:10:vec3f:offset', 1, 'w'),
       componentTrack('Cube', 'material:ParticleSystem:10:color:tint', 1),
+      componentTrack('Mesh', 'material:Cube:10:color:tint', 1),
+      componentTrack('Mesh', 'material:Mesh:10:vec2f:offset', 1, 'z'),
       componentTrack('Cube', 'material:Cube:10:texture2D:albedo', 1),
     ]) {
       assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks: [bad] } })).status, 422);
     }
     const tracks = [...descriptor.tracks, rotation, scale,
       componentTrack('Cube', 'material:Cube:10:color:tint', 0.25, 'w'),
+      componentTrack('Mesh', 'material:Mesh:10:color:tint', 0.75, 'x'),
       componentTrack('ParticleSystem', 'material:ParticleSystem:10:vec2f:legacy_uv', -2, 'y'),
       componentTrack('Light', 'intensity', 2), componentTrack('Light', 'color', 0.25, 'z'),
       componentTrack('Light', 'spotRange', 3), componentTrack('ParticleSystem', 'emissionRate', 10),
@@ -9070,6 +9073,53 @@ test('nested player overrides inherit independently, undo, reload and protect au
 
     assert.deepEqual(structuredClone(await definition()), base);
     await expectSuccess(request('DELETE', '/api/animation-clips/' + clipId));
+  } finally {
+    await db.end();
+  }
+});
+
+test('Mesh material playback and script handles leave saved state and history untouched', async t => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const world = await createScene(db, 'Animated mesh');
+    const property = 'material:Mesh:4:color:legacy_tint';
+    const clip = { duration: 2, loop: false, tracks: [{
+      target: { nodeId: null, instancePath: [], component: 'Mesh', property },
+      channels: { w: [{ time: 0, value: 0.5, interpolation: 'step' }] },
+    }] };
+    for (const [type, props] of Object.entries({ Mesh: { materialId: 1 }, AnimationPlayer: { autoplay: 1 } })) {
+      await db.query('insert into components(scene_object_id,type,props) values ($1,$2,$3)',
+        [world.objectId, type, JSON.stringify(props)]);
+    }
+    const scene = await PropertyScene.fromDescriptor(world);
+    const node = scene.root;
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const saves = t.mock.method(scene.saves, 'enqueue');
+    const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+    playback.seek(1);
+    const runtime = node.meshRuntime;
+    const tint = runtime.material.parameter('tint');
+    tint.value = [0, 1, 0, 1];
+    playback.seek(1);
+    assert.deepEqual([...runtime.material.pose[property]], [0, 1, 0, 0.5]);
+    runtime.materialId = 2;
+    await new Promise(setImmediate);
+    assert.equal(tint.valid, false);
+    assert.deepEqual([...runtime.material.pose[property]], [2, 0, 0, 0.5]);
+    playback.stop();
+    await scene.pendingSaves;
+    assert.equal(runtime.material.pose, undefined);
+    assert.equal(runtime.materialId, 1);
+    assert.equal(saves.mock.callCount(), 0);
+    assert.equal(history(), before);
+    const reopened = (await PropertyScene.fromDescriptor(world)).root.meshRuntime;
+    assert.equal(reopened.materialId, 1);
+    assert.deepEqual([...reopened.material.parameter('tint').value], [1, 0, 0, 1]);
   } finally {
     await db.end();
   }

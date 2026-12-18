@@ -1,4 +1,6 @@
 /* global performance, setTimeout */
+import Playback from '../../src/Animation/Playback';
+import { trackGeometry } from './geometry-probe.mjs';
 import { maxInstances } from '../../src/Renderer/Constants';
 import { check } from '../inspector/input.mjs';
 
@@ -55,9 +57,9 @@ function verifyBoundaries(component) {
 
 // Three simultaneously visible placements share one material asset and one unit
 // surface. Exercise actual WebGPU output while the reference groups split and rejoin.
-export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPixel, renderer }) {
+export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPixel, renderer, device, writes }) {
   const left = makeNode(20, { Transform: { translate: [-1.4, 0, 0] },
-    Mesh: { materialId: 2, castShadows: false } });
+    Mesh: { materialId: 2, castShadows: false }, AnimationPlayer: { autoplay: 1, speed: 1 } });
   const right = makeNode(21, { Transform: { translate: [1.4, 0, 0] }, Cube: { materialId: 2 } });
   parent.addNode(left);
   parent.addNode(right);
@@ -119,6 +121,64 @@ export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPix
     await frame('Script reset', [2, 1], [white, white, red]);
     animation.setPose();
     await frame('Animation released', [3], [white, white, white]);
+
+    const property = 'material:Mesh:2:color:tint';
+    const clip = { duration: 2, loop: false, tracks: [{
+      target: { nodeId: null, instancePath: [], component: 'Mesh', property },
+      channels: { x: [{ time: 0, value: 0, interpolation: 'step' },
+        { time: 0.5, value: 1, interpolation: 'step' }] },
+    }] };
+    const motion = new Playback(left, { find: () => ({ clip }) });
+    const tick = ms => motion.frame(ms, renderer.scene, async () => {});
+    const probe = trackGeometry(device);
+    try {
+      motion.play();
+      await tick(0);
+      await frame('Mesh playback', [1, 2], [[0, 255, 255], white, white]);
+      const batch = components[0].drawable;
+      const buffer = components[0].material.fragBindings.uniformsBuffer;
+      const initial = writes.get(buffer);
+      const buffers = [...probe.instances];
+      check(buffers.length === 3, 'Expected one private Mesh batch');
+      async function changed(label, color, uploads) {
+        await frame(label, [1, 2], [color, white, white]);
+        check(components[0].drawable === batch && buffers.every(b => probe.instances.has(b)) &&
+          components[0].material.fragBindings.uniformsBuffer === buffer, label + ' replaced private buffers');
+        check(writes.get(buffer) === initial + uploads, label + ' unexpected material writes');
+      }
+      await tick(500);
+      await changed('Animated value equals shared default', white, 1);
+      motion.pause();
+      const handle = live.parameter('tint');
+      handle.value = [0, 1, 0, 1];
+      await changed('Paused Mesh write', [255, 255, 0], 2);
+      handle.value = [1, 1, 0, 1];
+      await changed('Masked Mesh write', [255, 255, 0], 2);
+      motion.seek(0);
+      await changed('Mesh scrub', green, 3);
+      motion.seek(0);
+      await changed('Repeated Mesh scrub', green, 3);
+      const preview = { position: [-1.4, 0, 0], pinnedMaterials: true, components: { [property]: [1, 0, 0, 1] } };
+      motion.pin({ node: left, clip, time: 0, overlays: [{ node: left, preview }] });
+      await tick(0);
+      await changed('Pinned Mesh preview', red, 4);
+      handle.value = [1, 0, 1, 1];
+      await tick(0);
+      await changed('Pinned Mesh write', red, 4);
+      motion.pin();
+      await changed('Restored Mesh mask', [0, 0, 255], 5);
+      left.animationPlayerRuntime.stop();
+      await tick(0);
+      await changed('Released Mesh track', [255, 0, 255], 6);
+      motion.stop();
+      await frame('Stopped Mesh playback', [3], [white, white, white]);
+      const { builds, buffers: geometryBuffers, writes: geometryWrites } = probe.counts;
+      check(!builds && !geometryBuffers && !geometryWrites && !probe.instances.size,
+        'Mesh playback rebuilt geometry or retained private batch buffers');
+    } finally {
+      if (motion.active) motion.stop();
+      probe.restore();
+    }
 
     // Simulate a shader refresh between submissions without altering the
     // actual GPU pipeline. Test the production selector for both exclusions.

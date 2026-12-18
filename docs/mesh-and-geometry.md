@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1 and M5.2.0 through M5.2.2 complete. M5.2.3 dynamic material overrides is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1 and M5.2.0 through M5.2.3 complete. M5.2.4 combined batching verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -766,7 +766,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.2.0](#m520) Define compatibility and establish regression tests.
   - [x] [M5.2.1](#m521) Correct CPU matrix storage and split batches safely at capacity.
   - [x] [M5.2.2](#m522) Batch compatible opaque placements.
-  - [ ] M5.2.3 Handle changes to scripted and animated material overrides.
+  - [x] [M5.2.3](#m523) Handle changes to scripted and animated material overrides.
   - [ ] M5.2.4 Verify shadows, picking, outlines and resource lifetime with batching enabled.
   - [ ] M5.2.5 Repeat benchmarks and publish measured improvements.
 - [ ] M5.3 Reduce draws for mirrored instances.
@@ -924,7 +924,18 @@ At the current 160,000 GPU instance bytes per batch, 24 room batches would requi
 
 **Verification.** Run `npm run test:rendering` and the read-only `npm run --silent bench:mesh -- 12 231` with the original project. The [benchmark](../tests/performance/mesh.mjs) checks actual groups against the independent reference, enforces allocation peaks and confirms zero additional geometry work after warm-up. The room drew all 331 placements using one 1,032-byte surface. Its 41-frame median was 3.9 ms at 1400 × 1050, with a 7.0 ms p95. Treat timing as advisory. The alternating mirrored grid still needed 64 draws in one batch.
 
-The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and independent bindings, pixel colors, picking, shadow ranges and rejoining after resets. Synthetic transparent and decal bindings exercise the selector and restoration of opaque grouping. The [lifetime checks](../tests/rendering/geometry-lifetime.mjs) cover identical asset IDs resolving to distinct objects, allocation failure and late arrivals. The [capacity fixture](../tests/rendering/instance-capacity.mjs) submits 2,001 separate leases through the shared material path. M5.2.3 will extend coverage of live overrides and animation transitions. M5.2.4 will verify selection and lifetime across combined scenarios.
+The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and independent bindings, pixel colors, picking, shadow ranges and rejoining after resets. Synthetic transparent and decal bindings exercise the selector and restoration of opaque grouping. The [lifetime checks](../tests/rendering/geometry-lifetime.mjs) cover identical asset IDs resolving to distinct objects, allocation failure and late arrivals. The [capacity fixture](../tests/rendering/instance-capacity.mjs) submits 2,001 separate leases through the shared material path. M5.2.4 will verify selection and lifetime across combined scenarios.
+
+<a id="m523"></a>
+### M5.2.3 — Dynamic material overrides
+
+**2026-12-17.** Mesh now exposes numeric shader parameters in the Animation dock and preview Inspector. [SceneNode](../src/Scene/Types/SceneNode.ts) discovers the current Mesh or Cube material and applies the preview, channel masks and pinned state both when sampling and when a replacement drawable becomes ready. Deploy the matching clip validator in `game-server/app/services/AnimationClips.ts` with the editor. It accepts `material:Mesh` tracks using the existing clip format. Mesh geometry and material asset selection remain outside animation.
+
+**Runtime behavior.** Animation controls keyed channels. Script writes through `meshRuntime.material.parameter(nameOrId)` supply the others. Pinned previews temporarily take precedence. Stopping a player reveals the current script values. Stopping scene playback resets runtime changes. Replacing the material invalidates old handles.
+
+**Batching.** M5.2.2 already selects batches by effective material identity. A placement with an active override keeps its private batch as values change, even when its values equal another placement's. Removing the last override returns it to the shared opaque batch. No per-frame comparison between placements is required.
+
+**Verification.** The [WebGPU test](../tests/rendering/mesh-batches.mjs) checks pixels and batch membership through playback, pause, scrubbing, pinning, script writes and resets. After the first animated draw it verifies six changed uniform uploads, none for masked writes or repeated samples, stable private buffers, zero geometry builds or uploads and release of private instance buffers on stop. The [Inspector test](../tests/inspector/components.jsx) exercises key creation. The [scene history suite](../tests/scene-history/scene-history.test.cjs) covers clip validation and reload, rebinding and isolation from scene saves and undo history.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
@@ -948,6 +959,7 @@ Use the existing **The Music Room** project, **Reference Photo** camera and **4:
 | M2 | How should existing scaled cubes gain bevels? | Avoid automatic scale baking. Check parent scale, child transforms, negative scale and animation before offering conversion. |
 | [M4.0](#m40) | What is the override unit for profile edits? | The complete ordered profile. Radial count and caps remain independent when Shape is inherited. |
 | [M4.0](#m40) | Which profile paths are supported? | Straight segments with nondecreasing heights, horizontal steps and optional axis endpoints. Defer return paths and curved segments. |
+| [M5.2.3](#m523) | Should equal overrides share a batch? | Keep independent material instances separate until their overrides clear. |
 | [M5.2.2](#m522) | How should material loading and submission share storage? | Reserve by asset ID and choose the submitted batch by effective material identity within each live geometry. |
 | [M5.2.1](#m521) | What happens when a mesh fills its instance buffers? | Keep the 1,000-instance layout and reuse additional batches while visible demand requires them. |
 | [M5.2.0](#m520) | Which placements can share an opaque batch? | Group by live geometry and effective material within one pass, subject to capacity. Preserve placement-specific data. |

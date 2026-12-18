@@ -6,6 +6,7 @@ import type { SceneObjectComponents } from '../Scene/Types/Types';
 type Owners = {
   Transform: TransformPropsInterface,
   Cube: SceneObjectComponents['Cube'],
+  Mesh: SceneObjectComponents['Mesh'],
   Light: LightPropsInterface,
   ParticleSystem: ParticleSystemPropsInterface,
 };

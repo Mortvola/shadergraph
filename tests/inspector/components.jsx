@@ -1,6 +1,7 @@
 /* global document, Event, getComputedStyle */
 import { createRoot } from 'react-dom/client';
 import Http from '../../src/Http/src';
+import { materialValues } from '../../src/Animation/Material';
 import Playback from '../../src/Animation/Playback';
 import Inspector from '../../src/Inspector/Inspector';
 import AnimationDock from '../../src/AnimationEditor/AnimationDock';
@@ -15,6 +16,7 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
   store.project = project;
   // This fixture exercises the material selector without a GPU or asset server.
   const acquire = geometryManager.acquireCube;
+  const acquireMesh = geometryManager.acquireMesh;
   const get = materialManager.get;
   const error = materialManager.getRenderError;
   const animated = materialManager.animatedValues;
@@ -220,10 +222,29 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
       && !reopened.canUndoScene && server.writes.length === prior + 1
       && server.writes.at(-1) === '/api/animation-clips/1',
       'Keying activation must change only the clip');
+
+    geometryManager.acquireMesh = geometryManager.acquireCube;
+    materialManager.animatedValues = (slot, id, runtime) => materialValues(slot, 4, {
+      properties: [{ propertyId: 'strength', name: 'Strength', dataType: 'float', value: 0.75 }],
+    }, [], runtime);
+    const meshServer = fixture([{ sceneObjectId: 1, type: 'Mesh', props: { materialId: 10 } }]);
+    const meshScene = await meshServer.load();
+    await select(meshScene.root, undefined, true);
+    input('Preview on selected object').click();
+    await settle();
+    const strength = input('Preview material · strength');
+    check(strength?.value === '0.75' && !strength.readOnly, 'Missing Mesh material preview field');
+    container.querySelector('button[aria-label^="Key preview material · strength"]').click();
+    await settle();
+    await clips.find(1).flush();
+    const keyed = clips.find(1).clip.tracks.find(entry => entry.target.property === 'material:Mesh:4:float:strength');
+    check(keyed?.target.component === 'Mesh' && keyed.channels.x[0].value === 0.75 && !meshScene.canUndoScene
+      && meshServer.writes.join() === '/api/animation-clips/1', 'Mesh parameter must key only the clip');
   } finally {
     view.unmount();
     container.remove();
     geometryManager.acquireCube = acquire;
+    geometryManager.acquireMesh = acquireMesh;
     materialManager.get = get;
     materialManager.getRenderError = error;
     materialManager.animatedValues = animated;

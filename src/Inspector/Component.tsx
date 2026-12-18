@@ -30,7 +30,7 @@ const Component: React.FC<PropsType> = ({
 }) => {
   const preview = useTransformPreview();
   if (preview && (componentType === ComponentType.Light || componentType === ComponentType.Cube
-    || componentType === ComponentType.ParticleSystem)) {
+    || componentType === ComponentType.Mesh || componentType === ComponentType.ParticleSystem)) {
     return <ComponentFields component={componentType} />;
   }
 
