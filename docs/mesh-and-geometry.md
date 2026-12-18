@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.4.4. M4.5 editing and inheritance checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.5. M4.6 visual and performance checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -531,7 +531,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
   - [x] [M4.4.2 — List operations](#m442)
   - [x] [M4.4.3 — Draft correction](#m443)
   - [x] [M4.4.4 — Inspector integration and accessibility](#m444)
-- [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
+- [x] [M4.5 — Editing and inheritance checks](#m45)
 - [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
 
 **M4 acceptance.** Four identical legs share geometry. Editing one placement leaves the other three unchanged. Undo or Revert rejoins the original resource while the other placements hold it. The vase shades continuously across the rotational seam. Both examples survive save and reload.
@@ -694,6 +694,21 @@ Completed 2026-12-17. Only the selected point and its controls participate in th
 Toolbar actions, Done and Cancel return focus to the selected row. If history removes the focused row, focus follows the remaining selection. External controls keep their focus. A live status reports the selected point and total count. Affected inputs reference their validation message, and keyboard focus has a visible outline.
 
 **Verification.** Run `npm run test:inspector-saved` for [browser-driven keyboard and focus checks](../tests/inspector/mesh.jsx), including the 256-point limit, draft correction, validation links and Undo/Redo. Run `npm run test:inspector` for shared control regressions. For a manual screen reader check, focus a row, move to the next point and verify the announced position. Enter a negative radius and verify the error is read with the field.
+
+<a id="m45"></a>
+### M4.5 — Editing and inheritance checks
+
+Completed 2026-12-17. The [nested Inspector fixture](../tests/inspector/latheInheritance.jsx) places two instances of a frame containing a Lathe leg alongside a direct instance of the same leg. All three start with shared geometry. A local profile edit turns the Profile label blue immediately, enables Undo and changes only the edited leg. Cancelling a draft or reverting the profile recovers the shared mesh.
+
+| Profile menu action | Expected result |
+| --- | --- |
+| Revert Override | The selected leg inherits its profile again. Its separate Cast Shadows override remains local. |
+| Apply as override in Lathe frame | Both frames share the edited profile. The direct leg retains the original shape. |
+| Apply to Lathe leg | All three legs share the edited profile. Cast Shadows stays local to the original placement. |
+
+The checks replay each operation with Undo and Redo and reload the saved placements to verify ordered coordinates, numeric precision and Sharp values. To exercise rejected saves, one nested instance closes a bottom cap that the frame leaves open. An inward step is valid on the open frame but overlaps the closed instance's cap. The server identifies the conflicting instance. A failed Apply keeps the source override. A failed profile save restores the last confirmed coordinates, override membership and rendered bounds without adding history. Correcting the height and saving again clears the error.
+
+**Verification.** Run `npm run test:inspector-saved` for browser interaction, WebGPU geometry sharing and [PostgreSQL checks on the final sparse overrides](../tests/inspector/saved.mjs). Run `npm run test:scene-history` for [nested conflict, replay and rollback checks](../tests/scene-history/scene-history.test.cjs). Both suites use temporary databases.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

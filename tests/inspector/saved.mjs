@@ -38,6 +38,8 @@ try {
   const display = await createScene(db, 'Display');
   const table = await createScene(db, 'Table');
   const leg = await createScene(db, 'Lathe leg');
+  const frame = await createScene(db, 'Lathe frame');
+  const room = await createScene(db, 'Nested lathes');
   const shapes = rotations.map(([, geometry]) => geometry);
   const models = [];
   for (const [name] of rotations) models.push(await createScene(db, name));
@@ -46,10 +48,11 @@ try {
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
   const assets = [
-    world, stage, rig, box, emitter, meshStage, panel, rack, workshop, gallery, display, table, leg, ...models,
+    world, stage, rig, box, emitter, meshStage, panel, rack, workshop, gallery, display,
+    table, leg, frame, room, ...models,
   ];
   for (const asset of assets) {
-    const type = [world, stage, meshStage, workshop, gallery, table].includes(asset) ? 'scene' : 'tree-node';
+    const type = [world, stage, meshStage, workshop, gallery, table, room].includes(asset) ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
       [asset.name, type, asset.id, project.rootFolder]);
     const components = { Transform: {} };
@@ -96,6 +99,10 @@ try {
     previous: null, value: { geometry: { type: 'lathe', profile, radialSegments: 16, capBottom: true, capTop: true } },
   }, 'PUT');
   for (let i = 0; i < 4; i++) await place(table, leg);
+  await place(frame, leg);
+  await place(room, frame);
+  await place(room, frame);
+  await place(room, leg);
   await place(rig, box);
   await place(rig, emitter);
   await place(world, rig);
@@ -116,7 +123,8 @@ try {
   [omitFont], 'es', origin);
   assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
   console.log('Saved geometry checks passed', geometry);
-  const args = JSON.stringify({ world, meshStage, table, legacyBox: box, projectId: project.id, clipId: clip.id });
+  const args = JSON.stringify({ world, meshStage, table, frame, room, legacyBox: box,
+    projectId: project.id, clipId: clip.id });
   const result = await runBrowser('tests/inspector/saved.jsx', async ({ evaluate, page }) => {
     // Trusted browser events exercise pointer capture, tab order and native button activation.
     let step = await evaluate(`(async () => {
@@ -185,6 +193,18 @@ try {
     assert.equal('clips' in props, false);
     assert.equal(props.autoplay, clip.id);
   }
+  // Only the two intended sparse overrides should survive the nested history checks.
+  const meshOverrides = async scene => (await db.query(
+    'select scene_object->\'Mesh\' as props from node_modifications where scene_id = $1 and scene_object ? \'Mesh\'',
+    [scene.id])).rows;
+  const corrected = profile.map(point => ({ ...point }));
+  corrected[0].radius = 0.5;
+  corrected[1].height = 0.5;
+  assert.deepEqual(await meshOverrides(frame), [{ props: { geometry: { capBottom: false, profile: corrected } } }]);
+  assert.deepEqual(await meshOverrides(room), [{ props: { geometry: { capBottom: true } } }]);
+  const baseLeg = await db.query(
+    'select props from components where scene_object_id = $1 and type = \'Mesh\'', [leg.objectId]);
+  assert.deepEqual(baseLeg.rows[0].props.geometry.profile, profile);
   console.log('Saved Inspector checks passed', result);
 } finally {
   await db.end();

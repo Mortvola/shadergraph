@@ -4,6 +4,7 @@ import { AlignmentViewport } from '../../src/Scene/CameraAuthoring';
 import { RenderView } from '../../src/Renderer/RenderView';
 import Inspector from '../../src/Inspector/Inspector';
 import { verifyViewportLifecycle } from './viewportLifecycle.jsx';
+import { verifyLatheInheritance } from './latheInheritance.jsx';
 import { verifyMeshInspector } from './mesh.jsx';
 import { verifyCameraCreation } from './cameraCreation.jsx';
 import { verifyCameraPreview } from './cameraPreview.jsx';
@@ -19,7 +20,9 @@ import { evaluate } from '../../src/Animation/Clip';
 import { verifyPersistence } from './persistence.jsx';
 import { check, settle, type, finish } from './input.mjs';
 
-window.verifySavedInspector = async ({ world, meshStage, table, legacyBox, projectId, clipId }, dragOutside, press) => {
+window.verifySavedInspector = async ({
+  world, meshStage, table, frame, room, legacyBox, projectId, clipId,
+}, dragOutside, press) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const renderer = await Renderer.create();
   const canvas = document.createElement('canvas');
@@ -52,7 +55,7 @@ window.verifySavedInspector = async ({ world, meshStage, table, legacyBox, proje
     pixels.drawImage(canvas, 160, 100, 1, 1, 0, 0, 1, 1);
     return pixels.getImageData(0, 0, 1, 1).data.slice(0, 3).join();
   }
-  async function menu(action, name, current = scene) {
+  async function menu(action, name, current = scene, expectedFailure) {
     label(name).click();
     await settle();
     const entry = [...document.querySelectorAll('div')].find(el => el.textContent === action);
@@ -60,7 +63,9 @@ window.verifySavedInspector = async ({ world, meshStage, table, legacyBox, proje
     entry.click();
     await current.pendingSaves;
     await settle();
-    check(!current.saveErrors.size, 'Save failed for ' + action);
+    const errors = [...current.saveErrors.values()].join();
+    if (expectedFailure) check(expectedFailure.test(errors), 'Unexpected outcome for ' + action + ' ' + errors);
+    else check(!current.saveErrors.size, 'Save failed for ' + action + ' ' + errors);
   }
   async function click(name) {
     const button = [...container.querySelectorAll('button')].find(el =>
@@ -242,6 +247,7 @@ window.verifySavedInspector = async ({ world, meshStage, table, legacyBox, proje
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips, dragOutside);
     await verifyMeshInspector({ world, meshStage, table, legacyBox, view, click, label, blue, menu, press });
+    await verifyLatheInheritance({ frame, room, view, click, label, blue, menu });
     await verifyCameraCreation({ world, renderer, view, click, clips });
     await verifyAlignment();
     check(input('X').value === '3' && !blue(), 'Missing inherited transform');
