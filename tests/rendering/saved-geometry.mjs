@@ -11,6 +11,7 @@ import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { check } from '../inspector/input.mjs';
 import { verifyLatheStress, verifyMeshStress, verifyRotationStress } from './mesh-stress.mjs';
+import { measureRetention } from './geometry-retention.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
 async function ready(scene, nodes) {
@@ -328,11 +329,12 @@ window.verifySavedGeometry = async ({
     ({ counts, live, instances, restore } = trackGeometry(device));
     const lathes = await verifyLatheStress({ latheStage, ready, draw, counts, checkBuffers });
     const rotations = await verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers });
+    const retention = await measureRetention({ workshop, ready, draw, counts, checkBuffers });
     const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers });
     const error = await device.popErrorScope();
     check(!error, error?.message);
     const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));
-    return { cycles, reloads, rotations, lathes, stress, total, liveAfterClose: live.size + instances.size };
+    return { cycles, reloads, rotations, lathes, retention, stress, total, liveAfterClose: live.size + instances.size };
   } finally {
     renderer.clearCanvas(canvas);
     restore();
