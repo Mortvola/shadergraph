@@ -8,6 +8,15 @@ import Pipeline from './Pipeline';
 
 const label = 'decal';
 
+// The scene position texture is rgba32float and is read with textureLoad.
+// The sampler and albedo texture belong to the material in group 2.
+export function createDecalPositionLayout() {
+  return gpu.device.createBindGroupLayout({
+    label: 'Decal positions',
+    entries: [{ binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }],
+  });
+}
+
 class DecalPipeline extends Pipeline {
   constructor() {
     const shaderModule = gpu.device.createShaderModule({
@@ -87,7 +96,7 @@ class DecalPipeline extends Pipeline {
           bindGroups.getBindGroupLayout0(),
           bindGroups.getBindGroupLayout1(),
           textureGroupLayout,
-          textureGroupLayout,
+          createDecalPositionLayout(),
         ],
       }),
     };
@@ -98,11 +107,17 @@ class DecalPipeline extends Pipeline {
       null,
       {
         transparent: false,
-        blendMode: BlendMode.Addititve,
-        cullMode: CullMode.None,
-        depthWriteEnabled: true,
+        blendMode: BlendMode.Alpha,
+        cullMode: CullMode.Back,
+        depthWriteEnabled: false,
         lit: false,
       },
+      false,
+      gpu.device.createRenderPipeline({
+        ...pipelineDescriptor,
+        label: 'decal mirrored',
+        primitive: { ...pipelineDescriptor.primitive, frontFace: 'cw' },
+      }),
     );
 
     this.fragmentStageBindings = {

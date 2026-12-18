@@ -1,6 +1,6 @@
 /* global performance, setTimeout */
 import { mat4 } from 'wgpu-matrix';
-import { projectedWindingDraws, verifyMeshWinding } from './mesh-winding.mjs';
+import { projectedWindingDraws, verifyMeshWinding, verifyOrderedDraws } from './mesh-winding.mjs';
 import { verifyBatchSelection } from './batch-selection.mjs';
 import Playback from '../../src/Animation/Playback';
 import { trackGeometry } from './geometry-probe.mjs';
@@ -187,23 +187,11 @@ export async function verifyMeshBatches({ makeNode, parent, box, draw, expectPix
       probe.restore();
     }
 
-    // Simulate a shader refresh between submissions without altering the
-    // actual GPU pipeline. Test the production selector for both exclusions.
-    const original = components[0].material;
-    for (const ordered of [
-      { ...original, decal: true },
-      { ...original, pipeline: { ...original.pipeline, settings: { transparent: true } } },
-    ]) {
-      for (const c of components) c.material = ordered;
-      const isolated = components.map(c => c.batchFor(ordered));
-      check(new Set(isolated).size === components.length && isolated.every(b => b.vertexBuffer === surface),
-        'Ordered material shared an instance batch or lost geometry');
-      for (const c of components) c.material = original;
-      await frame('Restored opaque material', [3], [white, white, white]);
-    }
+    await verifyOrderedDraws({ box, left, right, draw, device, expectPixel });
+    await frame('Restored opaque material', [3], [white, white, white]);
     await verifyMeshWinding({ box, left, right, frame, writes });
     shadows.render = render;
-    await verifyBatchSelection({ left, box, right, parent, motion, renderer, device, draw });
+    await verifyBatchSelection({ left, box, right, parent, motion, renderer, device, draw, writes });
   } finally {
     shadows.render = render;
     for (const node of [left, right]) {

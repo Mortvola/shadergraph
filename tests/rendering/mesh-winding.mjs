@@ -1,3 +1,7 @@
+import Mesh from '../../src/Renderer/Drawables/Mesh';
+import Material from '../../src/Renderer/Materials/Material';
+import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
+import { textureManager } from '../../src/Renderer/Textures/TextureManager';
 import { mat4 } from 'wgpu-matrix';
 import { maxInstances } from '../../src/Renderer/Constants';
 import { check } from '../inspector/input.mjs';
@@ -100,5 +104,61 @@ export async function verifyMeshWinding({ box, left, right, frame, writes }) {
   } finally {
     delete shared.render;
     for (const node of nodes) node.transformRuntime.setScale(1, 1, 1);
+  }
+}
+
+// Capture actual draw order for +,-,+ through each order-sensitive pass.
+// The depth-write-disabled material shares storage but must keep three runs.
+export async function verifyOrderedDraws({ box, left, right, draw, device, expectPixel }) {
+  const components = [box, left, right].map(n => n.meshDrawable);
+  const original = components[0].material;
+  const surface = components[0].drawable;
+  const render = Mesh.prototype.render;
+  const positions = [];
+  const textureId = -100;
+  textureManager.textures.set(textureId, { texture: textureManager.getFallbackTexture() });
+  Mesh.prototype.render = function(pass, first = 0, count = this.numInstances) {
+    if (this.vertexBuffer === surface.vertexBuffer) {
+      for (let i = first; i < first + count; i++) positions.push(Math.round(this.modelMatrices[16 * i + 12] * 10));
+    }
+    return render.call(this, pass, first, count);
+  };
+  try {
+    left.transformRuntime.setScale(-1, 1, 1);
+    for (const [label, shaderDescriptor, batches] of [
+      ['No depth writes', { ...litDescriptor, depthWriteEnabled: false }, 1],
+      ['Transparent', {
+        ...litDescriptor, lit: false, transparent: true, cullMode: 'back', depthWriteEnabled: false,
+      }, 3],
+      ['Decal', { type: 'Decal' }, 3],
+    ]) {
+      const material = await Material.create(surface.type, surface.vertexProperties, {
+        shaderDescriptor, properties: [{ name: 'albedo', value: { dataType: 'texture2D', value: textureId } }],
+      });
+      for (const c of components) c.material = material;
+      positions.length = 0;
+      device.pushErrorScope('validation');
+      await draw(0, batches === 1);
+      const error = await device.popErrorScope();
+      check(!error, label + ' ' + error?.message);
+      check(new Set(components.map(c => c.drawable)).size === batches, label + ' unexpected batch sharing');
+      check(positions.join() === '0,-14,14', label + ' reordered placements ' + positions);
+      if (material.decal) {
+        // Put the white cube's front face inside the magenta projector.
+        box.cubeDrawable.material = original;
+        right.cubeDrawable.material = original;
+        left.transformRuntime.setPosition(0, 0, 0);
+        for (const sign of [1, -1]) {
+          left.transformRuntime.setScale(sign, 1, 2);
+          expectPixel('Decal projection ' + sign, await draw(0, true), [255, 0, 255]);
+        }
+      }
+    }
+  } finally {
+    Mesh.prototype.render = render;
+    textureManager.textures.delete(textureId);
+    left.transformRuntime.setPosition(-1.4, 0, 0);
+    left.transformRuntime.setScale(1, 1, 1);
+    for (const c of components) c.material = original;
   }
 }

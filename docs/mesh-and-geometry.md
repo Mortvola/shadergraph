@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1, M5.2, M5.3.0 and M5.3.1 complete. M5.3.2 correctness verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.2 and M5.3.0 through M5.3.2 complete. M5.3.3 benchmarking is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -772,7 +772,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
 - [ ] M5.3 Reduce draws for mirrored instances.
   - [x] [M5.3.0](#m530) Define winding compatibility, establish baselines and test draw projections.
   - [x] [M5.3.1](#m531) Group compatible instances by winding within each existing batch.
-  - [ ] M5.3.2 Verify selection, picking, shadows, animated and inherited reflections, and overflow.
+  - [x] [M5.3.2](#m532) Verify selection, picking, shadows, animated and inherited reflections, and overflow.
   - [ ] M5.3.3 Repeat benchmarks and publish measured results.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
@@ -1053,6 +1053,18 @@ All four commands passed in each of the six trials. Across the three current tri
 | Mirrored | 0.8 → 0.8 | 3.5 → 3.4 | 0.8 → 0.8 | 3.5 → 3.2 |
 
 The longer samples showed no sustained timing regression. The mirrored draw reduction produced no measurable median frame-time change on this small grid. Keep the standard workload unchanged for M5.3.3 and recheck outliers with longer samples.
+
+<a id="m532"></a>
+### M5.3.2 — Correctness under changing winding
+
+**2026-12-17.** Run `npm run test:rendering` for the [selection and shadow checks](../tests/rendering/batch-selection.mjs), [ordered passes](../tests/rendering/mesh-winding.mjs) and [overflow cases](../tests/rendering/instance-capacity.mjs). The WebGPU tests compare the first outlined frame after a change with an unselected frame, project all eight box corners and check ray hits independently of instance indices.
+
+- **Animation.** A clip moves Y scale from +1 through zero to −1. At zero the edge-on placement has no visible outline or pick hit, and the inverse matrix sent to the GPU remains finite. Picking and the outline recover in the reflected slot. Pause, live scale edits, scrubbing and Stop exercise both transitions.
+- **Inheritance.** A rotated parent with nonuniform negative scale reflects both children. Reflecting one child again restores its regular winding and moves its sibling to the deferred slot.
+- **Shadow caching.** The test feeds the submitted directional caster ranges to a fixed spot light and counts shadow matrix uploads. Regrouping a non-caster can move another instance without changing the shadow image. That case reuses the map. Enabling a caster, changing its matrix in place or changing its winding triggers a redraw. The unchanged reference frame reuses the result.
+- **Overflow.** With 1,001 placements, the selected mirrored Cube moves to the last slot of the first batch. Animated and scripted material overrides, activation changes, replacement and deletion exercise slot changes, picking, shadow flags and private buffer release across the capacity boundary.
+
+**Decal corrections.** Actual WebGPU submissions replaced the simulated material checks. Transparent, decal and depth-write-disabled draws retain traversal order for regular, mirrored and regular placements. WebGPU rejected the original decal draw because group 3 expected a material sampler and texture. [DecalPipeline](../src/Renderer/Pipelines/DecalPipeline.ts) and [DecalPass](../src/Renderer/RenderPasses/DecalPass.ts) now use the same unfilterable position texture layout for group 3 and leave group 2 to the material. A pixel check then exposed reversed culling on reflected projectors. A clockwise pipeline variant restores the projected color while preserving decal order. The test checks the same magenta projection on a white receiver with either sign of X scale.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

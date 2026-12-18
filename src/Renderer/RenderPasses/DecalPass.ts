@@ -1,28 +1,16 @@
 import { gpu } from '../Gpu';
+import { createDecalPositionLayout } from '../Pipelines/DecalPipeline';
 import RenderPass from './RenderPass';
 
 class DecalPass extends RenderPass {
-  // decalPipeline: GPURenderPipeline
-
   decalBindGroup: GPUBindGroup
 
   constructor(positionView: GPUTextureView) {
     super();
 
-    const bindGroupLayout = gpu.device.createBindGroupLayout({
-      label: 'Decal Pass',
-      entries: [
-        { // Position Texture
-          binding: 1,
-          visibility: GPUShaderStage.FRAGMENT,
-          texture: { sampleType: 'unfilterable-float' },
-        },
-      ],
-    });
-
     this.decalBindGroup = gpu.device.createBindGroup({
       label: 'Decal Pass',
-      layout: bindGroupLayout,
+      layout: createDecalPositionLayout(),
       entries: [
         {
           binding: 1,
@@ -60,7 +48,6 @@ class DecalPass extends RenderPass {
 
     passEncoder.setBindGroup(0, frameBindGroup);
 
-    passEncoder.setBindGroup(2, this.decalBindGroup);
     passEncoder.setBindGroup(3, this.decalBindGroup);
 
     this.runPipelines(passEncoder)
