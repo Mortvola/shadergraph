@@ -68,13 +68,13 @@ class Mesh extends Drawable {
     return null;
   }
 
-  render(passEncoder: GPURenderPassEncoder) {
+  render(passEncoder: GPURenderPassEncoder, firstInstance = 0, count = this.numInstances) {
     passEncoder.setVertexBuffer(0, this.vertexBuffer);
     passEncoder.setVertexBuffer(1, this.normalBuffer);
     passEncoder.setVertexBuffer(2, this.texcoordBuffer);
     passEncoder.setIndexBuffer(this.indexBuffer, this.indexFormat);
 
-    passEncoder.drawIndexed(this.mesh.indexCount, this.numInstances);
+    passEncoder.drawIndexed(this.mesh.indexCount, count, 0, 0, firstInstance);
   }
 
   computeCentroid(): Vec4 {

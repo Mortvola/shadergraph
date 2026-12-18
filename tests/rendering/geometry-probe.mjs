@@ -42,12 +42,12 @@ export function trackGeometry(device, include = () => true) {
     return buffer;
   };
 
-  Mesh.prototype.render = function(pass) {
+  Mesh.prototype.render = function(pass, first = 0, count = this.numInstances) {
     if (include(this.mesh)) {
       counts.draws++;
-      counts.instances += this.numInstances;
+      counts.instances += count;
     }
-    return render.call(this, pass);
+    return render.call(this, pass, first, count);
   };
   function restore() {
     queue.writeBuffer = write;

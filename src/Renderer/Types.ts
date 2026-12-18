@@ -135,6 +135,7 @@ export interface DrawableComponentInterface {
 }
 
 export interface PipelineInterface {
+  readonly mirroredPipeline?: GPURenderPipeline;
   pipeline: GPURenderPipeline;
   readonly writesBloom: boolean;
 

@@ -16,6 +16,7 @@ class Pipeline implements PipelineInterface {
     fragmentStageBindings: StageBindings | null,
     settings: ShaderModuleSettings,
     readonly writesBloom = false,
+    readonly mirroredPipeline?: GPURenderPipeline,
   ) {
     this.pipeline = pipeline;
     this.vertexStageBindings = vertexStageBindings

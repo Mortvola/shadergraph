@@ -87,3 +87,11 @@ export function studio(subject, segments, materials) {
   }
   return { target, nodes };
 }
+
+export const rotations = [
+  ['Cylinder', { type: 'cylinder', radius: 0.8, height: 1.6, bevelRadius: 0.08 }],
+  ['Cone', { type: 'cone', bottomRadius: 0.8, topRadius: 0, height: 1.6 }],
+  ['Open frustum', { type: 'cone', bottomRadius: 0.8, topRadius: 0.55, height: 1.6, capTop: false, capBottom: false }],
+  ['Sphere', { type: 'sphere', radius: 0.8 }],
+  ['Capsule', { type: 'capsule', radius: 0.48, height: 1.6 }],
+];

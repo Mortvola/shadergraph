@@ -7,6 +7,35 @@ type PipelineEntry = {
   materials: Map<MaterialInterface, DrawableInterface[]>,
 }
 
+// Sign of the world transform's linear determinant, including all ancestors.
+function reflected(m: Float32Array, i: number) {
+  const a = i * 16;
+  return m[a] * (m[a + 5] * m[a + 10] - m[a + 6] * m[a + 9])
+    - m[a + 4] * (m[a + 1] * m[a + 10] - m[a + 2] * m[a + 9])
+    + m[a + 8] * (m[a + 1] * m[a + 6] - m[a + 2] * m[a + 5]) < 0;
+}
+
+function drawInstances(pass: GPURenderPassEncoder, drawable: DrawableInterface, pipeline: PipelineInterface) {
+  const mirrored = pipeline.mirroredPipeline;
+  if (!mirrored) return drawable.render(pass);
+
+  // Preserve instance order, material bindings and shadow indices. A batch
+  // with uniform winding still needs only one draw and no extra buffers.
+  let start = 0;
+  let reversed = reflected(drawable.modelMatrices, 0);
+  if (reversed) pass.setPipeline(mirrored);
+  for (let i = 1; i < drawable.numInstances; i++) {
+    const next = reflected(drawable.modelMatrices, i);
+    if (next === reversed) continue;
+    drawable.render(pass, start, i - start);
+    start = i;
+    reversed = next;
+    pass.setPipeline(reversed ? mirrored : pipeline.pipeline);
+  }
+  drawable.render(pass, start, drawable.numInstances - start);
+  if (reversed) pass.setPipeline(pipeline.pipeline);
+}
+
 class RenderPass implements RenderPassInterface {
   pipelines: PipelineEntry[] = [];
 
@@ -59,7 +88,7 @@ class RenderPass implements RenderPassInterface {
 
             passEncoder.setBindGroup(1, drawable.bindGroup);
 
-            drawable.render(passEncoder);
+            drawInstances(passEncoder, drawable, pipelineEntry.pipeline);
             hasBloomContributors ||= pipelineEntry.pipeline.writesBloom;
 
             drawable.numInstances = 0;

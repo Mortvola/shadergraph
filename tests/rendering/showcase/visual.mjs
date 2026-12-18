@@ -10,8 +10,8 @@ import { shaderManager } from '../../../src/Renderer/shaders/ShaderManager';
 import { materialManager } from '../../../src/Renderer/Materials/MaterialManager';
 import MaterialItem from '../../../src/Renderer/Materials/MaterialItem';
 import { check } from '../../inspector/input.mjs';
-import { comparisonSheet } from './sheets.mjs';
-import { profiles, studio, subjects, surfaceShader, swatches } from './studio.mjs';
+import { comparisonSheet, rotationSheet } from './sheets.mjs';
+import { profiles, rotations, studio, subjects, surfaceShader, swatches } from './studio.mjs';
 
 function canvas(width, height) {
   const element = document.createElement('canvas');
@@ -140,7 +140,7 @@ function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
   }
 }
 
-window.verifyBevels = async (capture = false) => {
+window.verifyBevels = async (capture = false, captureRotations = false) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -154,6 +154,7 @@ window.verifyBevels = async (capture = false) => {
   const ctx = sample.getContext('2d', { willReadFrequently: true });
   const materials = setupMaterials(device);
   const sheets = capture ? [comparisonSheet(false), comparisonSheet(true)] : [];
+  const rotation = captureRotations ? rotationSheet(rotations.map(([name]) => name)) : undefined;
   const rows = [];
   for (const subject of subjects) {
     const { nodes, target } = studio(subject, 0, materials);
@@ -222,6 +223,29 @@ window.verifyBevels = async (capture = false) => {
       verifyOrientation(model, view, ball, frame, subject.size);
       const capsule = await renderGeometry({ type: 'capsule', radius: 0.45, height: 1.6, radialSegments: 64 });
       verifyOrientation(model, view, capsule, frame, subject.size);
+      const rig = objects[nodes[target].parent];
+      model.transformRuntime.setPosition(0, 0.8, 0);
+      // Stretch a short frustum to the same height as its baked counterpart.
+      // Its silhouette, UVs and lighting should agree, including the slope.
+      const frustum = { type: 'cone', height: 1.6, bottomRadius: 0.8, topRadius: 0.25, capTop: false };
+      const baked = await renderGeometry(frustum);
+      model.transformRuntime.setScale(1, 2, 1);
+      const stretched = await renderGeometry({ height: 0.8 });
+      const changed = stretched.reduce((sum, value, i) => sum + Number(Math.abs(value - baked[i]) > 3), 0);
+      check(changed < 0.001 * baked.length, 'Nonuniform scale changed frustum shading ' + changed);
+      model.transformRuntime.setScale(1, 1, 1);
+      for (const [rowIndex, x] of [1.25, -1.25].entries()) {
+        rig.transformRuntime.setScale(x, 1, 0.8);
+        for (const [column, [name, geometry]] of rotations.entries()) {
+          const surface = await renderGeometry(geometry);
+          try {
+            verifyOrientation(model, view, surface, frame, [1.6, 1.6, 1.6], geometry.bevelRadius);
+          } catch (error) {
+            throw new Error(name + ' at X scale ' + x + ' ' + error.message);
+          }
+          rotation?.draw(sample, rowIndex, column);
+        }
+      }
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);
@@ -231,5 +255,5 @@ window.verifyBevels = async (capture = false) => {
   renderer.clearCanvas(frame);
   const error = await device.popErrorScope();
   check(!error, error?.message);
-  return { rows, images: sheets.map(sheet => sheet.encode()) };
+  return { rows, rotation: rotation?.encode(), images: sheets.map(sheet => sheet.encode()) };
 };

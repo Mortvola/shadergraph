@@ -5,6 +5,7 @@ import process from 'node:process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { omitFont, runBrowser } from '../browser.mjs';
+import { rotations } from '../rendering/showcase/studio.mjs';
 import createScene from '../scene-history/create-scene.cjs';
 
 const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR, DB_HOST, DB_PORT, DB_USER, DB_DATABASE } = process.env;
@@ -12,9 +13,9 @@ if (!origin) throw new Error('Run npm run test:inspector-saved with the temporar
 const { Client } = createRequire(join(GAME_SERVER_DIR, 'package.json'))('pg');
 const db = new Client({ host: DB_HOST, port: Number(DB_PORT), user: DB_USER, database: DB_DATABASE });
 
-async function post(path, body) {
+async function request(path, body, method = 'POST') {
   const response = await fetch(origin + '/api/' + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(await response.text());
@@ -23,7 +24,7 @@ async function post(path, body) {
 
 await db.connect();
 try {
-  const project = await post('projects');
+  const project = await request('projects');
   const world = await createScene(db, 'Stage');
   const stage = await createScene(db, 'Geometry');
   const rig = await createScene(db, 'Rig');
@@ -33,12 +34,18 @@ try {
   const panel = await createScene(db, 'Panel');
   const rack = await createScene(db, 'Rack');
   const workshop = await createScene(db, 'Workshop');
-  const { clip } = await post('animation-clips', {
+  const gallery = await createScene(db, 'Gallery');
+  const display = await createScene(db, 'Display');
+  const shapes = rotations.map(([, geometry]) => geometry);
+  const models = [];
+  for (const [name] of rotations) models.push(await createScene(db, name));
+  const { clip } = await request('animation-clips', {
     name: 'Slide', parentId: project.rootFolder, projectId: project.id,
     descriptor: { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks: [] },
   });
-  for (const asset of [world, stage, rig, box, emitter, meshStage, panel, rack, workshop]) {
-    const type = [world, stage, meshStage, workshop].includes(asset) ? 'scene' : 'tree-node';
+  const assets = [world, stage, rig, box, emitter, meshStage, panel, rack, workshop, gallery, display, ...models];
+  for (const asset of assets) {
+    const type = [world, stage, meshStage, workshop, gallery].includes(asset) ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
       [asset.name, type, asset.id, project.rootFolder]);
     const components = { Transform: {} };
@@ -69,9 +76,16 @@ try {
         [asset.objectId, type, JSON.stringify(props)]);
     }
   }
-  const place = (parent, prefab) => post('tree-nodes/' + parent.id, {
+  const place = (parent, prefab) => request('tree-nodes/' + parent.id, {
     parentNodeId: parent.rootNodeId, modifierNodeId: null, pathId: null, subSceneId: prefab.id,
   });
+  for (const [i, model] of models.entries()) {
+    await request('scene-objects/' + model.objectId + '/components/Mesh/presence', {
+      previous: null, value: { geometry: shapes[i] },
+    }, 'PUT');
+    await place(display, model);
+  }
+  for (let i = 0; i < 20; i++) await place(gallery, display);
   await place(rig, box);
   await place(rig, emitter);
   await place(world, rig);
@@ -86,7 +100,7 @@ try {
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;
   const original = await cubeProps();
-  const fixtures = JSON.stringify({ world, stage, meshStage, workshop, projectId: project.id });
+  const fixtures = JSON.stringify({ world, stage, meshStage, workshop, gallery, shapes, projectId: project.id });
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
     evaluate(`window.verifySavedGeometry(${fixtures})`),
   [omitFont], 'es', origin);

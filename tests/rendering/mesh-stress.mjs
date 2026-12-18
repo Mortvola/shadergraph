@@ -156,3 +156,78 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
   check(counts.writes === start.writes, 'Rewrote immutable geometry');
   return { size, edits, editMs, reloads, builds: counts.builds - start.builds, bytes: counts.bytes - start.bytes };
 }
+
+// Twenty placements each contain the same five nested prefab assets.
+export async function verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers }) {
+  const batches = shapes.length;
+  const size = 20 * batches;
+  const frames = 20;
+  let editedId;
+  let bytes;
+  let frameMs;
+  for (let load = 0; load < 2; load++) {
+    const before = { ...counts };
+    const scene = await Scene.fromDescriptor(gallery);
+    try {
+      const groups = scene.root.children;
+      const nodes = groups.flatMap(group => group.children);
+      check(groups.length === 20 && nodes.length === size, 'Missing nested rotational meshes');
+      await ready(scene, nodes);
+      scene.renderScene();
+      for (const [row, group] of groups.entries()) {
+        const local = load === 1 && group.actualNodeId === editedId;
+        group.transformRuntime.setPosition((row % 5 - 2) * 10, 0, -Math.floor(row / 5) * 3);
+        group.transformRuntime.setScale(1.25, 1, 0.8);
+        check(group.children.length === batches, 'Incomplete prefab');
+        for (const [i, node] of group.children.entries()) {
+          node.transformRuntime.setPosition((i - 2) * 2, 0.8, 0);
+          const geometry = node.meshRuntime.geometry;
+          check(Object.entries(shapes[i]).every(([key, value]) => geometry[key] === value)
+            && geometry.radialSegments === (local ? 48 : 32)
+            && node.sceneObject.components.Mesh.geometry.radialSegments.override === local,
+          'Saved geometry mismatch at ' + [row, i]);
+        }
+      }
+      const expected = load ? 2 * batches : batches;
+      check(counts.builds - before.builds === expected && counts.buffers - before.buffers === 4 * expected,
+        'Unexpected geometry work on load ' + load);
+      if (load) {
+        check(groups.some(group => group.actualNodeId === editedId), 'Missing edited placement');
+        await draw(size, 2 * batches);
+        checkBuffers(2 * batches, 2 * batches, 'Reopened rotational meshes');
+        break;
+      }
+      bytes = counts.bytes - before.bytes;
+      check(bytes === 81544, 'Unexpected rotational geometry upload ' + bytes);
+      checkBuffers(batches, batches, 'Cold rotational meshes');
+      await draw(size, batches);
+      const warm = { ...counts };
+      const then = performance.now();
+      for (let i = 0; i < frames; i++) await draw(size, batches);
+      frameMs = (performance.now() - then) / frames;
+      // Keep instance order. One reflected run between two regular runs
+      // changes the draw count without creating new batches or geometry.
+      for (const group of groups.slice(5, 15)) group.transformRuntime.setScale(-1.25, 1, 0.8);
+      await draw(size, 3 * batches);
+      for (const group of groups) group.transformRuntime.setScale(-1.25, 1, 0.8);
+      await draw(size, batches);
+      check(counts.builds === warm.builds && counts.buffers === warm.buffers && counts.bytes === warm.bytes
+        && counts.writes === warm.writes, 'Static frames or reflections regenerated geometry');
+      const first = groups[0];
+      editedId = first.actualNodeId;
+      for (const node of first.children) {
+        const target = meshFields.radialSegments.target(node.sceneObject.components.Mesh, node);
+        scene.setComponentProperty(node, target, 48);
+        await scene.pendingSaves;
+      }
+      await ready(scene, nodes);
+      check(!scene.saveErrors.size && counts.builds === warm.builds + batches, 'Unexpected rotational edit work');
+      checkBuffers(2 * batches, 2 * batches, 'Edited rotational meshes');
+      await draw(size, 2 * batches);
+    } finally {
+      scene.dispose();
+      checkBuffers(0, 0, 'Rotational mesh disposal');
+    }
+  }
+  return { size, batches, bytes, frames, frameMs };
+}

@@ -1,7 +1,9 @@
 import { makeShaderDataDefinitions, makeStructuredView } from 'webgpu-utils';
 import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
-import type { PropertyInterface, ShaderPreviewChannel, OutputPortInterface, ShaderSource } from '../ShaderBuilder/Types';
+import type {
+  PropertyInterface, ShaderPreviewChannel, OutputPortInterface, ShaderSource,
+} from '../ShaderBuilder/Types';
 import type { PipelineInterface, PipelineManagerInterface, StageBindings } from '../Types';
 import LinePipeline from './LinePipeline';
 import Pipeline from './Pipeline';
@@ -370,9 +372,21 @@ class PipelineManager implements PipelineManagerInterface {
       layout: pipelineLayout,
     };
 
-    const gpuPipeline = await gpu.device.createRenderPipelineAsync(pipelineDescriptor);
+    // A reflection reverses winding. Lit shaders use front_facing even with
+    // culling disabled. Compile both variants together, outside the draw loop.
+    const needsWinding = drawableType === DrawableType.Mesh
+      && (shaderModule.settings.lit || shaderModule.settings.cullMode !== 'none');
+    const [gpuPipeline, mirroredPipeline] = await Promise.all([
+      gpu.device.createRenderPipelineAsync(pipelineDescriptor),
+      needsWinding ? gpu.device.createRenderPipelineAsync({
+        ...pipelineDescriptor, label: pipelineDescriptor.label + ' mirrored',
+        primitive: { ...pipelineDescriptor.primitive, frontFace: 'cw' },
+      }) : undefined,
+    ]);
     const writesBloom = hasBloomTarget && channel === 'composited';
-    return new Pipeline(gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings, writesBloom);
+    return new Pipeline(
+      gpuPipeline, vertStageBindings, fragStageBindings, shaderModule.settings, writesBloom, mirroredPipeline,
+    );
   }
 }
 

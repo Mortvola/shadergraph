@@ -45,3 +45,30 @@ export function comparisonSheet(detail) {
     encode: () => sheet.toDataURL('image/webp', 0.97),
   };
 }
+
+export function rotationSheet(names) {
+  const sheet = document.createElement('canvas');
+  const width = 400, height = 300, gap = 10;
+  sheet.width = 48 + names.length * (width + gap) - gap;
+  sheet.height = 820;
+  const ctx = sheet.getContext('2d');
+  ctx.fillStyle = '#101820';
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  ctx.fillStyle = '#6edacc';
+  ctx.font = 'bold 20px Arial';
+  ctx.fillText('M3.6   /   MESH AND GEOMETRY', 24, 36);
+  ctx.fillStyle = '#f0f4f5';
+  ctx.font = 'bold 28px Arial';
+  names.forEach((name, i) => ctx.fillText(name, 24 + i * (width + gap), 87));
+  ctx.fillStyle = '#afbecb';
+  ctx.font = '22px Arial';
+  ctx.fillText('Parent scale  (1.25, 1, 0.8)', 24, 432);
+  ctx.fillText('Mirrored parent  (−1.25, 1, 0.8)', 24, 794);
+  ctx.imageSmoothingQuality = 'high';
+  return {
+    draw(frame, row, column) {
+      ctx.drawImage(frame, 24 + column * (width + gap), 100 + row * 362, width, height);
+    },
+    encode: () => sheet.toDataURL('image/webp', 0.97),
+  };
+}

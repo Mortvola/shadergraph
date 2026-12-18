@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2 complete. M3 is complete through M3.5. M3.6 visual, persistence and performance checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 profiles and lathe geometry is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -10,7 +10,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 
 - [x] [M1 — Mesh architecture and reusable geometry resources](#m1)
 - [x] [M2 — Configurable box with bevel support](#m2)
-- [ ] [M3 — Cylinder, cone, sphere and capsule](#m3)
+- [x] [M3 — Cylinder, cone, sphere and capsule](#m3)
 - [ ] [M4 — Profiles and lathe geometry](#m4)
 - [ ] [M5 — Caching, sharing and performance validation](#m5)
 - [ ] [M6 — Rebuild and evaluate The Music Room](#m6)
@@ -363,7 +363,7 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 - [x] [M3.3 — Cone and frustum](#m33)
 - [x] [M3.4 — Sphere](#m34)
 - [x] [M3.5 — Capsule](#m35)
-- [ ] M3.6 — Visual, persistence and performance checks
+- [x] [M3.6 — Visual, persistence and performance checks](#m36)
 
 <a id="m30"></a>
 ### M3.0 — Shape registration and replacement
@@ -478,7 +478,30 @@ The default capsule has 592 vertices and 1,024 triangles. Maximum detail with a 
 
 **Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. Coverage includes live edits, saved height recovery, prefab Apply and Revert, sphere equivalence, winding, normals, picking, lit texture orientation, mirrored transforms, shadows, outlines and buffer reuse.
 
-### Remaining M3 work
+<a id="m36"></a>
+### M3.6 — Visual, persistence and performance checks
+
+Completed 2026-12-17. The [studio](../tests/rendering/showcase/visual.mjs) renders each shape under a parent scaled by (1.25, 1, 0.8), then reflects that parent across X. The camera, lights and material stay fixed. The [five test meshes](../tests/rendering/showcase/studio.mjs) use 32 radial segments, three cylinder bevel segments, 16 sphere vertical segments and eight segments per capsule end.
+
+![Marked checker on a cylinder, cone, open frustum, sphere and capsule before and after reflecting their parent](mesh-comparisons/rotations.webp)
+
+**Visual review.** The texture arrow reverses with the reflection. Exterior faces remain visible, highlights stay on the lit side and the open frustum has no lid. Back-face culling hides its inner wall. No cracks appeared on closed surfaces. The checker narrows near the cone tip and poles as the circumference shrinks. The studio checks the projected red and cyan markers in all ten views. A separate lighting test compares a short frustum stretched to twice its height with one generated at the final dimensions.
+
+**Renderer corrections.** The first mirrored test exposed reversed face culling. The [render pass](../src/Renderer/RenderPasses/RenderPass.ts) now checks the sign of each instance's world determinant. Lit or culled meshes have a second pipeline with clockwise front faces, compiled alongside the original. Lit materials need correct facing even when both sides are visible. Contiguous instances with the same winding draw together using the original buffers and instance order. The [mesh shader](../src/Renderer/shaders/vertex/meshVertex.ts) uses the existing inverse model matrix to transform normals by the inverse transpose before applying the view transform.
+
+**Persistence and cost.** The [saved fixture](../tests/inspector/saved.mjs) writes the five Mesh components through the API and places their containing prefab 20 times in a temporary database. The [stress test](../tests/rendering/mesh-stress.mjs) changes all five radial counts in one placement to 48. After reopening, only those five meshes have overrides. The other 95 retain 32 segments. Both closes release all tracked geometry and instance buffers.
+
+| 100 mesh instances | Distinct geometries | Live geometry / instance buffers | Main mesh draws per frame |
+| --- | ---: | ---: | ---: |
+| Regular or all mirrored | 5 | 20 / 15 | 5 |
+| Middle ten prefab placements mirrored | 5 | 20 / 15 | 15 |
+| One placement edited, uniform winding, including reopen | 10 | 40 / 30 | 10 |
+
+Initial loading generated five meshes and uploaded 81,544 geometry bytes. Twenty warm frames and both reflection changes added zero builds, allocations or writes to geometry buffers. A local run averaged about 1.4 ms per warm frame at 320 × 200 in headless Chrome 159 with WebGPU, including transform updates and waiting for submitted work. Timing is informational. The test enforces counts and bytes. Draw counts exclude shadow and outline passes. Alternating winding can cost one draw per instance. Evaluate grouping opaque instances by winding in M5 if this pattern is common. Preserve transparency order and shadow ranges.
+
+**Verification.** Run `npm run test:rendering` for topology, GPU lifetime and visual checks, `npm run test:inspector-saved` for database and sharing checks, and `npm run test:scene-history` for prefab editing and replay. Regenerate the sheet with `npm run test:bevels -- --capture-rotations`.
+
+### M3 acceptance summary
 
 | Shape | Parameters | Music Room use |
 | --- | --- | --- |
@@ -489,7 +512,7 @@ The default capsule has 592 vertices and 1,024 triangles. Maximum detail with a 
 
 - [x] Share the cylinder and frustum generator. Handle zero-radius tips, caps, smooth sides, UV seams and poles explicitly.
 - [x] Define minimum detail levels, the capsule height limit and the behavior of open surfaces under back-face culling.
-- [ ] Reuse M2's authoring and persistence workflow. Exercise every shape with a textured material, nonuniform scale and a mirrored parent.
+- [x] Reuse M2's authoring and persistence workflow. Exercise every shape with a textured material, nonuniform scale and a mirrored parent.
 
 **Acceptance.** Each shape has predictable bounds, finite normals and valid indices. Closed shapes have no visible gaps or zero-area triangles. Open lampshades retain their intended openings. All types survive save, reload and prefab duplication.
 

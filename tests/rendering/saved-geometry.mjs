@@ -9,7 +9,7 @@ import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { check } from '../inspector/input.mjs';
-import { verifyMeshStress } from './mesh-stress.mjs';
+import { verifyMeshStress, verifyRotationStress } from './mesh-stress.mjs';
 import { trackGeometry } from './geometry-probe.mjs';
 
 async function ready(scene, nodes) {
@@ -22,7 +22,7 @@ async function ready(scene, nodes) {
 }
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
-window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, workshop }) => {
+window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, workshop, gallery, shapes }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -294,11 +294,12 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, worksh
     renderer.setCanvas(canvas);
     store.mainView = renderer;
     ({ counts, live, instances, restore } = trackGeometry(device));
+    const rotations = await verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers });
     const stress = await verifyMeshStress({ workshop, renderer, ready, draw, counts, checkBuffers });
     const error = await device.popErrorScope();
     check(!error, error?.message);
     const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));
-    return { cycles, reloads, stress, total, liveAfterClose: live.size + instances.size };
+    return { cycles, reloads, rotations, stress, total, liveAfterClose: live.size + instances.size };
   } finally {
     renderer.clearCanvas(canvas);
     restore();

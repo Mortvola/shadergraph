@@ -26,7 +26,8 @@ export const getMeshVertex = (lit: boolean) => (
       ${lit
         ? `
           output.fragPos = viewMatrix * modelMatrix[instanceIndex] * vert.position;
-          output.normal = viewMatrix * modelMatrix[instanceIndex] * vert.normal;          
+          let worldNormal = (vert.normal * inverseModelMatrix[instanceIndex]).xyz;
+          output.normal = viewMatrix * vec4f(normalize(worldNormal), 0.0);
         `
         : ''
       }
