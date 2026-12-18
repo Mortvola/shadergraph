@@ -1,6 +1,8 @@
 import React from 'react';
 import { useStores } from '../State/store';
 import { observer } from 'mobx-react-lite';
+import { standardPbr } from '../Renderer/shaders/descriptors/StandardPbr';
+import StandardPbrFields from './StandardPbrFields';
 import ValueInput from '../ShaderEditor/Properties/ValueInput';
 import styles from './Material.module.scss';
 import type { MaterialItemInterface } from '../State/types';
@@ -54,7 +56,8 @@ const Material: React.FC<PropsType> = observer(({
         }
 
         const fields = (shader.descriptor.properties ?? []).filter((property) => property.dataType !== 'sampler');
-        const missing = fields.filter((field) => !materialItem.properties.some((property) => property.name === field.name));
+        const missing = fields.filter(field =>
+          !materialItem.properties.some(property => property.name === field.name));
         if (missing.length > 0) {
           runInAction(() => {
             materialItem.properties = [
@@ -110,29 +113,32 @@ const Material: React.FC<PropsType> = observer(({
       <label>
         Shader:
         <select value={choosingShader ? currentChoice.id : shaderId} onChange={handleShaderChange}>
+          <option value={standardPbr.id}>{standardPbr.name}</option>
           <option value={-1}>Decal</option>
           {
             shaders.map((s) => (
-              <option value={s.itemId ?? -1}>{s.name}</option>
+              <option key={s.id} value={s.itemId ?? -1}>{s.name}</option>
             ))
           }
-          <option>test</option>
-          <option>test2</option>
         </select>
       </label>
       {(choosingShader || (shaderId !== undefined && shaderId >= 0 && currentLoad === null)) && (
         <div role="status">Loading shader properties…</div>
       )}
       {!choosingShader && currentLoad && 'error' in currentLoad && <div role="alert">{currentLoad.error}</div>}
-      {!choosingShader && materialItem && currentLoad && 'fields' in currentLoad && currentLoad.fields.map((name) => {
-        const property = materialItem.properties.find((entry) => entry.name === name);
-        return property && (
-          <div key={`${materialItem.id}:${shaderId}:${name}`} className={styles.property}>
-            <div>{name}</div>
-            <ValueInput value={property.value} onChange={handleValueChange} />
-          </div>
-        );
-      })}
+      {!choosingShader && materialItem && currentLoad && 'fields' in currentLoad && (
+        shaderId === standardPbr.id
+          ? <StandardPbrFields key={materialItem.id} item={materialItem} />
+          : currentLoad.fields.map((name) => {
+            const property = materialItem.properties.find((entry) => entry.name === name);
+            return property && (
+              <div key={`${materialItem.id}:${shaderId}:${name}`} className={styles.property}>
+                <div>{name}</div>
+                <ValueInput value={property.value} onChange={handleValueChange} />
+              </div>
+            );
+          })
+      )}
     </>
   )
 })

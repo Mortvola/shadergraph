@@ -1848,6 +1848,7 @@ test('shared properties observe callbacks only while attached and keep replaceme
 test('material save errors stay isolated by ID and clear on successful retry', async () => {
   const requests = [];
   const { materialManager } = load('src/Renderer/Materials/MaterialManager.ts', {
+    '../shaders/descriptors/StandardPbr': load('src/Renderer/shaders/descriptors/StandardPbr.ts'),
     '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
     '../../Http/src': { default: { patch: async (url, body) => {
       requests.push([url, body.shaderId]);
@@ -7697,6 +7698,25 @@ test('server accepts all built-in clip channels and enforces animation limits', 
   }
 });
 
+test('Standard PBR material values round trip without a project shader', async () => {
+  const { standardPbr, standardPbrDefaults } = load('src/Renderer/shaders/descriptors/StandardPbr.ts');
+  const project = await expectSuccess(request('POST', '/api/projects'));
+  const properties = structuredClone(standardPbrDefaults());
+  const folder = await expectSuccess(request('POST', '/api/materials?parentId=' + project.rootFolder,
+    { name: 'Copper', shaderId: standardPbr.id, properties }));
+  const path = '/api/materials/' + folder.itemId;
+  const saved = await expectSuccess(request('GET', path));
+  assert.equal(saved.shaderId, 0);
+  assert.deepEqual(saved.properties, properties);
+  properties[0].value.value = [0.7, 0.2, 0.1, 1];
+  properties[1].value.value = 1;
+  properties[2].value.value = 0.25;
+  await expectSuccess(request('PATCH', path, { shaderId: 0, properties }));
+  const reopened = await expectSuccess(request('GET', path));
+  assert.equal(reopened.shaderId, 0);
+  assert.deepEqual(reopened.properties, properties);
+});
+
 test('project clips enforce revision, project ownership, player references and deletion', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -7788,11 +7808,18 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Mesh', 'material:Cube:10:color:tint', 1),
       componentTrack('Mesh', 'material:Mesh:10:vec2f:offset', 1, 'z'),
       componentTrack('Cube', 'material:Cube:10:texture2D:albedo', 1),
+      componentTrack('Cube', 'material:Cube:0:float:baseColor', 1),
+      componentTrack('Mesh', 'material:Mesh:0:float:unrecognized', 1),
+      componentTrack('Mesh', 'material:Mesh:00:float:metallic', 1),
+      componentTrack('ParticleSystem', 'material:ParticleSystem:0:float:roughness', 1),
     ]) {
       assert.equal((await post({ ...payload, descriptor: { ...descriptor, tracks: [bad] } })).status, 422);
     }
     const tracks = [...descriptor.tracks, rotation, scale,
       componentTrack('Cube', 'material:Cube:10:color:tint', 0.25, 'w'),
+      componentTrack('Cube', 'material:Cube:0:color:baseColor', 0.3, 'z'),
+      componentTrack('Mesh', 'material:Mesh:0:float:metallic', 1),
+      componentTrack('Mesh', 'material:Mesh:0:float:roughness', 0.75),
       componentTrack('Mesh', 'material:Mesh:10:color:tint', 0.75, 'x'),
       componentTrack('ParticleSystem', 'material:ParticleSystem:10:vec2f:legacy_uv', -2, 'y'),
       componentTrack('Light', 'intensity', 2), componentTrack('Light', 'color', 0.25, 'z'),
@@ -7998,6 +8025,7 @@ async function runtimePlacements(t) {
     ParticleSystem: { emissions: { rate: 12 }, renderer: { materialId: 1 } },
   });
   const { materialManager } = load('src/Renderer/Materials/MaterialManager.ts', {
+    '../shaders/descriptors/StandardPbr': load('src/Renderer/shaders/descriptors/StandardPbr.ts'),
     '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
     '../../Animation/Material': materialFields,
   });
@@ -9590,6 +9618,7 @@ test('paused component replacement reconnects Light channels and emitter scalars
 test('paused shader edits rebind both material slots without rebuilding sequences or replaying particles', t => {
   const shaderManager = { shaders: new Map() };
   const { materialManager } = load('src/Renderer/Materials/MaterialManager.ts', {
+    '../shaders/descriptors/StandardPbr': load('src/Renderer/shaders/descriptors/StandardPbr.ts'),
     '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
     '../../Animation/Material': materialFields,
     '../shaders/ShaderManager': { shaderManager },

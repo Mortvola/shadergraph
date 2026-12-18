@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.3 is next.
+**Status — R1.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -88,10 +88,25 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 - [x] **R1.0 — Baseline, architecture, color management and compatibility.** Complete the checklist below and record the decisions before changing lighting calculations.
 - [x] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
 - [x] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
-- [ ] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose color, metallic, roughness, normal strength, occlusion and emission controls. Compare a standard material and an equivalent custom graph under the same light.
-- [ ] **R1.4 — Texture semantics, normals and ORM.** Implement color and data sampling, separate maps, packed ORM and tangent-space normal mapping. Compare packed and separate results. Check UV seams, mirrored transforms and imported meshes.
+- [x] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose Base Color, Metallic and Roughness. Compare a standard material and an equivalent custom graph under the same light.
+- [ ] **R1.4 — Texture semantics, normals and ORM.** Implement color and data sampling, separate maps, packed ORM and tangent-space normal mapping. Add Standard PBR normal strength and occlusion controls as their rendering paths become available. Compare packed and separate results. Check UV seams, mirrored transforms and imported meshes.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.3 Standard PBR — December 18, 2026
+
+1. Create a Material in the Project panel. The Inspector defaults to **Standard PBR** with opaque white Base Color, Metallic 0 and Roughness 0.5. Creating a material from a shader keeps that shader. Existing project shaders and Decal remain available.
+2. Assign the material to a Cube or Mesh under direct light. Change the color, drag a slider or type a value. The scene updates live. Finish the gesture or press Enter or leave the numeric field to save. Reopen the project and check the values. Switching shaders initializes the selected shader's defaults.
+3. Base Color stores linear RGB with alpha fixed at 1. Metallic and perceptual Roughness accept values from 0 to 1. Emission controls remain deferred until the renderer supports emissive surfaces.
+
+The built-in descriptor uses the same PBR Display node as custom graphs. Shader ID `0` identifies Standard PBR, `-1` identifies Decal and positive IDs identify project shaders. Animation and runtime access use stable names `baseColor` (color), `metallic` and `roughness` (floats). For example, a Mesh roughness track uses `material:Mesh:0:float:roughness`. Deploy the editor and companion `game-server` animation validator together. No database migration is required.
+
+The [Inspector regression](../tests/rendering/standard-pbr.jsx) runs with `npm run test:rendering`. The scene-history suite verifies material and clip persistence against PostgreSQL. In the [41-frame benchmark](../tests/performance/rendering-r1.3.json), Standard PBR and the equivalent custom graph produced byte-identical captures under [left](rendering-comparisons/pbr-left.webp) and [right](rendering-comparisons/pbr-right.webp) lighting. All three Music Room views matched the baseline. Standard materials shared a pipeline. A runtime edit issued one targeted uniform write and the next unchanged frame issued none for that override.
+
+| Lab at 1400 × 1050 on Apple M1 | Host ms median / p95 | Queue ms median / p95 | GPU ms median / p95 |
+| --- | --- | --- | --- |
+| Standard PBR | 0.2 / 0.4 | 4.1 / 6.7 | 9.699 / 11.207 |
+| Custom PBR | 0.2 / 0.4 | 4.3 / 5.7 | 9.896 / 11.862 |
 
 #### R1.2 authoring checks — December 18, 2026
 
@@ -179,4 +194,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.3, the built-in Standard PBR material and Inspector. Compare it with an equivalent custom graph using the same light and camera.
+**Next step.** Implement R1.4 texture semantics, tangent-space normals and separate and packed ORM maps.

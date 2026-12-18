@@ -4,6 +4,7 @@ import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 import { DrawableType } from '../../src/Renderer/Drawables/DrawableInterface';
 import ShaderGraph from '../../src/Renderer/ShaderBuilder/ShaderGraph';
+import { standardPbr } from '../../src/Renderer/shaders/descriptors/StandardPbr';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
@@ -64,7 +65,9 @@ function checkCompatibility() {
   }
 }
 
-export function materialLab(renderer, device, pbr) {
+export function materialLab(renderer, device, mode) {
+  const pbr = mode !== 'lab';
+  const standard = mode === 'standard';
   checkCompatibility();
   if (pbr) checkSurfaceDescriptor();
   const scene = new Scene(1);
@@ -83,8 +86,8 @@ export function materialLab(renderer, device, pbr) {
     Camera: { projection: 'Perspective', fieldOfView: 36, nearClip: 0.1, farClip: 100 } });
   const light = add('Key', { Transform: { rotate: [-0.42, -0.65, 0] },
     Light: { lightType: 'directional', color: [0.72, 0.72, 0.72, 1], castShadows: false } });
-  const { exposed } = installTintMaterial();
-  if (pbr) {
+  const exposed = standard ? standardPbr.descriptor : installTintMaterial().exposed;
+  if (pbr && !standard) {
     const stage = exposed.graphDescriptor.fragment;
     stage.nodes[0].settings.model = 'pbr';
     for (const [id, name, value] of [[3, 'metallic', 0], [4, 'roughness', 0.5]]) {
@@ -100,14 +103,15 @@ export function materialLab(renderer, device, pbr) {
   ];
   const nodes = swatches.map(([name, value], i) => {
     const id = i + 10;
-    const properties = [{ name: 'Tint', propertyId: 'tint', builtin: false, value: { dataType: 'color', value } }];
+    const properties = [{ name: standard ? 'baseColor' : 'Tint', propertyId: standard ? 'baseColor' : 'tint',
+      builtin: false, value: { dataType: 'color', value } }];
     if (pbr) {
       for (const [key, scalar] of [['metallic', i === 2 ? 1 : 0], ['roughness', roughness[i]]]) {
         properties.push({ name: key, propertyId: key, builtin: false, value: { dataType: 'float', value: scalar } });
       }
     }
-    const item = new MaterialItem(materialManager, { id, name, shaderId: 2, properties });
-    item.syncShader(exposed);
+    const item = new MaterialItem(materialManager, { id, name, shaderId: standard ? standardPbr.id : 2, properties });
+    if (!standard) item.syncShader(exposed);
     materialManager.materialItems.set(id, item);
     return add(name, { Transform: { translate: [(i - 1.5) * 1.24, 0.23, 0] },
       Mesh: { geometry: { type: 'sphere', radius: 0.56, radialSegments: 64, verticalSegments: 32 },

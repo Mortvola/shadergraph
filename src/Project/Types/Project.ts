@@ -1,4 +1,5 @@
 import { observable, runInAction } from 'mobx';
+import { standardPbr, standardPbrDefaults } from '../../Renderer/shaders/descriptors/StandardPbr';
 import Http from '../../Http/src';
 import type { GameObject2DInterface } from '../../State/types';
 import { createClip, type Clip } from '../../Animation/Clip';
@@ -244,8 +245,8 @@ class Project implements ProjectInterface {
       case 'material': {
         payload = {
           name,
-          shaderId: -1,
-          properties: [],
+          shaderId: standardPbr.id,
+          properties: standardPbrDefaults(),
         }
         break;
       }

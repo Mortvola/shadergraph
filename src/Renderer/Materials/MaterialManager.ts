@@ -7,6 +7,7 @@ import type { MaterialItemInterface } from '../../State/types';
 import type { DrawableType } from '../Drawables/DrawableInterface';
 import MaterialItem from './MaterialItem';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
+import { standardPbr } from '../shaders/descriptors/StandardPbr';
 import { shaderManager } from '../shaders/ShaderManager';
 import type { MaterialManagerInterface, MaterialRecordDescriptor } from '../Types';
 import Material from './Material';
@@ -62,7 +63,7 @@ class MaterialManager implements MaterialManagerInterface {
   animatedValues(slot: Slot, id?: number, runtime?: MaterialRuntime) {
     if (!id) return;
     const item = this.materialItems.get(id);
-    if (!item || (!item.shaderDescriptor && item.shaderId > 0)) {
+    if (!item || (!item.shaderDescriptor && item.shaderId >= 0)) {
       // This read can run for every rendered frame while the asset is missing.
       if (!this.requestedFields.has(id)) {
         this.requestedFields.add(id);
@@ -71,6 +72,7 @@ class MaterialManager implements MaterialManagerInterface {
       return;
     }
     this.requestedFields.delete(id);
+    if (slot === 'ParticleSystem' && item.shaderId === standardPbr.id) return;
     if (item.shaderDescriptor) {
       return materialValues(slot, item.shaderId, item.shaderDescriptor, item.properties, runtime);
     }
@@ -146,7 +148,7 @@ class MaterialManager implements MaterialManagerInterface {
     }
 
     if (materialItem) {
-      if (withShaderDescriptor && materialItem.shaderId > 0) {
+      if (withShaderDescriptor && materialItem.shaderId >= 0) {
         const shaderId = materialItem.shaderId;
         const loaded = await shaderManager.getShader(shaderId);
         const shaderRecord = shaderManager.shaders.get(shaderId) ?? loaded;
@@ -292,8 +294,11 @@ class MaterialManager implements MaterialManagerInterface {
   }
 
   async applyPropertyValues(item: MaterialItemInterface) {
+    await Promise.all([this.saveItem(item), this.previewPropertyValues(item)]);
+  }
+
+  async previewPropertyValues(item: MaterialItemInterface) {
     this.refreshParameters(item.id);
-    const pending = this.saveItem(item);
     const key = JSON.stringify(item.id);
     const materials = this.materials.get(key);
     const updates = Array.from(materials ?? [], async ([subKey, material]) => {
@@ -303,7 +308,7 @@ class MaterialManager implements MaterialManagerInterface {
       material.setPropertyValues(GPUShaderStage.FRAGMENT, item.properties);
       await material.updateTextures(item.properties);
     });
-    await Promise.all([pending, ...updates]).catch((error: unknown) => {
+    await Promise.all(updates).catch((error: unknown) => {
       console.error('Could not refresh material properties.', error);
     });
   }

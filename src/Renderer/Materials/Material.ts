@@ -102,7 +102,7 @@ class Material implements MaterialInterface {
     shaderId?: number,
   ) {
     this.pipeline = pipeline;
-    if (shaderId && shaderDescriptor && pipeline.fragmentStageBindings) {
+    if (shaderId !== undefined && shaderDescriptor && pipeline.fragmentStageBindings) {
       const { properties } = pipeline.fragmentStageBindings;
       this.plans.Cube = compileUniforms('Cube', shaderId, shaderDescriptor, properties);
       this.plans.Mesh = compileUniforms('Mesh', shaderId, shaderDescriptor, properties);

@@ -36,9 +36,16 @@ async function run(ids, origin) {
 
 if (values.capture) await mkdir(values.capture, { recursive: true });
 const lab = await run([]);
-const pbr = await run([null, null, true]);
-const results = { platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, lab, pbr };
+const pbr = await run([null, null, 'pbr']);
+const standard = await run([null, null, 'standard']);
+const results = {
+  platform: platform(), arch: arch(), cpu: cpus()[0]?.model, memory: totalmem(), frames, lab, pbr, standard,
+};
 for (const key of ['left', 'right']) {
+  if (standard.images['standard-' + key] !== pbr.images['pbr-' + key] ||
+      JSON.stringify(standard.controls[key]) !== JSON.stringify(pbr.controls[key])) {
+    throw new Error('Standard and custom PBR differ under the ' + key + ' light');
+  }
   for (const card of ['lit', 'unlit']) {
     if (String(lab.controls[key][card]) !== String(pbr.controls[key][card])) throw new Error('Changed legacy ' + card);
   }

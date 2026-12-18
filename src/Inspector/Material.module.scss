@@ -3,3 +3,22 @@
   flex-direction: row;
   column-gap: 1rem;
 }
+
+.standard {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  .property, .scalar {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  input[type='range'] {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+  }
+}

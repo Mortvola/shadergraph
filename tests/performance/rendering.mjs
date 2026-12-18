@@ -104,7 +104,8 @@ async function uploads(queue, instances, draw, target) {
   }
 }
 
-window.renderBaseline = async (frames, projectId, sceneId, pbr = false) => {
+window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
+  const pbr = mode !== 'lab';
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   check(outputFormat === 'rgba16float' && positionFormat === 'rgba32float', 'Revisit attachment budget');
@@ -126,7 +127,7 @@ window.renderBaseline = async (frames, projectId, sceneId, pbr = false) => {
   let fixture;
   try {
     const start = performance.now();
-    fixture = projectId ? await room(renderer, projectId, sceneId) : materialLab(renderer, device, pbr);
+    fixture = projectId ? await room(renderer, projectId, sceneId) : materialLab(renderer, device, mode);
     const { nodes } = fixture;
     while (nodes.some(n => n.meshLoading || !drawable(n))) {
       check(!nodes[0].scene.treeError && performance.now() - start < 30000,
@@ -184,16 +185,18 @@ window.renderBaseline = async (frames, projectId, sceneId, pbr = false) => {
       }
       check(new Set(Object.values(captures)).size === 3, 'Duplicate camera captures');
     } else {
-      const left = await capture(pbr ? 'pbr-left' : 'lab-left');
+      const left = await capture(mode + '-left');
       fixture.light.transformRuntime.setRotation(-0.42, 1.22, 0);
-      const right = await capture(pbr ? 'pbr-right' : 'lab-right');
+      const right = await capture(mode + '-right');
       check(left.unlit.every((v, i) => Math.abs(v - 128) <= 2 && v === right.unlit[i]), 'Unlit gray changed');
       check(Math.abs(left.lit[0] - right.lit[0]) > 12, 'Lit gray did not follow the key');
       check(left.spheres.every(rgb => rgb[0] > 0) && new Set(left.spheres.map(String)).size === 4, 'Missing swatch');
       controls = { left, right };
       fixture.light.transformRuntime.setRotation(-0.42, -0.65, 0);
       const target = nodes[0];
-      const tint = target.meshRuntime.material.parameter('tint');
+      const pipeline = target.meshDrawable.material.pipeline;
+      check(nodes.slice(0, 4).every(n => n.meshDrawable.material.pipeline === pipeline), 'Swatch pipeline reuse');
+      const tint = target.meshRuntime.material.parameter(mode === 'standard' ? 'baseColor' : 'tint');
       const change = i => { tint.value = [i % 2 ? 0.5 : 0.3, 0.115, 0.052, 1]; };
       change(0);
       const changed = await uploads(device.queue, instances, draw, target);
@@ -211,6 +214,8 @@ window.renderBaseline = async (frames, projectId, sceneId, pbr = false) => {
     if (pbr) {
       await checkPbr(device);
       await checkPbrScene(renderer, fixture, draw, ctx);
+      check(nodes[0].meshDrawable.material.pipeline === nodes[1].meshDrawable.material.pipeline,
+        'PBR edits replaced the pipeline');
     }
     check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes, 'Geometry churn');
     return { projectId, sceneId, cameras: fixture.cameras, layout: projectId ? undefined : checkLayout(),

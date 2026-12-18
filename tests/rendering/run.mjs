@@ -7,3 +7,6 @@ console.log('WebGPU built-in component checks passed', result);
 
 console.log(await runBrowser('tests/rendering/shader-models.jsx',
   ({ evaluate }) => evaluate('window.checkShaderModels()'), [omitFont], 'es'));
+
+console.log(await runBrowser('tests/rendering/standard-pbr.jsx',
+  ({ evaluate }) => evaluate('window.checkStandardPbr()'), [omitFont], 'es'));
