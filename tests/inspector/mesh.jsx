@@ -263,12 +263,14 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     && control('Radial Segments').value === '32' && control('Top Cap').checked && control('Bottom Cap').checked
     && !control('Radius') && !control('Cast Shadows').checked, 'Lathe settings');
   const point = (index, name) => rows()[index - 1].querySelector('input[aria-label="' + name + ' ' + index + '"]');
+  const action = name => document.querySelector('button[aria-label="' + name + '"]');
+  check(action('Remove point').disabled && action('Move point up').disabled, 'Profile minimum or first row');
   check(rows().length === 2 && point(1, 'Radius').value === '0.5'
     && point(2, 'Height').value === '1' && rows()[1].cells[3].textContent === '—'
     && !point(1, 'Sharp'), 'Default profile display');
   rows()[1].cells[2].click();
   await settle();
-  check(rows()[1].ariaSelected === 'true', 'Profile row click');
+  check(rows()[1].ariaSelected === 'true' && action('Move point down').disabled, 'Profile last row');
   disclosure().click();
   await settle();
   check(disclosure().ariaExpanded === 'false' && !rows()[0].getClientRects().length, 'Profile collapse');
@@ -469,6 +471,11 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     && control('Top Cap').checked && control('Top Cap').disabled && !shapeOf(leg).capTop
     && control('Bottom Cap').disabled && document.body.textContent.includes('overlaps a cap'),
   'Tip preference or overlapping cap feedback');
+  const beforeTip = legs.sceneUndo.length;
+  await click('Insert point');
+  await savedLeg();
+  check(rows().length === 4 && legs.sceneUndo.length === beforeTip
+    && document.body.textContent.includes('stay off the axis'), 'Extended through a tip');
   disclosure().click();
   await settle();
   await menu('Revert Override', 'Profile', legs);
@@ -481,6 +488,7 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await savedLeg();
   disclosure().click();
   await settle();
+  check(action('Insert point').disabled, 'Profile maximum');
   const end = point(256, 'Radius');
   type(end, '0.8', '0.75');
   await settle();
@@ -489,6 +497,67 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await finish(end, 'Escape');
   check(end.value === '1', 'Long profile cancellation');
   await menu('Revert Override', 'Profile', legs);
+  async function selectPoint(index) {
+    rows()[index - 1].cells[0].click();
+    await settle();
+  }
+  async function profileAction(name, index) {
+    const count = legs.sceneUndo.length;
+    await click(name);
+    await savedLeg();
+    check(legs.sceneUndo.length === count + 1 && rows()[index - 1].ariaSelected === 'true',
+      name + ' history or selection');
+  }
+  await selectPoint(1);
+  const beforeMove = legs.sceneUndo.length;
+  await click('Move point down');
+  await savedLeg();
+  check(legs.sceneUndo.length === beforeMove && !blue('Profile') && rows()[0].ariaSelected === 'true'
+    && document.body.textContent.includes('above its predecessor'), 'Invalid reorder changed profile');
+  await profileAction('Insert point', 2);
+  check(blue('Profile') && rows().length === 5 && point(2, 'Height').value === '0.5'
+    && point(2, 'Radius').value === '0.2' && !point(2, 'Sharp').checked
+    && shapeOf(sibling).profile.length === 4, 'Interpolated point or sibling isolation');
+  await legs.stepSceneHistory('undo');
+  await savedLeg();
+  check(!blue('Profile') && rows().length === 4, 'Insertion undo');
+  await legs.stepSceneHistory('redo');
+  await savedLeg();
+  check(blue('Profile') && rows().length === 5, 'Insertion redo');
+  await profileAction('Remove point', 2);
+  check(point(2, 'Sharp').checked, 'Removal did not select successor');
+  point(2, 'Sharp').click();
+  await savedLeg();
+  await profileAction('Move point down', 3);
+  check(point(2, 'Radius').value === '0.4' && point(2, 'Sharp').checked
+    && point(3, 'Radius').value === '0.2' && !point(3, 'Sharp').checked, 'Reorder split a record');
+  const movedLegs = await Scene.fromDescriptor(table);
+  const moved = shapeOf(movedLegs.root.children[0]).profile;
+  check(moved[1].radius === 0.4 && moved[1].sharp && moved[2].radius === 0.2 && !moved[2].sharp,
+    'Reordered profile reload');
+  movedLegs.dispose();
+  await profileAction('Move point up', 2);
+  await profileAction('Insert point', 3);
+  check(Math.abs(Number(point(3, 'Radius').value) - 0.3) < 1e-12 && point(3, 'Height').value === '1',
+    'Horizontal midpoint');
+  await profileAction('Remove point', 3);
+  await selectPoint(4);
+  await profileAction('Insert point', 5);
+  check(point(5, 'Height').value === '3' && point(5, 'Radius').value === '0.4', 'Endpoint extension');
+  await profileAction('Remove point', 4);
+  check(rows().length === 4 && action('Move point down').disabled, 'Removal of last point');
+  const beforeRemoval = legs.sceneUndo.length;
+  await click('Remove point');
+  await savedLeg();
+  check(legs.sceneUndo.length === beforeRemoval && rows().length === 4
+    && document.body.textContent.includes('overlaps a cap'), 'Removal exposed overlapping top cap');
+  control('Top Cap').click();
+  await savedLeg();
+  await profileAction('Remove point', 3);
+  await profileAction('Insert point', 4);
+  check(point(4, 'Height').value === '2' && point(3, 'Sharp').checked, 'Extension after ledge or lost Sharp');
+  await menu('Revert Override', 'Profile', legs);
+  await menu('Revert Override', 'Top Cap', legs);
   view.render(null);
   await settle();
   legs.dispose();

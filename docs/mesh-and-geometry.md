@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.4.1. M4.4.2 point insertion, removal and reordering are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.4.2. M4.4.3 draft correction is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -528,7 +528,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 - [ ] **M4.4 — Numeric Inspector**
   - [x] [M4.4.0 — Profile table, radial segments and caps](#m440)
   - [x] [M4.4.1 — Point editing](#m441)
-  - [ ] **M4.4.2 — List operations.** Insert, remove and reorder whole points.
+  - [x] [M4.4.2 — List operations](#m442)
   - [ ] **M4.4.3 — Draft correction.** Support invalid intermediate states, multi-field corrections and cancellation.
   - [ ] **M4.4.4 — Inspector integration.** Verify keyboard behavior, focus, accessibility and regressions across all profile operations.
 - [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
@@ -648,6 +648,21 @@ Toggle Sharp on an interior point to split or smooth the join in one history ste
 An inherited Lathe shows a blue Profile label and enables Undo on the first changed preview. Apply and Revert still operate on the whole profile, independently of caps and radial segments. Row navigation only handles keys when the row itself has focus.
 
 **Verification.** Run `npm run test:inspector-saved` for [numeric focus, cancellation, correction, Sharp, undo/redo, placement isolation, reload and editing the last of 256 points](../tests/inspector/mesh.jsx).
+
+<a id="m442"></a>
+### M4.4.2 — List operations
+
+Completed 2026-12-17. Select a row or focus one of its fields in the [profile table](../src/Inspector/LatheProfile.tsx). The buttons below the table act on the selected point.
+
+| Button | Result |
+| --- | --- |
+| + | Insert a smooth point halfway to the next point in both Radius and Height. At the last row, keep the radius and repeat the most recent positive height interval, skipping horizontal steps. Select the new point. |
+| − | Remove the selected point. Select its successor or the new last point. |
+| ↑ / ↓ | Swap the selected point with the preceding or following row. Radius, Height and Sharp travel together. Selection follows the point. |
+
+The table scrolls the selection into view. The controls enforce the 2–256 point limits and the ends of the list. Each successful operation creates one history entry for the whole Profile. An invalid operation displays the geometry constraint and leaves the original selection and profile intact. For example, moving a higher point before a lower one would reverse height order. Extending past a zero-radius tip would put it inside the profile. M4.4.3 will allow corrections before committing a draft.
+
+**Verification.** Run `npm run test:inspector-saved` for [insertion, removal, moves, invalid operations, selection, prefab isolation, undo, redo and reload](../tests/inspector/mesh.jsx). To try a valid move, insert two interior points, give them different radii and the same height, then swap them with an arrow.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation
