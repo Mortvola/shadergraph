@@ -455,6 +455,9 @@ class Graph implements GraphInterface {
           runInAction(() => { this.previewSource = source; });
         }
       });
+      if (isCurrent() && material.pipeline.settings.tangents) {
+        await modeler.getDrawableNode(model)?.drawable.resource?.prepareTangents();
+      }
       if (isCurrent()) {
         modeler.applyMaterial(material);
         runInAction(() => {

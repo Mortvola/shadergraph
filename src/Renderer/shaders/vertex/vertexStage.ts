@@ -5,10 +5,10 @@ import { circle } from './circle';
 import { mesh2D } from './mesh2D';
 import { twoD } from './twoD';
 
-export const getVertexStage = (drawableType: DrawableType, lit: boolean): string => {
+export const getVertexStage = (drawableType: DrawableType, lit: boolean, tangents = false): string => {
   switch (drawableType) {
     case DrawableType.Mesh:
-      return getMeshVertex(lit)
+      return getMeshVertex(lit, tangents)
 
     case DrawableType.Billboard:
       return getBillboardVertex(lit);

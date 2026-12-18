@@ -138,7 +138,7 @@ export interface ValueInterface {
 
 export interface PropertyInterface {
   // Compiled binding only. Material overrides still address the original property name.
-  textureBinding?: { name: string, interpretation: TextureInterpretation };
+  textureBinding?: { name: string, interpretation: TextureInterpretation, normalFallback?: boolean };
   propertyId?: string;
   name: string;
 
@@ -222,7 +222,7 @@ export const isDisplaySettings = (r: unknown): r is DisplaySettings => (
   (r as DisplaySettings)?.blendMode !== undefined
 )
 
-export type ShaderModuleSettings = DisplaySettings;
+export type ShaderModuleSettings = DisplaySettings & { tangents?: boolean, decodeNormals?: boolean };
 
 export type ShaderSource = {
   code: string;

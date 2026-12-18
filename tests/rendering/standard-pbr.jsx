@@ -25,7 +25,8 @@ window.checkStandardPbr = async () => {
   gpu.device.pushErrorScope('validation');
   const project = store.project = new Project();
   const folder = project.projectItems = new Folder(-1, 'Test', null, project);
-  for (const [id, rgb] of [[51, [128, 96, 44]], [52, [220, 96, 44]], [53, [64, 128, 220]], [54, [64, 0, 0]]]) {
+  for (const [id, rgb] of [[51, [128, 96, 44]], [52, [220, 96, 44]], [53, [64, 128, 220]], [54, [64, 0, 0]],
+    [55, [128, 128, 255]], [56, [128, 204, 230]], [57, [128, 51, 230]]]) {
     runInAction(() => folder.items.push(new TextureProjectItem(id + 100, 'Image ' + id, folder, id)));
     const texture = gpu.device.createTexture({
       size: [1, 1], format: 'rgba8unorm', viewFormats: ['rgba8unorm-srgb'],
@@ -66,7 +67,7 @@ window.checkStandardPbr = async () => {
     check(item.shaderId === standardPbr.id && item.shaderDescriptor === standardPbr.descriptor,
       'New material did not resolve the built-in shader');
     check(record.properties.map(field => field.propertyId).join() ===
-      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap,occlusionMap,ormMap,mapMode,occlusionStrength',
+      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap,occlusionMap,ormMap,normalMap,normalStrength,normalConvention,mapMode,occlusionStrength',
       'Stable IDs');
     await mount(item);
     const select = document.querySelector('select');
@@ -198,8 +199,32 @@ window.checkStandardPbr = async () => {
     await mount(legacy);
     check(input('Metallic Map').value === '' && input('Roughness Map').value === '' &&
       input('Base Color Map').value === '' && saves.length === 19, 'Legacy defaults caused a write');
+    check(input('Normal Map').value === '' && input('Normal Strength').value === '1' &&
+      input('Normal Convention').value === 'opengl', 'Legacy normal defaults');
+    await setMap('Normal', 56);
+    const normalPipeline = material.pipeline;
+    check(normalPipeline.settings.tangents, 'Missing tangent layout');
+    type(input('Normal Strength'), '1.5');
+    await finish(input('Normal Strength'));
+    check(material.pipeline === normalPipeline && material.fragBindings.defaults.normalStrength === 1.5,
+      'Normal strength must update uniforms');
+    const normalRuntime = new MaterialRuntime('Mesh');
+    materialManager.resolveParameters(31, normalRuntime);
+    normalRuntime.parameter('normalStrength').value = 0.6;
+    check(material.instance(normalRuntime) !== material, 'Missing normal strength runtime binding');
+    normalRuntime.reset();
+    normalRuntime.setPose({ 'material:Mesh:0:float:normalStrength': [0.2] });
+    check(material.instance(normalRuntime) !== material, 'Missing normal strength animation');
+    const convention = input('Normal Convention');
+    convention.value = 'directx';
+    convention.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    await materialManager.get(31, DrawableType.Mesh, []);
+    check(material.pipeline !== normalPipeline && material.pipeline.settings.tangents, 'Normal convention switch');
+    await setMap('Normal', '');
+    check(!material.pipeline.settings.tangents, 'Unmapped material still requires tangents');
     await compareStandardMaps(gpu.device);
-    return 'Standard PBR Inspector, persistence, animation, shader switching, map comparisons and ORM readback passed';
+    return 'Standard PBR Inspector, persistence, animation, shader switching, map comparisons, normal mapping and ORM readback passed';
   } finally {
     root.unmount();
     Object.assign(Http, original);

@@ -1,4 +1,6 @@
 /* global document, GPUMapMode, GPUBufferUsage, GPUShaderStage */
+import { runInAction } from 'mobx';
+import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import Renderer from '../../src/Renderer/Renderer';
 import Material from '../../src/Renderer/Materials/Material';
 import ShaderGraph from '../../src/Renderer/ShaderBuilder/ShaderGraph';
@@ -70,6 +72,7 @@ export async function compareStandardMaps(device) {
     }
     check(pipelines.size === 8, 'Missing layout variant');
     await compareOrm(device, renderer, target, type, vertexProperties);
+    await compareNormals(renderer, lab, target);
   } finally {
     lab.dispose();
   }
@@ -133,6 +136,109 @@ async function compareOrm(device, renderer, target, type, vertexProperties) {
         await verifyAlpha(1 - Math.min(1, Math.max(0, strength)) * (1 - 64 / 255));
       }
     }
+  } finally {
+    data.destroy();
+    read.destroy();
+  }
+}
+
+async function compareNormals(renderer, lab, target) {
+  const { type, vertexProperties, resource } = target.drawable;
+  const standard = async (id, strength = 1, convention = 'opengl') => {
+    const properties = standardPbrDefaults();
+    properties.find(p => p.name === 'normalMap').value.value = id;
+    properties.find(p => p.name === 'normalStrength').value.value = strength;
+    properties.find(p => p.name === 'normalConvention').value.value = convention;
+    return Material.create(type, vertexProperties, { shaderId: 0, properties });
+  };
+  const render = async material => {
+    target.material = material;
+    return (await capture(renderer)).pixels;
+  };
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  const original = await standard(null);
+  const baseline = await render(original);
+  const geometry = await readPositions(resource.device, renderer);
+  check(!resource.tangentBuffers, 'Unmapped sphere allocated tangents');
+  const flat = await standard(55);
+  target.material = flat;
+  check(target.material === original, 'Pending geometry replaced a valid material');
+  target.material = original;
+  await resource.prepareTangents();
+  check(target.material === original, 'Stale mapped material published');
+  check(same(baseline, await render(flat)), 'Flat normal changed shading');
+  check(same(baseline, await render(await standard(56, 0))), 'Zero normal strength changed shading');
+  const tilted = await standard(56);
+  const mapped = await render(tilted);
+  check(same(geometry, await readPositions(resource.device, renderer)), 'Changed positions or silhouette');
+  check(!same(baseline, mapped), 'Normal map did not affect lighting');
+  check(same(mapped, await render(await standard(57, 1, 'directx'))), 'Incorrect green inversion');
+  const custom = await Material.create(type, vertexProperties, { shaderDescriptor: {
+    properties: [{ name: 'Image', dataType: 'texture2D', value: 56 }],
+    graphDescriptor: { vertex: { nodes: [], edges: [] }, fragment: {
+      nodes: [
+        { id: 1, type: 'property', name: 'Image' },
+        { id: 2, type: 'SampleTexture', settings: { interpretation: 'linear' } },
+        { id: 3, type: 'NormalMap' },
+        { id: 4, type: 'Display', settings: { model: 'pbr' } },
+      ],
+      edges: [
+        [{ id: 1, port: 'Image' }, { id: 2, port: 'texture' }],
+        [{ id: 2, port: 'rgb' }, { id: 3, port: 'rgb' }],
+        [{ id: 3, port: 'normal' }, { id: 4, port: 'normal' }],
+      ],
+    } },
+  } });
+  check(same(mapped, await render(custom)), 'Standard and custom normal maps differ');
+  lab.light.transformRuntime.setRotation(0.5, 0.4, 0);
+  const moved = await render(tilted);
+  const plain = await render(original);
+  check(mapped.some((v, i) => v - baseline[i] !== moved[i] - plain[i]), 'Static normal map response');
+  check(same(moved, await render(custom)), 'Custom normal response differs under moving light');
+  lab.nodes[1].transformRuntime.setScale(-1, 0.8, 1);
+  check(same(await render(original), await render(flat)), 'Mirrored flat map changed shading');
+  check(same(await render(custom), await render(tilted)), 'Mirrored custom and Standard normals differ');
+
+  const neighbor = lab.nodes[0].meshDrawable;
+  const shared = neighbor.material;
+  const item = await materialManager.getItem(10);
+  const map = item.properties.find(p => p.name === 'normalMap');
+  for (const id of [56, null]) {
+    runInAction(() => { map.value.value = id; });
+    materialManager.refreshMaterial(10);
+    await materialManager.get(10, type, neighbor.drawable.vertexProperties);
+    check(neighbor.material === shared && !!shared.pipeline.settings.tangents === !!id,
+      'Live layout replacement lost the shared material');
+    await capture(renderer);
+  }
+}
+
+async function readPositions(device, renderer) {
+  const module = device.createShaderModule({ code: `
+    @group(0) @binding(0) var positions: texture_2d<f32>;
+    @group(0) @binding(1) var<storage, read_write> result: array<vec4f>;
+    @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) p: vec3u) {
+      result[p.y * 320u + p.x] = textureLoad(positions, p.xy, 0);
+    }` });
+  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } });
+  const size = 320 * 240 * 16;
+  const data = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const read = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  try {
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: renderer.positionTextureView }, { binding: 1, resource: { buffer: data } },
+      ],
+    }));
+    pass.dispatchWorkgroups(40, 30);
+    pass.end();
+    encoder.copyBufferToBuffer(data, 0, read, 0, size);
+    device.queue.submit([encoder.finish()]);
+    await read.mapAsync(GPUMapMode.READ);
+    return new Uint32Array(read.getMappedRange()).slice();
   } finally {
     data.destroy();
     read.destroy();

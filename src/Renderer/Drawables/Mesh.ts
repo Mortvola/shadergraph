@@ -75,7 +75,7 @@ class Mesh extends Drawable {
   readonly indexFormat: GPUIndexFormat;
   private disposed = false;
 
-  private constructor(private readonly resource: GeometryResource, id: number) {
+  private constructor(readonly resource: GeometryResource, id: number) {
     super(DrawableType.Mesh, id);
     this.name = 'Mesh';
     this.mesh = resource.data;
@@ -133,11 +133,15 @@ class Mesh extends Drawable {
     return null;
   }
 
-  render(passEncoder: GPURenderPassEncoder, firstInstance = 0, count = this.numInstances) {
-    passEncoder.setVertexBuffer(0, this.vertexBuffer);
-    passEncoder.setVertexBuffer(1, this.normalBuffer);
-    passEncoder.setVertexBuffer(2, this.texcoordBuffer);
-    passEncoder.setIndexBuffer(this.indexBuffer, this.indexFormat);
+  render(passEncoder: GPURenderPassEncoder, firstInstance = 0, count = this.numInstances, tangents = false) {
+    const mapped = tangents ? this.resource.tangentBuffers : undefined;
+    if (tangents && !mapped) throw new Error('Normal mapping requires prepared geometry');
+    const streams = mapped ?? this;
+    passEncoder.setVertexBuffer(0, streams.vertexBuffer);
+    passEncoder.setVertexBuffer(1, streams.normalBuffer);
+    passEncoder.setVertexBuffer(2, streams.texcoordBuffer);
+    if (mapped) passEncoder.setVertexBuffer(3, mapped.tangentBuffer);
+    passEncoder.setIndexBuffer(streams.indexBuffer, streams.indexFormat);
 
     passEncoder.drawIndexed(this.mesh.indexCount, count, 0, 0, firstInstance);
   }

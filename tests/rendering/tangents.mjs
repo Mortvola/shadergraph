@@ -5,7 +5,7 @@ import Mesh from '../../src/Renderer/Drawables/Mesh';
 import { shapes } from '../../src/Renderer/Drawables/Shapes/ShapeRegistry';
 import { plane } from '../../src/Renderer/Drawables/Shapes/plane';
 import { box } from '../../src/Renderer/Drawables/Shapes/box';
-import { transformTangent } from '../../src/Renderer/shaders/functions/tangent';
+import { mappedNormal, transformTangent } from '../../src/Renderer/shaders/functions/tangent';
 import { buildFbxGeometry } from '../../src/Fbx/Geometry';
 import { check } from '../inspector/input.mjs';
 
@@ -46,6 +46,7 @@ async function checkFrames(data, name) {
 async function verifyTransform(device) {
   const module = device.createShaderModule({ code: `
     ${transformTangent}
+    ${mappedNormal}
     @group(0) @binding(0) var<storage, read_write> outFrames: array<vec4f>;
     @compute @workgroup_size(1) fn main() {
       let normal = vec3f(0,0,1);
@@ -56,9 +57,13 @@ async function verifyTransform(device) {
       outFrames[2] = transformTangent(frame, reflected * reflected, normal);
       outFrames[3] = transformTangent(frame, mat3x3f(), normal);
       outFrames[4] = transformTangent(vec4f(), reflected, normal);
+      let green = vec3f(0,1,0);
+      outFrames[5] = vec4f(mappedNormal(normal, outFrames[0], green), 0);
+      outFrames[6] = vec4f(mappedNormal(normal, outFrames[1], green), 0);
+      outFrames[7] = vec4f(mappedNormal(normal, outFrames[4], green), 0);
     }` });
   const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } });
-  const size = 80;
+  const size = 128;
   const data = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const read = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   try {
@@ -72,7 +77,8 @@ async function verifyTransform(device) {
     encoder.copyBufferToBuffer(data, 0, read, 0, size);
     device.queue.submit([encoder.finish()]);
     await read.mapAsync(GPUMapMode.READ);
-    const expected = [0,-1,0,-1, 0,-1,0,1, 1,0,0,1, 0,0,0,0, 0,0,0,0];
+    const expected = [0,-1,0,-1, 0,-1,0,1, 1,0,0,1, 0,0,0,0, 0,0,0,0,
+      -1,0,0,0, 1,0,0,0, 0,0,1,0];
     const actual = new Float32Array(read.getMappedRange());
     check(actual.every((v, i) => Math.abs(v - expected[i]) < 1e-5), 'World frame sign ' + actual);
   } finally {

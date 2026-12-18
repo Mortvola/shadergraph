@@ -1,4 +1,5 @@
 import type { ShaderModuleSettings } from '../ShaderBuilder/Types';
+import { decodeNormalMap, mappedNormal } from './functions/tangent';
 import { octFold, packSurface } from './functions/pbr';
 
 const fragmentOut = (lit: boolean, bloom: boolean) => {
@@ -23,7 +24,10 @@ const fragmentOut = (lit: boolean, bloom: boolean) => {
     : ''
 }
 
-const store = (lit: boolean, bloom: boolean, emitBloom: boolean, pbr: boolean) => {
+const store = (lit: boolean, bloom: boolean, emitBloom: boolean, pbr: boolean, tangents = false) => {
+  const normal = tangents
+    ? 'mappedNormal(vertexOut.normal.xyz, vertexOut.tangent, surfaceNormal)'
+    : 'vertexOut.normal.xyz';
   if (lit) {
     return /*wgsl*/`
     var out: FragmentOut;
@@ -32,7 +36,7 @@ const store = (lit: boolean, bloom: boolean, emitBloom: boolean, pbr: boolean) =
     out.position = vertexOut.fragPos;
     out.position.w = vertexOut.id;
     out.normal = ${pbr
-      ? 'packSurface(vertexOut.normal.xyz, frontFacing, surfaceMetallic, surfaceRoughness)'
+      ? `packSurface(${normal}, frontFacing, surfaceMetallic, surfaceRoughness)`
       : 'select(-1.0, 1.0, frontFacing) * vertexOut.normal'};
 
     return out;
@@ -70,6 +74,8 @@ export const getFragmentStage = (
   const pbr = model === 'pbr';
   return /*wgsl*/`
     ${pbr ? octFold + packSurface : ''}
+    ${settings.decodeNormals ? decodeNormalMap : ''}
+    ${settings.tangents ? mappedNormal : ''}
     ${fragmentOut(lit, bloom)}
 
     @fragment
@@ -82,7 +88,7 @@ export const getFragmentStage = (
           : 'var fragOut = vertexOut.color;'
       }
 
-      ${store(lit, bloom, emitBloom, pbr)}
+      ${store(lit, bloom, emitBloom, pbr, settings.tangents)}
     }
   `
 }

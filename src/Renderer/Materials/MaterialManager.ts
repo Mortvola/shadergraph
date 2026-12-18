@@ -235,12 +235,20 @@ class MaterialManager implements MaterialManagerInterface {
         return material;
       }
 
-      // An inspector edit can arrive while the pipeline or its textures are loading.
-      if (item) {
-        material.setPropertyValues(GPUShaderStage.FRAGMENT, item.properties);
-        await material.updateTextures(item.properties, false);
+      // A placement can join the previous layout while textures or tangents load.
+      // Recheck both before publishing and pick up any concurrent inspector edits.
+      for (;;) {
+        if (item) {
+          await material.updateTextures(item.properties, false);
+          if (stale) return;
+        }
+        if (!existing || !material.pipeline.settings.tangents) break;
+        const pending = existing.pendingTangents();
+        if (!pending.length) break;
+        await Promise.all(pending);
         if (stale) return;
       }
+      if (item) material.setPropertyValues(GPUShaderStage.FRAGMENT, item.properties);
 
       if (existing) {
         existing.replaceFallback(material);

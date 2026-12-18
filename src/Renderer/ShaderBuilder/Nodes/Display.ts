@@ -7,8 +7,8 @@ import { BlendMode, CullMode, type DisplaySettings, type LightingModel } from '.
 
 // Keep stable port identities for edges, defaults, history and serialization.
 class DisplayInput extends InputPort {
-  constructor(private display: Display, name: 'rgb' | 'a' | 'metallic' | 'roughness' | 'occlusion') {
-    super(display, name === 'rgb' ? 'vec4f' : 'float', name);
+  constructor(private display: Display, name: 'rgb' | 'a' | 'metallic' | 'roughness' | 'occlusion' | 'normal') {
+    super(display, name === 'rgb' ? 'vec4f' : name === 'normal' ? 'vec3f' : 'float', name);
   }
 
   override get active() {
@@ -19,6 +19,7 @@ class DisplayInput extends InputPort {
   override get label() {
     if (this.name === 'rgb') return this.display.model === 'pbr' ? 'Base Color' : 'Color';
     if (this.name === 'a') return 'Alpha';
+    if (this.name === 'normal') return 'Normal';
     if (this.name === 'occlusion') return 'Occlusion';
     return this.name === 'metallic' ? 'Metallic' : 'Roughness';
   }
@@ -52,9 +53,11 @@ class Display extends OperationNode {
       new DisplayInput(this, 'metallic'),
       new DisplayInput(this, 'roughness'),
       new DisplayInput(this, 'occlusion'),
+      new DisplayInput(this, 'normal'),
     ];
     this.inputPorts[3].value!.value = 0.5;
     this.inputPorts[4].value!.value = 1;
+    this.inputPorts[5].value!.value = [0, 0, 1];
 
     if (this.settings.model === 'pbr') {
       for (const { port, value } of nodeDescriptor?.portValues ?? []) {
@@ -134,11 +137,17 @@ class Display extends OperationNode {
     return [varA, 'vec4f'];
   }
 
+  get usesNormal() {
+    const port = this.inputPorts[5];
+    const value = port.value?.value;
+    return !!port.edge || (Array.isArray(value) && (value[0] !== 0 || value[1] !== 0 || value[2] !== 1));
+  }
+
   output(editMode: boolean): string {
     const [value] = this.getExpression(editMode)
 
     if (this.settings.model === 'pbr') {
-      const [metallic, roughness, occlusion] = this.inputPorts.slice(2).map(port => {
+      const [metallic, roughness, occlusion] = this.inputPorts.slice(2, 5).map(port => {
         const [expression, type] = port.getValue(editMode);
         if (type !== 'float') throw new Error('PBR ' + port.name + ' must be a scalar');
         return expression;
@@ -146,7 +155,8 @@ class Display extends OperationNode {
       return `var fragOut = ${value};
         let surfaceMetallic = f32(${metallic});
         let surfaceRoughness = f32(${roughness});
-        let surfaceOcclusion = f32(${occlusion});`;
+        let surfaceOcclusion = f32(${occlusion});
+        ${this.usesNormal ? 'let surfaceNormal = (' + this.inputPorts[5].getValue(editMode)[0] + ').xyz;' : ''}`;
     }
     return `var fragOut = ${value};`;
   }

@@ -17,6 +17,8 @@ const descriptions: Record<FunctionalNodeType, string> = {
   Fraction: 'Wraps each component into the range 0 inclusive to 1 exclusive. For example, 2.75 and −0.25 both give 0.75.',
   FWidth: 'Estimates how much the input changes across one screen pixel. Use it to soften edges in procedural shapes or masks.',
   Step: 'Uses A as a threshold. Returns 0 when B is below A and 1 when B reaches or exceeds it.',
+  NormalMap: 'Decode Linear Data RGB into a tangent-space normal for PBR Display. '
+    + 'Strength ranges from 0 to 2. Set invertGreen to 1 for DirectX maps.',
   SampleTexture: 'Samples a 2D texture at the supplied UV coordinates. Outputs RGBA, RGB, and individual channels. '
     + 'Choose sRGB Color for encoded color, Linear Data for raw channels, or Legacy for existing graphs. '
     + 'Settings also control filtering and addressing.',

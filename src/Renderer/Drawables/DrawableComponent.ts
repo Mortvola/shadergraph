@@ -20,8 +20,20 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   geometryLease?: GeometryLease;
   emitter?: object;
 
+  private assignment = 0;
+
   set material(value: Material) {
-    this.shared = value;
+    const revision = ++this.assignment;
+    const pending = this.drawable.resource && value.bindGeometry(this.drawable.resource);
+    if (!pending) {
+      this.shared = value;
+      return;
+    }
+    void pending.then(() => {
+      if (revision === this.assignment) this.shared = value;
+    }).catch(error => {
+      if (revision === this.assignment) console.error('Could not prepare normal mapping.', error);
+    });
   }
 
   get material(): Material {
@@ -55,6 +67,7 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   // its own transform, color and scene-graph attachment.
   static async prepareBatch(drawable: DrawableInterface, materialId?: number) {
     const material = await materialManager.get(materialId, drawable.type, drawable.vertexProperties);
+    if (drawable.resource) await material.bindGeometry(drawable.resource);
     return () => new DrawableComponent(drawable, material);
   }
 
@@ -64,6 +77,7 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
   ): Promise<DrawableComponent> {
     const material = await materialManager.get(materialDescriptor, drawable.type, drawable.vertexProperties)
 
+    if (drawable.resource) await material.bindGeometry(drawable.resource);
     return new DrawableComponent(drawable, material);
   }
 

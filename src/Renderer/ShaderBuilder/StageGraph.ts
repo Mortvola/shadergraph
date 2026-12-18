@@ -20,6 +20,7 @@ import Min from './Nodes/Min';
 import Multiply from './Nodes/Multiply';
 import PhongShading from './Nodes/PhongShading';
 import Power from './Nodes/Power';
+import NormalMap from './Nodes/NormalMap';
 import SampleTexture from './Nodes/SampleTexture';
 import Split from './Nodes/Split';
 import Step from './Nodes/Step';
@@ -46,7 +47,7 @@ interface NodeConstructor {
 }
 
 const nodeTable: { name: string, constructor: NodeConstructor }[] = [
-  { name: 'SampleTexture', constructor: SampleTexture },
+  { name: 'NormalMap', constructor: NormalMap },
   { name: 'SampleTexture', constructor: SampleTexture },
   { name: 'Display', constructor: Display },
   { name: 'Distance', constructor: Distance },
@@ -99,6 +100,10 @@ function bindTextureViews(properties: PropertyInterface[], samples: Map<Property
           textureBinding: { name, interpretation },
         };
         views.set(interpretation, binding);
+      }
+      if (binding.textureBinding && sample.outputPort.some(port =>
+        port.edges.some(edge => edge.input.node instanceof NormalMap && edge.input.name === 'rgb'))) {
+        binding.textureBinding.normalFallback = true;
       }
       sample.textureName = binding.textureBinding?.name;
     }
@@ -355,6 +360,7 @@ class StageGraph {
         throw new Error('PBR requires opaque surfaces with depth writes enabled');
       }
       settings.model = display.model;
+      if (pbr && display.usesNormal) settings.tangents = true;
       settings.lit = display.model !== 'unlit';
 
       // Transparency must be disabled if lit is enabled.
@@ -482,6 +488,7 @@ class StageGraph {
     }
 
     for (const node of visitedNodes) {
+      if (node instanceof NormalMap) settings.decodeNormals = true;
       const text = node.output(editMode);
       body = text.concat(body);
     }

@@ -213,6 +213,12 @@ class PipelineManager implements PipelineManagerInterface {
           stepMode: 'vertex',
         },
       ];
+      if (shaderModule.settings.tangents) {
+        vertexBufferLayout.push({
+          attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }],
+          arrayStride: 16,
+        });
+      }
     }
     else if (drawableType === DrawableType.Mesh2D) {
       vertexBufferLayout = [

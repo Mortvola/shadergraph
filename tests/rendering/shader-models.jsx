@@ -28,6 +28,7 @@ const descriptor = {
         portValues: [{ port: 'a', value: 0.6 }] },
       { id: 2, type: 'property', name: 'Opacity', x: 0, y: 50 },
       { id: 3, type: 'property', name: 'Polish', x: 0, y: 140 },
+      { id: 5, type: 'NormalMap', x: 0, y: 320 },
       { id: 4, type: 'property', name: 'Tint', x: 0, y: 230 },
     ],
     edges: [
@@ -76,7 +77,7 @@ window.checkShaderModels = async () => {
     check(display().model === model, 'Model mismatch ' + model);
     check(port('rgb')?.textContent.startsWith(pbr ? 'Base Color' : 'Color'), 'Base color label');
     check(Boolean(port('metallic')) === pbr && Boolean(port('roughness')) === pbr &&
-      Boolean(port('occlusion')) === pbr &&
+      Boolean(port('occlusion')) === pbr && Boolean(port('normal')) === pbr &&
       Boolean(port('a')) !== pbr, 'Visible ports');
     const [, , properties, state] = store.graph.graph.generateShaderCode(DrawableType.Mesh, []);
     const names = properties.map(p => p.name);
@@ -136,16 +137,22 @@ window.checkShaderModels = async () => {
     verify('pbr');
     store.graph.link(polish, display().inputPorts[4]);
     await ready();
+    const normal = store.graph.graph.fragment.nodes.find(n => n.id === 5).outputPort[0];
+    store.graph.link(normal, display().inputPorts[5]);
+    await ready();
+    check(store.graph.graph.generateShaderCode(DrawableType.Mesh, [])[3].tangents, 'Missing tangent layout');
     await choose('blinn-phong');
+    check(!store.graph.graph.generateShaderCode(DrawableType.Mesh, [])[3].tangents, 'Inactive normal layout');
     check(!polish.connected() && display().inputPorts[3].edge, 'Hidden wire state');
     button('Save').click();
     await until(() => saves.length === 1, 'No save');
-    check(saves[0].descriptor.graphDescriptor.fragment.edges.length === 4, 'Lost hidden edge');
+    check(saves[0].descriptor.graphDescriptor.fragment.edges.length === 5, 'Lost hidden edge');
     await open(saves[0].descriptor);
     verify('blinn-phong');
     await choose('pbr');
     check(display().inputPorts[2].value.value === 0.65, 'Lost hidden metallic default');
     check(display().inputPorts[3].edge?.output.node.id === 3, 'Lost roughness connection');
+    check(display().inputPorts[5].edge?.output.node.type === 'NormalMap', 'Lost normal connection');
     check(display().inputPorts[4].edge?.output.node.id === 3, 'Lost occlusion connection');
     button('Save').click();
     await until(() => saves.length === 2, 'No PBR save');

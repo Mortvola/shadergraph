@@ -10,18 +10,19 @@ type PipelineEntry = {
 
 function drawInstances(pass: GPURenderPassEncoder, drawable: DrawableInterface, pipeline: PipelineInterface) {
   const mirrored = pipeline.mirroredPipeline;
-  if (!mirrored) return drawable.render(pass);
+  const { tangents } = pipeline.settings;
+  if (!mirrored) return drawable.render(pass, 0, drawable.numInstances, tangents);
 
   // Managed opaque batches already classified each transform during packing.
   if (drawable instanceof Mesh && drawable.firstMirrored !== undefined) {
     const split = drawable.windingSplit;
     let reversed = drawable.firstMirrored;
     if (reversed) pass.setPipeline(mirrored);
-    drawable.render(pass, 0, split || drawable.numInstances);
+    drawable.render(pass, 0, split || drawable.numInstances, tangents);
     if (split) {
       reversed = !reversed;
       pass.setPipeline(reversed ? mirrored : pipeline.pipeline);
-      drawable.render(pass, split, drawable.numInstances - split);
+      drawable.render(pass, split, drawable.numInstances - split, tangents);
     }
     if (reversed) pass.setPipeline(pipeline.pipeline);
     return;
@@ -34,12 +35,12 @@ function drawInstances(pass: GPURenderPassEncoder, drawable: DrawableInterface, 
   for (let i = 1; i < drawable.numInstances; i++) {
     const next = reflected(drawable.modelMatrices, i);
     if (next === reversed) continue;
-    drawable.render(pass, start, i - start);
+    drawable.render(pass, start, i - start, tangents);
     start = i;
     reversed = next;
     pass.setPipeline(reversed ? mirrored : pipeline.pipeline);
   }
-  drawable.render(pass, start, drawable.numInstances - start);
+  drawable.render(pass, start, drawable.numInstances - start, tangents);
   if (reversed) pass.setPipeline(pipeline.pipeline);
 }
 

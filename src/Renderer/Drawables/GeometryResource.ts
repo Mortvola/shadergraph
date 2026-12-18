@@ -13,12 +13,17 @@ export type TangentBuffers = Readonly<{
 // holds a reference for as long as its instance buffers can be submitted.
 export class GeometryResource {
   private references = 1;
+  readonly weak = new WeakRef(this);
+  tangentBuffers?: TangentBuffers;
+
   private tangentRequest?: Promise<TangentBuffers>;
   private tangentAllocations?: GPUBuffer[];
   readonly vertexBuffer: GPUBuffer;
   readonly normalBuffer: GPUBuffer;
   readonly texcoordBuffer: GPUBuffer;
   readonly indexBuffer: GPUBuffer;
+
+  get released() { return !this.references; }
 
   constructor(readonly device: GPUDevice, readonly data: GeometryData) {
     const allocated: GPUBuffer[] = [];
@@ -70,6 +75,7 @@ export class GeometryResource {
           indexFormat: split ? (split.indices instanceof Uint16Array ? 'uint16' : 'uint32') : this.data.indexFormat,
         };
         this.tangentAllocations = allocated;
+        this.tangentBuffers = buffers;
         return buffers;
       } catch (error) {
         for (const buffer of allocated) buffer.destroy();
@@ -90,6 +96,7 @@ export class GeometryResource {
     if (!this.references) throw new Error('Geometry already released');
     if (--this.references) return;
     for (const buffer of this.tangentAllocations ?? []) buffer.destroy();
+    this.tangentBuffers = undefined;
     this.tangentAllocations = undefined;
     this.tangentRequest = undefined;
     this.vertexBuffer.destroy();

@@ -28,7 +28,11 @@ export function acceptsConnection(output: OutputPortInterface, input: InputPortI
   }
 
   switch (node.type) {
+    case 'NormalMap':
+      return input.name === 'rgb' ? width >= 3 : type === 'float';
+
     case 'Display':
+      if (input.name === 'normal') return width >= 3;
       return input.name === 'rgb' ? width > 0 : type === 'float';
 
     case 'Split':

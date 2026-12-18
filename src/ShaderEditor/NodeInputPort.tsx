@@ -48,6 +48,14 @@ const NodeInputPort: React.FC<PropsType> = observer(({
     const value = port.getDefaultValue();
     if (value && store.graph && store.previewModeler.model) {
       const drawable = store.previewModeler.getDrawableNode(store.previewModeler.model);
+      if (port.node.type === 'Display' && port.name === 'normal' && Array.isArray(value.value)) {
+        const [x, y, z] = value.value;
+        const mapped = x !== 0 || y !== 0 || z !== 1;
+        if (graph.previewCompiling || mapped !== !!drawable?.material.pipeline.settings.tangents) {
+          void graph.applyMaterial();
+          return;
+        }
+      }
       drawable?.material.setPropertyValues(
         GPUShaderStage.FRAGMENT, [{ name: port.constantName, value, builtin: false }],
       )

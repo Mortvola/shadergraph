@@ -26,6 +26,7 @@ const MapSelect = observer(({ item, input, label }: {
     metallic: 'Multiplies Metallic by the linear red channel. Set Metallic to 1 for the full map value.',
     roughness: 'Multiplies Roughness by the linear red channel. Set Roughness to 1 for the full map value.',
     occlusion: 'Reads occlusion from the linear red channel for indirect lighting.',
+    normal: 'Linear RGB tangent-space normal map. Use DirectX to invert the green channel.',
     orm: 'Linear channels: red for occlusion, green for roughness and blue for metallic.',
   }[input];
   return (
@@ -67,16 +68,16 @@ const StandardPbrFields = observer(({ item }: { item: MaterialItemInterface }) =
     void materialManager.previewPropertyValues(item);
   };
 
-  const scalar = (name: string, label: string) => {
+  const scalar = (name: string, label: string, max = 1) => {
     const field = item.properties.find(p => p.name === name);
     if (!field || typeof field.value.value !== 'number') return null;
     const value = field.value.value;
-    const change = (next: number) => update(field, unit(next));
+    const change = (next: number) => update(field, Math.min(max, Math.max(0, next)));
     return (
       <div className={styles.scalar}>
         <span>{label}</span>
         <input
-          type="range" aria-label={label + ' slider'} min={0} max={1} step={0.01} value={value}
+          type="range" aria-label={label + ' slider'} min={0} max={max} step={0.01} value={value}
           onChange={event => change(event.target.valueAsNumber)}
           onPointerUp={commit} onPointerCancel={commit} onKeyUp={commit} onBlur={commit}
         />
@@ -85,6 +86,7 @@ const StandardPbrFields = observer(({ item }: { item: MaterialItemInterface }) =
     );
   };
 
+  const convention = item.properties.find(p => p.name === 'normalConvention');
   const mode = item.properties.find(p => p.name === 'mapMode');
   const packed = mode?.value.value === 'orm';
   const color = item.properties.find(p => p.name === 'baseColor');
@@ -122,6 +124,21 @@ const StandardPbrFields = observer(({ item }: { item: MaterialItemInterface }) =
       {scalar('occlusionStrength', 'Occlusion Strength')}
       {!packed && <MapSelect item={item} input="occlusion" label="Occlusion" />}
       <small>Occlusion is stored for indirect lighting. Direct lighting is unchanged.</small>
+      <MapSelect item={item} input="normal" label="Normal" />
+      {scalar('normalStrength', 'Normal Strength', 2)}
+      {convention && (
+        <label className={styles.map}>
+          <span>Normal Convention</span>
+          <select aria-label="Normal Convention" value={String(convention.value.value)} onChange={event => {
+            runInAction(() => { convention.value.value = event.target.value; });
+            materialManager.refreshMaterial(item.id);
+            void materialManager.saveItem(item);
+          }}>
+            <option value="opengl">OpenGL (+Y)</option>
+            <option value="directx">DirectX (−Y)</option>
+          </select>
+        </label>
+      )}
     </div>
   );
 });

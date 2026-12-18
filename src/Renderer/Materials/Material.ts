@@ -1,6 +1,7 @@
 import { compileUniforms, UniformValues, type Slot } from '../../Animation/Material';
 import type MaterialRuntime from './MaterialRuntime';
 import { gpu } from '../Gpu';
+import type { GeometryResource } from '../Drawables/GeometryResource';
 import { pipelineManager } from '../Pipelines/PipelineManager';
 import type { MaterialInterface, PipelineInterface, StageBindings } from '../Types';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
@@ -45,6 +46,41 @@ function uploadDefaults(bindings: MaterialBindings) {
 }
 
 class Material implements MaterialInterface {
+  // Material refresh replaces the pipeline in place across all shared batches.
+  // Keep no strong references to geometry after a scene closes.
+  private geometry?: Set<WeakRef<GeometryResource>>;
+  private pruneAt = 64;
+
+  bindGeometry(resource: GeometryResource) {
+    const geometry = this.geometry ??= new Set();
+    geometry.add(resource.weak);
+    // Bound dead entries even when an asset is reused across many scene loads
+    // without ever switching to a normal map.
+    if (geometry.size >= this.pruneAt) {
+      for (const ref of geometry) {
+        const entry = ref.deref();
+        if (!entry || entry.released) geometry.delete(ref);
+      }
+      this.pruneAt = Math.max(64, geometry.size * 2);
+    }
+    if (this.pipeline.settings.tangents && !resource.tangentBuffers) return resource.prepareTangents();
+  }
+
+  pendingTangents() {
+    const pending = [];
+    for (const ref of this.geometry ?? []) {
+      const resource = ref.deref();
+      if (!resource || resource.released) {
+        this.geometry?.delete(ref);
+      } else if (!resource.tangentBuffers) {
+        pending.push(resource.prepareTangents().catch(error => {
+          if (!resource.released) throw error;
+        }));
+      }
+    }
+    return pending;
+  }
+
   pipeline: PipelineInterface;
 
   color = new Float32Array(4);
@@ -287,7 +323,8 @@ class Material implements MaterialInterface {
         numBindings += 1
       }
       else if (property.value.dataType === 'texture2D') {
-        const view = textures[textureIndex] ?? textureManager.getFallbackView();
+        const view = textures[textureIndex]
+          ?? textureManager.getFallbackView(property.textureBinding?.normalFallback);
         entries.push({
           binding: numBindings, resource: view,
         })

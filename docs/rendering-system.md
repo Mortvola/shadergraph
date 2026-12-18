@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.4.4 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.5 is next.
+**Status — R1.4.5 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.6 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -60,9 +60,9 @@ Open the gear on [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts) and c
 | --- | --- | --- |
 | Unlit | `unlit` | Color and Alpha |
 | Blinn–Phong | `blinn-phong` | Color and Alpha |
-| PBR | `pbr` | Base Color, Metallic, Roughness and Occlusion |
+| PBR | `pbr` | Base Color, Metallic, Roughness, Occlusion and Normal |
 
-The Color and Base Color labels share the same `rgb` port. The editor retains hidden ports, defaults and wires through undo, redo and reopening. Only the active output dependencies contribute to validation, generated instructions and GPU bindings. An explicit model edit replaces the legacy lit flag. PBR keeps culling editable, forces opaque depth writes and restores the previous transparency and depth choices on exit. The blend mode is retained. Normal, emission and transparent PBR remain deferred until their render paths are available.
+The Color and Base Color labels share the same `rgb` port. The editor retains hidden ports, defaults and wires through undo, redo and reopening. Only the active output dependencies contribute to validation, generated instructions and GPU bindings. An explicit model edit replaces the legacy lit flag. PBR keeps culling editable, forces opaque depth writes and restores the previous transparency and depth choices on exit. The blend mode is retained. Emission and transparent PBR remain deferred until their render paths are available.
 
 Standard PBR and custom graphs should generate the same GPU surface values. Use RGB vectors for linear base color and emission, a normal vector, and scalar metallic, roughness, occlusion and alpha values. A roughness of zero describes the smooth end of the range. A value of one describes the rough end. Accept constants, exposed properties, sampled textures and graph expressions where appropriate. The surface contract describes shader values and requires no per-frame JavaScript surface allocations.
 
@@ -121,14 +121,22 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [x] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
   - [x] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
   - [x] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
-  - [ ] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
+  - [x] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
   - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
 
+#### R1.4.5 normal mapping — December 18, 2026
+
+- In **Standard PBR**, assign a **Normal Map** in either map mode. **Normal Strength** defaults to 1 and scales the signed X and Y components from 0 to 2. Zero restores the original shading. Choose **OpenGL (+Y)** by default or **DirectX (−Y)** to invert green. The convention is independent of image row order. The `normalStrength` float supports animation and runtime writes on Mesh and Cube.
+- In a custom graph, set **Sample Texture** to **Linear Data**, connect RGB to **Normal Map**, then connect its output to **Normal** on PBR Display. Set `invertGreen` to 1 for DirectX. The Display input also accepts signed tangent-space vectors directly. The [decoder](../src/Renderer/shaders/functions/tangent.ts) treats the two center byte values as neutral in X and Y.
+- Only a connected or non-default Normal input requires the tangent layout. Prepare the shared geometry before replacing a live material. Bind the complete set of split streams where necessary. Rebuild the orthogonal frame after interpolation and apply the mapped normal before the existing face correction and G-buffer encoding. Invalid frames retain the original shading normal. Cached buffers live until the geometry is released.
+- [WebGPU comparisons](../tests/rendering/standard-pbr-maps.mjs) check flat and zero-strength equivalence, green inversion, matching custom graphs under two light directions, mirrored scale, live replacement and unchanged per-pixel positions and IDs. [Frame tests](../tests/rendering/tangents.mjs) cover mirrored UVs and degenerate fallback. Database tests round-trip the settings and validate animation tracks.
+- All six lab captures and three Music Room views matched the R1.3 baseline byte for byte. The unmapped room retained 230 batches, 1,192,120 geometry bytes and 191,604 upload bytes per warm frame. The short regression run does not establish timing parity.
+
 #### R1.4.4 mesh tangents — December 18, 2026
 
-[Mesh.prepareTangents()](../src/Renderer/Drawables/Mesh.ts) prepares a layout for a material that needs tangent-space normals. Request it during material or geometry preparation. Existing draws stay on the original layout. R1.4.5 will bind the prepared layout and add normal map controls.
+[Mesh.prepareTangents()](../src/Renderer/Drawables/Mesh.ts) prepares a layout for a material that needs tangent-space normals. Request it during material or geometry preparation. Draws without normal mapping stay on the original layout.
 
 - [Generation](../src/Renderer/Drawables/Tangents.ts) loads the MikkTSpace WebAssembly module on demand. It expands indexed procedural and FBX triangles into corners, computes local frames, then reuses the original indices wherever the corner frames agree. Existing UV seams and hard edges remain separate. Conflicting frames split only the tangent layout. Picking, bounds and the original geometry remain unchanged.
 - XYZ is the unit tangent toward increasing U. W is the sign for `cross(normal, tangent) * w` toward increasing V. A zero frame marks a missing or degenerate UV mapping, collapsed triangle or invalid generated direction. Use the unperturbed shading normal in that case. The [WGSL helper](../src/Renderer/shaders/functions/tangent.ts) transforms the tangent, projects it against the transformed unit normal and adjusts handedness for the sign of the linear transform's determinant.
@@ -282,4 +290,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.4.5 normal mapping and strength controls for Standard PBR and custom graphs.
+**Next step.** Run R1.4.6 regression and performance comparisons for separate, packed and normal-mapped materials.

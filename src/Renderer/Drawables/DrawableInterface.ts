@@ -1,3 +1,4 @@
+import type { GeometryResource } from './GeometryResource';
 import type { Vec4, Mat4 } from 'wgpu-matrix';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
 import type { StructuredView } from 'webgpu-utils';
@@ -13,6 +14,7 @@ export enum DrawableType {
 }
 
 interface DrawableInterface {
+  readonly resource?: GeometryResource;
   drawable: boolean;
 
   type: DrawableType;
@@ -41,7 +43,7 @@ interface DrawableInterface {
 
   vertexProperties: PropertyInterface[];
 
-  render(passEncoder: GPURenderPassEncoder, firstInstance?: number, count?: number): void;
+  render(passEncoder: GPURenderPassEncoder, firstInstance?: number, count?: number, tangents?: boolean): void;
 
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null;
 

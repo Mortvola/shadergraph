@@ -3,6 +3,7 @@ import Add from '../Renderer/ShaderBuilder/Nodes/Add';
 import Display from '../Renderer/ShaderBuilder/Nodes/Display';
 import Fraction from '../Renderer/ShaderBuilder/Nodes/Fraction';
 import Multiply from '../Renderer/ShaderBuilder/Nodes/Multiply';
+import NormalMap from '../Renderer/ShaderBuilder/Nodes/NormalMap';
 import SampleTexture from '../Renderer/ShaderBuilder/Nodes/SampleTexture';
 import TileAndScroll from '../Renderer/ShaderBuilder/Nodes/TileAndScroll';
 import Time from '../Renderer/ShaderBuilder/Nodes/Time';
@@ -102,6 +103,7 @@ export const menuItems = (): MenuItemLike[] => ([
   nodeMenuItem('Fraction', Fraction),
   nodeMenuItem('FWidth', FWidth),
   nodeMenuItem('PhongShading', PhongShading, 'Phong Shading'),
+  nodeMenuItem('NormalMap', NormalMap, 'Normal Map'),
   nodeMenuItem('SampleTexture', SampleTexture),
   nodeMenuItem('Split', Split),
   nodeMenuItem('Step', Step),

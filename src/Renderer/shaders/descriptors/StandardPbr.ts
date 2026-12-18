@@ -12,16 +12,19 @@ const factors = [
   { propertyId: 'roughness', name: 'roughness', dataType: 'float', value: 0.5 },
 ] satisfies NonNullable<ShaderDescriptor['properties']>;
 
-const mapBits = { baseColor: 1, metallic: 2, roughness: 4, occlusion: 8, orm: 16 };
+const mapBits = { baseColor: 1, metallic: 2, roughness: 4, occlusion: 8, orm: 16, normal: 32 };
 export type StandardPbrInput = keyof typeof mapBits;
-const separateInputs = ['baseColor', 'metallic', 'roughness', 'occlusion'] as const;
-const packedInputs = ['baseColor', 'orm'] as const;
-const mapInputs = [...separateInputs, 'orm'] as const;
+const invertGreen = 64;
+const separateInputs = ['baseColor', 'metallic', 'roughness', 'occlusion', 'normal'] as const;
+const packedInputs = ['baseColor', 'orm', 'normal'] as const;
+const mapInputs = ['baseColor', 'metallic', 'roughness', 'occlusion', 'orm', 'normal'] as const;
 const maps = mapInputs.map(input => ({
   propertyId: input + 'Map', name: input + 'Map', dataType: 'texture2D' as const, value: null,
 }));
 const properties = [
   ...factors, ...maps,
+  { propertyId: 'normalStrength', name: 'normalStrength', dataType: 'float', value: 1 },
+  { propertyId: 'normalConvention', name: 'normalConvention', dataType: 'string', value: 'opengl' },
   { propertyId: 'mapMode', name: 'mapMode', dataType: 'string', value: 'separate' },
   { propertyId: 'occlusionStrength', name: 'occlusionStrength', dataType: 'float', value: 1 },
 ] satisfies NonNullable<ShaderDescriptor['properties']>;
@@ -55,7 +58,9 @@ function buildDescriptor(mask: number) {
 
   function sample(input: Exclude<StandardPbrInput, 'orm'>): GraphPortDescriptor | undefined {
     const packed = samples.get('orm');
-    if (packed && input !== 'baseColor') return { id: packed, port: standardPbrMaps.orm.channels[input] };
+    if (packed && input !== 'baseColor' && input !== 'normal') {
+      return { id: packed, port: standardPbrMaps.orm.channels[input] };
+    }
     const id = samples.get(input);
     if (id) return { id, port: standardPbrMaps[input].channels };
   }
@@ -88,6 +93,16 @@ function buildDescriptor(mask: number) {
       [{ id: mix, port: 'result' }, { id: 1, port: 'occlusion' }],
     );
   }
+  const normal = sample('normal');
+  if (normal) {
+    const id = nextId++;
+    nodes.push({ id, type: 'NormalMap', portValues: [{ port: 'invertGreen', value: mask & invertGreen ? 1 : 0 }] });
+    edges.push(
+      [normal, { id, port: 'rgb' }],
+      [property('normalStrength'), { id, port: 'strength' }],
+      [{ id, port: 'normal' }, { id: 1, port: 'normal' }],
+    );
+  }
   return { properties, graphDescriptor: { vertex: { nodes: [], edges: [] }, fragment } };
 }
 
@@ -105,6 +120,9 @@ export function standardPbrDescriptor(values: PropertyInterface[] = []) {
   for (const input of packed ? packedInputs : separateInputs) {
     const id = values.find(p => p.name === input + 'Map')?.value.value;
     if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) mask |= mapBits[input];
+  }
+  if ((mask & mapBits.normal) && values.find(p => p.name === 'normalConvention')?.value.value === 'directx') {
+    mask |= invertGreen;
   }
   let descriptor = variants.get(mask);
   if (!descriptor) {

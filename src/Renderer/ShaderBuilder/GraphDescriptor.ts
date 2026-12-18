@@ -7,7 +7,7 @@ export type NodeType =
   | 'uv' | 'UV' | 'time' | 'Time'
   | 'Add' | 'Clamp' | 'Combine' | 'display' | 'Display' | 'Distance' | 'Divide'
   | 'Fraction' | 'FWidth' | 'Inverse' | 'Lerp' | 'Max' | 'Min' | 'Multiply' | 'Power'
-  | 'SampleTexture' | 'Split' | 'Subtract' | 'Step' | 'TileAndScroll'
+  | 'NormalMap' | 'SampleTexture' | 'Split' | 'Subtract' | 'Step' | 'TileAndScroll'
   | 'PhongShading' | 'TextureSize' | 'Twirl' | 'VertexColor' | 'Voronoi';
 
 export type SamplerDescriptor = object;

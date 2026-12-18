@@ -14,6 +14,7 @@ class TextureManager {
 
   private pendingTextures: Map<number, Promise<Texture | undefined>> = new Map();
 
+  private flatNormalTexture?: GPUTexture;
   private fallbackTexture: GPUTexture | undefined;
 
   public async get(id: number): Promise<Texture | undefined> {
@@ -127,12 +128,13 @@ class TextureManager {
     }
   }
 
-  public getFallbackView() {
-    return this.view(this.getFallbackTexture(), 'rgba8unorm');
+  public getFallbackView(normal = false) {
+    return this.view(this.getFallbackTexture(normal), 'rgba8unorm');
   }
 
-  public getFallbackTexture(): GPUTexture {
-    if (!this.fallbackTexture) {
+  public getFallbackTexture(normal = false): GPUTexture {
+    const key = normal ? 'flatNormalTexture' : 'fallbackTexture';
+    if (!this[key]) {
       const texture = gpu.device.createTexture({
         label: 'Missing material texture',
         format: 'rgba8unorm',
@@ -141,14 +143,14 @@ class TextureManager {
       });
       gpu.device.queue.writeTexture(
         { texture },
-        new Uint8Array([255, 0, 255, 255]),
+        new Uint8Array(normal ? [128, 128, 255, 255] : [255, 0, 255, 255]),
         {},
         [1, 1],
       );
-      this.fallbackTexture = texture;
+      this[key] = texture;
     }
 
-    return this.fallbackTexture;
+    return this[key];
   }
 
   private async downloadTexture(id: number): Promise<Texture | undefined> {

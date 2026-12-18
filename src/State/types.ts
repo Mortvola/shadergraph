@@ -3,10 +3,12 @@ import type {
 } from '../Renderer/ShaderBuilder/Types';
 import type {
   MaterialInterface,
+  DrawableComponentInterface,
   RenderNodeInterface,
 } from '../Renderer/Types';
 
 export interface ModelerInterface {
+  getDrawableNode(node: RenderNodeInterface): DrawableComponentInterface | null;
   model: RenderNodeInterface | null;
   applyMaterial(material: MaterialInterface): void
 }

@@ -170,6 +170,7 @@ class ShaderGraph {
     if (channel !== 'composited') {
       // Channel inspection shows the graph output before lighting and blending.
       delete settings.model;
+      delete settings.tangents;
       settings.lit = false;
       settings.transparent = false;
       settings.depthWriteEnabled = true;
@@ -227,7 +228,7 @@ class ShaderGraph {
   
       ${fragBindings}
       
-      ${getVertexStage(drawableType, settings.lit)}
+      ${getVertexStage(drawableType, settings.lit, settings.tangents)}
   
       ${(settings.lit) ? blinnPhongFunction : ''}
   
