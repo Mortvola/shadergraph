@@ -95,9 +95,8 @@ class Graph implements GraphInterface {
   }
 
   private observeGraph(graph: ShaderGraph) {
-    const display = graph.getDisplayNode();
-    if (display) {
-      display.onChange = () => this.schedulePreviewUpdate();
+    for (const node of graph.fragment.nodes) {
+      if (node instanceof Display) node.onChange = () => this.schedulePreviewUpdate();
     }
 
     makeObservable(graph, { properties: observable });
@@ -180,6 +179,7 @@ class Graph implements GraphInterface {
     inputPort: InputPortInterface,
     source?: InputPortInterface,
   ): string | null {
+    if (!inputPort.active) return 'Choose a lighting model that uses this input.';
     const visited = new Set<GraphNodeInterface>();
     const pending = [outputPort.node];
     while (pending.length) {
@@ -227,7 +227,7 @@ class Graph implements GraphInterface {
       visited.add(node);
       for (const port of node.outputPort) {
         for (const edge of port.edges) {
-          if (edge !== previousInput && edge !== previousSource) {
+          if (edge.input.active && edge !== previousInput && edge !== previousSource) {
             downstream.add(edge);
             pending.push(edge.input.node);
           }
@@ -300,10 +300,12 @@ class Graph implements GraphInterface {
   }
 
   addNode(node: GraphNodeInterface): void {
+    if (node instanceof Display) node.onChange = () => this.schedulePreviewUpdate();
     runInAction(() => {
       this.graph.fragment.nodes = this.graph.fragment.nodes.concat(node);
       this.changed = true;
     })
+    if (node instanceof Display) this.schedulePreviewUpdate();
   }
 
   setNodePosition(node: GraphNodeInterface, x: number, y: number): void {

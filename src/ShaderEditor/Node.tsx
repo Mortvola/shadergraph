@@ -54,7 +54,7 @@ const Node: React.FC<PropsType> = observer(({
   }
 
   const [showSettings, setShowSettings] = React.useState<{ right: number, top: number } | null>(null);
-  const buttonRef = React.useRef<HTMLDivElement>(null)
+  const buttonRef = React.useRef<HTMLButtonElement>(null)
 
   const handleSettingsClick = () => {
     const element = buttonRef.current
@@ -106,7 +106,18 @@ const Node: React.FC<PropsType> = observer(({
           {description && <NodeHelp name={node.getName()} description={description} />}
           {
             node.settings
-              ? <div ref={buttonRef} onClick={handleSettingsClick}><SettingsIcon /></div>
+              ? (
+                <button
+                  type="button"
+                  className={styles.helpButton}
+                  ref={buttonRef}
+                  aria-label={`${node.getName()} settings`}
+                  aria-expanded={showSettings !== null}
+                  onClick={handleSettingsClick}
+                >
+                  <SettingsIcon aria-hidden="true" />
+                </button>
+              )
               : null
           }
         </div>
@@ -126,7 +137,7 @@ const Node: React.FC<PropsType> = observer(({
                 : <ValueInput value={inlineValue} onChange={handleValueChange} />
             )}
             {
-              node.inputPorts.map((p) => (
+              node.inputPorts.filter(p => p.active).map((p) => (
                 <NodeInputPort
                   graph={graph}
                   key={p.name}

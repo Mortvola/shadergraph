@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.2 is next.
+**Status — R1.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.3 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -54,15 +54,15 @@ The ranking estimates the benefit to this room. Milestone order also accounts fo
 
 ### Surface and compatibility contract
 
-Extend [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts) with a lighting model selector. Resolve legacy settings when loading a graph. Opening a project must preserve its appearance without requiring a migration or triggering a save.
+Open the gear on [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts) and choose **Lighting Model**. Existing graphs open without a migration or save. An explicit model takes precedence over the legacy top-level lit flag, followed by the Display lit setting. The default is Unlit.
 
-| Lighting model | Selection for existing graphs | Inputs |
+| Lighting model | Saved model key | Active inputs |
 | --- | --- | --- |
-| Unlit | `lit: false` or the current default when omitted | Color and Alpha |
-| Blinn–Phong | `lit: true` | Color and Alpha |
-| PBR | Explicit opt-in | Base Color, Metallic, Roughness, Normal, Ambient Occlusion, Emission and Alpha |
+| Unlit | `unlit` | Color and Alpha |
+| Blinn–Phong | `blinn-phong` | Color and Alpha |
+| PBR | `pbr` | Base Color, Metallic and Roughness |
 
-Preserve existing RGB and alpha connections. Define how switching models handles inactive ports and restores connections on undo. Clear coat can add optional inputs in R1.5. Specify how alpha interacts with blending, depth writes and the transparent path before enabling those combinations.
+The Color and Base Color labels share the same `rgb` port. The editor retains hidden ports, defaults and wires through undo, redo and reopening. Only the active output dependencies contribute to validation, generated instructions and GPU bindings. An explicit model edit replaces the legacy lit flag. PBR keeps culling editable, forces opaque depth writes and restores the previous transparency and depth choices on exit. The blend mode is retained. Normal, occlusion, emission and transparent PBR remain deferred until their render paths are available.
 
 Standard PBR and custom graphs should generate the same GPU surface values. Use RGB vectors for linear base color and emission, a normal vector, and scalar metallic, roughness, occlusion and alpha values. A roughness of zero describes the smooth end of the range. A value of one describes the rough end. Accept constants, exposed properties, sampled textures and graph expressions where appropriate. The surface contract describes shader values and requires no per-frame JavaScript surface allocations.
 
@@ -87,11 +87,19 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 
 - [x] **R1.0 — Baseline, architecture, color management and compatibility.** Complete the checklist below and record the decisions before changing lighting calculations.
 - [x] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
-- [ ] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
+- [x] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
 - [ ] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose color, metallic, roughness, normal strength, occlusion and emission controls. Compare a standard material and an equivalent custom graph under the same light.
 - [ ] **R1.4 — Texture semantics, normals and ORM.** Implement color and data sampling, separate maps, packed ORM and tangent-space normal mapping. Compare packed and separate results. Check UV seams, mirrored transforms and imported meshes.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.2 authoring checks — December 18, 2026
+
+1. Open a shader and connect a color and an alpha source to Display. Select PBR. The color connection stays visible and the alpha wire disappears. Metallic defaults to 0 and Roughness to 0.5. The shader clamps both to the unit range. The preview adds a temporary directional light because PBR currently has only direct lighting.
+2. Edit Metallic and connect a float to Roughness. Switch to Blinn–Phong. Alpha returns. Undo once to restore PBR, then redo. Save and reopen. Switching back to PBR should restore the value and wire.
+3. The [browser regression](../tests/rendering/shader-models.jsx) runs under `npm run test:rendering`. It mounts the editor, captures live WebGPU pixels, verifies that editing Metallic reuses the compiled shader, checks active bindings and reopens the JSON sent to a simulated save endpoint. The preview light is removed on leaving PBR or closing the editor.
+
+A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all seven R1.1 WebP hashes and the saved Music Room input digest. The room retained 230 mesh draws and 191,604 steady buffer upload bytes per frame. This short run checks visual and resource compatibility only.
 
 #### R1.0 checklist
 
@@ -145,6 +153,7 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 
 ### R7 — Rendering workflows
 
+- [ ] Consider a **Preview Light** toggle in the shader preview settings for the directional light added in R1.2. Default it to on for PBR previews. Changing it should affect only the preview and leave the shader, material and scene lighting unchanged.
 - [ ] Add named lighting presets such as Evening, Morning, Afternoon and Lamps Only. Use [stable scene references](scene-object-references.md) for lights. Keep camera selection independent. Preview through runtime properties and restore saved state on exit.
 - [ ] Support a camera reference overlay with adjustable opacity and repeatable before-and-after captures.
 - [ ] Add a project dependency viewer and **Find Unused Assets**. Trace material assignments, shader defaults, aliases, overrides and cross-project references. Preview cleanup and recheck dependencies at deletion time.
@@ -170,4 +179,4 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.2. Expose the lighting model and PBR inputs on Display, preserve inactive connections and test switching, undo, serialization and reopening. Keep the saved Music Room as the legacy control.
+**Next step.** Implement R1.3, the built-in Standard PBR material and Inspector. Compare it with an equivalent custom graph using the same light and camera.

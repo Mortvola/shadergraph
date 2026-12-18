@@ -84,6 +84,7 @@ class ShaderGraphRenderer extends Renderer2d {
     ctx.save();
     ctx.lineJoin = 'round';
     for (const { output, input } of graph.graph.fragment.edges) {
+      if (!input.active) continue;
       this.drawWire(ctx, this.connectionPoint(output), this.connectionPoint(input), output);
     }
     const drag = graph.dragConnector;

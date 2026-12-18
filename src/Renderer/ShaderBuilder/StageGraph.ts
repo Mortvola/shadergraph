@@ -262,6 +262,7 @@ class StageGraph {
         active.add(node);
         stack.push({ node, leaving: true });
         for (const input of node.inputPorts) {
+          if (!input.active) continue;
           if (input.edge) {
             stack.push({ node: input.edge.output.node, leaving: false });
           }
@@ -275,7 +276,7 @@ class StageGraph {
   private validateConnections(nodes: GraphNodeInterface[]): void {
     for (const inputNode of nodes) {
       for (const port of inputNode.inputPorts) {
-        if (!port.edge || acceptsConnection(port.edge.output, port)) {
+        if (!port.active || !port.edge || acceptsConnection(port.edge.output, port)) {
           continue;
         }
         const { output, input } = port.edge;
@@ -289,9 +290,12 @@ class StageGraph {
   generateCode(
     editMode: boolean, previewPort?: OutputPortInterface,
   ): [string, PropertyInterface[], ShaderModuleSettings] {
-    const previewDependencies = previewPort ? this.getDependencyOrder([previewPort.node]) : undefined;
-    // Resolve cycles before consulting port types, which can follow upstream wires.
-    this.validateConnections(previewDependencies ?? this.getDependencyOrder(this.nodes));
+    // Inactive branches remain editable and serializable. Only validate the
+    // dependencies of the requested output, including for inline previews.
+    const display = this.getDisplayNode();
+    const outputNode = previewPort?.node ?? display;
+    const dependencies = this.getDependencyOrder(outputNode ? [outputNode] : this.nodes);
+    this.validateConnections(dependencies);
 
     const settings: ShaderModuleSettings = {
       transparent: false,
@@ -309,32 +313,23 @@ class StageGraph {
 
     const properties: PropertyInterface[] = [];
 
-    // Find the output node
-    let outputNode = previewPort?.node;
-
-    if (outputNode === undefined) {
-      const display = this.getDisplayNode()
-
-      if (display?.settings) {
-        if (display.settings.model !== undefined && display.settings.model !== 'pbr') {
-          throw new Error('Unknown Display lighting model');
-        }
-        const pbr = display.settings.model === 'pbr';
-        if (pbr && (display.settings.transparent || !display.settings.depthWriteEnabled)) {
-          throw new Error('PBR requires opaque surfaces with depth writes enabled');
-        }
-        if (pbr) settings.model = 'pbr';
-        settings.lit = pbr || display.settings.lit;
-
-        // Transparency must be disabled if lit is enabled.
-        settings.transparent = settings.lit ? false : display.settings.transparent;
-
-        settings.blendMode = display.settings.blendMode;
-        settings.cullMode = display.settings.cullMode;
-        settings.depthWriteEnabled = display.settings.depthWriteEnabled;
+    if (!previewPort && display) {
+      if (!['unlit', 'blinn-phong', 'pbr'].includes(display.model)) {
+        throw new Error('Unknown Display lighting model');
       }
+      const pbr = display.model === 'pbr';
+      if (pbr && (display.settings.transparent || !display.settings.depthWriteEnabled)) {
+        throw new Error('PBR requires opaque surfaces with depth writes enabled');
+      }
+      settings.model = display.model;
+      settings.lit = display.model !== 'unlit';
 
-      outputNode = display;
+      // Transparency must be disabled if lit is enabled.
+      settings.transparent = settings.lit ? false : display.settings.transparent;
+
+      settings.blendMode = display.settings.blendMode;
+      settings.cullMode = display.settings.cullMode;
+      settings.depthWriteEnabled = display.settings.depthWriteEnabled;
     }
 
     if (previewPort) {
@@ -346,11 +341,10 @@ class StageGraph {
       setNextVarid(0);
       let nextSamplerId = 0;
 
-      const dependencyOrder = previewDependencies ?? this.getDependencyOrder([outputNode]);
-
       outputNode.priority = 0;
-      for (const node of dependencyOrder.reverse()) {
+      for (const node of dependencies.reverse()) {
         for (const input of node.inputPorts) {
+          if (!input.active) continue;
           if (input.edge) {
             const upstream = input.edge.output.node;
             upstream.priority = Math.max(upstream.priority ?? 0, (node.priority ?? 0) + 1);
@@ -397,6 +391,7 @@ class StageGraph {
           }
 
           for (const input of node.inputPorts) {
+            if (!input.active) continue;
             if (input.edge) {
               const upstream = input.edge.output.node;
               if (!discovered.has(upstream)) {

@@ -60,11 +60,13 @@ class GraphNode implements GraphNodeInterface {
   }
 
   getNumOutputEdges(): number {
-    const numEdges = this.outputPort.reduce((count, p) => (
-      count + p.edges.length
-      ), 0)
-
-    return numEdges;
+    let count = 0;
+    for (const port of this.outputPort) {
+      for (const edge of port.edges) {
+        if (edge.input.active) count++;
+      }
+    }
+    return count;
   }
 
   getDataType(): DataType {
@@ -141,7 +143,7 @@ class GraphNode implements GraphNodeInterface {
   private notifyOutputs(notification: GraphNotification) {
     for (const output of this.outputPort) {
       for (const edge of output.edges) {
-        edge.input.node.notify(notification);
+        if (edge.input.active) edge.input.node.notify(notification);
       }
     }
   }

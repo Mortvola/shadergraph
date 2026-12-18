@@ -14,6 +14,9 @@ export interface PortInterface {
 }
 
 export interface InputPortInterface extends PortInterface {
+  readonly active: boolean;
+  readonly label: string;
+
   edge: GraphEdgeInterface | null;
 
   value?: ValueInterface;
@@ -200,8 +203,11 @@ export enum BlendMode {
   Addititve = 'Additive',
 }
 
+export type LightingModel = 'unlit' | 'blinn-phong' | 'pbr';
+
 export type DisplaySettings = {
-  model?: 'pbr';
+  model?: LightingModel;
+  legacyRenderState?: { transparent: boolean, depthWriteEnabled: boolean };
   transparent: boolean;
   blendMode: BlendMode;
   cullMode: CullMode;

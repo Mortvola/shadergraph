@@ -52,6 +52,10 @@ class InputPort extends Port implements InputPortInterface {
     })
   }
 
+  get active(): boolean { return true; }
+
+  get label(): string { return this.name; }
+
   getDataType(): DataType {
     if (this.edge) {
       return this.getFixedNumericType() ?? this.edge.getDataType();

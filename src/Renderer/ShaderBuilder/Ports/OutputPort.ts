@@ -27,7 +27,7 @@ class OutputPort extends Port implements OutputPortInterface {
   }
 
   connected() {
-    return this.edges.length > 0;
+    return this.edges.some(edge => edge.input.active);
   }
 
   unlink(edge: GraphEdgeInterface): void {

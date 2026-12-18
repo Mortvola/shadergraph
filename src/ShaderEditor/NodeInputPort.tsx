@@ -113,7 +113,7 @@ const NodeInputPort: React.FC<PropsType> = observer(({
         data-shader-input={port.name}
       >
         <PortConnector graph={graph} port={port} />
-        <div>{ `${port.name} (${convertType(port.getDataType())})` }</div>
+        <div>{ `${port.label} (${convertType(port.getDataType())})` }</div>
         {conversion && (
           <span
             className={styles.portConversion}

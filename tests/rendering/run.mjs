@@ -4,3 +4,6 @@ import { omitFont, runBrowser } from '../browser.mjs';
 const result = await runBrowser('tests/rendering/builtins.mjs',
   ({ evaluate }) => evaluate('window.verifyBuiltins()'), [omitFont], 'es');
 console.log('WebGPU built-in component checks passed', result);
+
+console.log(await runBrowser('tests/rendering/shader-models.jsx',
+  ({ evaluate }) => evaluate('window.checkShaderModels()'), [omitFont], 'es'));

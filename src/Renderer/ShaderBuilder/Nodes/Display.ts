@@ -1,9 +1,27 @@
-import { observable, reaction } from 'mobx';
+import { action, observable, reaction } from 'mobx';
 import type { DataType, GraphNodeDescriptor } from '../GraphDescriptor';
 import OperationNode from '../OperationNode';
 import InputPort from '../Ports/InputPort';
 import type GraphNotification from '../GraphNotification';
-import { BlendMode, CullMode, type DisplaySettings } from '../Types';
+import { BlendMode, CullMode, type DisplaySettings, type LightingModel } from '../Types';
+
+// Keep stable port identities for edges, defaults, history and serialization.
+class DisplayInput extends InputPort {
+  constructor(private display: Display, name: 'rgb' | 'a' | 'metallic' | 'roughness') {
+    super(display, name === 'rgb' ? 'vec4f' : 'float', name);
+  }
+
+  override get active() {
+    if (this.name === 'rgb') return true;
+    return this.display.model === 'pbr' ? this.name !== 'a' : this.name === 'a';
+  }
+
+  override get label() {
+    if (this.name === 'rgb') return this.display.model === 'pbr' ? 'Base Color' : 'Color';
+    if (this.name === 'a') return 'Alpha';
+    return this.name === 'metallic' ? 'Metallic' : 'Roughness';
+  }
+}
 
 class Display extends OperationNode {
   @observable
@@ -28,9 +46,12 @@ class Display extends OperationNode {
     }
 
     this.inputPorts = [
-      new InputPort(this, 'vec4f', 'rgb'),
-      new InputPort(this, 'float', 'a'),
-    ]
+      new DisplayInput(this, 'rgb'),
+      new DisplayInput(this, 'a'),
+      new DisplayInput(this, 'metallic'),
+      new DisplayInput(this, 'roughness'),
+    ];
+    this.inputPorts[3].value!.value = 0.5;
 
     if (this.settings.model === 'pbr') {
       for (const { port, value } of nodeDescriptor?.portValues ?? []) {
@@ -38,12 +59,8 @@ class Display extends OperationNode {
           throw new Error('Invalid PBR input ' + port);
         }
       }
-      const metallic = new InputPort(this, 'float', 'metallic');
-      const roughness = new InputPort(this, 'float', 'roughness');
-      roughness.value!.value = 0.5;
       this.inputPorts[0].value!.value = [1, 1, 1, 1];
       this.inputPorts[1].value!.value = 1;
-      this.inputPorts.push(metallic, roughness);
     }
 
     reaction(
@@ -56,16 +73,42 @@ class Display extends OperationNode {
     )
   }
 
+  get model(): LightingModel {
+    return this.settings.model ?? (this.settings.lit ? 'blinn-phong' : 'unlit');
+  }
+
+  @action
+  setModel(model: LightingModel) {
+    if (model === this.model) return;
+    const { transparent, depthWriteEnabled, legacyRenderState } = this.settings;
+    if (model === 'pbr') {
+      this.settings.legacyRenderState = { transparent, depthWriteEnabled };
+      this.settings.transparent = false;
+      this.settings.depthWriteEnabled = true;
+    } else if (legacyRenderState) {
+      this.settings.transparent = legacyRenderState.transparent;
+      this.settings.depthWriteEnabled = legacyRenderState.depthWriteEnabled;
+      delete this.settings.legacyRenderState;
+    }
+    this.settings.model = model;
+    this.settings.lit = model !== 'unlit';
+  }
+
   createDescriptor(includeConnectedDefaults = false): GraphNodeDescriptor {
-    const descriptor = super.createDescriptor(includeConnectedDefaults)
-
-    descriptor.settings = this.settings;
-
-    return descriptor
+    const descriptor = super.createDescriptor(includeConnectedDefaults || this.settings.model !== undefined);
+    descriptor.settings = { ...this.settings };
+    if (this.settings.model !== undefined) {
+      delete descriptor.settings.lit;
+    } else {
+      // Leave untouched legacy descriptors free of PBR-only defaults.
+      descriptor.portValues = descriptor.portValues?.filter(({ port }) => port === 'rgb' || port === 'a');
+    }
+    return descriptor;
   }
 
   getExpression(editMode: boolean): [string, DataType] {
-    const [alpha] = this.inputPorts[1].getValue(editMode)
+    const opaque = this.model === 'pbr';
+    const alpha = opaque ? '1.0' : this.inputPorts[1].getValue(editMode)[0];
 
     const [varA, dataType] = this.inputPorts[0].getValue(editMode);
 
@@ -81,7 +124,7 @@ class Display extends OperationNode {
       return [`vec4f(${varA}, ${alpha})`, 'vec4f'];
     }
 
-    if (this.inputPorts[1].edge) {
+    if (opaque || this.inputPorts[1].edge) {
       return [`vec4f((${varA}).rgb, ${alpha})`, 'vec4f'];
     }
 

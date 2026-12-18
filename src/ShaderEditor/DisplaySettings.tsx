@@ -4,7 +4,7 @@ import { observer } from 'mobx-react-lite';
 import { BlendMode } from '../Renderer/ShaderBuilder/Types';
 import styles from './DisplaySettings.module.scss';
 import { runInAction } from 'mobx';
-import { type CullMode } from '../Renderer/ShaderBuilder/Types';
+import type { CullMode, LightingModel } from '../Renderer/ShaderBuilder/Types';
 import Checkbox from './Controls/Checkbox';
 
 type PropsType = {
@@ -48,21 +48,25 @@ const DisplaySettings: React.FC<PropsType> = observer(({
     })
   }
 
-  const handleLitChange = (value: boolean) => {
-    runInAction(() => {
-      node.settings.lit = value;
-    })
-  }
+  const pbr = node.model === 'pbr';
 
   return (
     <div className={styles.settings} style={style} onPointerDown={handlePointerDown} onClick={handleClick}>
-      <Checkbox value={node.settings.lit} label="Lit" onChange={handleLitChange} />
-      <Checkbox value={node.settings.transparent} label="Transparent" onChange={handleTransparencyChange} />
+      <label>
+        Lighting Model
+        <select value={node.model} onChange={event => node.setModel(event.target.value as LightingModel)}>
+          <option value="unlit">Unlit</option>
+          <option value="blinn-phong">Blinn–Phong</option>
+          <option value="pbr">PBR</option>
+        </select>
+      </label>
+      <Checkbox disabled={pbr} value={node.settings.transparent} label="Transparent"
+        onChange={handleTransparencyChange} />
       <label>
         Blend Mode:
-        <select value={node.settings.blendMode} onChange={handleBlendModeChange}>
+        <select disabled={pbr} value={node.settings.blendMode} onChange={handleBlendModeChange}>
           <option value={BlendMode.Alpha}>Alpha</option>
-          <option value={BlendMode.Addititve}>Addititve</option>
+          <option value={BlendMode.Addititve}>Additive</option>
         </select>
       </label>
       <label>
@@ -73,7 +77,9 @@ const DisplaySettings: React.FC<PropsType> = observer(({
           <option value="front">Front</option>
         </select>
       </label>
-      <Checkbox value={node.settings.depthWriteEnabled} label="Depth Write Enabled" onChange={handleDepthWriteChange} />
+      <Checkbox disabled={pbr} value={node.settings.depthWriteEnabled} label="Depth Write Enabled"
+        onChange={handleDepthWriteChange} />
+      {pbr && <small>PBR requires opaque meshes with depth writes enabled.</small>}
     </div>
   )
 })

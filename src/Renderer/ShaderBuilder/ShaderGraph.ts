@@ -65,7 +65,9 @@ class ShaderGraph {
             = (shaderDescriptor as { depthWriteEnabled: boolean }).depthWriteEnabled
         }
 
-        if ((shaderDescriptor as { lit: boolean })?.lit !== undefined) {
+        if (displayNode.settings.model !== undefined) {
+          displayNode.settings.lit = displayNode.model !== 'unlit';
+        } else if ((shaderDescriptor as { lit: boolean })?.lit !== undefined) {
           displayNode.settings.lit = (shaderDescriptor as { lit: boolean }).lit
         }
       })

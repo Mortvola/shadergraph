@@ -1,5 +1,8 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
+import RenderNode from '../Renderer/Drawables/SceneNodes/RenderNode';
+import Light from '../Renderer/Drawables/Light';
+import LightProps from '../Renderer/Properties/LightProps';
 import Canvas3d from '../Canvas3d';
 import styles from './Preview.module.scss';
 import Draggable from './Draggable';
@@ -13,6 +16,21 @@ import type { ShaderPreviewChannel } from '../Renderer/ShaderBuilder/Types';
 const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
   const store = useStores();
   const { project, shaderPreview, previewModeler } = store;
+  // The preview has no scene lights. Direct-only PBR needs a light to be visible.
+  const pbr = graph.graph.getDisplayNode()?.model === 'pbr';
+  React.useLayoutEffect(() => {
+    if (!pbr) return;
+    const key = new RenderNode();
+    const props = new LightProps({
+      lightType: 'directional', color: [1, 1, 1, 1], castShadows: false,
+      constant: 1, linear: 0, quadratic: 0,
+    });
+    key.rotate(-0.25, -0.35, 0);
+    key.addComponent(new Light(props.runtime));
+    shaderPreview.addSceneNode(key);
+    return () => shaderPreview.removeSceneNode(key);
+  }, [pbr, shaderPreview]);
+
   const [checkerboard, setCheckerboard] = React.useState(false);
   const [modelId, setModelId] = React.useState(-1);
   const [model, setModel] = React.useState<RenderNodeInterface | null>(null);

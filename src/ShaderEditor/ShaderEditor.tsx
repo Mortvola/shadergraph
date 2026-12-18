@@ -63,6 +63,7 @@ const ShaderEditor: React.FC<PropsType> = observer(({
     () => serializeShader(graph),
     (snapshot) => {
       if (!restoring.current) {
+        graph.changed = snapshot !== savedSnapshot.current;
         history.record(snapshot);
         updateHistoryButtons();
       }
