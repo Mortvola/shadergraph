@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 and M2 complete. M3 is complete through M3.4. Capsule is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 and M2 complete. M3 is complete through M3.5. M3.6 visual, persistence and performance checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -17,7 +17,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 
 ## Current implementation
 
-- Mesh supports Box, [Cylinder](#m32), [Cone](#m33) and [Sphere](#m34). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
+- Mesh supports Box, [Cylinder](#m32), [Cone](#m33), [Sphere](#m34) and [Capsule](#m35). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
 - The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
 - [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) owns its four GPU buffers. [Mesh](../src/Renderer/Drawables/Mesh.ts) owns the instance buffers for one render batch.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
@@ -362,7 +362,7 @@ Completed 2026-12-17. **Keep three segments as the default.** Use one for a deli
 - [x] [M3.2.1 — Cylinder rim bevels](#m321)
 - [x] [M3.3 — Cone and frustum](#m33)
 - [x] [M3.4 — Sphere](#m34)
-- [ ] M3.5 — Capsule
+- [x] [M3.5 — Capsule](#m35)
 - [ ] M3.6 — Visual, persistence and performance checks
 
 <a id="m30"></a>
@@ -388,7 +388,7 @@ Completed 2026-12-17. The [revolve generator](../src/Renderer/Drawables/Shapes/r
 - Heights must increase strictly. Only endpoints may touch the axis. Reject collapsed float32 heights, tapers, angular spacing and side UV intervals. Equal-radius bands must use identical radii. M4 can revisit horizontal steps, reversals and interior axis contacts.
 - The generator calculates exact vertex and index capacities before allocating geometry buffers. A closed 32-segment cylinder uses 132 vertices and 384 indices. A capped cone at the same detail uses 98 vertices and 192 indices. Both use 16-bit indices. M3.2 registers the first rotational shape and connects it to the existing cache, Inspector and persistence paths.
 
-**Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. Sphere and capsule samples exercise the profile contract. M3.4 adds the production sphere. Capsule follows in M3.5.
+**Verification.** Run `npm run bench:geometry` or `npm run test:rendering`. The [rotational geometry checks](../tests/rendering/revolve.mjs) weld exact stored positions to check edge pairing and count intentional openings. They check winding, UV orientation, tip and pole topology, normals, picking, bounds, the 32-bit index transition and invalid inputs. The production sphere and capsule exercise the profile contract.
 
 <a id="m32"></a>
 ### M3.2 — Cylinder authoring and rendering
@@ -460,17 +460,35 @@ The default sphere uses 559 vertices and 960 triangles. Maximum detail uses 131,
 
 **Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. [Topology checks](../tests/rendering/revolve.mjs) cover odd and even detail, pole UVs, winding, edge pairing, normals, precision, picking and index width. [Saved rendering](../tests/rendering/saved-geometry.mjs) checks shared buffers, mirrored nonuniform scale, outlines and shadows. The [lit studio](../tests/rendering/showcase/visual.mjs) verifies texture orientation. [Inspector](../tests/inspector/mesh.jsx) and [history checks](../tests/scene-history/scene-history.test.cjs) cover creation, live preview, cancellation, reload, prefab conflicts, Apply, Revert and undo/redo.
 
+<a id="m35"></a>
+### M3.5 — Capsule
+
+Completed 2026-12-17. Choose **Add scene item → Create Capsule** or **Mesh → Shape → Capsule**. The capsule is centered at the local origin along Y. Rotate the object to lay a bolster on its side.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| Radius | 0.5 | Positive radius shared by both ends and the straight wall |
+| Height | 2 | Positive tip-to-tip distance including both ends |
+| Radial Segments | 32 | 3–512 wedges around Y |
+| Hemisphere Segments | 8 | 1–128 bands from the pole to the wall on each end |
+
+The [generator](../src/Renderer/Drawables/Shapes/capsule.ts) shares the sphere's latitude samples and normals. One straight band connects the two ends. The seam lies at −Z and V follows distance down the profile. At or below the diameter the ends share one equator and produce a sphere. The Inspector shows the effective height when constrained. Reducing Radius restores the requested height once it fits. The editor and server reject dimensions that would lose wall or pole detail at float32 precision.
+
+The default capsule has 592 vertices and 1,024 triangles. Maximum detail with a straight wall uses 132,352 vertices and 32-bit indices. Capsules with the same effective dimensions and detail share buffers. Saving a sparse Mesh and undoing edits use the selected shape's default height.
+
+**Verification.** Run `npm run test:properties`, `npm run test:scene-history`, `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering`. Coverage includes live edits, saved height recovery, prefab Apply and Revert, sphere equivalence, winding, normals, picking, lit texture orientation, mirrored transforms, shadows, outlines and buffer reuse.
+
 ### Remaining M3 work
 
-| Shape | Proposed parameters | Music Room use |
+| Shape | Parameters | Music Room use |
 | --- | --- | --- |
 | Cylinder | Radius, height, radial segments, caps, optional rim bevel | Music stand, lamp stem and piano pedals |
 | Cone or frustum | Top and bottom radii, height, radial segments, independent caps | Tapered lampshade and vase |
-| Sphere (complete) | Radius, radial and vertical segments | Finials and decorative details |
-| Capsule | Radius, total height and segment counts | Bolsters and rounded handles |
+| Sphere | Radius, radial and vertical segments | Finials and decorative details |
+| Capsule | Radius, total height, radial and hemisphere segments | Bolsters and rounded handles |
 
 - [x] Share the cylinder and frustum generator. Handle zero-radius tips, caps, smooth sides, UV seams and poles explicitly.
-- [ ] Define minimum detail levels, the capsule height limit and the behavior of open surfaces under back-face culling.
+- [x] Define minimum detail levels, the capsule height limit and the behavior of open surfaces under back-face culling.
 - [ ] Reuse M2's authoring and persistence workflow. Exercise every shape with a textured material, nonuniform scale and a mirrored parent.
 
 **Acceptance.** Each shape has predictable bounds, finite normals and valid indices. Closed shapes have no visible gaps or zero-area triangles. Open lampshades retain their intended openings. All types survive save, reload and prefab duplication.

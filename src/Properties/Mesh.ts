@@ -1,3 +1,4 @@
+import { validateHemisphereSegments } from '../Renderer/Drawables/Shapes/capsule';
 import { validateVerticalSegments } from '../Renderer/Drawables/Shapes/sphere';
 import { validateRadialSegments } from '../Renderer/Drawables/Shapes/revolve';
 import { validateBevelSegments } from '../Renderer/Drawables/Shapes/BoxDefinition';
@@ -13,6 +14,7 @@ const box = shapes.box.defaults;
 const cylinder = shapes.cylinder.defaults;
 const cone = shapes.cone.defaults;
 const radialSegments = codec('integer', validateRadialSegments, validateRadialSegments);
+const hemisphereSegments = codec('integer', validateHemisphereSegments, validateHemisphereSegments);
 const verticalSegments = codec('integer', validateVerticalSegments, validateVerticalSegments);
 const dimension = numeric(Number.MIN_VALUE);
 const segments = codec('integer', validateBevelSegments, validateBevelSegments);
@@ -27,6 +29,7 @@ const schema = defineComponent('Mesh', {
     topRadius: field(numeric(0), cone.topRadius),
     bottomRadius: field(numeric(0), cone.bottomRadius),
     radialSegments: field(radialSegments, cylinder.radialSegments),
+    hemisphereSegments: field(hemisphereSegments, shapes.capsule.defaults.hemisphereSegments),
     verticalSegments: field(verticalSegments, shapes.sphere.defaults.verticalSegments),
     capTop: field(flag, cylinder.capTop),
     capBottom: field(flag, cylinder.capBottom),

@@ -121,11 +121,27 @@ function SphereFields({ owner, node }: Props) {
   </>;
 }
 
+const CapsuleFields = observer(function CapsuleFields({ owner, node }: Props) {
+  const geometry = owner.geometry.settings;
+  const live = owner.runtime.geometry;
+  if (geometry.type !== 'capsule' || live.type !== 'capsule') return null;
+  return <>
+    <MeshNumber owner={owner} node={node} name="radius" />
+    <MeshNumber owner={owner} node={node} name="height" />
+    <small>Height includes both ends.</small>
+    {!owner.geometryError && geometry.height < live.height &&
+      <small role="status">Effective height: {live.height}. Limited by diameter.</small>}
+    <MeshNumber owner={owner} node={node} name="radialSegments" />
+    <MeshNumber owner={owner} node={node} name="hemisphereSegments" />
+  </>;
+});
+
 const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
   box: { label: 'Box', Fields: BoxFields },
   cylinder: { label: 'Cylinder', Fields: CylinderFields },
   cone: { label: 'Cone', Fields: ConeFields },
   sphere: { label: 'Sphere', Fields: SphereFields },
+  capsule: { label: 'Capsule', Fields: CapsuleFields },
 };
 
 export default observer(function Mesh({ owner, node }: Props) {

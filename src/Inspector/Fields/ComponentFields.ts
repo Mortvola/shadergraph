@@ -37,6 +37,9 @@ export const meshFields = {
   radialSegments: inspectorField(mesh, 'geometry.radialSegments', {
     label: 'Radial Segments',
   }, meshTarget('radialSegments')),
+  hemisphereSegments: inspectorField(mesh, 'geometry.hemisphereSegments', {
+    label: 'Hemisphere Segments',
+  }, meshTarget('hemisphereSegments')),
   verticalSegments: inspectorField(mesh, 'geometry.verticalSegments', {
     label: 'Vertical Segments',
   }, meshTarget('verticalSegments')),

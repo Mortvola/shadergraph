@@ -2,7 +2,7 @@ import type CameraProps from '../Renderer/Properties/CameraProps';
 import { validClipRange, type CameraSettings } from '../Renderer/CameraRuntime';
 import type MeshProps from '../Renderer/Properties/MeshProps';
 import type { GeometryFields, MeshGeometry } from './Mesh';
-import { resolveGeometry } from '../Renderer/Drawables/Shapes/ShapeRegistry';
+import { resolveGeometry, shapeDefinition } from '../Renderer/Drawables/Shapes/ShapeRegistry';
 import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
@@ -92,6 +92,8 @@ export function meshTarget<K extends MeshField>(key: K) {
     let fallback: Readonly<MeshGeometry> | undefined;
     return {
       path: ['geometry', key],
+      // Sparse saves and undo must use the active shape's default for shared fields.
+      defaultValue: (shapeDefinition(owner.geometry.type.get()).defaults as Partial<GeometryFields>)[key],
       validate: (value: GeometryFields[K]) => !meshEditError(owner, key, value),
       field: {
         get: () => owner.geometry[key].get() as GeometryFields[K],

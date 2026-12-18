@@ -49,7 +49,7 @@ export type Presentation<Owner> = {
 };
 
 type Adapter<T extends ComponentPropertyValue> = Pick<ComponentPropertyTarget<T>, 'field' | 'validate'>
-  & Partial<Pick<ComponentPropertyTarget<T>, 'owner' | 'componentType' | 'path'>>;
+  & Partial<Pick<ComponentPropertyTarget<T>, 'owner' | 'componentType' | 'path' | 'defaultValue'>>;
 
 type Definition = NonNullable<ReturnType<typeof propertyDefinition>>;
 export type InspectorField<Owner, T extends ComponentPropertyValue> = Readonly<Presentation<Owner> & {
@@ -85,7 +85,8 @@ export function inspectorField<C extends keyof Components, P extends Paths<Compo
     // Each control owns its edit identity, even when two controls use the same property wrapper.
     const { field, validate } = source;
     return {
-      owner, componentType, path: definition.path, defaultValue: definition.defaultValue as Value, validate,
+      owner, componentType, path: definition.path, validate,
+      defaultValue: source.defaultValue ?? definition.defaultValue as Value,
       field: {
         get: () => field.get(),
         get override() { return field.override; },

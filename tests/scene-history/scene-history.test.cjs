@@ -122,8 +122,9 @@ const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', {
   './revolve': revolution, './BoxDefinition': boxDefinition,
 });
 const sphereModule = load('src/Renderer/Drawables/Shapes/sphere.ts', { './revolve': revolution });
+const capsuleModule = load('src/Renderer/Drawables/Shapes/capsule.ts', { './sphere': sphereModule, './revolve': revolution });
 const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
-  './sphere': sphereModule,
+  './sphere': sphereModule, './capsule': capsuleModule,
   './box': boxDefinition, './cylinder': cylinderModule,
   './cone': load('src/Renderer/Drawables/Shapes/cone.ts', { './revolve': revolution }),
 });
@@ -138,6 +139,7 @@ const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
 const meshSchema = load('src/Properties/Mesh.ts', {
   '../Renderer/Drawables/Shapes/revolve': revolution,
   '../Renderer/Drawables/Shapes/sphere': sphereModule,
+  '../Renderer/Drawables/Shapes/capsule': capsuleModule,
   '../Renderer/Drawables/Shapes/ShapeRegistry': shapeRegistry,
   './Schema': load('src/Properties/Schema.ts'), '../Renderer/Drawables/Shapes/BoxDefinition': boxDefinition,
 });
@@ -4287,6 +4289,74 @@ test('Sphere validates limits and preserves independent prefab detail and radius
     assert.equal(mesh.hasOverrides, false);
     assert.equal(mesh.runtime.geometry.radius, 0.5);
     assert.equal(mesh.runtime.geometry.verticalSegments, 11);
+    assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Capsule validates limits and preserves independent prefab detail and radius overrides', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Bolster');
+    const world = await createScene(db, 'Pair');
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh/presence';
+    for (const invalid of [
+      { radius: 0 }, { radius: -1 }, { radius: 1e40 }, { radius: 1e-42, hemisphereSegments: 128 },
+      { hemisphereSegments: 0 }, { hemisphereSegments: 129 }, { hemisphereSegments: 3.5 },
+      { radialSegments: 2 }, { radialSegments: 513 }, { height: 0 }, { height: 1e15 }, { height: 1.00000001 },
+      { verticalSegments: 8 }, { capTop: true }, { bevelRadius: 0 },
+    ]) {
+      const value = { geometry: { type: 'capsule', ...invalid } };
+      assert.throws(() => meshSchema.meshProperties.decode(value));
+      assert.equal((await request('PUT', url, { previous: null, value })).status, 422);
+    }
+    await expectSuccess(request('PUT', url, { previous: null, value: { geometry: { type: 'capsule' } } }));
+    const source = await PropertyScene.fromDescriptor(leaf);
+    const height = inspectorModules()['./Fields/ComponentFields'].meshFields.height;
+    source.setComponentProperty(source.root, height.target(source.root.sceneObject.components.Mesh, source.root), 1);
+    await source.pendingSaves;
+    assert.equal((await PropertyScene.fromDescriptor(leaf)).root.meshRuntime.geometry.height, 1);
+    await source.stepSceneHistory('undo');
+    assert.equal(source.root.meshRuntime.geometry.height, 2);
+    for (let i = 0; i < 2; i++) {
+      await expectSuccess(request('POST', '/api/tree-nodes/' + world.id, {
+        ...ordinaryParent(world.rootNodeId), subSceneId: leaf.id,
+      }));
+    }
+    const scene = await PropertyScene.fromDescriptor(world);
+    const [node, sibling] = scene.root.children;
+    const mesh = node.sceneObject.components.Mesh;
+    const fields = inspectorModules()['./Fields/ComponentFields'].meshFields;
+    assert.deepEqual(structuredClone(mesh.runtime.geometry),
+      { type: 'capsule', radius: 0.5, height: 2, radialSegments: 32, hemisphereSegments: 8 });
+    for (const [key, value] of [['radius', 2], ['hemisphereSegments', 11]]) {
+      scene.setComponentProperty(node, fields[key].target(mesh, node), value);
+      await scene.pendingSaves;
+    }
+    assert.equal(mesh.runtime.geometry.height, 4);
+    const saved = (await PropertyScene.fromDescriptor(world)).root.children[0].sceneObject.components.Mesh;
+    assert.deepEqual(structuredClone(saved.toDescriptor(true)), { geometry: { radius: 2, hemisphereSegments: 11 } });
+    await source.changeMeshShape(source.root, 'cylinder');
+    assert.match(source.saveErrors.get('mesh-shape'), /Pair.*hemisphereSegments/);
+    scene.getApplyTargets(node, 'Mesh', 'geometry.hemisphereSegments')[0].action();
+    await scene.pendingSaves;
+    assert.equal(sibling.meshRuntime.geometry.hemisphereSegments, 11);
+    assert.equal(sibling.meshRuntime.geometry.radius, 0.5);
+    await scene.stepSceneHistory('undo');
+    assert.equal(sibling.meshRuntime.geometry.hemisphereSegments, 8);
+    assert.equal(mesh.geometry.hemisphereSegments.override, true);
+    await scene.stepSceneHistory('redo');
+    scene.getApplyTargets(node, 'Mesh', 'geometry.radius').at(-1).action();
+    await scene.pendingSaves;
+    assert.equal(mesh.hasOverrides, false);
+    assert.equal(mesh.runtime.geometry.height, 2);
+    assert.equal(mesh.runtime.geometry.radius, 0.5);
+    assert.equal(mesh.runtime.geometry.hemisphereSegments, 11);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();

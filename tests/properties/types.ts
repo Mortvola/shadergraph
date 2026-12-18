@@ -89,6 +89,12 @@ if (mesh.geometry.type === 'sphere') {
   // @ts-expect-error Spheres have no caps
   mesh.geometry.capTop = false;
 }
+if (mesh.geometry.type === 'capsule') {
+  mesh.geometry.hemisphereSegments = 4;
+  mesh.geometry.height = 2;
+  // @ts-expect-error Capsules specify detail per end
+  mesh.geometry.verticalSegments = 8;
+}
 // @ts-expect-error Dimensions belong under geometry
 meshProperties.encodeOverrides({ width: 2 });
 // @ts-expect-error Material belongs to the placement

@@ -37,18 +37,29 @@ export function resolveSphereDefinition(input: Readonly<SphereDefinition>) {
 
 export function sphere(input: Readonly<SphereDefinition> = defaultSphereDefinition) {
   const { radius, radialSegments, verticalSegments: n } = resolveSphereDefinition(input);
-  const profile = new Array<ProfilePoint>(n + 1);
-  profile[0] = { radius: 0, y: -radius, normal: [0, -1] };
-  profile[n] = { radius: 0, y: radius, normal: [0, 1] };
+  return roundedSurface(radius, radialSegments, n, radius);
+}
+
+// A capsule separates the two hemispheres with a single straight band.
+// At the diameter both ends share one equator, exactly as on a sphere.
+export function roundedSurface(radius: number, radialSegments: number, n: number, halfHeight: number) {
+  const offset = halfHeight - radius;
+  const last = offset ? n + 1 : n;
+  const profile = new Array<ProfilePoint>(last + 1);
+  profile[0] = { radius: 0, y: -halfHeight, normal: [0, -1] };
+  profile[last] = { radius: 0, y: halfHeight, normal: [0, 1] };
   // Mirror samples so the two rings straddling the equator at odd detail
   // have exactly equal radii, with no spurious sub-float32 taper.
   for (let i = 1; i * 2 < n; i++) {
     const angle = i * Math.PI / n;
     const radial = Math.sin(angle), vertical = Math.cos(angle);
-    const r = radius * radial, y = radius * vertical;
+    const r = radius * radial, y = offset + radius * vertical;
     profile[i] = { radius: r, y: -y, normal: [radial, -vertical] };
-    profile[n - i] = { radius: r, y, normal: [radial, vertical] };
+    profile[last - i] = { radius: r, y, normal: [radial, vertical] };
   }
-  if (n % 2 === 0) profile[n / 2] = { radius, y: 0, normal: [1, 0] };
+  if (n % 2 === 0) {
+    profile[n / 2] = { radius, y: offset ? -offset : 0, normal: [1, 0] };
+    if (offset) profile[n / 2 + 1] = { radius, y: offset, normal: [1, 0] };
+  }
   return revolve(profile, { radialSegments });
 }

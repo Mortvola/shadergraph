@@ -256,6 +256,28 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, worksh
       await ready(panels, [back]);
       check(back.meshDrawable.drawable.mesh.indexCount === 1536, 'Vertical detail missing from sphere key');
       checkBuffers(2, 2, 'Sphere detail change');
+      const capsule = { geometry: { type: 'capsule' } };
+      front.sceneObject.components.Mesh.applyModifications(capsule, true);
+      props.applyModifications(capsule, true);
+      await ready(panels, [front, back]);
+      const bolster = front.meshDrawable.drawable;
+      renderer.setOutlineMesh(front.renderNode);
+      const selectedCapsule = await draw(2, 1, true);
+      check(caster === bolster && bolster === back.meshDrawable.drawable && bolster.mesh.vertexCount === 592
+        && pick(0) === front.renderNode && front.meshWorldBounds.max[0] === 1, 'Mirrored capsule binding');
+      checkBuffers(1, 1, 'Shared capsules');
+      renderer.setOutlineMesh(null);
+      const unselectedCapsule = await draw(2, 1, true);
+      check(unselectedCapsule.some((v, i) => v !== selectedCapsule[i]), 'Missing capsule outline');
+      props.applyModifications({ geometry: { height: 0.75 } }, true);
+      await ready(panels, [back]);
+      checkBuffers(2, 2, 'Capsule height change');
+      const collapsed = back.meshDrawable.drawable;
+      const collapseBuilds = counts.builds;
+      props.applyModifications({ geometry: { height: 0.5 } }, true);
+      await ready(panels, [back]);
+      check(collapsed.mesh.indexCount === 2880 && collapsed === back.meshDrawable.drawable
+        && counts.builds === collapseBuilds, 'Equivalent capsule heights rebuilt geometry');
     } finally {
       renderer.setOutlineMesh(null);
       shadows.render = render;

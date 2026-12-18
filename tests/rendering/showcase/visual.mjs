@@ -110,6 +110,12 @@ function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
       const r = geometry.radius * Math.cos(Math.PI * v);
       return [Math.sin(2 * Math.PI * u) * r, -geometry.radius * Math.sin(Math.PI * v), Math.cos(2 * Math.PI * u) * r];
     },
+  ] : geometry.type === 'capsule' ? [
+    (u, v) => {
+      const { height, radius, hemisphereSegments: n } = geometry;
+      const span = height - 2 * radius + 4 * n * radius * Math.sin(Math.PI / (4 * n));
+      return [Math.sin(2 * Math.PI * u) * radius, -v * span, Math.cos(2 * Math.PI * u) * radius];
+    },
   ] : geometry.type === 'cone' ? [
     (u, v) => {
       const r = (0.5 - v) * geometry.topRadius + (0.5 + v) * geometry.bottomRadius;
@@ -214,6 +220,8 @@ window.verifyBevels = async (capture = false) => {
       verifyOrientation(model, view, shade, frame, [2, height, 2]);
       const ball = await renderGeometry({ type: 'sphere', radius: 0.72, radialSegments: 64, verticalSegments: 32 });
       verifyOrientation(model, view, ball, frame, subject.size);
+      const capsule = await renderGeometry({ type: 'capsule', radius: 0.45, height: 1.6, radialSegments: 64 });
+      verifyOrientation(model, view, capsule, frame, subject.size);
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);

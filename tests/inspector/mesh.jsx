@@ -24,7 +24,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
-  for (const shape of ['Cylinder', 'Cone', 'Sphere']) {
+  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule']) {
     item('Create ' + shape).click();
     await saved();
     const created = scene.selectedNode;
@@ -49,7 +49,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
     await saved();
   };
   check(!control('Shape').disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 4, 'Expected Box, Cylinder, Cone and Sphere');
+    && control('Shape').options.length === 5, 'Expected Box, Cylinder, Cone, Sphere and Capsule');
   const selectShape = async (value, current = scene) => {
     const select = control('Shape');
     select.value = value;
@@ -226,6 +226,35 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(sphere.type === 'sphere' && sphere.radius === 0.75 && sphere.radialSegments === 19
     && sphere.verticalSegments === 9 && !('height' in sphere), 'Sphere reload');
   sphereScene.dispose();
+  await selectShape('capsule');
+  check(control('Height').value === '2' && control('Radius').value === '0.5'
+    && control('Hemisphere Segments').value === '8' && !control('Vertical Segments')
+    && !control('Top Cap') && !control('Cast Shadows').checked, 'Capsule defaults');
+  const capsuleHistory = scene.sceneUndo.length;
+  type(control('Height'), '4');
+  await settle();
+  check(box.meshWorldBounds.max[1] === 2, 'Capsule height preview');
+  await finish(control('Height'), 'Escape');
+  await saved();
+  await edit('Hemisphere Segments', '0');
+  check(scene.sceneUndo.length === capsuleHistory && box.meshWorldBounds.max[1] === 1, 'Invalid capsule edit');
+  await edit('Height', '0.75');
+  check(control('Height').value === '0.75' && document.body.textContent.includes(
+    'Effective height: 1. Limited by diameter.'), 'Constrained height missing');
+  await edit('Hemisphere Segments', '7');
+  await edit('Radius', '0.25');
+  check(box.meshWorldBounds.max[1] === 0.375, 'Requested height lost');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  const bolster = await Scene.fromDescriptor(world);
+  const capsule = bolster.root.children.find(child => child.id === box.id);
+  check(capsule.meshRuntime.geometry.type === 'capsule' && capsule.meshRuntime.geometry.height === 1
+    && capsule.sceneObject.components.Mesh.geometry.height.get() === 0.75
+    && capsule.meshRuntime.geometry.hemisphereSegments === 7, 'Capsule reload');
+  bolster.dispose();
+  await scene.stepSceneHistory('redo');
+  await saved();
+  check(box.meshRuntime.geometry.height === 0.75, 'Capsule radius redo');
   await selectShape('box');
   check(control('Width').value === '1' && !control('Radius'), 'Box retained inactive parameters');
   await click('Remove Mesh');
@@ -237,7 +266,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   check(box.meshRuntime?.geometry.width === 1 && control('Width').value === '1', 'Adding Mesh failed');
   view.render(null);
   await settle();
-  for (let i = 0; i < 42 && scene.canUndoScene && !scene.saveErrors.size; i++) {
+  for (let i = 0; i < 52 && scene.canUndoScene && !scene.saveErrors.size; i++) {
     await scene.stepSceneHistory('undo');
   }
   check(!scene.saveErrors.size && !scene.root.children.includes(box), 'Mesh undo failed');

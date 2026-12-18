@@ -1,3 +1,4 @@
+import { capsule, defaultCapsuleDefinition } from '../../src/Renderer/Drawables/Shapes/capsule';
 import { sphere, defaultSphereDefinition } from '../../src/Renderer/Drawables/Shapes/sphere';
 import { cone, defaultConeDefinition } from '../../src/Renderer/Drawables/Shapes/cone';
 import { cylinder as buildCylinder, defaultCylinderDefinition, resolveCylinderDefinition }
@@ -128,20 +129,38 @@ export function verifyRevolution({ check, snapshot, rejects }) {
   for (const radius of [0, -1, 1e-42, 1e40, NaN]) {
     rejects(() => sphere({ ...defaultSphereDefinition, radius, verticalSegments: 256 }), 'invalid sphere radius');
   }
-  for (const halfBody of [0, 1]) {
-    // A sphere and a capsule share hemisphere samples. Their pole normals
-    // stay vertical even though every wedge has a separate UV at the axis.
-    const profile = [ring(0, -1 - halfBody, [0, -1]), ring(0.8, -0.6 - halfBody, [0.8, -0.6]),
-      ring(1, -halfBody, [1, 0])];
-    if (halfBody) profile.push(ring(1, halfBody, [1, 0]));
-    profile.push(ring(0.8, 0.6 + halfBody, [0.8, 0.6]), ring(0, 1 + halfBody, [0, 1]));
-    const mesh = revolve(profile);
+  const bolster = capsule();
+  check(bolster.bounds.min.join() === '-0.5,-1,-0.5' && bolster.bounds.max.join() === '0.5,1,0.5'
+    && bolster.vertexCount === 592 && bolster.indexCount === 3072, 'Default capsule');
+  check(Math.abs(bolster.hitTest([0, 0.25, 2, 1], [0, 0, -1, 0])?.t - 1.5) < 1e-6
+    && !bolster.hitTest([0.45, 0.95, 2, 1], [0, 0, -1, 0]), 'Capsule picking');
+  for (const [radialSegments, hemisphereSegments, height] of [[3, 1, 3], [7, 3, 4], [32, 8, 2], [11, 128, 5]]) {
+    const mesh = capsule({ radius: 1, height, radialSegments, hemisphereSegments });
+    const halfBody = height / 2 - 1;
+    const rings = 2 * hemisphereSegments - Number(!halfBody);
+    check(mesh.vertexCount === rings * (radialSegments + 1) + 2 * radialSegments
+      && mesh.indexCount === 6 * radialSegments * rings, 'Capsule topology');
     const { directions, positions } = inspect(mesh);
-    check(mesh.indexCount === 6 * 32 * (profile.length - 2), 'Pole topology');
     positions.forEach(([x, y, z], i) => {
       const expected = [x, y - Math.sign(y) * Math.min(Math.abs(y), halfBody), z];
-      check(Math.hypot(...difference(directions[i], expected)) < 1e-6, 'Analytic normal');
+      check(Math.hypot(...difference(directions[i], expected)) < 1e-6, 'Capsule analytic normal');
     });
+  }
+  const reference = snapshot(ball);
+  for (const height of [0.25, 1]) {
+    const collapsed = snapshot(capsule({ ...defaultCapsuleDefinition, height }));
+    for (const key of ['vertices', 'normals', 'texcoords', 'indices']) {
+      check(collapsed[key].length === reference[key].length
+        && collapsed[key].every((value, i) => value === reference[key][i]), 'Capsule sphere limit ' + key);
+    }
+  }
+  const denseCapsule = capsule({ radius: 1, height: 3, radialSegments: 512, hemisphereSegments: 128 });
+  check(denseCapsule.indexFormat === 'uint32' && denseCapsule.vertexCount === 132352, 'Dense capsule indices');
+  for (const hemisphereSegments of [0, 1.5, 129, NaN]) {
+    rejects(() => capsule({ ...defaultCapsuleDefinition, hemisphereSegments }), 'invalid hemisphere segments');
+  }
+  for (const height of [0, -1, 1.00000001, 1e12, NaN, Infinity]) {
+    rejects(() => capsule({ ...defaultCapsuleDefinition, height }), 'invalid capsule height');
   }
 
   for (const sharp of [false, true]) {

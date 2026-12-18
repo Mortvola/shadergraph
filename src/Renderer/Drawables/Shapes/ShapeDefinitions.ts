@@ -1,3 +1,4 @@
+import { capsule, defaultCapsuleDefinition, resolveCapsuleDefinition } from './capsule';
 import { box, defaultBoxDefinition, resolveBoxDefinition } from './box';
 import { cylinder, defaultCylinderDefinition, resolveCylinderDefinition } from './cylinder';
 import { cone, defaultConeDefinition, resolveConeDefinition } from './cone';
@@ -46,4 +47,5 @@ export const shapes = Object.freeze({
   cylinder: defineShape('cylinder', defaultCylinderDefinition, resolveCylinderDefinition, cylinder),
   cone: defineShape('cone', defaultConeDefinition, resolveConeDefinition, cone),
   sphere: defineShape('sphere', defaultSphereDefinition, resolveSphereDefinition, sphere),
+  capsule: defineShape('capsule', defaultCapsuleDefinition, resolveCapsuleDefinition, capsule),
 });
