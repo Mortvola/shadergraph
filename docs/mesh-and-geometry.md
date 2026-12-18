@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 profiles and lathe geometry is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 and M4.0 complete. M4.1 structured Mesh properties and cache identity is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -519,14 +519,77 @@ Initial loading generated five meshes and uploaded 81,544 geometry bytes. Twenty
 <a id="m4"></a>
 ## M4 — Profiles and lathe geometry
 
-Revolve an ordered profile of radius and height points around the local vertical axis. Start with straight segments and editable numeric points. Evaluate a graphical profile editor and smooth curves after the underlying data model is stable.
+Add **Lathe** to the existing Mesh shape selector. A profile describes the silhouette of a turned object. Each point gives the distance from the local Y axis at a height. Revolving the straight segments between points produces the surface.
 
-- [ ] Support adding, moving, reordering and removing points, with sharp or smooth joins, radial resolution and optional end caps.
-- [ ] Define how to handle axis contacts, repeated points, negative radii, self-intersections and profiles that reverse direction. Give actionable validation feedback.
-- [ ] Map UVs along profile distance and around the circumference. Preserve creases and avoid duplicate triangles at the axis.
-- [ ] Build a turned table leg and a vase. Test point edits, cancellation, history, prefab inheritance and round-trip persistence.
+- [x] [M4.0 — Profile model, constraints and architecture](#m40)
+- [ ] **M4.1 — Structured Mesh properties and cache identity.** Add an atomic profile codec, immutable snapshots and deterministic keys. Extend editor and server validation beyond scalar parameters. Test equivalent inputs, independent mutations, invalid data and existing shape keys.
+- [ ] **M4.2 — Lathe geometry.** Extend the shared generator for horizontal steps. Test sharp and smooth joins, caps, poles, UVs, winding, bounds, picking, precision and index width. Keep the M3 shapes covered.
+- [ ] **M4.3 — Registration and persistence.** Register Lathe in both catalogs. Connect creation, shape replacement, loading and nested prefab validation. Round-trip complete and sparse descriptors, including conflicting inherited edits.
+- [ ] **M4.4 — Numeric Inspector.** Add point insertion, removal, reordering, Radius, Height and Sharp controls, radial resolution and caps. Show live previews, constraint feedback and cancellation.
+- [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
+- [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
 
-**Acceptance.** Four identical legs can share geometry. Editing one placement independently leaves the other three unchanged. Restoring the original profile allows reuse. A vase shows continuous shading across the rotational seam.
+**M4 acceptance.** Four identical legs share geometry. Editing one placement leaves the other three unchanged. Undo or Revert rejoins the original resource while the other placements hold it. The vase shades continuously across the rotational seam. Both examples survive save and reload.
+
+<a id="m40"></a>
+### M4.0 — Profile model, constraints and architecture
+
+Completed 2026-12-17. This milestone defines the contract for M4.1–M4.6. The editor still offers the five shapes listed under [Current implementation](#current-implementation).
+
+#### Authored geometry
+
+The following `Mesh.geometry` value is the default Lathe. It produces a closed cylinder one unit tall and one unit across. The points remain editable as a Lathe.
+
+```json
+{
+  "type": "lathe",
+  "profile": [
+    { "radius": 0.5, "height": 0, "sharp": false },
+    { "radius": 0.5, "height": 1, "sharp": false }
+  ],
+  "radialSegments": 32,
+  "capBottom": true,
+  "capTop": true
+}
+```
+
+- Store an ordered array of 2–256 complete points. Each point has exactly the three fields shown. Radius and height are finite numbers in scene units. Sharp is a boolean. Reject unknown fields, partial points and sparse arrays. The 256-point limit applies to authored Lathe profiles only.
+- Height is an absolute coordinate along the profile. Negative heights are valid. Preserve authored coordinates on save. For rendering, subtract the first height and half the total span so the mesh is centered on local Y, consistent with [M3.1](#m31). Moving all heights by the same amount leaves the surface in place. Use Transform to move the object.
+- Use 3–512 integer radial segments. Each positive-radius end has an independent flat cap option. At zero radius, disable the corresponding checkbox and retain its authored preference for later edits. A pointed end needs no disk.
+- Sharp applies at interior joins. A sharp join splits normals on either side of a ring. A smooth join blends adjacent surface normals while the silhouette remains piecewise linear. Ignore endpoint Sharp values during generation and retain them if a point becomes interior again.
+
+#### Valid profiles and feedback
+
+| Case | Decision |
+| --- | --- |
+| Point order | Read bottom to top. Heights may stay equal or increase. The last height must exceed the first. Never silently sort points. |
+| Axis contact | Radii must be nonnegative. Only the first and last points may have radius zero. Each segment needs at least one positive radius. |
+| Horizontal step | Equal heights with different radii form an annular ledge. At a single height, radial travel must stay in one direction. Reject coincident neighbors and any backtracking that retraces the surface. |
+| End overlap | A bottom cap overlaps an inward first step. A top cap overlaps an outward last step. Reject these combinations and suggest opening that end or moving the step. |
+| Precision | Reject nonfinite spans, distinct heights or radii that collapse within a segment at float32 precision, lost UV intervals and geometry beyond allocation limits. An intentional equal-height step is valid. |
+| Invalid edit | Identify the point or pair by visible row number, explain the constraint and suggest a correction. Keep the last valid surface visible. Invalid drafts cannot replace saved data or create history entries. |
+
+For example, the ordered pairs `(radius, height)` in `(0.15, 0), (0.15, 0.6), (0.25, 0.6), (0.25, 1)` create an outward collar. Mark both middle points sharp for crisp edges. The horizontal band faces down. Reversing the radial change makes an upward-facing shelf. Include the width of the step in profile distance for V. Preserve the −Z seam, split pole UVs and planar cap UVs from M3.
+
+These rules prevent profile crossings by disallowing downward travel and overlapping horizontal segments. M4 supports an open vase with a single wall. A return path down the inside for physical wall thickness, curved segments and a graphical profile editor are deferred.
+
+#### Editing, inheritance and persistence
+
+- Treat `Mesh.geometry.profile` as one atomic property. A placement inheriting a Lathe can override its whole ordered profile independently of radial segments and each cap. A placement that overrides Shape still owns the full geometry group under [M3.0](#m30). Point indices have no persistent identity.
+- Insert between neighbors by interpolating both coordinates. Allow a new endpoint to extend the profile. Validate the complete result of insertion, removal or reordering, including newly interior axis points. Move entire point records together. Allow correcting heights in the draft before committing a reorder that would break height order.
+- Use the existing Inspector gesture lifecycle. The first valid local change previews immediately, turns the inherited Profile label blue and enables Undo. Commit one history entry per gesture or list operation. Escape restores the prior profile and override state. Clicking the blue label offers Apply and Revert for the entire profile.
+- Replace the array as a unit during inheritance, save and replay. An absent override inherits the profile. An empty array is invalid. Validate the merged geometry in the editor and server, including affected nested placements before committing an Apply. A failed save restores the confirmed state.
+
+#### Runtime and verification boundaries
+
+The [shape registry](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) currently joins scalar values into keys. Arrays of objects can produce identical strings for different profiles. M4.1 must give structured values a deterministic representation and preserve existing scalar keys.
+
+- Copy and freeze the point records and array at the authoring boundary. Keep history, prefab sources and renderer snapshots isolated from mutable Inspector drafts.
+- Derive identity from the shape, radial count, effective caps and an ordered sequence of radius, centered height and effective sharpness. Use an unambiguous encoding with round-trip numeric precision. Ignore object field insertion order, inactive caps and endpoint sharpness. Keep material and transform outside geometry identity.
+- Validate and compute identity when geometry changes or is acquired. Reuse the existing batch on steady frames. No per-frame profile traversal, serialization, inheritance resolution or geometry upload. Convert height to the generator's `y` coordinate at the geometry boundary.
+- Keep the [Mesh schema](../src/Properties/Mesh.ts), [edit targets](../src/Properties/Editing.ts) and `game-server/app/services/MeshShapes.ts` in agreement. Test the same valid and invalid examples on both sides. Existing projects require no data migration.
+
+**M4.0 review.** Checked the proposed contract against the current scalar registry, Mesh edit paths, server validator and [rotational generator](../src/Renderer/Drawables/Shapes/revolve.ts). The generator currently requires strictly increasing heights. Structured fields and horizontal steps remain implementation work in M4.1 and M4.2 respectively.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation
@@ -565,5 +628,6 @@ Use the existing **The Music Room** project, **Reference Photo** camera and **4:
 | M1.1 | How should legacy Cube data evolve? | Decided. Preserve Cube and add a separate Mesh component in M2. See the [audit](#m11). |
 | M1 | Do authors need linked mesh assets immediately? | Start with independent definitions and automatic resource sharing. |
 | M2 | How should existing scaled cubes gain bevels? | Avoid automatic scale baking. Check parent scale, child transforms, negative scale and animation before offering conversion. |
-| M4 | What is the override unit for profile edits? | Start with the complete ordered profile. Consider stable point identities if per-point inheritance is needed. |
+| [M4.0](#m40) | What is the override unit for profile edits? | The complete ordered profile. Radial count and caps remain independent when Shape is inherited. |
+| [M4.0](#m40) | Which profile paths are supported? | Straight segments with nondecreasing heights, horizontal steps and optional axis endpoints. Defer return paths and curved segments. |
 | M5 | Should unused geometry remain cached? | Measure reuse during editing and undo before choosing an eviction policy. |
