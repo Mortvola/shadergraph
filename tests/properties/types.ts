@@ -82,6 +82,15 @@ if (mesh.geometry.type === 'cylinder') {
   mesh.geometry.width = 3;
 }
 meshProperties.encodeOverrides({ geometry: { width: 2 } });
+const profile = meshProperties.fields.geometry.fields.profile.defaultValue;
+// @ts-expect-error Profile arrays are immutable
+profile.push(profile[0]);
+// @ts-expect-error Profile points are immutable
+profile[0].height = 1;
+// @ts-expect-error Every stored point must include sharp
+meshProperties.encodeOverrides({ geometry: { profile: [{ radius: 1, height: 0 }] } });
+// @ts-expect-error Lathe remains unregistered until its generator is available
+meshProperties.encodeOverrides({ geometry: { type: 'lathe' } });
 // @ts-expect-error Unsupported shape
 mesh.geometry.type = 'unknown';
 if (mesh.geometry.type === 'sphere') {

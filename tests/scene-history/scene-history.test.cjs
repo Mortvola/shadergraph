@@ -133,10 +133,19 @@ const testPlate = definitions.defineShape('testPlate', { height: 0.125 }, input 
   if (!(input.height > 0)) throw new RangeError('Invalid height');
   return input;
 }, input => input.height);
+// Exercise structured fields without exposing a shape before it can render.
+const lathe = load('src/Renderer/Drawables/Shapes/LatheDefinition.ts', { './revolve': revolution });
+let profileKeyCount = 0;
+const testLathe = definitions.defineShape('testLathe', lathe.defaultLatheDefinition,
+  lathe.resolveLatheDefinition, input => input.profile, input => {
+    profileKeyCount++;
+    return lathe.latheIdentity(input);
+  });
 const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
-  './ShapeDefinitions': { shapes: { ...definitions.shapes, testPlate } },
+  './ShapeDefinitions': { shapes: { ...definitions.shapes, testPlate, testLathe } },
 });
 const meshSchema = load('src/Properties/Mesh.ts', {
+  '../Renderer/Drawables/Shapes/LatheDefinition': lathe,
   '../Renderer/Drawables/Shapes/revolve': revolution,
   '../Renderer/Drawables/Shapes/sphere': sphereModule,
   '../Renderer/Drawables/Shapes/capsule': capsuleModule,
@@ -4027,6 +4036,103 @@ test('Mesh dispatch uses the selected defaults, validation, cache identity and b
   assert.equal(props.hasOverrides, false);
 });
 
+test('Mesh profiles are atomic frozen snapshots with effective, ordered cache keys', () => {
+  const point = (radius, height, sharp = false) => ({ radius, height, sharp });
+  const profile = [point(0, -1), point(1, 0, true), point(0.5, 0), point(1, 1)];
+  const descriptor = { geometry: { type: 'testLathe', profile } };
+  const props = new MeshProps(descriptor);
+  const authored = props.geometry.profile.get();
+  const live = props.runtime.geometry;
+  const saved = props.toDescriptor(false);
+  const original = structuredClone(profile);
+  const target = editing.meshTarget('profile')(props);
+  assert.equal(target.validate(original), true);
+  assert.equal(target.validate([original[0]]), false);
+  const warm = profileKeyCount;
+  for (let i = 0; i < 100; i++) assert.equal(props.runtime.geometry, live);
+  assert.equal(profileKeyCount, warm);
+  profile[1].radius = 10;
+  profile.pop();
+  for (const snapshot of [authored, live.profile, saved.geometry.profile, testLathe.defaults.profile]) {
+    assert.ok(Object.isFrozen(snapshot) && snapshot.every(Object.isFrozen));
+  }
+  assert.deepEqual(structuredClone(saved.geometry.profile), original);
+  assert.deepEqual(structuredClone(authored), original);
+  assert.deepEqual(structuredClone(live.profile), original);
+  assert.equal(live.capBottom, false);
+  assert.equal(saved.geometry.capBottom, true);
+  assert.equal(meshSchema.meshProperties.isGroup('geometry.profile'), false);
+  const key = patch => shapeRegistry.resolveGeometry({ ...saved.geometry, ...patch }).key;
+  const initial = key({});
+  const moved = original.map(({ radius, height, sharp }, i) =>
+    ({ sharp: i === 0 || i === 3 || sharp, height: height + 10, radius }));
+  assert.equal(key({ profile: moved, capBottom: false }), initial);
+  for (const patch of [
+    { radialSegments: 8 }, { capTop: false }, { profile: [original[0], original[2], original[1], original[3]] },
+    { profile: original.map(p => ({ ...p, sharp: false })) },
+    { profile: original.map(p => ({ ...p, height: p.height * 2 })) },
+    { profile: original.map(p => ({ ...p, radius: p.radius * 2 })) },
+  ]) assert.notEqual(key(patch), initial);
+  let changes = 0;
+  props.runtime.onGeometryChange = () => changes++;
+  target.field.replace(moved, true);
+  assert.equal(changes, 0);
+  assert.equal(props.runtime.geometry, live);
+  const overrides = props.toDescriptor(true);
+  assert.deepEqual(structuredClone(overrides), { geometry: { profile: moved } });
+  moved[1].height = 500;
+  assert.equal(props.geometry.profile.get()[1].height, 10);
+  const replacement = [point(1, 0), point(2, 1)];
+  props.applyModifications({ geometry: { profile: replacement } }, true);
+  assert.equal(changes, 1);
+  assert.equal(overrides.geometry.profile[1].height, 10);
+  assert.deepEqual(structuredClone(props.runtime.geometry.profile), replacement);
+  assert.throws(() => definitions.defineShape('bad', { profile: [] }, x => x, x => x));
+  for (const shape of Object.values(definitions.shapes)) {
+    const { geometry, key: scalar } = shape.resolve(shape.defaults);
+    assert.equal(scalar, [shape.type, ...shape.keys.map(k => geometry[k])].join(':'));
+  }
+});
+
+test('Editor and standalone server validators agree before production Lathe registration', () => {
+  class Exception extends Error {
+    constructor(message, options) { super(message); this.status = options.status; }
+  }
+  const server = load(join(serverRepo, 'app/services/MeshShapes.ts'), { '@adonisjs/core/exceptions': { Exception } });
+  const point = (radius, height) => ({ radius, height, sharp: false });
+  const a = point(1, 0), b = point(1, 1), c = point(2, 1), d = point(2, 2);
+  const series = n => Array.from({ length: n }, (_, i) => point(1, i));
+  const decode = patch => meshSchema.meshProperties.decode({ geometry: { type: 'testLathe', ...patch } });
+  for (const patch of [
+    {}, { profile: series(256), radialSegments: 512 }, { profile: [a, b, c, d] },
+    { profile: [point(0, -1), a, point(0, 1)] },
+    { profile: [a, b, c], capTop: false }, { profile: [point(2, 0), a, b], capBottom: false },
+  ]) {
+    server.validateLatheShape(patch);
+    const settings = decode(patch);
+    const restored = meshSchema.meshProperties.decode(meshSchema.meshProperties.encode(settings));
+    assert.deepEqual(structuredClone(restored), structuredClone(settings));
+  }
+  for (const profile of [
+    null, {}, [], [a], series(257), [a, , b], [a, null, b], [a, { radius: 1, height: 1 }],
+    [a, { ...b, other: true }], [a, { ...b, sharp: 1 }], [a, point('1', 1)], [a, point(-1, 1)],
+    [a, point(Infinity, 1)], [a, point(1, NaN)], [a, point(0, 0.5), b], [point(0, 0), point(0, 1)],
+    [a, a, b], [a, c, b, c, d], [a, d, b], [a, b, c], [point(2, 0), a, b],
+    [a, point(1, 1e-12), b], [a, point(1 + 1e-12, 1)], [a, b, point(1e12, 2)],
+  ]) {
+    assert.throws(() => decode({ profile }));
+    assert.throws(() => server.validateLatheShape({ profile }), { status: 422 });
+  }
+  for (const patch of [{ capTop: 1 }, { radialSegments: 2 }, { depth: 1 }]) {
+    assert.throws(() => decode(patch));
+    assert.throws(() => server.validateLatheShape(patch), { status: 422 });
+  }
+  for (const geometry of [{ type: 'lathe' }, { type: 'box', profile: [a, b] }]) {
+    assert.throws(() => meshSchema.meshProperties.decode({ geometry }));
+    assert.throws(() => server.validateShape(geometry), { status: 422 });
+  }
+});
+
 test('Mesh shape replacement is atomic across save, reload, history and nested prefab overrides', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -4041,7 +4147,10 @@ test('Mesh shape replacement is atomic across save, reload, history and nested p
     const cylinder = { type: 'cylinder', radius: 0.5, height: 1, radialSegments: 32, capTop: true, capBottom: true,
       bevelRadius: 0, bevelSegments: 3 };
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
+    const unregistered = { geometry: { type: 'lathe', ...lathe.defaultLatheDefinition } };
+    assert.equal((await request('PUT', url + '/presence', { previous: null, value: unregistered })).status, 422);
     for (const invalid of [
+      { profile: lathe.defaultLatheDefinition.profile },
       { width: 1 }, { radius: 0 }, { radius: 1e-45 }, { radius: 1e39 }, { height: -1 }, { height: 1e-49 },
       { bevelRadius: -1 }, { bevelSegments: 0 }, { bevelSegments: 65 }, { bevelSegments: 1.5 },
       { bevelRadius: 1e-9 }, { bevelRadius: 0.499999999 }, { bevelRadius: 0.00001, bevelSegments: 64 },

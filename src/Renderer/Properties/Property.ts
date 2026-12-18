@@ -5,8 +5,8 @@ import { vec3n, type Vec3n } from 'wgpu-matrix';
 
 // The scene owns synchronization and persistence for explicitly edited fields.
 // Keep the value observable for the Inspector without installing an autosave reaction.
-export class AuthoredProperty<T, D = T> extends PropertyBase {
-  @observable protected accessor value: T;
+abstract class AuthoredValue<T, D> extends PropertyBase {
+  protected abstract value: T;
 
   private inherited?: { value: T };
 
@@ -50,16 +50,31 @@ export class AuthoredProperty<T, D = T> extends PropertyBase {
     return this.value;
   }
 
-  constructor(value: T | undefined, defaultValue: T) {
-    super();
-    this.value = value ?? defaultValue;
-  }
-
   toDescriptor(overridesOnly: boolean): D | undefined {
     // Only output the descriptor if this a base property or if this is an override
     if (!overridesOnly || this.override) {
       return toJS(this.value) as unknown as D
     }
+  }
+}
+
+export class AuthoredProperty<T, D = T> extends AuthoredValue<T, D> {
+  @observable protected accessor value: T;
+
+  constructor(value: T | undefined, defaultValue: T) {
+    super();
+    this.value = value ?? defaultValue;
+  }
+}
+
+// Atomic snapshots stay frozen. MobX observes replacement without converting
+// nested arrays and point records into mutable observable proxies.
+export class SnapshotProperty<T> extends AuthoredValue<T, T> {
+  @observable.ref protected accessor value: T;
+
+  constructor(value: T) {
+    super();
+    this.value = value;
   }
 }
 

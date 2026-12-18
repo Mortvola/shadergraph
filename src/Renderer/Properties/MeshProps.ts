@@ -3,7 +3,7 @@ import { meshDefaults, meshProperties, type GeometryFields, type MeshGeometry } 
 import type { OverrideDescriptorOf } from '../../Properties/Schema';
 import { shapeDefinition } from '../Drawables/Shapes/ShapeRegistry';
 import MeshRuntime from '../MeshRuntime';
-import { AuthoredProperty } from './Property';
+import { AuthoredProperty, SnapshotProperty } from './Property';
 import PropsBase from './PropsBase';
 import { removeUndefinedKeys } from './Types';
 
@@ -20,10 +20,10 @@ function geometryProps(data: MeshGeometry, override = false) {
   const properties = Object.fromEntries(keys.map(key => {
     const value = values[key];
     if (value === undefined) throw new TypeError('Missing Mesh parameter ' + key);
-    const property = new AuthoredProperty(value, value);
+    const property = new SnapshotProperty(value);
     if (override) property.replace(value, true);
     return [key, property];
-  })) as { readonly [K in Key]: AuthoredProperty<GeometryFields[K]> };
+  })) as { readonly [K in Key]: SnapshotProperty<GeometryFields[K]> };
 
   return {
     ...properties,
@@ -33,7 +33,7 @@ function geometryProps(data: MeshGeometry, override = false) {
     },
     applyModifications(patch: Partial<GeometryFields>, local: boolean) {
       for (const key of keys) {
-        const property: AuthoredProperty<GeometryFields[Key]> = properties[key];
+        const property: SnapshotProperty<GeometryFields[Key]> = properties[key];
         property.applyModifications(patch[key], local);
       }
     },

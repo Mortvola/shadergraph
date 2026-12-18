@@ -1,3 +1,6 @@
+import {
+  defaultLatheDefinition, freezeProfile, maxProfilePoints, validateProfile, type LatheProfile,
+} from '../Renderer/Drawables/Shapes/LatheDefinition';
 import { validateHemisphereSegments } from '../Renderer/Drawables/Shapes/capsule';
 import { validateVerticalSegments } from '../Renderer/Drawables/Shapes/sphere';
 import { validateRadialSegments } from '../Renderer/Drawables/Shapes/revolve';
@@ -5,7 +8,7 @@ import { validateBevelSegments } from '../Renderer/Drawables/Shapes/BoxDefinitio
 import {
   resolveGeometry, shapeDefinition, shapes, type MeshGeometry, type MeshShape,
 } from '../Renderer/Drawables/Shapes/ShapeRegistry';
-import { assetReference, codec, defineComponent, enumeration, field, flag, group, numeric, optional,
+import { assetReference, codec, collection, record, defineComponent, enumeration, field, flag, group, numeric, optional,
   type ValuesOf } from './Schema';
 
 export type { MeshGeometry, MeshShape };
@@ -19,12 +22,24 @@ const verticalSegments = codec('integer', validateVerticalSegments, validateVert
 const dimension = numeric(Number.MIN_VALUE);
 const segments = codec('integer', validateBevelSegments, validateBevelSegments);
 
+const points = collection(record({ radius: numeric(0), height: numeric(), sharp: flag }));
+function parseProfile(input: unknown): LatheProfile {
+  if (!Array.isArray(input) || input.length < 2 || input.length > maxProfilePoints) {
+    throw new RangeError('Expected 2 to 256 profile points.');
+  }
+  const profile = points.decode(input);
+  validateProfile(profile);
+  return freezeProfile(profile);
+}
+const profile = codec('collection', parseProfile, parseProfile);
+
 const live = { scriptReadable: true, scriptWritable: true } as const;
 // Leaf codecs describe editable paths. Only the selected definition supplies
 // defaults and determines which paths can be present in a complete descriptor.
 const schema = defineComponent('Mesh', {
   geometry: group({
     type: field(enumeration(...meshShapeTypes), box.type),
+    profile: field(profile, defaultLatheDefinition.profile),
     radius: field(dimension, cylinder.radius),
     topRadius: field(numeric(0), cone.topRadius),
     bottomRadius: field(numeric(0), cone.bottomRadius),

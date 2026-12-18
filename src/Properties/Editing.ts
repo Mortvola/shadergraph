@@ -73,10 +73,10 @@ export function removeProperty(source: Record<string, unknown>, path: readonly s
   return result;
 }
 
-type MeshField = Exclude<keyof GeometryFields, 'type'>;
+type MeshField = Exclude<keyof MeshProps['geometry'] & keyof GeometryFields, 'type'>;
 export type MeshNumberField = { [K in MeshField]: GeometryFields[K] extends number ? K : never }[MeshField];
 
-export function meshEditError(owner: MeshProps, key: MeshField, value: number | boolean) {
+export function meshEditError(owner: MeshProps, key: MeshField, value: GeometryFields[MeshField]) {
   try {
     const geometry = owner.geometry.settings;
     if (!Object.hasOwn(geometry, key)) return 'This parameter is unavailable for the selected shape.';

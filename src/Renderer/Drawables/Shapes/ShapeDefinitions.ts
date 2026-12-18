@@ -9,8 +9,12 @@ import type { GeometryData } from '../Geometry';
 // definition owns its parameter order, including the order used for identity.
 export function defineShape<const T extends string, P extends object>(
   type: T, defaults: P, resolve: (input: Readonly<P>) => P, build: (input: Readonly<P>) => GeometryData,
+  identity?: (resolved: Readonly<P>) => string,
 ) {
   const keys = Object.freeze(Object.keys(defaults) as (keyof P & string)[]);
+  if (!identity && keys.some(k => typeof defaults[k] === 'object')) {
+    throw new TypeError('Structured mesh parameters require an explicit identity');
+  }
   const initial = Object.freeze({ type, ...defaults });
   function checkType(input: { type: string }): asserts input is P & { type: T } {
     if (input.type !== type) throw new TypeError('Mismatched mesh shape');
@@ -29,7 +33,7 @@ export function defineShape<const T extends string, P extends object>(
       const geometry = Object.freeze({ ...values, type });
       // Exact, round-trippable numeric values. Compare only resolved inputs,
       // so constrained radii and inactive detail levels share an identity.
-      const key = [type, ...keys.map(k => geometry[k])].join(':');
+      const key = identity ? type + ':' + identity(values) : [type, ...keys.map(k => geometry[k])].join(':');
       return { geometry, key };
     },
     build(input: { type: string }) {
