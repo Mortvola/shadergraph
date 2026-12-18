@@ -17,9 +17,29 @@ function makeNode(type = 'Cube', props = {}) {
 
 // No draw, frame boundary or explicit cache flush between release and checks.
 function verifyImmediateEviction(check, device) {
-  const { counts, checkBuffers, restore } = trackGeometry(device);
+  const { counts, checkBuffers, ownership, restore } = trackGeometry(device);
   try {
     checkBuffers(0, 0, 'Before eviction tests');
+    const left = geometryManager.acquireCube(1, () => {});
+    const right = geometryManager.acquireMesh(shapes.box.defaults, 1, () => {});
+    const reserved = ownership('Unresolved material');
+    check(reserved.geometries === 1 && reserved.leases === 2 && reserved.reserved === 1 &&
+      reserved.cpuGeometryBytes === 1032 && reserved.gpuGeometryBytes === 1032,
+      'Cube and Mesh did not share a reservation');
+    const material = {};
+    left.selectBatch(material);
+    right.selectBatch();
+    const split = ownership('Private split');
+    check(split.reserved === 0 && split.shared === 1 && split.private === 1 &&
+      split.cpuInstanceBytes === 320000 && split.gpuInstanceBytes === 320000,
+      'Private batch or reservation alias counted incorrectly');
+    right.selectBatch(material);
+    const merged = ownership('Rejoined shared batch');
+    check(merged.shared === 1 && !merged.private && merged.leases === 2 &&
+      merged.cpuInstanceBytes === 160000 && merged.gpuInstanceBytes === 160000, 'Private storage retained');
+    left.release();
+    right.release();
+    checkBuffers(0, 0, 'Ownership probe cleanup');
     for (const { defaults } of Object.values(shapes)) {
       const stage = defaults.type;
       const acquire = materialId => geometryManager.acquireMesh(defaults, materialId, () => {});
@@ -54,7 +74,7 @@ function verifyImmediateEviction(check, device) {
 // Delay drawable preparation across microtask boundaries while allocating real
 // maximum-detail meshes. Count allocation-time peaks, including transient leases.
 async function verifyDelayedEdits(check, device) {
-  const { counts, checkBuffers, resetPeak, restore } = trackGeometry(device);
+  const { counts, checkBuffers, resetPeak, ownership, restore } = trackGeometry(device);
   const create = DrawableComponent.create;
   const requests = [];
   let panel;
@@ -66,6 +86,9 @@ async function verifyDelayedEdits(check, device) {
     };
     const geometry = { type: 'box', bevelRadius: 0.1, bevelSegments: 64 };
     panel = makeNode('Mesh', { geometry, materialId: 1 });
+    const bindings = [panel.binding];
+    const initial = ownership('Initial load', bindings);
+    check(initial.pending === 1 && !initial.displayed && initial.preparing === 1, 'Missing initial preparation');
     const finish = async index => {
       const request = requests[index];
       request.resolve({ drawable: request.batch });
@@ -77,6 +100,11 @@ async function verifyDelayedEdits(check, device) {
     const peak = resetPeak();
     const edit = async (width, materialId) => {
       panel.sceneObject.components.Mesh.applyModifications({ geometry: { width }, materialId }, false);
+      if (width === 2) {
+        const queued = ownership('Queued width', bindings);
+        check(queued.displayed === 1 && queued.queued === 1 && !queued.pending && !queued.preparing,
+          'Queued width acquired a replacement early');
+      }
       await Promise.resolve();
       check(panel.meshLoading && panel.meshDrawable === visible, 'Lost displayed panel while waiting');
     };
@@ -89,6 +117,9 @@ async function verifyDelayedEdits(check, device) {
     checkBuffers(2, 2, 'Independent material');
     await edit(304, 3);
     checkBuffers(1, 1, 'Waiting for capacity');
+    const blocked = ownership('Blocked replacement', bindings);
+    check(blocked.displayed === 1 && !blocked.pending && blocked.waiting === 1 && blocked.preparing === 2,
+      'Outstanding preparations counted as live leases');
     await finish(1);
     check(requests.length === 4 && panel.meshDrawable === visible, 'Stale completion displaced panel');
     checkBuffers(2, 2, 'Latest delayed replacement');
@@ -99,8 +130,11 @@ async function verifyDelayedEdits(check, device) {
       counts.builds === 4 && counts.buffers === 16 && counts.instanceBuffers === 12,
       'Exceeded delayed mesh budget ' + JSON.stringify({ peak, counts }));
     panel.releaseBindings();
+    const released = ownership('Released before completion', bindings);
+    check(!released.leases && released.preparing === 1 && !released.waiting, 'Unexpected work after disposal');
     await finish(2);
-    checkBuffers(0, 0, 'Delayed completion after disposal');
+    const settled = ownership('Delayed completion after disposal', bindings);
+    check(Object.values(settled).every(value => value === 0), 'Ownership survived final completion');
   } finally {
     panel?.releaseBindings();
     DrawableComponent.create = create;

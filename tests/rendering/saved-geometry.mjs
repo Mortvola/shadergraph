@@ -52,7 +52,7 @@ window.verifySavedGeometry = async ({
   materialManager.materialItems.set(1, new MaterialItem(materialManager,
     { id: 1, name: 'Fixture', shaderId: 1, properties: [] }));
 
-  let { counts, live, instances, restore, checkBuffers, resetPeak } = trackGeometry(device);
+  let { counts, live, instances, restore, checkBuffers, resetPeak, ownership } = trackGeometry(device);
   async function draw(expected, batches = 1, sample = false) {
     const before = { ...counts };
     renderer.scene.updateTransforms();
@@ -137,19 +137,28 @@ window.verifySavedGeometry = async ({
     }
 
     scene.removeScene();
+    const bindings = scene.root.children.map(node => node.binding);
+    const detached = ownership('Detached cached scene', bindings);
+    check(detached.displayed === 2 && detached.shared === 1, 'Scene detachment released active leases');
     const other = await cached.getItem();
-    await ready(other, other.root.children.map(rig => rig.children.find(n => n.cubeRuntime)));
+    const boxes = other.root.children.map(rig => rig.children.find(n => n.cubeRuntime));
+    await ready(other, boxes);
+    bindings.push(...boxes.map(node => node.binding));
     other.renderScene();
     await draw(2);
     other.removeScene();
     check(await active.getItem() === scene && first.cubeDrawable.drawable === shared, 'Cached scene rebuilt');
     scene.renderScene();
     await draw(2);
-    checkBuffers(1, 1, 'Cached scenes');
+    const retained = ownership('Cached scenes', bindings);
+    check(retained.displayed === 4 && retained.shared === 1 && retained.geometries === 1 &&
+      !retained.preparing && !retained.pending, 'Cached placement ownership changed');
     check(counts.builds === cycles + 1 && counts.buffers === 4 * (cycles + 1) && !counts.writes,
       'Rebuilt or rewrote geometry during editing or switching');
     project.releaseScenes(scene);
-    checkBuffers(0, 0, 'Project close');
+    const closed = ownership('Project close', bindings);
+    check(Object.values(closed).every(value => value === 0), 'Project retained mesh resources');
+    bindings.length = 0;
     const panels = await Scene.fromDescriptor(meshStage);
     const shadows = renderer.directionalShadows;
     const render = shadows.render;
@@ -344,7 +353,7 @@ window.verifySavedGeometry = async ({
     renderer = await Renderer.create(false);
     renderer.setCanvas(canvas);
     store.mainView = renderer;
-    ({ counts, live, instances, restore, checkBuffers, resetPeak } = trackGeometry(device));
+    ({ counts, live, instances, restore, checkBuffers, resetPeak, ownership } = trackGeometry(device));
     const lathes = await verifyLatheStress({ latheStage, ready, draw, counts, checkBuffers });
     const rotations = await verifyRotationStress({ gallery, shapes, ready, draw, counts, checkBuffers });
     const retention = await measureRetention({ workshop, ready, draw, counts, checkBuffers });
@@ -352,7 +361,8 @@ window.verifySavedGeometry = async ({
     const error = await device.popErrorScope();
     check(!error, error?.message);
     const total = Object.fromEntries(Object.keys(counts).map(key => [key, originalRenderer[key] + counts[key]]));
-    return { cycles, reloads, rotations, lathes, retention, stress, total, liveAfterClose: live.size + instances.size };
+    return { cycles, reloads, rotations, lathes, retention, stress, total, ownership: { detached, retained, closed },
+      liveAfterClose: live.size + instances.size };
   } finally {
     renderer.clearCanvas(canvas);
     restore();

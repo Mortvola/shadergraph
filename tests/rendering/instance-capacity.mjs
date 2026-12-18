@@ -11,7 +11,7 @@ import { trackGeometry } from './geometry-probe.mjs';
 // Use lightweight render nodes so this measures actual WebGPU submissions
 // without constructing thousands of editor objects. Material 1 is the lit fixture.
 export async function verifyInstanceCapacity(check, renderer, device) {
-  const { counts, checkBuffers, restore, instances } = trackGeometry(device);
+  const { counts, checkBuffers, restore, instances, ownership } = trackGeometry(device);
   const root = new RenderNode();
   renderer.scene.addNode(root);
   const pass = renderer.deferredRenderPass;
@@ -61,7 +61,10 @@ export async function verifyInstanceCapacity(check, renderer, device) {
       const draws = alternate ? expected * 2 - Number(size % capacity === 1) : expected;
       check(batches.length === expected && counts.draws - before.draws === draws &&
         counts.instances - before.instances === size, 'Incorrect submission at ' + size);
-      checkBuffers(1, Math.max(1, expected), 'Capacity ' + size);
+      const snapshot = ownership('Capacity ' + size);
+      check(snapshot.geometries === 1 && snapshot.leases === leases.length && snapshot.shared === 1 &&
+        !snapshot.private && !snapshot.reserved && snapshot.overflow === Math.max(0, expected - 1),
+        'Unexpected overflow ownership at ' + size);
       check(counts.builds === 1 && counts.buffers === 4 && !counts.writes, 'Overflow rebuilt geometry');
       if (!size) {
         check(!selected, 'Disabled placement retained a stale outline');

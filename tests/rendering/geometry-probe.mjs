@@ -103,11 +103,72 @@ export function trackGeometry(device, include = () => true) {
     if (geometryBytes !== expectedBytes) throw new Error(stage + ' unaccounted geometry bytes');
   }
 
+  // Sample isolated managed scenes at stable checkpoints. Return numbers only
+  // so saving the measurements cannot keep retired meshes or bindings alive.
+  function ownership(stage, bindings) {
+    const entries = geometryManager.entries;
+    const result = {
+      geometries: entries.size, leases: 0, reserved: 0, shared: 0, private: 0, overflow: 0,
+      cpuGeometryBytes: 0, gpuGeometryBytes: geometryBytes, cpuInstanceBytes: 0, gpuInstanceBytes: instanceBytes,
+    };
+    const buffers = new Set();
+    function account(mesh, resource) {
+      if (mesh.resource !== resource || mesh.disposed) throw new Error(stage + ' invalid batch resource');
+      result.cpuInstanceBytes += mesh.modelMatrices.byteLength + mesh.inverseModelMatrices.byteLength +
+        mesh.instanceInfo.arrayBuffer.byteLength;
+      for (const buffer of [mesh.modelMatrixBuffer, mesh.inverseModelMatrixBuffer, mesh.instanceColorBuffer]) {
+        if (!instances.has(buffer) || buffers.has(buffer)) throw new Error(stage + ' invalid instance buffer owner');
+        buffers.add(buffer);
+      }
+    }
+    for (const { resource, users, batches } of entries.values()) {
+      result.leases += users.size;
+      for (const key of ['vertices', 'normals', 'texcoords', 'indices']) {
+        result.cpuGeometryBytes += resource.data.byteLength(key);
+      }
+      // A resolved batch may still serve as the reservation for its material.
+      const groups = new Set([...batches.reservations.values(), ...batches.resolved.values()]);
+      let references = 1;
+      for (const { mesh, key, asset } of groups) {
+        if (key === undefined) result.reserved++;
+        else if (asset === undefined) result.private++;
+        else result.shared++;
+        account(mesh, resource);
+        references++;
+        if (!mesh.overflow) continue;
+        if (!mesh.overflow.owners.has(mesh)) throw new Error(stage + ' unregistered overflow');
+        for (const extra of mesh.overflow.batches) {
+          account(extra, resource);
+          result.overflow++;
+          references++;
+        }
+      }
+      if (resource.references !== references) throw new Error(stage + ' unexpected geometry reference count');
+    }
+    checkBuffers(result.geometries, result.reserved + result.shared + result.private + result.overflow, stage);
+    if (bindings) {
+      // The caller supplies all bindings, including disposed ones being
+      // observed until their superseded asynchronous preparations settle.
+      let displayed = 0, pending = 0, queued = 0, waiting = 0, preparing = 0;
+      for (const binding of bindings) {
+        if (binding.current) displayed++;
+        if (binding.pending) pending++;
+        if (binding.queued === 'microtask') queued++;
+        if (binding.queued === 'waiting') waiting++;
+        if (binding.firstMaterial !== undefined) preparing++;
+        if (binding.secondMaterial !== undefined) preparing++;
+      }
+      if (displayed + pending !== result.leases) throw new Error(stage + ' unaccounted placement leases');
+      Object.assign(result, { displayed, pending, queued, waiting, preparing });
+    }
+    return result;
+  }
+
   function restore() {
     queue.writeBuffer = write;
     device.createBuffer = create;
     Mesh.prototype.render = render;
     GeometryBuilder.prototype.finish = generate;
   }
-  return { counts, live, instances, restore, checkBuffers, resetPeak };
+  return { counts, live, instances, restore, checkBuffers, resetPeak, ownership };
 }

@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4 and M5.0 through M5.4 complete. M5.5 resource lifetime verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.4 and M5.5.0 complete. M5.5.1 deletion and history verification is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -781,6 +781,11 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.4.3](#m543) Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
   - [x] [M5.4.4](#m544) Repeat the editing benchmarks and publish comparisons.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
+  - [x] [M5.5.0](#m550) Audit ownership, define lifetime expectations and identify measurement gaps.
+  - [ ] M5.5.1 Verify deletion, component removal, undo/redo and shared ownership.
+  - [ ] M5.5.2 Verify scene switching, caching and project closure with shared, private and overflow batches.
+  - [ ] M5.5.3 Verify renderer recreation, device invalidation and outstanding asynchronous work.
+  - [ ] M5.5.4 Repeat lifecycle stress tests and publish resource and memory measurements.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
 
 <a id="m50"></a>
@@ -1258,6 +1263,51 @@ All draw counts, geometry builds, measured buffer capacities and warm instance u
 Run `npm run test:inspector-saved` with the matching game-server checkout (`502b739`). Read the `Mesh editing trials` JSON for individual gestures. Use `bevel.preview.publicationMs` and `bevel.preview.frameMs` for the 63 samples in request order. For historical runs, add the two timers to M5.4.0 without changing its expected pending buffers. Use the [M5.3.3 commands](#m533) for grid and read-only room comparisons. Keep benchmark processes sequential.
 
 The 31 revisited bevel radii still rebuild, and each new batch reserves 160,000 instance bytes even for a single edited placement. Separate input events can still produce separate builds. Keep [immediate eviction](#m511) and evaluate remaining costs with higher-detail shapes before introducing a cache. M5.5 should verify disposal during pending work, scene switching and renderer recreation, including private and overflow batches.
+
+<a id="m550"></a>
+### M5.5.0 — Mesh ownership and lifetime audit
+
+**2026-12-18.** A cached scene keeps its mesh leases when it leaves the viewport. Permanent removal releases those leases. The lifetime checks therefore count the placements that still own resources across the entire project, including inactive scenes. The final project-close checkpoint requires zero managed resources in an isolated fixture.
+
+#### Ownership and release points
+
+| Owner | Resources | Release or transfer |
+| --- | --- | --- |
+| [SceneProjectItem](../src/Project/Types/SceneProjectItem.ts) and [Project](../src/Project/Types/Project.ts) | Loaded scenes, including inactive scenes | Switching calls `Scene.removeScene()` and retains the cached scene. `Project.releaseScenes()` disposes cached items and the active scene if it was outside the project tree. A load that finishes after item disposal must discard its scene. |
+| [Scene](../src/Scene/Types/Scene.ts) and [SceneNode](../src/Scene/Types/SceneNode.ts) | One binding per active Mesh or legacy Cube component on a placement | Reparenting preserves bindings. Removing the component disposes its binding. Removing a subtree from the scene index or disposing the scene releases bindings throughout that subtree. |
+| [MeshBinding](../src/Renderer/MeshBinding.ts) | One displayed lease and at most one pending replacement | The previous drawable survives until successful publication. Failure releases the replacement. Superseding an edit revokes stale publication rights. Disposal cancels queued work and releases leases without waiting for shared material loads. |
+| [GeometryManager](../src/Renderer/GeometryManager.ts) | One entry per live effective geometry key on the current device | Every lease belongs to one entry and one batch. Final release evicts the entry immediately. Device invalidation removes old entries before callbacks can reacquire the same keys. |
+| [MeshBatchPool](../src/Renderer/MeshBatchPool.ts) | Material reservations, resolved shared batches and placement-private batches | A batch can appear in both maps. Count its users once. Splitting and rejoining transfer users. Zero users dispose the batch and any overflow. |
+| [Drawable](../src/Renderer/Drawables/Drawable.ts) and [SceneGraph](../src/Renderer/Drawables/SceneNodes/SceneGraph.ts) | Extra batches beyond 1,000 submitted instances per base batch | The parent drawable owns overflow. The graph registers it for cleanup. Frame completion trims unused batches. Changing graphs on overflow allocation, clearing the canvas or disposing the parent clears the old pool. Overflow adds no placement leases. |
+| [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) | CPU surface data and four immutable GPU buffers | One reference belongs to the manager and one to each live mesh batch, including overflow. The final reference destroys all four buffers. A separately owned batch can outlive manager eviction and must be disposed by its owner. |
+
+#### Measurement contract
+
+The test-only [geometry probe](../tests/rendering/geometry-probe.mjs) exposes `ownership(stage, bindings)` for isolated managed fixtures. Take snapshots after a transition, outside timed frames. The result contains numbers only. Supply all relevant bindings, including retired bindings when checking late completions, to include the asynchronous counters.
+
+- **Geometry.** Count typed-array bytes once per managed surface. Count GPU buffer sizes separately because uploads may include alignment padding. Verify the device, key, reference count and ownership of live buffers.
+- **Instances.** Distinguish unresolved reservations, shared and private base batches, and overflow. Each batch reserves 128,000 CPU matrix bytes plus 32,000 packed instance bytes and three GPU buffers totaling 160,000 bytes. The CPU figure here includes the packed data omitted from the matrix-only [M5.3.3](#m533) metric.
+- **Work.** Displayed plus pending leases must equal the manager's lease total when the complete binding list is supplied. Count queued microtasks, requests waiting for capacity and occupied preparation slots separately. A superseded preparation can remain outstanding with no lease. Verify immediate release, then settle delayed promises and require all counters to reach zero.
+- **Scope.** The snapshot assumes all tracked buffers belong to managed meshes. Use dedicated checks for unmanaged copies, billboards and intentionally idle retention experiments. CPU byte counts exclude JavaScript object overhead, winding scratch arrays and objects still reachable through obsolete promises. GPU counts report explicit buffer lifetime. Neither counter measures process memory, garbage collection or physical driver reclamation.
+
+#### Baseline checkpoints
+
+Run `npm run test:inspector-saved` and inspect the `ownership` section of the [saved-scene results](../tests/rendering/saved-geometry.mjs). These checkpoints use two scenes containing identical cubes. Each byte column gives the amount on each side, CPU and GPU, for this fixture.
+
+| Checkpoint | Displayed leases | Surfaces | Shared batches | Geometry bytes per side | Instance bytes per side |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First scene detached and cached | 2 | 1 | 1 | 1,032 | 160,000 |
+| Both scenes cached after switching back | 4 | 1 | 1 | 1,032 | 160,000 |
+| Project closed | 0 | 0 | 0 | 0 | 0 |
+
+Run `npm run test:rendering` for the [ownership checks](../tests/rendering/geometry-lifetime.mjs) and [instance capacity checks](../tests/rendering/instance-capacity.mjs). A Cube and equivalent Mesh shared one reservation. A private split doubled instance storage to 320,000 bytes per side. Rejoining restored 160,000 bytes. At 2,001 submitted placements one base batch used two overflow batches. In the delayed replacement fixture, disposal left one outstanding preparation and zero leases. All counters reached zero after completion.
+
+#### Remaining coverage and acceptance
+
+- **M5.5.1.** Exercise shared Mesh and Cube placements, private splits, component and subtree removal during replacement, reparenting, undo and redo. Verify sibling identities, immediate final eviction, and fresh acquisition after eviction. No late completion may restore a deleted placement.
+- **M5.5.2.** Combine private and overflow batches with cached scene switches. Check before and after the next frame because overflow trimming occurs at frame completion. Cover project closure during loading and an active scene outside the project tree. Verify ownership before closure and zero resources after disposal.
+- **M5.5.3.** The current renderer recreation test closes scenes and restarts tracking after renderer initialization because 2D buffers share instance labels. Track surviving mesh ownership across that gap. Distinguish same-device canvas replacement from device loss. Test queued and blocked edits, including bindings without a displayed lease, and stale callbacks after reacquisition. Automatic renderer recovery is outside this verification.
+- **M5.5.4.** Repeat the combined transitions. Compare equivalent checkpoints for growth, publish peak and final byte counts, and report asynchronous work before and after settlement. Keep instrumentation out of production paths.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
