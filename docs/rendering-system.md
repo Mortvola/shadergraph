@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.4.0 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.1 is next.
+**Status — R1.4.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.2 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -68,7 +68,7 @@ Standard PBR and custom graphs should generate the same GPU surface values. Use 
 
 ### Texture conventions
 
-R1.4.0 defines the [sampling contract](../src/Renderer/Textures/TextureInterpretation.ts). The table describes how the renderer will use it from R1.4.1 onward. The current renderer still uses the [legacy path](rendering-r1.0.md) for all samples.
+Open the gear on each **Sample Texture** node to select **Interpretation**. Legacy is the default for both new and existing nodes. Use **sRGB Color** for encoded colors and **Linear Data** for raw channels such as masks, normal maps and ORM. The [sampling contract](../src/Renderer/Textures/TextureInterpretation.ts) applies to every lighting model.
 
 | Sample Texture `settings.interpretation` | View of RGBA8 storage | Meaning |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 - [x] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose Base Color, Metallic and Roughness. Compare a standard material and an equivalent custom graph under the same light.
 - [ ] **R1.4 — Texture semantics, normals and ORM.**
   - [x] **R1.4.0 — Sampling and compatibility contracts.** Define interpretations and channels. Verify shared texture views, filtering, sampler identity and graph round trips.
-  - [ ] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
+  - [x] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
   - [ ] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
   - [ ] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
   - [ ] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
@@ -125,6 +125,16 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.4.1 color and data sampling — December 18, 2026
+
+1. Connect a texture property to two Sample Texture nodes. Use a PNG with middle gray and partially transparent pixels. Set one node to sRGB Color and the other to Linear Data. Preview each red channel. The sRGB value for byte 128 is about 0.216 and the linear value is about 0.502. Alpha agrees between the two.
+2. Connect the color sample to Display and use the data sample as a scalar. Undo and redo an interpretation edit. Save and reopen the shader. The material still exposes a single texture selector. Replacing that texture updates both samples.
+3. Toggle Flip Y on an asymmetric texture in the Project panel. Both samples should flip together, including any other materials using that asset.
+
+The compiler builds one binding per active property and interpretation. The [texture manager](../src/Renderer/Textures/TextureManager.ts) caches the sRGB and linear views of one RGBA8 allocation. These reads disable browser color conversion and alpha premultiplication during image decoding. Legacy reads use a separate allocation only when requested because the existing decoder can change transparent pixels. Flip Y refreshes resident allocations in place after the save succeeds.
+
+The [browser regression](../tests/rendering/texture-sampling.mjs) uses a real two-row PNG with simulated HTTP responses. It checks GPU values including transparent blue, shared views and samplers, material overrides, undo/redo, save/reopen, and successful and rejected Flip Y changes. The read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all nine [R1.3 capture hashes](../tests/performance/rendering-r1.3.json) and the Music Room input digest. The room retained 230 mesh draws, 102,681,840 sampled texture bytes and 191,604 steady upload bytes.
 
 #### R1.4.0 contract checks — December 18, 2026
 
@@ -231,4 +241,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.4.1 color and data sampling for Sample Texture nodes.
+**Next step.** Implement R1.4.2 Base Color, Metallic and Roughness texture inputs for Standard PBR.

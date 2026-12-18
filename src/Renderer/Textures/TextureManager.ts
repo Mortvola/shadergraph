@@ -2,6 +2,7 @@ import { runInAction } from 'mobx';
 import Http from '../../Http/src';
 import { gpu } from '../Gpu';
 import Texture from './Texture';
+import { textureViewFormat, type TextureInterpretation } from './TextureInterpretation';
 
 type TextureMeta = {
   name: string,
@@ -36,39 +37,98 @@ class TextureManager {
     }
   }
 
-  public async setFlipY(texture: Texture, flipY: boolean): Promise<void> {
-    if (texture.updatingFlipY || texture.flipY === flipY) {
-      return;
-    }
+  private uploads = new WeakMap<Texture, Promise<void>>();
+  private views = new WeakMap<GPUTexture, Map<GPUTextureFormat, GPUTextureView>>();
 
+  // Serialize first uploads and Flip Y per asset so late decodes never restore the old orientation.
+  private async enqueue(texture: Texture, work: () => Promise<void>) {
+    const previous = this.uploads.get(texture);
+    const next = previous ? previous.then(work, work) : work();
+    this.uploads.set(texture, next);
+    try {
+      await next;
+    } finally {
+      if (this.uploads.get(texture) === next) this.uploads.delete(texture);
+    }
+  }
+
+  private view(texture: GPUTexture, format: GPUTextureFormat) {
+    let views = this.views.get(texture);
+    if (!views) {
+      views = new Map();
+      this.views.set(texture, views);
+    }
+    let view = views.get(format);
+    if (!view) {
+      view = texture.createView({ format });
+      views.set(format, view);
+    }
+    return view;
+  }
+
+  public async getView(id: number, interpretation: TextureInterpretation) {
+    const asset = await this.get(id);
+    if (!asset) return;
+    const explicit = interpretation !== 'legacy';
+    const key = explicit ? 'explicitTexture' : 'texture';
+    if (!asset[key]) {
+      await this.enqueue(asset, async () => {
+        if (asset[key]) return;
+        const image = await this.decode(await this.loadFile(id), explicit);
+        try {
+          const texture = gpu.device.createTexture({
+            format: 'rgba8unorm',
+            viewFormats: explicit ? ['rgba8unorm-srgb'] : [],
+            size: { width: image.width, height: image.height },
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+          });
+          try {
+            this.copyImage(image, texture, asset.flipY);
+            asset[key] = texture;
+          } catch (error) {
+            texture.destroy();
+            throw error;
+          }
+        } finally {
+          image.close();
+        }
+      });
+    }
+    return this.view(asset[key]!, textureViewFormat(interpretation));
+  }
+
+  public async setFlipY(texture: Texture, flipY: boolean): Promise<void> {
+    if (texture.updatingFlipY || texture.flipY === flipY) return;
     runInAction(() => { texture.updatingFlipY = true; });
     try {
-      const image = await this.loadImage(texture.id);
-      if (!image) {
-        throw new Error('Could not reload the texture image.');
-      }
-
-      try {
-        const target = texture.texture;
-        if (image.width !== target.width || image.height !== target.height) {
-          throw new Error('The texture size changed. Reload the editor and try again.');
+      await this.enqueue(texture, async () => {
+        const updates = new Map<GPUTexture, ImageBitmap>();
+        try {
+          const file = texture.texture || texture.explicitTexture ? await this.loadFile(texture.id) : null;
+          if (file && texture.texture) updates.set(texture.texture, await this.decode(file, false));
+          if (file && texture.explicitTexture) updates.set(texture.explicitTexture, await this.decode(file, true));
+          for (const [target, image] of updates) {
+            if (image.width !== target.width || image.height !== target.height) {
+              throw new Error('The texture size changed. Reload the editor and try again.');
+            }
+          }
+          const response = await Http.patch(`/api/textures/${texture.id}`, { flipY });
+          if (!response.ok) {
+            throw new Error(await response.errorMessage('Could not save Flip Y.'));
+          }
+          for (const [target, image] of updates) this.copyImage(image, target, flipY);
+          runInAction(() => { texture.flipY = flipY; });
+        } finally {
+          for (const image of updates.values()) image.close();
         }
-
-        const response = await Http.patch(`/api/textures/${texture.id}`, { flipY });
-        if (!response.ok) {
-          throw new Error(await response.errorMessage('Could not save Flip Y.'));
-        }
-
-        this.copyImage(image, target, flipY);
-        runInAction(() => { texture.flipY = flipY; });
-      }
-      finally {
-        image.close();
-      }
-    }
-    finally {
+      });
+    } finally {
       runInAction(() => { texture.updatingFlipY = false; });
     }
+  }
+
+  public getFallbackView() {
+    return this.view(this.getFallbackTexture(), 'rgba8unorm');
   }
 
   public getFallbackTexture(): GPUTexture {
@@ -98,49 +158,30 @@ class TextureManager {
     }
 
     const body = await response.body();
-    const gpuTexture = await this.retrieveTexture(id, body.flipY);
-    if (!gpuTexture) {
-      return undefined;
-    }
-
-    const texture = new Texture(id, body.name, body.flipY, gpuTexture);
+    const texture = new Texture(id, body.name, body.flipY);
     this.textures.set(id, texture);
     return texture;
   }
 
-  private async loadImage(id: number): Promise<ImageBitmap | undefined> {
+  private async loadFile(id: number) {
     const response = await Http.get(`/api/textures/${id}/file`);
-    if (response.ok) {
-      return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
-    }
+    if (!response.ok) throw new Error('Could not load the texture image.');
+    return response.blob();
+  }
+
+  private decode(file: Blob, explicit: boolean) {
+    return createImageBitmap(file, {
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: explicit ? 'none' : 'default',
+    });
   }
 
   private copyImage(image: ImageBitmap, texture: GPUTexture, flipY: boolean): void {
     gpu.device.queue.copyExternalImageToTexture(
       { source: image, flipY },
-      { texture },
+      { texture, premultipliedAlpha: false },
       { width: image.width, height: image.height },
     );
-  }
-
-  private async retrieveTexture(id: number, flipY: boolean): Promise<GPUTexture | undefined> {
-    const image = await this.loadImage(id);
-    if (!image) {
-      return undefined;
-    }
-
-    try {
-      const texture = gpu.device.createTexture({
-        format: 'rgba8unorm',
-        size: { width: image.width, height: image.height },
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-      });
-      this.copyImage(image, texture, flipY);
-      return texture;
-    }
-    finally {
-      image.close();
-    }
   }
 }
 

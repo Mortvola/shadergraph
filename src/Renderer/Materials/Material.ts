@@ -57,7 +57,7 @@ class Material implements MaterialInterface {
   hasMissingTextures: boolean;
 
   private textureIds: number[];
-  private textures: (GPUTexture | undefined)[];
+  private textures: (GPUTextureView | undefined)[];
   private defaultsRevision = 0;
   private plans: Partial<Record<Slot, ReturnType<typeof compileUniforms>>> = {};
   private instances = new WeakMap<MaterialRuntime, { uniforms: UniformValues, material?: Material }>();
@@ -96,7 +96,7 @@ class Material implements MaterialInterface {
     shaderDescriptor: ShaderDescriptor | null,
     pipeline: PipelineInterface,
     textureIds: number[],
-    textures: (GPUTexture | undefined)[],
+    textures: (GPUTextureView | undefined)[],
     fragProperties?: PropertyInterface[],
     vertProperties?: PropertyInterface[],
     shaderId?: number,
@@ -127,7 +127,7 @@ class Material implements MaterialInterface {
     }
   }
 
-  private createBindings(stageBindings: StageBindings, textures: (GPUTexture | undefined)[],
+  private createBindings(stageBindings: StageBindings, textures: (GPUTextureView | undefined)[],
     overrides?: PropertyInterface[]): MaterialBindings {
     const [uniformsBuffer, bindGroup] = this.createBindGroup(stageBindings, textures);
     const bindings: MaterialBindings = { stageBindings, uniformsBuffer, bindGroup };
@@ -201,7 +201,7 @@ class Material implements MaterialInterface {
     );
 
     const textureIds = Material.getTextureIds(pipeline.fragmentStageBindings, materialDescriptor?.properties);
-    const textures = await Material.loadTextures(textureIds);
+    const textures = await Material.loadTextures(textureIds, pipeline.fragmentStageBindings);
 
     return new Material(
       shaderDescriptor ?? null,
@@ -223,13 +223,17 @@ class Material implements MaterialInterface {
       });
   }
 
-  private static loadTextures(ids: number[]): Promise<(GPUTexture | undefined)[]> {
-    return Promise.all(ids.map(async (id) => {
-      const texture = await textureManager.get(id).catch(() => undefined);
-      if (!texture) {
-        console.warn(`Could not load material texture ${id}.`);
+  private static loadTextures(ids: number[], bindings?: StageBindings | null) {
+    const slots = bindings?.properties.filter(p => p.value.dataType === 'texture2D');
+    return Promise.all(ids.map(async (id, index) => {
+      const interpretation = slots?.[index].textureBinding?.interpretation ?? 'legacy';
+      try {
+        const view = await textureManager.getView(id, interpretation);
+        if (view) return view;
+      } catch (error) {
+        console.warn(`Could not load material texture ${id}.`, error);
       }
-      return texture?.texture;
+      return undefined;
     }));
   }
 
@@ -246,7 +250,7 @@ class Material implements MaterialInterface {
       return;
     }
 
-    const textures = await Material.loadTextures(ids);
+    const textures = await Material.loadTextures(ids, bindings.stageBindings);
     if (update !== this.textureUpdate) {
       return;
     }
@@ -261,7 +265,7 @@ class Material implements MaterialInterface {
 
   createBindGroup(
     bindings: StageBindings,
-    textures: (GPUTexture | undefined)[],
+    textures: (GPUTextureView | undefined)[],
     uniformsBuffer: GPUBuffer | null = null,
   ): [GPUBuffer | null, GPUBindGroup] {
     let entries: GPUBindGroupEntry[] = [];
@@ -279,9 +283,9 @@ class Material implements MaterialInterface {
         numBindings += 1
       }
       else if (property.value.dataType === 'texture2D') {
-        const texture = textures[textureIndex] ?? textureManager.getFallbackTexture();
+        const view = textures[textureIndex] ?? textureManager.getFallbackView();
         entries.push({
-          binding: numBindings, resource: texture.createView(),
+          binding: numBindings, resource: view,
         })
 
         textureIndex += 1

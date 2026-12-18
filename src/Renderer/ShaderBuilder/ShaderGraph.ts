@@ -130,14 +130,6 @@ class ShaderGraph {
       return dataType;
     }
 
-    const space = (dataType: DataType) => {
-      if (dataType !== 'texture2D' && dataType !== 'sampler') {
-        return '<uniform>';
-      }
-
-      return '';
-    }
-
     let fragmentBody = '';
 
     let vertBindings = '';
@@ -192,9 +184,10 @@ class ShaderGraph {
 
     for (let i = 0; i < fragProperties.length; i += 1) {
       if (fragProperties[i].value.dataType === 'texture2D' || fragProperties[i].value.dataType === 'sampler') {
+        const property = fragProperties[i];
+        const name = property.textureBinding?.name ?? property.name;
         fragBindings = fragBindings.concat(
-          // eslint-disable-next-line @stylistic/max-len
-          `@group(${group}) @binding(${numFragBindings}) var${space(fragProperties[i].value.dataType)} ${fragProperties[i].name}: ${bindingType(fragProperties[i].value.dataType)};\n`,
+          `@group(${group}) @binding(${numFragBindings}) var ${name}: ${bindingType(property.value.dataType)};\n`,
         )
 
         numFragBindings += 1;

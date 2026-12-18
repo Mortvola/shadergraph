@@ -9,14 +9,14 @@ class Texture extends Entity implements TextureInterface {
   @observable
   accessor updatingFlipY = false;
 
-  texture: GPUTexture;
+  // Upload each representation lazily. Explicit color and data views share the same bytes.
+  texture?: GPUTexture;
+  explicitTexture?: GPUTexture;
 
-  constructor(id: number, name: string, flipY: boolean, texture: GPUTexture) {
+  constructor(id: number, name: string, flipY: boolean) {
     super(id, name)
 
     this.flipY = flipY;
-
-    this.texture = texture;
   }
 }
 

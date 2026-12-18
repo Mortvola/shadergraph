@@ -75,6 +75,37 @@ const nodeTable: { name: string, constructor: NodeConstructor }[] = [
   { name: 'VertexColor', constructor: VertexColor },
 ]
 
+// One authored property can feed multiple sample nodes, including Texture Size.
+// Keep its original WGSL name for the first view and allocate aliases only for additional views.
+function bindTextureViews(properties: PropertyInterface[], samples: Map<PropertyInterface, SampleTexture[]>) {
+  if (!samples.size) return properties;
+  const names = new Set(properties.map(p => p.name));
+  let index = 0;
+  return properties.flatMap(property => {
+    const uses = samples.get(property);
+    if (!uses) return property;
+    const views = new Map<string, PropertyInterface>();
+    for (const sample of uses) {
+      const { interpretation } = sample;
+      let binding = views.get(interpretation);
+      if (!binding) {
+        let name = property.name;
+        if (views.size) {
+          do { name = `sampledTexture${index++}`; } while (names.has(name));
+          names.add(name);
+        }
+        binding = {
+          name: property.name, value: property.value, builtin: property.builtin, propertyId: property.propertyId,
+          textureBinding: { name, interpretation },
+        };
+        views.set(interpretation, binding);
+      }
+      sample.textureName = binding.textureBinding?.name;
+    }
+    return [...views.values()];
+  });
+}
+
 class StageGraph {
   nodes: GraphNodeInterface[] = [];
 
@@ -307,11 +338,13 @@ class StageGraph {
 
     // Clear the node priorities
     for (const node of this.nodes) {
+      if (node instanceof SampleTexture) node.textureName = undefined;
       node.priority = null;
       node.setVarName(null);
     }
 
     const properties: PropertyInterface[] = [];
+    const samples = new Map<PropertyInterface, SampleTexture[]>();
 
     if (!previewPort && display) {
       if (!['unlit', 'blinn-phong', 'pbr'].includes(display.model)) {
@@ -372,6 +405,12 @@ class StageGraph {
           // create a property for that sampler descriptor.
           if (node.type === 'SampleTexture' && node.inputPorts[0].edge) {
             const sampleTexture = (node as SampleTexture);
+            const source = node.inputPorts[0].edge.output.node;
+            if (isPropertyNode(source)) {
+              const uses = samples.get(source.property) ?? [];
+              uses.push(sampleTexture);
+              samples.set(source.property, uses);
+            }
             const settings = sampleTexture.samplerSettings;
             const samplerKey = JSON.stringify(settings);
             const sampler = properties.find((p) => (
@@ -412,6 +451,8 @@ class StageGraph {
       }
     }
 
+    const bindings = bindTextureViews(properties, samples);
+
     // Generate the code
 
     // Only consider nodes that have had their priority set and
@@ -445,7 +486,7 @@ class StageGraph {
       body = text.concat(body);
     }
 
-    return [body, properties, settings];
+    return [body, bindings, settings];
   }
 }
 

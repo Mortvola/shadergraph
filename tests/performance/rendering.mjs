@@ -153,7 +153,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     const coldMs = performance.now() - start;
     const cold = { ...counts };
     const warm = await uploads(device.queue, instances, draw);
-    const textures = [...textureManager.textures.values()].map(t => t.texture);
+    const textures = [...textureManager.textures.values()].flatMap(t => [t.texture, t.explicitTexture]).filter(Boolean);
     check(textures.length === (projectId ? 100 : 1), 'Unexpected loaded textures ' + textures.length);
     const memory = { geometryBytes: bytes(probe.live), instanceBytes: bytes(instances),
       sampledTextureBytes: textures.reduce((sum, t) => sum + t.width * t.height * 4, 0),

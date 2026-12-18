@@ -34,11 +34,19 @@ export async function verifyTextureInterpretation(device, check) {
   const texture = device.createTexture({
     size: [2, 1], format, viewFormats: [color], usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
+  try {
+    device.queue.writeTexture({ texture }, new Uint8Array([128, 64, 0, 96, 0, 0, 255, 0]), {}, [2, 1]);
+    await verifySamples(device, check, texture.createView({ format }), texture.createView({ format: color }));
+  } finally {
+    texture.destroy();
+  }
+}
+
+export async function verifySamples(device, check, raw, encoded, flipped = false) {
   const size = 4 * 4 * Float32Array.BYTES_PER_ELEMENT;
   const output = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const read = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   try {
-    device.queue.writeTexture({ texture }, new Uint8Array([128, 64, 0, 96, 0, 0, 255, 0]), {}, [2, 1]);
     const module = device.createShaderModule({ code: `
       @group(0) @binding(0) var raw: texture_2d<f32>;
       @group(0) @binding(1) var encoded: texture_2d<f32>;
@@ -54,8 +62,8 @@ export async function verifyTextureInterpretation(device, check) {
     const group = device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: texture.createView({ format }) },
-        { binding: 1, resource: texture.createView({ format: color }) },
+        { binding: 0, resource: raw },
+        { binding: 1, resource: encoded },
         { binding: 2, resource: device.createSampler({ minFilter: 'linear', magFilter: 'linear' }) },
         { binding: 3, resource: { buffer: output } },
       ],
@@ -71,8 +79,10 @@ export async function verifyTextureInterpretation(device, check) {
     await read.mapAsync(GPUMapMode.READ);
     const actual = new Float32Array(read.getMappedRange());
     const expected = [
-      128 / 255, 64 / 255, 0, 96 / 255,
-      0.21586, 0.05127, 0, 96 / 255,
+      ...(flipped ? [0, 0, 1, 0, 0, 0, 1, 0] : [
+        128 / 255, 64 / 255, 0, 96 / 255,
+        0.21586, 0.05127, 0, 96 / 255,
+      ]),
       64 / 255, 32 / 255, 0.5, 48 / 255,
       0.10793, 0.025635, 0.5, 48 / 255,
     ];
@@ -82,6 +92,5 @@ export async function verifyTextureInterpretation(device, check) {
   } finally {
     read.destroy();
     output.destroy();
-    texture.destroy();
   }
 }

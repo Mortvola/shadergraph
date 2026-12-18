@@ -2,6 +2,7 @@ import React from 'react';
 import styles from './SampleTextureSettings.module.scss';
 import type SampleTexture from '../Renderer/ShaderBuilder/Nodes/SampleTexture';
 import { observer } from 'mobx-react-lite';
+import { textureInterpretation } from '../Renderer/Textures/TextureInterpretation';
 import { runInAction } from 'mobx';
 
 type PropsType = {
@@ -23,6 +24,15 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
     onChange();
   };
 
+  const changeInterpretation = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = textureInterpretation(event.target.value);
+    runInAction(() => {
+      if (value === 'legacy') delete node.settings.interpretation;
+      else node.settings.interpretation = value;
+    });
+    onChange();
+  };
+
   const handlePointerDown: React.MouseEventHandler = (event) => {
     event.stopPropagation()
   }
@@ -33,6 +43,15 @@ const SampleTextureSettings: React.FC<PropsType> = observer(({
 
   return (
     <div className={styles.settings} style={style} onPointerDown={handlePointerDown} onClick={handleClick}>
+      <label>
+        Interpretation:
+        <select value={node.interpretation} onChange={changeInterpretation}>
+          <option value="legacy">Legacy</option>
+          <option value="srgb">sRGB Color</option>
+          <option value="linear">Linear Data</option>
+        </select>
+      </label>
+
       <label>
         U Address Mode:
         <select value={node.settings.addressModeU} onChange={changeSetting('addressModeU')}>

@@ -20,6 +20,7 @@ export type SampleTextureSettings = {
 }
 
 class SampleTexture extends OperationNode {
+  textureName?: string;
   samplerName: string | null = null;
 
   @observable
@@ -89,7 +90,7 @@ class SampleTexture extends OperationNode {
   }
 
   getExpression(editMode: boolean): [string, DataType] {
-    const [texture] = this.inputPorts[0].getValue(editMode);
+    const texture = this.textureName ?? this.inputPorts[0].getValue(editMode)[0];
     if (!texture) {
       return ['vec4f(1.0, 0.0, 1.0, 1.0)', 'vec4f'];
     }

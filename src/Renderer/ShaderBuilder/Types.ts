@@ -1,3 +1,4 @@
+import type { TextureInterpretation } from '../Textures/TextureInterpretation';
 import type { DataType, GraphNodeDescriptor, NodeType, ValueType } from './GraphDescriptor';
 import type GraphNotification from './GraphNotification';
 
@@ -136,6 +137,8 @@ export interface ValueInterface {
 }
 
 export interface PropertyInterface {
+  // Compiled binding only. Material overrides still address the original property name.
+  textureBinding?: { name: string, interpretation: TextureInterpretation };
   propertyId?: string;
   name: string;
 

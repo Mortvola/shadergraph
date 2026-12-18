@@ -1,4 +1,5 @@
 /* global window, document, Event, performance */
+import { verifyTextureSampling } from './texture-sampling.mjs';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import '../../src/App.scss';
@@ -84,9 +85,10 @@ window.checkShaderModels = async () => {
       state.transparent === (model === 'unlit'), 'Render state');
     check(preview.scene.getLights().length === Number(pbr), 'Preview light lifetime');
   }
+  let session = 0;
   async function open(data) {
     const graph = store.graph = new Graph(store, 12, 'Model test', data);
-    flushSync(() => root.render(<ShaderEditor key={saves.length} graph={graph} />));
+    flushSync(() => root.render(<ShaderEditor key={++session} graph={graph} />));
     await ready();
     check(button('Undo').disabled && !graph.changed, 'Opening recorded a change');
   }
@@ -151,7 +153,8 @@ window.checkShaderModels = async () => {
     check(display().inputPorts[1].edge?.output.node.id === 2 && display().inputPorts[1].value.value === 0.6,
       'Lost hidden alpha wire or value');
     check(saves.length === 2, 'Unexpected shader writes');
-    return 'Shader model switching, live previews, history and save/reopen passed';
+    await verifyTextureSampling({ open, button, ready, until, saves });
+    return 'Shader models, texture sampling, live previews, history and save/reopen passed';
   } finally {
     root.unmount();
     Http.patch = patch;

@@ -17,7 +17,9 @@ const descriptions: Record<FunctionalNodeType, string> = {
   Fraction: 'Wraps each component into the range 0 inclusive to 1 exclusive. For example, 2.75 and −0.25 both give 0.75.',
   FWidth: 'Estimates how much the input changes across one screen pixel. Use it to soften edges in procedural shapes or masks.',
   Step: 'Uses A as a threshold. Returns 0 when B is below A and 1 when B reaches or exceeds it.',
-  SampleTexture: 'Samples a 2D texture at the supplied UV coordinates. Outputs RGBA, RGB, and individual channels. The node settings control filtering and how coordinates outside the texture are handled.',
+  SampleTexture: 'Samples a 2D texture at the supplied UV coordinates. Outputs RGBA, RGB, and individual channels. '
+    + 'Choose sRGB Color for encoded color, Linear Data for raw channels, or Legacy for existing graphs. '
+    + 'Settings also control filtering and addressing.',
   TextureSize: 'Returns the texture’s width and height in pixels.',
   UV: 'Outputs the mesh’s two-component texture coordinates. Connect it to a texture sampler or use it to position a procedural pattern.',
   TileAndScroll: 'Multiplies the UV coordinates by tile, then adds scroll. Use it to scale or move a texture or pattern.',
