@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0 through M5.5 complete. M5.6 benchmark comparisons are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M5 complete. M6 will rebuild and evaluate The Music Room.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -12,7 +12,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 - [x] [M2 — Configurable box with bevel support](#m2)
 - [x] [M3 — Cylinder, cone, sphere and capsule](#m3)
 - [x] [M4 — Profiles and lathe geometry](#m4)
-- [ ] [M5 — Caching, sharing and performance validation](#m5)
+- [x] [M5 — Caching, sharing and performance validation](#m5)
 - [ ] [M6 — Rebuild and evaluate The Music Room](#m6)
 
 ## Current implementation
@@ -786,7 +786,7 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.5.2](#m552) Verify scene switching, caching and project closure with shared, private and overflow batches.
   - [x] [M5.5.3](#m553) Verify renderer recreation, device invalidation and outstanding asynchronous work.
   - [x] [M5.5.4](#m554) Repeat lifecycle stress tests and publish resource and memory measurements.
-- [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
+- [x] [M5.6](#m56) Repeat the benchmarks, investigate regressions and publish comparisons.
 
 <a id="m50"></a>
 ### M5.0 — Performance baseline and budgets
@@ -1370,6 +1370,77 @@ Both scenes remain cached during three round trips per project opening. The larg
 One superseded preparation remained immediately after component removal, subtree deletion and project closure. Each settled without publishing. CPU peaks sample managed typed arrays at checkpoints. GPU peaks track buffer creation and destruction, including transient allocations between checkpoints. The [measurement scope](#m550) excludes browser heap overhead and physical driver reclamation.
 
 **Device lifetime.** Run `npm run test:rendering` and inspect `lifetimeCycles` and `releasedBuffers`. Each of ten independent [device trials](../tests/rendering/geometry-lifetime.mjs) destroyed 152 tracked buffers on the original device. Separate checks found zero live mesh buffers on the replacement device after loss and late releases. These trials use controlled material preparation and are separate from the saved-scene byte totals.
+
+<a id="m56"></a>
+### M5.6 — Final performance comparison
+
+**2026-12-18.** [Individual trials](../tests/performance/mesh-m5.6.json) for `56cf8cf0` on Apple M1, 8 GiB, macOS arm64, headless Chrome 159.0.8154.108, WebGPU Metal 3 and game-server `502b739`. Three sequential runs per workload used the same machine and browser. Each timing cell gives the median of three trial results in milliseconds. Frame pairs show median / nearest-rank p95 and include GPU queue completion. The original [M5.0 measurements](#m50) varied considerably across sessions, so the comparisons below use fresh M1.4 and M5.0 runs for the original workloads. Revisions ran in blocks, which limits conclusions about small timing differences.
+
+#### Resource use
+
+Each 320 × 200 grid contains 64 boxes with a 0.1 radius and three bevel segments. The 1400 × 1050 room uses the original 331 cubes, 24 materials and fixed Reference Photo camera. Each unique surface required one build and four buffers. CPU geometry, GPU geometry and initial geometry uploads had identical byte counts in these scenes. Warm rendering and navigation produced zero geometry builds, allocations or writes. Instance transfers continued each frame.
+
+| Workload | Geometry bytes per side | Batches M5.0 → M5.6 | Draws M5.0 → M5.6 | CPU matrix bytes M5.6 | GPU instance bytes M5.0 → M5.6 | Warm instance writes / bytes M5.6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shared | 8,936 | 1 → 1 | 1 → 1 | 128,000 | 160,000 → 160,000 | 3 / 10,240 |
+| Unique | 571,904 | 64 → 64 | 64 → 64 | 8,192,000 | 10,240,000 → 10,240,000 | 192 / 10,240 |
+| Four materials | 8,936 | 64 → 4 | 64 → 4 | 512,000 | 10,240,000 → 640,000 | 12 / 10,240 |
+| Mirrored | 8,936 | 1 → 1 | 64 → 2 | 128,000 | 160,000 → 160,000 | 3 / 10,240 |
+| The Music Room | 1,032 | 331 → 24 | 331 → 24 | 3,072,000 | 52,960,000 → 3,840,000 | 72 / 52,960 |
+
+The room retained the [material batching savings](#m525) of 92.7% fewer draws and 46.8 MiB less GPU instance capacity. CPU matrix storage fell from 169,472,000 to 3,072,000 bytes. This column excludes packed instance data, which the lifecycle fixture counts separately. The mirrored grid retained [two winding draws](#m533) on a single batch. All current counts and uploads matched [M5.4.4](#m544).
+
+#### Rendering and generation
+
+| Workload | Camera | M5.0, 41 frames | M5.6, 41 frames | M5.6, 401 frames |
+| --- | --- | ---: | ---: | ---: |
+| Shared | Still | 1.1 / 3.8 | 0.9 / 3.6 | 0.8 / 3.5 |
+| Shared | Moving | 0.9 / 2.3 | 0.8 / 2.6 | 0.8 / 3.6 |
+| Unique | Still | 1.2 / 3.6 | 1.1 / 4.7 | 1.0 / 4.8 |
+| Unique | Moving | 1.1 / 4.2 | 1.1 / 4.1 | 1.3 / 4.9 |
+| Four materials | Still | 1.1 / 3.5 | 0.8 / 2.5 | 0.8 / 3.6 |
+| Four materials | Moving | 1.1 / 4.1 | 0.8 / 3.5 | 0.8 / 3.3 |
+| Mirrored | Still | 0.9 / 2.6 | 0.8 / 2.9 | 0.8 / 2.7 |
+| Mirrored | Moving | 0.9 / 3.4 | 0.8 / 3.8 | 0.7 / 2.8 |
+| The Music Room | Still | 8.6 / 12.0 | 3.9 / 6.3 | 3.6 / 5.3 |
+
+The room median fell 55% and p95 fell 48% in the 41-frame comparison. Generating 64 rounded boxes took 1.7 ms on M5.0 and 1.6 ms now. On the unchanged [M1 cube workload](#m50), generating 1,000 cubes took 2.8 ms on M1.4 and 2.7 ms now. Warm frames with 64 cubes took 1.2 and 0.9 ms respectively over 21 frames. Both revisions shared one 1,032-byte surface with four buffers and one draw.
+
+**Timing investigation.** Against M5.4.4, four 41-frame p95s crossed the 25% threshold. They increased by 27% for stationary unique boxes, 39% and 30% for stationary and moving four-material grids, and 46% for moving mirrored boxes. No 401-frame median or p95 crossed the threshold against [M5.3.3](#m533) or M5.4.4.
+
+The stationary unique grid also exceeded the fresh M5.0 p95 by 31% at 41 frames. Repeating the M5.0 grids with only the fixture's frame count changed to 401 gave 4.9 ms for this p95, compared with 4.8 ms now. No grid timing exceeded the extended M5.0 result by more than 25%. The longer samples and editing controls revealed no sustained regression requiring a production change.
+
+#### Editing and cleanup
+
+The [Inspector workload](#m544) edits one of 100 nested panels at 320 × 200. The burst issues all width requests together. The grouped sweep awaits every fifth request. Only the bevel test renders each preview.
+
+| Gesture | Builds M5.4.0 → M5.6 | Geometry upload bytes M5.6 | M5.4.4 ms | M5.6 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 63 bevel previews | 63 → 63 | 562,968 | 191.4 | 195.3 |
+| 300 widths in one burst | 300 → 1 | 8,936 | 3.1 | 3.0 |
+| 300 widths in groups of five | 300 → 60 | 536,160 | 263.7 | 260.1 |
+
+The grouped sweep took 362 ms in the [original M5.0 run](#m50) and 343.3 ms in its [M5.2.5 comparison](#m525). All current geometry and instance allocation totals, peaks and publication counts matched M5.4.4. Undo reused the original surface.
+
+The median time to bind a replacement rose from 0.3 to 0.4 ms against M5.4.4, crossing the 25% investigation threshold by one 0.1 ms timer increment. Binding p95 held at 0.5 ms. GPU frame completion moved from 2.4 / 5.9 to 2.5 / 6.2 ms. These times exclude display presentation.
+
+**Editing control.** To isolate the production changes from the expanded lifecycle tests, three pairs ran the saved geometry portion of the M5.4.4 fixture on both revisions. Each run stopped before the unrelated Inspector UI tests. The middle pair reversed the revision order. Both revisions bound replacements in 0.4 / 0.5 ms. Frame completion measured 2.4 / 6.1 ms on `6c2d4965` and 2.4 / 6.8 ms on `56cf8cf0`. The original binding difference did not reproduce under the same fixture.
+
+#### Remaining costs and reproduction
+
+- Retain [immediate eviction](#m511). The bevel sweep still rebuilt 31 revisited radii. Reconsider a bounded cache if higher-detail shapes show a repeatable preview delay.
+- A unique shape or private material batch still reserves capacity for 1,000 placements. The unique grid used 10,240,000 GPU instance bytes to upload 10,240 bytes per frame. Measure occupancy on the rebuilt room before changing capacity or pooling.
+- Each trial ran the [ten lifecycle cycles](#m554) with 54 checkpoints per cycle. Peak managed geometry and instance storage reached 657,872 bytes on each side. Closure released all tracked buffers immediately. One obsolete preparation settled without publishing and all final counters reached zero. This measures explicit ownership, excluding JavaScript heap overhead and physical GPU reclamation.
+- Run the following commands sequentially three times. The room commands use read-only API requests against the original database served on localhost:3000. The saved tests use an isolated database. For the historical runs use `5ed9e4f1` with the geometry runner and `ccc79561` with both 41-frame mesh commands.
+
+```sh
+npm run --silent bench:mesh
+npm run --silent bench:mesh -- 12 231
+npm run --silent bench:mesh -- --frames 401
+npm run --silent bench:mesh -- --frames 401 12 231
+npm run --silent bench:geometry
+npm run --silent test:inspector-saved
+```
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

@@ -1,0 +1,532 @@
+{
+  "date": "2026-12-18",
+  "environment": {
+    "gameServer": "502b739",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3"
+  },
+  "current": "56cf8cf0",
+  "trials": 3,
+  "notes": "Sequential trials. Arrays follow run order. Preview arrays contain 63 samples per trial in request order, rounded to 0.1 ms. Counts and lifecycle checkpoints matched across trials. Frame statistics include GPU completion.",
+  "cubes": {
+    "warmFrameMedianMs": [0.8, 0.9, 1.2],
+    "thousandCubesMedianMs": [2.7, 2.7, 2.7],
+    "warmFrames": 21,
+    "mixedDraws": 2,
+    "builds": 1,
+    "buffers": 4,
+    "bytes": 1032,
+    "instances": 64,
+    "draws": 1,
+    "writes": 0,
+    "lifetimeCycles": 10,
+    "releasedBuffers": 152
+  },
+  "rendering": {
+    "gridPixels": [320, 200],
+    "frames41": {
+      "generation64MedianMs": [1.6, 1.5, 1.8],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.9, 0.8, 0.9],
+            "p95Ms": [3.7, 3.6, 3.1]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [2.6, 2.2, 3.3]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.3, 1.1, 1.1],
+            "p95Ms": [4.7, 4.8, 4]
+          },
+          "navigation": {
+            "medianMs": [1.2, 1.1, 1.1],
+            "p95Ms": [5, 4, 4.1]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [2.3, 2.5, 3.9]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.7],
+            "p95Ms": [4.6, 3.5, 1.7]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [1.2, 3.6, 2.9]
+          },
+          "navigation": {
+            "medianMs": [0.9, 0.8, 0.8],
+            "p95Ms": [4.7, 1.1, 3.8]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [3.9, 3.8, 4.1],
+            "p95Ms": [6.7, 5.7, 6.3]
+          }
+        }
+      }
+    },
+    "counts": {
+      "shared": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 8936,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "batches": 1,
+        "draws": 1,
+        "gpuInstanceBytes": 160000,
+        "cpuMatrixBytes": 128000,
+        "instanceUploadsPerFrame": {
+          "writes": 3,
+          "bytes": 10240
+        }
+      },
+      "unique": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 64,
+        "geometryBuffers": 256,
+        "uploadedGeometryBytes": 571904,
+        "cpuGeometryBytes": 571904,
+        "gpuGeometryBytes": 571904,
+        "batches": 64,
+        "draws": 64,
+        "gpuInstanceBytes": 10240000,
+        "cpuMatrixBytes": 8192000,
+        "instanceUploadsPerFrame": {
+          "writes": 192,
+          "bytes": 10240
+        }
+      },
+      "mixed": {
+        "placements": 64,
+        "materials": 4,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 8936,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "batches": 4,
+        "draws": 4,
+        "gpuInstanceBytes": 640000,
+        "cpuMatrixBytes": 512000,
+        "instanceUploadsPerFrame": {
+          "writes": 12,
+          "bytes": 10240
+        }
+      },
+      "mirrored": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 8936,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "batches": 1,
+        "draws": 2,
+        "gpuInstanceBytes": 160000,
+        "cpuMatrixBytes": 128000,
+        "instanceUploadsPerFrame": {
+          "writes": 3,
+          "bytes": 10240
+        }
+      },
+      "room": {
+        "placements": 331,
+        "materials": 24,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 1032,
+        "cpuGeometryBytes": 1032,
+        "gpuGeometryBytes": 1032,
+        "batches": 24,
+        "draws": 24,
+        "gpuInstanceBytes": 3840000,
+        "cpuMatrixBytes": 3072000,
+        "instanceUploadsPerFrame": {
+          "writes": 72,
+          "bytes": 52960
+        }
+      }
+    },
+    "roomPixels": [1400, 1050],
+    "frames401": {
+      "generation64MedianMs": [1.6, 1.6, 1.6],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [2.8, 3.5, 3.6]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.7, 0.8],
+            "p95Ms": [3.6, 3.4, 3.6]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.1, 1, 1],
+            "p95Ms": [5, 4.5, 4.8]
+          },
+          "navigation": {
+            "medianMs": [1.3, 1.2, 1.3],
+            "p95Ms": [4.9, 4.5, 4.9]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [0.8, 0.7, 0.8],
+            "p95Ms": [3.7, 3.2, 3.6]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.4, 3.1, 3.3]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.8, 0.7, 0.8],
+            "p95Ms": [2.7, 3.2, 2.7]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.7, 0.7],
+            "p95Ms": [2, 3.3, 2.8]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [3.6, 3.6, 3.4],
+            "p95Ms": [5.3, 5.4, 5]
+          }
+        }
+      }
+    }
+  },
+  "editing": {
+    "placements": 100,
+    "bevel": {
+      "elapsedMs": [201.4, 195.3, 188.9],
+      "publicationMs": [
+        [0.5, 0.3, 0.4, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.4, 0.4, 0.5, 0.5, 0.3, 0.5, 0.4, 0.6, 0.4, 0.3, 0.5, 0.3, 0.5, 0.3, 0.3, 0.3, 0.5, 0.5, 0.3, 0.3, 0.3, 0.3, 0.3, 0.5, 0.4, 0.3, 0.2, 0.3, 0.3, 0.2, 0.3, 0.4, 0.4, 0.4, 0.3, 0.4, 0.5, 0.4, 0.5, 0.5, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.5, 0.5, 0.4, 0.4, 0.4, 0.3, 0.3, 0.4],
+        [0.4, 0.4, 0.4, 0.5, 0.3, 0.3, 0.4, 0.7, 0.7, 0.4, 0.4, 0.5, 0.4, 0.4, 0.3, 0.3, 0.3, 0.4, 0.4, 0.3, 0.3, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.3, 0.3, 0.4, 0.4, 0.3, 0.2, 0.3, 0.4, 0.4, 0.4, 0.3, 0.3, 0.5, 0.4, 0.6, 0.3, 0.4, 0.3, 0.4, 0.5, 0.4, 0.3, 0.5, 0.4, 0.5, 0.3, 0.3, 0.3, 0.4, 0.3, 0.4, 0.4, 0.4, 0.2, 0.4, 0.5],
+        [0.5, 0.5, 0.3, 0.6, 0.3, 0.4, 0.4, 0.4, 0.4, 0.4, 0.3, 0.3, 0.5, 0.3, 0.3, 0.4, 0.3, 0.4, 0.3, 0.3, 0.4, 0.5, 0.3, 0.4, 0.4, 0.3, 0.5, 0.4, 0.4, 0.4, 0.3, 0.4, 0.4, 0.4, 0.3, 0.3, 0.3, 0.5, 0.4, 0.3, 0.3, 0.3, 0.2, 0.3, 0.2, 0.4, 0.3, 0.4, 0.4, 0.4, 0.3, 0.3, 0.3, 0.3, 0.4, 0.4, 0.3, 0.4, 0.3, 0.4, 0.3, 0.4, 0.3]
+      ],
+      "frameMs": [
+        [2.9, 2.4, 2.5, 2.4, 2.2, 5.5, 2.5, 2.3, 2.3, 2.3, 2.5, 7.4, 2.8, 2.5, 2.9, 6.6, 2.8, 2.6, 2.4, 2.6, 5.9, 2.8, 2.4, 2.4, 2.6, 5.7, 2.8, 2.2, 2.4, 2.2, 2.6, 5.9, 2.6, 2.3, 2.3, 2.3, 8.1, 2.4, 2.2, 2.3, 2.9, 6.8, 2.8, 2.3, 2.4, 2.6, 6.2, 2.8, 2.6, 2.6, 2.9, 4.7, 2.8, 2.3, 2.5, 3.1, 4.3, 2.8, 2.2, 2.4, 2.2, 2.2, 5.9],
+        [2.6, 2.6, 4.9, 2.7, 2.4, 2.2, 4.8, 6.7, 4.3, 2.5, 2.6, 4.7, 2.6, 2.3, 2.3, 2.4, 2.8, 3.5, 2.8, 2.3, 2.2, 2.3, 2.5, 5.9, 2.6, 2.3, 2.2, 2.3, 7.2, 2.6, 2.3, 2.3, 2.1, 2.2, 4.8, 2.5, 2.2, 2.2, 2.3, 2.8, 5, 2.8, 2.4, 2.5, 3, 6.1, 2.8, 2.4, 2.5, 2.9, 5.2, 2.9, 2.3, 2.3, 2.3, 2.5, 5.4, 2.4, 2.2, 2.3, 2.2, 6, 2.7],
+        [2.8, 2.5, 5.4, 2.8, 2.2, 2.4, 2.3, 2.7, 6.2, 2.4, 2.2, 2.3, 2.8, 4.4, 2.3, 2.3, 2.2, 2.2, 2.2, 2.2, 4.8, 2.9, 2.3, 2.8, 2.4, 6.7, 2.5, 2.3, 2.2, 2.3, 6, 2.3, 2.3, 2.4, 2.3, 2.6, 4.6, 2.7, 2.4, 2.3, 2.3, 2.4, 6, 2.6, 2.1, 2.3, 2.3, 7, 2.7, 2.4, 2.2, 2.1, 2.4, 5.8, 2.5, 2.4, 2.3, 2.4, 6.9, 2.6, 2.3, 2.2, 2.5]
+      ],
+      "steps": 63,
+      "interval": 1,
+      "publications": 63,
+      "superseded": 0,
+      "draws": 126,
+      "builds": 63,
+      "geometryBuffers": 252,
+      "geometryBytes": 562968,
+      "instanceBuffers": 189,
+      "instanceBytes": 10080000,
+      "peak": {
+        "geometryBytes": 26808,
+        "instanceBytes": 480000
+      }
+    },
+    "width": {
+      "elapsedMs": [267.3, 260.1, 256.5],
+      "steps": 300,
+      "interval": 5,
+      "publications": 60,
+      "superseded": 240,
+      "draws": 0,
+      "builds": 60,
+      "geometryBuffers": 240,
+      "geometryBytes": 536160,
+      "instanceBuffers": 180,
+      "instanceBytes": 9600000,
+      "peak": {
+        "geometryBytes": 26808,
+        "instanceBytes": 480000
+      }
+    },
+    "burst": {
+      "elapsedMs": [2.9, 3.1, 3],
+      "steps": 300,
+      "interval": 300,
+      "publications": 1,
+      "superseded": 299,
+      "draws": 0,
+      "builds": 1,
+      "geometryBuffers": 4,
+      "geometryBytes": 8936,
+      "instanceBuffers": 3,
+      "instanceBytes": 160000,
+      "peak": {
+        "geometryBytes": 17872,
+        "instanceBytes": 320000
+      }
+    }
+  },
+  "lifecyclePerTrial": {
+    "cycles": 10,
+    "checkpoints": 54,
+    "peak": {
+      "cpuGeometryBytes": 17872,
+      "cpuInstanceBytes": 640000,
+      "gpuGeometryBytes": 17872,
+      "gpuInstanceBytes": 640000
+    },
+    "allocations": {
+      "builds": 10,
+      "buffers": 40,
+      "bytes": 49840,
+      "instanceBuffers": 69,
+      "allocatedInstanceBytes": 3680000
+    },
+    "final": {
+      "geometries": 0,
+      "leases": 0,
+      "reserved": 0,
+      "shared": 0,
+      "private": 0,
+      "overflow": 0,
+      "cpuGeometryBytes": 0,
+      "gpuGeometryBytes": 0,
+      "cpuInstanceBytes": 0,
+      "gpuInstanceBytes": 0,
+      "displayed": 0,
+      "pending": 0,
+      "queued": 0,
+      "waiting": 0,
+      "preparing": 0
+    }
+  },
+  "m1Replay": {
+    "revision": "5ed9e4f1",
+    "warmFrameMedianMs": [1.2, 1.2, 1.1],
+    "thousandCubesMedianMs": [2.7, 3.1, 2.8],
+    "warmFrames": 21,
+    "mixedDraws": 2,
+    "builds": 1,
+    "buffers": 4,
+    "bytes": 1032,
+    "instances": 64,
+    "draws": 1,
+    "writes": 0,
+    "releasedBuffers": 62
+  },
+  "m50Replay": {
+    "revision": "ccc79561",
+    "gridPixels": [320, 200],
+    "frames41": {
+      "generation64MedianMs": [1.7, 1.8, 1.7],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.9, 1.1, 1.1],
+            "p95Ms": [3.8, 3.5, 4.3]
+          },
+          "navigation": {
+            "medianMs": [0.9, 0.9, 1],
+            "p95Ms": [2.3, 1.9, 3.9]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.7, 1.1, 1.2],
+            "p95Ms": [5.5, 3.4, 3.6]
+          },
+          "navigation": {
+            "medianMs": [1.1, 1.1, 1.1],
+            "p95Ms": [5, 4.1, 4.2]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [1.1, 1.1, 1.1],
+            "p95Ms": [3.2, 3.5, 5.6]
+          },
+          "navigation": {
+            "medianMs": [1.1, 1.1, 1],
+            "p95Ms": [4.1, 4, 5]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.9, 0.8, 0.9],
+            "p95Ms": [3.9, 2.3, 2.6]
+          },
+          "navigation": {
+            "medianMs": [0.9, 0.9, 0.8],
+            "p95Ms": [3.1, 3.4, 3.7]
+          }
+        },
+        "room": {
+          "still": {
+            "medianMs": [8.6, 8.2, 8.9],
+            "p95Ms": [12, 10.3, 14]
+          }
+        }
+      }
+    },
+    "counts": {
+      "shared": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 8936,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "batches": 1,
+        "draws": 1,
+        "gpuInstanceBytes": 160000
+      },
+      "unique": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 64,
+        "geometryBuffers": 256,
+        "uploadedGeometryBytes": 571904,
+        "cpuGeometryBytes": 571904,
+        "gpuGeometryBytes": 571904,
+        "batches": 64,
+        "draws": 64,
+        "gpuInstanceBytes": 10240000
+      },
+      "mixed": {
+        "placements": 64,
+        "materials": 4,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 8936,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "batches": 64,
+        "draws": 64,
+        "gpuInstanceBytes": 10240000
+      },
+      "mirrored": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 8936,
+        "cpuGeometryBytes": 8936,
+        "gpuGeometryBytes": 8936,
+        "batches": 1,
+        "draws": 64,
+        "gpuInstanceBytes": 160000
+      },
+      "room": {
+        "placements": 331,
+        "materials": 24,
+        "builds": 1,
+        "geometryBuffers": 4,
+        "uploadedGeometryBytes": 1032,
+        "cpuGeometryBytes": 1032,
+        "gpuGeometryBytes": 1032,
+        "batches": 331,
+        "draws": 331,
+        "gpuInstanceBytes": 52960000
+      }
+    },
+    "roomPixels": [1400, 1050],
+    "frames401": {
+      "generation64MedianMs": [1.7, 2, 1.7],
+      "workloads": {
+        "shared": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.5, 3.4, 3.4]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.6, 3, 3.2]
+          }
+        },
+        "unique": {
+          "still": {
+            "medianMs": [1.1, 1.1, 1],
+            "p95Ms": [5.2, 4.9, 4.5]
+          },
+          "navigation": {
+            "medianMs": [1.2, 1.2, 1.3],
+            "p95Ms": [5.3, 5.1, 4.9]
+          }
+        },
+        "mixed": {
+          "still": {
+            "medianMs": [1, 1, 1],
+            "p95Ms": [4.8, 4.5, 5]
+          },
+          "navigation": {
+            "medianMs": [1, 1, 1],
+            "p95Ms": [4.7, 4.3, 4.2]
+          }
+        },
+        "mirrored": {
+          "still": {
+            "medianMs": [0.8, 0.8, 0.8],
+            "p95Ms": [3.6, 3.3, 3.6]
+          },
+          "navigation": {
+            "medianMs": [0.8, 0.9, 0.8],
+            "p95Ms": [2.8, 4, 3.3]
+          }
+        }
+      }
+    },
+    "longSample": "Grid only. Changed the fixture frame constant from 41 to 401."
+  },
+  "editingControl": {
+    "fixture": "6c2d4965 saved geometry only. First revision in pairs 1 and 3 is 6c2d4965 and pair 2 starts with current. Same counts as the main editing trials.",
+    "6c2d4965": {
+      "bevelElapsedMs": [197.9, 191, 190.1],
+      "publicationMs": [
+        [0.4, 0.5, 0.4, 0.3, 0.4, 0.3, 0.4, 0.4, 0.3, 0.4, 0.3, 0.5, 0.4, 0.5, 0.3, 0.2, 0.3, 0.4, 0.4, 0.4, 0.4, 0.3, 0.3, 0.3, 0.4, 0.2, 0.2, 0.3, 0.2, 0.3, 0.4, 0.3, 0.4, 0.4, 0.3, 0.5, 0.4, 0.4, 0.3, 0.4, 0.4, 0.5, 0.4, 0.4, 0.3, 0.5, 0.3, 0.3, 0.4, 0.3, 0.4, 0.4, 0.3, 0.3, 0.4, 0.4, 0.4, 0.2, 0.2, 0.4, 0.4, 0.5, 0.4],
+        [0.4, 0.5, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.3, 0.5, 0.3, 0.5, 0.5, 0.3, 0.3, 0.3, 0.3, 0.3, 0.5, 0.2, 0.3, 0.3, 0.4, 0.6, 0.3, 0.4, 0.3, 0.3, 0.4, 0.3, 0.3, 0.3, 0.5, 0.8, 0.6, 0.4, 0.4, 0.3, 0.3, 0.5, 0.4, 0.5, 0.3, 0.3, 0.6, 0.4, 0.4, 0.3, 0.4, 0.4, 0.5, 0.4, 0.4, 0.4, 0.3, 0.4, 0.4, 0.3, 0.4, 0.3, 0.6, 0.4, 0.3],
+        [0.4, 0.3, 0.4, 0.3, 0.5, 0.4, 0.3, 0.4, 0.3, 0.3, 0.3, 0.4, 0.3, 0.3, 0.3, 0.4, 0.5, 0.4, 0.3, 0.3, 0.4, 0.4, 0.4, 0.4, 0.3, 0.4, 0.3, 0.4, 0.3, 0.3, 0.3, 0.2, 0.3, 0.4, 0.4, 0.4, 0.3, 0.5, 0.3, 0.3, 0.3, 0.4, 0.3, 0.5, 0.3, 0.3, 0.4, 0.4, 0.4, 0.4, 0.3, 0.3, 0.3, 0.4, 0.3, 0.3, 0.2, 0.4, 0.3, 0.5, 0.4, 0.3, 0.4]
+      ],
+      "frameMs": [
+        [2.7, 5.6, 2.8, 2.3, 2.5, 2.3, 5.4, 2.5, 2.2, 2.5, 2.1, 2.4, 4.2, 2.6, 2.3, 2.3, 2.2, 2.7, 6.1, 2.4, 2.4, 2.3, 2.2, 5.6, 2.5, 2.2, 2.2, 2.4, 2.2, 8, 2.6, 2.3, 2.3, 2.6, 6, 2.8, 2.5, 2.7, 2.6, 5.7, 2.6, 2.5, 2.4, 2.5, 6.9, 2.8, 2.3, 2.2, 2.5, 6, 2.7, 2.4, 2.3, 2.2, 3.9, 3.1, 2.8, 2.4, 2.5, 2.5, 8.8, 2.8, 2.5],
+        [2.6, 2.6, 2.2, 2.3, 2.3, 6.5, 2.5, 2.4, 2.1, 2.4, 2, 4.2, 2.7, 2.4, 2, 2.4, 2.3, 6.6, 2.6, 2.2, 2.3, 2.3, 6.6, 2.8, 2.2, 2.2, 2.2, 5, 2.5, 2.2, 2.4, 2.4, 2.2, 6, 3.8, 2.4, 2.5, 2.3, 6.9, 2.7, 2.3, 2.3, 2.4, 6.8, 2.7, 2.4, 2.2, 2.2, 2.6, 5.9, 2.5, 2.4, 2.3, 2.4, 5.3, 2.9, 2.4, 2.2, 2.4, 2.6, 5.5, 2.5, 2.3],
+        [2.8, 2.3, 2.6, 5, 2.5, 2.4, 2.3, 2.3, 2.3, 4.1, 2.7, 2.4, 2.4, 2.2, 2.7, 7.1, 2.6, 2.3, 2.2, 2.4, 5.7, 2.4, 2.3, 2.3, 2.2, 2.2, 5.1, 2.6, 2.3, 2.4, 2.3, 2.6, 6.4, 2.6, 4.7, 2.6, 5.1, 2.5, 2.4, 2.1, 2.3, 2.4, 5.9, 2.8, 2.1, 2.3, 2.6, 6.9, 2.5, 2.3, 2.3, 2.7, 5.7, 2.6, 2.3, 2.4, 2.2, 3.7, 4.3, 2.6, 2.4, 2.1, 2.3]
+      ],
+      "burstElapsedMs": [3, 3, 3.1],
+      "widthElapsedMs": [265.7, 263.5, 263.7]
+    },
+    "current": {
+      "bevelElapsedMs": [188.1, 193.7, 193.1],
+      "publicationMs": [
+        [0.3, 0.4, 0.5, 0.5, 0.3, 0.4, 0.5, 0.3, 0.5, 0.5, 0.4, 0.3, 0.3, 0.4, 0.5, 0.4, 0.3, 0.3, 0.4, 0.5, 0.5, 0.5, 0.4, 0.3, 0.3, 0.5, 0.4, 0.3, 0.3, 0.4, 0.4, 0.5, 0.5, 0.4, 0.3, 0.3, 0.4, 0.4, 0.4, 0.3, 0.2, 0.8, 1.1, 0.6, 0.5, 0.4, 0.4, 0.5, 0.4, 0.5, 0.3, 0.4, 0.5, 0.4, 0.3, 0.2, 0.3, 0.4, 0.4, 0.4, 0.3, 0.2, 0.3],
+        [0.4, 0.5, 0.3, 0.3, 0.3, 0.3, 0.4, 0.3, 0.4, 0.3, 0.4, 0.3, 0.5, 0.3, 0.3, 0.3, 0.4, 0.3, 0.4, 0.3, 0.3, 0.3, 0.3, 0.4, 0.3, 0.2, 0.3, 0.3, 0.4, 0.5, 0.3, 0.3, 0.4, 0.3, 0.3, 0.4, 0.4, 0.5, 0.5, 0.4, 0.5, 0.3, 0.3, 0.3, 0.4, 0.5, 0.4, 0.2, 0.2, 0.2, 0.3, 0.4, 0.3, 0.3, 0.4, 0.3, 0.4, 0.4, 0.3, 0.3, 0.3, 0.4, 0.5],
+        [0.4, 0.5, 0.3, 0.3, 0.2, 0.4, 0.4, 0.4, 0.4, 0.3, 0.3, 0.4, 0.4, 0.3, 0.3, 0.3, 0.3, 0.3, 0.5, 0.4, 0.3, 0.3, 0.4, 0.5, 0.5, 0.3, 0.3, 0.3, 0.5, 0.2, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.3, 0.4, 0.4, 0.4, 0.3, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.4, 0.4, 0.2, 0.3, 0.3, 0.4, 0.3, 0.4, 0.2, 0.4, 0.3, 0.4, 0.3, 0.4, 0.4, 0.4]
+      ],
+      "frameMs": [
+        [2.6, 3.9, 4.1, 2.9, 2.2, 2.2, 2.3, 2.8, 4.4, 2.7, 2.4, 2.5, 2.6, 3.1, 3.5, 2.7, 2.2, 2.4, 3.1, 5.6, 2.6, 2.3, 2.3, 2.4, 2.8, 4.3, 2.7, 2.5, 2.2, 2.5, 4.6, 3.4, 2.4, 2.2, 2.2, 4.4, 4.5, 2.5, 2.3, 2.4, 2.3, 3.6, 5.7, 2.9, 2.5, 2.7, 2.9, 4.2, 2.7, 2.5, 2.3, 2.9, 5.2, 2.7, 2.5, 2.3, 2.3, 4, 4.4, 2.6, 2.4, 2.1, 2.3],
+        [7.6, 2.7, 2.4, 2.3, 2.8, 5.5, 2.5, 2.3, 2.4, 2.3, 2.4, 4.9, 2.8, 2.3, 2.1, 2.2, 2.4, 6.7, 2.7, 2.3, 2.2, 2.3, 3.8, 2.7, 2.4, 2.1, 2.3, 2.2, 6.1, 2.6, 2.4, 2.3, 2.2, 2.4, 7, 2.6, 2.2, 4.5, 5.4, 2.7, 2.4, 2.2, 2.2, 2.4, 4, 2.5, 2.3, 2.2, 2.2, 2.2, 7.6, 2.4, 2.4, 2.1, 2.3, 5.1, 2.3, 2.4, 2.2, 2.3, 2.7, 6.8, 2.5],
+        [6, 2.7, 2.3, 2.4, 2.2, 6, 2.4, 2.3, 2.3, 2.3, 2.2, 4.5, 2.7, 2.4, 2.4, 2.3, 2.8, 6.8, 2.5, 2.4, 2.2, 2.4, 4.7, 4.2, 2.3, 2.4, 2.3, 7.8, 2.9, 2.1, 2.4, 2.2, 7.4, 2.3, 2.3, 2.4, 2.2, 5.1, 2.4, 2.3, 2.2, 2.3, 2.4, 4.5, 2.8, 2.2, 2.3, 2.3, 2.6, 6.1, 2.2, 2.1, 2.4, 2.2, 2.3, 4.8, 2.6, 2.1, 2.3, 2.2, 2.3, 6.9, 2.7]
+      ],
+      "burstElapsedMs": [3, 3.2, 3.5],
+      "widthElapsedMs": [261.8, 260.7, 255.2]
+    }
+  }
+}
