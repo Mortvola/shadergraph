@@ -10,8 +10,8 @@ import { shaderManager } from '../../../src/Renderer/shaders/ShaderManager';
 import { materialManager } from '../../../src/Renderer/Materials/MaterialManager';
 import MaterialItem from '../../../src/Renderer/Materials/MaterialItem';
 import { check } from '../../inspector/input.mjs';
-import { comparisonSheet, rotationSheet } from './sheets.mjs';
-import { profiles, rotations, studio, subjects, surfaceShader, swatches } from './studio.mjs';
+import { comparisonSheet, latheSheet, rotationSheet } from './sheets.mjs';
+import { lathes, profiles, rotations, studio, subjects, surfaceShader, swatches } from './studio.mjs';
 
 function canvas(width, height) {
   const element = document.createElement('canvas');
@@ -21,7 +21,7 @@ function canvas(width, height) {
 }
 
 function texture(name, rgb) {
-  const size = ['Walnut', 'Checker', 'Lagoon'].includes(name) ? 512 : 4;
+  const size = ['Walnut', 'Checker', 'Lagoon', 'Celadon'].includes(name) ? 512 : 4;
   const image = canvas(size, size);
   const ctx = image.getContext('2d');
   const pixels = ctx.createImageData(size, size);
@@ -41,6 +41,11 @@ function texture(name, rgb) {
       let gain = 1;
       if (name === 'Checker') gain = ((x >> 6) + (y >> 6)) % 2 ? 1 : 0.29;
       if (name === 'Lagoon') gain += 0.18 * noise + 0.045 * (Math.sin(x * 1.6) + Math.cos(y * 1.8));
+      if (name === 'Celadon') {
+        // Two identical repeats around the circumference for the half-turn comparison.
+        gain += 0.085 * Math.cos(32 * Math.PI * x / size) + 0.08 * Math.sin(y * 0.025);
+        if (y < 9 || Math.abs(y - 99) < 4 || Math.abs(y - 111) < 2 || y > 486) gain *= 0.36;
+      }
       if (name === 'Walnut') {
         const v = 100 + y + 4 * Math.sin(x / 122 + y / 38) + 2 * Math.sin(y / 17 + x / 72);
         gain += 0.23 * grain(v / 18) + 0.13 * grain(v / 3) + 0.16 * grain(v * 1.4) + 0.06 * noise;
@@ -90,22 +95,46 @@ function setupMaterials(device) {
   return materials;
 }
 
-// Sample the asymmetric registration marks at known coordinates on the three
-// visible planar regions. A mirrored UV axis moves the cyan mark off its target.
+// Invert distance along the authored profile to locate the checker marks.
+function lathePosition(profile, u, v) {
+  const lengths = profile.slice(1).map((point, i) =>
+    Math.hypot(point.height - profile[i].height, point.radius - profile[i].radius));
+  let remaining = (0.5 - v) * lengths.reduce((sum, length) => sum + length, 0);
+  for (const [i, length] of lengths.entries()) {
+    if (remaining <= length) {
+      const a = profile[i], b = profile[i + 1], t = remaining / length;
+      const r = a.radius + (b.radius - a.radius) * t;
+      const y = a.height + (b.height - a.height) * t - (profile[0].height + profile.at(-1).height) / 2;
+      return [Math.sin(2 * Math.PI * u) * r, y, Math.cos(2 * Math.PI * u) * r];
+    }
+    remaining -= length;
+  }
+  throw new Error('Marker outside Lathe profile');
+}
+
+function sampleAt(model, view, pixels, frame, point) {
+  const world = vec4.transformMat4([...point, 1], model.renderNode.transform);
+  const clip = vec4.transformMat4(world, view.viewProjection);
+  const x = Math.floor((1 + clip[0] / clip[3]) * frame.width / 2);
+  const y = Math.floor((1 - clip[1] / clip[3]) * frame.height / 2);
+  return pixels.slice((y * frame.width + x) * 4, (y * frame.width + x) * 4 + 3);
+}
+
+function geometryBytes(mesh) {
+  return ['vertices', 'normals', 'texcoords', 'indices'].reduce((sum, key) => sum + mesh.byteLength(key), 0);
+}
+
+// Project asymmetric registration marks to catch a reversed UV axis.
 function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
   const [w, h, d] = size;
-  const sample = point => {
-    const world = vec4.transformMat4([...point, 1], model.renderNode.transform);
-    const clip = vec4.transformMat4(world, view.viewProjection);
-    const x = Math.floor((1 + clip[0] / clip[3]) * frame.width / 2);
-    const y = Math.floor((1 - clip[1] / clip[3]) * frame.height / 2);
-    return pixels.slice((y * frame.width + x) * 4, (y * frame.width + x) * 4 + 3);
-  };
+  const sample = point => sampleAt(model, view, pixels, frame, point);
   const geometry = model.meshRuntime.geometry;
   // On a beveled cylinder V includes the chord lengths of both quarter arcs.
   const segments = geometry.bevelSegments ?? 1;
   const length = h - 2 * bevel + 4 * segments * bevel * Math.sin(Math.PI / (4 * segments));
-  const faces = geometry.type === 'sphere' ? [
+  const faces = geometry.type === 'lathe' ? [
+    (u, v) => lathePosition(geometry.profile, u, v),
+  ] : geometry.type === 'sphere' ? [
     (u, v) => {
       const r = geometry.radius * Math.cos(Math.PI * v);
       return [Math.sin(2 * Math.PI * u) * r, -geometry.radius * Math.sin(Math.PI * v), Math.cos(2 * Math.PI * u) * r];
@@ -140,7 +169,7 @@ function verifyOrientation(model, view, pixels, frame, size, bevel = 0) {
   }
 }
 
-window.verifyBevels = async (capture = false, captureRotations = false) => {
+window.verifyBevels = async (capture = false, captureRotations = false, captureLathes = false) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -155,6 +184,8 @@ window.verifyBevels = async (capture = false, captureRotations = false) => {
   const materials = setupMaterials(device);
   const sheets = capture ? [comparisonSheet(false), comparisonSheet(true)] : [];
   const rotation = captureRotations ? rotationSheet(rotations.map(([name]) => name)) : undefined;
+  const lathe = captureLathes ? latheSheet() : undefined;
+  const measurements = [];
   const rows = [];
   for (const subject of subjects) {
     const { nodes, target } = studio(subject, 0, materials);
@@ -199,7 +230,7 @@ window.verifyBevels = async (capture = false, captureRotations = false) => {
       }
       if (subject.surface === 'Checker') verifyOrientation(model, view, pixels, frame, subject.size);
       check(!prior || changed > 500, subject.name + ' missing bevel change at ' + segments);
-      const bytes = ['vertices', 'normals', 'texcoords', 'indices'].reduce((sum, key) => sum + mesh.byteLength(key), 0);
+      const bytes = geometryBytes(mesh);
       for (const sheet of sheets) sheet.draw(sample, rows.length, row.length);
       row.push({ segments, bytes, vertices: mesh.vertexCount, triangles: mesh.indexCount / 3, changed });
       prior = pixels;
@@ -246,6 +277,58 @@ window.verifyBevels = async (capture = false, captureRotations = false) => {
           rotation?.draw(sample, rowIndex, column);
         }
       }
+
+      const camera = objects.find(node => node.cameraRuntime).transformRuntime;
+      const pitch = 0.33, distance = 4.2;
+      camera.setPosition(0, 0.8 + distance * Math.sin(pitch), distance * Math.cos(pitch));
+      camera.setRotation(-pitch, 0, 0);
+      const material = name => {
+        model.sceneObject.components.Mesh.applyModifications({ materialId: materials[name] }, false);
+      };
+      for (const [index, [name, geometry, finish]] of lathes.entries()) {
+        rig.transformRuntime.setRotation(0, 0, 0);
+        rig.transformRuntime.setScale(1, 1, 1);
+        material(finish);
+        const original = await renderGeometry(geometry);
+        lathe?.draw(sample, index, 0);
+        const mesh = model.meshDrawable.drawable.mesh;
+        const bytes = geometryBytes(mesh);
+        if (!geometry.capTop) {
+          const capped = await renderGeometry({ capTop: true });
+          const changed = capped.reduce((sum, value, i) => sum + Number(Math.abs(value - original[i]) > 8), 0);
+          check(changed > 1000, 'Closing the vase did not change the visible opening');
+        }
+        material('Checker');
+        for (const [column, x] of [1.25, -1.25].entries()) {
+          rig.transformRuntime.setScale(x, 1, 0.8);
+          const pixels = await renderGeometry(geometry);
+          verifyOrientation(model, view, pixels, frame, subject.size);
+          lathe?.draw(sample, index, column + 1);
+        }
+        // The checker's cyan edge at U=0 must become visible after the half-turn.
+        rig.transformRuntime.setScale(1, 1, 1);
+        rig.transformRuntime.setRotation(0, Math.PI, 0);
+        const seam = await renderGeometry(geometry);
+        const mark = sampleAt(model, view, seam, frame, lathePosition(geometry.profile, -0.4875, 0));
+        check(mark[2] > 1.5 * mark[0], name + ' missing cyan seam marker ' + mark);
+
+        // Compare the seam against the opposite meridian under identical lighting.
+        // The walnut grain is asymmetric, so use a solid swatch on the leg.
+        material(geometry.capTop ? 'Ivory' : finish);
+        const rear = await renderGeometry(geometry);
+        lathe?.draw(sample, index, 3);
+        rig.transformRuntime.setRotation(0, 0, 0);
+        const front = await renderGeometry(geometry);
+        let differences = 0;
+        for (let y = 0; y < frame.height; y++) {
+          for (let x = frame.width / 2 - 8; x < frame.width / 2 + 8; x++) {
+            const i = (y * frame.width + x) * 4;
+            if ([0, 1, 2].some(c => Math.abs(front[i + c] - rear[i + c]) > 5)) differences++;
+          }
+        }
+        check(differences < 16, name + ' lighting seam changed ' + differences + ' pixels');
+        measurements.push({ name, vertices: mesh.vertexCount, triangles: mesh.indexCount / 3, bytes, differences });
+      }
     }
     renderer.previewCamera = undefined;
     renderer.scene.removeNode(objects[0].renderNode);
@@ -255,5 +338,6 @@ window.verifyBevels = async (capture = false, captureRotations = false) => {
   renderer.clearCanvas(frame);
   const error = await device.popErrorScope();
   check(!error, error?.message);
-  return { rows, rotation: rotation?.encode(), images: sheets.map(sheet => sheet.encode()) };
+  return { rows, measurements, lathe: lathe?.encode(), rotation: rotation?.encode(),
+    images: sheets.map(sheet => sheet.encode()) };
 };

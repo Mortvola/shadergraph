@@ -1,6 +1,7 @@
 /* global performance */
 import Scene from '../../src/Scene/Types/Scene';
 import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
+import { lathes } from './showcase/studio.mjs';
 import { check } from '../inspector/input.mjs';
 
 // A hundred placements of Rack each inherit the same rounded Panel. Drive the
@@ -230,4 +231,86 @@ export async function verifyRotationStress({ gallery, shapes, ready, draw, count
     }
   }
   return { size, batches, bytes, frames, frameMs };
+}
+
+// Exercise the same detailed profiles as the visual sheet through the saved Mesh path.
+export async function verifyLatheStress({ latheStage, ready, draw, counts, checkBuffers }) {
+  const frames = 20;
+  const [, leg] = lathes[0], [, vase] = lathes[1];
+  const modified = leg.profile.map((point, i) => i === 1 ? { ...point, radius: 0.175 } : point);
+  let editedId, frameMs;
+  const bytes = 118768 + 75544;
+  const batch = node => node.meshDrawable.drawable;
+  for (let load = 0; load < 2; load++) {
+    const before = { ...counts };
+    const scene = await Scene.fromDescriptor(latheStage);
+    try {
+      const nodes = scene.root.children;
+      await ready(scene, nodes);
+      scene.renderScene();
+      const legs = nodes.filter(node => node.meshRuntime.geometry.capTop);
+      check(nodes.length === 5 && legs.length === 4, 'Missing studio legs or vase');
+      for (const [i, node] of nodes.entries()) {
+        const geometry = node.meshRuntime.geometry;
+        const local = node.actualNodeId === editedId;
+        const source = geometry.capTop ? leg : vase;
+        const profile = local ? modified : source.profile;
+        check(geometry.type === 'lathe' && geometry.capBottom && geometry.radialSegments === source.radialSegments
+          && geometry.profile.length === profile.length && profile.every(({ radius, height, sharp }, j) => {
+            const p = geometry.profile[j];
+            return p.radius === radius && p.height === height && p.sharp === sharp;
+          }) && node.sceneObject.components.Mesh.geometry.profile.override === local, 'Saved Lathe mismatch ' + i);
+        node.transformRuntime.setPosition((i - 2) * 1.25, 0.8, 0);
+        node.transformRuntime.setScale(1.25, 1, 0.8);
+      }
+      const expected = 2 + load;
+      check(counts.builds - before.builds === expected && counts.buffers - before.buffers === 4 * expected
+        && counts.bytes - before.bytes === bytes + load * 118768, 'Unexpected Lathe upload on load ' + load);
+      checkBuffers(expected, expected, 'Saved studio lathes');
+      await draw(5, expected);
+      const warm = { ...counts };
+      const first = load ? legs.find(node => node.actualNodeId === editedId) : legs[0];
+      const shared = batch(legs.find(node => node !== first));
+      if (!load) {
+        check(legs.every(node => batch(node) === shared), 'Detailed legs did not share geometry');
+        const start = performance.now();
+        for (let i = 0; i < frames; i++) await draw(5, 2);
+        frameMs = (performance.now() - start) / frames;
+        // A reflected run between two regular legs splits their batch into three draws.
+        for (const node of legs.slice(1, 3)) node.transformRuntime.setScale(-1.25, 1, 0.8);
+        await draw(5, 4);
+        for (const node of nodes) node.transformRuntime.setScale(-1.25, 1, 0.8);
+        await draw(5, 2);
+        for (const node of nodes) node.transformRuntime.setScale(1.25, 1, 0.8);
+        check(counts.builds === warm.builds && counts.buffers === warm.buffers && counts.bytes === warm.bytes
+          && counts.writes === warm.writes, 'Warm Lathe frames or reflection rewrote geometry');
+        editedId = first.actualNodeId;
+        const target = meshFields.profile.target(first.sceneObject.components.Mesh, first);
+        scene.setComponentProperty(first, target, modified);
+        await scene.pendingSaves;
+        await ready(scene, nodes);
+        check(!scene.saveErrors.size && counts.builds === warm.builds + 1 && counts.bytes === warm.bytes + 118768,
+          'Lathe edit did not upload exactly one replacement');
+        await draw(5, 3);
+        checkBuffers(3, 3, 'Edited studio leg');
+      }
+      check(first && batch(first) !== shared && legs.every(node => node === first || batch(node) === shared),
+        'Studio leg override leaked');
+      if (load) {
+        scene.getApplyTargets(first, 'Mesh', 'geometry.profile')
+          .find(item => item.label === 'Revert Override').action();
+        await scene.pendingSaves;
+        await ready(scene, nodes);
+        check(!scene.saveErrors.size && batch(first) === shared && counts.builds === warm.builds,
+          'Profile Revert did not rejoin the shared mesh');
+        await draw(5, 2);
+        checkBuffers(2, 2, 'Reverted studio leg');
+      }
+      check(counts.writes === before.writes, 'Rewrote immutable Lathe geometry');
+    } finally {
+      scene.dispose();
+      checkBuffers(0, 0, 'Studio Lathe disposal');
+    }
+  }
+  return { bytes, frames, frameMs };
 }

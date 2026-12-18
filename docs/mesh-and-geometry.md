@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.5. M4.6 visual and performance checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4 complete. M5 caching, sharing and performance validation is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -11,7 +11,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 - [x] [M1 — Mesh architecture and reusable geometry resources](#m1)
 - [x] [M2 — Configurable box with bevel support](#m2)
 - [x] [M3 — Cylinder, cone, sphere and capsule](#m3)
-- [ ] [M4 — Profiles and lathe geometry](#m4)
+- [x] [M4 — Profiles and lathe geometry](#m4)
 - [ ] [M5 — Caching, sharing and performance validation](#m5)
 - [ ] [M6 — Rebuild and evaluate The Music Room](#m6)
 
@@ -519,7 +519,7 @@ Initial loading generated five meshes and uploaded 81,544 geometry bytes. Twenty
 <a id="m4"></a>
 ## M4 — Profiles and lathe geometry
 
-Add **Lathe** to the existing Mesh shape selector. A profile describes the silhouette of a turned object. Each point gives the distance from the local Y axis at a height. Revolving the straight segments between points produces the surface.
+Choose **Lathe** in the Mesh shape selector. A profile describes the silhouette of a turned object. Each point gives the distance from the local Y axis at a height. Revolving the straight segments between points produces the surface.
 
 - [x] [M4.0 — Profile model, constraints and architecture](#m40)
 - [x] [M4.1 — Structured Mesh properties and cache identity](#m41)
@@ -532,7 +532,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
   - [x] [M4.4.3 — Draft correction](#m443)
   - [x] [M4.4.4 — Inspector integration and accessibility](#m444)
 - [x] [M4.5 — Editing and inheritance checks](#m45)
-- [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
+- [x] [M4.6 — Visual and performance checks](#m46)
 
 **M4 acceptance.** Four identical legs share geometry. Editing one placement leaves the other three unchanged. Undo or Revert rejoins the original resource while the other placements hold it. The vase shades continuously across the rotational seam. Both examples survive save and reload.
 
@@ -709,6 +709,36 @@ Completed 2026-12-17. The [nested Inspector fixture](../tests/inspector/latheInh
 The checks replay each operation with Undo and Redo and reload the saved placements to verify ordered coordinates, numeric precision and Sharp values. To exercise rejected saves, one nested instance closes a bottom cap that the frame leaves open. An inward step is valid on the open frame but overlaps the closed instance's cap. The server identifies the conflicting instance. A failed Apply keeps the source override. A failed profile save restores the last confirmed coordinates, override membership and rendered bounds without adding history. Correcting the height and saving again clears the error.
 
 **Verification.** Run `npm run test:inspector-saved` for browser interaction, WebGPU geometry sharing and [PostgreSQL checks on the final sparse overrides](../tests/inspector/saved.mjs). Run `npm run test:scene-history` for [nested conflict, replay and rollback checks](../tests/scene-history/scene-history.test.cjs). Both suites use temporary databases.
+
+<a id="m46"></a>
+### M4.6 — Visual and performance checks
+
+Completed 2026-12-17. The [studio profiles](../tests/rendering/showcase/studio.mjs) describe a turned walnut leg with sharp collars and a smooth open vase with a flared lip. Both are 1.6 units tall with 64 radial segments. The [studio](../tests/rendering/showcase/visual.mjs) uses the lighting from [M3.6](#m36) and a closer camera. The checker views use parent scales of (1.25, 1, 0.8) and (−1.25, 1, 0.8).
+
+![Turned leg and open vase with finished materials, a marked UV checker, mirrored scale and the rotational seam facing the camera](mesh-comparisons/lathes.webp)
+
+**Visual review.** The collar edges stay crisp, and the highlights flow across the smooth sections. The arrow and cyan marker reverse under reflection. The checker narrows at the vase neck and stretches around the belly. The open rim shows the background because back-face culling hides the inside of the single wall. Closing the top in a control render visibly changes the opening. Wall thickness remains outside M4.
+
+**Seam check.** A half-turn puts the −Z seam in the center of the frame. The checker’s cyan edge verifies its location. The last column uses solid ivory on the leg to isolate lighting from the wood grain. The vase uses the same repeating glaze as the first column. In each 1200 × 900 render, the test compares a 16-pixel-wide center strip with the opposite side under the same lighting. Both comparisons found zero pixels with an RGB channel difference above 5 out of 255. The test allows fewer than 16 such pixels for rasterization differences.
+
+| Profile | Points | Vertices | Triangles | Geometry bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Turned leg | 26 | 2,470 | 3,328 | 118,768 |
+| Open vase | 21 | 1,495 | 2,624 | 75,544 |
+
+**Persistence and cost.** The [saved fixture](../tests/inspector/saved.mjs) writes the same profiles through the API in a temporary database. The [performance test](../tests/rendering/mesh-stress.mjs) uses the default lit material on four instances of the leg and one vase. It checks both profiles point by point, edits the radius of one leg, closes the scene, reopens it and reverts the edit.
+
+| Five saved instances | Distinct geometries | Live geometry / instance buffers | Main mesh draws per frame |
+| --- | ---: | ---: | ---: |
+| Regular or all mirrored | 2 | 8 / 6 | 2 |
+| Middle two legs mirrored | 2 | 8 / 6 | 4 |
+| One leg edited, including reopen | 3 | 12 / 9 | 3 |
+| After Revert | 2 | 8 / 6 | 2 |
+| After each close | 0 | 0 / 0 | — |
+
+Initial geometry uploads totaled 194,312 bytes. Twenty warm frames and both reflection changes added zero geometry builds, allocations or writes. The middle reflected pair split the leg draw into three contiguous winding groups. Editing one leg uploaded 118,768 additional bytes. Revert reused the original mesh without a rebuild. A local headless Chrome WebGPU run averaged 7.4 ms per warm frame at 320 × 200, including transform updates and waiting for submitted GPU work. Timing is informational. The tests enforce counts, byte totals and disposal.
+
+**Verification.** Run `npm run test:rendering`, `npm run test:inspector-saved` and `npm run test:scene-history`. Regenerate the sheet with `npm run test:bevels -- --capture-lathes`.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

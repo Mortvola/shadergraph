@@ -5,7 +5,7 @@ import process from 'node:process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { omitFont, runBrowser } from '../browser.mjs';
-import { rotations } from '../rendering/showcase/studio.mjs';
+import { lathes, rotations } from '../rendering/showcase/studio.mjs';
 import createScene from '../scene-history/create-scene.cjs';
 
 const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR, DB_HOST, DB_PORT, DB_USER, DB_DATABASE } = process.env;
@@ -40,6 +40,9 @@ try {
   const leg = await createScene(db, 'Lathe leg');
   const frame = await createScene(db, 'Lathe frame');
   const room = await createScene(db, 'Nested lathes');
+  const latheStage = await createScene(db, 'Lathe studio');
+  const turnings = [];
+  for (const [name] of lathes) turnings.push(await createScene(db, name));
   const shapes = rotations.map(([, geometry]) => geometry);
   const models = [];
   for (const [name] of rotations) models.push(await createScene(db, name));
@@ -49,10 +52,11 @@ try {
   });
   const assets = [
     world, stage, rig, box, emitter, meshStage, panel, rack, workshop, gallery, display,
-    table, leg, frame, room, ...models,
+    table, leg, frame, room, latheStage, ...turnings, ...models,
   ];
   for (const asset of assets) {
-    const type = [world, stage, meshStage, workshop, gallery, table, room].includes(asset) ? 'scene' : 'tree-node';
+    const type = [world, stage, meshStage, workshop, gallery, table, room, latheStage].includes(asset)
+      ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
       [asset.name, type, asset.id, project.rootFolder]);
     const components = { Transform: {} };
@@ -93,6 +97,12 @@ try {
     await place(display, model);
   }
   for (let i = 0; i < 20; i++) await place(gallery, display);
+  for (const [i, model] of turnings.entries()) {
+    await request('scene-objects/' + model.objectId + '/components/Mesh/presence', {
+      previous: null, value: { geometry: lathes[i][1] },
+    }, 'PUT');
+    for (let j = 0; j < (i === 0 ? 4 : 1); j++) await place(latheStage, model);
+  }
   const profile = [[0.2, 0], [0.2, 1], [0.4, 1], [0.4, 2]].map(([radius, height]) =>
     ({ radius, height, sharp: height === 1 }));
   await request('scene-objects/' + leg.objectId + '/components/Mesh/presence', {
@@ -117,7 +127,8 @@ try {
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;
   const original = await cubeProps();
-  const fixtures = JSON.stringify({ world, stage, meshStage, workshop, gallery, shapes, table, projectId: project.id });
+  const fixtures = JSON.stringify({ world, stage, meshStage, workshop, gallery, shapes, table,
+    latheStage, projectId: project.id });
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
     evaluate(`window.verifySavedGeometry(${fixtures})`),
   [omitFont], 'es', origin);

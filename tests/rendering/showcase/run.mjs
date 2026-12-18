@@ -8,8 +8,13 @@ import { subjects } from './studio.mjs';
 
 const capture = process.argv.includes('--capture');
 const captureRotations = process.argv.includes('--capture-rotations');
-const { rows, images, rotation } = await runBrowser('tests/rendering/showcase/visual.mjs',
-  ({ evaluate }) => evaluate('window.verifyBevels(' + capture + ',' + captureRotations + ')'), [omitFont], 'es');
+const captureLathes = process.argv.includes('--capture-lathes');
+const { rows, images, rotation, lathe, measurements } = await runBrowser('tests/rendering/showcase/visual.mjs',
+  ({ evaluate }) => evaluate(`window.verifyBevels(${capture}, ${captureRotations}, ${captureLathes})`),
+  [omitFont], 'es');
+assert.deepEqual(measurements.map(({ vertices, triangles, bytes }) => [vertices, triangles, bytes]), [
+  [2470, 3328, 118768], [1495, 2624, 75544],
+]);
 assert.equal(rows.length, subjects.length);
 for (const row of rows) {
   assert.deepEqual(row.map(({ segments, vertices, triangles, bytes }) => [segments, vertices, triangles, bytes]), [
@@ -31,4 +36,11 @@ if (captureRotations) {
   await mkdir('docs/mesh-comparisons', { recursive: true });
   await writeFile('docs/mesh-comparisons/rotations.webp', Buffer.from(rotation.slice(prefix.length), 'base64'));
 }
+if (captureLathes) {
+  const prefix = 'data:image/webp;base64,';
+  assert.ok(lathe.startsWith(prefix));
+  await mkdir('docs/mesh-comparisons', { recursive: true });
+  await writeFile('docs/mesh-comparisons/lathes.webp', Buffer.from(lathe.slice(prefix.length), 'base64'));
+}
+console.log('Lathe comparisons passed', measurements);
 console.log('WebGPU bevel comparisons passed', rows.map(row => row.map(sample => sample.changed)));

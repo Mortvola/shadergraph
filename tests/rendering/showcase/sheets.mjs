@@ -72,3 +72,31 @@ export function rotationSheet(names) {
     encode: () => sheet.toDataURL('image/webp', 0.97),
   };
 }
+
+export function latheSheet() {
+  const sheet = document.createElement('canvas');
+  const width = 380, height = 450, step = width + 12;
+  sheet.width = step * 4 + 36;
+  sheet.height = 1120;
+  const ctx = sheet.getContext('2d');
+  ctx.fillStyle = '#101820';
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#6edacc';
+  ctx.font = 'bold 20px Arial';
+  ctx.fillText('M4.6   /   LATHE     •     64 RADIAL SEGMENTS', 24, 38);
+  ctx.fillStyle = '#f0f4f5';
+  ctx.font = 'bold 26px Arial';
+  ['Material', 'UV orientation', 'Mirrored X', 'Seam facing camera'].forEach((title, i) =>
+    ctx.fillText(title, 24 + i * step, 88));
+  ctx.fillStyle = '#afbecb';
+  ctx.font = '22px Arial';
+  ctx.fillText('Turned leg   /   Walnut   •   Sharp collars and smooth transitions', 24, 588);
+  ctx.fillText('Open vase   /   Celadon   •   Single wall with back-face culling', 24, 1094);
+  return {
+    draw(frame, row, column) {
+      ctx.drawImage(frame, 220, 0, 760, 900, 24 + column * step, 106 + row * 506, width, height);
+    },
+    encode: () => sheet.toDataURL('image/webp', 0.97),
+  };
+}

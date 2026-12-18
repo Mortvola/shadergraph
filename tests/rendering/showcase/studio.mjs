@@ -15,7 +15,7 @@ export const subjects = [
 export const swatches = {
   Walnut: [159, 98, 59], Midnight: [55, 61, 73], Lagoon: [48, 139, 139],
   Checker: [240, 231, 202], Ivory: [225, 215, 191], Brass: [215, 155, 72],
-  Graphite: [41, 44, 51], Slate: [110, 116, 122],
+  Celadon: [74, 162, 158], Graphite: [41, 44, 51], Slate: [110, 116, 122],
 };
 
 export function surfaceShader(textureId) {
@@ -94,4 +94,31 @@ export const rotations = [
   ['Open frustum', { type: 'cone', bottomRadius: 0.8, topRadius: 0.55, height: 1.6, capTop: false, capBottom: false }],
   ['Sphere', { type: 'sphere', radius: 0.8 }],
   ['Capsule', { type: 'capsule', radius: 0.48, height: 1.6 }],
+];
+
+// Use the same full definitions for the lit studio and the saved prefab checks.
+// Radius, authored height, optional sharp join.
+function turning(points, capTop) {
+  return {
+    type: 'lathe', radialSegments: 64, capBottom: true, capTop,
+    profile: points.map(([radius, height, sharp = false]) => ({ radius, height, sharp })),
+  };
+}
+
+export const lathes = [
+  ['Turned leg', turning([
+    [0.152, 0], [0.17, 0.022], [0.17, 0.065, true], [0.147, 0.065, true],
+    [0.147, 0.09], [0.18, 0.13], [0.19, 0.175], [0.175, 0.22], [0.13, 0.27],
+    [0.104, 0.32], [0.098, 0.38], [0.155, 1.02, true], [0.198, 1.02, true],
+    [0.198, 1.08, true], [0.158, 1.08, true], [0.158, 1.12], [0.21, 1.17],
+    [0.232, 1.23], [0.234, 1.28], [0.215, 1.34], [0.16, 1.39], [0.16, 1.43, true],
+    [0.225, 1.43, true], [0.225, 1.49, true], [0.205, 1.49, true], [0.205, 1.6],
+  ], true), 'Walnut'],
+  ['Open vase', turning([
+    [0.305, 0], [0.32, 0.018], [0.32, 0.07, true], [0.365, 0.095], [0.44, 0.16],
+    [0.502, 0.25], [0.548, 0.37], [0.57, 0.5], [0.575, 0.63], [0.56, 0.76],
+    [0.527, 0.87], [0.475, 0.97], [0.404, 1.055], [0.315, 1.14], [0.251, 1.217],
+    [0.219, 1.29], [0.214, 1.36], [0.22, 1.45], [0.242, 1.525], [0.272, 1.575],
+    [0.274, 1.6],
+  ], false), 'Celadon'],
 ];
