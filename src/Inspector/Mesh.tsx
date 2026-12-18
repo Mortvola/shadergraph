@@ -11,6 +11,7 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import { useStores } from '../State/store';
 import { meshFields } from './Fields/ComponentFields';
 import { CheckboxField, ChoiceField, useFieldControl } from './Fields/Controls';
+import LatheProfile from './LatheProfile';
 import NumberInput from './NumberInput';
 import styles from './Inspector.module.scss';
 
@@ -139,17 +140,20 @@ const CapsuleFields = observer(function CapsuleFields({ owner, node }: Props) {
 const LatheFields = observer(function LatheFields({ owner, node }: Props) {
   const geometry = owner.geometry.settings;
   if (geometry.type !== 'lathe') return null;
-  const { profile, radialSegments, capBottom, capTop } = geometry;
-  const bottom = capBottom && profile[0].radius > 0;
-  const top = capTop && profile[profile.length - 1].radius > 0;
+  const row = { owner, node, className: styles.meshRow };
+  const { profile, capBottom, capTop } = geometry;
+  const bottomTip = profile[0].radius === 0;
+  const topTip = profile[profile.length - 1].radius === 0;
+  const topError = !capTop && !topTip && meshEditError(owner, 'capTop', true);
+  const bottomError = !capBottom && !bottomTip && meshEditError(owner, 'capBottom', true);
   return <>
-    <div className={styles.meshRow}>
-      <Property label={meshFields.profile.label} sceneNode={node} componentType={ComponentType.Mesh}
-        propertyPath={meshFields.profile.propertyPath} property={owner.geometry.profile} />
-      <span>{profile.length} points</span>
-    </div>
-    <small>{radialSegments} radial segments · {bottom && top ? 'Both caps' : bottom ? 'Bottom cap only'
-      : top ? 'Top cap only' : 'No caps'}</small>
+    <LatheProfile owner={owner} node={node} />
+    <MeshNumber owner={owner} node={node} name="radialSegments" />
+    <CheckboxField {...row} labelFirst spec={meshFields.capTop} disabled={topTip || !!topError} />
+    {topError && <small role="status">Top cap unavailable. {topError}</small>}
+    <CheckboxField {...row} labelFirst spec={meshFields.capBottom} disabled={bottomTip || !!bottomError} />
+    {bottomError && <small role="status">Bottom cap unavailable. {bottomError}</small>}
+    {(topTip || bottomTip) && <small role="status">Caps have no effect at zero radius.</small>}
   </>;
 });
 

@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.3. M4.4 numeric profile editing is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.4.0. M4.4.1 point editing is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -525,7 +525,12 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 - [x] [M4.1 — Structured Mesh properties and cache identity](#m41)
 - [x] [M4.2 — Lathe geometry](#m42)
 - [x] [M4.3 — Registration and persistence](#m43)
-- [ ] **M4.4 — Numeric Inspector.** Add point insertion, removal, reordering, Radius, Height and Sharp controls, radial resolution and caps. Show live previews, constraint feedback and cancellation.
+- [ ] **M4.4 — Numeric Inspector**
+  - [x] [M4.4.0 — Profile table, radial segments and caps](#m440)
+  - [ ] **M4.4.1 — Point editing.** Edit Radius, Height and interior Sharp values with live previews.
+  - [ ] **M4.4.2 — List operations.** Insert, remove and reorder whole points.
+  - [ ] **M4.4.3 — Draft correction.** Support invalid intermediate states, multi-field corrections and cancellation.
+  - [ ] **M4.4.4 — Inspector integration.** Verify keyboard behavior, focus, accessibility and regressions across all profile operations.
 - [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
 - [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
 
@@ -616,13 +621,22 @@ Completed 2026-12-17. The [Lathe builder](../src/Renderer/Drawables/Shapes/lathe
 <a id="m43"></a>
 ### M4.3 — Registration and persistence
 
-Completed 2026-12-17. Choose **Add scene item → Create Lathe** or **Mesh → Shape → Lathe**. The default two-point profile looks like a closed cylinder. The [Inspector](../src/Inspector/Mesh.tsx) shows the point count, radial segments and effective caps. The summary is read-only until M4.4. Shape replacement keeps the material, shadow setting and transform. Undo restores the previous geometry.
+Completed 2026-12-17. Choose **Add scene item → Create Lathe** or **Mesh → Shape → Lathe**. The default two-point profile looks like a closed cylinder. The initial read-only summary was replaced in [M4.4.0](#m440). Shape replacement keeps the material, shadow setting and transform. Undo restores the previous geometry.
 
 The [editor catalog](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) and `game-server/app/services/MeshShapes.ts` now register the same defaults. Existing scenes require no migration. A sparse placement can replace the whole profile while inheriting segments and caps. A typed override replaces the geometry group.
 
 The server compares ordered point records by value. Changing only material or shadows leaves a previously saved profile alone. When a Lathe geometry edit would invalidate a nested placement, the transaction rolls back and identifies the conflicting scene and instance. For example, an inward first step conflicts with a descendant's closed bottom cap. Open or revert that cap before adding the step. Transfers validate both layers after the writes within the transaction. Existing invalid placements can still shed overrides during repair.
 
 **Verification.** Run `npm run test:scene-history` for [nested profile conflicts](../tests/scene-history/scene-history.test.cjs), including Apply, transfer, Revert, replay and rollback. Run `npm run test:inspector-saved` for [creation, replacement and reload](../tests/inspector/mesh.jsx) and the [four-leg WebGPU fixture](../tests/rendering/saved-geometry.mjs). Four placements of a saved stepped profile shared one mesh and one draw. A profile override produced a second mesh only for the edited placement. Undo reused the original without rebuilding. Closing the scene released all tracked buffers.
+
+<a id="m440"></a>
+### M4.4.0 — Profile table, radial segments and caps
+
+Completed 2026-12-17. Select a Lathe and click the point count to collapse or reopen the [profile table](../src/Inspector/LatheProfile.tsx). Rows show authored Radius and Height in bottom-to-top order. Sharp shows a dash at either endpoint. Click a row or use Up, Down, Home and End to select one. Selection and expansion stay local to the Inspector. Point values are read-only until M4.4.1.
+
+[Radial Segments](../src/Inspector/Mesh.tsx) previews integer values from 3 through 512. Press Enter or leave the field to commit, or Escape to cancel. Top Cap and Bottom Cap retain their requested values at zero radius. An open cap that would overlap an end step stays disabled with an explanation. The blue Profile label still offers Apply and Revert for the whole profile when collapsed. Each cap and Radial Segments have separate overrides on an inherited Lathe.
+
+**Verification.** Run `npm run test:inspector-saved` for [table navigation, shape history, preview cancellation, persistence and prefab controls](../tests/inspector/mesh.jsx).
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

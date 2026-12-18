@@ -165,3 +165,46 @@
 .nodeHeader {
   flex-wrap: wrap;
 }
+
+.profileScroll {
+  max-height: 14rem;
+  overflow: auto;
+  scroll-padding-top: 1.75rem;
+  margin: 0.25rem 0;
+
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+  }
+
+  th, td {
+    padding: 0.2rem;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-bottom: 1px solid #87929e;
+  }
+
+  th {
+    font-weight: 500;
+    background: #dce2e8;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+
+    &:first-child { width: 2rem; }
+    &:last-child { width: 3rem; }
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &[aria-selected='true'] > * { background: #cfe5ff; }
+    &[aria-selected='true'] th { box-shadow: inset 3px 0 #1466b8; }
+    &:focus-visible { outline: 2px solid #1466b8; outline-offset: -2px; }
+  }
+}

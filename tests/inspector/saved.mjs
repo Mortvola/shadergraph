@@ -116,7 +116,7 @@ try {
   [omitFont], 'es', origin);
   assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
   console.log('Saved geometry checks passed', geometry);
-  const args = JSON.stringify({ world, meshStage, legacyBox: box, projectId: project.id, clipId: clip.id });
+  const args = JSON.stringify({ world, meshStage, table, legacyBox: box, projectId: project.id, clipId: clip.id });
   const result = await runBrowser('tests/inspector/saved.jsx', async ({ evaluate, page }) => {
     // Drive each requested drag with trusted pointer input, including capture outside the canvas.
     let step = await evaluate(`(async () => {

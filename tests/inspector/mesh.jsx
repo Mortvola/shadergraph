@@ -1,10 +1,11 @@
-/* global document, Event */
+/* global document, Event, KeyboardEvent */
+import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
 import SceneToolbar from '../../src/Scene/SceneToolbar';
 import Inspector from '../../src/Inspector/Inspector';
 import Scene from '../../src/Scene/Types/Scene';
 import { check, settle, type, finish } from './input.mjs';
 
-export async function verifyMeshInspector({ world, meshStage, legacyBox, view, click, label, blue, menu }) {
+export async function verifyMeshInspector({ world, meshStage, table, legacyBox, view, click, label, blue, menu }) {
   const scene = await Scene.fromDescriptor(world);
   const item = name => [...document.querySelectorAll('div')].find(el => el.textContent === name);
   async function saved() {
@@ -256,9 +257,26 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await saved();
   check(box.meshRuntime.geometry.height === 0.75, 'Capsule radius redo');
   await selectShape('lathe');
-  check(label('Profile') && document.body.textContent.includes('2 points')
-    && document.body.textContent.includes('32 radial segments · Both caps')
-    && !control('Radius') && !control('Cast Shadows').checked, 'Lathe summary or placement settings');
+  const rows = () => document.querySelector('table[aria-label="Lathe profile"]').tBodies[0].rows;
+  const disclosure = () => label('Profile').parentElement.querySelector('button[aria-expanded]');
+  check(label('Profile') && disclosure().textContent.includes('2 points')
+    && control('Radial Segments').value === '32' && control('Top Cap').checked && control('Bottom Cap').checked
+    && !control('Radius') && !control('Cast Shadows').checked, 'Lathe settings');
+  check(rows().length === 2 && rows()[0].cells[1].textContent === '0.5'
+    && rows()[1].cells[2].textContent === '1' && rows()[1].cells[3].textContent === '—'
+    && !rows()[0].querySelector('input'), 'Default profile display');
+  rows()[1].cells[2].click();
+  await settle();
+  check(rows()[1].ariaSelected === 'true', 'Profile row click');
+  disclosure().click();
+  await settle();
+  check(disclosure().ariaExpanded === 'false' && !rows()[0].getClientRects().length, 'Profile collapse');
+  disclosure().click();
+  await settle();
+  check(rows()[1].ariaSelected === 'true', 'Profile lost selection');
+  rows()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  await settle();
+  check(rows()[0].ariaSelected === 'true' && document.activeElement === rows()[0], 'Profile row navigation');
   const turned = await Scene.fromDescriptor(world);
   const lathe = turned.root.children.find(child => child.id === box.id).meshRuntime.geometry;
   check(lathe.type === 'lathe' && lathe.profile.length === 2 && lathe.profile[1].height === 1, 'Lathe reload');
@@ -269,6 +287,27 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await scene.stepSceneHistory('redo');
   await saved();
   check(control('Shape').value === 'lathe', 'Lathe switch redo');
+  const segments = control('Radial Segments');
+  type(segments, '20');
+  await settle();
+  check(box.meshRuntime.geometry.radialSegments === 20, 'Lathe resolution preview');
+  await finish(segments, 'Escape');
+  await edit('Radial Segments', '2');
+  check(box.meshRuntime.geometry.radialSegments === 32, 'Lathe resolution cancellation or validation');
+  await edit('Radial Segments', '19');
+  control('Top Cap').click();
+  await saved();
+  const latheScene = await Scene.fromDescriptor(world);
+  const edited = latheScene.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(edited.radialSegments === 19 && !edited.capTop && edited.capBottom && edited.profile.length === 2,
+    'Lathe scalar edits did not persist independently');
+  latheScene.dispose();
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(control('Top Cap').checked && control('Radial Segments').value === '19', 'Lathe cap undo');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(control('Radial Segments').value === '32', 'Lathe resolution undo');
   await selectShape('box');
   check(control('Width').value === '1' && !control('Radius'), 'Box retained inactive parameters');
   await click('Remove Mesh');
@@ -353,4 +392,34 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   view.render(null);
   await settle();
   panels.dispose();
+
+  const legs = await Scene.fromDescriptor(table);
+  const [leg, sibling] = legs.root.children;
+  view.render(<Inspector selectedNode={leg} />);
+  await settle();
+  check(rows().length === 4 && rows()[1].cells[3].textContent === 'Yes'
+    && rows()[2].cells[1].textContent === '0.4' && !blue('Profile'), 'Inherited stepped profile');
+  control('Bottom Cap').click();
+  await legs.pendingSaves;
+  await settle();
+  check(blue('Bottom Cap') && !blue('Profile') && shapeOf(sibling).capBottom, 'Lathe cap override');
+  const owner = leg.sceneObject.components.Mesh;
+  const profile = [[0.4, 0], [0.2, 0], [0, 1]].map(([radius, height]) => ({ radius, height, sharp: false }));
+  legs.setComponentProperty(leg, meshFields.profile.target(owner, leg), profile);
+  await legs.pendingSaves;
+  await settle();
+  check(!legs.saveErrors.size && blue('Profile') && rows()[1].cells[3].textContent === 'No'
+    && control('Top Cap').checked && control('Top Cap').disabled && !shapeOf(leg).capTop
+    && control('Bottom Cap').disabled && document.body.textContent.includes('overlaps a cap'),
+  'Tip preference or overlapping cap feedback');
+  disclosure().click();
+  await settle();
+  await menu('Revert Override', 'Profile', legs);
+  check(!blue('Profile') && blue('Bottom Cap') && !control('Bottom Cap').disabled
+    && shapeOf(leg).capTop && rows().length === 4, 'Collapsed profile revert');
+  await menu('Revert Override', 'Bottom Cap', legs);
+  check(!blue('Bottom Cap') && shapeOf(leg).capBottom, 'Lathe cap revert');
+  view.render(null);
+  await settle();
+  legs.dispose();
 }
