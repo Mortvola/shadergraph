@@ -136,12 +136,30 @@ const CapsuleFields = observer(function CapsuleFields({ owner, node }: Props) {
   </>;
 });
 
+const LatheFields = observer(function LatheFields({ owner, node }: Props) {
+  const geometry = owner.geometry.settings;
+  if (geometry.type !== 'lathe') return null;
+  const { profile, radialSegments, capBottom, capTop } = geometry;
+  const bottom = capBottom && profile[0].radius > 0;
+  const top = capTop && profile[profile.length - 1].radius > 0;
+  return <>
+    <div className={styles.meshRow}>
+      <Property label={meshFields.profile.label} sceneNode={node} componentType={ComponentType.Mesh}
+        propertyPath={meshFields.profile.propertyPath} property={owner.geometry.profile} />
+      <span>{profile.length} points</span>
+    </div>
+    <small>{radialSegments} radial segments · {bottom && top ? 'Both caps' : bottom ? 'Bottom cap only'
+      : top ? 'Top cap only' : 'No caps'}</small>
+  </>;
+});
+
 const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
   box: { label: 'Box', Fields: BoxFields },
   cylinder: { label: 'Cylinder', Fields: CylinderFields },
   cone: { label: 'Cone', Fields: ConeFields },
   sphere: { label: 'Sphere', Fields: SphereFields },
   capsule: { label: 'Capsule', Fields: CapsuleFields },
+  lathe: { label: 'Lathe', Fields: LatheFields },
 };
 
 export default observer(function Mesh({ owner, node }: Props) {

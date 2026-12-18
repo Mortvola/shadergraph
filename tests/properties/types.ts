@@ -89,8 +89,12 @@ profile.push(profile[0]);
 profile[0].height = 1;
 // @ts-expect-error Every stored point must include sharp
 meshProperties.encodeOverrides({ geometry: { profile: [{ radius: 1, height: 0 }] } });
-// @ts-expect-error Lathe remains unregistered until its generator is available
-meshProperties.encodeOverrides({ geometry: { type: 'lathe' } });
+meshProperties.encodeOverrides({ geometry: { type: 'lathe', profile } });
+if (mesh.geometry.type === 'lathe') {
+  mesh.geometry.profile = profile;
+  // @ts-expect-error Lathe radii belong to points
+  mesh.geometry.radius = 1;
+}
 // @ts-expect-error Unsupported shape
 mesh.geometry.type = 'unknown';
 if (mesh.geometry.type === 'sphere') {

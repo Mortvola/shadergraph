@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
 import { gpu } from '../../src/Renderer/Gpu';
 import Renderer from '../../src/Renderer/Renderer';
 import Scene from '../../src/Scene/Types/Scene';
@@ -22,7 +23,7 @@ async function ready(scene, nodes) {
 }
 
 // Runs against the isolated PostgreSQL fixture before the saved inspector edits.
-window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, workshop, gallery, shapes }) => {
+window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, workshop, gallery, shapes, table }) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -284,6 +285,35 @@ window.verifySavedGeometry = async ({ projectId, world, stage, meshStage, worksh
       panels.dispose();
     }
     checkBuffers(0, 0, 'Mesh prefab disposal');
+    const legs = await Scene.fromDescriptor(table);
+    try {
+      const nodes = legs.root.children;
+      await ready(legs, nodes);
+      legs.renderScene();
+      const [first, ...siblings] = nodes;
+      const shared = first.meshDrawable.drawable;
+      check(nodes.length === 4 && shared.mesh.vertexCount === 136 && shared.mesh.indexCount === 384
+        && siblings.every(node => node.meshDrawable.drawable === shared), 'Saved Lathe leg sharing');
+      await draw(4);
+      checkBuffers(1, 1, 'Shared Lathe');
+      const owner = first.sceneObject.components.Mesh;
+      const profile = owner.geometry.profile.get().map(p => ({ ...p, radius: p.radius * 2 }));
+      legs.setComponentProperty(first, meshFields.profile.target(owner, first), profile);
+      await legs.pendingSaves;
+      await ready(legs, nodes);
+      check(!legs.saveErrors.size && first.meshDrawable.drawable !== shared
+        && siblings.every(node => node.meshDrawable.drawable === shared), 'Lathe placement isolation');
+      await draw(4, 2);
+      const builds = counts.builds;
+      await legs.stepSceneHistory('undo');
+      await ready(legs, nodes);
+      check(first.meshDrawable.drawable === shared && counts.builds === builds, 'Lathe undo failed to reuse geometry');
+      await draw(4);
+      checkBuffers(1, 1, 'Restored Lathe');
+    } finally {
+      legs.dispose();
+    }
+    checkBuffers(0, 0, 'Lathe prefab disposal');
     // Recreate the renderer on the same device after the old scene is gone.
     // Restart the probe after initialization. Renderer-owned 2D buffers use
     // the same labels as the per-batch instance buffers.

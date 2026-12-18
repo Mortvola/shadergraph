@@ -24,7 +24,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
-  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule']) {
+  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule', 'Lathe']) {
     item('Create ' + shape).click();
     await saved();
     const created = scene.selectedNode;
@@ -49,7 +49,7 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
     await saved();
   };
   check(!control('Shape').disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 5, 'Expected Box, Cylinder, Cone, Sphere and Capsule');
+    && control('Shape').options.length === 6, 'Expected all six Mesh shapes');
   const selectShape = async (value, current = scene) => {
     const select = control('Shape');
     select.value = value;
@@ -255,6 +255,20 @@ export async function verifyMeshInspector({ world, meshStage, legacyBox, view, c
   await scene.stepSceneHistory('redo');
   await saved();
   check(box.meshRuntime.geometry.height === 0.75, 'Capsule radius redo');
+  await selectShape('lathe');
+  check(label('Profile') && document.body.textContent.includes('2 points')
+    && document.body.textContent.includes('32 radial segments · Both caps')
+    && !control('Radius') && !control('Cast Shadows').checked, 'Lathe summary or placement settings');
+  const turned = await Scene.fromDescriptor(world);
+  const lathe = turned.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(lathe.type === 'lathe' && lathe.profile.length === 2 && lathe.profile[1].height === 1, 'Lathe reload');
+  turned.dispose();
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(box.meshRuntime.geometry.type === 'capsule' && control('Height').value === '0.75', 'Lathe switch undo');
+  await scene.stepSceneHistory('redo');
+  await saved();
+  check(control('Shape').value === 'lathe', 'Lathe switch redo');
   await selectShape('box');
   check(control('Width').value === '1' && !control('Radius'), 'Box retained inactive parameters');
   await click('Remove Mesh');

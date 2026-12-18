@@ -1,3 +1,5 @@
+import { lathe } from './lathe';
+import { defaultLatheDefinition, latheIdentity, resolveLatheDefinition } from './LatheDefinition';
 import { capsule, defaultCapsuleDefinition, resolveCapsuleDefinition } from './capsule';
 import { box, defaultBoxDefinition, resolveBoxDefinition } from './box';
 import { cylinder, defaultCylinderDefinition, resolveCylinderDefinition } from './cylinder';
@@ -52,4 +54,5 @@ export const shapes = Object.freeze({
   cone: defineShape('cone', defaultConeDefinition, resolveConeDefinition, cone),
   sphere: defineShape('sphere', defaultSphereDefinition, resolveSphereDefinition, sphere),
   capsule: defineShape('capsule', defaultCapsuleDefinition, resolveCapsuleDefinition, capsule),
+  lathe: defineShape('lathe', defaultLatheDefinition, resolveLatheDefinition, lathe, latheIdentity),
 });

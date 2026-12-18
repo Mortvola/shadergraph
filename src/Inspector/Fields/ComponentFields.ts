@@ -31,6 +31,7 @@ export const playerFields = {
 
 const mesh = ComponentType.Mesh;
 export const meshFields = {
+  profile: inspectorField(mesh, 'geometry.profile', { label: 'Profile' }, meshTarget('profile')),
   topRadius: inspectorField(mesh, 'geometry.topRadius', { label: 'Top Radius' }, meshTarget('topRadius')),
   bottomRadius: inspectorField(mesh, 'geometry.bottomRadius', { label: 'Bottom Radius' }, meshTarget('bottomRadius')),
   radius: inspectorField(mesh, 'geometry.radius', { label: 'Radius' }, meshTarget('radius')),

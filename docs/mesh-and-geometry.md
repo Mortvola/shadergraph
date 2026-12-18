@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.2. M4.3 Lathe registration and persistence is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.3. M4.4 numeric profile editing is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -17,7 +17,7 @@ Check off a milestone when its acceptance checks pass. Record the date, decision
 
 ## Current implementation
 
-- Mesh supports Box, [Cylinder](#m32), [Cone](#m33), [Sphere](#m34) and [Capsule](#m35). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
+- Mesh supports Box, [Cylinder](#m32), [Cone](#m33), [Sphere](#m34), [Capsule](#m35) and [Lathe](#m43). Create a shape in the scene toolbar or switch shapes in the Inspector. Add Component → Mesh still starts with Box.
 - The [unit cube](../src/Renderer/Drawables/Shapes/cube.ts) uses the [box generator](../src/Renderer/Drawables/Shapes/box.ts) with unit dimensions. Each face has separate vertices for flat normals and a full UV square.
 - [GeometryData](../src/Renderer/Drawables/Geometry.ts) holds immutable CPU geometry. [GeometryResource](../src/Renderer/Drawables/GeometryResource.ts) owns its four GPU buffers. [Mesh](../src/Renderer/Drawables/Mesh.ts) owns the instance buffers for one render batch.
 - [CubeProps](../src/Renderer/Properties/CubeProps.ts) and [CubeRuntime](../src/Renderer/CubeRuntime.ts) already separate authored properties from live material and shadow state. Follow the [property system](property-system.md) and preserve existing Cube scenes, prefabs, material bindings and animation tracks.
@@ -524,7 +524,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 - [x] [M4.0 — Profile model, constraints and architecture](#m40)
 - [x] [M4.1 — Structured Mesh properties and cache identity](#m41)
 - [x] [M4.2 — Lathe geometry](#m42)
-- [ ] **M4.3 — Registration and persistence.** Register Lathe in both catalogs. Connect creation, shape replacement, loading and nested prefab validation. Round-trip complete and sparse descriptors, including conflicting inherited edits.
+- [x] [M4.3 — Registration and persistence](#m43)
 - [ ] **M4.4 — Numeric Inspector.** Add point insertion, removal, reordering, Radius, Height and Sharp controls, radial resolution and caps. Show live previews, constraint feedback and cancellation.
 - [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
 - [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
@@ -534,7 +534,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
 <a id="m40"></a>
 ### M4.0 — Profile model, constraints and architecture
 
-Completed 2026-12-17. This milestone defines the contract for M4.1–M4.6. The editor still offers the five shapes listed under [Current implementation](#current-implementation).
+Completed 2026-12-17. This milestone defines the contract for M4.1–M4.6. Lathe became available in [M4.3](#m43).
 
 #### Authored geometry
 
@@ -594,24 +594,35 @@ The [shape registry](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) curre
 <a id="m41"></a>
 ### M4.1 — Structured Mesh properties and cache identity
 
-Completed 2026-12-17. Lathe is available only as a test definition. M4.2 adds generation and M4.3 registers the production shape. The toolbar and Inspector continue to offer the five existing shapes. The production API rejects Lathe descriptors.
+Completed 2026-12-17. M4.1 used a test definition until the generator and production registration landed in M4.2 and M4.3.
 
 - The [Mesh codec](../src/Properties/Mesh.ts) treats the ordered profile as a single collection of complete records. Each snapshot owns a frozen array and frozen points. [Mesh property wrappers](../src/Renderer/Properties/MeshProps.ts) observe replacements by reference so MobX preserves immutability. Existing non-Mesh properties keep their original observation behavior.
-- [Profile validation](../src/Renderer/Drawables/Shapes/LatheDefinition.ts) checks standalone values without assuming inherited cap settings or radial resolution. A complete definition adds the selected resolution and cap overlap checks. The standalone validator in `game-server/app/services/MeshShapes.ts` checks the same complete combinations. Both allow horizontal ledges. M4.2 adds generator support for those ledges.
+- [Profile validation](../src/Renderer/Drawables/Shapes/LatheDefinition.ts) checks standalone values without assuming inherited cap settings or radial resolution. A complete definition adds the selected resolution and cap overlap checks. The validator in `game-server/app/services/MeshShapes.ts` checks the same complete combinations. Both allow horizontal ledges. M4.2 adds generator support for those ledges.
 - The [shape registry](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) requires an explicit key function for structured defaults. The Lathe key encodes radial count, effective caps and ordered tuples of radius, centered height and interior sharpness. Translating every height equally, toggling sharpness at an endpoint or changing a cap at a pole preserves identity. Authored values survive these changes. Existing scalar shapes keep their original keys.
 
-**Verification.** Run `npm run test:properties` and `npm run test:scene-history`. The [test-only shape](../tests/scene-history/scene-history.test.cjs) exercises the actual codec, property target, registry and runtime. The tests cover immutable defaults and snapshots, equivalent and distinct inputs, scalar keys, sparse overrides, malformed records, precision, axis contacts, horizontal steps and server parity. Reading unchanged runtime geometry 100 times produced zero additional key computations. The API test checks that an otherwise valid Lathe descriptor is rejected before registration. Run `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering` for compatibility with existing shapes.
+**Verification.** Run `npm run test:properties` and `npm run test:scene-history`. The [profile test](../tests/scene-history/scene-history.test.cjs) exercises the actual codec, property target, registry and runtime. The tests cover immutable defaults and snapshots, equivalent and distinct inputs, scalar keys, sparse overrides, malformed records, precision, axis contacts, horizontal steps and server parity. Reading unchanged runtime geometry 100 times produced zero additional key computations. M4.3 extended these checks to the registered shape. Run `npm run test:inspector`, `npm run test:inspector-saved` and `npm run test:rendering` for compatibility with existing shapes.
 
 <a id="m42"></a>
 ### M4.2 — Lathe geometry
 
-Completed 2026-12-17. The [Lathe builder](../src/Renderer/Drawables/Shapes/lathe.ts) converts authored heights to local Y and ignores endpoint Sharp values. It uses the [shared rotational generator](../src/Renderer/Drawables/Shapes/revolve.ts). Production registration remains scheduled for M4.3.
+Completed 2026-12-17. The [Lathe builder](../src/Renderer/Drawables/Shapes/lathe.ts) converts authored heights to local Y and ignores endpoint Sharp values. It uses the [shared rotational generator](../src/Renderer/Drawables/Shapes/revolve.ts). See [M4.3](#m43) for production registration.
 
 - The editor and builder now use the same profile measurements and validity checks. Equal-height segments form horizontal bands. An increase in radius faces down, a decrease faces up. Consecutive steps at one height must continue in the same direction. Open the corresponding end before adding a step that would overlap its cap.
 - Sharp joins duplicate a ring for independent normals. Smooth joins share vertices and bisect the neighboring normals. V follows profile distance including each horizontal width. A horizontal segment ending on the axis closes the surface with one triangle per wedge and no additional cap.
 - Two distinct float32 radii can still project to identical X/Z positions at intermediate angles. The editor and server reserve a minimum horizontal width of twice the larger of the outer radius times 2⁻²³ and 2⁻¹⁴⁹ scene units. The check applies only to horizontal steps.
 
 **Verification.** Run `npm run test:rendering` for the [rotational geometry checks](../tests/rendering/revolve.mjs) and M3 regressions. The default Lathe and a translated pointed profile match the existing Cylinder and Cone buffers. A stepped leg checks both shelf directions, sharp and smooth joins, UV distances, bounds and picking. A two-ended finial and an open vase check pole topology, seam normals and open boundaries. A capped 256-point profile with every interior join sharp and 512 radial segments uses 262,656 vertices, 262,144 triangles and 32-bit indices. Run `npm run test:scene-history` for editor and server validation parity.
+
+<a id="m43"></a>
+### M4.3 — Registration and persistence
+
+Completed 2026-12-17. Choose **Add scene item → Create Lathe** or **Mesh → Shape → Lathe**. The default two-point profile looks like a closed cylinder. The [Inspector](../src/Inspector/Mesh.tsx) shows the point count, radial segments and effective caps. The summary is read-only until M4.4. Shape replacement keeps the material, shadow setting and transform. Undo restores the previous geometry.
+
+The [editor catalog](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts) and `game-server/app/services/MeshShapes.ts` now register the same defaults. Existing scenes require no migration. A sparse placement can replace the whole profile while inheriting segments and caps. A typed override replaces the geometry group.
+
+The server compares ordered point records by value. Changing only material or shadows leaves a previously saved profile alone. When a Lathe geometry edit would invalidate a nested placement, the transaction rolls back and identifies the conflicting scene and instance. For example, an inward first step conflicts with a descendant's closed bottom cap. Open or revert that cap before adding the step. Transfers validate both layers after the writes within the transaction. Existing invalid placements can still shed overrides during repair.
+
+**Verification.** Run `npm run test:scene-history` for [nested profile conflicts](../tests/scene-history/scene-history.test.cjs), including Apply, transfer, Revert, replay and rollback. Run `npm run test:inspector-saved` for [creation, replacement and reload](../tests/inspector/mesh.jsx) and the [four-leg WebGPU fixture](../tests/rendering/saved-geometry.mjs). Four placements of a saved stepped profile shared one mesh and one draw. A profile override produced a second mesh only for the edited placement. Undo reused the original without rebuilding. Closing the scene released all tracked buffers.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation
