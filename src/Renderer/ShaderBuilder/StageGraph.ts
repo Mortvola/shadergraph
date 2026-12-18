@@ -372,9 +372,11 @@ class StageGraph {
           // create a property for that sampler descriptor.
           if (node.type === 'SampleTexture' && node.inputPorts[0].edge) {
             const sampleTexture = (node as SampleTexture);
+            const settings = sampleTexture.samplerSettings;
+            const samplerKey = JSON.stringify(settings);
             const sampler = properties.find((p) => (
               p.value.dataType === 'sampler'
-              && JSON.stringify(p.value.value) === JSON.stringify(sampleTexture.settings)
+              && JSON.stringify(p.value.value) === samplerKey
             ))
 
             if (sampler) {
@@ -383,7 +385,7 @@ class StageGraph {
             else {
               // Property was not found. Create a new property and add it to the
               // property binding list.
-              const prop = new Property(`sampler${nextSamplerId}`, 'sampler', sampleTexture.settings);
+              const prop = new Property(`sampler${nextSamplerId}`, 'sampler', settings);
               nextSamplerId += 1;
               properties.push(prop);
               sampleTexture.samplerName = prop.name;

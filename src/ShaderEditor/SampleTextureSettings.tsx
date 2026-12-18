@@ -10,12 +10,14 @@ type PropsType = {
   style?: React.CSSProperties,
 }
 
+type SamplerKey = keyof SampleTexture['samplerSettings'];
+
 const SampleTextureSettings: React.FC<PropsType> = observer(({
   node,
   onChange,
   style,
 }) => {
-  const changeSetting = (key: keyof SampleTexture['settings']) => (event: React.ChangeEvent<HTMLSelectElement>) => {
+  const changeSetting = (key: SamplerKey) => (event: React.ChangeEvent<HTMLSelectElement>) => {
     const value = event.target.value;
     runInAction(() => { node.settings[key] = value; });
     onChange();

@@ -1,4 +1,5 @@
 import { observable, reaction } from 'mobx';
+import { textureInterpretation, type TextureInterpretation } from '../../Textures/TextureInterpretation';
 import OperationNode from '../OperationNode';
 import AlphaPort from '../Ports/AlphaPort';
 import BluePort from '../Ports/BluePort';
@@ -15,6 +16,7 @@ export type SampleTextureSettings = {
   minFilter: string,
   magFilter: string,
   mipmapFilter: string,
+  interpretation?: TextureInterpretation,
 }
 
 class SampleTexture extends OperationNode {
@@ -61,6 +63,17 @@ class SampleTexture extends OperationNode {
         this.notify()
       },
     )
+  }
+
+  get interpretation(): TextureInterpretation {
+    return textureInterpretation(this.settings.interpretation);
+  }
+
+  get samplerSettings(): Omit<SampleTextureSettings, 'interpretation'> {
+    // Keep unknown sampler options from saved graphs, excluding the texture view choice.
+    const settings = { ...this.settings };
+    delete settings.interpretation;
+    return settings;
   }
 
   getDataType(): DataType {

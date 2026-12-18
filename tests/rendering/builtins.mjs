@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { verifyTextureInterpretation } from './texture-interpretation.mjs';
 import { installTintMaterial } from './tint-material.mjs';
 import { vec4 } from 'wgpu-matrix';
 import { verifyMeshBatches } from './mesh-batches.mjs';
@@ -31,6 +32,7 @@ window.verifyBuiltins = async () => {
   const errors = [];
   device.addEventListener('uncapturederror', event => errors.push(event.error.message));
   device.pushErrorScope('validation');
+  await verifyTextureInterpretation(device, check);
   const renderer = await Renderer.create();
   const canvas = document.createElement('canvas');
   canvas.width = 320;

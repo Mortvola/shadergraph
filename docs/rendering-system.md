@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4 is next.
+**Status — R1.4.0 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.1 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -68,12 +68,38 @@ Standard PBR and custom graphs should generate the same GPU surface values. Use 
 
 ### Texture conventions
 
-Support separate maps and prefer packed **ORM** for occlusion, roughness and metallic. Record the intended texture interpretation at sampling time. The [Unity packing guide](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/shaders-in-universalrp-channel-packed-texture.html) and [Godot material implementation](https://github.com/godotengine/godot/blob/master/scene/resources/material.cpp) illustrate why packed inputs need an explicit channel convention.
+R1.4.0 defines the [sampling contract](../src/Renderer/Textures/TextureInterpretation.ts). The table describes how the renderer will use it from R1.4.1 onward. The current renderer still uses the [legacy path](rendering-r1.0.md) for all samples.
+
+| Sample Texture `settings.interpretation` | View of RGBA8 storage | Meaning |
+| --- | --- | --- |
+| Omitted or `legacy` | `rgba8unorm` | Preserve the existing image upload, filtering and numeric values. |
+| `srgb` | `rgba8unorm-srgb` | Decode RGB to linear light before interpolation. Keep alpha linear. |
+| `linear` | `rgba8unorm` | Preserve numeric channels for data maps and already-linear colors. |
+
+- Set interpretation on each sample. Never infer it from the texture asset, file name or Display model. Existing Sample Texture nodes keep the field absent on save. Treat unknown values as legacy without overwriting the saved value. Keep interpretation out of sampler identity so nodes can reuse the same filtering and addressing settings.
+- Resolve the view when preparing bindings. One property sampled in two ways needs two views even when both samples share a sampler. Cache by source and interpretation. Reuse one GPU allocation when the uploaded bytes match. Preserve the existing upload separately if profile conversion or alpha handling would change those bytes. Flip Y applies to the image once and must refresh all representations.
+- Preserve data channels during import, including RGB under zero alpha. Do not apply a second transfer function to linear graph outputs or picker colors. Keep numeric material edits in uniforms. Prepare bindings and tangents outside the frame loop and omit samples for unused maps.
+
+#### Standard PBR maps
+
+| Input | Interpretation and channels | Combination |
+| --- | --- | --- |
+| Base Color | sRGB RGB | Multiply decoded RGB by the linear tint. Coverage stays opaque. |
+| Separate Metallic and Roughness | Linear red in each map | Multiply by the corresponding unit factor. |
+| Separate Occlusion | Linear red | Mix from 1 to sampled occlusion by strength. |
+| ORM | Linear RGB | Apply the same scalar rules as separate maps. Ignore alpha. |
+| Normal | Linear RGB | Decode to signed tangent space, scale XY by strength and normalize. |
+
+An absent map leaves the R1.3 values unchanged. Use a flat normal and occlusion 1 by default. Keep the existing Metallic 0 and Roughness 0.5 defaults. Set factors to 1 for unscaled map values. Make packed and separate inputs mutually exclusive for Standard PBR, preserve inactive assignments, and sample ORM once. Store occlusion in PBR albedo alpha. Direct light must remain unchanged until indirect lighting can use occlusion.
+
+Use +Y tangent-space normals. Preserve tangent handedness across mirrored UVs and transforms, split discontinuities at seams, and fall back to the geometric shading normal for degenerate UVs or invalid vectors. Image row order and the normal's green channel are independent.
+
+The [Unity packing guide](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/shaders-in-universalrp-channel-packed-texture.html) and [Godot material implementation](https://github.com/godotengine/godot/blob/master/scene/resources/material.cpp) illustrate why packed inputs need an explicit channel convention.
 
 | Layout | Red | Green | Blue | Alpha |
 | --- | --- | --- | --- | --- |
 | Unity URP Lit | Metallic | Occlusion | Unused | Smoothness |
-| Godot ORM and proposed editor default | Occlusion | Roughness | Metallic | Unused by ORM |
+| Godot ORM and editor default | Occlusion | Roughness | Metallic | Unused by ORM |
 
 For a Unity-style map, remap the channels and convert perceptual smoothness to roughness with `1 - smoothness`. Keep that conversion separate from any remapping inside the lighting equation.
 
@@ -89,9 +115,20 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 - [x] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
 - [x] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
 - [x] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose Base Color, Metallic and Roughness. Compare a standard material and an equivalent custom graph under the same light.
-- [ ] **R1.4 — Texture semantics, normals and ORM.** Implement color and data sampling, separate maps, packed ORM and tangent-space normal mapping. Add Standard PBR normal strength and occlusion controls as their rendering paths become available. Compare packed and separate results. Check UV seams, mirrored transforms and imported meshes.
+- [ ] **R1.4 — Texture semantics, normals and ORM.**
+  - [x] **R1.4.0 — Sampling and compatibility contracts.** Define interpretations and channels. Verify shared texture views, filtering, sampler identity and graph round trips.
+  - [ ] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
+  - [ ] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
+  - [ ] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
+  - [ ] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
+  - [ ] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
+  - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.4.0 contract checks — December 18, 2026
+
+The [WebGPU regression](../tests/rendering/texture-interpretation.mjs) runs under `npm run test:rendering`. It uploads two texels directly to one texture. Red byte 128 reads as 0.502 through the linear view and 0.216 through the sRGB view. At the midpoint between that texel and black in the red channel, the sRGB view returns 0.108. Both views preserve alpha and the blue contribution of a fully transparent texel. This isolates view behavior. File decoding and material binding tests belong to R1.4.1.
 
 #### R1.3 Standard PBR — December 18, 2026
 
@@ -194,4 +231,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.4 texture semantics, tangent-space normals and separate and packed ORM maps.
+**Next step.** Implement R1.4.1 color and data sampling for Sample Texture nodes.
