@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4, M5.0, M5.1 and M5.2.0 through M5.2.4 complete. M5.2.5 benchmarking is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0, M5.1 and M5.2 complete. Next up is M5.3, reducing draws for mirrored instances.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -762,13 +762,13 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.1.0](#m510) Instrument cache reuse and compare retention policies.
   - [x] [M5.1.1](#m511) Preserve immediate eviction and verify active sharing.
   - [x] [M5.1.2](#m512) Verify memory limits, resource lifetime and performance.
-- [ ] M5.2 Batch placements with compatible materials.
+- [x] [M5.2](#m525) Batch placements with compatible materials.
   - [x] [M5.2.0](#m520) Define compatibility and establish regression tests.
   - [x] [M5.2.1](#m521) Correct CPU matrix storage and split batches safely at capacity.
   - [x] [M5.2.2](#m522) Batch compatible opaque placements.
   - [x] [M5.2.3](#m523) Handle changes to scripted and animated material overrides.
   - [x] [M5.2.4](#m524) Verify shadows, picking, outlines and resource lifetime with batching enabled.
-  - [ ] M5.2.5 Repeat benchmarks and publish measured improvements.
+  - [x] [M5.2.5](#m525) Repeat benchmarks and publish measured improvements.
 - [ ] M5.3 Reduce draws for mirrored instances.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
@@ -945,6 +945,59 @@ The [WebGPU fixture](../tests/rendering/mesh-batches.mjs) checks shared and inde
 **Verification.** Run `npm run test:rendering`. Sixteen pairs of frames compare the first rendered selection after each change with an unselected reference. Changed pixels must stay within the projected bounds of the selected box, with coverage on both sides. Disabled and deleted targets must produce no outline or pick hit. Rays check all three positions. The test reads the submitted transforms in each directional shadow range to identify casters independently of the placement's instance index.
 
 The shared batch survived every transition with zero additional geometry builds, buffer allocations or uploads for the surface. The test counts live instance buffers separately, checks reuse between paired frames and verifies immediate release of the deleted Mesh's private buffers and parameter handle. No renderer changes were needed.
+
+<a id="m525"></a>
+### M5.2.5 — Batching results
+
+**2026-12-17.** The Music Room kept all 331 placements and dropped from 331 to 24 main-pass draws, a 92.7% reduction. The four-material grid dropped from 64 to 4 draws. The alternating mirrored grid still takes 64 draws in one batch, making it the [next optimization target](#m5).
+
+#### Reproduction and scope
+
+Run the four [M5.0 commands](#m50) in order, three times per revision. The [individual trials](../tests/performance/mesh-m5.2.5.json) record the current editor (`f91325d5`) followed by a temporary export of M5.0 (`ccc79561`) using the same installed dependencies. Both used an Apple M1 with 8 GiB, macOS arm64, headless Chrome 159.0.8154.108, V8 15.9.128.73 and WebGPU metal-3. The room used read-only access to project 12, scene 231, with the Reference Photo camera at 1400 × 1050. Editing used isolated databases.
+
+#### Rendering and memory
+
+Arrows show M5.0 → M5.2.4. A single number means both revisions matched. Counts and capacities stayed constant across trials. Geometry bytes below apply separately to CPU arrays, GPU buffers and the initial upload. Draw counts cover the main mesh pass. Memory figures exclude driver overhead and unrelated renderer resources.
+
+| Workload | Geometry builds | Geometry bytes | Batches | Draws/frame | CPU matrix bytes | GPU instance bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shared | 1 | 8,936 | 1 | 1 | 512,000 → 128,000 | 160,000 |
+| Unique | 64 | 571,904 | 64 | 64 | 32,768,000 → 8,192,000 | 10,240,000 |
+| Mixed | 1 | 8,936 | 64 → 4 | 64 → 4 | 32,768,000 → 512,000 | 10,240,000 → 640,000 |
+| Mirrored | 1 | 8,936 | 1 | 64 | 512,000 → 128,000 | 160,000 |
+| The Music Room | 1 | 1,032 | 331 → 24 | 331 → 24 | 169,472,000 → 3,072,000 | 52,960,000 → 3,840,000 |
+
+[M5.2.1](#m521) reduced CPU matrix capacity per batch from 512,000 to 128,000 bytes. M5.0 matrix totals are calculated from its two 64,000-element Float32 arrays per batch. The current benchmark measures both arrays. [M5.2.2](#m522) reduced the number of batches. Together these changes saved 158.7 MiB of CPU matrix storage and 46.8 MiB of GPU instance storage in the room. The unique grid shows the per-batch saving alone.
+
+#### Timing
+
+Each timing pair shows median / p95 in milliseconds. For each statistic take the median of the three trial results. Each trial times 41 frames after a warm-up draw, including transform updates, submission and GPU queue completion. The 320 × 200 grids also run 41 moving frames. The room camera stays fixed.
+
+| Workload | M5.0 still | Current still | M5.0 moving | Current moving |
+| --- | ---: | ---: | ---: | ---: |
+| Shared | 0.8 / 3.5 | 0.8 / 2.6 | 0.8 / 3.9 | 0.8 / 3.1 |
+| Unique | 1.1 / 4.2 | 1.2 / 3.8 | 1.1 / 4.0 | 1.1 / 4.5 |
+| Mixed | 1.0 / 3.4 | 0.8 / 2.4 | 1.0 / 3.7 | 0.8 / 4.1 |
+| Mirrored | 0.8 / 4.0 | 0.8 / 3.4 | 0.8 / 3.2 | 0.8 / 3.3 |
+| The Music Room | 8.9 / 13.1 | 4.0 / 6.7 | Fixed | Fixed |
+
+The room median fell **55%** and its p95 fell **49%** in the same session. The old code also ran faster than its historical 18.0 / 24.4 ms, so the historical comparison would overstate the gain. In the mixed grid both medians fell 0.2 ms, while moving p95 increased 0.4 ms. Treat small differences as advisory given the run-to-run variation and fixed revision order.
+
+| CPU and editing checks | Historical M5.0 (ms) | M5.0 rerun (ms) | Current (ms) |
+| --- | ---: | ---: | ---: |
+| Generate 1,000 unit cubes | 4.6 | 2.8 | 2.7 |
+| 64 cubes, warm frame (21 frames) | 6.9 | 0.9 | 0.9 |
+| Generate 64 rounded boxes | 1.7 | 1.7 | 1.6 |
+| 63 rendered bevel previews | 534 | 204.7 | 190.7 |
+| 300 width previews | 362 | 343.3 | 335.6 |
+
+#### Regression budgets and follow-up
+
+All four commands passed in each of the six trials. Across the three current trials, no aggregate timing exceeded either the historical M5.0 value or the same-session baseline by more than 25%. All workloads kept their placement counts and used four geometry buffers per unique surface. Warm frames and navigation added zero geometry builds, allocations or writes. Every measured scene released its tracked buffers on disposal.
+
+- **M5.3.** Measure winding changes separately from material grouping. Use the alternating mirrored grid to check draw reduction while preserving per-placement picking, outlines and shadow flags.
+- **M5.4.** The 63 bevel previews still rebuilt 63 surfaces and uploaded 562,968 bytes, including 31 revisits. Bevel and width sweeps peaked at three and four surfaces respectively (26,808 and 35,744 GPU geometry bytes, 480,000 and 640,000 GPU instance bytes). Undo reused the original surface. Keep the [retention experiment](#m510) as a control when evaluating editing changes.
+- **M5.5.** The saved-scene checks ended with zero tracked geometry and instance buffers. Preserve this requirement across deletion, scene switching and renderer recreation, including scenes with overflow and private batches.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

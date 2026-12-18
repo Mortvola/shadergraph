@@ -1,0 +1,219 @@
+{
+  "date": "2026-12-17",
+  "environment": {
+    "cpu": "Apple M1",
+    "arch": "arm64",
+    "memory": 8589934592,
+    "platform": "darwin",
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "frames": 41,
+    "gameServer": "502b739"
+  },
+  "gridPixels": [320, 200],
+  "roomPixels": [1400, 1050],
+  "trials": 3,
+  "order": [
+    "current",
+    "baseline"
+  ],
+  "timingSamples": "Each array contains the results of three independent trials in run order, in milliseconds.",
+  "baselineMatrixSource": "Calculated from two Float32Arrays of 64,000 elements per batch at ccc79561",
+  "baseline": {
+    "revision": "ccc79561",
+    "workloads": {
+      "shared": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBytesPerSide": 8936,
+        "batches": 1,
+        "draws": 1,
+        "cpuMatrixBytes": 512000,
+        "gpuInstanceBytes": 160000,
+        "still": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [3.3, 4.4, 3.5]
+        },
+        "navigation": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [3.2, 4.2, 3.9]
+        }
+      },
+      "unique": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 64,
+        "geometryBytesPerSide": 571904,
+        "batches": 64,
+        "draws": 64,
+        "cpuMatrixBytes": 32768000,
+        "gpuInstanceBytes": 10240000,
+        "still": {
+          "medianMs": [1.1, 1.1, 1.1],
+          "p95Ms": [4.8, 4.2, 4]
+        },
+        "navigation": {
+          "medianMs": [1.1, 1.1, 1.1],
+          "p95Ms": [4, 5.6, 3.8]
+        }
+      },
+      "mixed": {
+        "placements": 64,
+        "materials": 4,
+        "builds": 1,
+        "geometryBytesPerSide": 8936,
+        "batches": 64,
+        "draws": 64,
+        "cpuMatrixBytes": 32768000,
+        "gpuInstanceBytes": 10240000,
+        "still": {
+          "medianMs": [1, 1, 1],
+          "p95Ms": [3.3, 3.4, 3.5]
+        },
+        "navigation": {
+          "medianMs": [1, 1, 1.1],
+          "p95Ms": [5.6, 3.7, 3.4]
+        }
+      },
+      "mirrored": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBytesPerSide": 8936,
+        "batches": 1,
+        "draws": 64,
+        "cpuMatrixBytes": 512000,
+        "gpuInstanceBytes": 160000,
+        "still": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [4.6, 4, 3.2]
+        },
+        "navigation": {
+          "medianMs": [0.8, 0.8, 0.9],
+          "p95Ms": [2.6, 3.3, 3.2]
+        }
+      },
+      "room": {
+        "placements": 331,
+        "materials": 24,
+        "builds": 1,
+        "geometryBytesPerSide": 1032,
+        "batches": 331,
+        "draws": 331,
+        "cpuMatrixBytes": 169472000,
+        "gpuInstanceBytes": 52960000,
+        "still": {
+          "medianMs": [8.7, 8.9, 9.2],
+          "p95Ms": [11.9, 13.3, 13.1]
+        }
+      }
+    },
+    "timings": {
+      "generate1000CubesMs": [2.8, 2.6, 2.9],
+      "warmCubeFrameMs": [0.8, 0.9, 0.9],
+      "generate64RoundedBoxesMs": [1.6, 1.7, 1.7],
+      "bevel63Ms": [197.8, 204.7, 219.4],
+      "width300Ms": [336.7, 343.3, 353.8]
+    }
+  },
+  "current": {
+    "revision": "f91325d5",
+    "workloads": {
+      "shared": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBytesPerSide": 8936,
+        "batches": 1,
+        "draws": 1,
+        "cpuMatrixBytes": 128000,
+        "gpuInstanceBytes": 160000,
+        "still": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [2.9, 2.6, 2.3]
+        },
+        "navigation": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [3.8, 2.6, 3.1]
+        }
+      },
+      "unique": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 64,
+        "geometryBytesPerSide": 571904,
+        "batches": 64,
+        "draws": 64,
+        "cpuMatrixBytes": 8192000,
+        "gpuInstanceBytes": 10240000,
+        "still": {
+          "medianMs": [1.2, 1.2, 1.1],
+          "p95Ms": [3.6, 5.5, 3.8]
+        },
+        "navigation": {
+          "medianMs": [1.1, 1.2, 1.1],
+          "p95Ms": [4.5, 5.6, 3.9]
+        }
+      },
+      "mixed": {
+        "placements": 64,
+        "materials": 4,
+        "builds": 1,
+        "geometryBytesPerSide": 8936,
+        "batches": 4,
+        "draws": 4,
+        "cpuMatrixBytes": 512000,
+        "gpuInstanceBytes": 640000,
+        "still": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [2.4, 3.2, 1.7]
+        },
+        "navigation": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [4.1, 3.2, 4.2]
+        }
+      },
+      "mirrored": {
+        "placements": 64,
+        "materials": 1,
+        "builds": 1,
+        "geometryBytesPerSide": 8936,
+        "batches": 1,
+        "draws": 64,
+        "cpuMatrixBytes": 128000,
+        "gpuInstanceBytes": 160000,
+        "still": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [3.4, 3.5, 3.4]
+        },
+        "navigation": {
+          "medianMs": [0.8, 0.8, 0.8],
+          "p95Ms": [2.5, 3.8, 3.3]
+        }
+      },
+      "room": {
+        "placements": 331,
+        "materials": 24,
+        "builds": 1,
+        "geometryBytesPerSide": 1032,
+        "batches": 24,
+        "draws": 24,
+        "cpuMatrixBytes": 3072000,
+        "gpuInstanceBytes": 3840000,
+        "still": {
+          "medianMs": [4.2, 3.6, 4],
+          "p95Ms": [7.1, 5.7, 6.7]
+        }
+      }
+    },
+    "timings": {
+      "generate1000CubesMs": [2.7, 2.7, 2.7],
+      "warmCubeFrameMs": [0.9, 0.8, 1.0],
+      "generate64RoundedBoxesMs": [1.7, 1.6, 1.6],
+      "bevel63Ms": [183.2, 193.7, 190.7],
+      "width300Ms": [335.6, 335.6, 327.0]
+    }
+  }
+}
