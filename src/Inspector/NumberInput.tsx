@@ -3,13 +3,14 @@ import styles from './NumberInput.module.scss';
 
 type PropsType = {
   id?: string,
-  value: number,
+  value: number | string,
   onChange?: (value: number) => void,
   onFocus?: () => void,
   onBlur?: () => void,
   onEditEnd?: () => void,
   onEditCancel?: () => void,
-  onInvalidInput?: () => void,
+  onInvalidInput?: (text: string) => void,
+  ariaInvalid?: boolean,
   readOnly?: boolean,
   disabled?: boolean,
   title?: string,
@@ -29,6 +30,7 @@ const NumberInput: React.FC<PropsType> = ({
   disabled,
   title,
   ariaLabel,
+  ariaInvalid,
 }) => {
   const [stringValue, setStringValue] = React.useState<string>(value.toString())
   const editing = React.useRef(false);
@@ -46,7 +48,7 @@ const NumberInput: React.FC<PropsType> = ({
     // Cancellable drafts must not keep a valid prefix when the text is incomplete.
     const next = onInvalidInput ? Number(text) : parseFloat(text);
     if (text.trim() && Number.isFinite(next)) onChange?.(next);
-    else onInvalidInput?.();
+    else onInvalidInput?.(text);
   }
 
   const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
@@ -76,6 +78,7 @@ const NumberInput: React.FC<PropsType> = ({
       id={id}
       type="text"
       aria-label={ariaLabel}
+      aria-invalid={ariaInvalid}
       className={styles.input}
       value={stringValue}
       readOnly={readOnly}

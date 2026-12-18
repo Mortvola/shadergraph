@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M3 complete. M4 is complete through M4.4.2. M4.4.3 draft correction is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M3 complete. M4 is complete through M4.4.3. M4.4.4 Inspector integration and accessibility checks are next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -529,7 +529,7 @@ Add **Lathe** to the existing Mesh shape selector. A profile describes the silho
   - [x] [M4.4.0 — Profile table, radial segments and caps](#m440)
   - [x] [M4.4.1 — Point editing](#m441)
   - [x] [M4.4.2 — List operations](#m442)
-  - [ ] **M4.4.3 — Draft correction.** Support invalid intermediate states, multi-field corrections and cancellation.
+  - [x] [M4.4.3 — Draft correction](#m443)
   - [ ] **M4.4.4 — Inspector integration.** Verify keyboard behavior, focus, accessibility and regressions across all profile operations.
 - [ ] **M4.5 — Editing and inheritance checks.** Verify history, blue labels, Apply, Revert, failed saves and reload across nested prefab instances.
 - [ ] **M4.6 — Visual and performance checks.** Build a turned table leg with a stepped collar and an open vase. Verify textured seams, mirrored and nonuniform scale, resource reuse and disposal. Record images and counts alongside [M3.6](#m36).
@@ -641,7 +641,7 @@ Completed 2026-12-17. Select a Lathe and click the point count to collapse or re
 <a id="m441"></a>
 ### M4.4.1 — Point editing
 
-Completed 2026-12-17. Edit Radius or Height directly in the [profile table](../src/Inspector/LatheProfile.tsx). Each valid change previews the surface immediately. Enter or leaving the field commits one edit. Escape restores the starting profile. Invalid text or geometry leaves the last valid preview visible with an explanation. Correct the value in place or leave the field to discard the entire invalid edit. Corrections spanning multiple fields are planned for M4.4.3.
+Completed 2026-12-17. Edit Radius or Height directly in the [profile table](../src/Inspector/LatheProfile.tsx). Each valid change previews the surface immediately. Enter or leaving the field commits one edit. Escape restores the starting profile. Invalid text or geometry now starts a [profile draft](#m443).
 
 Toggle Sharp on an interior point to split or smooth the join in one history step. The default two-point Lathe has only endpoints, so both Sharp cells show a dash. For a quick manual check, set the last Radius to zero to preview a cone. Top Cap becomes inactive. Press Escape to restore the starting radius and cap.
 
@@ -660,9 +660,23 @@ Completed 2026-12-17. Select a row or focus one of its fields in the [profile ta
 | − | Remove the selected point. Select its successor or the new last point. |
 | ↑ / ↓ | Swap the selected point with the preceding or following row. Radius, Height and Sharp travel together. Selection follows the point. |
 
-The table scrolls the selection into view. The controls enforce the 2–256 point limits and the ends of the list. Each successful operation creates one history entry for the whole Profile. An invalid operation displays the geometry constraint and leaves the original selection and profile intact. For example, moving a higher point before a lower one would reverse height order. Extending past a zero-radius tip would put it inside the profile. M4.4.3 will allow corrections before committing a draft.
+The table scrolls the selection into view. The controls enforce the 2–256 point limits and the ends of the list. Each successful operation creates one history entry for the whole Profile. An invalid operation displays the geometry constraint and keeps the proposed rows in a [draft](#m443). For example, moving a higher point before a lower one would reverse height order. Extending past a zero-radius tip would put it inside the profile.
 
 **Verification.** Run `npm run test:inspector-saved` for [insertion, removal, moves, invalid operations, selection, prefab isolation, undo, redo and reload](../tests/inspector/mesh.jsx). To try a valid move, insert two interior points, give them different radii and the same height, then swap them with an arrow.
+
+<a id="m443"></a>
+### M4.4.3 — Draft correction
+
+Completed 2026-12-17. Ordinary valid edits still commit on Enter or blur, and valid list operations commit immediately. An invalid coordinate or list operation starts a temporary [profile draft](../src/Inspector/LatheProfileEditor.ts). The table keeps the proposed rows and incomplete text across focus changes. An explanation and highlighted cells identify the constraint. Finish incomplete numeric text before inserting another point.
+
+- The viewport keeps the last valid surface. Each valid correction resumes the preview and gives the usual Undo and prefab override feedback. No partial correction is saved.
+- **Done** becomes available once the entire profile is valid. It commits the correction as one Profile edit. Enter or moving between cells during a draft leaves the draft open.
+- **Cancel** or Escape restores the starting profile, selection and override state. Collapsing the table or changing the editing target also cancels. Moving focus or clicking outside the table discards an invalid draft. Use Done before editing another property to keep a corrected draft.
+- Drafts stay in the Inspector. The scene edit session tells the binding when an external command ends a preview, including Undo while a field has focus. The renderer and database still receive only validated profiles.
+
+**Manual check.** On a default Lathe, select the first row and move it down. The heights now read 1 and 0. Set the second height to 0.5, then the first to −0.5. The warning clears and the surface previews again. Choose Done, then Undo to restore the original pair. Repeat with Escape to verify cancellation.
+
+**Verification.** Run `npm run test:inspector-saved` for [draft correction, preview isolation, cancellation, history, selection changes and reload](../tests/inspector/mesh.jsx). Run `npm run test:inspector` and `npm run test:scene-history` for shared control and edit lifecycle regressions.
 
 <a id="m5"></a>
 ## M5 — Caching, sharing and performance validation

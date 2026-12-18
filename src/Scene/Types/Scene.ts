@@ -803,6 +803,7 @@ class Scene implements SceneInterface {
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
     node: SceneNode, target: ComponentPropertyTarget<T>, mode: 'live' | 'deferred' = 'live',
+    onEnd?: (committed: boolean) => void,
   ): PropertyEdit<T> | undefined {
     this.finishPropertyEdits();
     const binding = this.bindProperty(node, target);
@@ -823,6 +824,7 @@ class Scene implements SceneInterface {
           return false;
         }
         this.activePropertyEdit = undefined;
+        onEnd?.(true);
         this.stageProperties([draft], 'discrete', live && before.override === draft.next.override);
         runInAction(() => { this.changedPreview = undefined; });
         return true;
@@ -860,6 +862,7 @@ class Scene implements SceneInterface {
         runInAction(() => {
           this.changedPreview = undefined;
           if (draft && live) binding.write(before);
+          onEnd?.(false);
         });
       },
     };

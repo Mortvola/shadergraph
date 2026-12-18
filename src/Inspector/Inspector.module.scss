@@ -224,3 +224,20 @@
     padding: 0.2rem;
   }
 }
+
+.profileScroll input[aria-invalid='true'] {
+  outline: 2px solid #b52822;
+  outline-offset: -2px;
+  background: #ffefeb;
+}
+
+.profileDraft {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+
+  small { flex-basis: 100%; }
+  [role='alert'] { color: #852016; }
+}

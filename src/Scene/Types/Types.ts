@@ -132,6 +132,7 @@ export interface SceneInterface {
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
     node: SceneNode, target: ComponentPropertyTarget<T>, mode?: 'live' | 'deferred',
+    onEnd?: (committed: boolean) => void,
   ): PropertyEdit<T> | undefined;
 
   setComponentProperty<T extends ComponentPropertyValue>(

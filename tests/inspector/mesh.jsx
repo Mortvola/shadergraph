@@ -407,6 +407,7 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     await settle();
     check(!legs.saveErrors.size, 'Lathe save failed ' + [...legs.saveErrors.values()].join());
   }
+  const done = () => [...document.querySelectorAll('button')].find(button => button.textContent === 'Done');
   const radius = point(1, 'Radius');
   radius.focus();
   radius.click();
@@ -425,12 +426,19 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     'Invalid point lost last valid preview or feedback');
   await finish(radius);
   await savedLeg();
+  check(done()?.disabled && radius.value === '-1' && !legs.sceneUndo.length, 'Invalid draft lost on Enter');
+  await click('Cancel');
   check(!legs.canUndoScene && !blue('Profile') && radius.value === '0.2', 'Saved an invalid edit prefix');
   type(radius, '0.3', '0.5', '');
   await settle();
   check(document.body.textContent.includes('finite radius'), 'Missing empty radius feedback');
+  point(2, 'Height').focus();
+  await settle();
+  check(radius.value === '' && done()?.disabled, 'Incomplete input lost across cells');
   type(radius, '0.5');
   await finish(radius);
+  check(!done().disabled && !legs.sceneUndo.length && blue('Profile'), 'Early draft commit');
+  await click('Done');
   await savedLeg();
   check(legs.sceneUndo.length === 1 && blue('Profile') && shapeOf(leg).profile[0].radius === 0.5,
     'Corrected profile did not commit once');
@@ -474,7 +482,7 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   const beforeTip = legs.sceneUndo.length;
   await click('Insert point');
   await savedLeg();
-  check(rows().length === 4 && legs.sceneUndo.length === beforeTip
+  check(rows().length === 5 && shapeOf(leg).profile.length === 4 && done()?.disabled && legs.sceneUndo.length === beforeTip
     && document.body.textContent.includes('stay off the axis'), 'Extended through a tip');
   disclosure().click();
   await settle();
@@ -512,8 +520,47 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   const beforeMove = legs.sceneUndo.length;
   await click('Move point down');
   await savedLeg();
-  check(legs.sceneUndo.length === beforeMove && !blue('Profile') && rows()[0].ariaSelected === 'true'
-    && document.body.textContent.includes('above its predecessor'), 'Invalid reorder changed profile');
+  check(legs.sceneUndo.length === beforeMove && !blue('Profile') && rows()[1].ariaSelected === 'true'
+    && point(1, 'Height').value === '1' && point(2, 'Height').value === '0'
+    && point(1, 'Height').ariaInvalid === 'true' && point(2, 'Height').ariaInvalid === 'true'
+    && shapeOf(leg).profile[0].height === 0 && done()?.disabled, 'Invalid reorder or feedback');
+  type(point(2, 'Height'), '0.5');
+  type(point(1, 'Height'), '-0.5');
+  await finish(point(1, 'Height'));
+  check(!done().disabled && blue('Profile') && shapeOf(leg).profile[0].height === -0.5
+    && shapeOf(sibling).profile[0].height === 0 && legs.sceneUndo.length === beforeMove, 'Corrected preview');
+  await click('Done');
+  await savedLeg();
+  check(legs.sceneUndo.length === beforeMove + 1 && !done(), 'Draft was not a single history edit');
+  const corrected = await Scene.fromDescriptor(table);
+  const fixed = shapeOf(corrected.root.children[0]).profile;
+  check(fixed[0].height === -0.5 && fixed[1].height === 0.5 && fixed[0].sharp && !fixed[1].sharp,
+    'Correction lost point order or changes on reload');
+  corrected.dispose();
+  await legs.stepSceneHistory('undo');
+  await savedLeg();
+  check(!blue('Profile') && point(1, 'Height').value === '0', 'Draft undo');
+  await selectPoint(1);
+  await click('Move point down');
+  type(point(1, 'Height'), '-1');
+  await settle();
+  check(blue('Profile') && !done().disabled, 'Draft preview before Escape');
+  await finish(point(1, 'Height'), 'Escape');
+  check(!done() && !blue('Profile') && rows()[0].ariaSelected === 'true'
+    && shapeOf(leg).profile[0].height === 0, 'Escape did not restore profile and selection');
+  await click('Move point down');
+  control('Radial Segments').focus();
+  await settle();
+  check(!done() && !blue('Profile') && legs.sceneUndo.length === beforeMove, 'Invalid draft leaked outside table');
+  control('Radial Segments').blur();
+  await click('Move point down');
+  type(point(1, 'Height'), '-1');
+  await settle();
+  await legs.stepSceneHistory('undo');
+  await savedLeg();
+  check(!done() && !blue('Profile') && point(1, 'Height').value === '0'
+    && legs.sceneUndo.length === beforeMove, 'Undo left a corrected draft active');
+  await selectPoint(1);
   await profileAction('Insert point', 2);
   check(blue('Profile') && rows().length === 5 && point(2, 'Height').value === '0.5'
     && point(2, 'Radius').value === '0.2' && !point(2, 'Sharp').checked
@@ -549,8 +596,11 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   const beforeRemoval = legs.sceneUndo.length;
   await click('Remove point');
   await savedLeg();
-  check(legs.sceneUndo.length === beforeRemoval && rows().length === 4
-    && document.body.textContent.includes('overlaps a cap'), 'Removal exposed overlapping top cap');
+  check(legs.sceneUndo.length === beforeRemoval && rows().length === 3 && done()?.disabled
+    && shapeOf(leg).profile.length === 4 && document.body.textContent.includes('overlaps a cap'),
+  'Removal exposed overlapping top cap');
+  await click('Cancel');
+  check(rows().length === 4 && rows()[3].ariaSelected === 'true', 'Removal cancellation');
   control('Top Cap').click();
   await savedLeg();
   await profileAction('Remove point', 3);
@@ -558,6 +608,14 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   check(point(4, 'Height').value === '2' && point(3, 'Sharp').checked, 'Extension after ledge or lost Sharp');
   await menu('Revert Override', 'Profile', legs);
   await menu('Revert Override', 'Top Cap', legs);
+  const countBeforeSwitch = legs.sceneUndo.length;
+  type(point(1, 'Radius'), '0.7', '-1');
+  await settle();
+  view.render(<Inspector selectedNode={sibling} />);
+  await savedLeg();
+  check(!done() && !blue('Profile') && point(1, 'Radius').value === '0.2'
+    && shapeOf(leg).profile[0].radius === 0.2 && legs.sceneUndo.length === countBeforeSwitch,
+  'Draft migrated to another object or saved a partial edit');
   view.render(null);
   await settle();
   legs.dispose();

@@ -71,10 +71,14 @@ export function bindInspectorField<Owner extends object, T extends ComponentProp
       scene.setComponentProperty(node, { ...target, grouping }, value);
     },
     finish,
-    begin() {
+    begin(onEnd?: (committed: boolean) => void) {
       if (readOnly()) return false;
       cancel();
-      edit = scene.beginPropertyEdit(node, target);
+      // A scene command can end the session before the focused control blurs.
+      edit = scene.beginPropertyEdit(node, target, 'live', onEnd && (committed => {
+        edit = undefined;
+        onEnd(committed);
+      }));
       return !!edit;
     },
     // Validate a local input draft without changing the live component.
