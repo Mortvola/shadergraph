@@ -6,14 +6,14 @@ import { intersectTriangle } from '../Math';
 export const maxGeometryVertices = 4 * 1024 * 1024;
 export const maxGeometryIndices = 12 * 1024 * 1024;
 
-type Buffers = {
+export type GeometryArrays = {
   vertices: Float32Array;
   normals: Float32Array;
   texcoords: Float32Array;
   indices: Uint16Array | Uint32Array;
 };
 
-export type GeometryBuffer = keyof Buffers;
+export type GeometryBuffer = keyof GeometryArrays;
 
 function finiteFloat(value: number) {
   if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))) {
@@ -25,7 +25,8 @@ function finiteFloat(value: number) {
 // Exact capacities in vertices and triangle-list indices. Emit separate vertices
 // at UV seams and sharp edges. Faces wind counterclockwise when viewed from outside.
 export class GeometryBuilder {
-  readonly #buffers: Buffers;
+  readonly #buffers: GeometryArrays;
+  #missingUVs?: Uint8Array;
   #vertexCount = 0;
   #indexCount = 0;
   #maxIndex = -1;
@@ -45,11 +46,13 @@ export class GeometryBuilder {
     };
   }
 
-  addVertex(x: number, y: number, z: number, normal: readonly number[], uv: readonly number[]): number {
+  addVertex(x: number, y: number, z: number, normal: readonly number[], uv: readonly number[] | null): number {
     const { vertices, normals, texcoords } = this.#buffers;
     const i = this.#vertexCount * 4;
     if (i >= vertices.length) throw new RangeError('Geometry vertex capacity exceeded');
-    if (normal.length !== 3 || uv.length !== 2) throw new RangeError('Expected a normal and UV per vertex');
+    if (normal.length !== 3 || (uv !== null && uv.length !== 2)) {
+      throw new RangeError('Expected a normal and UV per vertex');
+    }
     const nx = finiteFloat(normal[0]), ny = finiteFloat(normal[1]), nz = finiteFloat(normal[2]);
     const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (!length) throw new RangeError('Expected a nonzero normal');
@@ -61,8 +64,14 @@ export class GeometryBuilder {
     normals[i + 1] = ny / length;
     normals[i + 2] = nz / length;
     // The fourth normal component remains zero.
-    texcoords[i / 2] = finiteFloat(uv[0]);
-    texcoords[i / 2 + 1] = finiteFloat(uv[1]);
+    if (uv) {
+      texcoords[i / 2] = finiteFloat(uv[0]);
+      texcoords[i / 2 + 1] = finiteFloat(uv[1]);
+    } else {
+      // Keep legacy (0,0) sampling, but distinguish missing FBX coordinates from a real origin.
+      this.#missingUVs ??= new Uint8Array(vertices.length / 4);
+      this.#missingUVs[this.#vertexCount] = 1;
+    }
     for (let axis = 0; axis < 3; axis++) {
       const value = vertices[i + axis];
       this.#min[axis] = Math.min(this.#min[axis], value);
@@ -103,20 +112,22 @@ export class GeometryBuilder {
       buffers.indices = new Uint16Array(buffers.indices);
     }
     // Both buffers are full, so subsequent writes through the builder are rejected.
-    return new GeometryData(buffers, this.#min, this.#max);
+    return new GeometryData(buffers, this.#min, this.#max, this.#missingUVs);
   }
 }
 
 // Only the builder can construct a surface. Keep typed arrays private, including
 // their backing stores. Upload directly into mapped memory without cloning them.
 class GeometryData {
-  readonly #buffers: Buffers;
+  readonly #buffers: GeometryArrays;
+  readonly #missingUVs?: Uint8Array;
   readonly bounds: { readonly min: readonly number[]; readonly max: readonly number[] };
   readonly indexCount: number;
   readonly vertexCount: number;
   readonly indexFormat: GPUIndexFormat;
 
-  constructor(buffers: Buffers, min: number[], max: number[]) {
+  constructor(buffers: GeometryArrays, min: number[], max: number[], missingUVs?: Uint8Array) {
+    this.#missingUVs = missingUVs;
     this.#buffers = buffers;
     this.bounds = Object.freeze({ min: Object.freeze(min), max: Object.freeze(max) });
     this.indexCount = buffers.indices.length;
@@ -132,6 +143,11 @@ class GeometryData {
   copyTo(key: GeometryBuffer, destination: ArrayBuffer) {
     const data = this.#buffers[key];
     new Uint8Array(destination).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  }
+
+  async prepareTangents() {
+    const { buildTangents } = await import('./Tangents');
+    return buildTangents(this.#buffers, this.#missingUVs);
   }
 
   computeCentroid(): Vec4 {

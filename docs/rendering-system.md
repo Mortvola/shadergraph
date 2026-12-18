@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.4.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.4 is next.
+**Status — R1.4.4 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.5 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -120,11 +120,24 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [x] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
   - [x] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
   - [x] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
-  - [ ] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
+  - [x] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
   - [ ] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
   - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.4.4 mesh tangents — December 18, 2026
+
+[Mesh.prepareTangents()](../src/Renderer/Drawables/Mesh.ts) prepares a layout for a material that needs tangent-space normals. Request it during material or geometry preparation. Existing draws stay on the original layout. R1.4.5 will bind the prepared layout and add normal map controls.
+
+- [Generation](../src/Renderer/Drawables/Tangents.ts) loads the MikkTSpace WebAssembly module on demand. It expands indexed procedural and FBX triangles into corners, computes local frames, then reuses the original indices wherever the corner frames agree. Existing UV seams and hard edges remain separate. Conflicting frames split only the tangent layout. Picking, bounds and the original geometry remain unchanged.
+- XYZ is the unit tangent toward increasing U. W is the sign for `cross(normal, tangent) * w` toward increasing V. A zero frame marks a missing or degenerate UV mapping, collapsed triangle or invalid generated direction. Use the unperturbed shading normal in that case. The [WGSL helper](../src/Renderer/shaders/functions/tangent.ts) transforms the tangent, projects it against the transformed unit normal and adjusts handedness for the sign of the linear transform's determinant.
+- The [geometry resource](../src/Renderer/Drawables/GeometryResource.ts) shares one pending or completed preparation across its batches. An unsplit layout adds one 16-byte tangent per vertex. Splits require replacement vertex and index streams for tangent draws and can promote indices to 32 bits. Final release destroys additional buffers. Failed uploads roll back and can retry.
+- The module loads asynchronously. MikkTSpace computation runs synchronously once loaded and needs temporary arrays proportional to the triangle corner count. Profile large imports before enabling normal maps broadly. Geometry that would exceed the existing vertex limit after splitting rejects tangent preparation.
+
+The [geometry suite](../tests/rendering/tangents.mjs) runs under `npm run bench:geometry`. It checks every registered procedural shape, a beveled box, a plane, the sphere seam, reflected and singular transforms, missing and degenerate UVs, index promotion, shared buffers, failed uploads and release during preparation. [FBX regressions](../tests/rendering/geometry.mjs) cover text and binary fixtures. The development server loaded MikkTSpace on first request and the production build emitted a separate WebAssembly asset.
+
+A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all nine [R1.3 capture hashes](../tests/performance/rendering-r1.3.json) and the Music Room input digest. The room retained 230 mesh draws, 1,192,120 geometry bytes and 191,604 steady upload bytes.
 
 #### R1.4.3 ORM and occlusion — December 18, 2026
 
@@ -269,4 +282,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.4.4 mesh tangent preparation for procedural and imported geometry.
+**Next step.** Implement R1.4.5 normal mapping and strength controls for Standard PBR and custom graphs.

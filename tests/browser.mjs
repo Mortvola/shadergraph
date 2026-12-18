@@ -23,6 +23,8 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
     }],
     build: {
       write: false, sourcemap: false, target: 'esnext', minify: 'esbuild',
+      // The in-memory runner evaluates a single bundle, including lazy geometry helpers.
+      rollupOptions: { output: { inlineDynamicImports: true } },
       lib: { entry, formats: [format], name: 'Properties' },
     },
   });

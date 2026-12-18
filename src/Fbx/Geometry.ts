@@ -70,14 +70,13 @@ export function buildFbxGeometry({ positions, polygonIndices, normals, uv, uvInd
       const hasNormal = normals && normals.length >= 3 * i + 3 && normal.some(n => n !== 0);
       const direction = hasNormal ? normal : (fallback ??= faceNormal(positions, polygonIndices, first, end));
       const index = uvIndices?.[i];
-      if (uv && index !== undefined && Number.isInteger(index) && index >= 0 && 2 * index + 1 < uv.length) {
+      const hasUV = uv && index !== undefined && Number.isInteger(index) && index >= 0 && 2 * index + 1 < uv.length;
+      if (hasUV) {
         texcoord[0] = uv[2 * index];
         texcoord[1] = uv[2 * index + 1];
-      } else {
-        texcoord[0] = texcoord[1] = 0;
       }
       face.push(builder.addVertex(positions[offset], positions[offset + 1], positions[offset + 2],
-        direction, texcoord));
+        direction, hasUV ? texcoord : null));
     }
     builder.addFace(face);
   }

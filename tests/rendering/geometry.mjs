@@ -1,5 +1,6 @@
 /* global window, document, performance, setTimeout, Response, fetch */
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
+import { verifyTangents } from './tangents.mjs';
 import { verifyRevolution } from './revolve.mjs';
 import { verifyInstanceCapacity } from './instance-capacity.mjs';
 import { lifecycleCycles } from './mesh-lifecycle.mjs';
@@ -450,6 +451,8 @@ async function verifyImport() {
     const mesh = snapshot(hit.drawable.mesh);
     check(mesh.indices.join() === '0,1,3,1,2,3' && mesh.texcoords.join() === '0,0,0,1,1,1,1,0' &&
       mesh.normals.join() === Array(4).fill('0,0,1,0').join(), 'Imported quad attributes');
+    const frames = await hit.drawable.mesh.prepareTangents();
+    check(frames.tangents.every(Number.isFinite) && frames.tangents[3] !== 0, 'Imported tangent');
     const batch = hit.drawable.separateBatch();
     verifySharing(hit.drawable, batch);
     batch.dispose();
@@ -462,6 +465,7 @@ async function verifyImport() {
     const bareMesh = snapshot(bareHit.drawable.mesh);
     check(bareMesh.normals.join() === mesh.normals.join() && bareMesh.texcoords.length === 8 &&
       bareMesh.texcoords.every(v => v === 0), 'FBX attribute fallback');
+    check((await bareHit.drawable.mesh.prepareTangents()).tangents.every(v => !v), 'Missing UV fallback');
     bareHit.drawable.dispose();
   } finally {
     Http.get = get;
@@ -492,6 +496,10 @@ async function verifyBinaryModel(renderer, device) {
     check(Math.abs(transform[1] - 0.2) < 1e-6 && Math.abs(transform[4] + 0.1) < 1e-6,
       'Lost model rotation or nonuniform scale');
     const fold = snapshot(left.drawable.mesh);
+    const frames = await left.drawable.mesh.prepareTangents();
+    check(!frames.split && frames.tangents.length === 32 &&
+      Math.abs(frames.tangents[12]) === 1 && Math.abs(frames.tangents[18]) === 1,
+    'Binary FBX hard edge tangent directions ' + frames.tangents);
     check(fold.indices.join() === '0,1,3,1,2,3,4,5,7,5,6,7', 'FBX quad winding');
     check(fold.vertices.slice(12, 16).join() === fold.vertices.slice(16, 20).join() &&
       fold.normals.slice(12, 20).join() === '0,0,1,0,1,0,0,0' &&
@@ -633,6 +641,7 @@ window.verifyGeometry = async () => {
   canvas.width = 320;
   canvas.height = 200;
   renderer.setCanvas(canvas);
+  await verifyTangents(device);
   const result = await measure(renderer, device);
   result.capacity = await verifyInstanceCapacity(check, renderer, device);
   verifyCylinderCache();

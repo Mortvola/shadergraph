@@ -97,6 +97,11 @@ class Mesh extends Drawable {
     }
   }
 
+  prepareTangents() {
+    if (this.disposed) throw new Error('Cannot prepare a disposed mesh batch');
+    return this.resource.prepareTangents();
+  }
+
   separateBatch() {
     if (this.disposed) throw new Error('Cannot copy a disposed mesh batch');
     return Mesh.fromResource(this.resource, this.id);

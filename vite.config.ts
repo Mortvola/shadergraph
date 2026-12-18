@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import wasm from 'vite-plugin-wasm'
 import react from '@vitejs/plugin-react'
 import viteTsconfigPaths from 'vite-tsconfig-paths'
 
@@ -6,6 +7,7 @@ import viteTsconfigPaths from 'vite-tsconfig-paths'
 export default defineConfig({
   base: '/',
   plugins: [
+    wasm(),
     react({
       babel: {
         plugins: [
