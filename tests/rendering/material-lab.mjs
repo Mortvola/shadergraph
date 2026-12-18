@@ -24,7 +24,8 @@ function checkSurfaceDescriptor() {
     return graph.generateShaderCode(drawable, []);
   };
   const [source, , , settings] = compile({});
-  check(settings.lit && settings.model === 'pbr' && source.includes('surfaceRoughness = f32(0.5)') &&
+  check(settings.lit && settings.model === 'pbr' && source.includes('surfaceOcclusion = f32(1)') &&
+    source.includes('surfaceRoughness = f32(0.5)') &&
     source.includes('surfaceMetallic = f32(0)'), 'PBR defaults or legacy precedence');
   for (const [args, message] of [
     [[{ transparent: true }], 'opaque surfaces'],

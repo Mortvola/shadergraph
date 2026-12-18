@@ -7,7 +7,7 @@ import { BlendMode, CullMode, type DisplaySettings, type LightingModel } from '.
 
 // Keep stable port identities for edges, defaults, history and serialization.
 class DisplayInput extends InputPort {
-  constructor(private display: Display, name: 'rgb' | 'a' | 'metallic' | 'roughness') {
+  constructor(private display: Display, name: 'rgb' | 'a' | 'metallic' | 'roughness' | 'occlusion') {
     super(display, name === 'rgb' ? 'vec4f' : 'float', name);
   }
 
@@ -19,6 +19,7 @@ class DisplayInput extends InputPort {
   override get label() {
     if (this.name === 'rgb') return this.display.model === 'pbr' ? 'Base Color' : 'Color';
     if (this.name === 'a') return 'Alpha';
+    if (this.name === 'occlusion') return 'Occlusion';
     return this.name === 'metallic' ? 'Metallic' : 'Roughness';
   }
 }
@@ -50,8 +51,10 @@ class Display extends OperationNode {
       new DisplayInput(this, 'a'),
       new DisplayInput(this, 'metallic'),
       new DisplayInput(this, 'roughness'),
+      new DisplayInput(this, 'occlusion'),
     ];
     this.inputPorts[3].value!.value = 0.5;
+    this.inputPorts[4].value!.value = 1;
 
     if (this.settings.model === 'pbr') {
       for (const { port, value } of nodeDescriptor?.portValues ?? []) {
@@ -135,14 +138,15 @@ class Display extends OperationNode {
     const [value] = this.getExpression(editMode)
 
     if (this.settings.model === 'pbr') {
-      const [metallic, roughness] = this.inputPorts.slice(2).map(port => {
+      const [metallic, roughness, occlusion] = this.inputPorts.slice(2).map(port => {
         const [expression, type] = port.getValue(editMode);
         if (type !== 'float') throw new Error('PBR ' + port.name + ' must be a scalar');
         return expression;
       });
       return `var fragOut = ${value};
         let surfaceMetallic = f32(${metallic});
-        let surfaceRoughness = f32(${roughness});`;
+        let surfaceRoughness = f32(${roughness});
+        let surfaceOcclusion = f32(${occlusion});`;
     }
     return `var fragOut = ${value};`;
   }

@@ -30,8 +30,9 @@ const descriptions: Record<FunctionalNodeType, string> = {
   Split: 'Separates a four-component input into individual r, g, b, and a outputs.',
   VertexColor: 'Outputs the mesh’s interpolated vertex color as RGBA. Use it to tint a material or read masks stored in vertex color channels.',
   PhongShading: 'Currently passes through the input color and exposes its individual RGBA channels. The node itself applies no lighting.',
-  Display: 'Choose Unlit, Blinn–Phong or PBR in settings. Color becomes Base Color for PBR. Metallic and '
-    + 'Roughness range from 0 to 1. Switching models preserves hidden connections. A connected Alpha overrides '
+  Display: 'Choose Unlit, Blinn–Phong or PBR in settings. Color becomes Base Color for PBR. Metallic, '
+    + 'Roughness and Occlusion range from 0 to 1. Occlusion is stored for indirect lighting. '
+    + 'Switching models preserves hidden connections. A connected Alpha overrides '
     + 'the color alpha for legacy models.',
 };
 

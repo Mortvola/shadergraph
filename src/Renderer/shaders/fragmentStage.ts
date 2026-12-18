@@ -28,7 +28,7 @@ const store = (lit: boolean, bloom: boolean, emitBloom: boolean, pbr: boolean) =
     return /*wgsl*/`
     var out: FragmentOut;
 
-    ${pbr ? 'out.color = vec4f(saturate(fragOut.rgb), 1.0);' : 'out.color = fragOut;'}
+    ${pbr ? 'out.color = vec4f(saturate(fragOut.rgb), saturate(surfaceOcclusion));' : 'out.color = fragOut;'}
     out.position = vertexOut.fragPos;
     out.position.w = vertexOut.id;
     out.normal = ${pbr

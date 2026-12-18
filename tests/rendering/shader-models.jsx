@@ -76,6 +76,7 @@ window.checkShaderModels = async () => {
     check(display().model === model, 'Model mismatch ' + model);
     check(port('rgb')?.textContent.startsWith(pbr ? 'Base Color' : 'Color'), 'Base color label');
     check(Boolean(port('metallic')) === pbr && Boolean(port('roughness')) === pbr &&
+      Boolean(port('occlusion')) === pbr &&
       Boolean(port('a')) !== pbr, 'Visible ports');
     const [, , properties, state] = store.graph.graph.generateShaderCode(DrawableType.Mesh, []);
     const names = properties.map(p => p.name);
@@ -133,16 +134,19 @@ window.checkShaderModels = async () => {
     store.graph.link(polish, display().inputPorts[3]);
     await ready();
     verify('pbr');
+    store.graph.link(polish, display().inputPorts[4]);
+    await ready();
     await choose('blinn-phong');
     check(!polish.connected() && display().inputPorts[3].edge, 'Hidden wire state');
     button('Save').click();
     await until(() => saves.length === 1, 'No save');
-    check(saves[0].descriptor.graphDescriptor.fragment.edges.length === 3, 'Lost hidden edge');
+    check(saves[0].descriptor.graphDescriptor.fragment.edges.length === 4, 'Lost hidden edge');
     await open(saves[0].descriptor);
     verify('blinn-phong');
     await choose('pbr');
     check(display().inputPorts[2].value.value === 0.65, 'Lost hidden metallic default');
     check(display().inputPorts[3].edge?.output.node.id === 3, 'Lost roughness connection');
+    check(display().inputPorts[4].edge?.output.node.id === 3, 'Lost occlusion connection');
     button('Save').click();
     await until(() => saves.length === 2, 'No PBR save');
     const saved = saves[1].descriptor.graphDescriptor.fragment.nodes.find(n => n.type === 'Display');

@@ -21,9 +21,13 @@ const MapSelect = observer(({ item, input, label }: {
   const textures = project.getAllItemsOfType('texture').filter(t => t.itemId !== null);
   const id = field.value.value;
   const selected = typeof id === 'number' && id > 0 ? id : null;
-  const title = input === 'baseColor'
-    ? 'Multiplies the tint by the sRGB texture. Use white for the original color.'
-    : `Multiplies ${label} by the linear red channel. Set ${label} to 1 for the full map value.`;
+  const title = {
+    baseColor: 'Multiplies the tint by the sRGB texture. Use white for the original color.',
+    metallic: 'Multiplies Metallic by the linear red channel. Set Metallic to 1 for the full map value.',
+    roughness: 'Multiplies Roughness by the linear red channel. Set Roughness to 1 for the full map value.',
+    occlusion: 'Reads occlusion from the linear red channel for indirect lighting.',
+    orm: 'Linear channels: red for occlusion, green for roughness and blue for metallic.',
+  }[input];
   return (
     <label className={styles.map} title={title}>
       <span>{label} Map</span>
@@ -81,6 +85,8 @@ const StandardPbrFields = observer(({ item }: { item: MaterialItemInterface }) =
     );
   };
 
+  const mode = item.properties.find(p => p.name === 'mapMode');
+  const packed = mode?.value.value === 'orm';
   const color = item.properties.find(p => p.name === 'baseColor');
   return (
     <div className={styles.standard}>
@@ -95,10 +101,27 @@ const StandardPbrFields = observer(({ item }: { item: MaterialItemInterface }) =
         </div>
       )}
       <MapSelect item={item} input="baseColor" label="Base Color" />
+      {mode && (
+        <label className={styles.map}>
+          <span>Map Mode</span>
+          <select aria-label="Map Mode" value={packed ? 'orm' : 'separate'} onChange={event => {
+            runInAction(() => { mode.value.value = event.target.value; });
+            materialManager.refreshMaterial(item.id);
+            void materialManager.saveItem(item);
+          }}>
+            <option value="separate">Separate Maps</option>
+            <option value="orm">Packed ORM</option>
+          </select>
+        </label>
+      )}
+      {packed && <MapSelect item={item} input="orm" label="ORM" />}
       {scalar('metallic', 'Metallic')}
-      <MapSelect item={item} input="metallic" label="Metallic" />
+      {!packed && <MapSelect item={item} input="metallic" label="Metallic" />}
       {scalar('roughness', 'Roughness')}
-      <MapSelect item={item} input="roughness" label="Roughness" />
+      {!packed && <MapSelect item={item} input="roughness" label="Roughness" />}
+      {scalar('occlusionStrength', 'Occlusion Strength')}
+      {!packed && <MapSelect item={item} input="occlusion" label="Occlusion" />}
+      <small>Occlusion is stored for indirect lighting. Direct lighting is unchanged.</small>
     </div>
   );
 });

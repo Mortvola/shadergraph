@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.4.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.3 is next.
+**Status — R1.4.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.4.4 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -60,9 +60,9 @@ Open the gear on [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts) and c
 | --- | --- | --- |
 | Unlit | `unlit` | Color and Alpha |
 | Blinn–Phong | `blinn-phong` | Color and Alpha |
-| PBR | `pbr` | Base Color, Metallic and Roughness |
+| PBR | `pbr` | Base Color, Metallic, Roughness and Occlusion |
 
-The Color and Base Color labels share the same `rgb` port. The editor retains hidden ports, defaults and wires through undo, redo and reopening. Only the active output dependencies contribute to validation, generated instructions and GPU bindings. An explicit model edit replaces the legacy lit flag. PBR keeps culling editable, forces opaque depth writes and restores the previous transparency and depth choices on exit. The blend mode is retained. Normal, occlusion, emission and transparent PBR remain deferred until their render paths are available.
+The Color and Base Color labels share the same `rgb` port. The editor retains hidden ports, defaults and wires through undo, redo and reopening. Only the active output dependencies contribute to validation, generated instructions and GPU bindings. An explicit model edit replaces the legacy lit flag. PBR keeps culling editable, forces opaque depth writes and restores the previous transparency and depth choices on exit. The blend mode is retained. Normal, emission and transparent PBR remain deferred until their render paths are available.
 
 Standard PBR and custom graphs should generate the same GPU surface values. Use RGB vectors for linear base color and emission, a normal vector, and scalar metallic, roughness, occlusion and alpha values. A roughness of zero describes the smooth end of the range. A value of one describes the rough end. Accept constants, exposed properties, sampled textures and graph expressions where appropriate. The surface contract describes shader values and requires no per-frame JavaScript surface allocations.
 
@@ -90,7 +90,7 @@ Open the gear on each **Sample Texture** node to select **Interpretation**. Lega
 | ORM | Linear RGB | Apply the same scalar rules as separate maps. Ignore alpha. |
 | Normal | Linear RGB | Decode to signed tangent space, scale XY by strength and normalize. |
 
-An absent map leaves the R1.3 values unchanged. Use a flat normal and occlusion 1 by default. Keep the existing Metallic 0 and Roughness 0.5 defaults. Set factors to 1 for unscaled map values. Make packed and separate inputs mutually exclusive for Standard PBR, preserve inactive assignments, and sample ORM once. Store occlusion in PBR albedo alpha. Direct light must remain unchanged until indirect lighting can use occlusion.
+An absent map leaves the R1.3 values unchanged. Use a flat normal and occlusion 1 by default. Keep the existing Metallic 0 and Roughness 0.5 defaults. Set factors to 1 for unscaled map values. Standard PBR retains inactive assignments when switching modes. Packed mode samples ORM once. The renderer stores occlusion in PBR albedo alpha for future indirect lighting. Direct lighting ignores occlusion.
 
 Use +Y tangent-space normals. Preserve tangent handedness across mirrored UVs and transforms, split discontinuities at seams, and fall back to the geometric shading normal for degenerate UVs or invalid vectors. Image row order and the normal's green channel are independent.
 
@@ -119,12 +119,26 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [x] **R1.4.0 — Sampling and compatibility contracts.** Define interpretations and channels. Verify shared texture views, filtering, sampler identity and graph round trips.
   - [x] **R1.4.1 — Color and data sampling.** Add Sample Texture controls, byte-preserving image import and view selection. Verify one asset and one graph property in both roles, Flip Y, save/reopen and legacy captures.
   - [x] **R1.4.2 — Standard PBR texture inputs.** Add Base Color, Metallic and Roughness maps. Compare against equivalent custom graphs and preserve existing material and animation IDs.
-  - [ ] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
+  - [x] **R1.4.3 — ORM and occlusion.** Compare separate and packed channels, including occlusion readback and unchanged direct lighting.
   - [ ] **R1.4.4 — Mesh tangents.** Prepare tangents for procedural and imported geometry. Verify seams, mirrored transforms and degenerate UVs.
   - [ ] **R1.4.5 — Normal mapping.** Add normal inputs and strength to Standard PBR and custom graphs. Check a moving light, flat normals and unchanged silhouettes.
   - [ ] **R1.4.6 — Regression and performance.** Compare packed and separate samples, GPU allocations, pipeline reuse, uploads and matched camera captures. Reopen legacy projects and compare all Music Room views.
 - [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.4.3 ORM and occlusion — December 18, 2026
+
+1. Select a Standard PBR material. **Map Mode** defaults to **Separate Maps**. Assign Metallic, Roughness and Occlusion maps. Each reads its red channel as linear data.
+2. Choose **Packed ORM** and select an ORM Map. Red supplies occlusion, green supplies roughness and blue supplies metallic. Alpha is ignored. The Base Color Map and scalar factors remain shared. Set Metallic and Roughness to 1 to see unscaled map values.
+3. Switch modes and reopen the project. Both sets of assignments persist. Only the selected mode contributes texture bindings. Choosing **None** for ORM uses the scalar factors and neutral occlusion even if separate maps are assigned.
+4. **Occlusion Strength** defaults to 1. The shader clamps strength to the unit interval and mixes from 1 at zero strength to the sampled value at full strength. Without a map the result is 1. This changes stored occlusion only. The current direct lighting pass does not darken the surface.
+5. In a custom graph, select PBR on Display and connect a scalar to **Occlusion**. The input defaults to 1 and stores a clamped value. Changing lighting models preserves the hidden connection. Opaque coverage and legacy alpha handling are unchanged.
+
+Material fields are `mapMode` (`separate` or `orm`), `occlusionMap`, `ormMap` and `occlusionStrength`. Existing materials open without a migration or implicit save. The editor and companion `game-server` validator should ship together so Cube and Mesh clips can save strength tracks. Scripts can use `material.parameter('occlusionStrength')`. Mode and texture assignments remain asset settings.
+
+The [WebGPU test](../tests/rendering/standard-pbr-maps.mjs) compares packed and separate maps against the same direct-light render with no occlusion map. It checks the generated sample count, reads albedo alpha at a sphere pixel and compares the final images byte for byte. For red byte 64, strengths 0, 0.5 and 1 store approximately 1, 0.625 and 0.251. Out-of-range strengths clamp at the endpoints. The integration suite checks both map sets and saved animation tracks against PostgreSQL.
+
+The read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all nine [R1.3 capture hashes](../tests/performance/rendering-r1.3.json) and the Music Room input digest. The room still used 230 mesh draws, 102,681,840 sampled texture bytes and 191,604 steady upload bytes.
 
 #### R1.4.2 Standard PBR texture inputs — December 18, 2026
 
@@ -255,4 +269,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R1.4.3 packed ORM and separate occlusion inputs. Verify occlusion storage without changing direct lighting.
+**Next step.** Implement R1.4.4 mesh tangent preparation for procedural and imported geometry.

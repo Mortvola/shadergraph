@@ -12,45 +12,82 @@ const factors = [
   { propertyId: 'roughness', name: 'roughness', dataType: 'float', value: 0.5 },
 ] satisfies NonNullable<ShaderDescriptor['properties']>;
 
-const mapInputs = ['baseColor', 'metallic', 'roughness'] as const;
-export type StandardPbrInput = typeof mapInputs[number];
+const mapBits = { baseColor: 1, metallic: 2, roughness: 4, occlusion: 8, orm: 16 };
+export type StandardPbrInput = keyof typeof mapBits;
+const separateInputs = ['baseColor', 'metallic', 'roughness', 'occlusion'] as const;
+const packedInputs = ['baseColor', 'orm'] as const;
+const mapInputs = [...separateInputs, 'orm'] as const;
 const maps = mapInputs.map(input => ({
   propertyId: input + 'Map', name: input + 'Map', dataType: 'texture2D' as const, value: null,
 }));
-const properties = [...factors, ...maps];
+const properties = [
+  ...factors, ...maps,
+  { propertyId: 'mapMode', name: 'mapMode', dataType: 'string', value: 'separate' },
+  { propertyId: 'occlusionStrength', name: 'occlusionStrength', dataType: 'float', value: 1 },
+] satisfies NonNullable<ShaderDescriptor['properties']>;
 
-// Only map presence affects graph structure. Texture IDs remain material overrides.
+// Only active maps affect graph structure. Texture IDs remain material overrides.
 function buildDescriptor(mask: number) {
   const fragment: GraphStageDescriptor = {
     nodes: [{ id: 1, type: 'Display', settings: { model: 'pbr' } }],
     edges: [],
   };
-  mapInputs.forEach((input, index) => {
-    const id = 2 + index;
-    fragment.nodes.push({ id, type: 'property', name: input });
-    let output: GraphPortDescriptor = { id, port: input };
-    if (mask & (1 << index)) {
-      const map = maps[index].name;
-      const { interpretation, channels } = standardPbrMaps[input];
-      const texture = 2 + mapInputs.length + index * 3;
-      const sample = texture + 1;
-      const product = texture + 2;
-      fragment.nodes.push(
-        { id: texture, type: 'property', name: map },
-        { id: sample, type: 'SampleTexture', settings: {
-          interpretation, addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear',
-        } },
-        { id: product, type: 'Multiply' },
-      );
-      fragment.edges.push(
-        [{ id: texture, port: map }, { id: sample, port: 'texture' }],
-        [output, { id: product, port: 'A' }],
-        [{ id: sample, port: channels }, { id: product, port: 'B' }],
-      );
-      output = { id: product, port: 'result' };
+  const { nodes, edges } = fragment;
+  let nextId = 2;
+  function property(name: string): GraphPortDescriptor {
+    const id = nextId++;
+    nodes.push({ id, type: 'property', name });
+    return { id, port: name };
+  }
+
+  const samples = new Map<StandardPbrInput, number>();
+  for (const input of mapInputs) {
+    if (!(mask & mapBits[input])) continue;
+    const texture = property(input + 'Map');
+    const id = nextId++;
+    nodes.push({ id, type: 'SampleTexture', settings: {
+      interpretation: standardPbrMaps[input].interpretation,
+      addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear',
+    } });
+    edges.push([texture, { id, port: 'texture' }]);
+    samples.set(input, id);
+  }
+
+  function sample(input: Exclude<StandardPbrInput, 'orm'>): GraphPortDescriptor | undefined {
+    const packed = samples.get('orm');
+    if (packed && input !== 'baseColor') return { id: packed, port: standardPbrMaps.orm.channels[input] };
+    const id = samples.get(input);
+    if (id) return { id, port: standardPbrMaps[input].channels };
+  }
+
+  for (const input of ['baseColor', 'metallic', 'roughness'] as const) {
+    let output = property(input);
+    const channel = sample(input);
+    if (channel) {
+      const id = nextId++;
+      nodes.push({ id, type: 'Multiply' });
+      edges.push([output, { id, port: 'A' }], [channel, { id, port: 'B' }]);
+      output = { id, port: 'result' };
     }
-    fragment.edges.push([output, { id: 1, port: input === 'baseColor' ? 'rgb' : input }]);
-  });
+    edges.push([output, { id: 1, port: input === 'baseColor' ? 'rgb' : input }]);
+  }
+
+  const occlusion = sample('occlusion');
+  if (occlusion) {
+    const strength = property('occlusionStrength');
+    const clamp = nextId++;
+    const mix = nextId++;
+    nodes.push(
+      { id: clamp, type: 'Clamp', portValues: [{ port: 'B', value: 0 }, { port: 'C', value: 1 }] },
+      { id: mix, type: 'Lerp', portValues: [{ port: 'A', value: 1 }] },
+    );
+    edges.push(
+      [strength, { id: clamp, port: 'A' }],
+      [{ id: clamp, port: 'result' }, { id: mix, port: 'T' }],
+      [occlusion, { id: mix, port: 'B' }],
+      [{ id: mix, port: 'result' }, { id: 1, port: 'occlusion' }],
+    );
+  }
   return { properties, graphDescriptor: { vertex: { nodes: [], edges: [] }, fragment } };
 }
 
@@ -64,10 +101,11 @@ const variants = new Map<number, ShaderDescriptor>([[0, standardPbr.descriptor]]
 
 export function standardPbrDescriptor(values: PropertyInterface[] = []) {
   let mask = 0;
-  maps.forEach(({ name }, index) => {
-    const id = values.find(p => p.name === name)?.value.value;
-    if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) mask |= 1 << index;
-  });
+  const packed = values.find(p => p.name === 'mapMode')?.value.value === 'orm';
+  for (const input of packed ? packedInputs : separateInputs) {
+    const id = values.find(p => p.name === input + 'Map')?.value.value;
+    if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) mask |= mapBits[input];
+  }
   let descriptor = variants.get(mask);
   if (!descriptor) {
     descriptor = buildDescriptor(mask);

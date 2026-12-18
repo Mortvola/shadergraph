@@ -25,13 +25,13 @@ window.checkStandardPbr = async () => {
   gpu.device.pushErrorScope('validation');
   const project = store.project = new Project();
   const folder = project.projectItems = new Folder(-1, 'Test', null, project);
-  for (const id of [51, 52]) {
+  for (const [id, rgb] of [[51, [128, 96, 44]], [52, [220, 96, 44]], [53, [64, 128, 220]], [54, [64, 0, 0]]]) {
     runInAction(() => folder.items.push(new TextureProjectItem(id + 100, 'Image ' + id, folder, id)));
     const texture = gpu.device.createTexture({
       size: [1, 1], format: 'rgba8unorm', viewFormats: ['rgba8unorm-srgb'],
       usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
     });
-    gpu.device.queue.writeTexture({ texture }, new Uint8Array([id === 51 ? 128 : 220, 96, 44, 0]), {}, [1, 1]);
+    gpu.device.queue.writeTexture({ texture }, new Uint8Array([...rgb, 0]), {}, [1, 1]);
     textureManager.textures.set(id, { explicitTexture: texture });
   }
   const root = createRoot(document.body.appendChild(document.createElement('div')));
@@ -66,7 +66,8 @@ window.checkStandardPbr = async () => {
     check(item.shaderId === standardPbr.id && item.shaderDescriptor === standardPbr.descriptor,
       'New material did not resolve the built-in shader');
     check(record.properties.map(field => field.propertyId).join() ===
-      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap', 'Stable IDs');
+      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap,occlusionMap,ormMap,mapMode,occlusionStrength',
+      'Stable IDs');
     await mount(item);
     const select = document.querySelector('select');
     check(select.selectedOptions[0].text === 'Standard PBR' && select.options.length === 2, 'Shader choices');
@@ -133,13 +134,48 @@ window.checkStandardPbr = async () => {
     check(metal === runtime.parameter('metallic') && metal.value === 0.75, 'Lost scalar or handle');
     runtime.setPose({ [key]: [0.62] });
     check(material.instance(runtime) !== material, 'Mapped animation binding');
+    const changeMode = async value => {
+      const control = input('Map Mode');
+      control.value = value;
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      await materialManager.get(31, DrawableType.Mesh, []);
+      check(!materialManager.getRenderError(31), 'Mode switch failed');
+    };
+    check(input('Map Mode').value === 'separate' && input('Occlusion Strength').value === '1', 'ORM defaults');
+    await setMap('Occlusion', 51);
+    const separate = material.pipeline;
+    check(material.textures.length === 4, 'Separate map bindings');
+    await changeMode('orm');
+    check(!input('Occlusion Map') && !input('Metallic Map') && !input('Roughness Map') &&
+      material.textures.length === 1, 'Inactive separate maps still bound');
+    await setMap('ORM', 52);
+    const packed = material.pipeline;
+    check(material.textures.length === 2, 'Missing packed map');
+    const strength = runtime.parameter('occlusionStrength');
+    type(input('Occlusion Strength'), '0.4');
+    await finish(input('Occlusion Strength'));
+    check(strength.value === 0.4 && material.pipeline === packed, 'Live occlusion strength edit');
+    await changeMode('separate');
+    check(input('Occlusion Map').value === '51' && material.pipeline === separate, 'Separate maps not restored');
+    await changeMode('orm');
+    check(input('ORM Map').value === '52' && material.pipeline === packed, 'Packed assignment not restored');
+    runtime.reset();
+    strength.value = 0.7;
+    check(material.instance(runtime) !== material && saves.length === 15, 'Runtime strength edit persisted');
+    runtime.reset();
+    runtime.setPose({ 'material:Mesh:0:float:occlusionStrength': [0.2] });
+    check(material.instance(runtime) !== material, 'Missing occlusion animation binding');
     runtime.clear();
 
     runInAction(() => materialManager.materialItems.delete(31));
     const reopened = await materialManager.getItem(31);
     await mount(reopened);
     check(input('Roughness').value === '0.15' && input('Metallic').value === '0.75' &&
-      reopened.properties[0].value.value[0] === 0.4 && saves.length === 9, 'Reopened values');
+      reopened.properties[0].value.value[0] === 0.4 && saves.length === 15, 'Reopened values');
+    check(input('Map Mode').value === 'orm' && input('ORM Map').value === '52' &&
+      input('Occlusion Strength').value === '0.4', 'Reopened ORM settings');
+    await changeMode('separate');
     check(input('Base Color Map').value === '51' && input('Metallic Map').value === '51' &&
       input('Roughness Map').value === '52', 'Reopened maps');
     check(reads.length === 2, 'Built-in shader fetched from the server');
@@ -153,17 +189,17 @@ window.checkStandardPbr = async () => {
     await changeShader(standardPbr.id);
     check(input('Metallic').value === '0' && input('Roughness').value === '0.5', 'Restored standard defaults');
     check(input('Metallic Map').value === '', 'Shader switch did not clear maps');
-    check(saves.length === 11 && shaderManager.shaders.get(standardPbr.id) === standardPbr, 'Shader selection saves');
+    check(saves.length === 18 && shaderManager.shaders.get(standardPbr.id) === standardPbr, 'Shader selection saves');
     await setMap('Metallic', 51);
-    check(input('Metallic').value === '0' && saves.length === 12, 'Map changed the default metallic factor');
+    check(input('Metallic').value === '0' && saves.length === 19, 'Map changed the default metallic factor');
     record.properties = record.properties.slice(0, 3);
     runInAction(() => materialManager.materialItems.delete(31));
     const legacy = await materialManager.getItem(31);
     await mount(legacy);
     check(input('Metallic Map').value === '' && input('Roughness Map').value === '' &&
-      input('Base Color Map').value === '' && saves.length === 12, 'Legacy defaults caused a write');
+      input('Base Color Map').value === '' && saves.length === 19, 'Legacy defaults caused a write');
     await compareStandardMaps(gpu.device);
-    return 'Standard PBR Inspector, persistence, animation, shader switching and eight map comparisons passed';
+    return 'Standard PBR Inspector, persistence, animation, shader switching, map comparisons and ORM readback passed';
   } finally {
     root.unmount();
     Object.assign(Http, original);

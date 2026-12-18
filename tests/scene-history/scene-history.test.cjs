@@ -7719,7 +7719,11 @@ test('Standard PBR material values round trip without a project shader', async (
   try {
     const { rows } = await db.query(
       "insert into textures(name, filename) values ('Brushed metal', 'brushed.png') returning id");
-    for (const field of properties.slice(3)) field.value.value = rows[0].id;
+    for (const field of properties) {
+      if (field.value.dataType === 'texture2D') field.value.value = rows[0].id;
+    }
+    properties.find(p => p.name === 'mapMode').value.value = 'orm';
+    properties.find(p => p.name === 'occlusionStrength').value.value = 0.6;
     await expectSuccess(request('PATCH', path, { shaderId: 0, properties }));
     const deletion = await request('DELETE', '/api/textures/' + rows[0].id);
     assert.equal(deletion.status, 409);
@@ -7824,6 +7828,8 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Cube', 'material:Cube:10:texture2D:albedo', 1),
       componentTrack('Cube', 'material:Cube:0:float:baseColor', 1),
       componentTrack('Mesh', 'material:Mesh:0:float:unrecognized', 1),
+      componentTrack('Mesh', 'material:Mesh:0:float:mapMode', 1),
+      componentTrack('Mesh', 'material:Mesh:0:color:occlusionStrength', 1),
       componentTrack('Mesh', 'material:Mesh:00:float:metallic', 1),
       componentTrack('ParticleSystem', 'material:ParticleSystem:0:float:roughness', 1),
     ]) {
@@ -7834,6 +7840,8 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Cube', 'material:Cube:0:color:baseColor', 0.3, 'z'),
       componentTrack('Mesh', 'material:Mesh:0:float:metallic', 1),
       componentTrack('Mesh', 'material:Mesh:0:float:roughness', 0.75),
+      componentTrack('Cube', 'material:Cube:0:float:occlusionStrength', 0.6),
+      componentTrack('Mesh', 'material:Mesh:0:float:occlusionStrength', 0.25),
       componentTrack('Mesh', 'material:Mesh:10:color:tint', 0.75, 'x'),
       componentTrack('ParticleSystem', 'material:ParticleSystem:10:vec2f:legacy_uv', -2, 'y'),
       componentTrack('Light', 'intensity', 2), componentTrack('Light', 'color', 0.25, 'z'),
