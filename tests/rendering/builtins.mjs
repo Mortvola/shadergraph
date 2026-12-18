@@ -1,4 +1,6 @@
 /* global window, document, performance, setTimeout */
+import { vec4 } from 'wgpu-matrix';
+import { verifyMeshBatches } from './mesh-batches.mjs';
 import { RenderView } from '../../src/Renderer/RenderView';
 import { verifyPlaybackCamera } from './playback-camera.mjs';
 import { verifyViewport } from './viewport.jsx';
@@ -105,7 +107,7 @@ window.verifyBuiltins = async () => {
     return render(encoder, casters, ...args);
   };
 
-  async function draw(expectedUploads, expectedCaster) {
+  async function draw(expectedUploads, expectedCaster, sampleRow) {
     const deadline = performance.now() + 10000;
     while ((!box.cubeDrawable || box.meshLoading) && !scene.treeError && performance.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -118,6 +120,12 @@ window.verifyBuiltins = async () => {
     // Read the submitted canvas before the browser presents and discards it.
     pixels.drawImage(canvas, 160, 100, 1, 1, 0, 0, 1, 1);
     const rgb = [...pixels.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    sampleRow?.(x => {
+      const clip = vec4.transformMat4([x, 1, 0, 1], renderer.view.viewProjection);
+      const column = Math.floor((1 + clip[0] / clip[3]) * canvas.width / 2);
+      pixels.drawImage(canvas, column, 100, 1, 1, 0, 0, 1, 1);
+      return [...pixels.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    });
     await queue.onSubmittedWorkDone();
     check(uploads - before === expectedUploads, 'Frame ' + frames + ' light uploads ' + (uploads - before));
     check(casts === expectedCaster, 'Frame ' + frames + ' shadow caster ' + casts);
@@ -305,6 +313,7 @@ window.verifyBuiltins = async () => {
 
   // Keep an active cube override on the same asset as the paused mesh emitter.
   cube.materialId = 2;
+  await verifyMeshBatches({ makeNode, parent, box, draw, expectPixel, renderer });
   cube.material.parameter('tint').value = [1, 0, 0, 1];
   expectPixel('shared asset cube', await draw(0, true), [255, 0, 0]);
   const cubeBuffer = box.cubeDrawable.material.fragBindings.uniformsBuffer;

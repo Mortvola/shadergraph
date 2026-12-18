@@ -12,6 +12,7 @@ import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { check } from '../inspector/input.mjs';
+import { expectedMeshBatches } from '../rendering/mesh-batches.mjs';
 import { trackGeometry } from '../rendering/geometry-probe.mjs';
 
 const rounded = { ...defaultBoxDefinition, bevelRadius: 0.1, bevelSegments: 3 };
@@ -151,7 +152,15 @@ async function measure(renderer, kind, projectId, sceneId) {
     check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes &&
       bytes(live) === expectedBytes, kind + ' warm geometry churn');
     checkBuffers(expected, batches.size, kind + ' warm');
-    return { kind, materials: materials.size, batches: batches.size, cold, cpuBytes,
+    // Evaluate the reference partition outside measured frames. Winding can
+    // still require several draws per compatible batch.
+    const groups = expectedMeshBatches(nodes.map(drawable));
+    if (!room) {
+      const target = kind === 'mixed' ? 4 : expected;
+      check(groups.length === target && groups.every(group => group.length === nodes.length / target),
+        kind + ' incorrect material or surface partition');
+    }
+    return { kind, materials: materials.size, batches: batches.size, projectedBatches: groups.length, cold, cpuBytes,
       gpuBytes: bytes(live), instanceBytes: bytes(instances), still, navigation };
   } finally {
     restore();
