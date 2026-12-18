@@ -39,19 +39,72 @@ The ranking estimates the benefit to this room. Milestone order also accounts fo
 | 9 | Depth of field | Moderate | Close views of music, keys and ornaments |
 | 10 | Color grading | Moderate | Consistent warm evening and cool morning views |
 
+## PBR design review
+
+**Design direction.** Offer a built-in **Standard PBR** material in the Inspector and a PBR lighting model in the existing shader graph. Both describe the same surface. The renderer owns the lighting equations. An artist can create polished walnut directly in the Inspector or use a graph to vary its grain and finish without changing how the renderer lights it.
+
+### Unity and Godot findings
+
+| Decision | Unity 6 URP | Godot 4 | Proposed approach here |
+| --- | --- | --- | --- |
+| Material authoring | [Lit](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/lit-shader.html) exposes metallic and specular workflows. [Complex Lit](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/shader-complex-lit.html) adds clear coat. | [StandardMaterial3D and ORMMaterial3D](https://docs.godotengine.org/en/stable/tutorials/3d/standard_material_3d.html) expose optional features in the Inspector. | Use the existing material asset with a built-in shader definition. Start with metallic–roughness and expose advanced features as needed. |
+| Graph output | [Lit Shader Graph](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/prebuilt-shader-graphs-urp-lit.html) exposes surface blocks according to the selected workflow and features. | [VisualShaders](https://docs.godotengine.org/en/stable/tutorials/shaders/visual_shaders.html) generate shader code. [Spatial shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/spatial_shader.html) can supply surface outputs and use engine lighting. | Adapt the existing Display node to expose inputs for the selected model. Keep lighting code shared. |
+| Lighting | URP uses a [GGX-based specular model](https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/ShaderLibrary/BRDF.hlsl). Its [deferred path](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/rendering/g-buffer-layout.html) stores surface data and identifies material types. | Spatial shaders default to Schlick-GGX specular lighting. [Forward+ uses clustered forward rendering](https://docs.godotengine.org/en/stable/tutorials/rendering/renderers.html). | Retain deferred rendering for opaque surfaces. Evaluate a GGX-based direct-light model and measure the cost of storing its inputs. |
+| Material sharing | Graph settings determine which surface blocks are compiled. Material properties supply values. | [ShaderMaterial](https://docs.godotengine.org/en/stable/classes/class_shadermaterial.html) supports shared shaders, independent uniforms and per-instance parameters. | Preserve shared shader programs, batching, placement overrides and explicit GPU dirty tracking. |
+
+### Surface and compatibility contract
+
+Extend [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts) with a lighting model selector. Resolve legacy settings when loading a graph. Opening a project must preserve its appearance without requiring a migration or triggering a save.
+
+| Lighting model | Selection for existing graphs | Inputs |
+| --- | --- | --- |
+| Unlit | `lit: false` or the current default when omitted | Color and Alpha |
+| Blinn–Phong | `lit: true` | Color and Alpha |
+| PBR | Explicit opt-in | Base Color, Metallic, Roughness, Normal, Ambient Occlusion, Emission and Alpha |
+
+Preserve existing RGB and alpha connections. Define how switching models handles inactive ports and restores connections on undo. Clear coat can add optional inputs in R1.5. Specify how alpha interacts with blending, depth writes and the transparent path before enabling those combinations.
+
+Standard PBR and custom graphs should generate the same GPU surface values. Use RGB vectors for linear base color and emission, a normal vector, and scalar metallic, roughness, occlusion and alpha values. A roughness of zero describes the smooth end of the range. A value of one describes the rough end. Accept constants, exposed properties, sampled textures and graph expressions where appropriate. The surface contract describes shader values and requires no per-frame JavaScript surface allocations.
+
+### Texture conventions
+
+Support separate maps and prefer packed **ORM** for occlusion, roughness and metallic. Record the intended texture interpretation at sampling time. The [Unity packing guide](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/shaders-in-universalrp-channel-packed-texture.html) and [Godot material implementation](https://github.com/godotengine/godot/blob/master/scene/resources/material.cpp) illustrate why packed inputs need an explicit channel convention.
+
+| Layout | Red | Green | Blue | Alpha |
+| --- | --- | --- | --- | --- |
+| Unity URP Lit | Metallic | Occlusion | Unused | Smoothness |
+| Godot ORM and proposed editor default | Occlusion | Roughness | Metallic | Unused by ORM |
+
+For a Unity-style map, remap the channels and convert perceptual smoothness to roughness with `1 - smoothness`. Keep that conversion separate from any remapping inside the lighting equation.
+
+Follow the distinction in [Unity's linear workflow](https://docs.unity3d.com/6000.0/Documentation/Manual/LinearRendering-LinearOrGammaWorkflow.html) and [Godot's color hints](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/shading_language.html). Decode sRGB base color and encoded emission RGB to linear values once. Preserve already-linear inputs, alpha, normals, metallic, roughness, occlusion, height and packed data. Test textures used in both color and data contexts.
+
 ## Proposed milestones
 
 Check off each milestone after its acceptance checks pass. Record the date, decisions, visual comparisons, performance measurements and remaining issues. Preserve the existing shader graph and measure the cost of each feature independently.
 
 ### R1 — Material rendering
 
-- [ ] **R1.0 — Establish the baseline.** Capture the three views and a small material test scene. Trace the existing graph output, color conversions, deferred buffers and material update path. Decide how existing lit and unlit graphs retain their appearance and how a graph opts into PBR.
-- [ ] **R1.1 — Direct lighting.** Implement a metallic–roughness surface under the existing light types. Start with base color, metallic and roughness. Document valid ranges, defaults, energy conservation and the handling of smooth surfaces.
-- [ ] **R1.2 — Shader graph and textures.** Support constants, texture samples and graph expressions on compatible inputs. Distinguish color textures from linear data. Add tangent-space normals, ambient occlusion and emission. Check UV seams, mirrored transforms and imported meshes.
-- [ ] **R1.3 — Coated and layered finishes.** Evaluate clear coat on the piano and table. Build a reusable graph combining walnut grain, marquetry, a border, scratches and varnish. Keep each layer independently editable.
-- [ ] **R1.4 — Room comparison.** Convert representative materials in a working copy. Verify save and reopen, prefab overrides, animation, live property changes, batching and resource lifetime.
+- [ ] **R1.0 — Baseline, architecture, color management and compatibility.** Complete the checklist below and record the decisions before changing lighting calculations.
+- [ ] **R1.1 — Core PBR lighting and surface representation.** Implement direct lighting for directional, point and spot lights using base color, metallic and roughness. Document defaults, energy conservation and smooth-surface limits. Test finite results at grazing angles and roughness extremes.
+- [ ] **R1.2 — Shader graph integration.** Implement the Display model selector and surface inputs. Verify mixed legacy and PBR rendering, port switching, undo, serialization and reopening existing projects.
+- [ ] **R1.3 — Standard PBR material and Inspector.** Offer built-in material creation without opening a graph. Expose color, metallic, roughness, normal strength, occlusion and emission controls. Compare a standard material and an equivalent custom graph under the same light.
+- [ ] **R1.4 — Texture semantics, normals and ORM.** Implement color and data sampling, separate maps, packed ORM and tangent-space normal mapping. Compare packed and separate results. Check UV seams, mirrored transforms and imported meshes.
+- [ ] **R1.5 — Advanced materials and clear coat.** Evaluate coated piano lacquer and a reusable walnut graph with independently editable grain, marquetry, border, scratches and varnish. Measure the cost with clear coat enabled and disabled.
+- [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
 
-**Acceptance.** Under a single moving light, roughness changes highlight width, brass behaves differently from painted wood, and the paper remains matte. A normal map adds surface detail without changing the silhouette. Existing projects reopen with their prior appearance. Record the GPU memory and frame-time changes before converting the rest of the room.
+#### R1.0 checklist
+
+- [ ] **Capture controls.** Follow the [comparison protocol](#comparison-and-performance-protocol) for the saved room. Build a repeatable material test scene with identical shapes representing lacquer, leather, brass and paper under one movable light. Include legacy lit and unlit controls.
+- [ ] **Measure the current renderer.** Add a dedicated rendering benchmark for the refined room. Preserve the [original mesh benchmark](../tests/performance/mesh.mjs), which expects 331 Cube placements and 24 materials. Record hardware, timing support, frame costs, memory, batches and uploads. Identify estimates and unavailable counters.
+- [ ] **Trace the color path.** Follow known color and data samples from [texture creation](../src/Renderer/Textures/TextureManager.ts) through graph sampling, lighting and presentation. Account for the current `rgba8unorm` textures and [`rgba16float` output](../src/Renderer/RenderSettings.ts). Identify every conversion and document how legacy graphs keep their current output.
+- [ ] **Choose the deferred layout.** Audit [fragment outputs](../src/Renderer/shaders/fragmentStage.ts), including the object ID in position.w. Compare available channels, additional render targets and reconstructing position from depth. Estimate bandwidth and memory at the reference resolution. Validate precision, material identification, picking and selection before choosing a layout.
+- [ ] **Define update costs.** Trace an edit from an exposed property to the GPU. Specify which structural changes require shader compilation and which ordinary value edits only dirty material data. Preserve pipeline reuse, material sharing and placement overrides. Require measurements before adding shader variants.
+- [ ] **Record compatibility decisions.** Specify graph loading and round trips, model switching, inactive connections, surface defaults and supported rendering paths. Document the shared interface between Standard PBR, custom graphs and the lighting pass.
+
+**R1.0 exit criteria.** A repeatable baseline, a documented surface and color contract, a justified buffer layout and compatibility tests are ready for R1.1. The saved reference room and existing lighting behavior remain unchanged.
+
+**R1 acceptance.** Under a single moving light, roughness changes highlight width, brass behaves differently from painted wood, and the paper remains matte. A normal map adds surface detail without changing the silhouette. Equivalent Inspector and graph inputs produce matching results. Existing projects reopen with their prior appearance.
 
 ### R2 — Environment rendering
 
