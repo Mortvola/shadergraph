@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4 and M5.0 through M5.3 complete. M5.4 interactive editing is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4, M5.0 through M5.3 and M5.4.0 complete. M5.4.1 preview consolidation is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -775,6 +775,11 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
   - [x] [M5.3.2](#m532) Verify selection, picking, shadows, animated and inherited reflections, and overflow.
   - [x] [M5.3.3](#m533) Repeat benchmarks and publish measured results.
 - [ ] M5.4 Improve interactive editing and bound temporary allocations.
+  - [x] [M5.4.0](#m540) Measure preview publications, geometry builds and temporary GPU allocations. Set acceptance criteria.
+  - [ ] M5.4.1 Consolidate superseded geometry previews before acquiring resources.
+  - [ ] M5.4.2 Bound temporary geometry, instance buffers and pending work.
+  - [ ] M5.4.3 Verify cancellation, commit, undo/redo, prefab overrides, picking and bounds.
+  - [ ] M5.4.4 Repeat the editing benchmarks and publish comparisons.
 - [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
 - [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
 
@@ -1113,6 +1118,40 @@ npm run --silent bench:mesh -- --frames 401
 npm run --silent bench:mesh -- --frames 401 12 231
 npm run test:inspector-saved
 ```
+
+<a id="m540"></a>
+### M5.4.0 — Interactive mesh editing baseline
+
+**2026-12-18.** [MeshBinding](../src/Renderer/MeshBinding.ts) acquires geometry and a batch before waiting for a replacement drawable. Superseding a request prevents stale publication, but the allocation has already happened. In groups of five width changes, 240 of 300 builds never reached the displayed mesh. The fully rendered bevel gesture has no superseded builds to eliminate.
+
+**Reproduction.** Run `npm run test:inspector-saved` and look for `Mesh editing trials`. The [saved fixture](../tests/rendering/mesh-stress.mjs) uses the real Inspector property targets and an isolated database. One of 100 nested panels changes while 99 retain the original unit box with a 0.25 bevel radius and three segments. The [probe](../tests/rendering/geometry-probe.mjs) measures GPU buffer creation and destruction. The test counts each replacement drawable bound to the edited placement independently of how often it waits for loading to finish.
+
+- **Rendered bevel.** Traverse radii 0.050 through 0.081 and back by 0.001. Wait for each publication and draw all placements at 320 × 200, including GPU completion. Commit and undo.
+- **Single width burst.** Submit 300 distinct widths from just above 1 through 2 synchronously. Wait once, verify the final bounds and cancel.
+- **Grouped width edits.** Submit the same sequence in 60 groups of five. Wait and check bounds after each group, then commit. Both width workloads isolate replacement work without drawing between edits.
+
+| Workload | Requests | Published | Superseded | Builds | Draws | Geometry buffers / bytes allocated | Instance buffers / bytes allocated |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rendered bevel | 63 | 63 | 0 | 63 | 126 | 252 / 562,968 | 189 / 10,080,000 |
+| Single width burst | 300 | 1 | 299 | 300 | 0 | 1,200 / 2,680,800 | 900 / 48,000,000 |
+| Grouped width edits | 300 | 60 | 240 | 300 | 0 | 1,200 / 2,680,800 | 900 / 48,000,000 |
+
+Each new surface uses four immutable geometry buffers. Each new batch reserves three instance buffers. The totals above count allocations over the entire gesture, excluding the starting mesh. Only geometry bytes represent mapped uploads. Instance capacity does not measure bytes written. Peaks below include the starting mesh and the instant when a new lease overlaps the superseded one. They exclude JavaScript heap, driver overhead and allocations outside the tracked buffers.
+
+| Workload | Peak surfaces | Peak geometry bytes | Peak instance bytes | Target builds | Target peak surfaces |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rendered bevel | 3 | 26,808 | 480,000 | 63 | ≤ 3 |
+| Single width burst | 3 | 26,808 | 480,000 | 1 | ≤ 2 |
+| Grouped width edits | 4 | 35,744 | 640,000 | 60 | ≤ 3 |
+
+**Timing.** All [three trials](../tests/performance/mesh-m5.4.0.json) on the M5.3.3 renderer (`803be756`, Apple M1, 8 GiB, headless Chrome 159) agreed on counts and peaks. Median elapsed times were 197.6 ms for the rendered bevel, 112.7 ms for the single burst and 340.0 ms for grouped edits. These whole-gesture times include assertions and publication waits. Only the bevel includes rendering. Commit, cancellation, persistence and history checks run outside the timed intervals. Compare each workload with itself when evaluating changes.
+
+#### Acceptance criteria for M5.4
+
+- **M5.4.1.** Preserve the publication and draw counts above. Build only the latest requested geometry in each synchronous group. Keep the property value, override state and undo availability immediate. Loading must include queued work and settle even without a draw. Avoid fixed debounce delays and additional work on unchanged frames.
+- **M5.4.2.** Limit each edited placement to its displayed mesh and one replacement in addition to the shared original. Cap allocations at four geometry buffers (8,936 bytes) and three instance buffers (160,000 bytes) per target build in this fixture. Bound queued requests independently of burst length. Keep [immediate eviction](#m511) and preserve the zero-build behavior for equivalent clamped values.
+- **M5.4.3.** Keep the last valid drawable, bounds and picking consistent until publication. Verify that stale, failed, cancelled and disposed requests cannot publish later. Cover commit and cancellation before queued work runs, a single undo entry per committed gesture, undo without rebuilding the shared original, redo, prefab transfer and reopen. Release all tracked buffers on close.
+- **M5.4.4.** Repeat three trials under comparable conditions. Compare counts and peaks against the targets and investigate median timing increases over 25%. Check static rendering and navigation against [M5.3.3](#m533). Report any remaining allocation costs separately from visible preview latency.
 
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room

@@ -8,7 +8,8 @@ export function trackGeometry(device, include = () => true) {
   // Mesh uploads are mapped at creation. Count subsequent queue writes separately
   // from the per-frame uniform writes for transforms and material parameters.
   const geometryUsage = GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX;
-  const counts = { builds: 0, buffers: 0, bytes: 0, writes: 0, draws: 0, instances: 0 };
+  const counts = { builds: 0, buffers: 0, bytes: 0, writes: 0, draws: 0, instances: 0,
+    instanceBuffers: 0, allocatedInstanceBytes: 0 };
   const live = new Set();
   const instances = new Set();
   // Track allocation-time peaks, including replacements allocated just before
@@ -45,7 +46,11 @@ export function trackGeometry(device, include = () => true) {
     if (tracked) {
       tracked.add(buffer);
       if (tracked === live) geometryBytes += buffer.size;
-      else instanceBytes += buffer.size;
+      else {
+        counts.instanceBuffers++;
+        counts.allocatedInstanceBytes += buffer.size;
+        instanceBytes += buffer.size;
+      }
       peak.geometryBytes = Math.max(peak.geometryBytes, geometryBytes);
       peak.instanceBytes = Math.max(peak.instanceBytes, instanceBytes);
       const destroy = buffer.destroy;

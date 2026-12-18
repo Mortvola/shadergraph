@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-18",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "memory": 8589934592,
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "adapter": "metal-3",
+    "gameServer": "502b739"
+  },
+  "rendererRevision": "803be756",
+  "command": "npm run test:inspector-saved",
+  "placements": 100,
+  "canvasPixels": [320, 200],
+  "bevelSegments": 3,
+  "notes": "Three trials. Interval counts previews per publication wait. Byte totals count GPU allocations during the sweep. Peaks include the shared original.",
+  "workloads": {
+    "bevel": {
+      "steps": 63,
+      "interval": 1,
+      "publications": 63,
+      "superseded": 0,
+      "draws": 126,
+      "builds": 63,
+      "geometryBuffers": 252,
+      "geometryBytes": 562968,
+      "instanceBuffers": 189,
+      "instanceBytes": 10080000,
+      "peak": {
+        "geometryBytes": 26808,
+        "instanceBytes": 480000
+      },
+      "elapsedMs": [215.4, 197.5, 197.6]
+    },
+    "burst": {
+      "steps": 300,
+      "interval": 300,
+      "publications": 1,
+      "superseded": 299,
+      "draws": 0,
+      "builds": 300,
+      "geometryBuffers": 1200,
+      "geometryBytes": 2680800,
+      "instanceBuffers": 900,
+      "instanceBytes": 48000000,
+      "peak": {
+        "geometryBytes": 26808,
+        "instanceBytes": 480000
+      },
+      "elapsedMs": [122.3, 112.3, 112.7]
+    },
+    "width": {
+      "steps": 300,
+      "interval": 5,
+      "publications": 60,
+      "superseded": 240,
+      "draws": 0,
+      "builds": 300,
+      "geometryBuffers": 1200,
+      "geometryBytes": 2680800,
+      "instanceBuffers": 900,
+      "instanceBytes": 48000000,
+      "peak": {
+        "geometryBytes": 35744,
+        "instanceBytes": 640000
+      },
+      "elapsedMs": [339.8, 341.6, 340]
+    }
+  }
+}

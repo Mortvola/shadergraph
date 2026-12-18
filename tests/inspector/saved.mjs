@@ -134,6 +134,7 @@ try {
   [omitFont], 'es', origin);
   assert.deepEqual(await cubeProps(), original, 'Loading and live edits rewrote the source Cube');
   console.log('Geometry retention trials', JSON.stringify(geometry.retention));
+  console.log('Mesh editing trials', JSON.stringify(geometry.stress));
   console.log('Saved geometry checks passed', geometry);
   const args = JSON.stringify({ world, meshStage, table, frame, room, legacyBox: box,
     projectId: project.id, clipId: clip.id });

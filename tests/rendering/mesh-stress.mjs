@@ -16,8 +16,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
   const scene = await Scene.fromDescriptor(workshop);
   let editedId;
   const edits = 300;
-  let editMs, widthPeak;
-  let bevel;
+  let bevel, width, burst;
   try {
     const nodes = panels(scene);
     check(nodes.length === size, 'Missing nested Mesh placements');
@@ -61,58 +60,85 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     await ready(scene, [front]);
     check(batch(front) === shared && !scene.canUndoScene, 'Cancelled edit retained a unique mesh');
 
+    // Count actual drawable publications independently of the number of waits.
+    // All requests in these sweeps change the effective geometry.
+    async function sweep(edit, steps, interval, valueAt, render) {
+      const runtime = front.meshRuntime;
+      const bind = runtime.bindDrawable;
+      const before = { ...counts };
+      const peak = resetPeak();
+      let publications = 0;
+      runtime.bindDrawable = function(target) {
+        bind.call(this, target);
+        if (target) publications++;
+      };
+      const started = performance.now();
+      try {
+        for (let i = 1; i <= steps; i++) {
+          const value = valueAt(i);
+          const displayed = front.meshDrawable;
+          check(edit.preview(value), 'Mesh preview rejected at ' + i);
+          check(front.meshLoading && front.meshDrawable === displayed, 'Lost displayed mesh at ' + i);
+          const held = i <= interval ? 2 : 3;
+          checkBuffers(held, held, 'Pending preview ' + i);
+          if (i % interval === 0) {
+            await ready(scene, [front]);
+            checkBuffers(2, 2, 'Published preview ' + i);
+            check(publications === i / interval && batch(front) !== shared, 'Unexpected publication at ' + i);
+            if (render) await draw(size, 2);
+            else check(Math.abs(front.meshWorldBounds.max[0] - value / 2) < 1e-6, 'Stale preview bounds');
+          }
+          check(batch(sibling) === shared, 'Sibling lost shared geometry');
+        }
+      } finally {
+        delete runtime.bindDrawable;
+      }
+      const result = {
+        steps, interval, publications, superseded: steps - publications,
+        ms: performance.now() - started, draws: counts.draws - before.draws,
+        builds: counts.builds - before.builds, geometryBuffers: counts.buffers - before.buffers,
+        geometryBytes: counts.bytes - before.bytes, instanceBuffers: counts.instanceBuffers - before.instanceBuffers,
+        instanceBytes: counts.allocatedInstanceBytes - before.allocatedInstanceBytes, peak,
+      };
+      // M5.4.0 baseline. Replace these eager allocation budgets when previews are consolidated.
+      // Multiple bursts can hold the shared original, the last publication,
+      // the pending replacement and its successor at the same time.
+      const surfaces = interval > 1 && interval < steps ? 4 : 3;
+      check(result.builds === steps && result.geometryBuffers === steps * 4 &&
+        result.geometryBytes === steps * 8936 && counts.writes === before.writes &&
+        result.instanceBuffers === steps * 3 && result.instanceBytes === steps * 160000,
+        'Unexpected preview allocations ' + JSON.stringify(result));
+      check(peak.geometryBytes === surfaces * 8936 && peak.instanceBytes === surfaces * 160000,
+        'Unexpected preview peak ' + JSON.stringify(result));
+      check(result.draws === (render ? steps * 2 : 0), 'Unexpected preview draws');
+      return result;
+    }
+
     // Revisit every radius on the return trip. Keep the original alive on 99 siblings.
     const gesture = begin('bevelRadius');
-    const sweep = { ...counts };
-    const peak = resetPeak();
-    const steps = 63;
-    const started = performance.now();
-    for (let i = 0; i < steps; i++) {
-      const value = (50 + Math.min(i, steps - 1 - i)) / 1000;
-      check(gesture.preview(value), 'Bevel preview rejected');
-      checkBuffers(i ? 3 : 2, i ? 3 : 2, 'Pending bevel ' + i);
-      await ready(scene, [front]);
-      checkBuffers(2, 2, 'Published bevel ' + i);
-      check(batch(sibling) === shared && batch(front) !== shared, 'Bevel changed sibling geometry');
-      await draw(size, 2);
-    }
-    bevel = { steps, ...peak, ms: performance.now() - started, builds: counts.builds - sweep.builds,
-      bytes: counts.bytes - sweep.bytes };
-    check(bevel.builds === steps && bevel.bytes === bevel.builds * 8936 &&
-      counts.buffers - sweep.buffers === bevel.builds * 4 &&
-      counts.writes === sweep.writes, 'Unexpected bevel uploads');
-    check(peak.geometryBytes === 3 * 8936 && peak.instanceBytes <= 3 * 160000, 'Bevel memory budget');
+    bevel = await sweep(gesture, 63, 1, i => (50 + Math.min(i - 1, 63 - i)) / 1000, true);
+    const published = counts.builds;
     gesture.commit();
     await scene.pendingSaves;
     check(!scene.saveErrors.size && scene.sceneUndo.length === 1, 'Bevel gesture split history');
     await scene.stepSceneHistory('undo');
     await ready(scene, nodes);
     check(!scene.saveErrors.size && !scene.canUndoScene && batch(front) === shared &&
-      counts.builds === sweep.builds + bevel.builds, 'Bevel undo failed to reuse original');
+      counts.builds === published, 'Bevel undo failed to reuse original');
     checkBuffers(1, 1, 'Undo bevel');
 
+    const widthAt = i => 1 + i / edits;
+    const single = begin('width');
+    burst = await sweep(single, edits, edits, widthAt, false);
+    const builtBeforeCancel = counts.builds;
+    single.cancel();
+    await ready(scene, [front]);
+    check(!scene.canUndoScene && batch(front) === shared && counts.builds === builtBeforeCancel,
+      'Burst cancellation failed to restore shared geometry');
+    checkBuffers(1, 1, 'Cancel width burst');
+
     const edit = begin('width');
-    widthPeak = resetPeak();
-    const before = { ...counts };
-    const then = performance.now();
-    for (let i = 1; i <= edits; i++) {
-      check(edit.preview(1 + i / edits), 'Live width edit failed');
-      // Resolve every fifth request. The others are superseded before publication.
-      if (i % 5 === 0) {
-        await ready(scene, [front]);
-        checkBuffers(2, 2, 'Published preview ' + i);
-        check(Math.abs(front.meshWorldBounds.max[0] - (1 + i / edits) / 2) < 1e-6, 'Stale preview bounds');
-      } else {
-        const held = i < 5 ? 2 : 3;
-        checkBuffers(held, held, 'Pending preview ' + i);
-      }
-      check(batch(sibling) === shared, 'Sibling lost shared geometry');
-    }
-    editMs = performance.now() - then;
-    // Shared, published, pending and incoming coexist during replacement.
-    check(widthPeak.geometryBytes === 4 * 8936 && widthPeak.instanceBytes <= 4 * 160000, 'Width memory budget');
-    check(counts.builds - before.builds === edits && counts.buffers - before.buffers === 4 * edits,
-      'Unexpected live edit allocations');
+    width = await sweep(edit, edits, 5, widthAt, false);
     edit.commit();
     await scene.pendingSaves;
     check(!scene.saveErrors.size && scene.sceneUndo.length === 1, 'Continuous edit split history');
@@ -191,7 +217,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     checkBuffers(0, 0, 'Close ' + i);
   }
   check(counts.writes === start.writes, 'Rewrote immutable geometry');
-  return { size, bevel, edits, editMs, widthPeak, reloads,
+  return { size, bevel, width, burst, reloads,
     builds: counts.builds - start.builds, bytes: counts.bytes - start.bytes };
 }
 
