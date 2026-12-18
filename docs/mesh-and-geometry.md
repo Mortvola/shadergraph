@@ -1,6 +1,6 @@
 # Mesh and Geometry design and implementation plan
 
-**Status — M1 through M4 complete. M5 caching, sharing and performance validation is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
+**Status — M1 through M4 and M5.0 complete. M5.1 geometry retention and eviction is next.** This plan tracks procedural geometry for the editor and renderer. The design choices below are proposals until verified during implementation.
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
@@ -757,6 +757,48 @@ Record hardware, browser, scene size, segment counts, CPU generation time, frame
 
 **Acceptance.** Automated checks cover the count-based expectations above. Publish before-and-after measurements and investigate regressions before closing the milestone.
 
+- [x] [M5.0](#m50) Define workloads, capture baselines and set performance budgets.
+- [ ] M5.1 Evaluate geometry reuse, retention and eviction.
+- [ ] M5.2 Batch placements with compatible materials.
+- [ ] M5.3 Reduce draws for mirrored instances.
+- [ ] M5.4 Improve interactive editing and bound temporary allocations.
+- [ ] M5.5 Verify resource lifetime across deletion, scene switches and renderer recreation.
+- [ ] M5.6 Repeat the benchmarks, investigate regressions and publish comparisons.
+
+<a id="m50"></a>
+### M5.0 — Performance baseline and budgets
+
+**2026-12-17.** Measured before M5 optimizations on Apple M1, 8 GiB, macOS arm64, headless Chrome 159.0.8154.108, V8 15.9.128.73, WebGPU metal-3. All instrumentation runs in tests. Keep generation, property resolution and inheritance out of steady rendering.
+
+#### Reproduction
+
+- Run `npm run bench:geometry` for the unchanged M1 cube workload. Both this and the synthetic Mesh benchmark run under `npm run test:rendering`.
+- Run `npm run --silent bench:mesh` for the [synthetic workloads](../tests/performance/mesh.mjs) as JSON. The 320 × 200 view contains an 8 × 8 grid of unit boxes, radius 0.1, three bevel segments, 200 vertices and 156 triangles each. Vary one factor per row. Unique widths range from 1 to 1.063 in 0.001 increments. Mixed placements cycle through four lit material IDs. Mirrored placements alternate X scale between +1 and −1.
+- With the editor serving the original project at localhost:3000, run `npm run --silent bench:mesh -- 12 231`. The arguments are project and scene IDs. The [runner](../tests/performance/run-mesh.mjs) forwards only local API GET requests. It checks the Reference Photo camera, 331 legacy cubes and 24 materials. Keep 1400 × 1050, 4:3 Output and the authored camera fixed. This optional run requires the original database.
+- Run `npm run test:inspector-saved` for the [editing workload](../tests/rendering/mesh-stress.mjs), scene reloads and disposal in the isolated test database. See “Saved geometry checks passed” in the log.
+
+#### Baseline
+
+Each row starts with cold geometry. After one draw, sample 41 stationary frames, then 41 with the editor camera moving horizontally. Frame times in ms include transform updates, submission and waiting for queue completion. Draw counts cover the main mesh pass. Geometry bytes are identical for CPU typed arrays, GPU buffers and cumulative initial uploads in these cases. Instance bytes count GPU buffer capacity separately. These figures exclude JS object overhead, driver allocations and other renderer resources.
+
+| Workload | Builds | Geometry bytes each on CPU and GPU | Instance bytes | Batches | Draws/frame | Still median / p95 | Moving median / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Shared | 1 | 8,936 | 160,000 | 1 | 1 | 6.9 / 12.2 | 7.1 / 12.3 |
+| Unique | 64 | 571,904 | 10,240,000 | 64 | 64 | 6.5 / 11.8 | 6.4 / 12.3 |
+| Mixed | 1 | 8,936 | 10,240,000 | 64 | 64 | 7.0 / 13.7 | 6.6 / 12.2 |
+| Mirrored | 1 | 8,936 | 160,000 | 1 | 64 | 6.3 / 12.1 | 6.3 / 11.8 |
+| The Music Room | 1 | 1,032 | 52,960,000 | 331 | 331 | 18.0 / 24.4 | Fixed |
+
+**CPU generation.** Building 64 independent rounded boxes took 1.7 ms median over nine batches after one warm-up. The M1 comparison uses 1,000 unit cubes for CPU generation and 64 placements at 320 × 200 for 21 warm frames. The historical M1.1 values were 9.5 ms per CPU batch and 1.5 ms per frame. A same-session rerun of M1.4 (`5ed9e4f1`) measured 4.9 ms and 7.0 ms respectively. Current code measured 4.6 ms and 6.9 ms. Both runs built one shared surface with four buffers, 1,032 bytes and one draw. The slower frame time relative to the historical run also appeared in the old code.
+
+**Interactive editing.** Of 100 nested panels, one traversed 32 radii from 0.050 to 0.081 and returned in 31 steps. Rendering every preview took 534 ms including publication waits and queue completion. Each step rebuilt the geometry, including all 31 revisits, for 562,968 uploaded bytes. The original stayed live on 99 siblings. Pending previews held up to three surfaces (26,808 geometry bytes per side), published previews held two and undo restored one without rebuilding. The gesture created one undo entry. The separate 300-width sweep took 362 ms with every fifth request awaited and no per-step draw.
+
+#### Regression budgets
+
+- Enforce zero additional geometry builds, allocations or writes during steady frames and navigation. Require four initial geometry buffers per unique effective definition. Keep draws, batches and instance capacity within the table's limits, preserve every placement and release all tracked buffers on disposal. Check the pending, published and undo counts above. Revisit these checks explicitly if a bounded retention policy is adopted.
+- Investigate a median or p95 exceeding its baseline by more than 25% across three comparable runs. Use the same rule for CPU batches and whole gestures. For example, the room median budget is 22.5 ms and the bevel sweep budget is 668 ms. Timing is advisory. Recheck the previous revision in the same environment before attributing a change to code.
+- M5.1 should weigh the 31 reverse-path misses against the cost of retaining unused meshes. Undo already shares live geometry. M5.2 has the largest measured memory opportunity given the room's 160,000 bytes per batch. Verify material overrides, transparency order, shadow ranges and picking before merging draws. M5.3 should measure draw reductions separately since the mirrored workload already shares one batch.
+
 <a id="m6"></a>
 ## M6 — Rebuild and evaluate The Music Room
 
@@ -779,4 +821,4 @@ Use the existing **The Music Room** project, **Reference Photo** camera and **4:
 | M2 | How should existing scaled cubes gain bevels? | Avoid automatic scale baking. Check parent scale, child transforms, negative scale and animation before offering conversion. |
 | [M4.0](#m40) | What is the override unit for profile edits? | The complete ordered profile. Radial count and caps remain independent when Shape is inherited. |
 | [M4.0](#m40) | Which profile paths are supported? | Straight segments with nondecreasing heights, horizontal steps and optional axis endpoints. Defer return paths and curved segments. |
-| M5 | Should unused geometry remain cached? | Measure reuse during editing and undo before choosing an eviction policy. |
+| M5 | Should unused geometry remain cached? | The [baseline](#m50) shows reverse edits rebuild and undo reuses live geometry. Evaluate bounded retention in M5.1. |

@@ -15,6 +15,7 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
   let editedId;
   const edits = 300;
   let editMs;
+  let bevel;
   try {
     const nodes = panels(scene);
     check(nodes.length === size, 'Missing nested Mesh placements');
@@ -57,6 +58,34 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     radius.cancel();
     await ready(scene, [front]);
     check(batch(front) === shared && !scene.canUndoScene, 'Cancelled edit retained a unique mesh');
+
+    // Revisit every radius on the return trip. Keep the original alive on 99 siblings.
+    const gesture = begin('bevelRadius');
+    const sweep = { ...counts };
+    const steps = 63;
+    const started = performance.now();
+    for (let i = 0; i < steps; i++) {
+      const value = (50 + Math.min(i, steps - 1 - i)) / 1000;
+      check(gesture.preview(value), 'Bevel preview rejected');
+      checkBuffers(i ? 3 : 2, i ? 3 : 2, 'Pending bevel ' + i);
+      await ready(scene, [front]);
+      checkBuffers(2, 2, 'Published bevel ' + i);
+      check(batch(sibling) === shared && batch(front) !== shared, 'Bevel changed sibling geometry');
+      await draw(size, 2);
+    }
+    bevel = { steps, ms: performance.now() - started, builds: counts.builds - sweep.builds,
+      bytes: counts.bytes - sweep.bytes };
+    check(bevel.builds >= 32 && bevel.builds <= steps && bevel.bytes === bevel.builds * 8936 &&
+      counts.buffers - sweep.buffers === bevel.builds * 4 &&
+      counts.writes === sweep.writes, 'Unexpected bevel uploads');
+    gesture.commit();
+    await scene.pendingSaves;
+    check(!scene.saveErrors.size && scene.sceneUndo.length === 1, 'Bevel gesture split history');
+    await scene.stepSceneHistory('undo');
+    await ready(scene, nodes);
+    check(!scene.saveErrors.size && !scene.canUndoScene && batch(front) === shared &&
+      counts.builds === sweep.builds + bevel.builds, 'Bevel undo failed to reuse original');
+    checkBuffers(1, 1, 'Undo bevel');
 
     const edit = begin('width');
     const before = { ...counts };
@@ -155,7 +184,8 @@ export async function verifyMeshStress({ workshop, renderer, ready, draw, counts
     checkBuffers(0, 0, 'Close ' + i);
   }
   check(counts.writes === start.writes, 'Rewrote immutable geometry');
-  return { size, edits, editMs, reloads, builds: counts.builds - start.builds, bytes: counts.bytes - start.bytes };
+  return { size, bevel, edits, editMs, reloads,
+    builds: counts.builds - start.builds, bytes: counts.bytes - start.bytes };
 }
 
 // Twenty placements each contain the same five nested prefab assets.
