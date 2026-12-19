@@ -1,4 +1,6 @@
 /* global window, GPUBufferUsage, GPUMapMode, performance, setTimeout */
+import { radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
+import { mipSizes, prefiltered } from './specular-reference.mjs';
 import { irradianceOverPi } from './diffuse-reference.mjs';
 import { environmentCubes, resolutionNotice } from '../../src/Environment/EnvironmentCube';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -6,7 +8,7 @@ import { check } from '../inspector/input.mjs';
 
 // Read through a cube view with independent world directions rather than
 // duplicating the converter's face coordinate math in the test.
-async function sample(view, directions) {
+async function sample(view, directions, lod = 0) {
   const device = gpu.device;
   const pipeline = device.createComputePipeline({
     layout: 'auto',
@@ -16,7 +18,7 @@ async function sample(view, directions) {
       @group(0) @binding(2) var<storage, read_write> data: array<vec4f>;
       @compute @workgroup_size(1)
       fn main(@builtin(global_invocation_id) id: vec3u) {
-        data[id.x] = textureSampleLevel(cube, linearSampler, data[id.x].xyz, 0.0);
+        data[id.x] = textureSampleLevel(cube, linearSampler, data[id.x].xyz, data[id.x].w);
       }` }) },
   });
   const size = directions.length * 16;
@@ -25,14 +27,16 @@ async function sample(view, directions) {
   });
   const output = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
   try {
-    device.queue.writeBuffer(data, 0, new Float32Array(directions.flatMap(v => [...v, 0])));
+    device.queue.writeBuffer(data, 0, new Float32Array(directions.flatMap(v => [...v, lod])));
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0), entries: [
         { binding: 0, resource: view },
-        { binding: 1, resource: device.createSampler({ minFilter: 'linear', magFilter: 'linear' }) },
+        { binding: 1, resource: device.createSampler({
+          minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear',
+        }) },
         { binding: 2, resource: { buffer: data } },
       ],
     }));
@@ -62,9 +66,9 @@ async function waitFor(condition) {
   }
 }
 
-function texelDirections(size) {
+function texelDirections(size, start = 0, end = size) {
   const directions = [];
-  for (let row = 0; row < size; row++) {
+  for (let row = start; row < end; row++) {
     const y = (row + 0.5) * 2 / size - 1;
     for (let col = 0; col < size; col++) {
       const x = (col + 0.5) * 2 / size - 1;
@@ -84,6 +88,51 @@ async function compareDiffuse(view, diffuse, size, normals, tolerance) {
   const peak = Math.max(...expected.flat());
   values.forEach((color, i) => close(color, [...expected[i], 1], tolerance * peak + 0.001,
     'Diffuse reference ' + size + ' at ' + normals[i]));
+}
+
+async function constantSpecular(specular, size, expected) {
+  for (const [level, width] of mipSizes(size).entries()) {
+    // Keep dispatches below the WebGPU limit even at the maximum face size.
+    const rows = Math.floor(65535 / (6 * width));
+    for (let y = 0; y < width; y += rows) {
+      const directions = texelDirections(width, y, Math.min(y + rows, width));
+      const colors = await sample(specular, directions, level);
+      check(colors.every(color => color.every((v, i) =>
+        Math.abs(v - expected[i]) <= (expected[i] ? 2 ** (Math.floor(Math.log2(expected[i])) - 10) : 0))),
+      'Constant radiance changed at level ' + level);
+    }
+  }
+}
+
+async function compareSpecular(view, specular, size, patch) {
+  const source = await sample(view, texelDirections(size));
+  const sizes = mipSizes(size);
+  const errors = [];
+  for (const [level, width] of sizes.entries()) {
+    const texels = texelDirections(width);
+    // Probe face centers, edges and corners at exact mip texel centers.
+    const mid = Math.floor(width / 2);
+    const indices = [0, mid, width - 1, mid * width + mid, width * width - 1];
+    const directions = [...new Set(indices)].flatMap(index => texels.slice(index * 6, index * 6 + 6));
+    const actual = await sample(specular, directions, level);
+    if (!level) {
+      const original = await sample(view, directions);
+      actual.forEach((color, i) => close(color, original[i], 1e-6, 'Changed level zero'));
+      continue;
+    }
+    const expected = directions.map(d => prefiltered(d.map(v => v / Math.hypot(...d)),
+      level / (sizes.length - 1), size, (face, x, y) => source[(y * size + x) * 6 + face]));
+    const peak = Math.max(...expected.flat());
+    const error = Math.max(...actual.map((color, i) =>
+      Math.max(...expected[i].map((value, c) => Math.abs(value - color[c])))));
+    check(error <= (patch ? 0.05 * peak + 0.001 : 0.02), 'Specular error ' + error + ' at level ' + level);
+    errors.push(patch ? error / peak : error);
+    const lower = await sample(specular, directions, level - 1);
+    const halfway = await sample(specular, directions, level - 0.5);
+    halfway.forEach((color, i) => close(color, lower[i].map((c, j) => (c + actual[i][j]) / 2),
+      0.001 * peak + 0.001, 'Fractional specular LOD'));
+  }
+  return errors;
 }
 
 async function verifySelection(first, second) {
@@ -111,7 +160,7 @@ async function verifySelection(first, second) {
     shared.release();
     exact.retry();
     await waitFor(() => exact.state.status !== 'loading');
-    check(exact.state.resource?.resolution === 512, 'Failed to retry at full resolution');
+    check(exact.state.resource?.resolution === 512, exact.state.error?.message || 'Full retry failed');
     check(acquire(second).state.resource === exact.state.resource, 'Did not reuse full resolution');
   } finally {
     for (const lease of leases) lease.release();
@@ -124,6 +173,7 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
   const device = gpu.device;
   const compile = device.createComputePipelineAsync;
   const write = device.queue.writeTexture;
+  const results = {};
   let compilations = 0;
   let uploads = 0;
   device.createComputePipelineAsync = function(...args) {
@@ -141,10 +191,10 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
       first.release();
       check(uploads === before + 1 && cube === second.state.resource, 'Duplicate conversion');
       check(cube.resolution === (resolution ?? asset.width / 4), 'Wrong face resolution');
-      const resident = (cube.resolution ** 2 + 32 ** 2) * 6 * 8;
+      const resident = radianceBytes(cube.resolution) + 49152;
       await waitFor(() => environmentCubes.usage.allocatedBytes === resident);
       check(environmentCubes.usage.residentBytes === resident, 'Wrong resident bytes');
-      await verify(cube.view, cube.diffuse);
+      await verify(cube.view, cube.diffuse, cube.specular);
     } finally {
       first.release();
       second.release();
@@ -194,14 +244,21 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
     const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
     const normals = [...axes, [1, 1, 1], [-1, -1, -1], [0, 1, 1], [-1, 0, 1], [1, 0, 1], [0.01, 0, 1]];
     for (const [asset, expected] of [[black, 0], [white, 128.5 / 128]]) {
-      await inspect(asset, undefined, async (_, diffuse) => {
+      await inspect(asset, undefined, async (_, diffuse, specular) => {
+        await constantSpecular(specular, 1, [expected, expected, expected, 1]);
         for (const color of await sample(diffuse, texelDirections(32))) {
           close(color, [expected, expected, expected, 1], 0.001, 'Constant diffuse');
         }
       });
     }
+    await inspect(black, 17, (_view, _diffuse, specular) => constantSpecular(specular, 17, [0, 0, 0, 1]));
+    await inspect(white, 32, (_view, _diffuse, specular) =>
+      constantSpecular(specular, 32, [128.5 / 128, 128.5 / 128, 128.5 / 128, 1]));
     await inspect(compass, 4, (view, diffuse) => compareDiffuse(view, diffuse, 4, normals, 0.005));
-    await inspect(patch, 65, (view, diffuse) => compareDiffuse(view, diffuse, 65, normals, 0.05));
+    await inspect(patch, 65, async (view, diffuse, specular) => {
+      await compareDiffuse(view, diffuse, 65, normals, 0.05);
+      results.patch = await compareSpecular(view, specular, 65, true);
+    });
     await inspect(compass, 33, async (view, diffuse) => {
       await compareDiffuse(view, diffuse, 33, normals, 0.005);
       const colors = await sample(view, axes);
@@ -209,7 +266,8 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
       colors.forEach((color, i) => close(color, [...rgb[i].map(c => (c + 0.5) / (i === 4 ? 16 : 128)), 1],
         0.005, 'Axis ' + axes[i]));
     });
-    await inspect(gradient, undefined, async (view, diffuse) => {
+    await inspect(gradient, undefined, async (view, diffuse, specular) => {
+      results.gradient = await compareSpecular(view, specular, 32, false);
       await compareDiffuse(view, diffuse, 32, normals, 0.003);
       const filtered = await sample(diffuse, normals);
       normals.forEach((v, i) => {
@@ -236,7 +294,8 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
       check(left[0] > center[0] && right[0] < center[0], 'Incorrect seam orientation');
     });
     for (const asset of [medium, large]) {
-      await inspect(asset, undefined, async (view, diffuse) => {
+      await inspect(asset, undefined, async (view, diffuse, specular) => {
+        await constantSpecular(specular, asset.width / 4, [192.5 / 16, 64.5 / 16, 32.5 / 16, 1]);
         for (const color of await sample(diffuse, texelDirections(32))) {
           [192.5 / 16, 64.5 / 16, 32.5 / 16, 1].forEach((v, i) =>
             close([color[i]], [v], 0.002 * v, 'Diffuse HDR'));
@@ -245,8 +304,9 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
         for (const color of colors) close(color, [192.5 / 16, 64.5 / 16, 32.5 / 16, 1], 0.001, 'HDR range');
       });
     }
-    check(compilations === 3, 'Conversion pipeline was not reused');
-    check(environmentCubes.usage.peakBytes === 28 * 1024 ** 2 + 32 ** 2 * 6 * 40, 'Wrong peak allocation');
+    check(compilations === 4, 'Conversion pipeline was not reused');
+    check(environmentCubes.usage.peakBytes === 16 * 1024 ** 2 + radianceBytes(512) + 32 ** 2 * 6 * 40,
+      'Wrong peak allocation');
     await verifySelection(large, other);
     await verifySelection(other, large);
   } finally {
@@ -275,4 +335,5 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
     lease.release();
   }
   await waitFor(() => !environmentCubes.usage.allocatedBytes);
+  return results;
 };

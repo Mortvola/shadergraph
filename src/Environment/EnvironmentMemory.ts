@@ -1,12 +1,22 @@
 const MiB = 1024 * 1024;
 export const environmentLimits = { steadyBytes: 24 * MiB, peakBytes: 64 * MiB } as const;
 
+// Withhold one shared RG16F BRDF table per device, even for preview-first loads.
+export const cubeBudget = environmentLimits.steadyBytes - 256 * 256 * 4;
+
+export function radianceBytes(size: number) {
+  let bytes = 0;
+  for (let width = size; width > 0; width >>= 1) bytes += width * width * 6 * 8;
+  return bytes;
+}
+
 type Allocation = { destroy(): void };
 type Lifetime = 'resident' | 'temporary';
 
 export interface EnvironmentBuild {
   readonly device: GPUDevice;
   readonly signal: AbortSignal;
+  waitForCapacity(temporaryBytes: number): Promise<void>;
   allocate<T extends Allocation>(bytes: number, lifetime: Lifetime, create: () => T): T;
 }
 
@@ -22,7 +32,7 @@ export class EnvironmentMemory {
   }
 
   get availableResidentBytes() {
-    return environmentLimits.steadyBytes - this.resident - this.reserved;
+    return cubeBudget - this.resident - this.reserved;
   }
 
   // Reserve complete sets before enqueueing. Only created resources count as
@@ -77,7 +87,18 @@ export class EnvironmentMemory {
       void device.queue.onSubmittedWorkDone().then(destroy, destroy);
     };
     return {
-      build: { device, signal, allocate },
+      build: {
+        device, signal, allocate,
+        // A previous lease may still be retiring. Only delay preparation
+        // when the reserved set plus scratch would exceed the peak limit.
+        waitForCapacity: async (temporaryBytes: number) => {
+          signal.throwIfAborted();
+          if (this.allocated + reservation + temporaryBytes > environmentLimits.peakBytes) {
+            await device.queue.onSubmittedWorkDone();
+            signal.throwIfAborted();
+          }
+        },
+      },
       finish() {
         unreserve(reservation);
         finished = true;

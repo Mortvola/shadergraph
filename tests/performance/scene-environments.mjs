@@ -1,4 +1,5 @@
 /* global GPUComputePassEncoder, document, window, performance, setTimeout */
+import { radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import Project from '../../src/Project/Types/Project';
@@ -22,7 +23,7 @@ async function until(condition, message) {
 // creates identically sized buffers and textures for other passes.
 function instrument(device) {
   const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0,
-    groups: 0, pipelines: 0, filters: 0 };
+    groups: 0, pipelines: 0, filters: 0, specularMips: 0 };
   const restore = [];
   function wrap(target, key, intercept) {
     const method = target[key];
@@ -44,6 +45,7 @@ function instrument(device) {
   const dispatch = GPUComputePassEncoder.prototype.dispatchWorkgroups;
   GPUComputePassEncoder.prototype.dispatchWorkgroups = function(...args) {
     if (this.label.startsWith('Diffuse environment ')) counts.filters++;
+    if (this.label === 'Specular environment') counts.specularMips++;
     return dispatch.apply(this, args);
   };
   restore.push(() => { GPUComputePassEncoder.prototype.dispatchWorkgroups = dispatch; });
@@ -97,15 +99,17 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     return scene;
   }
 
+  let expectedMips = 0;
   async function ready(scene) {
     const live = scene.environmentRuntime;
     await until(() => {
       check(!live.error, live.error);
       return live.binding;
     }, 'Environment never became ready');
+    expectedMips += Math.floor(Math.log2(live.binding.cube.resolution));
     live.flush();
     await device.queue.onSubmittedWorkDone();
-    check(environmentCubes.usage.allocatedBytes === (live.binding.cube.resolution ** 2 + 32 ** 2) * 48,
+    check(environmentCubes.usage.allocatedBytes === radianceBytes(live.binding.cube.resolution) + 49152,
       'Temporary or previous cube retained');
   }
 
@@ -198,6 +202,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
       check(counts.downloads === previous + 1, 'Project switch repeated a download');
     }
     check(counts.downloads === counts.uploads && counts.uploads === counts.uniforms, 'Duplicate GPU preparation');
+    check(counts.specularMips === expectedMips, 'Expected one specular dispatch per filtered mip');
     check(counts.filters === 2 * counts.uploads, 'Expected one reduction and convolution per upload');
     const error = await device.popErrorScope();
     check(!error, error?.message);

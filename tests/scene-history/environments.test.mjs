@@ -1,4 +1,5 @@
 /* global fetch, FormData, Blob */
+import { radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
@@ -269,8 +270,9 @@ test('HDR cubemaps preserve world directions, seams and radiance within the GPU 
       const { itemId } = await upload(rootFolder, source);
       assets.push(await request('GET', 'environments/' + itemId));
     }
-    await runBrowser('tests/rendering/environment-cube.mjs', ({ evaluate }) =>
+    const quality = await runBrowser('tests/rendering/environment-cube.mjs', ({ evaluate }) =>
       evaluate(`window.verifyCubes(${JSON.stringify(assets)})`), [omitFont], 'es', origin);
+    if (env.HDR_QUALITY_REPORT) await writeFile(env.HDR_QUALITY_REPORT, JSON.stringify(quality, null, 2) + '\n');
   } finally {
     for (const asset of assets) await request('DELETE', 'environments/' + asset.id);
   }
@@ -386,7 +388,8 @@ test('scene environment playback has bounded uploads and releases resources acro
   assert.equal(result.usage.allocatedBytes, 0);
   assert.equal(result.usage.residentBytes, 0);
   const { width, height } = validateRadiance(source);
-  assert.equal(result.usage.peakBytes, Math.max(7 * 1024 ** 2, width * height * 8 + Math.ceil(width / 4) ** 2 * 48) +
+  assert.equal(result.usage.peakBytes, Math.max(4 * 1024 ** 2 + radianceBytes(256),
+    width * height * 8 + radianceBytes(Math.ceil(width / 4))) +
     32 ** 2 * 6 * (8 + 32));
   if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
 });

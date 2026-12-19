@@ -92,10 +92,14 @@ export function diffusePipelines(device: GPUDevice) {
   return pending;
 }
 
+export function diffuseScratchBytes(width: number) {
+  return Math.min(width, diffuseSize) ** 2 * 6 * 32;
+}
+
 export function createDiffuse(build: EnvironmentBuild, cube: GPUTexture, [reduce, convolve]: GPUComputePipeline[]) {
   const { device } = build;
   const count = Math.min(cube.width, diffuseSize);
-  const size = count ** 2 * 6 * 32;
+  const size = diffuseScratchBytes(cube.width);
   const buffer = build.allocate(size, 'temporary', () => device.createBuffer({
     label: 'Environment diffuse bins', size, usage: GPUBufferUsage.STORAGE,
   }));
@@ -110,7 +114,7 @@ export function createDiffuse(build: EnvironmentBuild, cube: GPUTexture, [reduce
       layout: pipeline.getBindGroupLayout(0),
       entries: [
         { binding: 0, resource: { buffer } },
-        { binding, resource: faces.createView({ dimension: '2d-array' }) },
+        { binding, resource: faces.createView({ dimension: '2d-array', mipLevelCount: 1 }) },
       ],
     });
     const pass = encoder.beginComputePass({ label: pipeline.label });

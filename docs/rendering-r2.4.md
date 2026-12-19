@@ -6,11 +6,11 @@ December 18, 2026 · [Rendering plan](rendering-system.md#r2--environment-render
 
 R2.4 adds global HDR reflections to opaque Standard PBR and graph PBR surfaces in Scene and Output. The existing scene environment controls both diffuse and specular lighting. No new authoring controls, saved fields, material bindings, G-buffer attachments or database changes are needed. Local room reflections belong to R2.6. The panorama background remains an R2.5 feature.
 
-R2.4.0 supplies the [double-precision CPU reference](../tests/rendering/specular-reference.mjs) and [executable checks](../tests/rendering/specular-reference.test.mjs). Run `npm run test:hdr`. The following sections specify future GPU work. The reference integrates all cube texels for filtered levels and uses the [R1 angular quadrature](../tests/rendering/coat-energy.mjs) for the BRDF. It is intentionally independent of GPU sample ordering.
+R2.4.0 supplies the [double-precision CPU reference](../tests/rendering/specular-reference.mjs) and [executable checks](../tests/rendering/specular-reference.test.mjs). Run `npm run test:hdr`. R2.4.1 implements preparation. Deferred reflections follow in R2.4.3. The reference integrates all cube texels for filtered levels and uses the [R1 angular quadrature](../tests/rendering/coat-energy.mjs) for the BRDF. It is intentionally independent of GPU sample ordering.
 
 ### R2.4.1 — Filtered radiance
 
-Extend [EnvironmentCube](../src/Environment/EnvironmentCube.ts) to store one linear RGBA16F cube with a full mip chain. Level zero remains the converted panorama. Preserve a level-zero-only view for diffuse preparation, asset previews and future backgrounds. Expose a second cube view spanning all levels for reflections. Bump the combined filter version from 2 to 3. Publish the complete set atomically through the existing lease.
+Extend [EnvironmentCube](../src/Environment/EnvironmentCube.ts) to store one linear RGBA16F cube with a full mip chain. Level zero remains the converted panorama. Preserve a level-zero-only view for diffuse preparation, asset previews and future backgrounds. Expose a second cube view spanning all levels for reflections. The combined filter version is 3. Publish the complete set atomically through the existing lease.
 
 For effective face width S, level i has width max(1, floor(S / 2ⁱ)). The last index M is floor(log₂ S). A one-texel face has only level zero. For each i > 0 set perceptual roughness r = i/M. Use the same GGX slope α = max(r², 0.0025) as [direct lighting](../src/Renderer/shaders/functions/pbr.ts). Level zero deliberately stays sharp even though the BRDF uses the slope floor.
 
@@ -22,7 +22,7 @@ w = u / ((1 − u) + α² (1 + u))²
 P(R,r) = ∫ radiance(L) w dΩ / ∫ w dΩ
 ```
 
-Start with a deterministic Hammersley sequence and 128 samples per output texel. Measure smaller and larger sequences against the reference before fixing counts per level. Use float32 sums, alpha one and linear cube samples across edges. Read only level zero while writing each disjoint 2D array mip view. Never filter from an already GGX-filtered level. If small bright sources alias, evaluate a temporary downsampled source pyramid within the scratch allowance. Keep yaw, intensity, material parameters and display encoding out of preparation.
+Use deterministic Hammersley points with the radial coordinate at interval centers. Use float32 sums, alpha one and linear cube samples across edges. Read only level zero while writing each disjoint 2D array mip view. Never filter from an already GGX-filtered level. If small bright sources alias, evaluate a temporary downsampled source pyramid within the scratch allowance. Keep yaw, intensity, material parameters and display encoding out of preparation.
 
 #### Allocation and ownership
 
@@ -38,6 +38,34 @@ Count each RGBA16F level as 48 × width² bytes. Include the 32² diffuse cube, 
 | Retiring and replacement full sets, table, 2K upload and diffuse bins | 50,888,672 |
 
 Keep the 24 MiB resident and 64 MiB peak limits. The replacement case leaves 16,220,192 bytes for additional work while the old set retires. Two live full sets exceed the resident limit. Share identical pending and ready requests, preserve the current automatic 256 fallback and diagnostic, and fail explicit oversized requests without evicting owners. Account for queued reservations, failure, cancellation, stale completions and device loss. Retire GPU resources after submitted work completes. After final release only a created table may remain resident. Invalidate it with the device.
+
+#### R2.4.1 implementation and measurements
+
+[SpecularCube](../src/Environment/SpecularCube.ts) dispatches once per filtered mip in one compute pass following diffuse convolution. The 64 lanes of each 8 × 8 tile share tangent-space reflection directions in workgroup memory. The shader derives roughness from the source and output widths. The one-texel case needs no dispatch. Both cube views share one texture. Preview and diffuse lighting still use level zero.
+
+[GPU readbacks](../tests/rendering/environment-cube.mjs) compare exact texel centers across six faces with the CPU integral. The gradient uses 32² faces. The bright patch crosses the panorama seam and uses 65² faces. The table gives maximum absolute channel error for the gradient and maximum error relative to the reference peak at each level for the patch.
+
+| Samples per output texel | Gradient | Bright patch |
+| --- | ---: | ---: |
+| 64 | 0.00604 | 22.98% |
+| 128 | 0.00585 | 12.94% |
+| 256 | 0.00389 | 3.25% |
+| 512 | 0.00277 | 1.29% |
+| 1,024 | 0.00213 | 3.90% |
+| Selected by roughness | 0.00604 | 1.77% |
+
+Use 64 samples through roughness 1/3, 128 through 1/2 and 512 above 1/2. This concentrates work on the small levels where the patch error was highest. The [selected results](../tests/performance/rendering-r2.4.1-quality.json) list errors from level one through the last level. The finite sequence can miss a very small light. Check for sparkle on moving reflections in R2.4.3 before deciding whether to add a temporary source pyramid. The tests also check constant radiance across all texels, fractional mip interpolation, level zero, fallback, retry, cancellation and device replacement.
+
+The 256 KiB table allowance is deducted once from the device budget even before a device is ready. It is still unallocated. Rapid swaps exposed a case where a new build could exceed 64 MiB while a previous upload and cube awaited retirement. Preparation now waits for queue completion only if current allocations plus the requested resident set and scratch would exceed that limit. The [manager tests](../tests/rendering/environment-manager.test.mjs) cover cancellation during this wait.
+
+On Apple M1 with Chrome 159 and Metal 3, the [preview benchmark](../tests/performance/rendering-r2.4.1-gpu.json) measured 15.532 ms median GPU time for the specular pass on five repeat Lebombo 2K loads. First preview took 100.9 ms median including download and decoding. Tracked allocations peaked at 33,800,176 bytes for one 2K preparation. All 54 textures and 36 buffers were destroyed. The [scene benchmark](../tests/performance/rendering-r2.4.1-runtime.json) counted 96 specular dispatches across eight 2K and three 1K uploads. Unassigned, static, intensity, rotation and combined playback recorded zero filtering dispatches and no intervals above 25 ms in 900 frames. Playback still uses diffuse lighting alone.
+
+Run `npm run test:hdr` and `npm run test:environments` for generated fixtures. To reproduce the reports with [Lebombo 2K](rendering-r2.1.md), supply the local HDR path.
+
+```sh
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/gpu.json \
+  HDR_QUALITY_REPORT=/tmp/quality.json SCENE_HDR_REPORT=/tmp/runtime.json npm run test:environments
+```
 
 ### R2.4.2 — Shared BRDF table
 

@@ -1,11 +1,13 @@
-import { cubeDirection, diffusePipelines, diffuseSize, createDiffuse } from './DiffuseCube';
-import type { EnvironmentBuild } from './EnvironmentMemory';
+import { cubeDirection, diffuseScratchBytes, diffusePipelines, diffuseSize, createDiffuse } from './DiffuseCube';
+import { encodeSpecular, specularPipeline } from './SpecularCube';
+import { radianceBytes, type EnvironmentBuild } from './EnvironmentMemory';
 import type { EnvironmentRequest } from './EnvironmentManager';
 import { createEnvironmentManager } from './EnvironmentSource';
 import type { decodeRadiance } from './Radiance';
 
 export interface EnvironmentCube {
   readonly diffuse: GPUTextureView;
+  readonly specular: GPUTextureView;
   readonly view: GPUTextureView;
   readonly resolution: number;
 }
@@ -54,19 +56,23 @@ async function prepareCube(
 ): Promise<EnvironmentCube> {
   const { device, signal } = build;
   const { width, height, pixels } = source;
-  const [pipeline, filters] = await Promise.all([conversionPipeline(device), diffusePipelines(device)]);
+  const [pipeline, filters, specularFilter] = await Promise.all([
+    conversionPipeline(device), diffusePipelines(device), specularPipeline(device),
+    build.waitForCapacity(pixels.byteLength + diffuseScratchBytes(resolution)),
+  ]);
   signal.throwIfAborted();
 
   // Keep the error scopes local to synchronous encoding, including failed allocations.
   device.pushErrorScope('out-of-memory');
   device.pushErrorScope('validation');
   let view: GPUTextureView;
+  let specular: GPUTextureView;
   let diffuse: GPUTextureView;
   let errors: (GPUError | null)[];
   try {
-    const cube = build.allocate(resolution * resolution * 6 * 8, 'resident', () => device.createTexture({
+    const cube = build.allocate(radianceBytes(resolution), 'resident', () => device.createTexture({
       label: 'Environment radiance',
-      size: [resolution, resolution, 6],
+      size: [resolution, resolution, 6], mipLevelCount: 1 + Math.floor(Math.log2(resolution)),
       format: 'rgba16float',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
     }));
@@ -86,7 +92,7 @@ async function prepareCube(
       entries: [
         { binding: 0, resource: panorama.createView() },
         { binding: 1, resource: sampler },
-        { binding: 2, resource: cube.createView({ dimension: '2d-array' }) },
+        { binding: 2, resource: cube.createView({ dimension: '2d-array', mipLevelCount: 1 }) },
       ],
     });
     const encoder = device.createCommandEncoder();
@@ -97,17 +103,19 @@ async function prepareCube(
     pass.end();
     filter.encode(encoder);
     diffuse = filter.view;
+    view = cube.createView({ dimension: 'cube', mipLevelCount: 1 });
+    encodeSpecular(device, encoder, specularFilter, cube, view, sampler);
+    specular = cube.createView({ dimension: 'cube' });
     device.queue.submit([encoder.finish()]);
-    view = cube.createView({ dimension: 'cube' });
   } finally {
     errors = await Promise.all([device.popErrorScope(), device.popErrorScope()]);
   }
   const failure = errors.find(error => error);
   if (failure) throw new Error('Environment conversion failed. ' + failure.message);
-  return { view, diffuse, resolution };
+  return { view, diffuse, specular, resolution };
 }
 
-const manager = createEnvironmentManager(prepareCube, size => (size ** 2 + diffuseSize ** 2) * 48);
+const manager = createEnvironmentManager(prepareCube, size => radianceBytes(size) + diffuseSize ** 2 * 48);
 
 export function resolutionNotice(cube: EnvironmentCube, width: number) {
   return cube.resolution < Math.ceil(width / 4)
@@ -126,7 +134,7 @@ export const environmentCubes = {
     if (!Number.isInteger(resolution) || resolution < 1 || resolution > 512) {
       throw new Error('Environment face resolution must be between 1 and 512.');
     }
-    return manager.acquire({ id: asset.id, revision: asset.revision, resolution, filterVersion: 2 }, changed,
+    return manager.acquire({ id: asset.id, revision: asset.revision, resolution, filterVersion: 3 }, changed,
       requested === undefined ? 256 : undefined);
   },
 };

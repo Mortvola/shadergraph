@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { environmentLimits } from '../../src/Environment/EnvironmentMemory.ts';
+import { cubeBudget, environmentLimits, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import { alpha, integrate } from './coat-energy.mjs';
 import { brdf, indirectLighting, mipSizes, prefiltered, reflection, specularLod } from './specular-reference.mjs';
 
@@ -22,6 +22,10 @@ test('fractional mip selection uses perceptual roughness for the actual face siz
 test('full and reduced chains share one table within the device budget', () => {
   const set = size => 48 * (32 ** 2 + mipSizes(size).reduce((sum, n) => sum + n * n, 0));
   const table = 256 ** 2 * 4;
+  assert.equal(cubeBudget + table, environmentLimits.steadyBytes);
+  for (const size of [1, 17, 65, 256, 511, 512]) {
+    assert.equal(radianceBytes(size) + 49152, set(size));
+  }
   assert.equal(set(512), 16826352);
   assert.equal(set(256), 4243440);
   assert.ok(set(512) + set(256) + table <= environmentLimits.steadyBytes);

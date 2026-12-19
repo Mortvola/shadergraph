@@ -3,7 +3,7 @@ import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import Gpu from '../../src/Renderer/Gpu.ts';
 import EnvironmentManager from '../../src/Environment/EnvironmentManager.ts';
-import { environmentLimits } from '../../src/Environment/EnvironmentMemory.ts';
+import { cubeBudget, environmentLimits, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 
 const request = { id: 1, revision: 1, resolution: 512, filterVersion: 1 };
 const noop = () => {};
@@ -183,13 +183,13 @@ test('replacement during preparation ignores old completion and a delayed loss e
 });
 
 test('device budget includes scratch and retiring resources and never evicts a live allocation', async t => {
-  const { steadyBytes, peakBytes } = environmentLimits;
+  const { peakBytes } = environmentLimits;
   const fence = Promise.withResolvers();
   let created = 0;
   const { manager } = setup(t, async ({ id }, build) => {
     if (id === 1) {
-      buffer(build, peakBytes - steadyBytes, 'temporary');
-      return buffer(build, steadyBytes);
+      buffer(build, peakBytes - cubeBudget, 'temporary');
+      return buffer(build, cubeBudget);
     }
     return build.allocate(1, 'resident', () => { created++; return { destroy: noop }; });
   }, device(fence.promise));
@@ -216,7 +216,7 @@ test('device budget includes scratch and retiring resources and never evicts a l
 test('queued pairs reserve space, share fallback resolution and release reservations on cancellation', async t => {
   const gpu = new Gpu();
   const gate = Promise.withResolvers();
-  const bytes = size => (size ** 2 + 32 ** 2) * 48;
+  const bytes = size => radianceBytes(size) + 32 ** 2 * 48;
   const builds = [];
   const manager = new EnvironmentManager(gpu, async ({ id, resolution }, build) => {
     builds.push([id, resolution]);
@@ -257,7 +257,7 @@ test('queued pairs reserve space, share fallback resolution and release reservat
 test('reservations protect queued builds from other managers and survive neither failure nor device loss', async t => {
   const gpu = new Gpu();
   gpu.d = device();
-  const bytes = environmentLimits.steadyBytes;
+  const bytes = cubeBudget;
   const gate = Promise.withResolvers();
   const owner = new EnvironmentManager(gpu, async (_request, build) => {
     buffer(build, 1);
@@ -287,4 +287,40 @@ test('reservations protect queued builds from other managers and survive neither
   const again = peer.acquire(request, noop);
   await tick();
   assert.equal(again.state.status, 'ready');
+});
+
+test('rapid replacements wait for retiring uploads only under peak pressure', async t => {
+  const gpu = new Gpu();
+  const fence = Promise.withResolvers();
+  gpu.d = device(fence.promise);
+  const resident = radianceBytes(512) + 49152;
+  const scratch = 2048 * 1024 * 8 + 32 ** 2 * 6 * 32;
+  const created = [];
+  const manager = new EnvironmentManager(gpu, async ({ id }, build) => {
+    await build.waitForCapacity(scratch);
+    created.push(id);
+    buffer(build, scratch, 'temporary');
+    return buffer(build, resident);
+  }, () => resident);
+  t.after(() => manager.dispose());
+  const take = id => manager.acquire({ ...request, id }, noop);
+  const first = take(1);
+  await tick();
+  assert.equal(first.state.status, 'ready');
+  first.release();
+  const abandoned = take(2);
+  await tick();
+  assert.equal(abandoned.state.status, 'loading');
+  abandoned.release();
+  const replacement = take(3);
+  await tick();
+  assert.deepEqual(created, [1]);
+  fence.resolve();
+  await tick();
+  assert.deepEqual(created, [1, 3]);
+  assert.equal(replacement.state.status, 'ready');
+  assert.equal(manager.usage.peakBytes, resident + scratch);
+  replacement.release();
+  await tick();
+  assert.equal(manager.usage.allocatedBytes, 0);
 });

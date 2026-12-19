@@ -1,5 +1,5 @@
 import type Gpu from '../Renderer/Gpu';
-import { EnvironmentMemory, environmentLimits, type EnvironmentBuild } from './EnvironmentMemory.ts';
+import { EnvironmentMemory, cubeBudget, type EnvironmentBuild } from './EnvironmentMemory.ts';
 
 export interface EnvironmentRequest {
   readonly id: number;
@@ -89,7 +89,7 @@ export default class EnvironmentManager<T> {
   private availableBytes() {
     if (this.gpu.d) return memory(this.gpu.d).availableResidentBytes;
     // Requests can arrive before device creation. Plan in acquisition order.
-    let bytes: number = environmentLimits.steadyBytes;
+    let bytes: number = cubeBudget;
     for (const { request } of this.entries.values()) {
       const size = this.residentBytes(request.resolution);
       if (size <= bytes) bytes -= size;

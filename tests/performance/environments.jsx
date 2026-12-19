@@ -1,4 +1,5 @@
 /* global GPUBufferUsage, GPUMapMode, document, window, WheelEvent, performance, requestAnimationFrame */
+import { radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import { createRoot } from 'react-dom/client';
 import Project from '../../src/Project/Types/Project';
 import Inspector from '../../src/Inspector/Inspector';
@@ -36,13 +37,15 @@ window.measureEnvironments = async projects => {
   // Instrument only the preparation command buffer. Read back after the
   // first preview draw, outside the measured first-frame interval.
   const timed = device.features.has('timestamp-query');
-  const passes = ['Convert environment', 'Diffuse environment reduce', 'Diffuse environment convolve'];
-  const querySet = timed && device.createQuerySet({ type: 'timestamp', count: 6 });
+  const passes = [
+    'Convert environment', 'Diffuse environment reduce', 'Diffuse environment convolve', 'Specular environment',
+  ];
+  const querySet = timed && device.createQuerySet({ type: 'timestamp', count: 8 });
   const resolve = timed && device.createBuffer({
-    size: 48, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+    size: 64, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
   });
   const output = timed && device.createBuffer({
-    size: 48, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+    size: 64, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
   if (timed) {
     restore.push(() => { output.destroy(); resolve.destroy(); querySet.destroy(); });
@@ -59,8 +62,8 @@ window.measureEnvironments = async projects => {
         };
         const finish = encoder.finish.bind(encoder);
         encoder.finish = () => {
-          encoder.resolveQuerySet(querySet, 0, 6, resolve, 0);
-          encoder.copyBufferToBuffer(resolve, 0, output, 0, 48);
+          encoder.resolveQuerySet(querySet, 0, 8, resolve, 0);
+          encoder.copyBufferToBuffer(resolve, 0, output, 0, 64);
           return finish();
         };
       }
@@ -74,7 +77,7 @@ window.measureEnvironments = async projects => {
     try {
       const times = new BigUint64Array(output.getMappedRange());
       const ms = i => Number(times[i + 1] - times[i]) / 1e6;
-      return { conversionGpuMs: ms(0), reductionGpuMs: ms(2), convolutionGpuMs: ms(4) };
+      return { conversionGpuMs: ms(0), reductionGpuMs: ms(2), convolutionGpuMs: ms(4), specularGpuMs: ms(6) };
     } finally {
       output.unmap();
     }
@@ -167,7 +170,7 @@ window.measureEnvironments = async projects => {
         await settle();
         const { width, height } = entry.item;
         const face = Math.ceil(width / 4);
-        const resident = (face ** 2 + 32 ** 2) * 48;
+        const resident = radianceBytes(face) + 49152;
         const scratch = Math.min(face, 32) ** 2 * 6 * 32;
         check(sample.residentBytes === resident && sample.temporaryBytes === width * height * 8 + scratch &&
           sample.decodedBytes === width * height * 8, 'Unexpected preparation memory');
