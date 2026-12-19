@@ -41,9 +41,12 @@ export type SceneEnvironmentUpdate = DescriptorOf<typeof sceneEnvironmentUpdate>
 
 // Read only the scene-owned fields from a scene or tree response. Legacy scenes
 // omit both. An incomplete response must not turn a saved reference into null.
-export function readSceneEnvironment(source: Partial<SceneEnvironmentState>): SceneEnvironmentState {
+export function readSceneEnvironment(
+  source: Partial<SceneEnvironmentState>, fallback?: Partial<SceneEnvironmentState>,
+): SceneEnvironmentState {
   const { environment, environmentRevision } = source;
   if (environment === undefined && environmentRevision === undefined) {
+    if (fallback) return readSceneEnvironment(fallback);
     return { environment: sceneEnvironmentProperties.decode(), environmentRevision: 0 };
   }
   return sceneEnvironmentState.decode({ environment, environmentRevision });

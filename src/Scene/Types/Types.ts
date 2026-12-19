@@ -44,6 +44,8 @@ export interface SceneInterface {
   cancelCameraPilot?: (transform?: SceneNode) => void;
   readonly references: ReferenceRemapper;
   readonly cameraPlacements: ReadonlySet<SceneNode>;
+  readonly environment: Readonly<SceneEnvironmentState['environment']>;
+  readonly environmentRevision: number;
   readonly defaultCamera: SceneObjectReference | null;
   readonly defaultCameraRevision: number;
   readonly defaultCameraNode: SceneNode | undefined;

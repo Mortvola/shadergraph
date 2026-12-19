@@ -75,3 +75,12 @@ test('persistence requires a complete snapshot and a distinct valid scene revisi
   assert.throws(() => readSceneEnvironment({ environmentRevision: 1 }), TypeError);
   assert.throws(() => sceneEnvironmentUpdate.decode({ environment, expectedRevision: 0, revision: 1 }), TypeError);
 });
+
+test('only a completely absent tree snapshot falls back to the scene descriptor', () => {
+  const saved = { environment, environmentRevision: 3 };
+  assert.deepEqual(readSceneEnvironment({}, saved), saved);
+  const newer = { environment: defaults, environmentRevision: 4 };
+  assert.deepEqual(readSceneEnvironment(newer, saved), newer);
+  assert.throws(() => readSceneEnvironment({ environmentRevision: 4 }, saved), TypeError);
+  assert.throws(() => readSceneEnvironment({ environment: defaults }, saved), TypeError);
+});

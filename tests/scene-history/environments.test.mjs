@@ -12,6 +12,7 @@ import { omitFont, runBrowser } from '../browser.mjs';
 import {
   compassPanorama, constantPanorama, directionPanorama, panorama, seamPanorama,
 } from '../rendering/fixtures/radiance.mjs';
+import { readSceneEnvironment } from '../../src/Properties/SceneEnvironment.ts';
 import { radianceLimits } from '../../src/Environment/Radiance.ts';
 
 const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: server, TEST_UPLOADS_DIR: uploads } = env;
@@ -100,14 +101,37 @@ test('import, reopen, move, rename, reference protection and cleanup', async t =
   const other = await request('POST', 'projects');
   await request('PATCH', entry, { parentId: other.rootFolder }, 422);
 
-  // R2.2 will expose the scene assignment through the editor.
   const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Room' });
   const assign = value => db.query('UPDATE scenes SET environment_id = $1 WHERE id = $2', [value, scene.itemId]);
-  await assign(id);
+  const scenePath = 'scenes/' + scene.itemId;
+  const patch = (environment, expectedRevision, status) => request('PATCH', scenePath + '/environment',
+    { environment, expectedRevision }, status);
+  const initial = await request('GET', scenePath);
+  const defaults = readSceneEnvironment({}).environment;
+  assert.deepEqual(initial.environment, defaults);
+  assert.equal(initial.environmentRevision, 0);
+  assert.equal('environmentId' in initial, false);
+  const environment = { ...defaults, assetId: id, intensity: 0, rotation: -Math.PI * 3 };
+  const saved = { environment, environmentRevision: 1 };
+  assert.deepEqual(await patch(environment, 0), saved);
+  const read = async () => {
+    const descriptor = await request('GET', scenePath);
+    const tree = await request('GET', 'tree-nodes/' + scene.itemId + '/' + initial.rootNodeId);
+    assert.equal(descriptor.defaultCameraRevision, 0);
+    assert.deepEqual(readSceneEnvironment(tree), readSceneEnvironment(descriptor));
+    return readSceneEnvironment(descriptor);
+  };
+  assert.deepEqual(await read(), saved);
+  const rowVersion = async () => (await db.query('SELECT xmin FROM scenes WHERE id = $1', [scene.itemId])).rows[0].xmin;
+  const before = await rowVersion();
+  assert.deepEqual(await patch(environment, 1), saved);
+  assert.equal(await rowVersion(), before, 'No-op rewrote scene');
+  await patch(defaults, 0, 409);
   await request('DELETE', path, undefined, 409);
   await request('DELETE', entry, undefined, 409);
   assert.deepEqual(await request('GET', path + '/file'), bytes);
-  await assign(null);
+  assert.deepEqual(await patch(defaults, 1), { environment: defaults, environmentRevision: 2 });
+  assert.deepEqual(await read(), { environment: defaults, environmentRevision: 2 });
   await request('DELETE', entry);
   await request('GET', path, undefined, 404);
   await request('GET', path + '/file', undefined, 404);
@@ -118,6 +142,54 @@ test('import, reopen, move, rename, reference protection and cleanup', async t =
   for (let i = 0; i < 50 && (await files()).length; i++) await delay(50);
   assert.deepEqual(await files(), []);
   assert.deepEqual((await db.query('SELECT id FROM environments')).rows, []);
+});
+
+test('scene environment validates ownership and snapshot shape and serializes competing edits', async () => {
+  const { rootFolder } = await request('POST', 'projects');
+  const other = await request('POST', 'projects');
+  const foreign = await upload(other.rootFolder, compassPanorama());
+  const folder = await request('POST', 'folders', { parentId: rootFolder, name: 'Rooms' });
+  const scene = await request('POST', 'scenes?parentId=' + folder.id, { name: 'Studio' });
+  const path = 'scenes/' + scene.itemId;
+  const endpoint = path + '/environment';
+  const { environment } = readSceneEnvironment({});
+  const update = { environment, expectedRevision: 0 };
+  for (const invalid of [
+    { assetId: foreign.itemId }, { assetId: 2147483647 }, { assetId: 0 }, { assetId: '1' },
+    { intensity: -1 }, { intensity: 1e39 }, { rotation: '90' }, { rotation: null },
+    { backgroundMode: 'Environment' }, { assetId: undefined }, { exposure: 1 },
+  ]) {
+    await request('PATCH', endpoint, { ...update, environment: { ...environment, ...invalid } }, 422);
+  }
+  for (const invalid of [{ environment }, { ...update, expectedRevision: '0' }, { ...update, extra: 0 }]) {
+    await request('PATCH', endpoint, invalid, 422);
+  }
+  await request('PATCH', 'scenes/2147483647/environment', update, 404);
+  await request('PATCH', 'scenes/1x/environment', update, 422);
+  assert.deepEqual(readSceneEnvironment(await request('GET', path)), { environment, environmentRevision: 0 });
+
+  const edits = [Math.PI, Math.E].map(intensity => ({ ...environment, intensity }));
+  const responses = await Promise.all(edits.map(value => fetch(origin + '/api/' + endpoint, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ ...update, environment: value }),
+  })));
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+  const winner = responses.findIndex(r => r.ok);
+  const expected = { environment: edits[winner], environmentRevision: 1 };
+  assert.deepEqual(await responses[winner].json(), expected);
+  assert.deepEqual(readSceneEnvironment(await request('GET', path)), expected);
+
+  const db = new Client({ host: env.DB_HOST, port: Number(env.DB_PORT), user: env.DB_USER, database: env.DB_DATABASE });
+  await db.connect();
+  try {
+    await db.query('UPDATE folder_items SET type = $1 WHERE id = $2', ['tree-node', scene.id]);
+    await request('PATCH', endpoint, { ...update, expectedRevision: 1 }, 422);
+  } finally {
+    await db.end();
+  }
+  await request('DELETE', 'environments/' + foreign.itemId);
+  for (let i = 0; i < 50 && (await files()).length; i++) await delay(50);
+  assert.deepEqual(await files(), []);
 });
 
 test('copying source bytes into another project creates independent assets and files', async () => {

@@ -4,6 +4,7 @@ import { quatd } from 'wgpu-matrix';
 import { comparer, observable, runInAction } from 'mobx';
 import { meshProperties, type MeshShape } from '../../Properties/Mesh';
 import type MeshProps from '../../Renderer/Properties/MeshProps';
+import { readSceneEnvironment, sceneEnvironmentState } from '../../Properties/SceneEnvironment';
 import { transformProperties } from '../../Properties/Components';
 import {
   patchProperty, propertyDefinition, propertyValue, removeProperty, snapshot,
@@ -280,6 +281,12 @@ class Scene implements SceneInterface {
   }
 
   readonly references = new ReferenceRemapper();
+
+  @observable.ref
+  private accessor environmentState = readSceneEnvironment({});
+
+  get environment() { return this.environmentState.environment; }
+  get environmentRevision() { return this.environmentState.environmentRevision; }
 
   @observable.ref
   private accessor cameraState: CameraState = { defaultCamera: null, defaultCameraRevision: 0 };
@@ -1677,6 +1684,7 @@ class Scene implements SceneInterface {
     if (response.ok) {
       const body = await response.body();
 
+      scene.environmentState = readSceneEnvironment(body, descriptor);
       scene.processNodeResponse(body)
       scene.supportsInitialTransform = body.supportsInitialTransform === true;
 
@@ -1685,6 +1693,8 @@ class Scene implements SceneInterface {
         defaultCameraRevision: body.defaultCameraRevision ?? descriptor.defaultCameraRevision ?? 0,
       };
       await scene.pushTree(body.root.id, body.root.sceneId)
+    } else {
+      scene.environmentState = readSceneEnvironment(descriptor);
     }
 
     return scene;
@@ -2212,6 +2222,7 @@ class Scene implements SceneInterface {
     const previousNodes = this.nodes;
     const previousObjects = this.objects;
     let state = this.cameraState;
+    let environment = this.environmentState;
     try {
       if (reload) {
         const response = await Http.get<NodesResponse2>(`/api/tree-nodes/${sceneId}/${nodeId}`);
@@ -2221,6 +2232,7 @@ class Scene implements SceneInterface {
         this.nodes = new Map();
         this.objects = new Map();
         this.processNodeResponse(body);
+        if (sceneId === this.id) environment = readSceneEnvironment(body, environment);
         state = { defaultCamera: body.defaultCamera ?? null, defaultCameraRevision: body.defaultCameraRevision ?? 0 };
       }
       const tree = await this.createTree(nodeId, sceneId);
@@ -2239,6 +2251,7 @@ class Scene implements SceneInterface {
         this.references.clear();
         this.root = tree;
         this.bindDefaultCamera(state);
+        this.environmentState = environment;
         this.placements.clear();
         this.indexSubtree(tree, true);
       });
@@ -2448,6 +2461,7 @@ class Scene implements SceneInterface {
       name: this.name,
       rootNodeId: this.rootStack[0].id,
       ...this.cameraState,
+      ...sceneEnvironmentState.encode(this.environmentState),
     })
   }
 

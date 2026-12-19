@@ -17,7 +17,7 @@ The [scene environment schema](../src/Properties/SceneEnvironment.ts) uses the e
 
 ### Persistence boundary
 
-R2.2.1 will implement the following API. Scene and tree reads include the same complete pair of fields. A successful update returns that pair too.
+R2.2.1 implements this API. Scene and tree reads include the same complete pair of fields. A successful update returns that pair too.
 
 ```json
 {
@@ -43,3 +43,26 @@ Send a complete authored snapshot to `PATCH /api/scenes/:id/environment` for a c
 - Keep runtime edits in a separate live copy. Coalesce numeric changes into dirty uniforms. Resolve resources only on reference, asset revision or device changes. Unchanged frames need no property traversal or uploads.
 
 Run `npm run test:properties` for the [contract cases](../tests/properties/scene-environment.test.mjs) and compile-time descriptor checks. This milestone defines data and validation only. It leaves saved scenes, Inspector controls and rendering unchanged.
+
+## R2.2.1 — Persistence and scene loading
+
+The sibling `game-server` migration `1732487084683_scene_environment` adds double-precision intensity and rotation, background mode and a scene environment revision. It keeps the existing nullable asset foreign key and deletion protection. Run `node ace migration:run` in the server repository when upgrading a development database. Existing rows receive the defaults without an editor save.
+
+Both `GET /api/scenes/:id` and `GET /api/tree-nodes/:sceneId/:id` return the complete pair above. The [editor scene](../src/Scene/Types/Scene.ts) reads the tree snapshot in preference to the earlier scene read. It retains the owning scene's settings during prefab navigation and emits an independent copy in `toDescriptor()`. Opening a scene does not download the HDR source or prepare GPU resources.
+
+The PATCH endpoint validates the full snapshot, serializes changes under a scene row lock and checks the owning project while folder ancestry is stable. The asset reference lock coordinates assignments with deletion. Only a changed snapshot updates the row and advances its revision.
+
+| Result | Meaning |
+| --- | --- |
+| 200 | Current settings and revision, including for an unchanged submission |
+| 404 | Scene does not exist |
+| 409 | Stale expected revision. Reload before editing again. |
+| 422 | Invalid payload, invalid scene ID, prefab or ambiguous ownership, missing or foreign asset |
+
+### Verification
+
+- `npm run test:properties` checks descriptor validation and legacy fallback, including rejection of incomplete tree snapshots.
+- `npm run test:environments` checks both read paths, assignment, clearing, deletion protection, double precision, project isolation, prefab rejection and competing edits. It compares PostgreSQL row versions across an unchanged save.
+- `npm run test:scene-history` opens the editor scene from a stale descriptor after an API update, verifies the newer tree snapshot wins and checks that mutating an exported descriptor leaves authored settings intact.
+
+The Inspector and history integration follow in R2.2.2. Resource acquisition and runtime writes follow in R2.2.3.

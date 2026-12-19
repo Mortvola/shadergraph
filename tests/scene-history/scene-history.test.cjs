@@ -459,6 +459,9 @@ const editing = load('src/Properties/Editing.ts', {
 });
 const references = load('src/Scene/SceneObjectReference.ts');
 const sceneImports = {
+  '../../Properties/SceneEnvironment': load('src/Properties/SceneEnvironment.ts', {
+    './Schema.ts': load('src/Properties/Schema.ts'),
+  }),
   '../../Properties/Mesh': meshSchema,
   'wgpu-matrix': matrix,
   '../SceneObjectReference': references,
@@ -11135,3 +11138,26 @@ for (const [slot, finish] of [['Mesh', 'wood'], ['Cube', 'wood'], ['Mesh', 'surf
     assert.deepEqual(read(await roomMaterialManager().getItem(alternate)), savedValues);
   });
 }
+
+test('scene loading prefers the tree environment and serializes an independent authored snapshot', async () => {
+  const { rootFolder } = await expectSuccess(request('POST', '/api/projects'));
+  const item = await expectSuccess(request('POST', '/api/scenes?parentId=' + rootFolder, { name: 'Environment' }));
+  const path = '/api/scenes/' + item.itemId;
+  const stale = await expectSuccess(request('GET', path));
+  const environment = { ...stale.environment, intensity: 0, rotation: -Math.PI / 3 };
+  await expectSuccess(request('PATCH', path + '/environment', { expectedRevision: 0, environment }));
+  const scene = await PropertyScene.fromDescriptor(stale);
+  try {
+    assert.equal(scene.environmentRevision, 1);
+    assert.deepEqual({ ...scene.environment }, environment);
+    assert.equal(scene.defaultCameraRevision, 0);
+    const descriptor = scene.toDescriptor();
+    assert.equal(descriptor.environmentRevision, 1);
+    assert.deepEqual({ ...descriptor.environment }, environment);
+    descriptor.environment.rotation = 0;
+    assert.equal(scene.environment.rotation, environment.rotation);
+    assert.equal((await expectSuccess(request('GET', path))).environmentRevision, 1);
+  } finally {
+    scene.dispose();
+  }
+});
