@@ -285,7 +285,6 @@ fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
   return albedo;
 }
 
-override enableCoat: bool = false;
 override showCheckerboard: bool = false;
 override showShadowCascades: bool = false;
 
@@ -319,14 +318,15 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
   albedo = mix(albedo, decal.rgb, decal.aaa);
 
   if (isPbr) {
-    var factors = vec2f(packed.z, -packed.w - 1.0);
+    var surface: Surface;
     if (coated) {
       // Alpha contains payload bits. Only the display RGB path may use filtered samples.
       let alpha = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
       let fields = decodeCoat(vec3f(packed.zw, alpha));
-      factors = fields.base.xy;
+      surface = withCoat(pbrSurface(saturate(albedo), fields.base.x, fields.base.y), fields.coat);
+    } else {
+      surface = pbrSurface(saturate(albedo), packed.z, -packed.w - 1.0);
     }
-    let surface = pbrSurface(saturate(albedo), factors.x, factors.y);
     albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy));
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));

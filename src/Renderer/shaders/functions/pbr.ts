@@ -24,16 +24,44 @@ fn unpackNormal(xy: vec2f) -> vec3f {
   return normalize(vec3f(select(xy, octFold(xy), z < 0.0), z));
 }
 
+override enableCoat: bool = false;
+
 struct Surface {
   diffuse: vec3f,
   f0: vec3f,
   alpha2: f32,
+  coverage: f32,
+  coatAlpha2: f32,
+}
+
+fn ggxAlpha2(roughness: f32) -> f32 {
+  // Keep the GGX peak finite even for perfectly aligned mirror highlights.
+  let alpha = max(roughness * roughness, 0.0025);
+  return alpha * alpha;
 }
 
 fn pbrSurface(base: vec3f, metallic: f32, roughness: f32) -> Surface {
-  // Keep the GGX peak finite even for perfectly aligned mirror highlights.
-  let alpha = max(roughness * roughness, 0.0025);
-  return Surface(base * (1.0 - metallic), mix(vec3f(0.04), base, metallic), alpha * alpha);
+  return Surface(base * (1.0 - metallic), mix(vec3f(0.04), base, metallic), ggxAlpha2(roughness), 0, 0);
+}
+
+fn withCoat(base: Surface, coat: vec2f) -> Surface {
+  return Surface(base.diffuse, base.f0, base.alpha2, coat.x, ggxAlpha2(coat.y));
+}
+
+const invPi = 0.31830988618;
+
+fn ggx(a2: f32, nh: f32, nv: f32, nl: f32) -> f32 {
+  // GGX distribution and height-correlated Smith visibility (G / 4 N.L N.V).
+  let d = (1.0 - nh * nh) + a2 * nh * nh;
+  let distribution = invPi * a2 / (d * d);
+  let gv = nl * sqrt(a2 + (1.0 - a2) * nv * nv);
+  let gl = nv * sqrt(a2 + (1.0 - a2) * nl * nl);
+  let visibility = 0.5 / max(gv + gl, 1e-8);
+  return distribution * visibility;
+}
+
+fn coatFresnel(cosine: f32) -> f32 {
+  return 0.04 + 0.96 * pow(1.0 - cosine, 5.0);
 }
 
 fn directLight(surface: Surface, v: vec3f, n: vec3f, l: vec3f, color: vec3f, weight: f32) -> Lighting {
@@ -47,19 +75,18 @@ fn directLight(surface: Surface, v: vec3f, n: vec3f, l: vec3f, color: vec3f, wei
   let h = halfVector * inverseSqrt(max(dot(halfVector, halfVector), 1e-12));
   let nh = saturate(dot(n, h));
   let vh = saturate(dot(v, h));
-  let a2 = surface.alpha2;
-  let invPi = 0.31830988618;
-
-  // GGX distribution and height-correlated Smith visibility (G / 4 N.L N.V).
-  let d = (1.0 - nh * nh) + a2 * nh * nh;
-  let distribution = invPi * a2 / (d * d);
-  let gv = nl * sqrt(a2 + (1.0 - a2) * nv * nv);
-  let gl = nv * sqrt(a2 + (1.0 - a2) * nl * nl);
-  let visibility = 0.5 / max(gv + gl, 1e-8);
   let fresnel = surface.f0 + (1.0 - surface.f0) * pow(1.0 - vh, 5.0);
   let irradiance = color * (nl * weight);
-  return Lighting(irradiance * (1.0 - fresnel) * surface.diffuse * invPi,
-                  irradiance * fresnel * (distribution * visibility));
+  let diffuse = irradiance * (1.0 - fresnel) * surface.diffuse * invPi;
+  let specular = irradiance * fresnel * ggx(surface.alpha2, nh, nv, nl);
+  if (enableCoat && surface.coverage > 0.0) {
+    // Light crosses the covered fraction twice on its way to and from the base.
+    let transmission = (1.0 - coatFresnel(nl)) * (1.0 - coatFresnel(nv));
+    let baseWeight = mix(1.0, transmission, surface.coverage);
+    let coat = coatFresnel(vh) * ggx(surface.coatAlpha2, nh, nv, nl);
+    return Lighting(diffuse * baseWeight, specular * baseWeight + irradiance * (surface.coverage * coat));
+  }
+  return Lighting(diffuse, specular);
 }
 
 // The existing composite expects display-encoded P3. Convert only PBR pixels.

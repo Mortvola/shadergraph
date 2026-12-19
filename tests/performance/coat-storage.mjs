@@ -8,6 +8,7 @@ import ShaderGraph from '../../src/Renderer/ShaderBuilder/ShaderGraph';
 import { standardPbr } from '../../src/Renderer/shaders/descriptors/StandardPbr';
 import { decodeCoat } from '../../src/Renderer/shaders/functions/coat';
 import { check } from '../inspector/input.mjs';
+import { checkCoatLighting } from '../rendering/coat-lighting.mjs';
 import { checkPbrScene } from '../rendering/pbr.mjs';
 
 // Supply a dynamic input without adding authoring controls or serializing new fields.
@@ -83,6 +84,41 @@ async function verifyMixed(renderer, device, draw) {
   }
 }
 
+// Isolate the highlight from the underlying sphere by subtracting a matching
+// uncoated frame at each light position. Ignore the saturated center's value.
+async function movingHighlights(light, material, draw, ctx) {
+  const { transformRuntime, lightRuntime } = light;
+  const pixels = async coverage => {
+    material.updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', [coverage, 0.22]);
+    await draw(true);
+    return ctx.getImageData(40, 310, 316, 306).data;
+  };
+  lightRuntime.constant = 1;
+  lightRuntime.linear = lightRuntime.quadratic = 0;
+  lightRuntime.spotRange = 8;
+  for (const type of ['directional', 'point', 'spot']) {
+    lightRuntime.lightType = type;
+    const centers = [];
+    for (const offset of [-0.6, 0, 0.6]) {
+      transformRuntime.setPosition(-1.86 + offset, 0.23, 3);
+      transformRuntime.setRotation(0, type === 'directional' ? offset : 0, 0);
+      const plain = await pixels(0);
+      const coated = await pixels(1);
+      let sum = 0, count = 0;
+      for (let i = 0; i < plain.length; i += 4) {
+        if (coated[i] - plain[i] > 30) {
+          sum += i / 4 % 316;
+          count++;
+        }
+      }
+      check(count > 10, 'Missing ' + type + ' coat highlight at ' + offset);
+      centers.push(sum / count);
+    }
+    const [a, b, c] = centers;
+    check((c - b) * (b - a) > 25, 'Stationary or reversing ' + type + ' highlight ' + centers);
+  }
+}
+
 export async function measureCoat({ renderer, device, fixture, draw, ctx, capture, measure, timing, writes, batches }) {
   const nodes = fixture.nodes.slice(0, 4);
   const graph = storageGraph();
@@ -144,7 +180,15 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
       camera.setLens({ projection, orthographicSize: 2 });
       const plain = await pixels(false);
       const coated = await pixels(true);
-      check(plain.every((v, i) => v === coated[i]), 'Mixed coat changed base lighting ' + projection);
+      let darker = 0, brighter = 0;
+      for (let i = 0; i < plain.length; i += 4) {
+        const delta = coated[i] - plain[i];
+        if (delta === 0 && coated[i+1] === plain[i+1] && coated[i+2] === plain[i+2]) continue;
+        check(i / 4 % ctx.canvas.width < ctx.canvas.width / 2, 'Zero coverage changed ' + projection);
+        if (delta < 0) darker++;
+        if (delta > 10) brighter++;
+      }
+      check(darker > 1000 && brighter > 0, 'Missing transmission or highlight ' + projection + [darker, brighter]);
     }
     check(fits === 4, 'Missing fitted shadow passes');
   } finally {
@@ -153,6 +197,10 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
     fixture.light.lightRuntime.castShadows = false;
     nodes[0].meshRuntime.castShadows = false;
   }
+  await movingHighlights(fixture.light, materials[0], draw, ctx);
+  fixture.light.lightRuntime.lightType = 'directional';
+  fixture.light.transformRuntime.setRotation(-0.42, -0.65, 0);
+  materials[0].updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', [1, 1]);
   materials[0].updateProperty(GPUShaderStage.FRAGMENT, 'roughness', 0.16);
   await checkPbrScene(renderer, fixture, draw, ctx);
   const decoder = renderer.combinePass.coatPipeline;
@@ -161,5 +209,5 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
   nodes[0].meshDrawable.material = materials[0];
   await draw();
   check(renderer.combinePass.coatPipeline === decoder, 'Coat decoder was recompiled');
-  return results;
+  return { results, lighting: await checkCoatLighting(device) };
 }

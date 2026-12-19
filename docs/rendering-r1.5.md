@@ -126,3 +126,44 @@ All nine baseline captures and ten map captures matched their references. Draw c
 | Music Room | 8.585 / 14.680 | 9.110 / 9.241 | 9.896 / 12.517 |
 
 Values are median / p95 in milliseconds. With coat decoding disabled, Music Room and Standard PBR medians were 0.786 and 0.524 ms higher than the control. The other two medians were slightly lower. Music Room host time rose from 0.9 / 1.3 to 1.4 / 1.8 ms while queue completion fell from 9.5 / 10.3 to 8.2 / 10.2 ms. Earlier trials before specializing the combine pipeline ranged from 8.126 to 9.896 ms for the Music Room median. Repeat with alternating control and integration runs before attributing the difference to storage or claiming timing parity.
+
+## R1.5.2 — Layered direct lighting
+
+The [deferred reader](../src/Renderer/shaders/deferredCombine.ts) now passes coverage and coat roughness from the packed attachments to the [PBR lighting functions](../src/Renderer/shaders/functions/pbr.ts). Each pixel prepares both roughness terms once. Both layers share the normal, half vector, light color, attenuation and shadow test. The second GGX highlight is colorless even over a tinted metal. Only covered pixels evaluate the extra specular term and transmission. Uncoated pixels in a mixed draw skip both. The ordinary pipeline still specializes coat support away.
+
+The test fixture supplies coat inputs until R1.5.3. Repeat the commands under [Reproduction](#reproduction). For visual inspection, add `--capture /tmp/coat` to the coat benchmark and compare the plain, zero and coated images for each light direction.
+
+### Numerical checks and energy limits
+
+The [GPU probe](../tests/rendering/coat-lighting.mjs) compares separate linear diffuse and specular channels against a double-precision reference using the angle bisector and Smith masking functions. It exercises opposite and grazing vectors, metal and dielectric mixtures, roughness endpoints, shadow weights and all 256 stored coverage values.
+
+The [hemisphere integral](../tests/rendering/coat-energy.mjs) measures reflected energy under unit illumination. It samples incoming directions for diffuse and GGX half vectors for specular to resolve narrow highlights. Each row reports the maximum full-coverage result across coat roughness 0, 0.35 and 1 for one base and view. Partial coverage interpolates linearly between the plain and coated results. The test covers six view angles and three base roughness values. A separate 768 × 768 integration confirmed the following 192 × 192 results to three decimals.
+
+| Smooth white dielectric, N·V | Plain | Fully coated |
+| ---: | ---: | ---: |
+| 1.0 | 1.000 | 0.919 |
+| 0.2 | 1.300 | 1.061 |
+| 0.1 | 1.546 | 1.038 |
+
+**Known limitation.** The base diffuse term uses Fresnel at V·H. Under uniform illumination, that leaves substantial diffuse energy at grazing views even as the smooth specular response approaches unity. This excess exists at zero coat. The two transmission factors reduce it on covered surfaces, but cannot eliminate it for every bright white base. The highest fully coated results sampled for 80% linear gray and white metal were 0.978 and 0.964 respectively. The test guards against introducing excess where the base stays within budget or increasing existing excess. A separate change to base diffuse energy allocation would affect existing PBR materials and requires new reference comparisons. Preserve the zero-coverage contract here and avoid masking excess by clipping intermediate lighting.
+
+### Compatibility and timing
+
+On the same M1 as R1.5.1, alternate a clean archive of `170227b5` (A) and this lighting implementation (B). Each cell gives the median / p95 GPU frame time in milliseconds for 41 samples. These scenes have no active coat. Both pairs matched all nine baseline captures and the saved resource counts. The Music Room median increased by 0.131 ms in each pair. Other scenes varied in both directions. These short runs on one backend cannot establish the cause.
+
+| Scene | A1 | B1 | A2 | B2 |
+| --- | ---: | ---: | ---: | ---: |
+| Lab | 9.634 / 11.534 | 9.372 / 10.879 | 9.372 / 11.862 | 9.896 / 11.862 |
+| Custom PBR | 10.093 / 11.731 | 9.699 / 11.665 | 9.437 / 11.141 | 9.765 / 11.993 |
+| Standard PBR | 9.699 / 11.665 | 9.699 / 11.534 | 9.830 / 11.272 | 9.437 / 11.403 |
+| Music Room | 9.503 / 13.828 | 9.634 / 13.631 | 9.568 / 13.631 | 9.699 / 14.025 |
+
+The [coat benchmark](../tests/performance/rendering-r1.5.2-coat.json) passed 824 numerical cases and tracked the highlight across three positions for each light type. In both camera projections, coated regions showed attenuation and a second highlight while the uncoated half of the image stayed identical. The two zero-coat captures matched plain PBR exactly. All ten map captures matched R1.4.
+
+| Material lab, median / p95 ms | Deferred lighting | GPU frame | Queue completion |
+| --- | ---: | ---: | ---: |
+| Plain PBR | 2.818 / 5.177 | 10.093 / 11.928 | 4.3 / 6.0 |
+| Coat uniform at zero | 2.490 / 4.588 | 9.896 / 11.928 | 4.1 / 6.0 |
+| Nonzero coverage | 2.425 / 5.243 | 9.961 / 11.534 | 4.3 / 6.1 |
+
+All cases kept six draws, 7,124 bytes of steady buffer writes, zero repeated material uploads and 32 bytes per deferred sample. These results cover four spheres under a single light. The small median differences do not establish a speedup or predict full-screen, many-light cost. Recheck larger coated areas and first-use compilation in R1.5.5.

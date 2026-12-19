@@ -89,6 +89,7 @@ async function maps() {
 async function coat() {
   const result = await run([null, null, 'coat']);
   for (const light of ['left', 'right']) {
+    if (result.images['coated-' + light] === result.images['plain-' + light]) throw new Error('Missing coat');
     deepStrictEqual(result.images['plain-' + light], result.images['zero-' + light], 'Disabled coat changed shading');
   }
   deepStrictEqual(result.results.plain.warm, result.results.zero.warm);
@@ -101,6 +102,8 @@ const results = await (values.coat ? coat() : values.maps ? maps() : baseline())
 if (values.verify) {
   const reference = JSON.parse(await readFile(new URL('./rendering-r1.3.json', import.meta.url), 'utf8'));
   if (values.coat) {
+    const coat = JSON.parse(await readFile(new URL('./rendering-r1.5.2-coat.json', import.meta.url), 'utf8'));
+    deepStrictEqual(results.images, coat.images, 'Coat captures changed');
     deepStrictEqual(results.memory, reference.standard.memory);
     deepStrictEqual(results.batches, reference.standard.batches);
     for (const light of ['left', 'right']) {

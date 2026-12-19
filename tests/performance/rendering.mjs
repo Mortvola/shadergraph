@@ -184,13 +184,13 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       return { lit: sample(551), unlit: sample(849), spheres: [198, 533, 867, 1202].map(x => sample(x, 463)) };
     }
     if (mode === 'coat') {
-      const results = await measureCoat({
+      const { results, lighting } = await measureCoat({
         renderer, device, fixture, draw, ctx, capture, measure, batches,
         timing: () => gpuTimes(renderer, draw, frames, true),
         writes: target => uploads(device.queue, instances, draw, target),
       });
       check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes, 'Geometry churn');
-      return { results, captures, memory, batches: batches(), adapter: device.adapterInfo?.architecture,
+      return { results, lighting, captures, memory, batches: batches(), adapter: device.adapterInfo?.architecture,
         width: canvas.width, height: canvas.height };
     }
     if (mode === 'maps') {
