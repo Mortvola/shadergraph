@@ -206,7 +206,7 @@ The first command produces [report.json](../tests/performance/rendering-r2.6.7.j
 
 ### Placement and motion
 
-The photographer confirmed that IMG_6756, IMG_6757, IMG_6762 and IMG_6763 were taken at night. No light entered through the window. The blinds can reflect indoor light. Only IMG_6761 shows daylight. The source of the broad tabletop highlight remains unverified. The benchmark uses a generic HDR panorama.
+The photographer confirmed that IMG_6756, IMG_6757, IMG_6762 and IMG_6763 were taken at night. No light entered through the window. The blinds can reflect indoor light. IMG_6761 is the daylight comparison. The source of the broad tabletop highlight remains unverified. The benchmark uses a generic HDR panorama.
 
 The [room comparison](../tests/performance/probe-review.mjs) uses the saved Lebombo 2K environment at intensity 0.12 and yaw 45°. Compare `global-N.webp`, `local-N.webp` and `oversized-N.webp` for each camera N. The left and right captures translate the camera by ±0.18 along world X, holding its rotation and the capture fixed. Compare features relative to the furniture as the framing changes.
 
@@ -272,3 +272,7 @@ The saved bench seat and leather use the legacy Lit shader. They appear in the c
 - The fitted and oversized boxes give similar broad highlights. The fitted box is a better starting point because it follows the walls. No abrupt box boundary was apparent in the three views. A single capture cannot account for the book, papers or bench blocking different rays from each receiver. The bright band across the bench is particularly conspicuous with smooth finishes. Disabling influence restores the archived distant lighting.
 
 **Recommendation.** Keep one manually refreshed probe and the existing saved study. Check indoor light placement and brightness against the nighttime views. Keep window illumination off and tune the leather's base color, normals and roughness on a separate copy before adding probes. Reserve R2.7 for a targeted comparison of visibility near furniture, screen edges and the hall mirror. The review is complete with open performance and visual issues.
+
+## R2.6.8 — Interior lighting audit
+
+The [audit plan and measurement record](rendering-r2.6.8.md) supersede the flat-ceiling assumption for future work. Preserve the R2.6.7 room and its fitted box as historical controls. Compare the measured vault, partition, openings and indoor light sources in a separate project before selecting further reflection techniques.
