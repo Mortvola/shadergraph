@@ -1,4 +1,4 @@
-// Read-only audit for the two Music Room projects. Resolve every
+// Read-only audit for Music Room projects. Resolve every
 // reference inside its own project before comparing content across different IDs.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -50,6 +50,7 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
   record('entry', project.rootFolder, 'Root');
   await folder(project.rootFolder, '');
   const assets = {};
+  let panorama;
   for (const { type, itemId, key } of items) {
     assert(!Object.hasOwn(assets, key), 'Ambiguous asset ' + key);
     if (type === 'texture') {
@@ -72,6 +73,8 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
     } else if (diffuse && type === 'environment') {
       const asset = await read('environments/' + itemId);
       assert.equal(asset.projectId, projectId);
+      panorama = { key, name: asset.name, width: asset.width, height: asset.height,
+        importerVersion: asset.importerVersion };
       assert.equal(await read('environments/' + itemId + '/file'),
         'd9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b');
     } else assert.equal(type, 'scene');
@@ -113,23 +116,35 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
     material: surfaces ? 132 : wood ? 118 : 100,
     shader: surfaces ? 3 : wood ? 2 : 1, node: 1244, object: 1244 });
   assert.equal(tree.components.length, 2425);
-  return { ids, sceneId, counts, content: { assets, nodes, camera, root: resolve('node', scene.rootNodeId),
+  if (lighting) {
+    assert.deepEqual(tree.environment, scene.environment);
+    assert.equal(tree.activeProbe, null);
+    assert.equal(scene.activeProbe, null);
+  }
+  return { ids, sceneId, counts, panorama, projectId, rootFolder: project.rootFolder, environment: scene.environment,
+    rootNode: scene.rootNodeId, defaultCamera: scene.defaultCamera.nodeId,
+    environmentRevision: scene.environmentRevision,
+    content: { assets, nodes, camera, root: resolve('node', scene.rootNodeId),
     pointShadowSlots: project.pointShadowSlots } };
 }
 
 const { values, positionals } = parseArgs({
-  options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' }, diffuse: { type: 'boolean' } },
+  options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' }, diffuse: { type: 'boolean' },
+    lighting: { type: 'boolean' } },
   allowPositionals: true,
 });
-const { diffuse } = values;
+const { lighting } = values;
+const diffuse = values.diffuse || lighting;
 const surfaces = values.surfaces || diffuse;
 const wood = values.wood || surfaces;
 assert(!(values.wood && surfaces), 'Choose a single room variant');
-const [original, copy, benchmark] = positionals;
+const [original, copy, benchmark, copyReport] = positionals;
 assert([original, copy].every(v => Number.isSafeInteger(Number(v)) && Number(v) > 0),
-  'Usage: node tests/performance/room-copy.mjs [--wood | --surfaces | --diffuse] SOURCE COPY [REPORT]');
-if (diffuse) assert(!benchmark && !values.surfaces, 'Use --diffuse with just the PBR and environment project IDs');
-const source = await snapshot(Number(original), diffuse, diffuse);
+  'Usage: node tests/performance/room-copy.mjs [--wood | --surfaces | --diffuse | --lighting] SOURCE COPY [REPORTS]');
+if (lighting) assert(!values.diffuse && !values.surfaces && positionals.length === 4,
+  'Use --lighting SOURCE COPY SOURCE_REPORT COPY_REPORT');
+else if (diffuse) assert(!benchmark && !values.surfaces, 'Use --diffuse with just the PBR and environment project IDs');
+const source = await snapshot(Number(original), diffuse, diffuse, lighting);
 const target = await snapshot(Number(copy), wood, surfaces, diffuse);
 for (const [type, table] of source.ids) {
   for (const id of table.keys()) assert(!target.ids.get(type).has(id), 'Shared ' + type + ' ' + id);
@@ -139,7 +154,10 @@ if (!diffuse) {
   if (surfaces) assert.deepEqual(applySurfaces(source.content), { Metal: 33, Fabric: 27, Paint: 18, Floor: 3 });
 }
 assert.deepEqual(target.content, source.content);
-if (benchmark) {
+if (lighting) {
+  const { lightingAudit } = await import('./room-lighting-audit.mjs');
+  console.log(JSON.stringify(await lightingAudit(source, target, benchmark, copyReport), null, 2));
+} else if (benchmark) {
   const { room } = JSON.parse(await readFile(benchmark, 'utf8'));
   const file = surfaces ? './rendering-r1.6.2.json' : wood ? './rendering-r1.6.1.json' : './rendering-r1.4.json';
   const reference = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).room;
@@ -156,4 +174,4 @@ if (benchmark) {
     assert.deepEqual(room[key], reference[key], 'Changed ' + key);
   }
 }
-console.log('Matched independent Music Room projects', target.counts);
+if (!lighting) console.log('Matched independent Music Room projects', target.counts);

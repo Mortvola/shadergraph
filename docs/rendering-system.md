@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.6.7 review complete and [R2.6.8 audit planned](rendering-r2.6.8.md), December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R2.6.8.1 inventory and independent copy complete](rendering-r2.6.8.md#r2681--inventory-and-independent-copy), December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Audit the measured nighttime room in R2.6.8. Use the findings to prioritize physically based direct lighting, area lights and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. Reassess optional reflections in R2.7 before the R2.8 room review. R4 retains its camera rendering scope.
 
@@ -20,7 +20,7 @@ The [M6.5 review](mesh-and-geometry.md#m65) records the earlier geometry compari
 
 The 100 materials each supply a Surface texture. English walnut is the additional shader default. The room uses one opaque lit graph, **Lit • Interior surfaces**, which feeds Surface through Sample Texture into [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts). The [Blinn–Phong function](../src/Renderer/shaders/functions/blinnPhongFunction.ts) fixes specular strength at 0.5 and shininess at 2. The [deferred lighting pass](../src/Renderer/shaders/deferredCombine.ts) uses an ambient strength of 0.25. Changing the surface color alone cannot control the width of a highlight.
 
-IMG_6756, IMG_6757, IMG_6762 and IMG_6763 were taken at night with no light entering through the window. Use indoor lighting for these comparisons. The blinds can reflect room light. IMG_6761 is the daylight comparison. IMG_6764 and IMG_6765 are daytime architectural references. See the [physical room and fixture measurements](rendering-r2.6.8.md#room-measurements).
+IMG_6756, IMG_6757, IMG_6762 and IMG_6763 were taken at night with the hallway lights off and no light entering from the hallway or window. Use the entrance fixture and spill from the adjoining room for these comparisons. The blinds can reflect room light. IMG_6761 is the daylight comparison. IMG_6764 and IMG_6765 are daytime architectural references. See the [physical room and fixture measurements](rendering-r2.6.8.md#room-measurements).
 
 The saved scene uses evening lighting. Real-time shadow casting is off. Offline calculations supplied soft shadows and ambient occlusion baked into several surface textures. Moving the table can leave its shadow on the carpet. The entry mirror uses a fixed photographic image. The morning view used temporary light settings. These choices matter when evaluating new rendering features.
 
@@ -340,7 +340,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **[R2.6.5 — Bounds, refresh and stale indicators](rendering-r2.6.md#r265--bounds-refresh-and-stale-indicators).**
   - [x] **R2.6.6 — [Integration and regression tests](rendering-r2.6.md#r266--integration-and-regression-tests).**
   - [x] **R2.6.7 — [Music Room visual and performance review](rendering-r2.6.md#r267--music-room-visual-and-performance-review).**
-  - [ ] **R2.6.8 — [Interior lighting audit](rendering-r2.6.8.md#work-and-acceptance-criteria).** Use a new study copy for the measured architecture, fixture and nighttime lighting comparisons.
+  - [ ] **R2.6.8 — [Interior lighting audit](rendering-r2.6.8.md#work-and-acceptance-criteria).** The independent Interior Lighting Study is verified. Fit the measured architecture before changing lights.
 - [ ] **R2.7 — Optional reflections.** Compare screen-space reflections with probes at screen edges and for off-screen objects. Evaluate a planar hall mirror separately.
 - [ ] **R2.8 — Music Room review.** Use a separate working copy. Compare all three cameras, playback, GPU costs, uploads, memory and lifetime. Record regressions and default settings.
 
@@ -407,4 +407,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Begin [R2.6.8.1](rendering-r2.6.8.md#work-and-acceptance-criteria) with a read-only inventory of the current study. Verify a separate copy against the three control views before changing geometry or lighting.
+**Next step.** Begin [R2.6.8.2](rendering-r2.6.8.md#architectural-differences) in The Music Room — Interior Lighting Study. Fit the vault, partition, openings and fixture while keeping the existing lights and cameras fixed. Preserve project 18 as the control.

@@ -1,0 +1,1372 @@
+{
+  "original": {
+    "project": 18,
+    "scene": 257,
+    "rootFolder": 1020,
+    "rootNode": 1515241596,
+    "defaultCamera": 20492386,
+    "environmentRevision": 2,
+    "images": {
+      "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+      "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+      "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+      "on-1": "a212254b9adfb448b2effd55ec8ffc3bf0c54a9b72f33fa6421762b04ee813d7",
+      "on-2": "d53b3f489af83441ff6cf7256efdd55fcf43c22bd4bc19dba7d1a8d93f1b8d47",
+      "on-3": "99c64a619cce8d88514d323a564eb9fa921af67b5d0778fa3078b9aa86b7ed3c"
+    },
+    "browser": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "environmentId": 4,
+    "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510"
+  },
+  "copy": {
+    "project": 19,
+    "scene": 258,
+    "rootFolder": 1263,
+    "rootNode": 1276922264,
+    "defaultCamera": 217350773,
+    "environmentRevision": 1,
+    "images": {
+      "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+      "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+      "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+      "on-1": "a212254b9adfb448b2effd55ec8ffc3bf0c54a9b72f33fa6421762b04ee813d7",
+      "on-2": "d53b3f489af83441ff6cf7256efdd55fcf43c22bd4bc19dba7d1a8d93f1b8d47",
+      "on-3": "99c64a619cce8d88514d323a564eb9fa921af67b5d0778fa3078b9aa86b7ed3c"
+    },
+    "browser": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "environmentId": 5,
+    "inputSha256": "c9ef2cb6666c0386e57a13012b868a159c136ff21351e51a95ca0cbc0f5b789b"
+  },
+  "counts": {
+    "entry": 243,
+    "environment": 1,
+    "material": 132,
+    "shader": 3,
+    "texture": 101,
+    "scene": 1,
+    "node": 1244,
+    "object": 1244
+  },
+  "environment": {
+    "assetId": "Lebombo 2K.hdr",
+    "intensity": 0.12,
+    "rotation": 0.7853981633974483,
+    "backgroundMode": "Default",
+    "backgroundIntensity": 1
+  },
+  "panorama": {
+    "key": "Lebombo 2K.hdr",
+    "name": "Lebombo 2K.hdr",
+    "width": 2048,
+    "height": 1024,
+    "importerVersion": 1
+  },
+  "pointShadowSlots": 2,
+  "lights": [
+    {
+      "name": "Ceiling bounce",
+      "parent": "The Music Room",
+      "position": [
+        0,
+        2.297,
+        0
+      ],
+      "ray": [
+        0.68892,
+        -0.68554,
+        -0.23542
+      ],
+      "color": [
+        0.2904,
+        0.3187,
+        0.3164,
+        1
+      ],
+      "linear": 0.1,
+      "constant": 1,
+      "lightType": "directional",
+      "quadratic": 1,
+      "castShadows": false
+    },
+    {
+      "name": "Entrance fill",
+      "parent": "The Music Room/Entrance hall",
+      "position": [
+        0.876,
+        2.271,
+        2.877
+      ],
+      "color": [
+        0.2737,
+        0.2539,
+        0.2281,
+        1
+      ],
+      "linear": 0.08,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 1.28,
+      "castShadows": false
+    },
+    {
+      "name": "Hall wall wash",
+      "parent": "The Music Room/Entrance hall",
+      "position": [
+        0.625,
+        1.647,
+        0.072
+      ],
+      "ray": [
+        0,
+        -0.11574,
+        0.99328
+      ],
+      "color": [
+        0.7589,
+        0.7125,
+        0.6734,
+        1
+      ],
+      "linear": 0.15,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 1.05,
+      "spotRange": 9,
+      "castShadows": false,
+      "spotInnerAngle": 65,
+      "spotOuterAngle": 96,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Score light",
+      "parent": "The Music Room/Upright piano/Banker lamp",
+      "position": [
+        -0.06838,
+        1.28704,
+        -1.28563
+      ],
+      "color": [
+        0.1723,
+        0.1603,
+        0.1276,
+        1
+      ],
+      "linear": 0.1,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 12,
+      "castShadows": false
+    },
+    {
+      "name": "Reading glow",
+      "parent": "The Music Room/Lamp table",
+      "position": [
+        1.4349,
+        1.01795,
+        -1.061
+      ],
+      "color": [
+        0.168,
+        0.154,
+        0.117,
+        1
+      ],
+      "linear": 0.1,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 3.5,
+      "castShadows": false
+    },
+    {
+      "name": "Afternoon key",
+      "parent": "The Music Room",
+      "position": [
+        2,
+        3.297,
+        2.8
+      ],
+      "ray": [
+        -0.66687,
+        -0.54126,
+        -0.51218
+      ],
+      "color": [
+        0.2186,
+        0.2141,
+        0.2015,
+        1
+      ],
+      "linear": 0.1,
+      "constant": 1,
+      "lightType": "directional",
+      "quadratic": 1,
+      "castShadows": false
+    },
+    {
+      "name": "Window fill",
+      "parent": "The Music Room",
+      "position": [
+        -2,
+        1.997,
+        3
+      ],
+      "ray": [
+        0.73115,
+        -0.27756,
+        -0.62321
+      ],
+      "color": [
+        0.3003,
+        0.3143,
+        0.3292,
+        1
+      ],
+      "linear": 0.1,
+      "constant": 1,
+      "lightType": "directional",
+      "quadratic": 1,
+      "castShadows": false
+    },
+    {
+      "name": "Window bounce",
+      "parent": "The Music Room",
+      "position": [
+        1.8,
+        1.897,
+        0.763
+      ],
+      "ray": [
+        -0.96436,
+        -0.03692,
+        -0.26202
+      ],
+      "color": [
+        0.2825,
+        0.2835,
+        0.2824,
+        1
+      ],
+      "linear": 0.1,
+      "constant": 1,
+      "lightType": "directional",
+      "quadratic": 1,
+      "castShadows": false
+    },
+    {
+      "name": "Ceiling reflection",
+      "parent": "The Music Room",
+      "position": [
+        -2.151,
+        0.62,
+        -1.799
+      ],
+      "ray": [
+        0,
+        1,
+        0
+      ],
+      "color": [
+        0.842,
+        0.745,
+        0.665,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.05,
+      "spotRange": 4.35,
+      "castShadows": false,
+      "spotInnerAngle": 77,
+      "spotOuterAngle": 112,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Hall ceiling reflection",
+      "parent": "The Music Room",
+      "position": [
+        2.126,
+        0.657,
+        3.739
+      ],
+      "ray": [
+        0,
+        1,
+        0
+      ],
+      "color": [
+        0.768,
+        0.709,
+        0.634,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.05,
+      "spotRange": 4.36,
+      "castShadows": false,
+      "spotInnerAngle": 78,
+      "spotOuterAngle": 115,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Music desk fill",
+      "parent": "The Music Room",
+      "position": [
+        0.088,
+        1.233,
+        0.216
+      ],
+      "ray": [
+        0,
+        -1,
+        0
+      ],
+      "color": [
+        0.462,
+        0.456,
+        0.451,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.22,
+      "spotRange": 1.78,
+      "castShadows": false,
+      "spotInnerAngle": 31,
+      "spotOuterAngle": 57,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Reading pool",
+      "parent": "The Music Room",
+      "position": [
+        0.138,
+        1.074,
+        0.989
+      ],
+      "ray": [
+        0,
+        -1,
+        0
+      ],
+      "color": [
+        0.113,
+        0.103,
+        0.097,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.14,
+      "spotRange": 1.38,
+      "castShadows": false,
+      "spotInnerAngle": 32,
+      "spotOuterAngle": 56,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Stand fill",
+      "parent": "The Music Room",
+      "position": [
+        -0.622,
+        1.307,
+        0.167
+      ],
+      "ray": [
+        -0.99038,
+        -0.04938,
+        -0.12924
+      ],
+      "color": [
+        0.469,
+        0.453,
+        0.424,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.12,
+      "spotRange": 1.74,
+      "castShadows": false,
+      "spotInnerAngle": 30,
+      "spotOuterAngle": 57,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Gallery fill",
+      "parent": "The Music Room",
+      "position": [
+        0,
+        1.833,
+        -0.32
+      ],
+      "ray": [
+        0,
+        0.014,
+        -0.9999
+      ],
+      "color": [
+        0.156,
+        0.176,
+        0.2,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.13,
+      "spotRange": 1.87,
+      "castShadows": false,
+      "spotInnerAngle": 44,
+      "spotOuterAngle": 61,
+      "spotCastShadows": false
+    },
+    {
+      "name": "West print fill",
+      "parent": "The Music Room",
+      "position": [
+        -1.146,
+        0.887,
+        0.52
+      ],
+      "ray": [
+        -1,
+        -0.00017,
+        -0.00078
+      ],
+      "color": [
+        0.1226,
+        0.1259,
+        0.1267,
+        1
+      ],
+      "linear": 0.035,
+      "constant": 1,
+      "lightType": "spot",
+      "quadratic": 0.19,
+      "spotRange": 1.71,
+      "castShadows": false,
+      "spotInnerAngle": 53,
+      "spotOuterAngle": 79,
+      "spotCastShadows": false
+    },
+    {
+      "name": "Sofa glint",
+      "parent": "The Music Room",
+      "position": [
+        0.759,
+        1.053,
+        -0.201
+      ],
+      "color": [
+        0.0623,
+        0.0589,
+        0.0523,
+        1
+      ],
+      "linear": 0.08,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 5.6,
+      "castShadows": false
+    },
+    {
+      "name": "Console sheen",
+      "parent": "The Music Room",
+      "position": [
+        -0.492,
+        1.048,
+        -0.816
+      ],
+      "color": [
+        0.187,
+        0.193,
+        0.189,
+        1
+      ],
+      "linear": 0.08,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 13,
+      "castShadows": false
+    },
+    {
+      "name": "Apron bounce",
+      "parent": "The Music Room",
+      "position": [
+        -0.066,
+        0.408,
+        1.561
+      ],
+      "color": [
+        0.337,
+        0.337,
+        0.335,
+        1
+      ],
+      "linear": 0.08,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 12,
+      "castShadows": false
+    },
+    {
+      "name": "Glass reflection",
+      "parent": "The Music Room",
+      "position": [
+        0.42,
+        1.754,
+        0.612
+      ],
+      "color": [
+        0.03,
+        0.025,
+        0.018,
+        1
+      ],
+      "linear": 0.08,
+      "constant": 1,
+      "lightType": "point",
+      "quadratic": 2.4,
+      "castShadows": false
+    }
+  ],
+  "casters": 842,
+  "finishes": [
+    {
+      "name": "Study • Hall plaster",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Hall plaster"
+    },
+    {
+      "name": "Cream moulding",
+      "shader": "Lit • Interior surfaces",
+      "placements": 35,
+      "Surface": "Textures/Cream moulding"
+    },
+    {
+      "name": "Floor • Carpet by door",
+      "shader": "PBR • Interior finishes",
+      "placements": 1,
+      "Surface": "Textures/Study • Carpet by door",
+      "Gain": 1.65,
+      "Metallic": 0,
+      "Roughness": 0.97
+    },
+    {
+      "name": "Room • Fawn tile",
+      "shader": "Lit • Interior surfaces",
+      "placements": 20,
+      "Surface": "Textures/Room • Fawn tile"
+    },
+    {
+      "name": "Floor • Entry mat",
+      "shader": "PBR • Interior finishes",
+      "placements": 1,
+      "Surface": "Textures/Study • Entry mat",
+      "Gain": 2.1,
+      "Metallic": 0,
+      "Roughness": 0.95
+    },
+    {
+      "name": "Rosewood",
+      "shader": "Lit • Interior surfaces",
+      "placements": 11,
+      "Surface": "Textures/Rosewood"
+    },
+    {
+      "name": "Room • Aluminium",
+      "shader": "Lit • Interior surfaces",
+      "placements": 13,
+      "Surface": "Textures/Room • Aluminium"
+    },
+    {
+      "name": "Study • Paneled door",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Paneled door"
+    },
+    {
+      "name": "Study • Ash trim",
+      "shader": "Lit • Interior surfaces",
+      "placements": 18,
+      "Surface": "Textures/Study • Ash trim"
+    },
+    {
+      "name": "Room • Ebony canvas",
+      "shader": "Lit • Interior surfaces",
+      "placements": 17,
+      "Surface": "Textures/Room • Ebony canvas"
+    },
+    {
+      "name": "Study • Door relief",
+      "shader": "Lit • Interior surfaces",
+      "placements": 50,
+      "Surface": "Textures/Study • Door relief"
+    },
+    {
+      "name": "Study • Smoked chrome",
+      "shader": "Lit • Interior surfaces",
+      "placements": 13,
+      "Surface": "Textures/Study • Smoked chrome"
+    },
+    {
+      "name": "Study • Burnished bronze",
+      "shader": "Lit • Interior surfaces",
+      "placements": 31,
+      "Surface": "Textures/Study • Burnished bronze"
+    },
+    {
+      "name": "Ebony",
+      "shader": "Lit • Interior surfaces",
+      "placements": 38,
+      "Surface": "Textures/Ebony"
+    },
+    {
+      "name": "Porcelain",
+      "shader": "Lit • Interior surfaces",
+      "placements": 31,
+      "Surface": "Textures/Porcelain"
+    },
+    {
+      "name": "Room • Pale brass",
+      "shader": "Lit • Interior surfaces",
+      "placements": 8,
+      "Surface": "Textures/Room • Pale brass"
+    },
+    {
+      "name": "Room • Mirror view",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Room • Mirror view"
+    },
+    {
+      "name": "Room • Blue stone",
+      "shader": "Lit • Interior surfaces",
+      "placements": 4,
+      "Surface": "Textures/Room • Blue stone"
+    },
+    {
+      "name": "Floor • Main carpet",
+      "shader": "PBR • Interior finishes",
+      "placements": 1,
+      "Surface": "Textures/Study • Main carpet",
+      "Gain": 1.95,
+      "Metallic": 0,
+      "Roughness": 0.97
+    },
+    {
+      "name": "Study • Piano wall",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Piano wall"
+    },
+    {
+      "name": "Study • Window wall",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Window wall"
+    },
+    {
+      "name": "Study • Roman blind",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Roman blind"
+    },
+    {
+      "name": "Paint • Ebonised frames",
+      "shader": "PBR • Interior finishes",
+      "placements": 5,
+      "Surface": "Textures/Study • Ebonised frames",
+      "Gain": 4.3,
+      "Metallic": 0,
+      "Roughness": 0.46
+    },
+    {
+      "name": "Piano wall • Landscape 1",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano wall • Landscape 1"
+    },
+    {
+      "name": "Piano wall • Landscape 2",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano wall • Landscape 2"
+    },
+    {
+      "name": "Piano wall • Landscape 3",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano wall • Landscape 3"
+    },
+    {
+      "name": "Piano wall • Landscape 4",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano wall • Landscape 4"
+    },
+    {
+      "name": "Study • Map wall",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Map wall"
+    },
+    {
+      "name": "West wall • Shore",
+      "shader": "Lit • Interior surfaces",
+      "placements": 3,
+      "Surface": "Textures/West wall • Shore"
+    },
+    {
+      "name": "West wall • Tree",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/West wall • Tree"
+    },
+    {
+      "name": "West wall • Clouds",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/West wall • Clouds"
+    },
+    {
+      "name": "Study • Dark cabinet",
+      "shader": "Lit • Interior surfaces",
+      "placements": 9,
+      "Surface": "Textures/Study • Dark cabinet"
+    },
+    {
+      "name": "California map • Pacific Crest Trail",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/California map • Pacific Crest Trail"
+    },
+    {
+      "name": "Lacquer • Vertical sapele",
+      "shader": "PBR • Finished wood",
+      "placements": 9,
+      "Veneer": "Textures/Study • Vertical sapele",
+      "Gain": 5.1,
+      "BaseRoughness": 0.46,
+      "ClearCoat": 0.86,
+      "CoatRoughness": 0.19
+    },
+    {
+      "name": "Lacquer • Piano lower case",
+      "shader": "PBR • Finished wood",
+      "placements": 1,
+      "Veneer": "Textures/Study • Piano lower case",
+      "Gain": 6.2,
+      "BaseRoughness": 0.47,
+      "ClearCoat": 0.78,
+      "CoatRoughness": 0.21
+    },
+    {
+      "name": "Lacquer • Polished mahogany",
+      "shader": "PBR • Finished wood",
+      "placements": 18,
+      "Veneer": "Textures/Study • Polished mahogany",
+      "Gain": 6.1,
+      "BaseRoughness": 0.43,
+      "ClearCoat": 0.92,
+      "CoatRoughness": 0.16
+    },
+    {
+      "name": "Lacquer • Piano lid",
+      "shader": "PBR • Finished wood",
+      "placements": 1,
+      "Veneer": "Textures/Study • Piano lid",
+      "Gain": 5,
+      "BaseRoughness": 0.41,
+      "ClearCoat": 0.95,
+      "CoatRoughness": 0.15
+    },
+    {
+      "name": "Study • Polished mahogany",
+      "shader": "Lit • Interior surfaces",
+      "placements": 12,
+      "Surface": "Textures/Study • Polished mahogany"
+    },
+    {
+      "name": "Lacquer • Piano edge",
+      "shader": "PBR • Finished wood",
+      "placements": 8,
+      "Veneer": "Textures/Study • Piano edge",
+      "Gain": 3.8,
+      "BaseRoughness": 0.4,
+      "ClearCoat": 0.9,
+      "CoatRoughness": 0.18
+    },
+    {
+      "name": "Lacquer • Piano nameboard",
+      "shader": "PBR • Finished wood",
+      "placements": 1,
+      "Veneer": "Textures/Room • Piano nameboard",
+      "Gain": 3.9,
+      "BaseRoughness": 0.42,
+      "ClearCoat": 0.68,
+      "CoatRoughness": 0.2
+    },
+    {
+      "name": "Oxblood",
+      "shader": "Lit • Interior surfaces",
+      "placements": 3,
+      "Surface": "Textures/Oxblood"
+    },
+    {
+      "name": "Lacquer • Turned mahogany",
+      "shader": "PBR • Finished wood",
+      "placements": 2,
+      "Veneer": "Textures/Study • Turned mahogany",
+      "Gain": 5,
+      "BaseRoughness": 0.44,
+      "ClearCoat": 0.84,
+      "CoatRoughness": 0.2
+    },
+    {
+      "name": "Metal • Antique brass",
+      "shader": "PBR • Interior finishes",
+      "placements": 10,
+      "Surface": "Textures/Room • Antique brass",
+      "Gain": 1.9,
+      "Metallic": 0.82,
+      "Roughness": 0.39
+    },
+    {
+      "name": "Study • Piano ivory",
+      "shader": "Lit • Interior surfaces",
+      "placements": 52,
+      "Surface": "Textures/Study • Piano ivory"
+    },
+    {
+      "name": "Study • Ebony keys",
+      "shader": "Lit • Interior surfaces",
+      "placements": 42,
+      "Surface": "Textures/Study • Ebony keys"
+    },
+    {
+      "name": "Lacquer • Rosewood",
+      "shader": "PBR • Finished wood",
+      "placements": 1,
+      "Veneer": "Textures/Rosewood",
+      "Gain": 4.2,
+      "BaseRoughness": 0.43,
+      "ClearCoat": 0.8,
+      "CoatRoughness": 0.19
+    },
+    {
+      "name": "Piano • Reverse page",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Piano • Reverse page"
+    },
+    {
+      "name": "Piano • Left score",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano • Left score"
+    },
+    {
+      "name": "Piano • Right score",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano • Right score"
+    },
+    {
+      "name": "Piano • Spiral notebook",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Piano • Spiral notebook"
+    },
+    {
+      "name": "Room • Antique brass",
+      "shader": "Lit • Interior surfaces",
+      "placements": 58,
+      "Surface": "Textures/Room • Antique brass"
+    },
+    {
+      "name": "Study • Viridian glass",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Study • Viridian glass"
+    },
+    {
+      "name": "Pleated linen",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Pleated linen"
+    },
+    {
+      "name": "Concert album",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Concert album"
+    },
+    {
+      "name": "Room • Walnut burl",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Room • Walnut burl"
+    },
+    {
+      "name": "Lacquer • Piano front",
+      "shader": "PBR • Finished wood",
+      "placements": 1,
+      "Veneer": "Textures/Study • Piano front",
+      "Gain": 2.8,
+      "BaseRoughness": 0.48,
+      "ClearCoat": 0.74,
+      "CoatRoughness": 0.22
+    },
+    {
+      "name": "Study • Warm ivory",
+      "shader": "Lit • Interior surfaces",
+      "placements": 10,
+      "Surface": "Textures/Study • Warm ivory"
+    },
+    {
+      "name": "Study • Velvet red",
+      "shader": "Lit • Interior surfaces",
+      "placements": 7,
+      "Surface": "Textures/Study • Velvet red"
+    },
+    {
+      "name": "Room • Gilt counter",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Room • Gilt counter"
+    },
+    {
+      "name": "Study • Canvas welting",
+      "shader": "Lit • Interior surfaces",
+      "placements": 7,
+      "Surface": "Textures/Study • Canvas welting"
+    },
+    {
+      "name": "Study • Bench seat",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Bench seat"
+    },
+    {
+      "name": "Study • Piano edge",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Study • Piano edge"
+    },
+    {
+      "name": "Study • Turned mahogany",
+      "shader": "Lit • Interior surfaces",
+      "placements": 8,
+      "Surface": "Textures/Study • Turned mahogany"
+    },
+    {
+      "name": "Study • Recessed seams",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Recessed seams"
+    },
+    {
+      "name": "Study • Seat leather 1",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Seat leather 1"
+    },
+    {
+      "name": "Study • Buff piping",
+      "shader": "Lit • Interior surfaces",
+      "placements": 4,
+      "Surface": "Textures/Study • Buff piping"
+    },
+    {
+      "name": "Study • Back leather 1",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Back leather 1"
+    },
+    {
+      "name": "Study • Oiled saddle",
+      "shader": "Lit • Interior surfaces",
+      "placements": 12,
+      "Surface": "Textures/Study • Oiled saddle"
+    },
+    {
+      "name": "Fabric • Folded linen",
+      "shader": "PBR • Interior finishes",
+      "placements": 4,
+      "Surface": "Textures/Study • Folded linen",
+      "Gain": 5.3,
+      "Metallic": 0,
+      "Roughness": 0.93
+    },
+    {
+      "name": "Study • Seat leather 2",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Seat leather 2"
+    },
+    {
+      "name": "Study • Back leather 2",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Back leather 2"
+    },
+    {
+      "name": "Fabric • Sage linen",
+      "shader": "PBR • Interior finishes",
+      "placements": 4,
+      "Surface": "Textures/Study • Sage linen",
+      "Gain": 5,
+      "Metallic": 0,
+      "Roughness": 0.94
+    },
+    {
+      "name": "Varnish • Crotch walnut",
+      "shader": "PBR • Finished wood",
+      "placements": 19,
+      "Veneer": "Textures/Study • Crotch walnut",
+      "Gain": 4.7,
+      "BaseRoughness": 0.5,
+      "ClearCoat": 0.78,
+      "CoatRoughness": 0.24
+    },
+    {
+      "name": "Varnish • Moulded walnut",
+      "shader": "PBR • Finished wood",
+      "placements": 32,
+      "Veneer": "Textures/Study • Moulded walnut",
+      "Gain": 4.25,
+      "BaseRoughness": 0.42,
+      "ClearCoat": 0.88,
+      "CoatRoughness": 0.2
+    },
+    {
+      "name": "Table • Program",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Table • Program"
+    },
+    {
+      "name": "Table • Loose music",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Table • Loose music"
+    },
+    {
+      "name": "Study • Page edges",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Study • Page edges"
+    },
+    {
+      "name": "Room • Guitar anthology",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Room • Guitar anthology"
+    },
+    {
+      "name": "Varnish • Table inlay",
+      "shader": "PBR • Finished wood",
+      "placements": 1,
+      "Veneer": "Textures/Study • Table inlay",
+      "Gain": 5.7,
+      "BaseRoughness": 0.48,
+      "ClearCoat": 0.95,
+      "CoatRoughness": 0.29
+    },
+    {
+      "name": "Varnish • Carved acanthus",
+      "shader": "PBR • Finished wood",
+      "placements": 12,
+      "Veneer": "Textures/Study • Carved acanthus",
+      "Gain": 3.6,
+      "BaseRoughness": 0.58,
+      "ClearCoat": 0.54,
+      "CoatRoughness": 0.32
+    },
+    {
+      "name": "Varnish • Reeded stiles",
+      "shader": "PBR • Finished wood",
+      "placements": 4,
+      "Veneer": "Textures/Study • Reeded stiles",
+      "Gain": 4.65,
+      "BaseRoughness": 0.55,
+      "ClearCoat": 0.65,
+      "CoatRoughness": 0.28
+    },
+    {
+      "name": "Varnish • Walnut burl",
+      "shader": "PBR • Finished wood",
+      "placements": 28,
+      "Veneer": "Textures/Room • Walnut burl",
+      "Gain": 2.85,
+      "BaseRoughness": 0.52,
+      "ClearCoat": 0.64,
+      "CoatRoughness": 0.29
+    },
+    {
+      "name": "Varnish • Drawer veneer",
+      "shader": "PBR • Finished wood",
+      "placements": 3,
+      "Veneer": "Textures/Study • Drawer veneer",
+      "Gain": 5.8,
+      "BaseRoughness": 0.52,
+      "ClearCoat": 0.7,
+      "CoatRoughness": 0.26
+    },
+    {
+      "name": "Metal • Burnished bronze",
+      "shader": "PBR • Interior finishes",
+      "placements": 6,
+      "Surface": "Textures/Study • Burnished bronze",
+      "Gain": 3.5,
+      "Metallic": 0.76,
+      "Roughness": 0.43
+    },
+    {
+      "name": "Varnish • Short twist",
+      "shader": "PBR • Finished wood",
+      "placements": 2,
+      "Veneer": "Textures/Study • Short twist",
+      "Gain": 3.6,
+      "BaseRoughness": 0.56,
+      "ClearCoat": 0.6,
+      "CoatRoughness": 0.3
+    },
+    {
+      "name": "Varnish • Long twist",
+      "shader": "PBR • Finished wood",
+      "placements": 2,
+      "Veneer": "Textures/Study • Long twist",
+      "Gain": 3.6,
+      "BaseRoughness": 0.56,
+      "ClearCoat": 0.6,
+      "CoatRoughness": 0.3
+    },
+    {
+      "name": "Study • Lamp table top",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Lamp table top"
+    },
+    {
+      "name": "Study • Drawer veneer",
+      "shader": "Lit • Interior surfaces",
+      "placements": 4,
+      "Surface": "Textures/Study • Drawer veneer"
+    },
+    {
+      "name": "Study • Crotch walnut",
+      "shader": "Lit • Interior surfaces",
+      "placements": 6,
+      "Surface": "Textures/Study • Crotch walnut"
+    },
+    {
+      "name": "Study • Satin binding",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Satin binding"
+    },
+    {
+      "name": "Study • Crackled celadon",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Study • Crackled celadon"
+    },
+    {
+      "name": "Study • Russet seed",
+      "shader": "Lit • Interior surfaces",
+      "placements": 107,
+      "Surface": "Textures/Study • Russet seed"
+    },
+    {
+      "name": "Study • Dried boxwood",
+      "shader": "Lit • Interior surfaces",
+      "placements": 136,
+      "Surface": "Textures/Study • Dried boxwood"
+    },
+    {
+      "name": "Study • Wilted sage",
+      "shader": "Lit • Interior surfaces",
+      "placements": 41,
+      "Surface": "Textures/Study • Wilted sage"
+    },
+    {
+      "name": "Stand • Right score",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Stand • Right score"
+    },
+    {
+      "name": "Study • Blacked steel",
+      "shader": "Lit • Interior surfaces",
+      "placements": 3,
+      "Surface": "Textures/Study • Blacked steel"
+    },
+    {
+      "name": "Terracotta",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Terracotta"
+    },
+    {
+      "name": "Room • Dried rose",
+      "shader": "Lit • Interior surfaces",
+      "placements": 3,
+      "Surface": "Textures/Room • Dried rose"
+    },
+    {
+      "name": "Study • Aged reed",
+      "shader": "Lit • Interior surfaces",
+      "placements": 17,
+      "Surface": "Textures/Study • Aged reed"
+    },
+    {
+      "name": "Stand • Left score",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Stand • Left score"
+    },
+    {
+      "name": "Paint • Blacked steel",
+      "shader": "PBR • Interior finishes",
+      "placements": 13,
+      "Surface": "Textures/Study • Blacked steel",
+      "Gain": 4,
+      "Metallic": 0,
+      "Roughness": 0.55
+    },
+    {
+      "name": "Fabric • Canvas shell",
+      "shader": "PBR • Interior finishes",
+      "placements": 1,
+      "Surface": "Textures/Study • Canvas shell",
+      "Gain": 5.5,
+      "Metallic": 0,
+      "Roughness": 0.89
+    },
+    {
+      "name": "Fabric • Gig bag canvas",
+      "shader": "PBR • Interior finishes",
+      "placements": 3,
+      "Surface": "Textures/Study • Gig bag canvas",
+      "Gain": 5.1,
+      "Metallic": 0,
+      "Roughness": 0.9
+    },
+    {
+      "name": "Fabric • Zipped pocket",
+      "shader": "PBR • Interior finishes",
+      "placements": 2,
+      "Surface": "Textures/Study • Zipped pocket",
+      "Gain": 4.7,
+      "Metallic": 0,
+      "Roughness": 0.87
+    },
+    {
+      "name": "Fabric • Canvas welting",
+      "shader": "PBR • Interior finishes",
+      "placements": 13,
+      "Surface": "Textures/Study • Canvas welting",
+      "Gain": 3,
+      "Metallic": 0,
+      "Roughness": 0.8
+    },
+    {
+      "name": "Study • Padded stool",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • Padded stool"
+    },
+    {
+      "name": "Metal • Smoked chrome",
+      "shader": "PBR • Interior finishes",
+      "placements": 17,
+      "Surface": "Textures/Study • Smoked chrome",
+      "Gain": 5.8,
+      "Metallic": 0.81,
+      "Roughness": 0.46
+    },
+    {
+      "name": "Study • Carved acanthus",
+      "shader": "Lit • Interior surfaces",
+      "placements": 12,
+      "Surface": "Textures/Study • Carved acanthus"
+    },
+    {
+      "name": "Study • Moulded walnut",
+      "shader": "Lit • Interior surfaces",
+      "placements": 19,
+      "Surface": "Textures/Study • Moulded walnut"
+    },
+    {
+      "name": "Study • Reeded stiles",
+      "shader": "Lit • Interior surfaces",
+      "placements": 4,
+      "Surface": "Textures/Study • Reeded stiles"
+    },
+    {
+      "name": "Study • End table top",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Study • End table top"
+    },
+    {
+      "name": "Study • Grille cloth",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Study • Grille cloth"
+    },
+    {
+      "name": "Banker green",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Banker green"
+    },
+    {
+      "name": "Study • Ebonised frames",
+      "shader": "Lit • Interior surfaces",
+      "placements": 5,
+      "Surface": "Textures/Study • Ebonised frames"
+    },
+    {
+      "name": "Room • Entry photograph",
+      "shader": "Lit • Interior surfaces",
+      "placements": 2,
+      "Surface": "Textures/Room • Entry photograph"
+    },
+    {
+      "name": "Room • Magazine",
+      "shader": "Lit • Interior surfaces",
+      "placements": 1,
+      "Surface": "Textures/Room • Magazine"
+    }
+  ],
+  "unusedMaterials": [
+    "Room finishes/Room • Piano nameboard",
+    "Room finishes/Study • Canvas shell",
+    "Room finishes/Study • Carpet by door",
+    "Room finishes/Study • Entry mat",
+    "Room finishes/Study • Folded linen",
+    "Room finishes/Study • Gig bag canvas",
+    "Room finishes/Study • Long twist",
+    "Room finishes/Study • Main carpet",
+    "Room finishes/Study • Piano front",
+    "Room finishes/Study • Piano lid",
+    "Room finishes/Study • Piano lower case",
+    "Room finishes/Study • Sage linen",
+    "Room finishes/Study • Short twist",
+    "Room finishes/Study • Table inlay",
+    "Room finishes/Study • Vertical sapele",
+    "Room finishes/Study • Zipped pocket"
+  ]
+}
