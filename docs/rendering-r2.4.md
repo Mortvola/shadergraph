@@ -6,7 +6,7 @@ December 18, 2026 · [Rendering plan](rendering-system.md#r2--environment-render
 
 R2.4 adds global HDR reflections to opaque Standard PBR and graph PBR surfaces in Scene and Output. The existing scene environment controls both diffuse and specular lighting. No new authoring controls, saved fields, material bindings, G-buffer attachments or database changes are needed. Local room reflections belong to R2.6. The panorama background remains an R2.5 feature.
 
-R2.4.0 supplies the [double-precision CPU reference](../tests/rendering/specular-reference.mjs) and [executable checks](../tests/rendering/specular-reference.test.mjs). Run `npm run test:hdr`. R2.4.1 implements preparation. Deferred reflections follow in R2.4.3. The reference integrates all cube texels for filtered levels and uses the [R1 angular quadrature](../tests/rendering/coat-energy.mjs) for the BRDF. It is intentionally independent of GPU sample ordering.
+R2.4.0 supplies the [double-precision CPU reference](../tests/rendering/specular-reference.mjs) and [executable checks](../tests/rendering/specular-reference.test.mjs). Run `npm run test:hdr`. R2.4.1 implements preparation. R2.4.3 applies reflections during deferred lighting. The reference integrates all cube texels for filtered levels and uses the [R1 angular quadrature](../tests/rendering/coat-energy.mjs) for the BRDF. It is intentionally independent of GPU sample ordering.
 
 ### R2.4.1 — Filtered radiance
 
@@ -128,6 +128,33 @@ output = displayP3(directDiffuse + directSpecular + indirect)
 The energy limits preserve the R2.3 diffuse and transmission weights wherever the integrated reflection fits. Under unit radiance, diffuse can use at most 1 − S and the covered substrate at most 1 − Sc. This bounds each layer even at grazing angles. Do not clamp radiance. Skip both coat samples for zero coverage. Full AO suppresses only diffuse. Remove the diffuse-only early return from the combined path. Pure metals still reflect. Nonpositive v or zero intensity yields zero indirect light.
 
 Keep the existing direct-only fallback during loading, absence, failure and replacement. Keep direct lights, shadows, legacy shaders, isolated previews, checkerboards and cascade diagnostics unchanged. Preserve the 16-byte settings uniform. No per-frame asset resolution, filtering, pipeline creation or new bindings on static playback.
+
+#### Implementation and initial measurements
+
+[CombinePass](../src/Renderer/RenderPasses/CombinePass.ts) binds both cube views and the BRDF table with one sampler and the existing uniform. The [environment shader](../src/Renderer/shaders/functions/environmentLighting.ts) samples the base reflection on PBR pixels and skips the coat lookup at zero coverage. No scene migration or material edits are required. Select an HDR in the Scene Inspector and rotate it to see reflections move. Set intensity to zero to check direct lighting alone.
+
+The [linear test](../tests/rendering/diffuse-linear.mjs) isolates diffuse lighting with a zero BRDF table, then uses the real table with black diffuse and color-coded specular levels. It checks off-axis and orthographic reflections, yaw, low roughness, interpolation, separate coat roughness, full AO, direct lights and the sum. The packed fractional mip test allows 0.006 absolute error for coated pixels because hardware interpolation can quantize the blend. The [Output check](../tests/rendering/diffuse-lighting.mjs) compares the real directional gradient cube with a CPU integral through display conversion.
+
+[Controlled GPU measurements](../tests/performance/rendering-r2.4.3-runtime.json) used a uniform 1400 × 1050 G-buffer with two direct lights on Apple M1, Chrome 159, Metal 3. The table shows median combine time over 32 alternating samples after four warmups. These differences include both diffuse and specular environment lighting.
+
+| Surface | Direct only | With environment | Difference |
+| --- | ---: | ---: | ---: |
+| Plain PBR | 0.721 ms | 0.852 ms | +0.131 ms |
+| Full clear coat | 0.918 ms | 1.180 ms | +0.262 ms |
+
+The alternating benchmark deliberately switches bindings and pipelines after playback. The report's aggregate counts include those switches. Static playback and live numeric edits created zero bindings or pipelines and performed no filtering.
+
+The [Music Room run](../tests/performance/rendering-r2.4.3-room.json) used the existing Diffuse Environment Study through a read-only proxy. Inputs match R2.3.4. Direct-only captures matched the PBR baseline and both orders reproduced all captures with 244 draws and 734 warm writes. Worst enabled GPU frame p95 was 15.991 ms, host submission p95 was 2.0 ms and no callback exceeded 25 ms. One first enabled draw took 1,003.8 ms through queue completion. The opposite order took 86.8 ms. A short repeat with fresh browser sessions took 27.4 and 111.2 ms and reproduced the same images. The cause of the outlier remains unconfirmed. Recheck cold activation in R2.4.5.
+
+| Camera | Diffuse | Combined | Initial observation |
+| --- | --- | --- | --- |
+| Reference Photo | [Before](rendering-comparisons/diffuse-room-1.webp) | [After](rendering-comparisons/specular-room-1.webp) | Broader light on the tabletop and brighter piano edges. |
+| Reference Photo 2 | [Before](rendering-comparisons/diffuse-room-2.webp) | [After](rendering-comparisons/specular-room-2.webp) | The piano lid picks up cool highlights from the panorama. |
+| Reference Photo 3 | [Before](rendering-comparisons/diffuse-room-3.webp) | [After](rendering-comparisons/specular-room-3.webp) | More sheen on the table. The leather still lacks the folds in IMG_6763. |
+
+Static views cannot establish temporal stability. Check for sparkle while moving the camera in R2.4.4. The global HDR contains no local room geometry. Revisit room-specific reflections in R2.6.
+
+Run `npm run test:hdr`, `npm run test:environments` and `node tests/rendering/run.mjs`. Set SCENE_HDR_REPORT and HDR_FILE as above for the timed cases. With the local editor API running, use `node tests/performance/run-diffuse-room.mjs 18 257 /tmp/combined` to reproduce the paired captures.
 
 ### R2.4.4 — Acceptance tests
 

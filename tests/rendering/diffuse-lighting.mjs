@@ -1,6 +1,7 @@
 /* global GPUTextureUsage, GPUBufferUsage, GPUMapMode */
 import { check } from '../inspector/input.mjs';
-import { diffuseLighting, lookupDirection } from './diffuse-reference.mjs';
+import { lookupDirection } from './diffuse-reference.mjs';
+import { brdf, indirectLighting, prefiltered } from './specular-reference.mjs';
 
 function display([r, g, b]) {
   return [0.822462 * r + 0.177538 * g, 0.033194 * r + 0.966806 * g,
@@ -9,14 +10,16 @@ function display([r, g, b]) {
 }
 
 // Construct a constant G-buffer with a +Z normal. Coated lanes carry the
-// coverage byte and zero coat roughness in the sign and exponent bits.
-export function payload(metal, ao, coverage) {
-  if (!coverage) return [metal, -1.5, ao];
+// coverage and coat roughness bytes in the sign and exponent bits.
+export function payload(metal, ao, coverage, roughness = 0.5, coatRoughness = 0) {
+  if (!coverage) return [metal, -1 - roughness, ao];
   function lane(value, digit, bias) {
     const bits = ((digit % 2) << 15) | ((bias + Math.floor(digit / 2)) << 10) | Math.round(1023 * value);
     return new Float16Array(new Uint16Array([bits]).buffer)[0];
   }
-  return [lane(metal, coverage % 56, 1), lane(0.5, 0, 17), lane(ao, Math.floor(coverage / 56), 1)];
+  const bits = coverage + 256 * Math.round(coatRoughness * 255);
+  return [lane(metal, bits % 56, 1), lane(roughness, Math.floor(bits / 3136), 17),
+    lane(ao, Math.floor(bits / 56) % 56, 1)];
 }
 
 // Use the renderer's actual frame uniforms and environment binding. Substitute
@@ -30,6 +33,15 @@ export async function verifyDiffuseLighting(renderer, device, draw) {
   const output = target.createView();
   const read = device.createBuffer({ size: 8, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   const base = [0.75, 0.5, 0.25];
+  // At the axis of a 32² gradient cube, r=0.5 interpolates the four
+  // central texels of levels 2 and 3. Symmetry cancels transverse components.
+  const factors = [2, 3].map(level => {
+    const offset = 1 / (32 >> level);
+    const axis = [offset, offset, 1].map(v => v / Math.hypot(offset, offset, 1));
+    return prefiltered(axis, level / 5, 32, (_face, _x, _y, d) => d)[2];
+  });
+  const factor = (factors[0] + factors[1]) / 2;
+  const lut = brdf(1, 0.5), coatLut = brdf(1, 0);
   const initial = combine.environment?.group;
   check(initial, 'Scene did not bind environment lighting');
   try {
@@ -59,12 +71,14 @@ export async function verifyDiffuseLighting(renderer, device, draw) {
       await read.mapAsync(GPUMapMode.READ);
       const actual = [...new Float16Array(read.getMappedRange())];
       read.unmap();
-      const light = lookupDirection([0, 0, 1], yaw).map(v => (128.5 + 100 * (2 / 3) * v) / 64);
-      const expected = display(diffuseLighting(light, base, {
+      const direction = lookupDirection([0, 0, 1], yaw);
+      const light = scale => direction.map(v => (128.5 + 100 * scale * v) / 64);
+      const expected = display(indirectLighting({
+        base, diffuse: light(2 / 3), specular: light(factor), lut, coat: light(1), coatLut,
         intensity, metallic: metal, ao: coverage ? Math.round(ao * 1023) / 1023 : ao, coverage: coverage / 255,
       }));
       check(expected.every((v, i) => Math.abs(actual[i] - v) < 0.004) && actual[3] === 1,
-        'Diffuse lighting ' + [intensity, yaw, metal, ao, coverage] + ' expected ' + expected + ' got ' + actual);
+        'Environment lighting ' + [intensity, yaw, metal, ao, coverage] + ' expected ' + expected + ' got ' + actual);
       check(combine.environment.group === initial, 'Numeric edits or coat switching recreated the bind group');
     }
     check(combine.environment.coat && combine.environment.plain, 'Missing lighting variant');

@@ -10,17 +10,21 @@ import type { SpotShadowBindings } from './SpotShadowPass';
 
 class EnvironmentLighting {
   readonly layout = gpu.device.createBindGroupLayout({
-    label: 'Diffuse environment lighting',
+    label: 'Environment lighting',
     entries: [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: 'cube' } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform', minBindingSize: 16 } },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: 'cube' } },
+      { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
     ],
   });
   readonly shader = gpu.device.createShaderModule({
     label: 'Deferred environment lighting', code: deferredCombineShader(true),
   });
-  private readonly sampler = gpu.device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  private readonly sampler = gpu.device.createSampler({
+    minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear',
+  });
   private current?: SceneEnvironmentBinding;
   private group?: GPUBindGroup;
   plain?: GPURenderPipeline;
@@ -29,12 +33,14 @@ class EnvironmentLighting {
   bind(binding: SceneEnvironmentBinding) {
     if (this.current !== binding || !this.group) {
       this.group = gpu.device.createBindGroup({
-        label: 'Diffuse environment lighting',
+        label: 'Environment lighting',
         layout: this.layout,
         entries: [
           { binding: 0, resource: binding.cube.diffuse },
           { binding: 1, resource: this.sampler },
           { binding: 2, resource: { buffer: binding.uniform } },
+          { binding: 3, resource: binding.cube.specular },
+          { binding: 4, resource: binding.brdf },
         ],
       });
       this.current = binding;

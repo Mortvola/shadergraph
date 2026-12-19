@@ -401,7 +401,7 @@ test('scene environment playback has bounded uploads and releases resources acro
   if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
 });
 
-test('linear deferred diffuse matches material, camera and shadow references before display conversion', async () => {
+test('linear diffuse and specular match material, camera and shadow references', async () => {
   const linear = {
     name: 'linear-deferred-readback',
     enforce: 'pre',

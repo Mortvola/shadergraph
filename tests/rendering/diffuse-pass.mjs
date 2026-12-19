@@ -11,7 +11,7 @@ import { payload } from './diffuse-lighting.mjs';
 
 // One controlled G-buffer pixel through the production combine pass. Create
 // fresh pass resources on each device, including its disabled shadow bindings.
-export async function withDiffusePass(verify, shadows = false) {
+export async function withDiffusePass(verify, shadows = false, [width, height] = [1, 1]) {
   const device = gpu.device;
   const resources = [];
   const keep = resource => { resources.push(resource); return resource; };
@@ -19,7 +19,7 @@ export async function withDiffusePass(verify, shadows = false) {
     size, usage: usage | GPUBufferUsage.COPY_DST,
   }));
   const texture = (format = 'rgba16float', layers = 1) => keep(device.createTexture({
-    size: [1, 1, layers], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING |
+    size: [width, height, layers], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING |
       GPUTextureUsage.COPY_SRC,
   }));
   const write = (target, values) => device.queue.writeBuffer(target, 0, new Float32Array(values));
@@ -48,7 +48,8 @@ export async function withDiffusePass(verify, shadows = false) {
       write(directional.buffer, data);
     }
     const pass = new CombinePass(...views, directional, [], getDisabledSpotShadowBindings());
-    async function pixel(binding, { metal = 0, ao = 1, coverage = 0, x = 0, ortho = false, rotation = 0,
+    async function pixel(binding, { metal = 0, ao = 1, coverage = 0, roughness, coatRoughness,
+      x = 0, ortho = false, rotation = 0, timer,
       translation = [0, 0, 0], lights = 0, occluded = false, debug = false, checker = false, legacy = false } = {}) {
       write(uniforms[0], ortho ? mat4.ortho(-1, 1, -1, 1, 0.1, 100) : mat4.perspective(1, 1, 0.1, 100));
       write(uniforms[2], mat4.setTranslation(mat4.rotationY(rotation), translation));
@@ -62,14 +63,15 @@ export async function withDiffusePass(verify, shadows = false) {
           depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: occluded ? 0 : 1,
         } }).end();
       }
-      const [z, w, alpha] = payload(metal, ao, coverage);
+      const [z, w, alpha] = payload(metal, ao, coverage, roughness, coatRoughness);
       const colors = [[1, 1, 1, alpha], [x, 0, -4, 1], legacy ? [0, 0, 1, 0] : [0, 0, z, w], [0, 0, 0, 0]];
       for (const [i, view] of views.entries()) {
         encoder.beginRenderPass({ colorAttachments: [
           { view, clearValue: colors[i], loadOp: 'clear', storeOp: 'store' },
         ] }).end();
       }
-      pass.render(output.createView(), encoder, frame, checker, debug, undefined, !!coverage, binding);
+      pass.render(output.createView(), encoder, frame, checker, debug, timer?.writes, !!coverage, binding);
+      if (timer) return timer.measure(encoder);
       encoder.copyTextureToBuffer({ texture: output }, { buffer: read }, [1, 1]);
       device.queue.submit([encoder.finish()]);
       await read.mapAsync(GPUMapMode.READ);

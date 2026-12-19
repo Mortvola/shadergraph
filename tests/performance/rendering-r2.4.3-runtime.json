@@ -1,0 +1,203 @@
+{
+  "product": "Chrome/159.0.8154.108",
+  "sourceBytes": 6010815,
+  "sha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b",
+  "adapter": "metal-3",
+  "width": 800,
+  "height": 450,
+  "warmup": 30,
+  "frames": 180,
+  "lighting": {
+    "size": [
+      1400,
+      1050
+    ],
+    "plainDirect": {
+      "samples": 32,
+      "medianMs": 0.721,
+      "p95Ms": 1.376
+    },
+    "plainEnvironment": {
+      "samples": 32,
+      "medianMs": 0.852,
+      "p95Ms": 1.638
+    },
+    "coatDirect": {
+      "samples": 32,
+      "medianMs": 0.918,
+      "p95Ms": 1.442
+    },
+    "coatEnvironment": {
+      "samples": 32,
+      "medianMs": 1.18,
+      "p95Ms": 1.638
+    }
+  },
+  "timing": {
+    "unassigned": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.8
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.4
+      },
+      "over25ms": 0,
+      "drainMs": 3.8,
+      "elapsedMs": 3002.8,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 0,
+      "tables": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0,
+      "specularMips": 0
+    },
+    "static": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 2.1,
+      "elapsedMs": 3002.9,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 0,
+      "tables": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0,
+      "specularMips": 0
+    },
+    "intensity": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.8
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 3,
+      "elapsedMs": 3002.5,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 180,
+      "tables": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0,
+      "specularMips": 0
+    },
+    "rotation": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 3,
+      "elapsedMs": 3002.9,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 180,
+      "tables": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0,
+      "specularMips": 0
+    },
+    "combined": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.2
+      },
+      "over25ms": 0,
+      "drainMs": 3,
+      "elapsedMs": 3001.9,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 180,
+      "tables": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0,
+      "specularMips": 0
+    }
+  },
+  "initialMs": 175.8,
+  "swap": {
+    "samples": 3,
+    "medianMs": 109.3,
+    "p95Ms": 123.3
+  },
+  "reopen": {
+    "samples": 4,
+    "medianMs": 117.75,
+    "p95Ms": 143.5
+  },
+  "counts": {
+    "lookups": 21,
+    "requests": 52,
+    "downloads": 11,
+    "uploads": 11,
+    "uniforms": 11,
+    "destroyed": 11,
+    "writes": 642,
+    "tables": 1,
+    "groups": 56,
+    "pipelines": 3,
+    "filters": 22,
+    "specularMips": 96
+  },
+  "usage": {
+    "residentBytes": 262144,
+    "allocatedBytes": 262144,
+    "peakBytes": 34062320
+  }
+}

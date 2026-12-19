@@ -1,4 +1,5 @@
 /* global GPUTextureUsage, document, GPUMapMode, GPUBufferUsage, GPUShaderStage */
+import { brdfTable } from '../../src/Environment/BrdfTable';
 import { runInAction } from 'mobx';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import Renderer from '../../src/Renderer/Renderer';
@@ -178,8 +179,10 @@ async function checkMappedEnvironment(device, renderer, lab, render, original, f
     lab.light.transformRuntime.enabled = false;
     const off = await render(original);
     check(!renderer.scene.getLights().length, 'Expected environment-only lighting');
-    renderer.environment = { binding: { cube: { diffuse: texture.createView({ dimension: 'cube' }) }, uniform },
-      flush() {} };
+    const view = texture.createView({ dimension: 'cube' });
+    renderer.environment = {
+      binding: { cube: { diffuse: view, specular: view }, uniform, brdf: await brdfTable() }, flush() {},
+    };
     const on = await render(original);
     check(!same(on, off), 'No environment illumination on PBR geometry');
     check(same(on, await render(flat)), 'Flat map changed indirect lighting');

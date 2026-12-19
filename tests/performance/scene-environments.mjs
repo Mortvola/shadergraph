@@ -1,4 +1,4 @@
-/* global GPUComputePassEncoder, document, window, performance, setTimeout */
+/* global GPUBufferUsage, GPUMapMode, GPUComputePassEncoder, document, window, performance, setTimeout */
 import { brdfBytes, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
@@ -9,6 +9,7 @@ import CubeProps from '../../src/Renderer/Properties/CubeProps';
 import Renderer from '../../src/Renderer/Renderer';
 import { store } from '../../src/State/store';
 import { check } from '../inspector/input.mjs';
+import { withDiffusePass } from '../rendering/diffuse-pass.mjs';
 import { playbackTimes, stats } from './frame-times.mjs';
 
 async function until(condition, message) {
@@ -51,7 +52,7 @@ function instrument(device) {
   restore.push(() => { GPUComputePassEncoder.prototype.dispatchWorkgroups = dispatch; });
   const label = 'Scene environment settings';
   wrap(device, 'createBindGroup', create => descriptor => {
-    if (descriptor.label === 'Diffuse environment lighting') counts.groups++;
+    if (descriptor.label === 'Environment lighting') counts.groups++;
     return create(descriptor);
   });
   wrap(device, 'createRenderPipeline', create => descriptor => {
@@ -81,6 +82,48 @@ function instrument(device) {
     return write(buffer, ...args);
   });
   return { counts, restore() { for (const reset of restore) reset(); } };
+}
+
+// Isolate the combine pass from geometry. Fill every pixel with the same
+// material and alternate ordering to reduce bias from changes in GPU clocks.
+async function measureLighting(device, binding) {
+  if (!device.features.has('timestamp-query')) return null;
+  const querySet = device.createQuerySet({ type: 'timestamp', count: 2 });
+  const resolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+  const read = device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const timer = {
+    writes: { querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 },
+    async measure(encoder) {
+      encoder.resolveQuerySet(querySet, 0, 2, resolve, 0);
+      encoder.copyBufferToBuffer(resolve, 0, read, 0, 16);
+      device.queue.submit([encoder.finish()]);
+      await read.mapAsync(GPUMapMode.READ);
+      const [start, end] = new BigUint64Array(read.getMappedRange());
+      read.unmap();
+      return Number(end - start) / 1e6;
+    },
+  };
+  const size = [1400, 1050];
+  const variants = [
+    ['plainDirect', undefined, 0], ['plainEnvironment', binding, 0],
+    ['coatDirect', undefined, 255], ['coatEnvironment', binding, 255],
+  ];
+  const samples = Object.fromEntries(variants.map(([name]) => [name, []]));
+  try {
+    await withDiffusePass(async pixel => {
+      for (let step = 0; step < 36; step++) {
+        for (const [name, environment, coverage] of variants.reverse()) {
+          const ms = await pixel(environment, { timer, coverage, lights: 2, coatRoughness: 0.2 });
+          if (step >= 4) samples[name].push(ms);
+        }
+      }
+    }, false, size);
+    return { size, ...Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, stats(values)])) };
+  } finally {
+    querySet.destroy();
+    resolve.destroy();
+    read.destroy();
+  }
 }
 
 window.measureSceneEnvironments = async (fixtures, frames) => {
@@ -183,6 +226,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
       await assign(main.alternate);
       swaps.push(await assign(main.asset));
     }
+    const lighting = frames >= 180 ? await measureLighting(device, live.binding) : undefined;
     const revision = scene.environmentRevision;
     store.project.releaseScenes(scene);
     await until(() => environmentCubes.usage.allocatedBytes === brdfBytes, 'Initial project leaked');
@@ -215,7 +259,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     const error = await device.popErrorScope();
     check(!error, error?.message);
     return { adapter: device.adapterInfo.architecture, width: canvas.width, height: canvas.height, warmup, frames,
-      timing, initialMs: +initialMs.toFixed(2), swap: stats(swaps), reopen: stats(switches),
+      lighting, timing, initialMs: +initialMs.toFixed(2), swap: stats(swaps), reopen: stats(switches),
       counts, usage: environmentCubes.usage };
   } finally {
     store.project?.releaseScenes(store.scene);
