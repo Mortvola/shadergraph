@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R2.7.0 reflection feasibility complete](rendering-r2.7.md), December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R2.7.1 planar reflection prototype complete](rendering-r2.7.md#prototype-results), December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the R2.6.8 findings to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. Evaluate optional reflections independently in R2.7 before the R2.8 room review. R4 retains its camera rendering scope.
 
@@ -343,7 +343,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.6.8 — [Interior lighting audit](rendering-r2.6.8.md#work-and-acceptance-criteria).** The [matched review](rendering-r2.6.8.md#r2684--findings-and-priorities) covers camera travel, shadow costs and recommended R3 tests.
 - [ ] **R2.7 — [Optional reflections](rendering-r2.7.md).** Evaluate the entrance mirror and screen-space reflections independently. Keep both off by default.
   - [x] **R2.7.0 — Architecture, feasibility and budgets.** [Review assumptions and limits](rendering-r2.7.md#resource-and-frame-budgets).
-  - [ ] **R2.7.1 — Planar reflection prototype.** Verify reflected view, clipping, culling and depth on an asymmetric fixture.
+  - [x] **R2.7.1 — Planar reflection prototype.** [Fixture results and limitations](rendering-r2.7.md#prototype-results).
   - [ ] **R2.7.2 — Entrance mirror evaluation.** Compare the fixed photograph and moving reflection in the Music Room.
   - [ ] **R2.7.3 — Screen-space reflection prototype.** Trace opaque hits and validate linear radiance.
   - [ ] **R2.7.4 — Roughness, edge fading and fallback.** Test probe and global transitions during motion.
@@ -414,4 +414,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement the [R2.7.1 planar reflection prototype](rendering-r2.7.md#r271--planar-reflection-prototype) in an isolated rendering test. Start with one mirror and a labeled scene. Preserve both room controls.
+**Next step.** Run the [R2.7.2 entrance mirror evaluation](rendering-r2.7.md#r272--entrance-mirror-evaluation) with a temporary override. Preserve both room controls.

@@ -39,6 +39,7 @@
     "test:environments": "node tests/scene-history/run.mjs --environments",
     "test:scene-history": "node tests/scene-history/run.mjs",
     "test:hdr": "node --test tests/rendering/radiance.test.mjs tests/rendering/environment-manager.test.mjs tests/rendering/diffuse-reference.test.mjs tests/rendering/specular-reference.test.mjs tests/rendering/background-reference.test.mjs tests/rendering/reflection-probe-reference.test.mjs",
+    "test:planar": "node --test tests/rendering/planar-view.test.mjs && node tests/rendering/run-planar.mjs",
     "test:rendering": "npm run test:hdr && node tests/rendering/run.mjs && npm run bench:rendering -- --frames 3 && npm run bench:rendering -- --maps --frames 3 && npm run bench:rendering -- --coat --frames 3 && npm run bench:geometry && npm run bench:mesh && npm run test:bevels && npm run test:finishes",
     "test:finishes": "node tests/rendering/finishes/run.mjs",
     "test:bevels": "node tests/rendering/showcase/run.mjs",

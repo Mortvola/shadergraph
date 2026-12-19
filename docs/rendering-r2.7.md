@@ -46,6 +46,21 @@ Use **+0.50 ms paired GPU frame p95** as the initial investigation threshold per
 4. Render the reflected opaque scene and decals into private targets. Capture linear lighting with the global environment. Use the reflected view for view-dependent shading and background orientation. Composite only the visible mirror face with projective coordinates and a depth-equal, depth-read-only pass after deferred lighting and before forward passes. Preserve the frame, occluders and original ID. Keep the original face available for fallback.
 5. Verify double reflection restores the pose, points on the plane stay fixed, labeled features land within one output pixel of analytic projection, and off-screen objects appear in the mirror. Check perspective and orthographic lenses, negative and nonuniform scale, camera crossing, near clipping, partial visibility and an invisible mirror. Confirm no second simulation tick, duplicate shadow refresh or main camera change.
 
+### Prototype results
+
+Completed December 19, 2026. Run `npm run test:planar` with WebGPU Chrome. Append `-- /tmp/r271` to write the control, mirror, moved, partial and orthographic PNGs. The [fixture](../tests/rendering/planar.mjs) builds its own scene in memory. [Vite hooks](../tests/rendering/planar-build.mjs) run only in this test build. The editor and both room projects are unchanged.
+
+The [view calculation](../tests/rendering/planar-view.mjs) clips the front polygon against all six WebGPU planes, reflects the camera and reverses its local X axis to retain ordinary winding. The composite reverses the horizontal crop coordinate once. The test capture omits the cube shader's additional flip. A 1 mm oblique clip bias rejects points 0.5 mm in front of the surface and retains points 2 mm in front. Moving the magenta wall out from behind the mirror left the tested interior pixels identical.
+
+The [pass](../tests/rendering/planar-pass.mjs) replays opaque mesh and decal batches against private targets, then shades them after the main point and spot shadows are ready. It samples linear radiance only on the front face at equal depth. The test checked the following at 480 × 360.
+
+- The off-camera R7 reads backwards. The colored axes and moving green marker follow the reflected projection. Marker centroid errors were 0.683 px head-on and with reversed X scale, 0.965 px after moving the marker, 0.799 px with a clipped mirror and 0.200 px with the orthographic lens.
+- The capture measured 2.0 in the blue channel of the +Z sky before display conversion. All capture values were finite. The frame, foreground samples and center picking ID matched the control.
+- Playback advanced once per frame. Point and spot shadow owners and refresh counts matched the control. The main camera pose stayed fixed. Disabled, off-screen, behind-camera and near-clipped inserts skipped capture. Switching views invalidated the capture. Disposal restored the control pixel for pixel.
+- At 192 × 240 the head-on error was 1.054 px. The wide fixture uses 256 × 224 (2,981,888 logical texture bytes) to meet the one-pixel requirement. The narrower room mirror still needs its own resolution comparison.
+
+**Limits.** One Output view, one dedicated opaque cube batch and a fixed shadow pool. Directional shadows fall back to the original insert because main-view cascades do not guarantee reflected coverage. The fixture exercises the decal pass with an empty list. Projected decals, device loss, allocation pressure and performance remain unverified. The isolated shader variant reserves the cube capture path for the mirror, so do not refresh probes in this build.
+
 ## R2.7.2 — Entrance mirror evaluation
 
 Use the front of project 19's **Entry mirror → Reflection from IMG 6761** insert. The study object ID is 224055, material 503. Override only that placement, leaving the frame and shared material intact. Its front is 0.657 × 0.821 m at world (1.0272, 1.641, 3.0767), facing −Z. Resolve the transform from the live hierarchy and verify the expected face. IDs and dimensions belong to this fixture only.
