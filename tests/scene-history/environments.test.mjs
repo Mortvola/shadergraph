@@ -1,0 +1,134 @@
+/* global fetch, FormData, Blob */
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { readFile, readdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { env } from 'node:process';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { compassPanorama, panorama } from '../rendering/fixtures/radiance.mjs';
+import { radianceLimits } from '../../src/Environment/Radiance.ts';
+
+const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: server, TEST_UPLOADS_DIR: uploads } = env;
+assert(origin && server && uploads, 'Run npm run test:environments');
+const { Client } = createRequire(join(server, 'package.json'))('pg');
+
+async function request(method, path, data, expected) {
+  const headers = { Accept: 'application/json' };
+  const form = data instanceof FormData;
+  if (!form) headers['Content-Type'] = 'application/json';
+  const response = await fetch(origin + '/api/' + path, {
+    method, headers, body: form ? data : JSON.stringify(data),
+  });
+  if (expected ? response.status !== expected : !response.ok) {
+    assert.fail(`${method} ${path} returned ${response.status} ${(await response.text()).slice(0, 400)}`);
+  }
+  if (expected) {
+    await response.body?.cancel();
+    return;
+  }
+  if (path.endsWith('/file')) return new Uint8Array(await response.arrayBuffer());
+  const text = await response.text();
+  return text && JSON.parse(text);
+}
+
+function upload(parent, bytes, expected, filename = 'Studio.hdr', type = 'environments') {
+  const form = new FormData();
+  form.append('file', new Blob([bytes]), filename);
+  return request('POST', type + '?parentId=' + parent, form, expected);
+}
+
+async function files() {
+  try {
+    return await readdir(join(uploads, 'environments'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return [];
+  }
+}
+
+test('the server validates with the same versioned Radiance implementation as the editor', async () => {
+  const validator = await readFile(join(server, 'app/services/Radiance.ts'));
+  assert.deepEqual(validator, await readFile('src/Environment/Radiance.ts'));
+});
+
+test('reject invalid uploads and roll back a failed folder association without leaving files', async () => {
+  const { rootFolder } = await request('POST', 'projects');
+  const bytes = compassPanorama();
+  await request('POST', 'environments?parentId=' + rootFolder, {}, 422);
+  await upload(rootFolder, bytes.subarray(0, -1), 422);
+  await upload(rootFolder, panorama(2, [255, 0, 0, 255, 0, 0, 0, 0]), 422);
+  await upload(rootFolder, bytes, 422, 'Studio.png');
+  await upload(rootFolder, new Uint8Array(radianceLimits.fileBytes + 1), 422);
+  await upload(rootFolder + 'x', bytes, 422);
+  await upload(2147483647, bytes, 422);
+  await request('POST', 'folders/item', { parentId: rootFolder, type: 'environment', itemId: 1, name: 'fake' }, 422);
+  assert.deepEqual(await request('GET', 'folders/' + rootFolder), []);
+  assert.deepEqual(await files(), []);
+});
+
+test('import, reopen, move, rename, reference protection and cleanup', async t => {
+  const db = new Client({ host: env.DB_HOST, port: Number(env.DB_PORT), user: env.DB_USER, database: env.DB_DATABASE });
+  await db.connect();
+  t.after(() => db.end());
+  const { rootFolder, id: projectId } = await request('POST', 'projects');
+  const folder = await request('POST', 'folders', { parentId: rootFolder, name: 'Light' });
+  const bytes = compassPanorama();
+  const item = await upload(folder.id, bytes);
+  assert.equal(item.type, 'environment');
+  assert.equal(item.parentId, folder.id);
+  assert.deepEqual(await request('GET', 'folders/' + folder.id), [item]);
+  const id = item.itemId;
+  const path = 'environments/' + id;
+  const metadata = { id, projectId, name: 'Studio.hdr', width: 16, height: 8, importerVersion: 1, revision: 1 };
+  assert.deepEqual(await request('GET', path), metadata);
+  assert.deepEqual(await request('GET', path + '/file'), bytes);
+  assert.equal((await files()).length, 1);
+  await upload(item.id, bytes, 422);
+  await request('PATCH', path, { name: 'x', revision: 4, filename: 'other.hdr' }, 422);
+  await request('PATCH', path, { name: '  ' }, 422);
+  await request('PATCH', path, { name: 'Evening' });
+  assert.equal((await request('GET', 'folders/' + folder.id))[0].name, 'Evening');
+  const entry = 'folders/' + item.id;
+  await request('PATCH', entry, { parentId: rootFolder, name: 'Day' });
+  assert.deepEqual(await request('GET', path), { ...metadata, name: 'Day' });
+  const other = await request('POST', 'projects');
+  await request('PATCH', entry, { parentId: other.rootFolder }, 422);
+
+  // R2.2 will expose the scene assignment through the editor.
+  const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Room' });
+  const assign = value => db.query('UPDATE scenes SET environment_id = $1 WHERE id = $2', [value, scene.itemId]);
+  await assign(id);
+  await request('DELETE', path, undefined, 409);
+  await request('DELETE', entry, undefined, 409);
+  assert.deepEqual(await request('GET', path + '/file'), bytes);
+  await assign(null);
+  await request('DELETE', entry);
+  await request('GET', path, undefined, 404);
+  await request('GET', path + '/file', undefined, 404);
+  await assert.rejects(assign(id), { code: '23503' });
+  const second = await upload(folder.id, bytes, undefined, 'Second.HDR');
+  await request('DELETE', 'environments/' + second.itemId);
+  assert.deepEqual(await request('GET', 'folders/' + folder.id), []);
+  for (let i = 0; i < 50 && (await files()).length; i++) await delay(50);
+  assert.deepEqual(await files(), []);
+  assert.deepEqual((await db.query('SELECT id FROM environments')).rows, []);
+});
+
+test('existing texture and model uploads still use their own storage and retrieval paths', async () => {
+  const { rootFolder } = await request('POST', 'projects');
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  for (const [type, filename, suffix] of [['texture', 'sample.png', '/file'], ['model', 'sample.fbx', '']]) {
+    const source = type === 'model' ? await readFile('tests/rendering/fixtures/fold.fbx')
+      : Buffer.from(png, 'base64');
+    const item = await upload(rootFolder, source, undefined, filename, type + 's');
+    assert.equal(item.type, type);
+    const path = type + 's/' + item.itemId;
+    const response = await fetch(origin + '/api/' + path + suffix);
+    assert.equal(response.status, 200);
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), new Uint8Array(source));
+    await request('DELETE', path);
+  }
+  assert.deepEqual(await request('GET', 'folders/' + rootFolder), []);
+});

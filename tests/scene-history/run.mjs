@@ -11,7 +11,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const workspace = fileURLToPath(new URL('../../', import.meta.url));
 const serverRepo = resolve(workspace, process.env.GAME_SERVER_DIR ?? '../game-server');
-const fixture = fileURLToPath(new URL('./scene-history.test.cjs', import.meta.url));
+const environmentTests = process.argv.includes('--environments');
+const fixture = environmentTests
+  ? 'tests/scene-history/environments.test.mjs' : 'tests/scene-history/scene-history.test.cjs';
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', ...options });
@@ -53,6 +55,7 @@ try {
     LOG_LEVEL: 'warn',
     SESSION_DRIVER: 'memory',
     DRIVE_DISK: 'public',
+    TEST_UPLOADS_DIR: join(temp, 'uploads'),
     DB_HOST: '127.0.0.1',
     DB_PORT: String(dataPort),
     DB_USER: 'history_test',
@@ -67,7 +70,7 @@ try {
   if (process.argv.includes('--reference-plans')) {
     run('psql', [...connection, '-f', join(workspace, 'tests/scene-history/reference-plans.sql')]);
   }
-  if (!inspector) {
+  if (!inspector && !environmentTests) {
     run('psql', [...connection, '-c', `
         CREATE TABLE fixture_rejections (scene_id integer PRIMARY KEY);
         CREATE TABLE fixture_invalidations (scene_id integer);
@@ -75,7 +78,8 @@ try {
   }
   const log = openSync(serverLog, 'w');
   try {
-    server = spawn(process.execPath, ['--import=ts-node-maintained/register/esm', inspector ? 'bin/server.ts' : 'tests/reference-fixture.mjs'], {
+    const entry = inspector || environmentTests ? 'bin/server.ts' : 'tests/reference-fixture.mjs';
+    server = spawn(process.execPath, ['--import=ts-node-maintained/register/esm', entry], {
       cwd: serverRepo, env, stdio: ['ignore', log, log],
     });
   } finally {

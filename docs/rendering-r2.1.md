@@ -23,3 +23,29 @@ Follow [Radiance scanline and color reconstruction](https://raw.githubuserconten
 Run `npm run test:hdr` with Node 24. The same suite runs first in `npm run test:rendering`. The [tests](../tests/rendering/radiance.test.mjs) cover exact numeric output, cropped byte views, size limits, packet boundaries, every truncated prefix of the compass image and a full-resolution decode. An independent ImageMagick 64 × 32 white-to-black gradient decoded to 1.00390625 at the top and zero at the bottom.
 
 Reuse the [generated compass panorama](../tests/rendering/fixtures/radiance.mjs) for R2.1.4. The red top is +Y and green bottom is −Y. Across the equator the labels run from the bright gold +Z seam through blue −X, cyan −Z and magenta +X back to gold +Z. Compare both sides of the seam and sample the center of each cube face before display conversion.
+
+## R2.1.1 — Server storage and API
+
+The sibling `game-server` repository adds migration `1732487084682_environments`. Apply it with `node ace migration:run` in the server repository when deploying the API. The migration creates project-owned environments and a nullable, indexed `scenes.environment_id` foreign key. Existing scenes begin unassigned. Scene assignment, intensity, yaw and background controls remain in R2.2. The scene assignment endpoint must enforce project ownership when added.
+
+### Editor integration contract
+
+| Request | Result |
+| --- | --- |
+| `POST /api/environments?parentId=<folderId>` | Send a multipart field named `file` with a .hdr filename. Returns a folder item of type `environment`. Its `id` identifies the entry. Use `itemId` for the asset endpoints below. |
+| `GET /api/environments/:id` | Returns `id`, `projectId`, `name`, `width`, `height`, `importerVersion` and `revision`. The storage filename stays private. |
+| `GET /api/environments/:id/file` | Streams the original bytes as application/octet-stream. A missing record or source returns 404. |
+| `PATCH /api/environments/:id` | Accepts only a nonempty name of up to 255 characters. Updates the folder listing and returns metadata. |
+| `DELETE /api/environments/:id` | Deletes an unused environment and its folder entry. A referencing scene blocks deletion with 409. |
+
+Use the existing folder API for listing, same-project moves, rename and deletion by entry ID. Creating an environment through the generic folder item endpoint is prohibited. Upload requires a folder belonging to a project. The server derives project ownership from its ancestors. Invalid HDR content, malformed parent IDs and unsupported metadata edits return 422. The multipart parser may reject oversized requests before the importer runs.
+
+The upload handler checks the file size before reading the temporary file. It validates the complete RGBE stream independently of the client. To keep both repositories buildable independently, the server carries a byte-identical copy of the editor's Radiance module at `app/services/Radiance.ts`. Synchronize it from `src/Environment/Radiance.ts` when changing the contract. The integration suite checks equality. The server uses only the validation path.
+
+Each import receives a unique storage path under `uploads/environments` and content revision 1. Renaming or moving preserves that revision. Source replacement is outside this milestone. The asset and folder records commit together. Failed transactions remove the uploaded file or queue a retry. Successful deletion queues cleanup in the same transaction as the record removal. Rolling back this migration drops scene assignments and environment records and queues the files for cleanup.
+
+### Verification
+
+Run `npm run test:environments` from the editor with the sibling server and PostgreSQL tools available. The [integration tests](../tests/scene-history/environments.test.mjs) use disposable PostgreSQL and an isolated upload directory. They cover validator parity, rejected imports, failed folder association, metadata, original bytes, project boundaries, rename, scene references, deletion through both endpoints, cleanup and existing texture and model uploads. Run `npm run test:scene-history` for the wider regression suite.
+
+On December 18, 2026 all four integration tests and 187 scene-history tests passed. A separate disposable database check rolled back the migration with a populated environment, verified folder removal and the cleanup queue, then reapplied the migration.

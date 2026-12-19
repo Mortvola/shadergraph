@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.1.0 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.1.1 is next.
+**Status — R2.1.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.1.2 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -297,7 +297,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 - [x] **R2.0 — Architecture and baseline.** Define asset ownership, HDR color handling, compatibility, memory targets and a repeatable overlapping playback benchmark.
 - [ ] **R2.1 — Environment assets.** Import and persist HDR panoramas. Validate references and implement shared GPU resources, cancellation, eviction and device recovery.
   - [x] **R2.1.0 — HDR format and decoder.** Define the [Radiance contract](rendering-r2.1.md), validate full payloads and test linear half-float decoding.
-  - [ ] **R2.1.1 — Server storage.** Add the database migration, environment records, validated source uploads, file retrieval, references and cleanup.
+  - [x] **R2.1.1 — Server storage.** Add the [environment API](rendering-r2.1.md#r211--server-storage-and-api), database migration, validated source uploads, retrieval, reference protection and cleanup.
   - [ ] **R2.1.2 — Editor integration.** Import environments, manage project items and show Inspector metadata.
   - [ ] **R2.1.3 — GPU resource management.** Share asynchronous loads, handle cancellation and stale results, release leases and recover from device loss.
   - [ ] **R2.1.4 — Cubemap conversion.** Upload linear HDR and verify cube orientation, seams and radiance against the compass fixture.
@@ -370,4 +370,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R2.1.1 server storage and validation using the R2.1.0 contract and fixtures.
+**Next step.** Implement R2.1.2 environment import, project items and Inspector metadata in the editor.
