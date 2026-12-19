@@ -9,7 +9,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const drawable = n => n.meshDrawable ?? n.cubeDrawable;
 export const names = ['Reference Photo', 'Reference Photo 2', 'Reference Photo 3'];
 
-export async function room(renderer, projectId, sceneId) {
+export async function room(renderer, projectId, sceneId, placements = 1159) {
   const project = store.project = new Project();
   await project.open(projectId);
   const scene = await project.getAllItemsOfType('scene').find(x => x.itemId === sceneId)?.getItem();
@@ -25,7 +25,7 @@ export async function room(renderer, projectId, sceneId) {
     node.children.forEach(visit);
   }
   visit(scene.root);
-  check(nodes.length === 1159 && names.every(name => cameras.has(name)), 'Expected the refined Geometry Study');
+  check(nodes.length === placements && names.every(name => cameras.has(name)), 'Expected the refined Geometry Study');
   const saved = { defaultCamera: scene.defaultCamera, defaultCameraRevision: scene.defaultCameraRevision };
   return {
     scene, nodes,

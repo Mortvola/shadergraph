@@ -2,7 +2,7 @@
 
 December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Probe review](rendering-r2.6.md#r267--music-room-visual-and-performance-review)
 
-**Status — Inventory and independent copy verified.** Geometry and lighting changes are pending. The aim is to explain the nighttime photographs with one lighting setup across all three cameras and identify what the renderer needs next.
+**Status — Mirror wall and hallway verified in project 19.** The nighttime lighting baseline is next. The aim is to explain the nighttime photographs with one lighting setup across all three cameras and identify what the renderer needs next.
 
 ## Photographic references
 
@@ -68,7 +68,9 @@ Two Feit Electric adjustable white A21 LEDs with E26 bases are set to **3000 K**
 
 - [x] **R2.6.8.0 — Reference record.** Consolidate measurements, derived values, lighting conditions and uncertainties.
 - [x] **R2.6.8.1 — Inventory and independent copy.** Read the R2.6.7 study (local project 18, scene 257). Inventory lights by name, placement, type, color, intensity, attenuation, shadows and intended role. Trace ambient terms, environment settings, fixed reflections, baked shading, material gains and legacy surfaces. Compare the saved architecture with the measurements. Create a separate project with independent assets before editing. Record its IDs, verify ownership and compare all three Output views to the control after reopening.
-- [ ] **R2.6.8.2 — Geometry.** Fit the vault, partition, openings and fixture in the copy. Model enough surrounding geometry to block implausible light paths. Record residual measurement errors and uncertain dimensions. Keep the cameras and initial lighting fixed for geometry comparisons. Reassess the earlier 2.444 m tall probe box against the vault and open boundaries.
+- [x] **R2.6.8.2 — Geometry.** Fit the vault, partition, openings and fixture in the copy. Model enough surrounding geometry to block implausible light paths. Record residual measurement errors and uncertain dimensions. Keep the cameras and initial lighting fixed for geometry comparisons. Reassess the earlier 2.444 m tall probe box against the vault and open boundaries.
+- [x] **R2.6.8.2.1 — Room dimension correction.** Fit the measured piano and partial wall widths. Reposition furnishings without resizing them and recalibrate the three Output views. Preserve opening sizes and fixture offsets.
+- [x] **R2.6.8.2.2 — Mirror wall and hallway.** Set the span from the door wall to the near hallway edge to 152″ and preserve the 42″ × 96″ opening.
 - [ ] **R2.6.8.3 — Lighting baseline.** Preserve the initial control. Disable compensating lights in groups and isolate baked contributions where possible. Capture the entrance fixture alone, then add spill from the adjoining room. Keep the hallway dark in both comparisons. Record proxy lights and all intensity assumptions. Keep exposure and materials fixed during light comparisons. Check global fallback, then manually refresh one fitted probe after relevant edits. Compare PBR leather and bench finishes separately.
 - [ ] **R2.6.8.4 — Findings and priorities.** Publish matched views and motion observations for the piano, leather, bench, table, blinds and contact shadows. Distinguish geometry and material errors from direct-light, bounce, reflection and exposure limitations. Record costs, unresolved assumptions and recommended R3 experiments. Verify that all existing room projects remain unchanged.
 
@@ -149,3 +151,65 @@ The root offsets Y by −0.003 m. The carpet surface is at world Y 0. The room's
 | The previous manual probe experiment assumed a flat 2.444 m box. No capture is saved. | Reassess the box after the vault and partitions exist. Inspect leakage near the upper gap and passages before adopting a new height. |
 
 Keep the saved cameras, lights, materials and environment fixed through the geometry comparison. Flag any unavoidable UV or texture changes. Defer light replacement and surface calibration to R2.6.8.3.
+
+## R2.6.8.2 — Architectural geometry
+
+The Music Room — Interior Lighting Study (local project 19, scene 258) now contains 1,298 nodes, 2,525 components and 1,205 drawables. The edit changed nine components on eight existing objects and added 54 nodes, including 46 drawables. All 19 lights, three saved camera poses, the default Reference Photo view and the environment stayed fixed. The scene tree of project 18, scene 257 matched its pre-edit response byte for byte.
+
+### Fit and assumptions
+
+Distances use the finished wall faces and floor Y = 0. The reopened model matched each measured target below within 0.1 mm. This checks the construction arithmetic. The photographs and tape measurements do not establish that precision in the room.
+
+| Feature | Fit in metres | Assumption |
+| --- | --- | --- |
+| Ceiling | Y 2.4384 at X 2.085, 2.6416 at X 1.1198 and 3.2004 at X −2.085 | Two pitches meet at the fixture to honor all three heights. A single plane through the ends would miss the mount by about 27 mm. The ridge above the partition and the far slope are inferred. |
+| Map partition | Top Y 2.286, clear gap 0.9144 above, except at the post | The end at Z 2.4708 leaves a 1.2192 passage to the mirror wall. The post and trim follow IMG_6765 by eye. |
+| Hall | Opening 1.0668 wide by 2.4384 high at Z 3.69, X −3.6168 to −2.55 | The lateral position, hall end at Z 6.8 and adjoining room extent to X −5.8 are estimates. Floors, walls, gables and ceiling enclose the surrounding space for light tests. |
+| Entrance ceiling fixture | Axis X 1.1198, Z 2.8518, offsets 0.9652 from the door wall and 0.8382 from the mirror wall. Diameter 0.3302, bottom Y 2.2098, drop 0.4318 | The turned bowl, rim, finial, stem, canopy and three supports approximate IMG_6764. Porcelain stands in for frosted glass. The emitting center is still unresolved. |
+
+**Surface exception.** Shortening West wall remapped its baked artwork and furniture shadows onto empty plaster. The resized wall uses the existing Warm ivory (559) in place of Study • Map wall (554). Both material definitions are intact. The map wall appears brighter in view 2. Allow for missing baked shadows and possible seams against older wall textures when comparing the lighting. Existing floor shading remains.
+
+### Verification and probe comparison
+
+With the local editor API running, run `node tests/performance/run-room-architecture.mjs /tmp/room-architecture`. The read-only browser checks world dimensions, renders the three saved Output views at 1400 × 1050 and moves a temporary camera for partition, hall, fixture and vault inspections. All seven reopened WebPs matched the final preview byte for byte. The inspection views show the upper gap, a clear hall opening and the suspended fixture outside most of the saved framing.
+
+Before the width correction, this run captured each Output view with two temporary probes. Both use the R2.6.7 footprint of 4.17 × 5.4 m centered at X 0, Z 0.99, base Y 0, intensity 1 and fade 0.15 m. Each capture originates at its box center.
+
+- The old 2.444 m box misses 0.7564 m at the ridge and extends 0.0056 m above the low end.
+- The 2.8194 m midpoint box splits the error evenly at 0.381 m. It projects through the low ceiling and still cuts across the upper gap. Both boxes assume a continuous boundary at the passage.
+
+Differences were small in the saved views. ImageMagick normalized mean absolute differences between the two WebP sets were 0.00178, 0.00162 and 0.00128 in camera order. These views give limited coverage of the open boundaries. Leave the probe unassigned and check for reflection leakage again after isolating the 3000 K fixture and adjoining-room spill in R2.6.8.3. The inherited light rig still includes compensating lights and does not represent the nighttime target.
+
+## R2.6.8.2.1 — Room dimension correction
+
+This revision corrected the main footprint of project 19, scene 258. The two approximate tape measurements are modeled as distances between finished faces. They supersede the earlier estimates.
+
+| Interior span | Previous | Corrected | World coordinates in metres |
+| --- | ---: | ---: | --- |
+| Piano wall | 164.2″ | 146″ | X −1.8542 to 1.8542 |
+| Partial wall | 164.6″ | 142.5″ | Z −1.71 to 1.9095 |
+| Piano wall to mirror wall | 212.6″ | 190.5″ | Z −1.71 to 3.1287, including the 48″ passage |
+
+The piano wall stayed centered. Each side moved inward 0.2308 m and the entrance moved toward the piano by 0.5613 m. The vault still passes through the three measured heights. The fixture axis is now X 0.889, Z 2.2905. The 42″ × 96″ hall opening moved with the adjoining room. Door, window and tile positions are estimates. The smaller floor plan retains the furniture dimensions. The sofa, tables, cabinet, stand, stool, basket and case moved to fit. The instrument case leans more upright to clear the partition.
+
+### Camera fit
+
+The three views were fitted visually to the nighttime photos at 4∶3. Positions below are local to the room root, which contributes −0.003 m in Y.
+
+| Output | Target | Position XYZ (m) | Rotation XYZ (rad) | Vertical field of view |
+| --- | --- | --- | --- | ---: |
+| Reference Photo | IMG_6756 | −0.83, 1.46, 2.45 | −0.286, −0.244, −0.079 | 52.3° |
+| Reference Photo 2 | IMG_6757 | 1.158, 1.425, 2.53 | −0.278, 0.584, 0.155 | 52.2° |
+| Reference Photo 3 | IMG_6763 | −1.385, 1.48, −1.293 | 0.496, −2.321, 0.367 | 54° |
+
+The stand and map occupy more of view 1, the cabinet is more prominent in view 2 and more piano is visible in view 3 than in the photos. Existing baked shading may no longer line up with the moved furniture. Keep these differences separate from lighting comparisons. All 19 lights retain their previous settings and positions. Reposition the entrance light against the new fixture axis during R2.6.8.3.
+
+### Reopening checks
+
+Run `node tests/performance/run-room-architecture.mjs /tmp/room-architecture` with the editor API available. The new width checks and prior height, opening and fixture checks passed within 0.1 mm of the modeled targets. Both temporary probe boxes now derive their footprint from the walls (3.7084 × 4.8387 m, center X 0 and Z 0.70935). No probe was saved. The three Output views, four inspection angles and six probe comparisons all matched the preview byte for byte after reopening. Project 18's scene tree remained byte-identical to the original control.
+
+## R2.6.8.2.2 — Mirror wall and hallway
+
+Use this revision of project 19, scene 258 for R2.6.8.3. The measured span from the finished door wall to the near edge of the hallway is 152″ (3.8608 m), replacing the 164.3″ estimate. The hallway moved 0.3126 m toward the door. The opening now runs from X −2.0066 to −3.0734 m. Its near edge is 6″ beyond the partition plane. The two wall returns and their baseboards were resized around the opening. The hall depth remains an estimate.
+
+The architecture check measures the span, the 42″ × 96″ opening and alignment of both jambs within 0.1 mm. Inspect `mirror-wall.webp` and `hall.webp` from the reopening command above. All 14 captures matched the preview after saving. The three saved Output views were byte-identical to R2.6.8.2.1 without a local probe. Temporary probe captures changed with the geometry. No camera, light or material settings changed. The project 18 control tree remained unchanged.
