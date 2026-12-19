@@ -1,0 +1,158 @@
+/* global document, GPUShaderStage, performance, structuredClone */
+import { vec4 } from 'wgpu-matrix';
+import { check, settle } from '../inspector/input.mjs';
+import { gpu } from '../../src/Renderer/Gpu';
+import Renderer from '../../src/Renderer/Renderer';
+import { store } from '../../src/State/store';
+import { CameraGuide } from '../../src/Scene/cameraGuide';
+import { materialLab } from './material-lab.mjs';
+import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
+import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
+import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
+import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
+
+function material(id, rgb, alpha) {
+  const descriptor = structuredClone(litDescriptor);
+  const display = descriptor.graphDescriptor.fragment.nodes[0];
+  Object.assign(display.settings, { lit: false, transparent: alpha < 1, depthWriteEnabled: alpha === 1 });
+  display.portValues[0].value = [...rgb, alpha];
+  display.portValues[1].value = alpha;
+  shaderManager.shaders.set(id, { id, descriptor });
+  materialManager.materialItems.set(id, new MaterialItem(materialManager, { id, shaderId: id, name: 'Test',
+    properties: [] }));
+}
+
+export async function verifyComposition(binding, set) {
+  const renderer = store.mainView = await Renderer.create(false);
+  const canvas = document.createElement('canvas');
+  const copy = document.createElement('canvas');
+  const width = canvas.width = copy.width = 320;
+  const height = canvas.height = copy.height = 200;
+  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  renderer.setCanvas(canvas);
+  renderer.setViewportPixelSize(width, height);
+  renderer.environment = { binding, flush() {} };
+  const lab = materialLab(renderer, gpu.device, 'standard');
+  const camera = renderer.previewCamera;
+  renderer.playback = { outputCameraRuntime: camera };
+  const [sphere] = lab.nodes;
+  let submitted;
+  const stop = renderer.addFrameListener(frame => { submitted = frame; });
+  async function draw(brightness) {
+    set(brightness, 0.0625);
+    renderer.scene.updateTransforms();
+    await renderer.drawScene(0);
+    ctx.drawImage(canvas, 0, 0);
+    return ctx.getImageData(0, 0, width, height).data;
+  }
+  const pixel = (data, x, y) => {
+    const i = (width * y + x) * 4;
+    return data.slice(i, i + 3);
+  };
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  const guide = () => {
+    const paths = new CameraGuide().project(camera, submitted);
+    check(Object.values(paths).some(Boolean), 'Empty camera guide fixture');
+    return JSON.stringify(paths);
+  };
+  function pick(x, y) {
+    const point = z => {
+      const p = vec4.transformMat4([2 * x / width - 1, 1 - 2 * y / height, z, 1], submitted.inverseViewProjection);
+      return vec4.divScalar(p, p[3]);
+    };
+    const origin = point(0);
+    return lab.root.renderNode.modelHitTest(origin, vec4.subtract(point(1), origin))?.node;
+  }
+  try {
+    const deadline = performance.now() + 30000;
+    while (lab.nodes.some(n => n.meshLoading || !(n.meshDrawable || n.cubeDrawable))) {
+      check(performance.now() < deadline, sphere.scene.treeError || 'Background fixture timeout');
+      await settle();
+    }
+    sphere.meshDrawable.material.updateProperty(GPUShaderStage.FRAGMENT, 'clearCoat', 1);
+    renderer.viewMode = 'output';
+    await draw(-1);
+    renderer.viewMode = 'scene';
+    renderer.matchEditorView(renderer.sceneView);
+    for (const mode of ['scene', 'output']) {
+      renderer.viewMode = mode;
+      const hidden = await draw(-1);
+      const paths = guide();
+      const shown = await draw(1);
+      check(guide() === paths && submitted.valid, 'Guide projection changed');
+      check(pixel(hidden, 0, 0)[0] === 0 && pixel(shown, 0, 0)[0] === 255, 'Missing sky in ' + mode);
+      // All pixels, including silhouettes, are either unchanged or clear black turning white.
+      for (let i = 0; i < shown.length; i += 4) {
+        if (hidden[i] === shown[i] && hidden[i + 1] === shown[i + 1] && hidden[i + 2] === shown[i + 2]) continue;
+        check(hidden[i] + hidden[i + 1] + hidden[i + 2] === 0 && shown[i] + shown[i + 1] + shown[i + 2] === 765,
+          'Opaque edge changed at ' + i / 4);
+      }
+      for (const [x, y] of [[65, 88], [128, 88], [192, 88], [255, 88], [132, 145], [188, 145]]) {
+        const rgb = pixel(shown, x, y);
+        check(same(rgb, pixel(hidden, x, y)) && rgb.some(v => v > 0), 'Missing surface ' + [mode, x, y]);
+      }
+      check(pick(65, 88) === sphere.renderNode && !pick(5, 5), 'Geometry or sky picking');
+      renderer.setOutlineMesh(sphere.renderNode);
+      const selected = await draw(1);
+      check(same(selected, shown) === (mode === 'output'), 'Selection outline in ' + mode);
+      renderer.setOutlineMesh(null);
+    }
+    renderer.viewMode = 'scene';
+    for (const flag of ['previewCheckerboard', 'showShadowCascades', 'debugView']) {
+      renderer[flag] = true;
+      const hidden = await draw(-1);
+      check(same(hidden, await draw(1)), 'Background leaked into ' + flag);
+      renderer[flag] = false;
+    }
+
+    material(30, [1, 0, 0], 0.5);
+    const emitter = lab.add('Transparent particle', { Transform: {}, ParticleSystem: {
+      emissions: { rate: 0, bursts: [{ time: 0, count: { value: [1, 1] }, cycles: 1, probability: 1 }] },
+      shape: { type: 'Box' }, renderer: { enabled: true, materialId: 30 },
+    } });
+    renderer.scene.updateTransforms();
+    const system = emitter.particleSystem;
+    await system.update(0, 0, renderer.view);
+    const [particle] = system.particles.values();
+    particle.position.set([0, 1.25, 0, 1]);
+    particle.startSize.fill(0.6);
+    particle.startColor.fill(1);
+    await system.present(renderer.view);
+    for (const mode of ['scene', 'output']) {
+      renderer.viewMode = mode;
+      const dark = pixel(await draw(0), 160, 36);
+      const bright = pixel(await draw(1), 160, 36);
+      check(dark[0] > 80 && dark[1] < 10 && bright[0] > 240 && bright[1] > 80 && bright[1] < 180,
+        'Particle blend in ' + mode + ' ' + dark + ' / ' + bright);
+    }
+
+    material(31, [6, 6, 6], 1);
+    const glow = lab.add('Glow', { Transform: { translate: [1.5, 1.25, 0], scale: [0.2, 0.2, 0.2] },
+      Cube: { materialId: 31, castShadows: false } });
+    while (glow.meshLoading || !glow.cubeDrawable) {
+      check(performance.now() < deadline, 'Glow fixture timeout');
+      await settle();
+    }
+    for (const mode of ['scene', 'output']) {
+      renderer.viewMode = mode;
+      const dark = await draw(0);
+      const sky = await draw(0.02);
+      // Find the unsaturated falloff outside the luminous cube, independent
+      // of kernel radius. In clear pixels only the background should be added.
+      const background = pixel(sky, 0, 0)[0];
+      let halo = 0;
+      for (let x = 246; x < width; x++) {
+        const value = pixel(dark, x, 36)[0];
+        if (value > 2 && value < 200) {
+          check(Math.abs(pixel(sky, x, 36)[0] - value - background) <= 2, 'Incorrect bloom composite');
+          halo++;
+        }
+      }
+      check(halo && background > 0 && background < 50, 'Missing bloom falloff in ' + mode);
+    }
+  } finally {
+    stop();
+    lab.dispose();
+    renderer.clearCanvas(canvas);
+  }
+}

@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.5.3 complete, December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — R2.5.4 complete, December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -327,7 +327,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.5.1 — [Settings and persistence](rendering-r2.5.md#r251--settings-and-persistence).**
   - [x] **R2.5.2 — [Scene Inspector](rendering-r2.5.md#r252--scene-inspector).**
   - [x] **R2.5.3 — [Rendering](rendering-r2.5.md#r253--rendering).**
-  - [ ] **R2.5.4 — [Acceptance tests](rendering-r2.5.md#r254--acceptance-tests).**
+  - [x] **R2.5.4 — [Acceptance tests](rendering-r2.5.md#r254--acceptance-tests).**
   - [ ] **R2.5.5 — [Visual and performance review](rendering-r2.5.md#r255--visual-and-performance-review).**
 - [ ] **R2.6 — Local reflection probes.** Evaluate manually refreshed captures, influence bounds, parallax correction and global fallback in the room.
 - [ ] **R2.7 — Optional reflections.** Compare screen-space reflections with probes at screen edges and for off-screen objects. Evaluate a planar hall mirror separately.
@@ -392,4 +392,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Complete [R2.5.4 background acceptance tests](rendering-r2.5.md#r254--acceptance-tests) for camera, geometry, transparency and editor interactions.
+**Next step.** Run the [R2.5.5 visual and performance review](rendering-r2.5.md#r255--visual-and-performance-review) with both open and occluded views.

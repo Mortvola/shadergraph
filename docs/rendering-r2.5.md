@@ -103,6 +103,21 @@ The [WebGPU check](../tests/rendering/background.mjs) in `npm run test:environme
 - In Scene and Output test empty frames and silhouettes against plain and coated PBR, legacy surfaces, decals, unlit meshes, transparent particles and bloom. Verify picking on geometry and empty space, guides, selection outlines, debug views and isolated previews. Confirm opaque geometry pixels remain identical across background settings.
 - Require identical archived direct and combined captures with Default. Keep all R2.4 lighting, memory and disposal checks. Ensure the R2.4 diffuse-only benchmark substitution still compiles if the background uses a helper declared inside the replaced WGSL.
 
+#### Verification · December 19, 2026
+
+- The [camera readbacks](../tests/rendering/background.mjs) compare the rendered background with CPU unprojection and an independent sample of the source cube. They cover 160 × 90 and 95 × 137 targets, translation and roll, a second vertical FOV, parallel rays from editor and Output lenses, both poles, a texel center, a cube edge and the panorama wrap. The [scene lifecycle test](../tests/rendering/scene-environment.mjs) also checks a constant RGBE panorama against decoded linear values. It compares the actual sky before and after replacement, clearing, stalled download, failure, retry, missing metadata and device recovery.
+- [Controlled combine tests](../tests/rendering/background-acceptance.mjs) separate background and lighting intensity, check extreme radiance with zero channels and compare the mirror reflection with a half-turn camera view at five yaw settings. They also compare geometry and decal pixels with visibility toggled.
+- The [composition fixture](../tests/rendering/background-composition.mjs) compares all 320 × 200 canvas pixels in Scene and Output with the same camera. It checks plain and coated spheres, legacy and unlit meshes, picking through the submitted projection, guide paths, selection outlines, checkerboard and debug views, a stationary half-transparent particle and bloom outside a luminous cube. A separate [project switch check](../tests/performance/scene-environments.mjs) alternates Default and Environment scenes with different brightness values while an asset preview shares the cube.
+
+All 38 HDR tests, 17 environment tests and the renderer suite passed. Both camera orders reproduced all nine archived Music Room images byte for byte with Default selected. Run the checks from the editor repository. The last command requires the original study and local API. Its short timing samples are for regression checks only.
+
+```sh
+npm run test:hdr
+npm run test:environments
+node tests/rendering/run.mjs
+node tests/performance/run-diffuse-room.mjs --compare --frames 3 --samples 1 18 257 /tmp/r254-room
+```
+
 ### R2.5.5 — Visual and performance review
 
 Repeat the [R2.4.5 protocol](rendering-r2.4.md#protocol) in both orders. Preserve the original rooms and captures. Add a wide outdoor or open fixture since the Music Room walls obscure most of the background. Include nearly empty and fully occluded views, plain and coated surfaces, camera motion, transparency and live brightness edits. Record first usable direct and environment frames in a visible editor as well as headless submission, pipeline preparation and completion. Compare 180 and 360 playback intervals per view for queue growth.

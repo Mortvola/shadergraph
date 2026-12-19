@@ -144,7 +144,7 @@ export function materialLab(renderer, device, mode) {
   renderer.scene.addNode(root.renderNode);
   renderer.previewCamera = camera.cameraRuntime;
   renderer.viewMode = 'camera';
-  return { nodes, light, dispose() {
+  return { root, nodes, light, add, dispose() {
     renderer.scene.removeNode(root.renderNode);
     for (const node of objects.reverse()) node.releaseBindings();
     texture.destroy();

@@ -366,7 +366,8 @@ test('active scenes share HDR resources and isolate live settings through playba
   const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Live' });
   const first = await upload(rootFolder, directionPanorama());
   const second = await upload(rootFolder, seamPanorama());
-  const args = [id, scene.itemId, first.itemId, second.itemId];
+  const constant = await upload(rootFolder, constantPanorama(1024), undefined, 'Constant.hdr');
+  const args = [id, scene.itemId, first.itemId, second.itemId, constant.itemId];
   await runBrowser('tests/rendering/scene-environment.mjs', ({ evaluate }) =>
     evaluate(`window.verifyRuntime(...${JSON.stringify(args)})`), [omitFont], 'es', origin);
 });
@@ -422,7 +423,8 @@ test('scene environment playback has bounded uploads and releases resources acro
       fixtures.push({ id, sceneId, asset, alternate });
     } else {
       await request('PATCH', 'scenes/' + sceneId + '/environment', {
-        environment: { ...defaults, assetId: asset }, expectedRevision: 0,
+        environment: { ...defaults, assetId: asset, backgroundMode: 'Environment', backgroundIntensity: 0.25 },
+        expectedRevision: 0,
       });
       fixtures.push({ id, sceneId, asset });
     }

@@ -1,6 +1,7 @@
 /* global window, document, Response, performance, setTimeout */
+import { display } from './diffuse-reference.mjs';
 import { close, withDiffusePass } from './diffuse-pass.mjs';
-import { verifyBackground } from './background.mjs';
+import { backgroundPixel, verifyBackground, verifyDirections } from './background.mjs';
 import { verifyDiffuseLighting } from './diffuse-lighting.mjs';
 import { runInAction } from 'mobx';
 import Playback from '../../src/Animation/Playback';
@@ -21,7 +22,7 @@ async function until(condition, message) {
   }
 }
 
-window.verifyRuntime = async (projectId, sceneId, first, second) => {
+window.verifyRuntime = async (projectId, sceneId, first, second, constant) => {
   const project = store.project = new Project();
   await project.open(projectId);
   const renderer = store.mainView = await Renderer.create(false);
@@ -205,6 +206,23 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     playback.play();
     await verifyBackground(renderer, device, draw);
     await verifyDiffuseLighting(renderer, device, draw);
+    // Exercise a new combine pass after a portrait resize and a rolled camera.
+    const node = scene.root.renderNode;
+    node.setPosition(9, -7, 12);
+    node.setFromAngles(0, 0, Math.PI / 3);
+    renderer.scene.updateTransforms();
+    canvas.width = 95;
+    canvas.height = 137;
+    renderer.setViewportPixelSize(canvas.width, canvas.height);
+    await draw();
+    await verifyBackground(renderer, device, draw);
+    check(Math.abs(renderer.sceneView.cameraToWorld[1]) > 0.8 &&
+      renderer.sceneView.cameraToWorld[12] === 9, 'Rolled camera fixture did not move');
+    node.setPosition(0, 0, 0);
+    node.setFromAngles(0, 0, 0);
+    renderer.scene.updateTransforms();
+    await verifyDirections(runtime);
+    const originalSky = await backgroundPixel(runtime);
     playback.stop();
     async function captureLighting() {
       let result;
@@ -232,7 +250,19 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     }
     const replaced = await captureLighting();
     check(runtime.backgroundMode === 'Environment' && settings.at(-1)[3] === 0, 'Swap reset background');
+    await verifyDirections(runtime);
+    const replacementSky = await backgroundPixel(runtime);
+    check(replacementSky.some((v, i) => Math.abs(v - originalSky[i]) > 0.01), 'Replacement retained old sky');
     check(replaced.some((v, i) => Math.abs(v - beforeReplacement[i]) > 0.01), 'Replacement retained stale light');
+    scene.setEnvironmentAsset(constant);
+    await scene.pendingSaves;
+    await until(() => runtime.status === 'ready', 'Constant HDR not ready');
+    // RGBE exponent 132, half-bin offset and 1/8 background intensity.
+    close(await backgroundPixel(runtime), display([192, 64, 32].map(c => (c + 0.5) / 128)), 'Constant HDR');
+    scene.setEnvironmentAsset(null);
+    await scene.pendingSaves;
+    check(runtime.status === 'unassigned' && runtime.backgroundMode === 'Environment', 'Clear lost mode');
+    await backgroundPixel(runtime);
     scene.setEnvironmentAsset(first);
     await scene.pendingSaves;
     await until(() => runtime.status === 'ready', 'Original asset not restored');
@@ -243,6 +273,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     await scene.pendingSaves;
     await until(() => blocked, 'Missing download');
     await draw();
+    await backgroundPixel(runtime);
     check(!renderer.combinePass.environment.group, 'Loading asset retained previous lighting');
     hold = false;
     fail = true;
@@ -253,12 +284,14 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     check(runtime.error === 'Test failure' && !runtime.binding && scene.environment.assetId === first,
       'Failure lost the reference or retained a binding');
     close(await captureLighting(), [0, 0, 0], 'Failed environment still illuminated the scene');
+    await backgroundPixel(runtime);
     fail = false;
     runtime.retry();
     await until(() => runtime.status === 'ready', 'Failed retry');
     await draw();
     check(renderer.combinePass.environment.current === runtime.binding, 'Retry did not restore lighting');
     close(await captureLighting(), beforeReplacement, 'Retry changed lighting');
+    close(await backgroundPixel(runtime), originalSky, 'Retry changed background');
     const previous = runtime.binding;
     const count = files;
     runInAction(() => { asset.item = { ...asset.item, revision: asset.item.revision + 1 }; });
@@ -270,6 +303,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     runInAction(() => { folder.items = folder.items.filter(item => item !== asset); });
     check(!runtime.binding && runtime.error && !runtime.canRetry && runtime.assetId === first,
       'Missing asset retained stale binding');
+    await backgroundPixel(runtime);
     folder.addItem(asset);
     await until(() => runtime.status === 'ready', 'Restored asset did not rebind');
     renderer.clearCanvas(canvas);
@@ -283,6 +317,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     check(runtime.binding.brdf && runtime.binding.brdf !== old.brdf, 'Stale BRDF table');
     check(runtime.binding.cube !== old.cube && runtime.binding.uniform !== old.uniform, 'Stale GPU binding');
     close(await captureLighting(), beforeReplacement, 'Replacement GPU changed lighting');
+    close(await backgroundPixel(runtime), originalSky, 'Replacement GPU changed background');
     const shared = environmentCubes.acquire(asset.item, () => {});
     scene.removeScene();
     check(!renderer.environment && !scene.environmentRuntime && !runtime.binding && runtime.status === 'released',

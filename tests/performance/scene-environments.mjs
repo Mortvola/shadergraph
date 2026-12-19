@@ -238,6 +238,9 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
         reopened.environment.rotation === 0 && reopened.environmentRevision === (fixture === main ? revision : 1),
       'Wrong settings after reopen');
       await ready(reopened);
+      const runtime = reopened.environmentRuntime;
+      check(runtime.backgroundMode === (fixture === main ? 'Default' : 'Environment') &&
+        runtime.backgroundIntensity === (fixture === main ? 1 : 0.25), 'Background leaked between projects');
       switches.push(performance.now() - start);
       const entry = store.project.getItemByItemId(fixture.asset, 'environment');
       const preview = environmentCubes.acquire(entry.item, () => {});

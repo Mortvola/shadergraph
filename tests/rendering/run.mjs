@@ -10,3 +10,6 @@ console.log(await runBrowser('tests/rendering/shader-models.jsx',
 
 console.log(await runBrowser('tests/rendering/standard-pbr.jsx',
   ({ evaluate }) => evaluate('window.checkStandardPbr()'), [omitFont], 'es'));
+
+console.log(await runBrowser('tests/rendering/background-acceptance.mjs',
+  ({ evaluate }) => evaluate('window.verifyBackgroundAcceptance()'), [omitFont], 'es'));
