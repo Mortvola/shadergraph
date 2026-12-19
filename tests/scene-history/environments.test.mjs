@@ -440,7 +440,13 @@ test('scene environment playback has bounded uploads and releases resources acro
   assert.equal(result.usage.peakBytes, Math.max(4 * 1024 ** 2 + radianceBytes(256),
     width * height * 8 + radianceBytes(Math.ceil(width / 4))) + brdfBytes +
     32 ** 2 * 6 * (8 + 32));
-  if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
+  if (env.SCENE_HDR_REPORT) {
+    const { captures, ...report } = result;
+    for (const [name, url] of Object.entries(captures)) {
+      await writeFile(env.SCENE_HDR_REPORT + '.' + name + '.webp', Buffer.from(url.split(',')[1], 'base64'));
+    }
+    await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(report, null, 2) + '\n');
+  }
 });
 
 test('linear diffuse and specular match material, camera and shadow references', async () => {

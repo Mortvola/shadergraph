@@ -11,7 +11,7 @@ import { build } from 'vite';
 const chrome = process.env.CHROME_BIN || (platform() === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
 
-export async function runBrowser(entry, run, plugins = [], format = 'iife', origin) {
+export async function runBrowser(entry, run, plugins = [], format = 'iife', origin, { visible = false } = {}) {
   const [bundle] = await build({
     logLevel: 'error',
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
@@ -33,7 +33,8 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
   const profile = await mkdtemp(join(tmpdir(), 'property-bench-'));
   const html = join(profile, 'benchmark.html');
   await writeFile(html, '<!doctype html><title>Property benchmarks</title>');
-  const browser = spawn(chrome, ['--headless', '--no-first-run', '--disable-background-networking',
+  const browser = spawn(chrome, [...(visible ? [] : ['--headless']), '--no-first-run',
+    '--disable-background-networking',
     '--no-default-browser-check', '--remote-debugging-pipe', '--user-data-dir=' + profile],
   { stdio: ['ignore', 'ignore', 'inherit', 'pipe', 'pipe'] });
   const closed = once(browser, 'close');

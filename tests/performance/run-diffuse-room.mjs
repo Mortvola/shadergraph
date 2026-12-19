@@ -14,7 +14,7 @@ import { editorReads, lightingBaselineInput } from './editor-reads.mjs';
 
 const { positionals, values } = parseArgs({ args: argv.slice(2), allowPositionals: true, options: {
   frames: { type: 'string', default: '180' }, samples: { type: 'string', default: '21' },
-  candidates: { type: 'string' }, compare: { type: 'boolean' },
+  candidates: { type: 'string' }, compare: { type: 'boolean' }, background: { type: 'boolean' },
 } });
 const [project, scene] = positionals.slice(0, 2).map(Number);
 const output = positionals[2];
@@ -24,7 +24,7 @@ const baseline = async file => JSON.parse(await readFile(new URL(file, import.me
 const diffuse = values.compare && await baseline('./rendering-r2.3.4.json');
 const combined = values.compare && await baseline('./rendering-r2.4.3-room.json');
 if (candidates) {
-  assert(!values.compare, 'Choose either --compare or --candidates');
+  assert(!values.compare && !values.background, 'Candidates require a separate run');
   assert(Array.isArray(candidates) && candidates.length && candidates.every(pair =>
     Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite) && pair[0] >= 0),
   'Expected [intensity, rotation in degrees] pairs');
@@ -43,7 +43,7 @@ for (const reverse of candidates ? [false] : [false, true]) {
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const args = [project, scene, reverse, frames, samples, candidates, values.compare];
+    const args = [project, scene, reverse, frames, samples, candidates, values.compare, values.background];
     const trial = await runBrowser('tests/performance/rendering.mjs', async ({ evaluate, product }) => ({
       product, reverse, ...await evaluate('window.diffuseRoom(...' + JSON.stringify(args) + ')'),
     }), [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
@@ -72,10 +72,12 @@ for (const reverse of candidates ? [false] : [false, true]) {
         assert.equal(images['diffuse-' + i], diffuse.images['on-' + i], 'Diffuse camera ' + i);
         assert.equal(images['on-' + i], combined.images['on-' + i], 'Combined camera ' + i);
       }
+      if (values.background) assert.equal(images['sky-' + i], images['on-' + i], 'Occluded camera ' + i);
       if (!candidates) assert.notEqual(images['on-' + i], images['off-' + i]);
     }
     if (!candidates) for (const name of Object.keys(trial.views.on)) {
       if (values.compare) assert.deepEqual(trial.views.diffuse[name].writes, reference.warm);
+      if (values.background) assert.deepEqual(trial.views.sky[name].writes, reference.warm);
       assert.deepEqual(trial.views.on[name].writes, trial.views.off[name].writes);
       assert.deepEqual(trial.views.off[name].writes, reference.warm);
     }

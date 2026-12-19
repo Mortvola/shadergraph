@@ -1,4 +1,5 @@
-/* global GPUBufferUsage, GPUMapMode, GPUComputePassEncoder, document, window, performance, setTimeout */
+/* global GPUBufferUsage, GPUMapMode, GPUComputePassEncoder, GPURenderPassEncoder */
+/* global document, window, performance, setTimeout */
 import { brdfBytes, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
@@ -10,7 +11,8 @@ import Renderer from '../../src/Renderer/Renderer';
 import { store } from '../../src/State/store';
 import { check } from '../inspector/input.mjs';
 import { withDiffusePass } from '../rendering/diffuse-pass.mjs';
-import { playbackTimes, stats } from './frame-times.mjs';
+import { showBackground } from './background-mode.mjs';
+import { gpuTimes, playbackTimes, stats } from './frame-times.mjs';
 
 async function until(condition, message) {
   const deadline = performance.now() + 10000;
@@ -26,6 +28,16 @@ function instrument(device) {
   const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0,
     tables: 0, groups: 0, pipelines: 0, filters: 0, specularMips: 0 };
   const restore = [];
+  let draws = 0;
+  for (const method of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) {
+    const prototype = GPURenderPassEncoder.prototype;
+    const original = prototype[method];
+    prototype[method] = function(...args) {
+      draws++;
+      return original.apply(this, args);
+    };
+    restore.push(() => { prototype[method] = original; });
+  }
   function wrap(target, key, intercept) {
     const method = target[key];
     target[key] = intercept(method.bind(target));
@@ -81,12 +93,14 @@ function instrument(device) {
     if (buffer.label === label) counts.writes++;
     return write(buffer, ...args);
   });
-  return { counts, restore() { for (const reset of restore) reset(); } };
+  return { counts, drawCount: () => draws, restore() { for (const reset of restore) reset(); } };
 }
 
 // Isolate the combine pass from geometry. Fill every pixel with the same
 // material and alternate ordering to reduce bias from changes in GPU clocks.
-async function measureLighting(device, binding) {
+async function measureLighting(device, scene) {
+  const live = scene.environmentRuntime;
+  const binding = live.binding;
   if (!device.features.has('timestamp-query')) return null;
   const querySet = device.createQuerySet({ type: 'timestamp', count: 2 });
   const resolve = device.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
@@ -106,20 +120,25 @@ async function measureLighting(device, binding) {
   const size = [1400, 1050];
   const variants = [
     ['plainDirect', undefined, 0], ['plainEnvironment', binding, 0],
+    ['plainSky', binding, 0, true], ['emptyDefault', binding, 0, false, true],
+    ['emptySky', binding, 0, true, true], ['coatSky', binding, 255, true],
     ['coatDirect', undefined, 255], ['coatEnvironment', binding, 255],
   ];
   const samples = Object.fromEntries(variants.map(([name]) => [name, []]));
   try {
     await withDiffusePass(async pixel => {
       for (let step = 0; step < 36; step++) {
-        for (const [name, environment, coverage] of variants.reverse()) {
-          const ms = await pixel(environment, { timer, coverage, lights: 2, coatRoughness: 0.2 });
+        for (const [name, environment, coverage, visible = false, empty = false] of variants.reverse()) {
+          showBackground(scene, visible);
+          live.flush();
+          const ms = await pixel(environment, { timer, coverage, empty, lights: 2, coatRoughness: 0.2 });
           if (step >= 4) samples[name].push(ms);
         }
       }
     }, false, size);
     return { size, ...Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, stats(values)])) };
   } finally {
+    showBackground(scene, false);
     querySet.destroy();
     resolve.destroy();
     read.destroy();
@@ -135,7 +154,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
   renderer.setCanvas(canvas);
   renderer.setViewportPixelSize(canvas.width, canvas.height, 16 / 9);
   const warmup = Math.min(frames, 30);
-  const { counts, restore } = instrument(device);
+  const { counts, drawCount, restore } = instrument(device);
   device.pushErrorScope('validation');
 
   async function open({ id, sceneId }) {
@@ -179,20 +198,34 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     renderer.playback = new Playback(scene.root, store.project.clips);
     renderer.viewMode = 'output';
 
-    async function measure(name, edit) {
+    async function measure(name, edit, writesPerFrame = edit ? 1 : 0, intervals = frames) {
       const binding = live.binding;
       const history = [scene.environmentRevision, scene.undoSceneLabel, scene.redoSceneLabel].join();
-      let before;
+      let before, startDraws;
       renderer.playback.play();
       try {
-        const result = await playbackTimes(renderer, device, warmup, frames, edit, () => { before = { ...counts }; });
+        let previousWrites;
+        const step = i => {
+          if (i > warmup && previousWrites !== undefined) {
+            check(counts.writes - previousWrites === writesPerFrame, name + ' unexpected uniform writes at ' + i);
+          }
+          previousWrites = counts.writes;
+          edit?.(i);
+        };
+        const result = await playbackTimes(renderer, device, warmup, intervals, step, () => {
+          previousWrites = undefined;
+          before = { ...counts };
+          startDraws = drawCount();
+        });
         const delta = Object.fromEntries(Object.keys(counts).map(k => [k, counts[k] - before[k]]));
-        check(live.binding === binding && delta.writes === (edit ? frames : 0) &&
+        check(live.binding === binding && delta.writes === writesPerFrame * intervals &&
           Object.keys(delta).every(key => key === 'writes' || !delta[key]),
         name + ' repeated work ' + JSON.stringify(delta));
         check([scene.environmentRevision, scene.undoSceneLabel, scene.redoSceneLabel].join() === history,
           'Playback changed authoring history');
-        timing[name] = { ...result, ...delta };
+        const draws = (drawCount() - startDraws) / intervals;
+        check(draws > 0 && (!timing.static || draws === timing.static.draws), 'Draw count changed in ' + name);
+        timing[name] = { ...result, draws, ...delta };
       } finally {
         renderer.playback.stop();
       }
@@ -222,11 +255,59 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
       live.intensity = 1 + (i % 2);
       live.rotation = -i * Math.PI / 180;
     });
+    const openView = {};
+    const captures = {};
+    async function capture(name) {
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      renderer.scene.updateTransforms();
+      await renderer.drawScene(performance.now());
+      copy.getContext('2d').drawImage(canvas, 0, 0);
+      captures[name] = copy.toDataURL('image/webp', 0.97);
+    }
+    live.intensity = 1;
+    live.rotation = 0;
+    for (const visible of [false, true]) {
+      const name = visible ? 'sky' : 'default';
+      showBackground(scene, visible);
+      await measure(name);
+      if (frames >= 180) {
+        await capture(name);
+        openView[name] = await gpuTimes(renderer, async () => {
+          await renderer.drawScene(performance.now());
+          await device.queue.onSubmittedWorkDone();
+        }, 21, true);
+      }
+    }
+    if (frames >= 180) {
+      for (const visible of [true, false]) {
+        showBackground(scene, visible);
+        await measure(visible ? 'skyLong' : 'defaultLong', undefined, 0, 360);
+      }
+      showBackground(scene, true);
+      scene.root.transformRuntime.setRotation(0, 0.8, 0);
+      await capture('turned');
+      live.backgroundIntensity = 0.25;
+      await capture('dim');
+      check(captures.default !== captures.sky && captures.turned !== captures.dim, 'Background did not change');
+    }
+    await measure('pan', i => scene.root.transformRuntime.setRotation(0, i * 0.01, 0), 0);
+    scene.root.transformRuntime.setRotation(0, 0, 0);
+    await measure('brightness', i => { live.backgroundIntensity = 0.25 + i / frames; });
+    await measure('allSettings', i => {
+      showBackground(scene, !!(i % 2));
+      live.intensity = 1 + (i % 2);
+      live.rotation = i * 0.01;
+      live.backgroundIntensity = 0.5 + i / frames;
+    });
+    showBackground(scene, false);
+    live.backgroundIntensity = 1;
     for (let i = 0; i < 3; i++) {
       await assign(main.alternate);
       swaps.push(await assign(main.asset));
     }
-    const lighting = frames >= 180 ? await measureLighting(device, live.binding) : undefined;
+    const lighting = frames >= 180 ? await measureLighting(device, scene) : undefined;
     const revision = scene.environmentRevision;
     store.project.releaseScenes(scene);
     await until(() => environmentCubes.usage.allocatedBytes === brdfBytes, 'Initial project leaked');
@@ -262,8 +343,8 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     const error = await device.popErrorScope();
     check(!error, error?.message);
     return { adapter: device.adapterInfo.architecture, width: canvas.width, height: canvas.height, warmup, frames,
-      lighting, timing, initialMs: +initialMs.toFixed(2), swap: stats(swaps), reopen: stats(switches),
-      counts, usage: environmentCubes.usage };
+      lighting, openView, captures, timing, initialMs: +initialMs.toFixed(2), swap: stats(swaps),
+      reopen: stats(switches), counts, usage: environmentCubes.usage };
   } finally {
     store.project?.releaseScenes(store.scene);
     restore();

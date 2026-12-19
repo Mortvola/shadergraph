@@ -123,3 +123,71 @@ node tests/performance/run-diffuse-room.mjs --compare --frames 3 --samples 1 18 
 Repeat the [R2.4.5 protocol](rendering-r2.4.md#protocol) in both orders. Preserve the original rooms and captures. Add a wide outdoor or open fixture since the Music Room walls obscure most of the background. Include nearly empty and fully occluded views, plain and coated surfaces, camera motion, transparency and live brightness edits. Record first usable direct and environment frames in a visible editor as well as headless submission, pipeline preparation and completion. Compare 180 and 360 playback intervals per view for queue growth.
 
 Investigate repeated GPU frame p95 above 16.67 ms, host p95 above 5 ms, callback p95 above 17 ms or more than 1% of intervals above 25 ms. R2.4.5 already reached 16.908 ms once. Report paired lighting costs and any regressions with Default. Require zero additional draws, asset lookups, filtering, bind group creation, pipeline builds or uniform writes on unchanged frames. Check one combined write at most for simultaneous intensity, yaw and visibility edits, no background sampling in Default, and unchanged resource budgets after switching projects.
+
+#### Room review · December 19, 2026
+
+The [180-interval run](../tests/performance/rendering-r2.5.5-room.json) added a fourth mode to the R2.4.5 comparison. The [360-interval repeat](../tests/performance/rendering-r2.5.5-repeat.json) omitted the diffuse substitution. Each used fresh Chrome 159 profiles on the 8 GiB M1 with Metal 3, a 1400 × 1050 Output canvas and the same Lebombo 2K study (18/257, lighting 0.12, yaw 45°, background brightness 1). The GET-only proxy preserved the project. The [runner](../tests/performance/run-diffuse-room.mjs) changed visibility in memory and reused the combined pipeline across the two background settings.
+
+Forward order was direct, diffuse where applicable, combined with Default, then combined with Environment, cameras 1→2→3. Reverse order reversed both lists. Each view used 21 GPU timestamp samples separately from playback, which had 30 warmups. The headless browser logged display link warnings. Callback intervals measure browser scheduling, not physical display refresh.
+
+All nine archived Default images matched byte for byte in both orders. With Environment selected the three WebPs still matched their combined Default counterparts. The wall behind the piano, the California map corner and the closed blinds beside the sofa all occlude the panorama. Enabling the background cannot improve the window or local reflections in these views. Keep the study on Default.
+
+Each measured warm room frame retained 244 mesh draws and 734 buffer writes (191,604 bytes). Switching visibility built no pipeline. In the shader, Default supplies −1 in the fourth settings component. The [clear-pixel branch](../src/Renderer/shaders/deferredCombine.ts) skips the only call to the panorama sampler for that value. This is a shader control-flow check. WebGPU timestamps cannot count physical texture fetches.
+
+Values are milliseconds for cameras **1 / 2 / 3** in fixed order. The last column subtracts the Default lighting median from the Environment median in the same trial.
+
+| Intervals and order | Default frame p95 | Environment frame p95 | Default lighting median | Lighting difference |
+| --- | --- | --- | --- | --- |
+| 180 forward | 15.598 / 16.187 / 15.598 | 15.729 / 16.187 / 16.187 | 10.879 / 11.993 / 10.551 | 0.393 / -1.048 / 0.525 |
+| 180 reverse | 16.450 / 15.663 / 14.549 | 16.122 / 14.352 / 15.925 | 11.141 / 11.665 / 11.403 | -1.245 / -0.655 / -0.131 |
+| 360 forward | 15.925 / 16.318 / 16.056 | 16.187 / 15.598 / 14.025 | 10.420 / 10.355 / 11.141 | 1.901 / 0.196 / -2.097 |
+| 360 reverse | 15.008 / 15.532 / 14.680 | 15.663 / 15.598 / 15.729 | 10.617 / 11.928 / 11.272 | 1.966 / -0.459 / 0.066 |
+
+Compared with R2.4.5, Default lighting medians shifted by −2.556 to +2.031 ms across corresponding trials. Camera 3 was slower in three of four comparisons. Within this review, visibility changes on the same occluded scene moved medians in both directions by up to 2.097 ms. The spread makes small regressions hard to distinguish. Camera 1 still has little headroom. Its worst frame p95 was 16.450 ms with Default, down from the previous 16.908 ms outlier.
+
+Worst host and callback p95 were 2.7 and 16.8 ms. Three of 10,800 intervals exceeded 25 ms, all in direct camera 2 (3/360 or 0.83% forward). Combined queue drains ranged from 7.3–14.3 ms at 180 intervals and 6.9–10.8 ms at 360. No accumulating backlog appeared. All four trials held 17,088,496 bytes, peaked at 34,062,320 and released everything except the 262,144-byte device table.
+
+#### Open view and resource checks
+
+The [scene benchmark](../tests/performance/rendering-r2.5.5-runtime.json) used a single gray cube at −4 on Z in an 800 × 450 Output view. The default black surround changed to the Lebombo door, wall light and bright window. Turning the camera by 0.8 radians brought the hallway into view. At 0.25 brightness the wall and hallway darkened while the centered cube stayed gray. The [composition test](../tests/rendering/background-composition.mjs) separately checked the transparent particle, bloom and silhouettes in Scene and Output.
+
+| Measurement in ms | Default median / p95 | Environment median / p95 |
+| --- | --- | --- |
+| Open frame, 21 samples | 0.524 / 2.294 | 0.524 / 2.949 |
+| Open lighting | 0.328 / 2.163 | 0.328 / 2.753 |
+| Empty fullscreen lighting, 32 samples | 0.524 / 0.918 | 0.328 / 0.459 |
+| Plain fullscreen lighting | 0.918 / 1.311 | 0.918 / 2.228 |
+| Coated fullscreen lighting | 1.180 / 1.966 | 1.180 / 2.163 |
+
+The fullscreen test alternated order at 1400 × 1050 with two lights. Plain and coated direct medians were 0.721 and 0.918 ms. The open frame p95 increased by 0.655 ms with no median change. The lower empty-pass median does not establish a general speedup. The visible panorama returns early for clear pixels.
+
+- Every playback frame issued three draws. Static views and camera motion made zero environment writes. Brightness alone and brightness with intensity, rotation and visibility changes each wrote once per interval. All measured sequences had zero lookups, requests, uploads, filters, table builds, pipeline builds and bind group creation. Worst host and callback p95 were 0.3 and 16.8 ms. No interval exceeded 25 ms. Default and Environment drains were both 1.2 ms at 180 intervals, then 1.2 and 1.1 ms in the reversed 360-interval comparison.
+- Across swaps and project switches, all 11 uniform buffers were destroyed. Peak and remaining bytes matched the room. The [preview](../tests/performance/rendering-r2.5.5-gpu.json) peaked at 33,800,176 bytes and released everything. The [BRDF table](../tests/performance/rendering-r2.5.5-brdf.json) took 23.6 ms on first use. The [399 reference comparisons](../tests/performance/rendering-r2.5.5-lighting.json) kept maximum HDR error below 0.007.
+
+#### First use with the background shader
+
+The [eight trials](../tests/performance/rendering-r2.5.5-first.json) used camera 1 in fresh browser profiles. The [experiment](../tests/performance/run-background-first-use.mjs) attached the editor's Output viewport to a visible Chrome window for four trials and ran four headless controls. It omits the surrounding editor UI. From project open, wait for meshes, draw direct, wait for queue completion and the next browser callback, then prepare the coated pipeline in the async trials only. Draw with the ready environment and check the resulting capture against the room run. Each pair below gives both observations in ms. Submission is included in draw time.
+
+| Viewport | Strategy | Direct from open | Separate preparation | Environment submission | Environment draw through completion | Environment from open |
+| --- | --- | --- | --- | --- | --- | --- |
+| Headless | Lazy | 2765.5 / 2534.2 | — | 5.6 / 9.1 | 34.4 / 54.9 | 2813.6 / 2598.4 |
+| Headless | Async | 2501.0 / 2996.5 | 18.2 / 10.0 | 7.5 / 2.4 | 22.4 / 13.8 | 2542.1 / 3020.6 |
+| Visible | Lazy | 2783.1 / 3222.2 | — | 3.0 / 4.1 | 33.7 / 30.0 | 2817.0 / 3257.2 |
+| Visible | Async | 3194.1 / 3190.7 | 17.9 / 10.9 | 8.1 / 2.8 | 29.1 / 14.7 | 3256.2 / 3223.5 |
+
+Keep lazy creation. Visible async preparation plus drawing took 47.0 and 25.6 ms against 33.7 and 30.0 ms lazy. First draws can still miss a refresh. The previous one-second wait did not recur, so overlapping preparation with HDR loading remains a follow-up if the stall returns. Driver caches were uncontrolled. Queue completion and the subsequent animation callback are proxies for usability. Neither establishes the physical presentation time.
+
+#### Reproduction
+
+Use the local editor API and original study IDs for the read-only commands. The environment suite uses a temporary database. Keep captures and the source panorama outside the repository. Run timing commands separately to avoid GPU contention. The last command opens four temporary Chrome windows.
+
+```sh
+npm run test:hdr
+node tests/performance/room-copy.mjs --diffuse 17 18
+node tests/performance/run-room-review.mjs --frames 3 --verify 14 252 17 255
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/gpu.json BRDF_REPORT=/tmp/brdf.json \
+  SCENE_HDR_REPORT=/tmp/runtime.json LIGHTING_REPORT=/tmp/lighting.json npm run test:environments
+node tests/performance/run-diffuse-room.mjs --background --compare 18 257 /tmp/r255-room
+node tests/performance/run-diffuse-room.mjs --background --frames 360 18 257 /tmp/r255-repeat
+node tests/performance/run-background-first-use.mjs /tmp/r255-room/report.json > /tmp/first.json
+```

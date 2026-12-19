@@ -1,4 +1,5 @@
-/* global GPUShaderStage, window, document, performance, setTimeout */
+/* global requestAnimationFrame, GPUShaderStage, window, document, performance, setTimeout */
+import { showBackground } from './background-mode.mjs';
 import { environmentLighting } from '../../src/Renderer/shaders/functions/environmentLighting';
 import { diffuseEnvironment } from './diffuse-baseline.mjs';
 import { brdfBytes } from '../../src/Environment/EnvironmentMemory.ts';
@@ -46,7 +47,7 @@ async function room(renderer, projectId, sceneId) {
   check(nodes.length === 1159 && names.every(name => cameras.has(name)), 'Expected the refined Geometry Study');
   const saved = { defaultCamera: scene.defaultCamera, defaultCameraRevision: scene.defaultCameraRevision };
   return {
-    nodes,
+    scene, nodes,
     cameras: names.map(name => {
       const { cameraRuntime, transformRuntime } = cameras.get(name);
       return { name, fieldOfView: cameraRuntime.fieldOfView,
@@ -435,9 +436,68 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab', order) 
   }
 };
 
+// Queue completion and the next display callback are separate milestones.
+// Keep the canvas attached and avoid readbacks until both frames are measured.
+window.backgroundFirstUse = async (project, scene, prepare) => {
+  check(await gpu.ready(), 'WebGPU unavailable');
+  const { renderer, canvas } = await createViewport();
+  canvas.style.width = 'min(100%, 120vh)';
+  document.body.append(canvas);
+  const device = gpu.device;
+  const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve(performance.now())));
+  await nextFrame();
+  const start = performance.now();
+  const fixture = await room(renderer, project, scene);
+  const live = renderer.environment;
+  const result = { adapter: device.adapterInfo.architecture, prepare };
+  try {
+    fixture.select(names[0]);
+    showBackground(fixture.scene, true);
+    renderer.environment = undefined;
+    await waitForMeshes(fixture.nodes, start);
+    async function draw() {
+      check(!document.hidden, 'Benchmark tab hidden');
+      const trace = traceFirstUse(device);
+      const begin = performance.now();
+      try {
+        renderer.scene.updateTransforms();
+        await renderer.drawScene(begin);
+        const submitMs = performance.now() - begin;
+        await device.queue.onSubmittedWorkDone();
+        const completed = performance.now();
+        return { submitMs, firstMs: completed - begin, fromOpenMs: completed - start,
+          callbackFromOpenMs: (await nextFrame()) - start, pipelines: trace.calls };
+      } finally {
+        trace.stop();
+      }
+    }
+    result.direct = await draw();
+    const before = performance.now();
+    if (prepare) await renderer.combinePass.prepareBackground();
+    result.preparedMs = performance.now() - before;
+    while (!live.binding) {
+      check(!live.error && performance.now() - start < 30000, live.error || 'Environment timeout');
+      await wait(5);
+    }
+    renderer.environment = live;
+    result.sky = await draw();
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    await renderer.drawScene(performance.now());
+    copy.getContext('2d').drawImage(canvas, 0, 0);
+    result.capture = copy.toDataURL('image/webp', 0.97);
+    return result;
+  } finally {
+    renderer.environment = live;
+    fixture.dispose();
+    canvas.remove();
+  }
+};
+
 // Use the same scene and cameras for all variants. The disabled case detaches
 // the renderer binding locally without saving or releasing the prepared cube.
-window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candidates, compare) => {
+window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candidates, compare, background) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   const { renderer, canvas } = await createViewport();
@@ -473,12 +533,16 @@ window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candid
     const order = reverse ? [2, 1, 0] : [0, 1, 2];
     result.residentBytes = environmentCubes.usage.residentBytes;
     const modes = candidates ?? (compare ? ['off', 'diffuse', 'on'] : ['off', 'on']);
+    if (background) modes.push('sky');
     if (reverse) modes.reverse();
+    let wasDiffuse = false;
     for (const mode of modes) {
       const key = Array.isArray(mode) ? mode.join('_') : mode;
+      if (background) showBackground(fixture.scene, mode === 'sky');
       if (compare) {
         // Rebuild only the lazy environment pipelines when switching shader variants.
-        if (renderer.combinePass) renderer.combinePass.environment = undefined;
+        if (renderer.combinePass && (mode === 'diffuse' || wasDiffuse)) renderer.combinePass.environment = undefined;
+        wasDiffuse = mode === 'diffuse';
         device.createShaderModule = mode !== 'diffuse' ? createModule : function(desc) {
           if (desc.label !== 'Deferred environment lighting') return createModule.call(this, desc);
           check(desc.code.includes(environmentLighting), 'Environment shader changed');

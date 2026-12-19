@@ -1,0 +1,282 @@
+[
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": false,
+    "adapter": "metal-3",
+    "prepare": false,
+    "direct": {
+      "submitMs": 18.900000005960464,
+      "firstMs": 75.5,
+      "fromOpenMs": 2765.5,
+      "callbackFromOpenMs": 2779.0999999940395,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0.09999999403953552
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 0,
+    "sky": {
+      "submitMs": 5.5999999940395355,
+      "firstMs": 34.400000005960464,
+      "fromOpenMs": 2813.5999999940395,
+      "callbackFromOpenMs": 2829.0999999940395,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": false,
+    "adapter": "metal-3",
+    "prepare": true,
+    "direct": {
+      "submitMs": 16.900000005960464,
+      "firstMs": 80.09999999403954,
+      "fromOpenMs": 2501,
+      "callbackFromOpenMs": 2501.2000000178814,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 18.19999998807907,
+    "sky": {
+      "submitMs": 7.5,
+      "firstMs": 22.400000005960464,
+      "fromOpenMs": 2542.100000023842,
+      "callbackFromOpenMs": 2542.2000000178814,
+      "pipelines": []
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": false,
+    "adapter": "metal-3",
+    "prepare": true,
+    "direct": {
+      "submitMs": 38,
+      "firstMs": 97.7000000178814,
+      "fromOpenMs": 2996.5,
+      "callbackFromOpenMs": 2996.5999999940395,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 10,
+    "sky": {
+      "submitMs": 2.4000000059604645,
+      "firstMs": 13.800000011920929,
+      "fromOpenMs": 3020.5999999940395,
+      "callbackFromOpenMs": 3023.199999988079,
+      "pipelines": []
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": false,
+    "adapter": "metal-3",
+    "prepare": false,
+    "direct": {
+      "submitMs": 14.100000023841858,
+      "firstMs": 68.60000002384186,
+      "fromOpenMs": 2534.2000000178814,
+      "callbackFromOpenMs": 2543.2000000178814,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 0,
+    "sky": {
+      "submitMs": 9.099999994039536,
+      "firstMs": 54.900000005960464,
+      "fromOpenMs": 2598.4000000059605,
+      "callbackFromOpenMs": 2609.9000000059605,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0.29999998211860657
+        }
+      ]
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": true,
+    "adapter": "metal-3",
+    "prepare": false,
+    "direct": {
+      "submitMs": 11,
+      "firstMs": 76.60000002384186,
+      "fromOpenMs": 2783.100000023842,
+      "callbackFromOpenMs": 2783.2000000178814,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 0,
+    "sky": {
+      "submitMs": 3,
+      "firstMs": 33.69999998807907,
+      "fromOpenMs": 2817,
+      "callbackFromOpenMs": 2829.7000000178814,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": true,
+    "adapter": "metal-3",
+    "prepare": true,
+    "direct": {
+      "submitMs": 15.900000005960464,
+      "firstMs": 89.09999999403954,
+      "fromOpenMs": 3194.0999999940395,
+      "callbackFromOpenMs": 3208.800000011921,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0.09999999403953552
+        }
+      ]
+    },
+    "preparedMs": 17.900000005960464,
+    "sky": {
+      "submitMs": 8.099999994039536,
+      "firstMs": 29.099999994039536,
+      "fromOpenMs": 3256.199999988079,
+      "callbackFromOpenMs": 3256.300000011921,
+      "pipelines": []
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": true,
+    "adapter": "metal-3",
+    "prepare": true,
+    "direct": {
+      "submitMs": 17.099999994039536,
+      "firstMs": 88.2999999821186,
+      "fromOpenMs": 3190.699999988079,
+      "callbackFromOpenMs": 3197.699999988079,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 10.900000005960464,
+    "sky": {
+      "submitMs": 2.800000011920929,
+      "firstMs": 14.700000017881393,
+      "fromOpenMs": 3223.5,
+      "callbackFromOpenMs": 3231.699999988079,
+      "pipelines": []
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "visible": true,
+    "adapter": "metal-3",
+    "prepare": false,
+    "direct": {
+      "submitMs": 13.5,
+      "firstMs": 76,
+      "fromOpenMs": 3222.2000000178814,
+      "callbackFromOpenMs": 3227.0999999940395,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": false,
+          "hostMs": 0
+        },
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    },
+    "preparedMs": 0,
+    "sky": {
+      "submitMs": 4.0999999940395355,
+      "firstMs": 30,
+      "fromOpenMs": 3257.2000000178814,
+      "callbackFromOpenMs": 3257.300000011921,
+      "pipelines": [
+        {
+          "label": "Deferred Combine Pass",
+          "coat": true,
+          "hostMs": 0
+        }
+      ]
+    }
+  }
+]
