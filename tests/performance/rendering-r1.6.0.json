@@ -1,0 +1,119 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "frames": 41,
+  "room": {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "projectId": 17,
+    "sceneId": 255,
+    "cameras": [
+      {
+        "name": "Reference Photo",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          -0.8311450689390039,
+          1.4705311152586236,
+          2.438641605645872
+        ],
+        "rotate": [
+          -0.3041407522629716,
+          -0.25583654820191704,
+          -0.0846707025205639
+        ]
+      },
+      {
+        "name": "Reference Photo 2",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          1.21202002383445,
+          1.4922278922785235,
+          2.4869536890928234
+        ],
+        "rotate": [
+          -0.3185876687350342,
+          0.6222046136547154,
+          0.168414508653069
+        ]
+      },
+      {
+        "name": "Reference Photo 3",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          -1.5868744341371137,
+          1.5926312370218354,
+          -1.2239585864970646
+        ],
+        "rotate": [
+          0.5137516773122413,
+          -2.330772010104215,
+          0.381180100327409
+        ]
+      }
+    ],
+    "attachmentLimit": 32,
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050,
+    "placements": 1159,
+    "materials": 100,
+    "batches": 230,
+    "coldMs": 3290.4000000059605,
+    "cold": {
+      "builds": 89,
+      "buffers": 356,
+      "bytes": 1192120,
+      "writes": 0,
+      "draws": 230,
+      "instances": 1159,
+      "instanceBuffers": 690,
+      "allocatedInstanceBytes": 36800000
+    },
+    "warm": {
+      "writes": 692,
+      "bytes": 191604,
+      "instanceBytes": 185440
+    },
+    "memory": {
+      "geometryBytes": 1192120,
+      "instanceBytes": 36800000,
+      "sampledTextureBytes": 102681840,
+      "deferredColorBytes": 47040000
+    },
+    "still": {
+      "host": {
+        "samples": 41,
+        "medianMs": 1.6,
+        "p95Ms": 2.8
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 9.4,
+        "p95Ms": 11.6
+      }
+    },
+    "gpuFrame": {
+      "samples": 41,
+      "medianMs": 6.554,
+      "p95Ms": 11.469,
+      "geometry": {
+        "samples": 41,
+        "medianMs": 3.08,
+        "p95Ms": 5.898
+      },
+      "lighting": {
+        "samples": 41,
+        "medianMs": 5.374,
+        "p95Ms": 9.437
+      }
+    },
+    "images": {
+      "room-1": "af4ebdf7de0014514546f591890f986c56c33c8ff1ffe807236bca67d3f49398",
+      "room-2": "a6c3214dbee97021f861e8a54519bc960c1eba0d2d505c9aee5c36515a57f8e6",
+      "room-3": "1fe4d36b87b41cd361ce8985d44bf05be32600b22c71ecf714e601b0c5be7060"
+    },
+    "inputSha256": "ca2082632b09eb137441e437daf0b99827b424194616be06cc59d8b310554566"
+  }
+}

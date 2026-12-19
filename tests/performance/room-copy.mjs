@@ -1,0 +1,128 @@
+// Read-only pre-conversion audit for the two Music Room projects. Resolve every
+// reference inside its own project before comparing content across different IDs.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { argv } from 'node:process';
+import { URL } from 'node:url';
+import console from 'node:console';
+
+async function read(path) {
+  const response = await globalThis.fetch('http://localhost:3000/api/' + path, { redirect: 'error' });
+  assert(response.ok, path + ' returned ' + response.status);
+  if (path.endsWith('/file')) {
+    const bytes = await response.bytes();
+    assert(bytes.length, 'Empty texture ' + path);
+    return createHash('sha256').update(bytes).digest('hex');
+  }
+  return response.json();
+}
+
+async function snapshot(projectId) {
+  const project = await read('projects/' + projectId);
+  assert.deepEqual(await read('projects/' + projectId + '/animation-clips'), []);
+  const ids = new Map();
+  function record(type, id, name) {
+    if (!ids.has(type)) ids.set(type, new Map());
+    const table = ids.get(type);
+    assert(Number.isSafeInteger(id) && !table.has(id), 'Invalid or duplicate ' + type + ' ' + id);
+    table.set(id, name);
+  }
+  function resolve(type, id) {
+    assert(ids.get(type)?.has(id), 'External or missing ' + type + ' ' + id);
+    return ids.get(type).get(id);
+  }
+  const items = [];
+  async function folder(id, path) {
+    for (const item of await read('folders/' + id)) {
+      assert.equal(item.parentId, id);
+      record('entry', item.id, item.name);
+      if (item.type === 'folder') await folder(item.id, path + item.name + '/');
+      else {
+        const key = path + (item.type === 'scene' ? 'scene' : item.name);
+        record(item.type, item.itemId, key);
+        items.push({ ...item, key });
+      }
+    }
+  }
+  record('entry', project.rootFolder, 'Root');
+  await folder(project.rootFolder, '');
+  const assets = {};
+  for (const { type, itemId, key } of items) {
+    assert(!Object.hasOwn(assets, key), 'Ambiguous asset ' + key);
+    if (type === 'texture') {
+      const { name, flipY } = await read('textures/' + itemId);
+      assets[key] = { name, flipY, sha256: await read('textures/' + itemId + '/file') };
+    } else if (type === 'material') {
+      const { name, shaderId, properties } = await read('materials/' + itemId);
+      for (const { value } of properties) {
+        assert.equal(value.dataType, 'texture2D');
+        value.value = resolve('texture', value.value);
+      }
+      assets[key] = { name, properties, shader: resolve('shader', shaderId) };
+    } else if (type === 'shader') {
+      const { name, descriptor } = await read('shader-descriptors/' + itemId);
+      for (const p of descriptor.properties) {
+        assert.equal(p.dataType, 'texture2D');
+        p.value = resolve('texture', p.value);
+      }
+      assets[key] = { name, descriptor };
+    } else assert.equal(type, 'scene');
+  }
+  const sceneId = items.find(i => i.type === 'scene').itemId;
+  const scene = await read('scenes/' + sceneId);
+  assert.equal(scene.id, sceneId);
+  assert.equal(scene.name, items.find(i => i.type === 'scene').name);
+  const tree = await read('tree-nodes/' + sceneId + '/' + scene.rootNodeId);
+  assert.deepEqual(tree.root, { id: scene.rootNodeId, sceneId });
+  assert.deepEqual(tree.defaultCamera, scene.defaultCamera);
+  assert.deepEqual(scene.defaultCamera.instancePath, []);
+  const objects = new Map(tree.objects.map(o => [o.id, o]));
+  assert.equal(objects.size, tree.nodes.length);
+  const nodes = tree.nodes.map(({ id, sceneId: owner, sceneObjectId }, index) => {
+    assert.equal(owner, sceneId);
+    record('node', id, index);
+    record('object', sceneObjectId, index);
+    return { name: objects.get(sceneObjectId).name, components: {} };
+  });
+  for (const [i, n] of tree.nodes.entries()) nodes[i].children = n.children.map(id => resolve('node', id));
+  for (const { sceneObjectId, type, props } of tree.components) {
+    const { components } = nodes[resolve('object', sceneObjectId)];
+    assert(!Object.hasOwn(components, type));
+    if (type === 'Mesh' || type === 'Cube') props.materialId = resolve('material', props.materialId);
+    components[type] = props;
+  }
+  const camera = resolve('node', scene.defaultCamera.nodeId);
+  assert(nodes[camera].components.Camera && nodes[camera].name === 'Reference Photo');
+  const counts = Object.fromEntries([...ids].map(([type, table]) => [type, table.size]));
+  assert.deepEqual(counts, { entry: 206, scene: 1, texture: 101, material: 100, shader: 1, node: 1244, object: 1244 });
+  assert.equal(tree.components.length, 2425);
+  return { ids, sceneId, counts, content: { assets, nodes, camera, root: resolve('node', scene.rootNodeId),
+    pointShadowSlots: project.pointShadowSlots } };
+}
+
+const [original, copy, benchmark] = argv.slice(2);
+assert([original, copy].every(v => Number.isSafeInteger(Number(v)) && Number(v) > 0),
+  'Usage: node tests/performance/room-copy.mjs ORIGINAL_PROJECT COPY_PROJECT [BENCHMARK_JSON]');
+const source = await snapshot(Number(original));
+const target = await snapshot(Number(copy));
+for (const [type, table] of source.ids) {
+  for (const id of table.keys()) assert(!target.ids.get(type).has(id), 'Shared ' + type + ' ' + id);
+}
+assert.deepEqual(target.content, source.content);
+if (benchmark) {
+  const { room } = JSON.parse(await readFile(benchmark, 'utf8'));
+  const reference = JSON.parse(await readFile(new URL('./rendering-r1.4.json', import.meta.url), 'utf8')).room;
+  assert.equal(room.projectId, Number(copy));
+  assert.equal(room.sceneId, target.sceneId);
+  // The raw API digest includes project-local IDs, which must differ.
+  assert.match(room.inputSha256, /^[a-f0-9]{64}$/);
+  assert.notEqual(room.inputSha256, reference.inputSha256);
+  const fields = [
+    'images', 'cameras', 'width', 'height', 'placements', 'materials', 'batches', 'cold', 'warm', 'memory',
+  ];
+  for (const key of fields) {
+    assert.deepEqual(room[key], reference[key], 'Changed ' + key);
+  }
+}
+console.log('Matched independent Music Room projects', source.counts);
