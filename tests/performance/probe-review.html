@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Room · Reflection study</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#191b1e;color:#f4efea;font:15px system-ui}
+main {max-width:1440px;padding:18px 24px;margin:auto}
+h1 {font:500 26px Georgia;margin:0 0 12px}
+label,span {color:#cecbc8;font-size:14px}
+header,footer {display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+select,button {border:1px solid #596068;border-radius:6px;padding:6px 9px;background:#25282b;color:white;font:inherit}
+figure {position:relative;width:min(100%,calc((100vh - 200px) * 4/3));aspect-ratio:4/3;margin:14px auto;overflow:hidden}
+img {position:absolute;width:100%;inset:0}
+#left {clip-path:inset(0 50% 0 0)}
+#bar {position:absolute;top:0;bottom:0;width:2px;left:50%;background:#ffe2a8;box-shadow:0 0 4px black}
+input {flex:1;accent-color:#ffcc84}
+footer {justify-content:center}
+p {font-size:13px;color:#bbb}
+</style>
+<main>
+<h1>The Music Room · Local reflections</h1>
+<header>
+<label>View <select id="cam"><option value="1">Piano</option><option value="2">Map</option><option value="3" selected>Entry</option><option value="open">Open room</option></select></label>
+<label>Compare <select id="pair">
+<option value="global local">Global / Fitted probe</option>
+<option value="oversized local">Oversized / Fitted</option>
+<option value="local authoredWood-local">Saved surfaces / PBR test</option>
+<option value="authoredWood-global authoredWood-local">PBR global / PBR local</option>
+<option value="smooth-local rough-local">Smooth / Rough</option>
+<option value="global smooth-global">Saved global / Smooth global</option>
+<option value="smooth-global smooth-local">Smooth global / Smooth local</option>
+<option value="rough-global rough-local">Rough global / Rough local</option>
+</select></label>
+<label>Camera X <select id="offset"><option value="-left">−0.18</option><option value="" selected>Saved</option><option value="-right">+0.18</option></select></label>
+</header>
+<figure><img id="right" alt="Right comparison"><img id="left" alt="Left comparison"><div id="bar"></div></figure>
+<footer><button id="a"></button><input type="range" id="split" aria-label="Comparison divider" min="0" max="100"><button id="b"></button></footer>
+<p>Drag the divider or choose either image to fill the frame. The PBR test changes the bench seat and the sofa leather. Smooth and rough also change the wood coating.</p>
+</main>
+<script>
+const get = id => document.getElementById(id)
+const cam=get('cam'),pair=get('pair'),offset=get('offset'),split=get('split')
+function show(){
+  get('left').style.clipPath='inset(0 '+(100-split.value)+'% 0 0)'
+  get('bar').style.left=split.value+'%'
+}
+function update(){
+  pair.disabled=cam.value==='open'
+  if(pair.disabled)pair.selectedIndex=0
+  offset.disabled=![0,2].includes(pair.selectedIndex)
+  if(offset.disabled)offset.value=''
+  const modes=pair.value.split(' '), labels=pair.selectedOptions[0].text.split(' / ')
+  for(const [i,id] of ['left','right'].entries()){
+    get(id).alt=labels[i]
+    get(id).src=modes[i]+'-'+cam.value+offset.value+'.webp'
+    get(i?'b':'a').textContent=labels[i]
+  }
+  show()
+}
+get('a').onclick=()=>{split.value=100;show()}
+get('b').onclick=()=>{split.value=0;show()}
+split.oninput=show
+cam.onchange=pair.onchange=offset.onchange=update
+update()
+</script>
+</html>

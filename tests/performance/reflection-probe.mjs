@@ -1,4 +1,5 @@
 /* global GPUBufferUsage, GPUMapMode, window, document, performance, setTimeout */
+import { center, review } from './probe-review.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
 import { probeResidentBytes, probeSize as size } from '../../src/Renderer/ProbeCapture';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
@@ -7,7 +8,6 @@ import { check } from '../inspector/input.mjs';
 import { room, createViewport, waitForMeshes } from './room-fixture.mjs';
 import { gpuTimes, stats } from './frame-times.mjs';
 
-const origin = [0, 1.25, 0];
 async function readFaces(device, cube, mipLevel) {
   const width = size >> mipLevel;
   const bytesPerRow = Math.ceil(width * 8 / 256) * 256;
@@ -39,9 +39,10 @@ async function readFaces(device, cube, mipLevel) {
   }
 }
 
-window.probeStudy = async (project, scene) => {
+window.probeStudy = async (project, scene, options) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const { device } = gpu;
+  const origin = options ? center : [0, 1.25, 0];
   const { renderer, canvas } = await createViewport();
   document.body.append(canvas);
   const start = performance.now();
@@ -90,6 +91,12 @@ window.probeStudy = async (project, scene) => {
     canvas.width = 1400;
     canvas.height = 1050;
     renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
+    if (options) {
+      const report = await review(fixture, renderer, canvas, device, options);
+      const error = await device.popErrorScope();
+      check(!error, error?.message);
+      return { ...result, ...report };
+    }
     fixture.select('Reference Photo');
     const draw = async () => {
       await renderer.drawScene(0);

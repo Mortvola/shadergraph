@@ -1,0 +1,44 @@
+{
+  "project": 18,
+  "scene": 257,
+  "product": "Chrome/159.0.8154.108",
+  "options": {
+    "finishes": true
+  },
+  "images": {
+    "authoredWood-global-1": "8061aa7807e01b9afe8e42a16e8de93355553efe076151101c1d4138733daa72",
+    "authoredWood-local-1": "976d2f1e5ee1ca89d1ba611dbc0f894fe777785e5feeb0864f985bd222116f9c",
+    "authoredWood-local-1-left": "77201cf07a26f736fe95513f30305d54e7acb28f7f614d32974c5d52e389f027",
+    "authoredWood-local-1-right": "bc9eb1e0333400e5b984de1db5206d7d60fa5b17ba3dfb091589227a559a8054",
+    "authoredWood-global-2": "a6c457d2aa8d820f73d237614478da165986d9b8f05d971dff12592560080684",
+    "authoredWood-local-2": "fc0223eacbf49871a363511e4e4040a4fece60ca3f22931fdb9bf1e789f20855",
+    "authoredWood-local-2-left": "566d808bb1b4f81aae52f8919886aa04e8c9ddae556e8dcf1e5f70de71d419b1",
+    "authoredWood-local-2-right": "1e700a555785a78bee9783322b4e65ee6830a0717a378a30e79336b5f414d211",
+    "authoredWood-global-3": "3ebb84196bc664334a360d17e7be4ac7b124a7c8534ae6e6bc3dd19025d3afe4",
+    "authoredWood-local-3": "1dfd5265a62543e5b1bcde014308b67c7445f1340391f833254b20e908153fc4",
+    "authoredWood-local-3-left": "e3bdd152fe5ba2b9360e6890dd328beeadb7f3c9fbeb2f2c9c85a961b48a38d4",
+    "authoredWood-local-3-right": "bab90689f269cbc9dae0c14bcb7342023dc46190f2dfbfc3ae1eb5b4200f9c17",
+    "smooth-global-1": "6b24e78521f3d3eb4d350fff17825169addb62f026035f50e476da178d7d6c26",
+    "smooth-local-1": "1f6bcb2ec284d94b08fc5f46ca2f55ebf6867c0a337aff0105808faab98d0b77",
+    "smooth-global-2": "4edb0ae48bdb0d01254f2610c63d51d22a91c6f4ec75cc300889e127982f921a",
+    "smooth-local-2": "d1147cb7f9dd3a44121777be0ef2dcfcf6e45277a179191b6a087a9f17856d6c",
+    "smooth-global-3": "d48fe7c64ae24bf6fc35544950d42620b51cf0867570dce38a2d31f9a35cfa34",
+    "smooth-local-3": "16502eafe90dea26f3315b3246b3569ef54358077a1099e97dd6f52dcec30768",
+    "rough-global-1": "2b0fa5b1d911c94ee6dc4c39f09097cab7b91c7a3875fb69263d57ca6bc17446",
+    "rough-local-1": "fda3ffb7595efd65839b3617236c65cc13fde3087d4e58c3e90d0096a1f7517a",
+    "rough-global-2": "2a550657e06d3a4efae559785a2e48bb238b8582418d3b6ce1bdf69597d1733c",
+    "rough-local-2": "c853b753bef203f8ca99d39c90f593cb8f53709999a6c3bbdbf31ab2a5256a22",
+    "rough-global-3": "dbae3d2d5e2af53f62c48f023126d1b86424f3193f5fcc4dbd8f483e2dbc1670",
+    "rough-local-3": "8b7ec51a6855d0cb62831c35ae8f68bf8fb61ab4274de9c04f1245fdee51d7b5"
+  },
+  "finishes": {
+    "393": "Bench seat",
+    "395": "Seat leather 1",
+    "397": "Back leather 1",
+    "398": "Oiled saddle",
+    "400": "Seat leather 2",
+    "401": "Back leather 2"
+  },
+  "woodMaterials": 18,
+  "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510"
+}

@@ -4,7 +4,7 @@ December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-render
 
 ## R2.6.0 — Design and feasibility
 
-**Decision.** Proceed with one manually refreshed, axis-aligned box probe. The Music Room needs reflections of its own windows, walls and furniture. The global panorama still supplies diffuse illumination, the optional background and distant specular radiance. A local cube replaces a fraction of the global specular radiance on opaque PBR surfaces. Keep the default path unchanged for existing scenes. This milestone adds an experiment and design only.
+**Decision.** Proceed with one manually refreshed, axis-aligned box probe. The Music Room needs reflections of its own indoor lights, blinds, walls and furniture. The global panorama still supplies diffuse illumination, the optional background and distant specular radiance. A local cube replaces a fraction of the global specular radiance on opaque PBR surfaces. Keep the default path unchanged for existing scenes. This milestone adds an experiment and design only.
 
 ### Authoring and lifetime
 
@@ -74,7 +74,7 @@ The prototype assumes a positive global intensity, fixed bounds and a closed roo
 - **R2.6.4** — Box projection, fade, base and coat, local-only lighting and global fallback. Compare GPU results to the reference including parallel rays and boundary points.
 - **R2.6.5** — Scene-only bounds, manual refresh, diagnostics, invalidation and retry. Verify no automatic refresh on edit or playback.
 - **R2.6.6** — Integration tests across Scene, Output, previews, undo, project switches, recovery, unchanged frames and archived controls.
-- **R2.6.7** — Review a separate room copy. Compare window placement and motion on piano, table and leather, roughness, grazing angles, leaks and fallback. Repeat the performance gates before considering automatic updates or multiple probes.
+- **R2.6.7** — Review a separate room copy. Compare highlight placement and motion on piano, table and leather, roughness, grazing angles, leaks and fallback. Repeat the performance gates before considering automatic updates or multiple probes.
 
 ## R2.6.1 — Component authoring and scene selection
 
@@ -190,3 +190,85 @@ Implemented December 19, 2026. The new checks run in the existing WebGPU and env
 Run `node tests/performance/run-diffuse-room.mjs --compare --frames 3 --samples 1 18 257 /tmp/r266-room` against the original read-only Music Room study. Chrome 159.0.8154.108 matched the archived input digest and all nine image hashes in forward and reverse order across three cameras with lighting off, diffuse only and combined global lighting. Each unchanged frame matched the archived 734 writes and 191,604 bytes, including 185,440 instance bytes.
 
 The archived scene has no active probe. R2.6.7 will evaluate reflection placement, motion and sustained frame cost on a separate room copy.
+
+## R2.6.7 — Music Room visual and performance review
+
+### Reproduction
+
+The [runner](../tests/performance/run-reflection-probe.mjs) loads isolated browser copies of the independent HDR study (project 18, scene 257) through the GET-only proxy. It checks the archived R2.5.5 input digest before accepting results. Run these commands separately with the original local study API and an idle GPU. Keep generated captures outside the repository.
+
+```sh
+node tests/performance/run-reflection-probe.mjs /tmp/r267-full
+node tests/performance/run-reflection-probe.mjs /tmp/r267-full --finishes
+```
+
+The first command produces [report.json](../tests/performance/rendering-r2.6.7.json) and WebPs. The second runs a separate material experiment. Omitting the output directory runs the earlier single-camera study.
+
+### Placement and motion
+
+The photographer confirmed that IMG_6756, IMG_6757, IMG_6762 and IMG_6763 were taken at night. No light entered through the window. The blinds can reflect indoor light. Only IMG_6761 shows daylight. The source of the broad tabletop highlight remains unverified. The benchmark uses a generic HDR panorama.
+
+The [room comparison](../tests/performance/probe-review.mjs) uses the saved Lebombo 2K environment at intensity 0.12 and yaw 45°. Compare `global-N.webp`, `local-N.webp` and `oversized-N.webp` for each camera N. The left and right captures translate the camera by ±0.18 along world X, holding its rotation and the capture fixed. Compare features relative to the furniture as the framing changes.
+
+| Setting | Fitted | Earlier study |
+| --- | --- | --- |
+| Center | (0, 1.222, 0.99) | (0, 1.25, 0) |
+| Full size | 4.17 × 2.444 × 5.4 | 5.2 × 3 × 6.4 |
+| Fade | 0.15 | 0.3 |
+| Intensity | 1 | 1 |
+
+The fitted box uses the inner wall faces, floor and ceiling. The earlier box extends past the piano wall and stops short of the entry. Changing the center requires a new capture. These comparisons vary the origin, size and fade together.
+
+| View | Observation |
+| --- | --- |
+| 1 · IMG_6756 | The lower piano panel picks up a broad, soft band just above the bench. The edge of the coffee table stays bright, but the wood lacks the continuous sheen in the photograph. |
+| 2 · IMG_6757 | Local lighting reduces the blue grazing highlight at the right end of the keyboard and lid. The warmer edge fits the room better. The piano still needs a stronger directional highlight. |
+| 3 · IMG_6763 | The fitted probe lifts the far side of the tabletop. The brightest patch stays near the papers as the camera shifts. The photograph has a broader streak toward the book. The high contrast on the sofa in the photograph is missing. |
+
+The open fixture disables Architecture and Entrance hall in the browser copy, shows the panorama and captures again. The test checks that the shell stays disabled through playback. An early run changed only runtime visibility, which playback reset. The reversed image comparison caught this and that run was discarded. This is a stress case for clear rays and distant lighting. The bright outdoor background at gain 1 is unsuitable for the photographed room.
+
+### Timing protocol
+
+The four fresh headless Chrome 159 runs on the 8 GiB M1 with Metal 3 use 1400 × 1050 Output. Forward visits cameras 1, 2, 3 with global then local sampling for each. Reverse visits 3, 2, 1 with local then global sampling. The open fixture runs last in each order. Global controls disable influence on the same resident cube. This isolates sampling cost. R2.6.6 covers a scene without any probe.
+
+Each view has 21 separate GPU timestamp samples and 30 playback warmup frames before measuring 180 or 360 callback intervals. Playback overlaps submissions until the final queue drain. Headless Chrome logged display-link warnings, so callback intervals describe browser scheduling. Capture timings include a study-only queue fence between the six faces and filtering. Submission time is part of capture. The filter stage includes the wait for pipelines and the shared BRDF table. The first refresh uses a fresh browser profile, which can still benefit from driver caches.
+
+### Playback results
+
+All three global images matched the archived combined-lighting hashes in every run. Both lighting modes reproduced their respective images across both orders and lengths, including the open fixture. Each cell below gives global / local GPU frame p95 in milliseconds.
+
+| Intervals and order | Piano | Map | Entry | Open |
+| --- | --- | --- | --- | --- |
+| 180 forward | 16.908 / 16.646 | 16.908 / 16.712 | 16.515 / 15.663 | 8.323 / 9.568 |
+| 180 reverse | 16.581 / 15.335 | 15.794 / 16.515 | 16.056 / 16.056 | 8.913 / 9.241 |
+| 360 forward | 16.187 / 16.646 | 16.318 / 16.908 | 14.811 / 15.598 | 9.830 / 8.782 |
+| 360 reverse | 16.187 / 16.908 | 14.156 / 14.746 | 14.746 / 15.991 | 9.568 / 8.716 |
+
+Three of twelve local room results and two global controls exceeded 16.67 ms. Camera 2 repeated the local overrun in forward order but stayed below target in reverse. Median deferred lighting differences ranged from −2.031 to +3.211 ms. For camera 1 the difference went from −1.901 ms in both short runs to +1.704 ms in both longer runs. The room has limited GPU headroom. The data do not establish a consistent incremental cost.
+
+Worst host and callback p95 were 2.7 and 16.8 ms. One of 8,640 intervals exceeded 25 ms, in local camera 3 during the 180 reverse run (0.56% of that sequence). Local room drains ranged from 7.6 to 10.9 ms at 180 and 8.1 to 13.3 ms at 360. No sustained queue growth was evident. All four runs held 21,282,816 bytes, peaked at 34,062,320 bytes and returned to 17,088,496 bytes on probe release. These are ledger measurements excluding driver overhead.
+
+### Manual refresh results
+
+Times are milliseconds. First total adds capture through completion and preparation through publication. The wait column is included in that total. Warm columns give median / p95 over six refreshes per browser, so the reported p95 is the slowest observation.
+
+| Run | First total | First pipeline and table wait | Warm capture | Warm filter stage |
+| --- | ---: | ---: | ---: | ---: |
+| 180 forward | 83.4 | 14.3 | 20.80 / 29.7 | 8.75 / 12.0 |
+| 180 reverse | 95.2 | 16.1 | 20.45 / 27.8 | 8.45 / 9.8 |
+| 360 forward | 76.7 | 13.3 | 19.10 / 21.7 | 7.80 / 10.6 |
+| 360 reverse | 78.1 | 14.6 | 20.30 / 22.0 | 7.30 / 8.0 |
+
+The 33 ms warm capture target held throughout. Filtering exceeded 10 ms in two runs. Warm per-face host p95 stayed at or below 2.4 ms. The first face took 7.6–16.3 ms on the host, above the 5 ms investigation threshold. The earlier one-second preparation delay did not recur here. Keep cancellation available and profile first-face setup and cold pipeline preparation separately before introducing automatic updates.
+
+### Material experiment and decision
+
+Open `probe-review.html` in the output directory after both commands. Drag the divider or use either button for a full-frame comparison. The [material test](../tests/performance/probe-finishes.mjs) and [image hashes](../tests/performance/rendering-r2.6.7-finishes.json) are separate from the timed study.
+
+The saved bench seat and leather use the legacy Lit shader. They appear in the capture but cannot receive local PBR reflections. Only the pillows use the PBR fabric finish on the sofa. In the browser copy, six materials reuse their existing textures with the study's interior PBR shader, gain 4 and metallic 0. The bench uses roughness 0.28 and the leather 0.42. These diagnostic values change base shading too. Compare global and local within each material variant to isolate reflection changes.
+
+- The PBR bench loses a cool cast when the probe is enabled. A band moves across the arm and upper cushions as the camera shifts, but the leather looks flatter and paler than IMG_6763. The existing surfaces lack the creases that break up highlights in the photograph.
+- Setting the six roughness controls and 18 wood coat roughness controls to 0.10 makes narrow strips visible along the seat seams and table rim. At 0.65 the bench and table lose most of this contrast. Neither extreme produces the broad tabletop highlight in IMG_6762 and IMG_6763.
+- The fitted and oversized boxes give similar broad highlights. The fitted box is a better starting point because it follows the walls. No abrupt box boundary was apparent in the three views. A single capture cannot account for the book, papers or bench blocking different rays from each receiver. The bright band across the bench is particularly conspicuous with smooth finishes. Disabling influence restores the archived distant lighting.
+
+**Recommendation.** Keep one manually refreshed probe and the existing saved study. Check indoor light placement and brightness against the nighttime views. Keep window illumination off and tune the leather's base color, normals and roughness on a separate copy before adding probes. Reserve R2.7 for a targeted comparison of visibility near furniture, screen edges and the hall mirror. The review is complete with open performance and visual issues.

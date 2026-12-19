@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.6.6 complete, December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — R2.6.7 review complete, December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -20,6 +20,8 @@ The [M6.5 review](mesh-and-geometry.md#m65) records the earlier geometry compari
 
 The 100 materials each supply a Surface texture. English walnut is the additional shader default. The room uses one opaque lit graph, **Lit • Interior surfaces**, which feeds Surface through Sample Texture into [Display](../src/Renderer/ShaderBuilder/Nodes/Display.ts). The [Blinn–Phong function](../src/Renderer/shaders/functions/blinnPhongFunction.ts) fixes specular strength at 0.5 and shininess at 2. The [deferred lighting pass](../src/Renderer/shaders/deferredCombine.ts) uses an ambient strength of 0.25. Changing the surface color alone cannot control the width of a highlight.
 
+IMG_6756, IMG_6757, IMG_6762 and IMG_6763 were taken at night with no light entering through the window. Use indoor lighting for these comparisons. The blinds can reflect room light. IMG_6761 is the only daylight reference.
+
 The saved scene uses evening lighting. Real-time shadow casting is off. Offline calculations supplied soft shadows and ambient occlusion baked into several surface textures. Moving the table can leave its shadow on the carpet. The entry mirror uses a fixed photographic image. The morning view used temporary light settings. These choices matter when evaluating new rendering features.
 
 ## Visual priorities
@@ -29,8 +31,8 @@ The ranking estimates the benefit to this room. Milestone order also accounts fo
 | Rank | Feature | Expected impact | Where to look |
 | ---: | --- | --- | --- |
 | 1 | Physically based materials | Very high | Lacquer, leather, brass, paper and carpet under the same light |
-| 2 | Environment lighting and reflections | Very high | Window reflected in the bench and sofa |
-| 3 | Area lights and soft shadows | Very high | Window illumination and shadows behind the piano |
+| 2 | Environment lighting and reflections | Very high | Indoor reflections on the bench and sofa |
+| 3 | Area lights and soft shadows | Very high | Indoor illumination and shadows behind the piano |
 | 4 | Custom geometry | High | Scalloped table outline, curved legs and loose cushions |
 | 5 | Normal and displacement maps | High | Leather grain, carved wood and carpet pile |
 | 6 | Ambient occlusion | High | Cushion seams, keys, stacked books and furniture feet |
@@ -329,7 +331,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.5.3 — [Rendering](rendering-r2.5.md#r253--rendering).**
   - [x] **R2.5.4 — [Acceptance tests](rendering-r2.5.md#r254--acceptance-tests).**
   - [x] **R2.5.5 — [Visual and performance review](rendering-r2.5.md#r255--visual-and-performance-review).**
-- [ ] **R2.6 — Local reflection probes.** Evaluate manually refreshed captures, influence bounds, parallax correction and global fallback in the room.
+- [x] **R2.6 — Local reflection probes.** Evaluate manually refreshed captures, influence bounds, parallax correction and global fallback in the room.
   - [x] **R2.6.0 — [Design and feasibility](rendering-r2.6.md#r260--design-and-feasibility).**
   - [x] **R2.6.1 — [Component, Inspector and persistence](rendering-r2.6.md#r261--component-authoring-and-scene-selection).**
   - [x] **R2.6.2 — [Offscreen linear HDR capture](rendering-r2.6.md#r262--offscreen-linear-hdr-capture).**
@@ -337,15 +339,15 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.6.4 — [Box projection, influence and fallback](rendering-r2.6.md#r264--box-projection-influence-and-fallback).**
   - [x] **[R2.6.5 — Bounds, refresh and stale indicators](rendering-r2.6.md#r265--bounds-refresh-and-stale-indicators).**
   - [x] **R2.6.6 — [Integration and regression tests](rendering-r2.6.md#r266--integration-and-regression-tests).**
-  - [ ] **R2.6.7 — Music Room visual and performance review.**
+  - [x] **R2.6.7 — [Music Room visual and performance review](rendering-r2.6.md#r267--music-room-visual-and-performance-review).**
 - [ ] **R2.7 — Optional reflections.** Compare screen-space reflections with probes at screen edges and for off-screen objects. Evaluate a planar hall mirror separately.
 - [ ] **R2.8 — Music Room review.** Use a separate working copy. Compare all three cameras, playback, GPU costs, uploads, memory and lifetime. Record regressions and default settings.
 
-**Acceptance.** Moving the camera changes the window reflection on the bench and leather. Rotating the environment moves the highlights. Off-screen geometry has a predictable fallback. Record probe update costs separately from steady playback.
+**Acceptance.** Moving the camera changes highlights from indoor lighting on the bench and leather. Rotating the environment moves the highlights. Off-screen geometry has a predictable fallback. Record probe update costs separately from steady playback.
 
 ### R3 — Lighting and shadows
 
-- [ ] Model the window with a rectangular area light. Evaluate source radius, shadow filtering and contact-hardening shadows for applicable light types.
+- [ ] Evaluate the position, size and brightness of indoor light sources. Reserve window illumination for the separate daylight study. Evaluate source radius, shadow filtering and contact-hardening shadows for applicable light types.
 - [ ] Compare screen-space ambient occlusion (SSAO) and ground-truth ambient occlusion (GTAO). Evaluate contact shadows separately. Provide quality and cost controls.
 
 **Acceptance.** Test on clean surface colors with the old baked shadows removed. Move the coffee table and verify its shadow follows. Check the contact points under the stand and stool, softness away from the wall, halos around thin parts and stability during camera movement.
@@ -395,9 +397,9 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 ## Comparison and performance protocol
 
 1. Preserve the saved room as a control. Capture Output at 1400 × 1050, 4:3, with the original camera transforms and vertical field of view of approximately 52.79°. Record the scene revision, device, browser, render settings and lighting state.
-2. Use **Reference Photo** with IMG_6756 for the table, piano and sofa. Use **Reference Photo 2** with IMG_6757 for the drawer side, map and stand. Use **Reference Photo 3** with IMG_6761 for the window, bench and entrance. Record the morning settings separately so lighting changes can be distinguished from camera changes.
+2. Use **Reference Photo** with IMG_6756 for the table, piano and sofa. Use **Reference Photo 2** with IMG_6757 for the drawer side, map and stand. Use **Reference Photo 3** with IMG_6763 for the sofa, bench and entrance. Check highlight detail against IMG_6762. Keep IMG_6761 separate when evaluating daylight.
 3. In a working copy, remove baked highlights, fixed shadows and compensating lights as their replacements become available. Keep a matched control for each comparison. Test both still frames and camera motion.
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Run the R2.6.7 visual and performance review on a separate Music Room copy. Compare reflections across all three cameras and measure first refresh, warm refresh and steady playback separately.
+**Next step.** Keep one manual probe. Evaluate indoor lighting and PBR finishes on a separate room copy before deciding whether R2.7 needs screen-space or planar reflections. Track [first-use and frame-time issues](rendering-r2.6.md#playback-results) during that comparison.
