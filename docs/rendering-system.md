@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.6.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.6.2 is next.
+**Status — R1.6.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.6.3 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -133,9 +133,13 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
   - [x] **R1.6.0 — Independent working copy.** Verify project isolation, asset references and matched baseline captures.
   - [x] **R1.6.1 — Piano and table.** Convert piano lacquer and walnut coffee table finishes to PBR with clear coat.
-  - [ ] **R1.6.2 — Representative surfaces.** Evaluate metals, fabrics, painted surfaces and flooring.
+  - [x] **R1.6.2 — Representative surfaces.** Evaluate metals, fabrics, painted surfaces and flooring.
   - [ ] **R1.6.3 — Editor and runtime regression.** Verify persistence, prefab overrides, animation and runtime edits.
   - [ ] **R1.6.4 — Visual and performance review.** Compare three views, frame times, batching, uploads and resource lifetime.
+
+#### R1.6.2 representative surfaces — December 18, 2026
+
+The [surface comparison](rendering-r1.6.md#r162--representative-surfaces) covers 81 placements across metal, fabric, paint and flooring. Fourteen finishes share one PBR graph. Walls and cream trim lost warmth in the trial. Revisit those surfaces with indirect lighting. The mixed scene added four batches and 2.5 MiB of sampled textures over R1.6.1. Recheck GPU frame and lighting p95 in R1.6.4.
 
 #### R1.6.1 piano and table — December 18, 2026
 
@@ -343,4 +347,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Evaluate representative metals, fabrics, painted surfaces and flooring in PBR Study for R1.6.2. Keep geometry, lighting and cameras fixed.
+**Next step.** Verify persistence, prefab overrides, animation and runtime material edits in R1.6.3. Preserve the R1.6.2 saved views for comparison.

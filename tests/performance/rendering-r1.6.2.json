@@ -1,0 +1,229 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "frames": 41,
+  "room": {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "projectId": 17,
+    "sceneId": 255,
+    "cameras": [
+      {
+        "name": "Reference Photo",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          -0.8311450689390039,
+          1.4705311152586236,
+          2.438641605645872
+        ],
+        "rotate": [
+          -0.3041407522629716,
+          -0.25583654820191704,
+          -0.0846707025205639
+        ]
+      },
+      {
+        "name": "Reference Photo 2",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          1.21202002383445,
+          1.4922278922785235,
+          2.4869536890928234
+        ],
+        "rotate": [
+          -0.3185876687350342,
+          0.6222046136547154,
+          0.168414508653069
+        ]
+      },
+      {
+        "name": "Reference Photo 3",
+        "fieldOfView": 52.78550844006118,
+        "translate": [
+          -1.5868744341371137,
+          1.5926312370218354,
+          -1.2239585864970646
+        ],
+        "rotate": [
+          0.5137516773122413,
+          -2.330772010104215,
+          0.381180100327409
+        ]
+      }
+    ],
+    "attachmentLimit": 32,
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050,
+    "placements": 1159,
+    "materials": 116,
+    "batches": 244,
+    "coldMs": 4577.5999999940395,
+    "cold": {
+      "builds": 89,
+      "buffers": 356,
+      "bytes": 1192120,
+      "writes": 0,
+      "draws": 244,
+      "instances": 1159,
+      "instanceBuffers": 732,
+      "allocatedInstanceBytes": 39040000
+    },
+    "warm": {
+      "writes": 734,
+      "bytes": 191604,
+      "instanceBytes": 185440
+    },
+    "memory": {
+      "geometryBytes": 1192120,
+      "instanceBytes": 39040000,
+      "sampledTextureBytes": 113954032,
+      "deferredColorBytes": 47040000
+    },
+    "still": {
+      "host": {
+        "samples": 41,
+        "medianMs": 2.1,
+        "p95Ms": 2.7
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 12.8,
+        "p95Ms": 16
+      }
+    },
+    "gpuFrame": {
+      "samples": 41,
+      "medianMs": 6.095,
+      "p95Ms": 11.862,
+      "geometry": {
+        "samples": 41,
+        "medianMs": 1.049,
+        "p95Ms": 5.177
+      },
+      "lighting": {
+        "samples": 41,
+        "medianMs": 4.719,
+        "p95Ms": 10.42
+      }
+    },
+    "controls": {
+      "Reference Photo": {
+        "coat": 215526,
+        "metallic": 5,
+        "roughness": 407433
+      },
+      "Reference Photo 2": {
+        "coat": 180671,
+        "metallic": 1358,
+        "roughness": 362480
+      },
+      "Reference Photo 3": {
+        "coat": 206855,
+        "metallic": 0,
+        "roughness": 326504
+      }
+    },
+    "images": {
+      "room-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+      "room-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+      "room-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581"
+    },
+    "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441"
+  },
+  "order": [
+    "wood",
+    "room",
+    "roomRepeat",
+    "woodReplay"
+  ],
+  "wood": {
+    "still": {
+      "host": {
+        "samples": 41,
+        "medianMs": 2,
+        "p95Ms": 2.7
+      },
+      "completed": {
+        "samples": 41,
+        "medianMs": 12.4,
+        "p95Ms": 16.4
+      }
+    },
+    "gpuFrame": {
+      "samples": 41,
+      "medianMs": 6.029,
+      "p95Ms": 11.338,
+      "geometry": {
+        "samples": 41,
+        "medianMs": 1.442,
+        "p95Ms": 5.243
+      },
+      "lighting": {
+        "samples": 41,
+        "medianMs": 4.85,
+        "p95Ms": 8.978
+      }
+    }
+  },
+  "roomRepeat": {
+    "still": {
+      "host": {
+        "samples": 81,
+        "medianMs": 1.9,
+        "p95Ms": 2.7
+      },
+      "completed": {
+        "samples": 81,
+        "medianMs": 12.2,
+        "p95Ms": 16.3
+      }
+    },
+    "gpuFrame": {
+      "samples": 81,
+      "medianMs": 6.685,
+      "p95Ms": 14.156,
+      "geometry": {
+        "samples": 81,
+        "medianMs": 1.376,
+        "p95Ms": 5.505
+      },
+      "lighting": {
+        "samples": 81,
+        "medianMs": 5.505,
+        "p95Ms": 12.517
+      }
+    }
+  },
+  "woodReplay": {
+    "still": {
+      "host": {
+        "samples": 81,
+        "medianMs": 3.3,
+        "p95Ms": 4.5
+      },
+      "completed": {
+        "samples": 81,
+        "medianMs": 15.3,
+        "p95Ms": 22.3
+      }
+    },
+    "gpuFrame": {
+      "samples": 81,
+      "medianMs": 5.898,
+      "p95Ms": 11.993,
+      "geometry": {
+        "samples": 81,
+        "medianMs": 1.18,
+        "p95Ms": 6.029
+      },
+      "lighting": {
+        "samples": 81,
+        "medianMs": 4.85,
+        "p95Ms": 10.945
+      }
+    }
+  }
+}

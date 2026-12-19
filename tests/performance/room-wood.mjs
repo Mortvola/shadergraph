@@ -1,3 +1,5 @@
+import { applyFinishes, finishGraph } from './room-finishes.mjs';
+
 // R1.6.1 selection is scoped to a furniture subtree. The source materials
 // also appear on the bench, side tables and accessories.
 const piano = new Map([
@@ -38,58 +40,19 @@ export function woodFinish(group, part, material) {
 // Keep the photographed veneer and inlay together. Adjust the linear base
 // reflectance independently of the two specular lobes.
 export function woodGraph(texture) {
-  const properties = [], nodes = [], edges = [];
-  function node(type, x, y, options = {}) {
-    const id = nodes.length + 1;
-    nodes.push({ id, type, x, y, ...options });
-    return id;
-  }
-  function property(name, value, x, y, dataType = 'float') {
-    properties.push({ name, propertyId: name, dataType, value });
-    return { id: node('property', x, y, { name }), port: name };
-  }
-  const sample = node('SampleTexture', 340, 20, { settings: { interpretation: 'srgb',
-    addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge', minFilter: 'linear', magFilter: 'linear' } });
-  edges.push([property('Veneer', texture, 20, 20, 'texture2D'), { id: sample, port: 'texture' }]);
-  const gain = node('Multiply', 680, 20);
-  edges.push([{ id: sample, port: 'rgb' }, { id: gain, port: 'A' }],
-    [property('Gain', 4, 340, 490), { id: gain, port: 'B' }]);
-  const display = node('Display', 1050, 20, { settings: { model: 'pbr' } });
-  edges.push([{ id: gain, port: 'result' }, { id: display, port: 'rgb' }],
-    [property('BaseRoughness', 0.5, 680, 260), { id: display, port: 'roughness' }],
-    [property('ClearCoat', 0.8, 680, 480), { id: display, port: 'clearCoat' }],
-    [property('CoatRoughness', 0.2, 680, 700), { id: display, port: 'coatRoughness' }]);
-  return { properties, graphDescriptor: { vertex: { nodes: [], edges: [] }, fragment: { nodes, edges } } };
+  return finishGraph(texture, 'Veneer', 4, [
+    ['BaseRoughness', 0.5, 'roughness'], ['ClearCoat', 0.8, 'clearCoat'], ['CoatRoughness', 0.2, 'coatRoughness'],
+  ]);
 }
 
-// Apply the expected changes to the normalized control snapshot only. A full
-// deep comparison then catches unrelated edits as well as missing conversions.
-export function applyWoodFinishes({ nodes, root, assets }) {
-  const folder = 'Room finishes/PBR wood/';
-  const name = 'PBR • Finished wood';
-  const shader = folder + name;
-  const veneer = key => assets[key].properties.find(p => p.name === 'Surface').value.value;
-  const descriptor = woodGraph(veneer('Room finishes/Study • Table inlay'));
-  assets[shader] = { name, descriptor };
-  const counts = {};
-  function visit(index, group) {
-    const node = nodes[index];
-    const part = node.components.Mesh ?? node.components.Cube;
-    if (part) {
-      const finish = woodFinish(group, node.name, assets[part.materialId].name);
-      if (finish) {
-        const values = { Veneer: veneer(part.materialId), Gain: finish.gain, BaseRoughness: finish.roughness,
-          ClearCoat: finish.clearCoat, CoatRoughness: finish.coatRoughness };
-        const properties = descriptor.properties.map(({ name, propertyId, dataType }) => ({
-          name, propertyId, builtin: false, value: { dataType, value: values[name] },
-        }));
-        part.materialId = folder + finish.name;
-        assets[part.materialId] = { name: finish.name, properties, shader };
-        counts[group] = (counts[group] ?? 0) + 1;
-      }
-    }
-    for (const child of node.children) visit(child, group);
-  }
-  for (const child of nodes[root].children) visit(child, nodes[child].name);
-  return counts;
+export function applyWoodFinishes(content) {
+  return applyFinishes(content, {
+    folder: 'Room finishes/PBR wood/', name: 'PBR • Finished wood', graph: woodGraph, sample: 'Study • Table inlay',
+    select(group, part, material) {
+      const f = woodFinish(group, part, material);
+      if (!f) return;
+      return { name: f.name, category: group, values: { Gain: f.gain, BaseRoughness: f.roughness,
+        ClearCoat: f.clearCoat, CoatRoughness: f.coatRoughness } };
+    },
+  });
 }

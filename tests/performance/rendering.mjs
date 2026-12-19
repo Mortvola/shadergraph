@@ -88,28 +88,50 @@ async function checkWood(nodes, draw, ctx) {
   check(new Set(materials.map(m => m.pipeline)).size === 1, 'Wood finishes did not share a pipeline');
   const saved = materials.map(m => m.fragBindings.defaults.ClearCoat);
   check(saved.every(v => v > 0 && v <= 1), 'Missing wood coverage');
+  const changed = await changedPixels(materials, 'ClearCoat', 0, draw, ctx);
+  check(changed > 1000, 'Missing clear coat response');
+  return changed;
+}
+
+async function checkSurfaces(nodes, draw, ctx) {
+  const parts = nodes.map(n => drawable(n).material).filter(m => m.fragBindings.defaults?.Metallic !== undefined);
+  const materials = [...new Set(parts)];
+  check(parts.length === 81 && materials.length === 14, 'Unexpected interior surface assignments');
+  check(new Set(materials.map(m => m.pipeline)).size === 1, 'Interior surfaces did not share a pipeline');
+  const metals = materials.filter(m => m.fragBindings.defaults.Metallic > 0);
+  check(metals.length === 3, 'Unexpected metal count');
+  return {
+    metallic: await changedPixels(metals, 'Metallic', 0, draw, ctx),
+    roughness: await changedPixels(materials, 'Roughness', 0.15, draw, ctx),
+  };
+}
+
+async function changedPixels(materials, field, value, draw, ctx) {
+  const saved = materials.map(m => m.fragBindings.defaults[field]);
   const read = () => ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
   const before = read();
   try {
-    for (const m of materials) m.updateProperty(GPUShaderStage.FRAGMENT, 'ClearCoat', 0);
+    for (const m of materials) m.updateProperty(GPUShaderStage.FRAGMENT, field, value);
     await draw(true);
-    const zero = read();
+    const edited = read();
     let changed = 0;
     for (let i = 0; i < before.length; i += 4) {
-      if (before[i] !== zero[i] || before[i+1] !== zero[i+1] || before[i+2] !== zero[i+2]) changed++;
+      if (before[i] !== edited[i] || before[i+1] !== edited[i+1] || before[i+2] !== edited[i+2]) changed++;
     }
-    check(changed > 1000, 'Missing clear coat response');
+
     return changed;
   } finally {
-    materials.forEach((m, i) => m.updateProperty(GPUShaderStage.FRAGMENT, 'ClearCoat', saved[i]));
+    materials.forEach((m, i) => m.updateProperty(GPUShaderStage.FRAGMENT, field, saved[i]));
     await draw(true);
-    check(!read().some((v, i) => v !== before[i]), 'Wood coverage did not restore');
+    check(!read().some((v, i) => v !== before[i]), field + ' did not restore');
   }
 }
 
 window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
   const pbr = !projectId && mode !== 'lab';
-  const roomMaterials = mode === 'wood' ? 110 : 100;
+  const surfaces = mode === 'surfaces';
+  const wood = surfaces || mode === 'wood';
+  const roomMaterials = surfaces ? 116 : wood ? 110 : 100;
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   check(outputFormat === 'rgba16float' && positionFormat === 'rgba32float', 'Revisit attachment budget');
@@ -161,8 +183,8 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     const cold = { ...counts };
     const warm = await uploads(device.queue, instances, draw);
     const textures = [...textureManager.textures.values()].flatMap(t => [t.texture, t.explicitTexture]).filter(Boolean);
-    // Ten maps are used for both legacy and explicit sRGB reads after conversion.
-    const roomTextures = mode === 'wood' ? 110 : 100;
+    // Each assigned material in these scenes has one map. Shared legacy/sRGB maps require both uploads.
+    const roomTextures = roomMaterials;
     check(textures.length === (projectId ? roomTextures : 1), 'Unexpected loaded textures ' + textures.length);
     const memory = { geometryBytes: bytes(probe.live), instanceBytes: bytes(instances),
       sampledTextureBytes: textures.reduce((sum, t) => sum + t.width * t.height * 4, 0),
@@ -217,11 +239,19 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     const gpuFrame = await gpuTimes(renderer, draw, frames, true);
     let edit, controls;
     if (projectId) {
-      if (mode === 'wood') controls = {};
+      if (wood) controls = {};
       for (const [i, name] of names.entries()) {
         fixture.select(name);
         await capture('room-' + (i + 1));
-        if (mode === 'wood') controls[name] = await checkWood(nodes, draw, ctx);
+        if (wood) {
+          const coat = await checkWood(nodes, draw, ctx);
+          controls[name] = surfaces ? { coat, ...await checkSurfaces(nodes, draw, ctx) } : coat;
+        }
+      }
+      if (surfaces) {
+        for (const field of ['metallic', 'roughness']) {
+          check(Object.values(controls).some(view => view[field] > 100), 'Missing response to ' + field);
+        }
       }
       check(new Set(Object.values(captures)).size === 3, 'Duplicate camera captures');
     } else {

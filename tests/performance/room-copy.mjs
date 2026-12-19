@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 import console from 'node:console';
 import { parseArgs } from 'node:util';
+import { applySurfaces } from './room-surfaces.mjs';
 import { applyWoodFinishes } from './room-wood.mjs';
 
 async function read(path) {
@@ -19,7 +20,7 @@ async function read(path) {
   return response.json();
 }
 
-async function snapshot(projectId, wood = false) {
+async function snapshot(projectId, wood = false, surfaces = false) {
   const project = await read('projects/' + projectId);
   assert.deepEqual(await read('projects/' + projectId + '/animation-clips'), []);
   const ids = new Map();
@@ -96,29 +97,34 @@ async function snapshot(projectId, wood = false) {
   const camera = resolve('node', scene.defaultCamera.nodeId);
   assert(nodes[camera].components.Camera && nodes[camera].name === 'Reference Photo');
   const counts = Object.fromEntries([...ids].map(([type, table]) => [type, table.size]));
-  assert.deepEqual(counts, { entry: wood ? 226 : 206, scene: 1, texture: 101, material: wood ? 118 : 100,
-    shader: wood ? 2 : 1, node: 1244, object: 1244 });
+  assert.deepEqual(counts, { entry: surfaces ? 242 : wood ? 226 : 206, scene: 1, texture: 101,
+    material: surfaces ? 132 : wood ? 118 : 100,
+    shader: surfaces ? 3 : wood ? 2 : 1, node: 1244, object: 1244 });
   assert.equal(tree.components.length, 2425);
   return { ids, sceneId, counts, content: { assets, nodes, camera, root: resolve('node', scene.rootNodeId),
     pointShadowSlots: project.pointShadowSlots } };
 }
 
-const { values: { wood }, positionals } = parseArgs({
-  options: { wood: { type: 'boolean' } }, allowPositionals: true,
+const { values, positionals } = parseArgs({
+  options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' } }, allowPositionals: true,
 });
+const { surfaces } = values;
+const wood = values.wood || surfaces;
+assert(!(values.wood && surfaces), 'Choose a single room variant');
 const [original, copy, benchmark] = positionals;
 assert([original, copy].every(v => Number.isSafeInteger(Number(v)) && Number(v) > 0),
-  'Usage: node tests/performance/room-copy.mjs [--wood] ORIGINAL_PROJECT COPY_PROJECT [BENCHMARK_JSON]');
+  'Usage: node tests/performance/room-copy.mjs [--wood | --surfaces] ORIGINAL_PROJECT COPY_PROJECT [BENCHMARK_JSON]');
 const source = await snapshot(Number(original));
-const target = await snapshot(Number(copy), wood);
+const target = await snapshot(Number(copy), wood, surfaces);
 for (const [type, table] of source.ids) {
   for (const id of table.keys()) assert(!target.ids.get(type).has(id), 'Shared ' + type + ' ' + id);
 }
 if (wood) assert.deepEqual(applyWoodFinishes(source.content), { 'Upright piano': 42, 'Coffee table': 103 });
+if (surfaces) assert.deepEqual(applySurfaces(source.content), { Metal: 33, Fabric: 27, Paint: 18, Floor: 3 });
 assert.deepEqual(target.content, source.content);
 if (benchmark) {
   const { room } = JSON.parse(await readFile(benchmark, 'utf8'));
-  const file = wood ? './rendering-r1.6.1.json' : './rendering-r1.4.json';
+  const file = surfaces ? './rendering-r1.6.2.json' : wood ? './rendering-r1.6.1.json' : './rendering-r1.4.json';
   const reference = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).room;
   assert.equal(room.projectId, Number(copy));
   assert.equal(room.sceneId, target.sceneId);

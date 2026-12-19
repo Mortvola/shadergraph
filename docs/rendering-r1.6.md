@@ -87,12 +87,57 @@ The GPU median difference changed sign. Frame and lighting p95 rose in both pair
 
 Ten maps now serve both legacy and explicit sRGB sampling, which use separate GPU allocations. Geometry remained at 1,192,120 bytes across 1,159 placements. Avoid merging unrelated materials to save draws. Review the extra texture allocations as more surfaces move to PBR.
 
-### Repeat the wood checks
+### Repeat the wood checks on an R1.6.1 snapshot
 
-Run sequentially with the local editor server available. The original room uses the existing reference. The converted room uses the R1.6.1 reference. Both commands read through a GET-only proxy. For a live data check independent of the recorded browser, run the last command without the JSON argument.
+For the current PBR Study project use the R1.6.2 commands below. These earlier commands require the wood-only snapshot. The original room uses the existing reference. The converted room uses the R1.6.1 reference. Both commands read through a GET-only proxy. For a live data check independent of the recorded browser, run the last command without the JSON argument.
 
 ```sh
 node tests/performance/run-rendering.mjs --verify 14 252
 node tests/performance/run-rendering.mjs --wood --verify 17 255 > /tmp/music-room-wood.json
 node tests/performance/room-copy.mjs --wood 14 17 /tmp/music-room-wood.json
+```
+
+## R1.6.2 — Representative surfaces
+
+Open **The Music Room — PBR Study** and look under **Room finishes → PBR surfaces**. Fourteen materials use one **PBR • Interior finishes** graph and one shared render pipeline. The graph samples the original Surface texture as sRGB, applies Gain to linear RGB and exposes Metallic and Roughness. The [assignment rules and values](../tests/performance/room-surfaces.mjs) select parts within furniture groups so other uses of the same original assets remain intact.
+
+| Category | Materials | Placements | Saved selection |
+| --- | ---: | ---: | --- |
+| Metal | 3 | 33 | Piano hinges, pins and pedals, drawer pulls and smoked chrome stool parts |
+| Fabric | 6 | 27 | Sofa cushions, instrument case shell, canvas, pockets and welting |
+| Paint | 2 | 18 | Black finish on the music stand and five wall picture frames |
+| Floor | 3 | 3 | Main carpet, carpet extension and striped entry mat |
+
+Each category was previewed separately before tuning the combined room. PBR shading made the walls and cream moulding gray under the current direct lights. Those trials were discarded. The saved paint examples use darker finishes. The first carpet trial clipped the lighter fibers and reduced contrast. Lowering the gain restored the weave. The carpet still contains baked shadows, and reflective metals have no environment reflections.
+
+### Matched Output views
+
+| Camera | R1.6.1 | R1.6.2 | Inspect |
+| --- | --- | --- | --- |
+| Reference Photo | [Before](rendering-comparisons/wood-room-1.webp) | [After](rendering-comparisons/surfaces-room-1.webp) | Carpet around the bench, cushion folds and picture frames |
+| Reference Photo 2 | [Before](rendering-comparisons/wood-room-2.webp) | [After](rendering-comparisons/surfaces-room-2.webp) | Drawer pulls, stool tubing, music stand and instrument case |
+| Reference Photo 3 | [Before](rendering-comparisons/wood-room-3.webp) | [After](rendering-comparisons/surfaces-room-3.webp) | Both cushions, carpet extension and entry mat |
+
+All three reopened WebPs matched the combined preview exactly. The audit checked all 1,244 nodes, 2,425 components and 101 texture hashes against the independent Geometry Study control with the expected wood and surface changes applied in memory. It also checked the graph and saved material properties. The scene uses 116 of 132 material assets. The original materials remain available for rollback.
+
+After timing, the test temporarily set Metallic to zero on the three metal finishes and separately set Roughness to 0.15 on all fourteen finishes. It restored the raw image exactly after each change. The three cameras showed 5, 1,358 and 0 changed pixels respectively for Metallic. Use the second view to inspect metal. Roughness changed 407,433, 362,480 and 326,504 pixels. The wood coat checks reproduced their R1.6.1 counts.
+
+### Cost and reproduction
+
+[Recorded measurements](../tests/performance/rendering-r1.6.2.json) on Apple M1 Metal 3, Chrome 159, 1400 × 1050, default camera. Times are median / p95 milliseconds. The 41-frame pair used the live project before and after conversion. The 81-frame repeat reversed the order and replayed the saved pre-conversion tree through the read-only proxy. The replay matched the R1.6.1 API digest and captures.
+
+| Run | GPU frame | Deferred lighting | CPU submission |
+| --- | ---: | ---: | ---: |
+| R1.6.1, 41 | 6.029 / 11.338 | 4.850 / 8.978 | 2.0 / 2.7 |
+| R1.6.2, 41 | 6.095 / 11.862 | 4.719 / 10.420 | 2.1 / 2.7 |
+| R1.6.2, 81 | 6.685 / 14.156 | 5.505 / 12.517 | 1.9 / 2.7 |
+| R1.6.1 replay, 81 | 5.898 / 11.993 | 4.850 / 10.945 | 3.3 / 4.5 |
+
+Frame and lighting p95 increased in both pairs. The magnitude varied. Check again in R1.6.4 before converting more surfaces. Batches rose from 240 to 244 and instance allocation increased by 640,000 bytes. Six additional maps now have both legacy and explicit sRGB uploads, adding 2,621,440 sampled texture bytes. Warm writes rose from 722 to 734 with the same total of 191,604 bytes per frame. Geometry remained at 1,192,120 bytes for 1,159 placements.
+
+Run these commands with the local editor server available. The exact image and input digest checks assume the recorded browser, adapter and local IDs. For the live project audit alone omit the JSON argument on the second command.
+
+```sh
+node tests/performance/run-rendering.mjs --surfaces --verify 17 255 > /tmp/music-room-surfaces.json
+node tests/performance/room-copy.mjs --surfaces 14 17 /tmp/music-room-surfaces.json
 ```
