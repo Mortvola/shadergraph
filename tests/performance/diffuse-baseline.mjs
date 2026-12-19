@@ -1,11 +1,7 @@
-// Frozen R2.3.4 WGSL (add4b2db), adapted to the current indirectLighting signature.
+// Frozen R2.3.4 WGSL (add4b2db), using the current bindings and indirectLighting signature.
 // The filtered cube stores irradiance / pi in linear sRGB. The surface
 // already includes the diffuse nonmetal fraction and the mixed F0.
 export const diffuseEnvironment = /* wgsl */`
-@group(2) @binding(0) var diffuseCube: texture_cube<f32>;
-@group(2) @binding(1) var diffuseSampler: sampler;
-@group(2) @binding(2) var<uniform> environmentSettings: vec4f;
-
 fn indirectLighting(surface: Surface, normal: vec3f, viewDir: vec3f, ao: f32, roughness: vec2f) -> vec3f {
   let intensity = environmentSettings.x;
   let nv = saturate(dot(normal, viewDir));
@@ -16,7 +12,7 @@ fn indirectLighting(surface: Surface, normal: vec3f, viewDir: vec3f, ao: f32, ro
   let c = environmentSettings.y;
   let s = environmentSettings.z;
   let direction = vec3f(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
-  let light = textureSampleLevel(diffuseCube, diffuseSampler, direction, 0.0).rgb;
+  let light = textureSampleLevel(diffuseCube, environmentSampler, direction, 0.0).rgb;
   let fresnel = surface.f0 + (1.0 - surface.f0) * pow(1.0 - nv, 5.0);
   var diffuse = light * surface.diffuse * (1.0 - fresnel) * saturate(ao);
   if (enableCoat && surface.coverage > 0.0) {

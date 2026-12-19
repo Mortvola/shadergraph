@@ -1,4 +1,4 @@
-import { environmentLighting } from './functions/environmentLighting';
+import { environmentLighting, environmentResources } from './functions/environmentLighting';
 import { decodeCoat } from './functions/coat';
 import { octFold, pbrLighting } from './functions/pbr';
 import { common } from './common';
@@ -103,7 +103,7 @@ ${blinnPhongFunction}
 ${octFold}
 ${decodeCoat}
 ${pbrLighting}
-${environment ? environmentLighting : ''}
+${environment ? environmentResources + environmentLighting : ''}
 
 @group(1) @binding(0) var textureSampler: sampler;
 @group(1) @binding(1) var albedoTexture: texture_2d<f32>;
@@ -316,7 +316,11 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
     return vec4f(shadowCascadeColor(-position.z), 1.0);
   }
 
-  var id = position.w;
+  ${environment ? `// Only the clear value has w = 1. A zero xyz alone can be a PBR surface.
+  if (environmentSettings.w >= 0.0 && all(packed == vec4f(0, 0, 0, 1)) && decal.a == 0.0) {
+    return environmentBackground(vertexOut.texcoord);
+  }
+  ` : ''}var id = position.w;
   position.w = 1;
 
   var wp = inverseViewMatrix * position;

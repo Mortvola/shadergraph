@@ -6,7 +6,7 @@ December 18, 2026 · [Rendering plan](rendering-system.md#r2--environment-render
 
 One scene environment supplies lighting and an optional visible panorama. All cameras inherit it. Scene and Output use the active view's orientation and projection. Independent background brightness lets a user dim a bright sky without losing reflections, or show a panorama with only direct lights on geometry.
 
-This milestone establishes the contract, a [CPU reference](../tests/rendering/background-reference.mjs) and [executable checks](../tests/rendering/background-reference.test.mjs). Run `npm run test:hdr`. The following milestones implement the controls and renderer. Camera overrides, separate sky assets, local reflections, transparent export and changes to tone mapping remain outside R2.5.
+This milestone establishes the contract, a [CPU reference](../tests/rendering/background-reference.mjs) and [executable checks](../tests/rendering/background-reference.test.mjs). Run `npm run test:hdr`. Camera overrides, separate sky assets, local reflections, transparent export and changes to tone mapping remain outside R2.5.
 
 | Asset state | Background mode | Lighting intensity | Background intensity | Expected result |
 | --- | --- | --- | --- | --- |
@@ -87,6 +87,14 @@ lookup = environmentDirection(ray)
 The existing environmentDirection transforms with w = 0, normalizes and applies inverse yaw. Ignore translation. Parallel orthographic rays sample one direction across the frame, including the editor grid lens. For a future asymmetric lens use two-point unprojection as in the CPU reference.
 
 Multiply linear radiance by background intensity before the scene's displayP3 conversion. Guard against float32 overflow for half-float sources, for example by capping the multiplier at 5 × 10³³ where every positive half-float channel already saturates its affected output channels. Preserve zero channels. Return alpha one. Skip the asset preview's exposure and tone mapping. The [existing order](../src/Renderer/Renderer.ts) draws unlit and transparent objects over this color, then composites bloom and outlines. The background contributes no depth, IDs or bloom mask.
+
+#### Implementation and verification · December 19, 2026
+
+[Environment background sampling](../src/Renderer/shaders/functions/environmentLighting.ts) shares the existing orientation helper and cube binding with reflections. The [combine shader](../src/Renderer/shaders/deferredCombine.ts) runs the lookup only for a visible panorama on cleared pixels without decals. The diffuse benchmark substitutes just the indirect lighting function so it retains the same resource declarations and background code.
+
+To check the result, open a scene with a clear view past the geometry. Assign an HDR asset, choose **Background → Environment**, and rotate the view. Set **Lighting Intensity** to zero and adjust **Background Intensity**. Switch to Output with a perspective camera to see the panorama from its direction. An orthographic camera shows a uniform color because all its rays are parallel.
+
+The [WebGPU check](../tests/rendering/background.mjs) in `npm run test:environments` reads three pixels in each of six frames before bloom. It independently unprojects the camera rays and samples the original cube at level zero. Scene and Output passed within 0.003 per channel with opaque alpha, including zero lighting, black background, positive and negative yaw, orthographic projection and maximum brightness. The [room comparison](../tests/performance/run-diffuse-room.mjs) with `--compare --frames 3 --samples 1` reproduced all nine Default captures in both orders. This short run checks image identity. Performance measurements follow in R2.5.5.
 
 ### R2.5.4 — Acceptance tests
 

@@ -1,5 +1,6 @@
 /* global window, document, Response, performance, setTimeout */
 import { close, withDiffusePass } from './diffuse-pass.mjs';
+import { verifyBackground } from './background.mjs';
 import { verifyDiffuseLighting } from './diffuse-lighting.mjs';
 import { runInAction } from 'mobx';
 import Playback from '../../src/Animation/Playback';
@@ -202,6 +203,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     check(runtime.backgroundMode === 'Environment' && settings.at(-1)[3] === 0, 'Background redo failed');
 
     playback.play();
+    await verifyBackground(renderer, device, draw);
     await verifyDiffuseLighting(renderer, device, draw);
     playback.stop();
     async function captureLighting() {

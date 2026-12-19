@@ -1,5 +1,5 @@
 // Both cube views store linear radiance, with irradiance / pi in the diffuse view.
-export const environmentLighting = /* wgsl */`
+export const environmentResources = /* wgsl */`
 @group(2) @binding(0) var diffuseCube: texture_cube<f32>;
 @group(2) @binding(1) var environmentSampler: sampler;
 @group(2) @binding(2) var<uniform> environmentSettings: vec4f;
@@ -13,6 +13,21 @@ fn environmentDirection(view: vec3f) -> vec3f {
   return vec3f(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
 }
 
+fn environmentBackground(uv: vec2f) -> vec4f {
+  // Orthographic rays are parallel. Perspective lenses are symmetric about -Z.
+  var ray = vec3f(0, 0, -1);
+  if (projectionMatrix[3][3] != 1.0) {
+    let ndc = uv * vec2f(2, -2) + vec2f(-1, 1);
+    ray = vec3f(ndc / vec2f(projectionMatrix[0][0], projectionMatrix[1][1]), -1);
+  }
+  let direction = environmentDirection(ray);
+  let radiance = textureSampleLevel(specularCube, environmentSampler, direction, 0.0).rgb;
+  // Keep even 65504 * intensity finite before conversion to display space.
+  return vec4f(displayP3(radiance * min(environmentSettings.w, 5.0e33)), 1);
+}
+`;
+
+export const environmentLighting = /* wgsl */`
 fn indirectLighting(surface: Surface, normal: vec3f, viewDir: vec3f, ao: f32, roughness: vec2f) -> vec3f {
   let intensity = environmentSettings.x;
   let nv = saturate(dot(normal, viewDir));
