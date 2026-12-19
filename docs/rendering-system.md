@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.4.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [filtered radiance cube](rendering-r2.4.md#r241--filtered-radiance) is ready. The shared BRDF table is next.
+**Status — R2.4.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [filtered radiance cube](rendering-r2.4.md#r241--filtered-radiance) is ready. The [shared BRDF table](rendering-r2.4.md#r242--shared-brdf-table) is ready for deferred lighting.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -318,7 +318,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 - [ ] **R2.4 — Specular image-based lighting.** Prefilter radiance, integrate roughness and clear coat, and verify energy and grazing angles.
   - [x] **R2.4.0 — [Design and acceptance criteria](rendering-r2.4.md#r240--design-and-acceptance-criteria).**
   - [x] **R2.4.1 — [Filtered radiance](rendering-r2.4.md#r241--filtered-radiance).**
-  - [ ] **R2.4.2 — [Shared BRDF table](rendering-r2.4.md#r242--shared-brdf-table).**
+  - [x] **R2.4.2 — [Shared BRDF table](rendering-r2.4.md#r242--shared-brdf-table).**
   - [ ] **R2.4.3 — [Deferred lighting](rendering-r2.4.md#r243--deferred-lighting).**
   - [ ] **R2.4.4 — [Acceptance tests](rendering-r2.4.md#r244--acceptance-tests).**
   - [ ] **R2.4.5 — [Visual and performance review](rendering-r2.4.md#r245--visual-and-performance-review).**
@@ -386,4 +386,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement the [R2.4.2 shared BRDF table](rendering-r2.4.md#r242--shared-brdf-table) and compare GPU coefficients with the CPU reference.
+**Next step.** Implement [R2.4.3 deferred lighting](rendering-r2.4.md#r243--deferred-lighting) and measure specular costs for ordinary and coated PBR surfaces.

@@ -3,6 +3,7 @@ import { close, withDiffusePass } from './diffuse-pass.mjs';
 import { verifyDiffuseLighting } from './diffuse-lighting.mjs';
 import { runInAction } from 'mobx';
 import Playback from '../../src/Animation/Playback';
+import { brdfBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import Project from '../../src/Project/Types/Project';
 import { cameraProperties } from '../../src/Properties/Components';
@@ -85,6 +86,18 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     await scene.pendingSaves;
     await until(() => runtime.status === 'error', 'Missing metadata failure');
     check(runtime.error === 'Metadata unavailable' && runtime.canRetry && !files, 'Unexpected metadata failure');
+    const create = device.createTexture;
+    device.createTexture = function(descriptor) {
+      if (descriptor.label === 'Environment BRDF') throw new Error('Injected BRDF failure');
+      return create.call(this, descriptor);
+    };
+    try {
+      runtime.retry();
+      await until(() => runtime.error === 'Injected BRDF failure', 'Missing table failure');
+      check(runtime.canRetry && !runtime.binding && files === 1, 'Failed table retained binding');
+    } finally {
+      device.createTexture = create;
+    }
     runtime.retry();
     await until(() => runtime.status === 'ready', 'Environment not ready');
     check(metadataRequests === 2, 'Duplicate metadata requests');
@@ -203,6 +216,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     await until(() => runtime.status === 'waiting', 'Scene did not invalidate lost device');
     check(!runtime.binding && await gpu.ready(), 'Replacement device unavailable');
     await until(() => runtime.status === 'ready', 'Failed device recovery');
+    check(runtime.binding.brdf && runtime.binding.brdf !== old.brdf, 'Stale BRDF table');
     check(runtime.binding.cube !== old.cube && runtime.binding.uniform !== old.uniform, 'Stale GPU binding');
     close(await captureLighting(), beforeReplacement, 'Replacement GPU changed lighting');
     const shared = environmentCubes.acquire(asset.item, () => {});
@@ -211,7 +225,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
       'Scene removal leaked resources');
     check(shared.state.status === 'ready', 'Scene removal invalidated another owner');
     shared.release();
-    await until(() => !environmentCubes.usage.allocatedBytes, 'Leaked cubemap');
+    await until(() => environmentCubes.usage.allocatedBytes === brdfBytes, 'Leaked cubemap');
     check(!scene.saveErrors.size, 'Unexpected persistence error');
   } finally {
     window.fetch = original;

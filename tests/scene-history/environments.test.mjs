@@ -1,5 +1,5 @@
 /* global fetch, FormData, Blob */
-import { radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
+import { brdfBytes, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
@@ -322,6 +322,13 @@ test('switching HDR previews across projects releases GPU resources and stops id
   }
 });
 
+test('shared BRDF table matches the CPU reference and retires on device replacement', async () => {
+  const result = await runBrowser('tests/rendering/brdf-table.mjs', async ({ evaluate, product }) => ({
+    product, ...await evaluate('window.verifyBrdf()'),
+  }), [omitFont], 'es');
+  if (env.BRDF_REPORT) await writeFile(env.BRDF_REPORT, JSON.stringify(result, null, 2) + '\n');
+});
+
 test('scene Inspector edits, previews and replays persisted environment settings', async () => {
   const { id, rootFolder } = await request('POST', 'projects');
   const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Studio' });
@@ -385,11 +392,11 @@ test('scene environment playback has bounded uploads and releases resources acro
     product, sourceBytes: source.length, sha256: createHash('sha256').update(source).digest('hex'),
     ...await evaluate(`window.measureSceneEnvironments(${JSON.stringify(fixtures)}, ${frames})`),
   }), [omitFont], 'es', origin);
-  assert.equal(result.usage.allocatedBytes, 0);
-  assert.equal(result.usage.residentBytes, 0);
+  assert.equal(result.usage.allocatedBytes, brdfBytes);
+  assert.equal(result.usage.residentBytes, brdfBytes);
   const { width, height } = validateRadiance(source);
   assert.equal(result.usage.peakBytes, Math.max(4 * 1024 ** 2 + radianceBytes(256),
-    width * height * 8 + radianceBytes(Math.ceil(width / 4))) +
+    width * height * 8 + radianceBytes(Math.ceil(width / 4))) + brdfBytes +
     32 ** 2 * 6 * (8 + 32));
   if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
 });

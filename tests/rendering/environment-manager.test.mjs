@@ -3,7 +3,9 @@ import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import Gpu from '../../src/Renderer/Gpu.ts';
 import EnvironmentManager from '../../src/Environment/EnvironmentManager.ts';
-import { cubeBudget, environmentLimits, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
+import {
+  cubeBudget, environmentLimits, EnvironmentMemory, radianceBytes,
+} from '../../src/Environment/EnvironmentMemory.ts';
 
 const request = { id: 1, revision: 1, resolution: 512, filterVersion: 1 };
 const noop = () => {};
@@ -323,4 +325,33 @@ test('rapid replacements wait for retiring uploads only under peak pressure', as
   replacement.release();
   await tick();
   assert.equal(manager.usage.allocatedBytes, 0);
+});
+
+test('BRDF allowance is charged once, including pending retirement at the device peak', async () => {
+  const ledger = new EnvironmentMemory();
+  const fence = Promise.withResolvers();
+  const gpuDevice = device(fence.promise);
+  const scope = ledger.begin(gpuDevice, new globalThis.AbortController().signal, cubeBudget);
+  buffer(scope.build, cubeBudget);
+  buffer(scope.build, environmentLimits.peakBytes - environmentLimits.steadyBytes, 'temporary');
+  scope.finish();
+  let destroyed = 0;
+  const allocate = () => ledger.allocateBrdf(gpuDevice, () => ({ destroy() { destroyed++; } }));
+  const table = allocate();
+  assert.equal(ledger.usage.residentBytes, environmentLimits.steadyBytes);
+  assert.equal(ledger.usage.allocatedBytes, environmentLimits.peakBytes);
+  assert.throws(allocate, /already allocated/);
+  table.release();
+  table.release();
+  assert.equal(ledger.usage.residentBytes, cubeBudget);
+  assert.throws(allocate, /peak budget/);
+  assert.equal(destroyed, 0);
+  fence.resolve();
+  await tick();
+  assert.equal(destroyed, 1);
+  scope.release();
+  allocate().release();
+  await tick();
+  assert.equal(ledger.usage.allocatedBytes, 0);
+  assert.equal(destroyed, 2);
 });

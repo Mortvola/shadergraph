@@ -2,12 +2,13 @@ import { comparer, computed, observable, reaction, runInAction } from 'mobx';
 import { sceneEnvironmentProperties, type SceneEnvironment } from '../Properties/SceneEnvironment';
 import type EnvironmentProjectItem from '../Project/Types/EnvironmentProjectItem';
 import { gpu } from '../Renderer/Gpu';
+import { brdfTable } from './BrdfTable';
 import { environmentCubes, resolutionNotice, type EnvironmentCube } from './EnvironmentCube';
 import type { EnvironmentLease } from './EnvironmentManager';
 
 const fields = sceneEnvironmentProperties.fields;
 
-export type SceneEnvironmentBinding = Readonly<{ cube: EnvironmentCube; uniform: GPUBuffer }>;
+export type SceneEnvironmentBinding = Readonly<{ cube: EnvironmentCube; brdf: GPUTextureView; uniform: GPUBuffer }>;
 type Status = 'unassigned' | 'loading' | 'waiting' | 'ready' | 'error' | 'released';
 
 // One owner per displayed scene. Only asset resolution and Inspector feedback
@@ -100,23 +101,30 @@ export default class SceneEnvironmentRuntime {
     runInAction(() => this.state.set({ status, error }));
   }
 
-  private refresh() {
-    const state = this.lease?.state;
+  private async refresh() {
+    const lease = this.lease;
+    const state = lease?.state;
     this.discardBinding();
     if (!state || state.status === 'released') return;
     if (state.status === 'error') return this.report('error', state.error.message);
     if (state.status !== 'ready') return this.report(state.status);
+    this.report('loading');
     try {
+      const brdf = await brdfTable();
+      // Asset switches, disposal and device replacement invalidate this state.
+      if (lease.state !== state) return;
       const uniform = gpu.device.createBuffer({
         label: 'Scene environment settings', size: this.data.byteLength,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.current = { cube: state.resource, uniform };
+      this.current = { cube: state.resource, brdf, uniform };
       this.data[0] = NaN;
       this.dirty = true;
       this.report('ready');
     } catch (cause) {
-      this.report('error', cause instanceof Error ? cause.message : 'Could not allocate environment settings.');
+      if (lease.state === state) {
+        this.report('error', cause instanceof Error ? cause.message : 'Could not prepare environment lighting.');
+      }
     }
   }
 

@@ -56,7 +56,7 @@ Keep the 24 MiB resident and 64 MiB peak limits. The replacement case leaves 16,
 
 Use 64 samples through roughness 1/3, 128 through 1/2 and 512 above 1/2. This concentrates work on the small levels where the patch error was highest. The [selected results](../tests/performance/rendering-r2.4.1-quality.json) list errors from level one through the last level. The finite sequence can miss a very small light. Check for sparkle on moving reflections in R2.4.3 before deciding whether to add a temporary source pyramid. The tests also check constant radiance across all texels, fractional mip interpolation, level zero, fallback, retry, cancellation and device replacement.
 
-The 256 KiB table allowance is deducted once from the device budget even before a device is ready. It is still unallocated. Rapid swaps exposed a case where a new build could exceed 64 MiB while a previous upload and cube awaited retirement. Preparation now waits for queue completion only if current allocations plus the requested resident set and scratch would exceed that limit. The [manager tests](../tests/rendering/environment-manager.test.mjs) cover cancellation during this wait.
+The 256 KiB table allowance is deducted once from the device budget even before a device is ready. R2.4.2 uses that allowance on first scene lighting use. Rapid swaps exposed a case where a new build could exceed 64 MiB while a previous upload and cube awaited retirement. Preparation now waits for queue completion only if current allocations plus the requested resident set and scratch would exceed that limit. The [manager tests](../tests/rendering/environment-manager.test.mjs) cover cancellation during this wait.
 
 On Apple M1 with Chrome 159 and Metal 3, the [preview benchmark](../tests/performance/rendering-r2.4.1-gpu.json) measured 15.532 ms median GPU time for the specular pass on five repeat Lebombo 2K loads. First preview took 100.9 ms median including download and decoding. Tracked allocations peaked at 33,800,176 bytes for one 2K preparation. All 54 textures and 36 buffers were destroyed. The [scene benchmark](../tests/performance/rendering-r2.4.1-runtime.json) counted 96 specular dispatches across eight 2K and three 1K uploads. Unassigned, static, intensity, rotation and combined playback recorded zero filtering dispatches and no intervals above 25 ms in 900 frames. Playback still uses diffuse lighting alone.
 
@@ -69,7 +69,7 @@ HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/gpu.json \
 
 ### R2.4.2 — Shared BRDF table
 
-Generate a single 256 × 256 RG16F texture with a fullscreen render pass, once per device. Share pending creation and retry after failure. Evaluate texel centers at v = (x + 0.5)/256 and r = (y + 0.5)/256. Sample with clamped linear coordinates (v,r), level zero. The first row uses the slope floor. The first column avoids division by zero. Start with 1,024 deterministic GGX samples per texel and measure convergence near grazing.
+Generate a single 256 × 256 RG16F texture with a fullscreen render pass, once per device. Share pending creation and retry after failure. Evaluate texel centers at v = (x + 0.5)/256 and r = (y + 0.5)/256. Sample with clamped linear coordinates (v,r), level zero. The first row uses the slope floor. The first column avoids division by zero. Use 1,024 deterministic GGX samples per texel.
 
 Use V = (√(1−v²), 0, v), N = +Z and the same half-vector distribution as the prefilter. For each reflected L above the horizon with V·H > 0, use the R1 height-correlated Smith masking term G. Rejected samples contribute zero. Divide by the total sample count, including rejections.
 
@@ -82,6 +82,30 @@ S(F₀,v,r) = saturate(F₀ × A + B)
 ```
 
 The CPU reference recovers A and B from independent integrals at F₀ = 1 and 0. Check raw values before saturation. For v = r = 1, A + B = 1 − ln(2). This is single-scattering GGX. Rough surfaces can lose energy. Preserve that behavior and measure it separately from energy gain.
+
+#### R2.4.2 implementation and measurements
+
+[BrdfTable](../src/Environment/BrdfTable.ts) shares a single pending or ready result per device. [SceneEnvironmentRuntime](../src/Environment/SceneEnvironmentRuntime.ts) requests it when a scene first has a ready cube. Asset previews and unassigned scenes leave it unallocated. The binding publishes the table view, cube and uniform together. A released lease or changed cube state discards late results. A failed build clears the cache so Retry can reuse the cube. Device invalidation retires the table after submitted work completes. The renderer starts sampling the table in R2.4.3.
+
+The fullscreen triangle integrates a 32 × 32 grid. Sample the azimuth over half a turn by symmetry. For the radial coordinate s at each interval midpoint use t = (1 − s²)π/2 and tan(θH) = α tan(t). The GGX cumulative probability is sin²(t). Its derivative in s gives a weight proportional to s sin(2t). This puts more points near the tail of the distribution. Normalize by the total quadrature weight, including rejected directions. The shader evaluates the raw Schlick coefficients in float32 before the RG16F write.
+
+The [readback test](../tests/rendering/brdf-table.mjs) checks all 65,536 texels for nonnegative coefficients and bounded energy. It compares 143 centers and five clamped or interpolated coordinates with the CPU reference. The [recorded run](../tests/performance/rendering-r2.4.2-brdf.json) used Chrome 159 on Apple M1, Metal 3. Errors are maximum absolute coefficient differences. Timings cover encoding through queue completion, with five repeats after one warmup.
+
+| Samples per texel | Median ms | Ordinary error | Grazing error | Interpolation error |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 2.0 | 0.00401 | 0.00521 | 0.00146 |
+| 1,024 | 4.2 | 0.00120 | 0.00241 | 0.00066 |
+| 4,096 | 17.1 | 0.00060 | 0.00157 | 0.00051 |
+
+The selected 1,024 samples leave margin below both error limits. First use including pipeline creation took 15.7 ms. Maximum A + B was 0.999985. Invalidation returned tracked bytes to zero. The [device ledger](../src/Environment/EnvironmentMemory.ts) counts the 262,144 bytes once while resident and includes pending retirement in peak usage.
+
+The [scene run](../tests/performance/rendering-r2.4.2-runtime.json) created one table across 11 uploads and four project reopens. Playback and live edits created none. Closing all scenes retained only the device table. The runtime test also injects a table allocation failure, retries without downloading the cube again and checks for a fresh table after device replacement.
+
+Run `npm run test:hdr` and `npm run test:environments`. To record the comparison and 180-frame playback trials with the same fixture, use the following command.
+
+```sh
+HDR_FILE=/path/to/lebombo_2k.hdr BRDF_REPORT=/tmp/brdf.json SCENE_HDR_REPORT=/tmp/runtime.json npm run test:environments
+```
 
 ### R2.4.3 — Deferred lighting
 

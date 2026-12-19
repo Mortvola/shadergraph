@@ -1,0 +1,46 @@
+{
+  "product": "Chrome/159.0.8154.108",
+  "adapter": "metal-3",
+  "firstMs": 15.699999988079071,
+  "accuracy": {
+    "centers": 143,
+    "maximum": 0.9999847412109375,
+    "grazing": 0.002408002090868111,
+    "ordinary": 0.0011995999405383095,
+    "interpolation": 0.0006591850315732506
+  },
+  "trials": [
+    {
+      "samples": 256,
+      "medianMs": 2,
+      "centers": 143,
+      "maximum": 0.9999847412109375,
+      "grazing": 0.0052082183163505436,
+      "ordinary": 0.00400822470563611,
+      "interpolation": 0.0014568927276482624
+    },
+    {
+      "samples": 1024,
+      "medianMs": 4.199999988079071,
+      "centers": 143,
+      "maximum": 0.9999847412109375,
+      "grazing": 0.002408002090868111,
+      "ordinary": 0.0011995999405383095,
+      "interpolation": 0.0006591850315732506
+    },
+    {
+      "samples": 4096,
+      "medianMs": 17.100000023841858,
+      "centers": 143,
+      "maximum": 0.9999918937683105,
+      "grazing": 0.0015654392791124572,
+      "ordinary": 0.0005979039414081289,
+      "interpolation": 0.0005074899429510227
+    }
+  ],
+  "usage": {
+    "residentBytes": 0,
+    "allocatedBytes": 0,
+    "peakBytes": 262144
+  }
+}

@@ -51,7 +51,7 @@ class DeviceResources extends EnvironmentMemory {
 
 const devices = new WeakMap<GPUDevice, DeviceResources>();
 
-function memory(device: GPUDevice) {
+export function environmentMemory(device: GPUDevice) {
   let ledger = devices.get(device);
   if (!ledger) {
     ledger = new DeviceResources();
@@ -83,11 +83,11 @@ export default class EnvironmentManager<T> {
   }
 
   get usage() {
-    return this.gpu.d ? memory(this.gpu.d).usage : null;
+    return this.gpu.d ? environmentMemory(this.gpu.d).usage : null;
   }
 
   private availableBytes() {
-    if (this.gpu.d) return memory(this.gpu.d).availableResidentBytes;
+    if (this.gpu.d) return environmentMemory(this.gpu.d).availableResidentBytes;
     // Requests can arrive before device creation. Plan in acquisition order.
     let bytes: number = cubeBudget;
     for (const { request } of this.entries.values()) {
@@ -176,7 +176,7 @@ export default class EnvironmentManager<T> {
     const device = this.gpu.d;
     if (device) {
       const controller = new AbortController();
-      const resources = memory(device);
+      const resources = environmentMemory(device);
       let scope: Job['scope'];
       try {
         scope = resources.begin(device, controller.signal, this.residentBytes(entry.request.resolution));

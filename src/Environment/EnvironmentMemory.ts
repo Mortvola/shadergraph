@@ -2,7 +2,9 @@ const MiB = 1024 * 1024;
 export const environmentLimits = { steadyBytes: 24 * MiB, peakBytes: 64 * MiB } as const;
 
 // Withhold one shared RG16F BRDF table per device, even for preview-first loads.
-export const cubeBudget = environmentLimits.steadyBytes - 256 * 256 * 4;
+export const brdfSize = 256;
+export const brdfBytes = brdfSize * brdfSize * 4;
+export const cubeBudget = environmentLimits.steadyBytes - brdfBytes;
 
 export function radianceBytes(size: number) {
   let bytes = 0;
@@ -23,16 +25,42 @@ export interface EnvironmentBuild {
 // One ledger per GPUDevice, including allocations awaiting the last submitted work.
 export class EnvironmentMemory {
   private resident = 0;
+  private table = 0;
   private reserved = 0;
   private allocated = 0;
   private peak = 0;
 
   get usage() {
-    return { residentBytes: this.resident, allocatedBytes: this.allocated, peakBytes: this.peak };
+    return { residentBytes: this.resident + this.table, allocatedBytes: this.allocated, peakBytes: this.peak };
   }
 
   get availableResidentBytes() {
     return cubeBudget - this.resident - this.reserved;
+  }
+
+  // The table owns the allowance withheld from cubeBudget. Charge its real
+  // allocation against peak bytes until previously submitted work retires.
+  allocateBrdf(device: GPUDevice, create: () => GPUTexture) {
+    if (this.table) throw new Error('BRDF table already allocated.');
+    if (this.allocated + brdfBytes > environmentLimits.peakBytes) throw new Error('BRDF table exceeds peak budget.');
+    const texture = create();
+    this.table = brdfBytes;
+    this.allocated += brdfBytes;
+    this.peak = Math.max(this.peak, this.allocated);
+    let released = false;
+    return {
+      texture,
+      release: () => {
+        if (released) return;
+        released = true;
+        this.table = 0;
+        const destroy = () => {
+          texture.destroy();
+          this.allocated -= brdfBytes;
+        };
+        void device.queue.onSubmittedWorkDone().then(destroy, destroy);
+      },
+    };
   }
 
   // Reserve complete sets before enqueueing. Only created resources count as

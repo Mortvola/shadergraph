@@ -1,4 +1,5 @@
 /* global GPUShaderStage, window, document, performance, setTimeout */
+import { brdfBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { checkRoomRuntime } from './room-runtime.mjs';
 import { traceFirstUse } from './coat-cost.mjs';
@@ -507,7 +508,8 @@ window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candid
     probe.restore();
     await device.queue.onSubmittedWorkDone();
     result.released = environmentCubes.usage;
-    check(!result.released.allocatedBytes && !probe.live.size && !probe.instances.size, 'Room resources retained');
+    check(result.released.allocatedBytes === brdfBytes && !probe.live.size && !probe.instances.size,
+      'Room resources retained');
     const error = await device.popErrorScope();
     check(!error, error?.message);
   }

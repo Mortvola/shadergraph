@@ -1,5 +1,5 @@
 /* global GPUComputePassEncoder, document, window, performance, setTimeout */
-import { radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
+import { brdfBytes, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import Project from '../../src/Project/Types/Project';
@@ -23,7 +23,7 @@ async function until(condition, message) {
 // creates identically sized buffers and textures for other passes.
 function instrument(device) {
   const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0,
-    groups: 0, pipelines: 0, filters: 0, specularMips: 0 };
+    tables: 0, groups: 0, pipelines: 0, filters: 0, specularMips: 0 };
   const restore = [];
   function wrap(target, key, intercept) {
     const method = target[key];
@@ -56,6 +56,10 @@ function instrument(device) {
   });
   wrap(device, 'createRenderPipeline', create => descriptor => {
     if (descriptor.fragment?.module.label === 'Deferred environment lighting') counts.pipelines++;
+    return create(descriptor);
+  });
+  wrap(device, 'createTexture', create => descriptor => {
+    if (descriptor.label === 'Environment BRDF') counts.tables++;
     return create(descriptor);
   });
   wrap(device, 'createBuffer', create => descriptor => {
@@ -99,6 +103,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     return scene;
   }
 
+  let table;
   let expectedMips = 0;
   async function ready(scene) {
     const live = scene.environmentRuntime;
@@ -106,10 +111,12 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
       check(!live.error, live.error);
       return live.binding;
     }, 'Environment never became ready');
+    table ??= live.binding.brdf;
+    check(table && table === live.binding.brdf, 'BRDF table changed across scene loads');
     expectedMips += Math.floor(Math.log2(live.binding.cube.resolution));
     live.flush();
     await device.queue.onSubmittedWorkDone();
-    check(environmentCubes.usage.allocatedBytes === radianceBytes(live.binding.cube.resolution) + 49152,
+    check(environmentCubes.usage.allocatedBytes === radianceBytes(live.binding.cube.resolution) + 49152 + brdfBytes,
       'Temporary or previous cube retained');
   }
 
@@ -161,7 +168,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
 
     await measure('unassigned');
     check(!counts.uniforms && !counts.downloads && !live.binding, 'Unassigned resource work');
-    check(!counts.groups && !counts.pipelines, 'Unassigned lighting resources');
+    check(!counts.tables && !counts.groups && !counts.pipelines, 'Unassigned lighting resources');
     const initialMs = await assign(main.asset);
     await measure('static');
     check(counts.groups === 1 && counts.pipelines === 1, 'Expected one lighting pipeline and group');
@@ -178,7 +185,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     }
     const revision = scene.environmentRevision;
     store.project.releaseScenes(scene);
-    await until(() => !environmentCubes.usage.allocatedBytes, 'Initial project leaked');
+    await until(() => environmentCubes.usage.allocatedBytes === brdfBytes, 'Initial project leaked');
     for (const fixture of [other, main, other, main]) {
       const start = performance.now();
       const previous = counts.downloads;
@@ -198,10 +205,11 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
       } finally {
         preview.release();
       }
-      await until(() => !environmentCubes.usage.allocatedBytes, 'Project switch leaked');
+      await until(() => environmentCubes.usage.allocatedBytes === brdfBytes, 'Project switch leaked');
       check(counts.downloads === previous + 1, 'Project switch repeated a download');
     }
     check(counts.downloads === counts.uploads && counts.uploads === counts.uniforms, 'Duplicate GPU preparation');
+    check(counts.tables === 1, 'Expected one BRDF table per device');
     check(counts.specularMips === expectedMips, 'Expected one specular dispatch per filtered mip');
     check(counts.filters === 2 * counts.uploads, 'Expected one reduction and convolution per upload');
     const error = await device.popErrorScope();
