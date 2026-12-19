@@ -1,4 +1,6 @@
 import { mat4 } from 'wgpu-matrix';
+import { brdfTable } from '../Environment/BrdfTable';
+import { encodeSpecular, specularPipeline } from '../Environment/SpecularCube';
 import type { SceneEnvironmentBinding } from '../Environment/SceneEnvironmentRuntime';
 import { radianceBytes, type EnvironmentBuild } from '../Environment/EnvironmentMemory';
 import type SceneGraph from './Drawables/SceneNodes/SceneGraph';
@@ -21,6 +23,7 @@ interface Inputs {
   binding?: SceneEnvironmentBinding;
   time: number;
   isCurrent(): boolean;
+  frameBytes: number;
   frame(): { bindGroup: GPUBindGroup; buffer: GPUBuffer[] };
   combine(albedo: GPUTextureView, position: GPUTextureView, normal: GPUTextureView, decal: GPUTextureView): CombinePass;
   light(view: RenderView, target: GPUBuffer, encoder: GPUCommandEncoder, casters: ShadowCasters,
@@ -55,7 +58,7 @@ export async function captureFaces(build: EnvironmentBuild, position: readonly n
     if (device !== gpu.d || !inputs.isCurrent()) throw new DOMException('Obsolete probe capture', 'AbortError');
   }
   current();
-  await build.waitForCapacity(probeSize ** 2 * 44);
+  await build.waitForCapacity(probeSize ** 2 * 44 + inputs.frameBytes);
   current();
   const { cube, frame, albedo, normal, positionView, decal, depth, combine, decalPass } = await checked(device, () => {
     const target = (format: GPUTextureFormat, bytes: number) =>
@@ -87,8 +90,10 @@ export async function captureFaces(build: EnvironmentBuild, position: readonly n
   const uniforms = new CameraUniforms();
   const geometry = new DeferredRenderPass();
   const passes = { scene, deferredRenderPass: geometry, decalPass, transparentPass: null, unlitRenderPass: null };
+  // Yield to input between faces without accumulating nested timer delays.
+  const scheduler = (globalThis as { scheduler?: { yield?(): Promise<void> } }).scheduler;
   for (const [face, axis] of axes.entries()) {
-    if (face) await new Promise(resolve => setTimeout(resolve, 0));
+    if (face) await (scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
     current();
     await checked(device, () => {
       const up = axis[1] ? [0, 0, -axis[1]] : [0, 1, 0];
@@ -118,3 +123,39 @@ export async function captureFaces(build: EnvironmentBuild, position: readonly n
   current();
   return cube;
 }
+
+// The box is two vec4s (center/fade and half-extents/intensity). The sampling
+// owner fills it before first use and can edit it without recapturing.
+export const probeResidentBytes = probeBytes + 32;
+
+export async function filterProbe(build: EnvironmentBuild, cube: GPUTexture, origin: readonly number[],
+  current: () => boolean) {
+  const { device, signal } = build;
+  const check = () => {
+    signal.throwIfAborted();
+    if (!current() || gpu.d !== device) throw new DOMException('Obsolete probe filter', 'AbortError');
+  };
+  check();
+  const [pipeline, brdf] = await Promise.all([specularPipeline(device), brdfTable()]);
+  check();
+  const binding = await checked(device, () => {
+    const uniform = build.allocate(32, 'resident', () => device.createBuffer({
+      label: 'Reflection probe box', size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    }));
+    const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+    // Never bind a writable mip in the sampled view of this same texture.
+    const source = cube.createView({ dimension: 'cube', mipLevelCount: 1 });
+    const encoder = device.createCommandEncoder({ label: 'Filter reflection probe' });
+    encodeSpecular(device, encoder, pipeline, cube, source, sampler);
+    const specular = cube.createView({ dimension: 'cube' });
+    device.queue.submit([encoder.finish()]);
+    return { origin, cube, specular, brdf, uniform };
+  });
+  // Only the background job waits. Keep the renderer on global lighting until
+  // the entire mip chain has completed and the generation is still current.
+  await device.queue.onSubmittedWorkDone();
+  check();
+  return binding;
+}
+
+export type ProbeBinding = Awaited<ReturnType<typeof filterProbe>>;

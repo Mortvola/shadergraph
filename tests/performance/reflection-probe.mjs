@@ -1,8 +1,6 @@
-/* global AbortController, GPUBufferUsage, GPUMapMode, window, document, performance, setTimeout */
-import { environmentMemory } from '../../src/Environment/EnvironmentManager';
+/* global GPUBufferUsage, GPUMapMode, window, document, performance, setTimeout */
 import { gpu } from '../../src/Renderer/Gpu';
-import { probeBytes, probeSize as size } from '../../src/Renderer/ProbeCapture';
-import { encodeSpecular, specularPipeline } from '../../src/Environment/SpecularCube';
+import { probeResidentBytes, probeSize as size } from '../../src/Renderer/ProbeCapture';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { environmentLimits } from '../../src/Environment/EnvironmentMemory';
 import { check } from '../inspector/input.mjs';
@@ -76,9 +74,7 @@ window.probeStudy = async (project, scene) => {
   document.body.append(canvas);
   const start = performance.now();
   const fixture = await room(renderer, project, scene);
-  let scope, cube;
   window.probeShader = code => code;
-  const box = device.createBuffer({ size: 32, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM });
   device.pushErrorScope('validation');
   try {
     await waitForMeshes(fixture.nodes, start);
@@ -86,32 +82,26 @@ window.probeStudy = async (project, scene) => {
       check(performance.now() - start < 30000, 'Missing global environment');
       await new Promise(resolve => setTimeout(resolve, 5));
     }
-    const resident = environmentCubes.usage.residentBytes + probeBytes + box.size;
+    const resident = environmentCubes.usage.residentBytes + probeResidentBytes;
     check(resident <= environmentLimits.steadyBytes, 'Probe exceeds steady limit');
     const result = { adapter: device.adapterInfo.architecture, size, origin, resident,
       sampledTextureLimit: device.limits.maxSampledTexturesPerShaderStage };
-    const filter = await specularPipeline(device);
-    const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
     const samples = [];
     const timing = [];
     for (let i = 0; i < 7; i++) {
       window.probeTimes = { faces: [] };
       timing.push(window.probeTimes);
       const begin = performance.now();
-      scope?.release();
-      scope = environmentMemory(device).begin(device, new AbortController().signal, probeBytes);
-      cube = await renderer.captureProbeFaces(scope.build, origin, () => true);
-      scope.finish();
-      const source = cube.createView({ dimension: 'cube', mipLevelCount: 1 });
-      const submitted = performance.now();
-      await device.queue.onSubmittedWorkDone();
-      const captured = performance.now();
-      const encoder = device.createCommandEncoder();
-      encodeSpecular(device, encoder, filter, cube, source, sampler);
-      device.queue.submit([encoder.finish()]);
-      await device.queue.onSubmittedWorkDone();
+      const pending = renderer.refreshProbe(origin, () => true);
+      check(!renderer.probeBinding, 'Published during refresh');
+      await pending;
+      const { submitted, captured } = window.probeTimes;
       samples.push([submitted - begin, captured - begin, performance.now() - captured]);
+      check(environmentCubes.usage.residentBytes === resident, 'Unexpected probe residency');
     }
+    const { cube, specular: full, uniform: box } = renderer.probeBinding;
+    result.peak = environmentCubes.usage.peakBytes;
+    check(result.peak <= environmentLimits.peakBytes, 'Probe exceeded peak budget');
     result.firstMs = samples.shift();
     result.firstBreakdownMs = timing.shift();
     result.warmFaceHost = stats(timing.flatMap(t => t.faces));
@@ -121,12 +111,15 @@ window.probeStudy = async (project, scene) => {
     }, {});
     result.faces = await readFaces(device, cube, 0);
     check(result.faces.some(face => face.peak > 1), 'Lost HDR highlights');
-    result.roughest = await readFaces(device, cube, 8);
+    result.filtered = [];
+    for (let level = 1; level < cube.mipLevelCount; level++) {
+      result.filtered.push(await readFaces(device, cube, level));
+    }
+    check(result.filtered.length === 8, 'Incomplete GGX chain');
     canvas.width = 1400;
     canvas.height = 1050;
     renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
     fixture.select('Reference Photo');
-    const full = cube.createView({ dimension: 'cube' });
     window.probeBox = box;
     device.queue.writeBuffer(box, 0, new Float32Array([...origin, 0.3, 2.6, 1.5, 3.2, 1]));
     const draw = async () => {
@@ -169,7 +162,6 @@ window.probeStudy = async (project, scene) => {
     fixture.dispose();
     renderer.clearCanvas(canvas);
     canvas.remove();
-    box.destroy();
-    scope?.release();
+    renderer.clearProbe();
   }
 };

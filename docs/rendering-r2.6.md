@@ -122,3 +122,25 @@ The Music Room runner now exercises production capture. Only timing instrumentat
 First use remains open. The initial run spent 1074.8 ms before the final submission, including asynchronous waits. The repeat spent 18.4 ms preparing the combine pipeline and 13.9 ms encoding the first face. Warm face encoding took 1.7 ms median and 3.5 ms p95 across 36 faces. The repeat narrowly exceeded both warm completion targets at p95. These short runs cannot identify the cause of the initial delay. Keep preparation asynchronous and measure cold preparation, first geometry submission and input responsiveness again when integrating Refresh.
 
 `node tests/performance/run-diffuse-room.mjs --compare --frames 3 --samples 1 18 257 /tmp/probe-room` matched all nine archived image hashes and unchanged-frame upload counts in both orders.
+
+## R2.6.3 — Roughness filtering and GPU lifetime
+
+Implemented December 19, 2026. `Renderer.refreshProbe(position, isCurrent)` starts a manual job. The renderer snapshots the origin and checks the caller's scene revision and selection predicate through publication. The caller can cancel pending work or release the published binding with `clearProbe()`. The editor will connect selection, edit tracking and the Refresh command in R2.6.5.
+
+- [ProbeResources](../src/Environment/ProbeResources.ts) owns one job per renderer. It detaches the previous binding, releases its reservation and queues the replacement with global environment jobs on the same device. Pending retirement counts toward peak usage until each GPU cleanup callback has run. Under pressure the memory ledger waits for those callbacks before allocating the capture attachments and frame buffers. A budget failure rejects the request and leaves other owners intact.
+- [ProbeCapture](../src/Renderer/ProbeCapture.ts) runs the existing GGX filter on the six captured faces. The sampled view exposes only level zero. Eight disjoint storage views receive levels 1 through 8. Only the preparation job waits for queue completion. A final generation check protects publication.
+- A ready binding supplies the captured origin, filtered cube, full specular view, shared BRDF table and 32-byte box uniform. R2.6.4 will initialize and update the box when sampling. No probe is bound in the ordinary display path yet.
+- A new refresh, scene environment replacement, canvas teardown or device loss clears the binding and cancels unfinished work. Failed jobs propagate their error and release their resources. Recovery requires another explicit request. No scene data or history changes.
+
+### Filtering checks
+
+Run `npm run test:hdr` for shared scheduling, capacity failures, cancellation, late completion, retry, retirement and device replacement. Run `node tests/rendering/run.mjs` for every texel of every face and mip with black and constant HDR inputs, BRDF sharing, origin snapshots and replacement. The [Music Room runner](../tests/performance/run-reflection-probe.mjs) now uses production refresh and reads all 54 face levels. It inserts an extra fence between capture and filtering for measurement. The box projection shader remains experimental.
+
+Run `node tests/performance/run-reflection-probe.mjs` with the local study API. Both Chrome 159 runs on Metal 3 measured 21,282,816 resident bytes and a device ledger peak of 34,062,320 bytes including global preparation. Both fit the 24 MiB steady and 64 MiB peak limits. The ledger excludes driver overhead. Times below are milliseconds with six warm refreshes per run.
+
+| Run | First capture / filter | Warm capture median / p95 | Warm filter median / p95 | Warm face host p95 |
+| --- | --- | --- | --- | ---: |
+| [Timer between faces](../tests/performance/rendering-r2.6.3.json) | 91.5 / 10.1 | 32.2 / 48.2 | 12.1 / 14.4 | 4.5 |
+| [Browser scheduler yield](../tests/performance/rendering-r2.6.3-repeat.json) | 59.8 / 11.6 | 20.35 / 22.5 | 7.1 / 10.3 | 1.9 |
+
+Use the browser scheduler to yield between faces where available, with a timer fallback. Run-to-run variation also affected GPU costs, so this comparison cannot isolate the scheduling effect. The repeat met the warm capture target. Filtering still exceeded 10 ms at p95, and first-face host time reached 10 ms. Recheck those costs and the earlier cold-start delay during Refresh integration.

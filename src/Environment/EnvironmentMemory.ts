@@ -29,6 +29,18 @@ export class EnvironmentMemory {
   private reserved = 0;
   private allocated = 0;
   private peak = 0;
+  private readonly retiring = new Set<Promise<void>>();
+
+  private retire(device: GPUDevice, destroy: () => void) {
+    const pending = device.queue.onSubmittedWorkDone().then(destroy, destroy);
+    this.retiring.add(pending);
+    void pending.finally(() => this.retiring.delete(pending));
+  }
+
+  // Wait for the accounting callbacks themselves, including on device loss.
+  async waitForRetirement() {
+    await Promise.all(this.retiring);
+  }
 
   get usage() {
     return { residentBytes: this.resident + this.table, allocatedBytes: this.allocated, peakBytes: this.peak };
@@ -58,7 +70,7 @@ export class EnvironmentMemory {
           texture.destroy();
           this.allocated -= brdfBytes;
         };
-        void device.queue.onSubmittedWorkDone().then(destroy, destroy);
+        this.retire(device, destroy);
       },
     };
   }
@@ -112,7 +124,7 @@ export class EnvironmentMemory {
       if (!items.length) return;
       const pending = items.splice(0);
       const destroy = () => { for (const item of pending) item.destroy(); };
-      void device.queue.onSubmittedWorkDone().then(destroy, destroy);
+      this.retire(device, destroy);
     };
     return {
       build: {
@@ -122,7 +134,7 @@ export class EnvironmentMemory {
         waitForCapacity: async (temporaryBytes: number) => {
           signal.throwIfAborted();
           if (this.allocated + reservation + temporaryBytes > environmentLimits.peakBytes) {
-            await device.queue.onSubmittedWorkDone();
+            await this.waitForRetirement();
             signal.throwIfAborted();
           }
         },

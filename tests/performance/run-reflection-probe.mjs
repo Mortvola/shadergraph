@@ -21,9 +21,15 @@ const experiment = {
         await combine.prepareCapture(!!binding);
         window.probeTimes.prepare = performance.now() - start;`);
       code = replace(code, 'const up = axis', 'const host = performance.now(); const up = axis');
-      return replace(code, 'device.queue.submit([encoder.finish()]);', `
-        device.queue.submit([encoder.finish()]);
-        window.probeTimes.faces.push(performance.now() - host);`);
+      // Insert a fence only in this build to separate capture from GGX timing.
+      code = replace(code, 'return cube;', `
+        window.probeTimes.submitted = performance.now();
+        await device.queue.onSubmittedWorkDone();
+        window.probeTimes.captured = performance.now();
+        return cube;`);
+      return replace(code, 'geometry.discardPending();', `
+        window.probeTimes.faces.push(performance.now() - host);
+        geometry.discardPending();`);
     }
     if (!id.endsWith('/RenderPasses/CombinePass.ts')) return;
     code = replace(code, 'code: deferredCombineShader(true, capture)',

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { setImmediate as tick } from 'node:timers/promises';
 import Gpu from '../../src/Renderer/Gpu.ts';
 import EnvironmentManager from '../../src/Environment/EnvironmentManager.ts';
+import ProbeResources from '../../src/Environment/ProbeResources.ts';
 import {
   cubeBudget, environmentLimits, EnvironmentMemory, radianceBytes,
 } from '../../src/Environment/EnvironmentMemory.ts';
@@ -354,4 +355,138 @@ test('BRDF allowance is charged once, including pending retirement at the device
   await tick();
   assert.equal(ledger.usage.allocatedBytes, 0);
   assert.equal(destroyed, 2);
+});
+
+test('probe reservations and jobs share the global queue without evicting an asset', async t => {
+  const gate = Promise.withResolvers();
+  const probe = new ProbeResources();
+  const { manager, gpu } = setup(t, async (_, build) => {
+    const asset = buffer(build, cubeBudget - 64);
+    await gate.promise;
+    return asset;
+  });
+  const lease = manager.acquire(request, noop);
+  await tick();
+  let starts = 0;
+  const prepare = async build => { starts++; return buffer(build); };
+  await assert.rejects(probe.refresh(gpu, 65, () => true, prepare), /resident budget/);
+  const queued = probe.refresh(gpu, 64, () => true, prepare);
+  const canceled = assert.rejects(queued, { name: 'AbortError' });
+  const next = probe.refresh(gpu, 64, () => true, prepare);
+  await canceled;
+  assert.equal(starts, 0);
+  gate.resolve();
+  await next;
+  assert.equal(starts, 1);
+  assert.equal(lease.state.status, 'ready');
+  assert.equal(manager.usage.residentBytes, cubeBudget);
+  probe.clear();
+  assert.equal(lease.state.resource.destroyed, 0);
+  lease.release();
+});
+
+test('probe replacement detaches before reserving and retires only after the fence', async t => {
+  const fence = Promise.withResolvers();
+  const { manager, gpu } = setup(t, noop, device(fence.promise));
+  const probe = new ProbeResources();
+  const prepare = async build => buffer(build, cubeBudget);
+  await probe.refresh(gpu, cubeBudget, () => true, prepare);
+  const old = probe.binding;
+  const next = probe.refresh(gpu, cubeBudget, () => true, prepare);
+  assert.equal(probe.binding, undefined);
+  await next;
+  assert.notEqual(probe.binding, old);
+  assert.equal(old.destroyed, 0);
+  assert.equal(manager.usage.allocatedBytes, 2 * cubeBudget);
+  const replacement = probe.binding;
+  probe.clear();
+  probe.clear();
+  assert.equal(manager.usage.residentBytes, 0);
+  fence.resolve();
+  await tick();
+  assert.equal(manager.usage.allocatedBytes, 0);
+  assert.equal(old.destroyed, 1);
+  assert.equal(replacement.destroyed, 1);
+});
+
+test('late probe success, failed filtering and stale revisions never publish', async t => {
+  const { gpu, manager } = setup(t, noop);
+  const probe = new ProbeResources();
+  const late = Promise.withResolvers();
+  const pending = probe.refresh(gpu, 64, () => true, async build => {
+    const first = buffer(build);
+    await late.promise;
+    return first;
+  });
+  const canceled = assert.rejects(pending, { name: 'AbortError' });
+  await tick();
+  await probe.refresh(gpu, 64, () => true, async build => buffer(build));
+  await canceled;
+  const published = probe.binding;
+  late.resolve();
+  await tick();
+  assert.equal(probe.binding, published);
+  await assert.rejects(probe.refresh(gpu, 64, () => true, async build => {
+    buffer(build);
+    buffer(build, 32, 'temporary');
+    throw new Error('filter failed');
+  }), /filter failed/);
+  assert.equal(probe.binding, undefined);
+  let valid = true;
+  await assert.rejects(probe.refresh(gpu, 64, () => valid, async build => {
+    valid = false;
+    return buffer(build);
+  }), { name: 'AbortError' });
+  await tick();
+  assert.equal(probe.binding, undefined);
+  assert.equal(manager.usage.allocatedBytes, 0);
+});
+
+test('device loss cancels pending and ready probes without automatic reconstruction', async t => {
+  const { gpu } = setup(t, noop);
+  const probe = new ProbeResources();
+  let starts = 0;
+  const gate = Promise.withResolvers();
+  const pending = probe.refresh(gpu, 64, () => true, async () => {
+    starts++;
+    await gate.promise;
+  });
+  await tick();
+  gpu.d.lose();
+  await assert.rejects(pending, { name: 'AbortError' });
+  await assert.rejects(probe.refresh(gpu, 64, () => true, noop), /device not set/);
+  gpu.d = device();
+  gate.resolve();
+  await tick();
+  assert.equal(probe.binding, undefined);
+  assert.equal(starts, 1);
+  await probe.refresh(gpu, 64, () => true, async build => buffer(build));
+  const ready = probe.binding;
+  gpu.d = device();
+  assert.equal(probe.binding, undefined);
+  await tick();
+  assert.equal(ready.destroyed, 1);
+});
+
+test('retirement tracks each cleanup even when fences settle out of order or reject', async () => {
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  const fences = [first, second];
+  const gpuDevice = { queue: { onSubmittedWorkDone: () => fences.shift().promise } };
+  const ledger = new EnvironmentMemory();
+  const scope = ledger.begin(gpuDevice, new globalThis.AbortController().signal);
+  const temporary = buffer(scope.build, 16, 'temporary');
+  const resident = buffer(scope.build);
+  scope.finish();
+  scope.release();
+  let done = false;
+  const pending = ledger.waitForRetirement().then(() => { done = true; });
+  second.resolve();
+  await tick();
+  assert.equal(done, false);
+  assert.equal(ledger.usage.allocatedBytes, 16);
+  first.reject(new Error('Device lost'));
+  await pending;
+  assert.equal(ledger.usage.allocatedBytes, 0);
+  assert.equal(temporary.destroyed + resident.destroyed, 2);
 });

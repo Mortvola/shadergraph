@@ -1,5 +1,6 @@
 import type { EnvironmentBuild } from '../Environment/EnvironmentMemory';
-import { captureFaces } from './ProbeCapture';
+import ProbeResources from '../Environment/ProbeResources';
+import { captureFaces, filterProbe, probeResidentBytes, type ProbeBinding } from './ProbeCapture';
 import type SceneEnvironmentRuntime from '../Environment/SceneEnvironmentRuntime';
 import type Playback from '../Animation/Playback';
 
@@ -75,7 +76,22 @@ class Renderer implements RendererInterface {
   render = true;
 
   clock = new Clock();
-  environment?: SceneEnvironmentRuntime;
+  private globalEnvironment?: SceneEnvironmentRuntime;
+  private probe?: ProbeResources<ProbeBinding>;
+
+  get environment() { return this.globalEnvironment; }
+  set environment(value: SceneEnvironmentRuntime | undefined) {
+    if (this.globalEnvironment === value) return;
+    this.clearProbe();
+    this.globalEnvironment = value;
+  }
+
+  get probeBinding() { return this.probe?.binding; }
+
+  clearProbe() {
+    this.probe?.clear();
+  }
+
   private session?: Playback;
   private mode: ViewMode = 'scene';
   private preview?: ViewCamera;
@@ -289,6 +305,7 @@ class Renderer implements RendererInterface {
     this.resizeViewport = resizeViewport;
     this.resizeViewport?.();
     if (this.context) {
+      this.clearProbe();
       this.scene.clearOverflow();
       this.context.unconfigure();
     }
@@ -321,6 +338,7 @@ class Renderer implements RendererInterface {
   clearCanvas(canvas: HTMLCanvasElement): void {
     if (this.context?.canvas === canvas) {
       this.invalidateView();
+      this.clearProbe();
       this.scene.clearOverflow();
       this.context.unconfigure();
       this.context = null;
@@ -625,23 +643,46 @@ class Renderer implements RendererInterface {
     return { shadowDirection, pointShadowLights, spotShadowLight };
   }
 
-  // The caller owns the build and invalidates it on scene edits. No canvas,
-  // submitted camera, simulation or playback state participates in capture.
-  captureProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
+  // The scene supplies selection and edit revision checks. Snapshot renderer
+  // inputs before enqueueing, since global preparation may still be running.
+  refreshProbe(position: readonly number[], isCurrent: () => boolean) {
+    const origin = Object.freeze([...position]);
+    const current = this.probeGuard(isCurrent);
+    this.probe ??= new ProbeResources();
+    return this.probe.refresh(gpu, probeResidentBytes, current, async build => {
+      const cube = await this.encodeProbeFaces(build, origin, current);
+      return filterProbe(build, cube, origin, current);
+    });
+  }
+
+  private probeGuard(isCurrent: () => boolean) {
     const environment = this.environment;
     const binding = environment?.binding;
     const rotation = environment?.rotation;
     const intensity = environment?.intensity;
     const generation = this.viewGeneration;
     const shadows = this.pointShadows.slice();
+    return () => isCurrent() && generation === this.viewGeneration && !this.playback?.active
+      && this.environment === environment && environment?.binding === binding
+      && environment?.rotation === rotation && environment?.intensity === intensity
+      && shadows.length === this.pointShadows.length && shadows.every((pass, i) => pass === this.pointShadows[i]);
+  }
+
+  captureProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
+    return this.encodeProbeFaces(build, origin, this.probeGuard(isCurrent));
+  }
+
+  private encodeProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
+    const environment = this.environment;
+    const shadows = this.pointShadows.slice();
     const lights = new LightBuffer();
     return captureFaces(build, origin, {
-      scene: this.scene, floor: this.floor, binding,
+      scene: this.scene, floor: this.floor, binding: environment?.binding,
       time: this.playback?.shaderTime ?? this.timeBuffer[0],
-      isCurrent: () => isCurrent() && generation === this.viewGeneration && !this.playback?.active
-        && this.environment === environment && environment?.binding === binding
-        && environment?.rotation === rotation && environment?.intensity === intensity
-        && shadows.length === this.pointShadows.length && shadows.every((pass, i) => pass === this.pointShadows[i]),
+      isCurrent,
+      // Three matrices, camera position, aspect, time and both storage buffers.
+      frameBytes: (3 * 16 + 4 + 2) * Float32Array.BYTES_PER_ELEMENT
+        + lights.structure.arrayBuffer.byteLength + circlesStructure.arrayBuffer.byteLength,
       frame: () => this.createFrameBuffers(bindGroups.getBindGroupLayout0(), build),
       combine: (albedo, position, normal, decal) => new CombinePass(albedo, position, normal, decal,
         this.directionalShadows?.bindings ?? getDisabledShadowBindings(), shadows.map(pass => pass.view),

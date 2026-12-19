@@ -1,0 +1,374 @@
+{
+  "project": 18,
+  "scene": 257,
+  "product": "Chrome/159.0.8154.108",
+  "adapter": "metal-3",
+  "size": 256,
+  "origin": [
+    0,
+    1.25,
+    0
+  ],
+  "resident": 21282816,
+  "sampledTextureLimit": 16,
+  "peak": 34062320,
+  "firstMs": [
+    58.599999994039536,
+    59.80000001192093,
+    11.599999994039536
+  ],
+  "firstBreakdownMs": {
+    "faces": [
+      10,
+      2.699999988079071,
+      1.7999999821186066,
+      2.4000000059604645,
+      1.9000000059604645,
+      2.4000000059604645
+    ],
+    "prepare": 14.5,
+    "submitted": 3232.5,
+    "captured": 3233.7000000178814
+  },
+  "warmFaceHost": {
+    "samples": 36,
+    "medianMs": 1.4,
+    "p95Ms": 1.9
+  },
+  "warm": {
+    "submit": {
+      "samples": 6,
+      "medianMs": 18.2,
+      "p95Ms": 21.1
+    },
+    "capture": {
+      "samples": 6,
+      "medianMs": 20.35,
+      "p95Ms": 22.5
+    },
+    "filter": {
+      "samples": 6,
+      "medianMs": 7.1,
+      "p95Ms": 10.3
+    }
+  },
+  "faces": [
+    {
+      "meanMaxChannel": 0.20644,
+      "peak": 1.9130859375
+    },
+    {
+      "meanMaxChannel": 0.33035,
+      "peak": 1.53515625
+    },
+    {
+      "meanMaxChannel": 0.1025,
+      "peak": 0.64794921875
+    },
+    {
+      "meanMaxChannel": 0.16198,
+      "peak": 1.3974609375
+    },
+    {
+      "meanMaxChannel": 0.27257,
+      "peak": 2.03515625
+    },
+    {
+      "meanMaxChannel": 0.35105,
+      "peak": 1.2744140625
+    }
+  ],
+  "filtered": [
+    [
+      {
+        "meanMaxChannel": 0.20633,
+        "peak": 0.93408203125
+      },
+      {
+        "meanMaxChannel": 0.33014,
+        "peak": 0.91259765625
+      },
+      {
+        "meanMaxChannel": 0.10375,
+        "peak": 0.6357421875
+      },
+      {
+        "meanMaxChannel": 0.1626,
+        "peak": 1.107421875
+      },
+      {
+        "meanMaxChannel": 0.27211,
+        "peak": 1.3037109375
+      },
+      {
+        "meanMaxChannel": 0.3481,
+        "peak": 0.80908203125
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.21329,
+        "peak": 0.50732421875
+      },
+      {
+        "meanMaxChannel": 0.33034,
+        "peak": 0.65478515625
+      },
+      {
+        "meanMaxChannel": 0.11204,
+        "peak": 0.5595703125
+      },
+      {
+        "meanMaxChannel": 0.1714,
+        "peak": 0.72509765625
+      },
+      {
+        "meanMaxChannel": 0.27613,
+        "peak": 0.65087890625
+      },
+      {
+        "meanMaxChannel": 0.34432,
+        "peak": 0.61572265625
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.2247,
+        "peak": 0.410400390625
+      },
+      {
+        "meanMaxChannel": 0.32756,
+        "peak": 0.529296875
+      },
+      {
+        "meanMaxChannel": 0.13309,
+        "peak": 0.458251953125
+      },
+      {
+        "meanMaxChannel": 0.18536,
+        "peak": 0.4462890625
+      },
+      {
+        "meanMaxChannel": 0.27933,
+        "peak": 0.484375
+      },
+      {
+        "meanMaxChannel": 0.33561,
+        "peak": 0.51416015625
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.23568,
+        "peak": 0.3466796875
+      },
+      {
+        "meanMaxChannel": 0.32211,
+        "peak": 0.4345703125
+      },
+      {
+        "meanMaxChannel": 0.16121,
+        "peak": 0.383544921875
+      },
+      {
+        "meanMaxChannel": 0.20177,
+        "peak": 0.3203125
+      },
+      {
+        "meanMaxChannel": 0.27913,
+        "peak": 0.38623046875
+      },
+      {
+        "meanMaxChannel": 0.32374,
+        "peak": 0.4580078125
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.24145,
+        "peak": 0.3056640625
+      },
+      {
+        "meanMaxChannel": 0.31467,
+        "peak": 0.388427734375
+      },
+      {
+        "meanMaxChannel": 0.18568,
+        "peak": 0.334228515625
+      },
+      {
+        "meanMaxChannel": 0.21743,
+        "peak": 0.268798828125
+      },
+      {
+        "meanMaxChannel": 0.27756,
+        "peak": 0.34521484375
+      },
+      {
+        "meanMaxChannel": 0.31321,
+        "peak": 0.40478515625
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.24442,
+        "peak": 0.271484375
+      },
+      {
+        "meanMaxChannel": 0.31172,
+        "peak": 0.3544921875
+      },
+      {
+        "meanMaxChannel": 0.2042,
+        "peak": 0.29638671875
+      },
+      {
+        "meanMaxChannel": 0.22903,
+        "peak": 0.2705078125
+      },
+      {
+        "meanMaxChannel": 0.2776,
+        "peak": 0.320068359375
+      },
+      {
+        "meanMaxChannel": 0.30592,
+        "peak": 0.361328125
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.24545,
+        "peak": 0.250732421875
+      },
+      {
+        "meanMaxChannel": 0.30341,
+        "peak": 0.332275390625
+      },
+      {
+        "meanMaxChannel": 0.21625,
+        "peak": 0.2496337890625
+      },
+      {
+        "meanMaxChannel": 0.23453,
+        "peak": 0.25830078125
+      },
+      {
+        "meanMaxChannel": 0.27347,
+        "peak": 0.306396484375
+      },
+      {
+        "meanMaxChannel": 0.30273,
+        "peak": 0.329345703125
+      }
+    ],
+    [
+      {
+        "meanMaxChannel": 0.2417,
+        "peak": 0.24169921875
+      },
+      {
+        "meanMaxChannel": 0.30786,
+        "peak": 0.307861328125
+      },
+      {
+        "meanMaxChannel": 0.17896,
+        "peak": 0.178955078125
+      },
+      {
+        "meanMaxChannel": 0.20752,
+        "peak": 0.20751953125
+      },
+      {
+        "meanMaxChannel": 0.2959,
+        "peak": 0.2958984375
+      },
+      {
+        "meanMaxChannel": 0.32227,
+        "peak": 0.322265625
+      }
+    ]
+  ],
+  "trials": [
+    {
+      "local": false,
+      "firstMs": 61.79999998211861,
+      "changed": 0,
+      "timing": {
+        "samples": 21,
+        "medianMs": 13.107,
+        "p95Ms": 15.991,
+        "geometry": {
+          "samples": 21,
+          "medianMs": 1.442,
+          "p95Ms": 3.736
+        },
+        "lighting": {
+          "samples": 21,
+          "medianMs": 11.731,
+          "p95Ms": 15.008
+        }
+      }
+    },
+    {
+      "local": true,
+      "firstMs": 28.099999994039536,
+      "changed": 610926,
+      "timing": {
+        "samples": 21,
+        "medianMs": 12.386,
+        "p95Ms": 16.384,
+        "geometry": {
+          "samples": 21,
+          "medianMs": 1.376,
+          "p95Ms": 2.294
+        },
+        "lighting": {
+          "samples": 21,
+          "medianMs": 10.945,
+          "p95Ms": 14.942
+        }
+      }
+    },
+    {
+      "local": true,
+      "firstMs": 12.100000023841858,
+      "changed": 610926,
+      "timing": {
+        "samples": 21,
+        "medianMs": 12.976,
+        "p95Ms": 15.86,
+        "geometry": {
+          "samples": 21,
+          "medianMs": 1.376,
+          "p95Ms": 2.294
+        },
+        "lighting": {
+          "samples": 21,
+          "medianMs": 12.059,
+          "p95Ms": 14.877
+        }
+      }
+    },
+    {
+      "local": false,
+      "firstMs": 10.5,
+      "changed": 0,
+      "timing": {
+        "samples": 21,
+        "medianMs": 12.845,
+        "p95Ms": 15.991,
+        "geometry": {
+          "samples": 21,
+          "medianMs": 1.376,
+          "p95Ms": 3.08
+        },
+        "lighting": {
+          "samples": 21,
+          "medianMs": 10.945,
+          "p95Ms": 15.008
+        }
+      }
+    }
+  ],
+  "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510"
+}

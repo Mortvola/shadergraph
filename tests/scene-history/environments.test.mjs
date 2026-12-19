@@ -469,8 +469,9 @@ test('linear diffuse and specular match material, camera and shadow references',
     enforce: 'pre',
     transform(code, id) {
       if (!id.endsWith('/shaders/deferredCombine.ts')) return;
-      assert.ok(code.includes('return displayP3('));
-      return code.replace('return displayP3(', 'return (');
+      const conversion = 'capture ? \'\' : \'displayP3\'';
+      assert.ok(code.includes(conversion));
+      return code.replace(conversion, '\'\'');
     },
   };
   const report = await runBrowser('tests/rendering/diffuse-linear.mjs', ({ evaluate }) =>
