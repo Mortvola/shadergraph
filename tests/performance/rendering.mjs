@@ -1,4 +1,4 @@
-/* global GPUShaderStage, window, document, performance, setTimeout */
+/* global GPUShaderStage, window, document, performance, setTimeout, requestAnimationFrame */
 import { checkRoomRuntime } from './room-runtime.mjs';
 import { traceFirstUse } from './coat-cost.mjs';
 import { stats, gpuTimes } from './frame-times.mjs';
@@ -150,6 +150,61 @@ async function waitForMeshes(nodes, start) {
 function loadedTextures() {
   return [...textureManager.textures.values()].flatMap(t => [t.texture, t.explicitTexture]).filter(Boolean);
 }
+
+// Match Renderer.updateFrame scheduling without the editor UI. Leave CPU and GPU
+// work overlapped until the end of each camera run.
+window.roomPlayback = async (frames, project, scene, order) => {
+  check(await gpu.ready(), 'WebGPU unavailable');
+  const device = gpu.device;
+  const { renderer, canvas } = await createViewport();
+  document.body.append(canvas);
+  const fixture = await room(renderer, project, scene);
+  const views = {};
+  const warmup = 30;
+  device.pushErrorScope('validation');
+  try {
+    await waitForMeshes(fixture.nodes, performance.now());
+    for (const index of order) {
+      const name = names[index];
+      fixture.select(name);
+      renderer.playback.play();
+      try {
+        const intervals = [];
+        const host = [];
+        let previous;
+        let start;
+        for (let i = 0; i <= warmup + frames; i++) {
+          const timestamp = await new Promise(resolve => requestAnimationFrame(t => setTimeout(resolve, 0, t)));
+          const delta = timestamp - (previous ?? timestamp);
+          previous = timestamp;
+          const begin = performance.now();
+          const before = renderer.framesRendered;
+          await renderer.renderFrame(timestamp, Math.min(0.1, delta / 1000));
+          check(renderer.framesRendered === before + 1 && renderer.playback.active, 'Missing playback frame');
+          if (i === warmup) start = performance.now();
+          if (i > warmup) {
+            intervals.push(delta);
+            host.push(performance.now() - begin);
+          }
+        }
+        const submitted = performance.now();
+        await device.queue.onSubmittedWorkDone();
+        const end = performance.now();
+        views[name] = { interval: stats(intervals), host: stats(host),
+          over25ms: intervals.filter(ms => ms > 25).length,
+          drainMs: +(end - submitted).toFixed(2), elapsedMs: +(end - start).toFixed(2) };
+      } finally {
+        renderer.playback.stop();
+      }
+    }
+    return { adapter: device.adapterInfo?.architecture, width: canvas.width, height: canvas.height, warmup, views };
+  } finally {
+    fixture.dispose();
+    canvas.remove();
+    const error = await device.popErrorScope();
+    check(!error, error?.message);
+  }
+};
 
 window.roomLifetime = async pairs => {
   check(await gpu.ready(), 'WebGPU unavailable');

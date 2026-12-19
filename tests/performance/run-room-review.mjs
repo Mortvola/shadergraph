@@ -11,13 +11,15 @@ import { runBrowser, omitFont } from '../browser.mjs';
 import { editorReads } from './editor-reads.mjs';
 
 const { values, positionals } = parseArgs({ options: {
+  playback: { type: 'boolean' },
   lifetime: { type: 'boolean' },
   frames: { type: 'string', default: '61' }, verify: { type: 'boolean' },
 }, allowPositionals: true });
 const frames = Number(values.frames);
 const ids = positionals.map(Number);
+assert(!(values.playback && values.lifetime));
 assert(ids.length === 4 && [frames, ...ids].every(n => Number.isSafeInteger(n) && n > 0),
-  'Usage: node tests/performance/run-room-review.mjs [--lifetime] [--frames N] [--verify] CONTROL SCENE STUDY SCENE');
+  'Usage: node tests/performance/run-room-review.mjs [--lifetime|--playback] [--frames N] [--verify] A SCENE B SCENE');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function trial(study, reverse) {
@@ -27,20 +29,22 @@ async function trial(study, reverse) {
   try {
     const order = reverse ? [2, 1, 0] : [0, 1, 2];
     const pair = study ? ids.slice(2) : ids.slice(0, 2);
-    const args = [frames, ...pair, study ? 'surfaces' : 'lab', order];
+    const args = values.playback ? [frames, ...pair, order] : [frames, ...pair, study ? 'surfaces' : 'lab', order];
+    const entry = values.playback ? 'roomPlayback' : 'renderBaseline';
     const result = await runBrowser('tests/performance/rendering.mjs', async ({ evaluate, product }) => ({
-      product, ...await evaluate('window.renderBaseline(...' + JSON.stringify(args) + ')'),
+      product, ...await evaluate('window.' + entry + '(...' + JSON.stringify(args) + ')'),
     }), [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
+    const inputSha256 = sha(JSON.stringify([...reads].sort()));
+    const file = study ? './rendering-r1.6.2.json' : './rendering-r1.4.json';
+    const reference = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).room;
+    if (values.verify) assert.equal(inputSha256, reference.inputSha256);
+    if (values.playback) return { pair, order, inputSha256, ...result };
     const images = {};
     for (const [key, url] of Object.entries(result.captures)) {
       images[key] = sha(Buffer.from(url.split(',')[1], 'base64'));
     }
-    const inputSha256 = sha(JSON.stringify([...reads].sort()));
-    const file = study ? './rendering-r1.6.2.json' : './rendering-r1.4.json';
-    const reference = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).room;
     if (values.verify) {
       assert.deepEqual(images, reference.images);
-      assert.equal(inputSha256, reference.inputSha256);
       for (const key of ['cameras', 'placements', 'materials', 'cold', 'warm', 'memory', 'controls']) {
         assert.deepEqual(result[key], reference[key], key);
       }

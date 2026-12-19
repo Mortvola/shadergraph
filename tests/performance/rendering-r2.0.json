@@ -1,0 +1,263 @@
+{
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "frames": 180,
+  "trials": [
+    {
+      "pair": [
+        14,
+        252
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b",
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "warmup": 30,
+      "views": {
+        "Reference Photo": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2,
+            "p95Ms": 2.7
+          },
+          "over25ms": 0,
+          "drainMs": 19,
+          "elapsedMs": 3019.1
+        },
+        "Reference Photo 2": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.6,
+            "p95Ms": 2.4
+          },
+          "over25ms": 0,
+          "drainMs": 21,
+          "elapsedMs": 3019.5
+        },
+        "Reference Photo 3": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.65,
+            "p95Ms": 2.8
+          },
+          "over25ms": 0,
+          "drainMs": 9.8,
+          "elapsedMs": 3010.7
+        }
+      }
+    },
+    {
+      "pair": [
+        17,
+        255
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441",
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "warmup": 30,
+      "views": {
+        "Reference Photo": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.9,
+            "p95Ms": 3
+          },
+          "over25ms": 0,
+          "drainMs": 19.5,
+          "elapsedMs": 3019.2
+        },
+        "Reference Photo 2": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.6,
+            "p95Ms": 2.7
+          },
+          "over25ms": 0,
+          "drainMs": 24.8,
+          "elapsedMs": 3024.8
+        },
+        "Reference Photo 3": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.7,
+            "p95Ms": 2.7
+          },
+          "over25ms": 0,
+          "drainMs": 21.3,
+          "elapsedMs": 3021.2
+        }
+      }
+    },
+    {
+      "pair": [
+        17,
+        255
+      ],
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441",
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "warmup": 30,
+      "views": {
+        "Reference Photo 3": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2.1,
+            "p95Ms": 2.9
+          },
+          "over25ms": 0,
+          "drainMs": 32.2,
+          "elapsedMs": 3033.1
+        },
+        "Reference Photo 2": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2.1,
+            "p95Ms": 3.6
+          },
+          "over25ms": 0,
+          "drainMs": 27.4,
+          "elapsedMs": 3028.5
+        },
+        "Reference Photo": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2.3,
+            "p95Ms": 4.2
+          },
+          "over25ms": 0,
+          "drainMs": 12.4,
+          "elapsedMs": 3011.1
+        }
+      }
+    },
+    {
+      "pair": [
+        14,
+        252
+      ],
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b",
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "warmup": 30,
+      "views": {
+        "Reference Photo 3": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.7,
+            "p95Ms": 2.2
+          },
+          "over25ms": 0,
+          "drainMs": 16.6,
+          "elapsedMs": 3016.6
+        },
+        "Reference Photo 2": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.5,
+            "p95Ms": 2.4
+          },
+          "over25ms": 0,
+          "drainMs": 30.9,
+          "elapsedMs": 3030.7
+        },
+        "Reference Photo": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.9,
+            "p95Ms": 3
+          },
+          "over25ms": 0,
+          "drainMs": 19.6,
+          "elapsedMs": 3019
+        }
+      }
+    }
+  ]
+}
