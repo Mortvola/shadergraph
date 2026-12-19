@@ -28,7 +28,7 @@ const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size,
 const drawable = n => n.meshDrawable ?? n.cubeDrawable;
 const names = ['Reference Photo', 'Reference Photo 2', 'Reference Photo 3'];
 
-async function room(renderer, projectId, sceneId) {
+export async function room(renderer, projectId, sceneId) {
   const project = store.project = new Project();
   await project.open(projectId);
   const scene = await project.getAllItemsOfType('scene').find(x => x.itemId === sceneId)?.getItem();
@@ -133,7 +133,7 @@ async function changedPixels(materials, field, value, draw, ctx) {
   }
 }
 
-async function createViewport() {
+export async function createViewport() {
   const renderer = store.mainView = await Renderer.create();
   renderer.scene.removeNode(renderer.floor);
   const canvas = document.createElement('canvas');
@@ -144,7 +144,7 @@ async function createViewport() {
   return { renderer, canvas };
 }
 
-async function waitForMeshes(nodes, start) {
+export async function waitForMeshes(nodes, start) {
   while (nodes.some(n => n.meshLoading || !drawable(n))) {
     check(!nodes[0].scene.treeError && performance.now() - start < 30000,
       nodes[0].scene.treeError || 'Scene load timed out');

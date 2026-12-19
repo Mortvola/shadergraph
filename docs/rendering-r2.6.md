@@ -1,0 +1,77 @@
+# R2.6 — Local reflection probes
+
+December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Environment budgets](rendering-r2.0.md#ownership-and-proposed-memory-limits) · [Background baseline](rendering-r2.5.md#room-review--december-19-2026)
+
+## R2.6.0 — Design and feasibility
+
+**Decision.** Proceed with one manually refreshed, axis-aligned box probe. The Music Room needs reflections of its own windows, walls and furniture. The global panorama still supplies diffuse illumination, the optional background and distant specular radiance. A local cube replaces a fraction of the global specular radiance on opaque PBR surfaces. Keep the default path unchanged for existing scenes. This milestone adds an experiment and design only.
+
+### Authoring and lifetime
+
+- Add a Reflection Probe component with enabled state, positive world-space full size XYZ, fade distance and nonnegative reflection intensity. Proposed defaults are enabled, 5 × 3 × 5 scene units, 0.3 units and 1. Use the node's world position as both capture origin and box center. Rotation and scale do not orient or resize the box. Parent transforms can move its center. Show the effective world bounds and an inset marking the fade region.
+- Use the existing property schema, Inspector, prefab overrides, serialization and undo for settings. Make the active probe an explicit scene reference using the default camera's stable identity mechanism. Select the first added probe when unassigned. Never pick a replacement by traversal order after a deletion or broken reference. Disabled or unresolved selections fall back. Check nested prefab instances, copy and undo before enabling selection.
+- Refresh is an editor command on the active probe while stopped. Allow refresh even when ready. Never save a cube or create a history entry for refresh. Reopen and device replacement require another refresh. Playback and camera navigation never initiate capture. Scene and Output share the last published resource. Isolated previews do not.
+- Report unassigned, disabled, needs capture, capturing, ready, stale and failed states. On relevant scene edits mark a published cube stale and show Refresh. Retain it for inspection while the origin and scene identity still match. Immediately detach on origin, selection, scene or device change, disable or removal. Use global fallback during refresh and on failure. Keep errors visible and allow retry.
+- Increment a scene capture revision on committed changes to included geometry, transforms, visibility, lights, shadows, materials, textures and global lighting including yaw. Include undo, redo and prefab propagation. Exclude camera-only changes, editor overlays, background visibility/brightness and probe size, fade or intensity. Track dependencies on edits, never by walking the scene every frame. Skip simulation and transient playback edits. Defer capture during incomplete asset loads or active edits. Discard results if revision, selection, scene, device or capture generation changes before publication.
+
+### Capture and filtering
+
+1. Use a dedicated offscreen target and camera uniforms. Freeze time and draw six square 90° perspective views at one point in +X, −X, +Y, −Y, +Z, −Z order. Use Y up except −Z up for +Y and +Z up for −Y. Mirror horizontal G-buffer addresses during combine, including integer loads and normalized UVs, to match [cube directions](../src/Environment/DiffuseCube.ts) without reversing geometry winding. Start with near 0.05 and far 2000. Verify pole orientation, edges and near clipping.
+2. Include opaque deferred geometry, decals, direct lights, shadows and available global lighting. No local bindings, feedback, editor helpers, selection, debug displays, bloom, transparency, particles or forward unlit pass. Use global level zero scaled by lighting intensity for clear rays, independent of sky visibility, or black without a global map. A single origin cannot resolve visibility behind intervening geometry. Test placement outside solids. Evaluate emissive and legacy accuracy separately.
+3. Write finite linear sRGB to one RGBA16F face at a time. Bypass Display P3 and clamp only at half-float limits. Legacy results already use display-oriented equations. Define and test their conversion to linear sRGB before including them in production. Keep normal viewport shaders unchanged. Do not disturb submitted camera state, picking, shadow ownership, canvas size or playback clocks.
+4. Reuse [GGX filtering](../src/Environment/SpecularCube.ts) from level zero to levels 1–8 of the same cube. Restrict sampled views to level zero during filtering. Publish all levels together after successful completion. Prepare pipelines asynchronously outside playback. Yield between faces if needed, recheck revision and cancel obsolete jobs. Never await a queue fence in the display loop.
+
+### Sampling contract
+
+Use the [ray/plane reference](../tests/rendering/reflection-probe-reference.mjs) for the production GPU comparisons. Compute the receiver position relative to the center and the reflected direction in world space. For an interior point, find the first forward box exit, ignoring parallel planes. Sample along the direction from capture origin to that exit. Use camera translation for the receiver only. Preserve the parallel view vector for orthographic cameras. Apply panorama yaw only to global lookups.
+
+Outside or exactly on the box use global specular only. Inside, divide nearest wall distance by the fade width and saturate. Cap fade width at the smallest half-extent. Zero fade gives full influence throughout the interior. Interpolate the separately scaled global and local radiance before applying the BRDF, once for the base and again for coat using their respective perceptual roughness and actual mip counts. Preserve global diffuse, occlusion, direct lighting, coat transmission and background. No local diffuse. Support a ready probe without a global map using zero global radiance and the shared BRDF table. Zero global lighting must not suppress local reflections. Missing both sources selects the original direct path.
+
+### Resource and performance gates
+
+| Logical allocation | Bytes |
+| --- | ---: |
+| Study global set including shared BRDF | 17,088,496 |
+| 256² × 6 × 9 levels, RGBA16F | 4,194,288 |
+| Center, fade, half-extents and intensity | 32 |
+| Steady total | 21,282,816 |
+| Remaining under 24 MiB | 3,883,008 |
+| One reusable face G-buffer, decals and depth at 44 bytes/pixel | 2,883,584 |
+
+Two live probes plus the global set exceed the steady limit, even during replacement. Detach and release the old probe before reserving its successor. Charge pending retirement to peak. With one retiring cube and one scratch set the estimate is 28,360,688 bytes before additional buffers and shadows. Use the [device ledger](../src/Environment/EnvironmentMemory.ts) for actual reservations, scratch, any extra shadow allocations and retirement. Serialize preparation with global jobs. Defer with a diagnostic if capacity is insufficient. Never evict an owned map. Verify the 64 MiB peak independently of steady bytes and report driver overhead separately where available.
+
+The combine layout uses four G-buffer inputs, six shadow maps, three global textures and one local cube, 14 of the measured 16 sampled textures per fragment stage. Extend group 2 only for probe consumers, reuse its sampler and add a 32-byte uniform. Cache groups and pipelines per compatible layout and device. Require no extra draws, uploads, allocations, lookups or pipeline builds on unchanged frames. Coalesce box and intensity edits into one write. With no probe, require identical captures and no additional GPU resources or per-pixel probe work.
+
+Target warm six-face completion within 33 ms and filtering within 10 ms on the study machine. These are manual refresh targets. Keep input responsive and investigate first use over 100 ms or host work over 5 ms in a display frame. For steady playback reuse the R2.5.5 gates of 16.67 ms GPU frame p95, 5 ms host p95, 17 ms callback p95 and at most 1% of intervals over 25 ms. Compare both orders, 180 and 360 intervals and final drains, all three room views and an open fixture. Measure first use separately from steady costs.
+
+### Experiment and findings
+
+The [runner](../tests/performance/run-reflection-probe.mjs) uses the GET-only study proxy and verifies the archived input digest. The [experiment](../tests/performance/reflection-probe.mjs) modifies only the isolated Vite build. Run from the editor root with the original local study API available.
+
+```sh
+npm run test:hdr
+node tests/performance/run-reflection-probe.mjs > /tmp/probe.json
+```
+
+Chrome 159 on Metal 3 captured the Music Room at (0, 1.25, 0), half-extents (2.6, 1.5, 3.2), fade 0.3 and gain 1. The study uses Default background and global intensity 0.12. The prototype reused an isolated renderer's viewport and shadows, redirected deferred combine into each face, skipped subsequent passes, and filtered the cube with the existing GGX pipeline. Readbacks of all six source and 1×1 faces were nonempty and finite in the measured maximum channel. Peak radiance reached 1.354. The cube retained highlights above display white.
+
+| Run | First submit / complete / filter, ms | Warm median submit / complete / filter, ms | Warm p95 complete / filter, ms |
+| --- | --- | --- | --- |
+| [Initial](../tests/performance/rendering-r2.6.0.json) | 28.4 / 1139.8 / 18.2 | 8.15 / 16.15 / 4.15 | 20.0 / 6.6 |
+| [Repeat](../tests/performance/rendering-r2.6.0-repeat.json) | 41.6 / 87.6 / 9.9 | 8.8 / 18.3 / 5.5 | 21.4 / 6.8 |
+
+The report's firstMs array uses the same order as the table. Each run timed six warm refreshes. Completion includes submission and the queue fence. Filter timing includes encoding and a separate fence. The first delay recurred after submission. These wall times cannot isolate shader compilation from other queued work. Test asynchronous pipeline preparation before capture and schedule faces separately if submission stalls the editor.
+
+At 1400 × 1050, Reference Photo ran global, local, local, global with 21 GPU samples each. Paired local minus global deferred lighting medians were +0.524 and +0.590 ms initially, then +1.246 and −0.852 ms. One global frame p95 reached 16.974 ms and one local reached 17.170 ms. The other six stayed under target. Budget headroom remains uncertain. The repeat added canvas comparisons and first-draw timings. Both local draws changed 624,354 of 1,470,000 pixels and disabling the probe restored every pixel. Visual accuracy still needs review against the photographs.
+
+The prototype assumes a positive global intensity, fixed bounds and a closed room. It leaves legacy equations unchanged and uses the ordinary Default clear value. Its resident figure is calculated. It does not enforce production resource accounting, validate all face seams or measure interactive playback. Keep those checks in the following milestones.
+
+### Delivery and acceptance
+
+- **R2.6.1** — Component, Inspector, scene selection, persistence, prefab and history tests. Existing scenes open without saves.
+- **R2.6.2** — Offscreen linear capture. Check axes, poles, edges, HDR values, legacy treatment, open sky, shadows, first use, cancellation and isolation.
+- **R2.6.3** — GGX filtering, shared scheduling, memory accounting, disposal and device loss. Verify every mip and failure path.
+- **R2.6.4** — Box projection, fade, base and coat, local-only lighting and global fallback. Compare GPU results to the reference including parallel rays and boundary points.
+- **R2.6.5** — Scene-only bounds, manual refresh, diagnostics, invalidation and retry. Verify no automatic refresh on edit or playback.
+- **R2.6.6** — Integration tests across Scene, Output, previews, undo, project switches, recovery, unchanged frames and archived controls.
+- **R2.6.7** — Review a separate room copy. Compare window placement and motion on piano, table and leather, roughness, grazing angles, leaks and fallback. Repeat the performance gates before considering automatic updates or multiple probes.
