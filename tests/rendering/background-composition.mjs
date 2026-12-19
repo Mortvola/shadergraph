@@ -1,4 +1,4 @@
-/* global document, GPUShaderStage, performance, structuredClone */
+/* global GPURenderPassEncoder, GPUComputePassEncoder, document, GPUShaderStage, performance, structuredClone */
 import { vec4 } from 'wgpu-matrix';
 import { check, settle } from '../inspector/input.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -12,6 +12,38 @@ import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescrip
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import MaterialItem from '../../src/Renderer/Materials/MaterialItem';
+
+// Compare the same warmed view with and without a published local cube.
+// The rest of the renderer still uploads camera data and draws the scene.
+async function frameWork(renderer) {
+  const device = gpu.device;
+  const counts = {};
+  const restore = [];
+  function observe(owner, methods) {
+    for (const method of methods) {
+      const original = owner[method];
+      counts[method] = 0;
+      owner[method] = function(...args) {
+        counts[method]++;
+        return original.apply(this, args);
+      };
+      restore.push(() => { owner[method] = original; });
+    }
+  }
+  try {
+    observe(GPURenderPassEncoder.prototype, ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']);
+    observe(GPUComputePassEncoder.prototype, ['dispatchWorkgroups', 'dispatchWorkgroupsIndirect']);
+    observe(device.queue, ['writeBuffer', 'writeTexture', 'copyExternalImageToTexture']);
+    observe(device, ['createTexture', 'createBuffer', 'createSampler', 'createBindGroup', 'createBindGroupLayout',
+      'createPipelineLayout', 'createShaderModule', 'createRenderPipeline', 'createRenderPipelineAsync',
+      'createComputePipeline', 'createComputePipelineAsync']);
+    for (let i = 0; i < 3; i++) await renderer.drawScene(0);
+    check(counts.draw && counts.writeBuffer, 'Frame counters were not attached');
+    return counts;
+  } finally {
+    for (const reset of restore) reset();
+  }
+}
 
 function material(id, rgb, alpha) {
   const descriptor = structuredClone(litDescriptor);
@@ -169,9 +201,34 @@ export async function verifyComposition(binding, set) {
     close(near(5), probe(5), 'Near plane');
     check(!same(far(5), near(5)), 'Missing opaque cube beyond near plane');
 
+    const controls = {};
+    for (const mode of ['camera', 'scene', 'output']) {
+      renderer.viewMode = mode;
+      const pixels = await draw(1);
+      controls[mode] = { pixels, work: await frameWork(renderer) };
+    }
     const box = { enabled: true, sizeX: 8, sizeY: 8, sizeZ: 8, intensity: 8, fadeDistance: 0.5 };
     await renderer.refreshProbe([0, 1.25, 2], () => true, box);
     const captured = renderer.probeBinding;
+    for (const mode of ['camera', 'output', 'scene']) {
+      renderer.viewMode = mode;
+      const local = await draw(1);
+      const { pixels, work } = controls[mode];
+      check(same(pixels, local) === (mode === 'camera'), 'Incorrect local lighting in ' + mode);
+      const actual = await frameWork(renderer);
+      for (const key in work) {
+        check(actual[key] === work[key], mode + ' steady ' + key + ': ' + actual[key] + ' vs ' + work[key]);
+      }
+      check(renderer.probeBinding === captured, 'Switching views lost the capture');
+    }
+    for (const flag of ['previewCheckerboard', 'showShadowCascades', 'debugView']) {
+      renderer[flag] = true;
+      const preview = await draw(1);
+      renderer.updateProbeSettings({ ...box, enabled: false });
+      check(same(preview, await draw(1)), 'Local lighting leaked into ' + flag);
+      renderer.updateProbeSettings(box);
+      renderer[flag] = false;
+    }
     for (const mode of ['output', 'scene']) {
       renderer.viewMode = mode;
       renderer.updateProbeSettings({ ...box, enabled: false });

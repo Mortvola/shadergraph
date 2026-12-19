@@ -175,3 +175,18 @@ With playback and animation preview stopped, choose **Refresh** in the active pr
 Camera navigation, background display controls and playback never request capture. Size, fade and intensity update sampling on the existing cube. The first refresh may take longer while the device prepares pipelines, as measured in R2.6.4.
 
 Run `npm run test:inspector-saved` for bounds alongside camera guides, cancellation, failed capture and retry, history isolation, stale retention, movement and selection changes. Run `npm run test:scene-history` for scene and prefab editing coverage.
+
+## R2.6.6 — Integration and regression tests
+
+Implemented December 19, 2026. The new checks run in the existing WebGPU and environment suites.
+
+- `node tests/rendering/run.mjs` compares [viewport pixels and GPU calls](../tests/rendering/background-composition.mjs) before and after publishing one probe. Scene and Output show local reflections. The camera preview, checkerboard and diagnostic views retain their control pixels. Three unchanged frames per warmed view have matching draw, compute dispatch, upload, resource creation and pipeline creation counts with and without the probe. These counts measure WebGPU calls. They do not measure shader execution time.
+- `npm run test:environments` exercises [two temporary projects](../tests/rendering/probe-lifecycle.mjs) with and without an HDR environment. Refresh leaves history and database writes unchanged. Preview, playback and pause block refresh. Background edits preserve the capture. Lighting yaw, undo and redo mark it stale. Removing a probe releases the cube and undo restores the selection. A project switch during refresh cannot publish into the reopened scene.
+- The same test destroys the GPU device with a published capture. It checks immediate release, recreates the renderer and waits for the global environment to recover. Manual refresh then produces new GPU resources. After project release only the shared BRDF table remains in the environment memory ledger.
+- `npm run test:hdr`, `npm run test:scene-history` and `npm run test:inspector-saved` cover the numerical references, persistence, prefab behavior and editor workflow.
+
+### Archived controls
+
+Run `node tests/performance/run-diffuse-room.mjs --compare --frames 3 --samples 1 18 257 /tmp/r266-room` against the original read-only Music Room study. Chrome 159.0.8154.108 matched the archived input digest and all nine image hashes in forward and reverse order across three cameras with lighting off, diffuse only and combined global lighting. Each unchanged frame matched the archived 734 writes and 191,604 bytes, including 185,440 instance bytes.
+
+The archived scene has no active probe. R2.6.7 will evaluate reflection placement, motion and sustained frame cost on a separate room copy.

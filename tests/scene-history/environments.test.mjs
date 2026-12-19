@@ -372,6 +372,20 @@ test('active scenes share HDR resources and isolate live settings through playba
     evaluate(`window.verifyRuntime(...${JSON.stringify(args)})`), [omitFont], 'es', origin);
 });
 
+test('manual reflection probes survive edits and release across project and device changes', async () => {
+  const fixture = async () => {
+    const { id, rootFolder } = await request('POST', 'projects');
+    const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Probe' });
+    return { ids: [id, scene.itemId], rootFolder };
+  };
+  const first = await fixture();
+  const second = await fixture();
+  const hdr = await upload(first.rootFolder, directionPanorama());
+  const args = [first.ids, second.ids, hdr.itemId];
+  await runBrowser('tests/rendering/probe-lifecycle.mjs', ({ evaluate }) =>
+    evaluate(`window.verifyProbes(...${JSON.stringify(args)})`), [omitFont], 'es', origin);
+});
+
 test('R1 input hashes ignore only untouched scene environment defaults', () => {
   const legacy = { id: 1, defaultCameraRevision: 3 };
   const defaults = readSceneEnvironment({});
