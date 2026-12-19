@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.1.4 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.1.5 is next.
+**Status — R2.1.5 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.1.6 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -301,7 +301,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.1.2 — Editor integration.** [Import environments](rendering-r2.1.md#r212--editor-integration), manage project items and show Inspector metadata.
   - [x] **R2.1.3 — GPU resource management.** [Share asynchronous loads](rendering-r2.1.md#r213--gpu-resource-management), handle cancellation and stale results, release leases and recover from device loss.
   - [x] **R2.1.4 — Cubemap conversion.** [Upload linear HDR](rendering-r2.1.md#r214--cubemap-conversion) and verify cube orientation, seams and radiance through WebGPU readback.
-  - [ ] **R2.1.5 — Asset preview.** Preview an environment independently of scene lighting.
+  - [x] **R2.1.5 — Asset preview.** [Inspect the shared cubemap](rendering-r2.1.md#r215--environment-asset-preview) in panoramic and perspective views independently of scene lighting.
   - [ ] **R2.1.6 — Regression and performance.** Verify persistence, duplication, failure handling, memory, load cost and disposal.
 - [ ] **R2.2 — Scene controls.** Add the environment reference, intensity and rotation with Inspector editing, undo, persistence and isolated runtime writes.
 - [ ] **R2.3 — Diffuse image-based lighting.** Precompute irradiance. Verify world orientation, occlusion, coated surfaces and direct-light compatibility.
@@ -370,4 +370,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement R2.1.5 with a lease on the shared cubemap for an isolated environment asset preview.
+**Next step.** Complete R2.1.6 regression and performance testing for environment assets, including preview resource lifetime and load costs.

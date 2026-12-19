@@ -54,11 +54,11 @@ On December 18, 2026 all four integration tests and 187 scene-history tests pass
 
 Open a project with the R2.1.1 server migration installed. Select the destination folder, then choose **Project → + → Import environment...**. Select a Radiance `.hdr` panorama matching the R2.1.0 contract. The editor checks the extension and size before reading the file, validates the full image locally and uploads the original file. Invalid images show an import error. The server repeats validation before storage.
 
-The imported item has a globe icon and becomes the current selection. The Inspector shows the name, format, dimensions, projection, color space, content revision and importer version. Metadata loads on selection. Repeated requests share the pending read. If loading fails, use **Retry**. The [project item](../src/Project/Types/EnvironmentProjectItem.ts) caches metadata independently of the editable folder name. Selecting it does not download the original panorama or create GPU resources.
+The imported item has a globe icon and becomes the current selection. The Inspector shows the name, format, dimensions, projection, color space, content revision and importer version. Metadata loads on selection. Repeated requests share the pending read. If loading fails, use **Retry**. The [project item](../src/Project/Types/EnvironmentProjectItem.ts) caches metadata independently of the editable folder name. Metadata requests remain separate from the [preview](#r215--environment-asset-preview), which acquires the cubemap when open.
 
 Press Enter on a focused item to rename it, drag it to another folder in the same project, or choose **Delete** from its context menu. Reopen the project to verify the folder and name. A reference conflict leaves the item in place. Preview starts in R2.1.5 and scene assignment in R2.2.
 
-Run `npm run test:environments` with Chrome available. The [browser test](../tests/inspector/environment.jsx) uses the Project and Inspector panels with a disposable server and database. It covers a truncated file, valid import, automatic selection, read-only metadata, rename, drag and drop, reopen, a simulated metadata failure, retry and deletion. It checks that invalid inputs cause no upload and that the Inspector never requests the HDR file.
+Run `npm run test:environments` with Chrome available. The [browser test](../tests/inspector/environment.jsx) uses the Project and Inspector panels with a disposable server and database. It covers a truncated file, valid import, automatic selection, read-only metadata, rename, drag and drop, reopen, a simulated metadata failure, retry and deletion. It checks that invalid inputs cause no upload and that only an active preview requests the HDR file.
 
 ## R2.1.3 — GPU resource management
 
@@ -87,7 +87,7 @@ The [R2.0 limits](rendering-r2.0.md#ownership-and-proposed-memory-limits) apply 
 
 ## R2.1.4 — Cubemap conversion
 
-[EnvironmentCube](../src/Environment/EnvironmentCube.ts) supplies the first production preparation stage. Use `environmentCubes.acquire(metadata, changed)` for each consumer. A ready lease exposes a cube texture view and the face resolution. Release the lease after submitting the last commands that use the view. The Inspector still requests only metadata. R2.1.5 will connect the preview.
+[EnvironmentCube](../src/Environment/EnvironmentCube.ts) supplies the first production preparation stage. Use `environmentCubes.acquire(metadata, changed)` for each consumer. A ready lease exposes a cube texture view and the face resolution. Release the lease after submitting the last commands that use the view. The R2.1.5 preview uses this lease while it is open.
 
 The default face size is one quarter of the panorama width rounded up. An explicit resolution from 1 to 512 can override it. The shared manager keys the result by asset ID, revision, resolution and filter version 1. Compilation is shared per device, with a fresh attempt after failure. Device replacement rebuilds live leases.
 
@@ -105,3 +105,22 @@ These logical GPU sizes cover one environment with no other allocations in fligh
 Run `npm run test:environments` with Chrome and the sibling server. The [cubemap test](../tests/rendering/environment-cube.mjs) uploads five generated HDR files to the disposable project and reads the converted results through a cube sampler. Direction-encoded RGB checks 98 world directions across faces, edges and corners. An asymmetric wrap fixture checks interpolation across the +Z seam. The compass covers poles and cardinal directions at an odd face size. Constant 1K and 2K panoramas check highlights above one, face resolution and allocation accounting.
 
 The test checks one upload per shared pair of leases, one pipeline compilation across sizes, a 28 MiB peak, retirement after release and successful sampling on a replacement GPU device. Run `npm run test:hdr` for decoder and manager tests.
+
+## R2.1.5 — Environment asset preview
+
+Select an environment in the Project panel. The [Inspector preview](../src/Inspector/EnvironmentPreview.tsx) opens above the metadata. It works without a scene or camera.
+
+| Control | Behavior |
+| --- | --- |
+| Panorama | Show the entire 2:1 environment. Drag horizontally or scroll to rotate around the horizon. |
+| Perspective | Look around with a 90° horizontal field of view. Drag or use two-finger scrolling for yaw and pitch. |
+| Exposure | Adjust brightness from −10 to +10 EV in tenths of a stop. |
+| Reset | Restore the forward direction and 0 EV while keeping the current projection. |
+| Expand | Open a larger preview. Close it with the X button or Escape. Orientation, exposure and the active lease survive the size change. |
+| Preview disclosure | Collapse to release the lease and stop pending work. Reopening starts from the default view. |
+
+The [WebGPU renderer](../src/Environment/PreviewRenderer.ts) samples the same linear cubemap used for environment work. It scales radiance by two raised to the selected EV, applies per-channel Reinhard tone mapping and encodes the result for an sRGB canvas. This display transform is local to the preview. Navigation, mode and exposure changes leave the asset, scene, history and database untouched.
+
+The preview coalesces changes into an animation frame on demand. A resize redraws at the display pixel ratio up to 2048 pixels wide. An unchanged preview submits no frames. Switching selections or closing the preview cancels pending draws, releases the uniform buffer and canvas context, and returns the cubemap lease. Loading and error messages appear within the preview. Retry leaves the metadata available.
+
+Run `npm run test:environments` for the [Inspector browser checks](../tests/inspector/environment.jsx). They read rendered pixels, compare modes and exposure, exercise drag, wheel, reset, expansion and retry, and check for idle submissions, duplicate downloads, unexpected writes and retained resources.

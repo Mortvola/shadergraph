@@ -8,6 +8,7 @@ import SceneObject from './SceneObject';
 import type { MaterialItemInterface } from '../State/types';
 import type { SceneObjectInterface } from '../Scene/Types/Types';
 import { type ProjectItemLike, ProjectItemType } from '../Project/Types/types';
+import EnvironmentPreview from './EnvironmentPreview';
 import EnvironmentProjectItem from '../Project/Types/EnvironmentProjectItem';
 import type SceneNode from '../Scene/Types/SceneNode';
 
@@ -56,6 +57,7 @@ const EnvironmentSettings = observer(({ entry }: { entry: EnvironmentProjectItem
       <div>
         <section aria-label="Environment" className={styles.environment}>
           <strong>{entry.name}</strong>
+          {metadata && <EnvironmentPreview key={metadata.id} asset={metadata} />}
           {metadata ? (
             <dl>
               <dt>Format</dt><dd>Radiance HDR (RGBE)</dd>
