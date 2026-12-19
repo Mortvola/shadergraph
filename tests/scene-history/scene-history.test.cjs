@@ -11161,3 +11161,54 @@ test('scene loading prefers the tree environment and serializes an independent a
     scene.dispose();
   }
 });
+
+test('queued environment fields isolate rejected saves and protect undo while editing a prefab', async t => {
+  const { rootFolder } = await expectSuccess(request('POST', '/api/projects'));
+  const item = await expectSuccess(request('POST', '/api/scenes?parentId=' + rootFolder, { name: 'Studio' }));
+  const path = '/api/scenes/' + item.itemId;
+  const scene = await PropertyScene.fromDescriptor(await expectSuccess(request('GET', path)));
+  const writes = t.mock.method(Http.default, 'patch');
+  try {
+    scene.previewEnvironment('intensity', 2);
+    assert.equal(scene.canUndoScene, false, 'Inactive scene accepted input');
+    store.scene = scene;
+    scene.previewEnvironment('intensity', 2);
+    scene.previewEnvironment('intensity', 1);
+    assert.equal(scene.canUndoScene, false, 'Reverted draft still available');
+    scene.setEnvironmentAsset(2147483647);
+    scene.previewEnvironment('intensity', 2);
+    scene.finishEnvironmentEdit('intensity');
+    scene.previewEnvironment('rotation', Math.PI);
+    assert.equal(scene.environmentPreview.assetId, 2147483647);
+    assert.equal(scene.environmentPreview.intensity, 2);
+    await scene.pendingSaves;
+    assert.equal(scene.environment.assetId, null);
+    assert.equal(scene.environment.intensity, 2);
+    assert.equal(scene.environment.rotation, Math.PI);
+    assert.equal(scene.environmentRevision, 2);
+    assert.equal(scene.saveErrors.has('environment:assetId'), true);
+    assert.deepEqual(writes.mock.calls.map(call => call.arguments[1].expectedRevision), [0, 0, 1]);
+    mobx.runInAction(() => scene.rootStack.push({ sceneId: -1, id: -1 }));
+    assert.equal(scene.canUndoScene, false);
+    scene.previewEnvironment('intensity', 3);
+    await scene.stepSceneHistory('undo');
+    mobx.runInAction(() => scene.rootStack.pop());
+    assert.equal(scene.environmentPreview.intensity, 2);
+    assert.equal(scene.environmentRevision, 2);
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.environment.rotation, 0);
+    assert.equal(scene.environment.intensity, 2);
+    assert.equal(scene.environmentRevision, 3);
+    await expectSuccess(request('PATCH', path + '/environment', {
+      environment: { ...scene.environment, intensity: 8 }, expectedRevision: 3,
+    }));
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.saveErrors.has('scene-history'), true);
+    assert.equal(scene.canRedoScene, true);
+    assert.equal(scene.environment.rotation, 0);
+    assert.equal((await expectSuccess(request('GET', path))).environment.intensity, 8);
+  } finally {
+    store.scene = undefined;
+    scene.dispose();
+  }
+});

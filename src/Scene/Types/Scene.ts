@@ -4,7 +4,10 @@ import { quatd } from 'wgpu-matrix';
 import { comparer, observable, runInAction } from 'mobx';
 import { meshProperties, type MeshShape } from '../../Properties/Mesh';
 import type MeshProps from '../../Renderer/Properties/MeshProps';
-import { readSceneEnvironment, sceneEnvironmentState } from '../../Properties/SceneEnvironment';
+import {
+  readSceneEnvironment, sceneEnvironmentProperties, sceneEnvironmentState, sceneEnvironmentUpdate,
+  type SceneEnvironment, type SceneEnvironmentState, type SceneEnvironmentUpdate,
+} from '../../Properties/SceneEnvironment';
 import { transformProperties } from '../../Properties/Components';
 import {
   patchProperty, propertyDefinition, propertyValue, removeProperty, snapshot,
@@ -188,7 +191,16 @@ type SubtreeResponse = NodesResponse2 & { historyToken?: string };
 type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
 type CameraEdit = { kind: 'default-camera', token: string };
-type SceneEdit = CameraEdit | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
+type EnvironmentEdit = { kind: 'environment', before: SceneEnvironment, after: SceneEnvironment };
+type EnvironmentChange =
+  | { field: 'assetId', value: number | null }
+  | { field: 'intensity' | 'rotation', value: number };
+type SceneEdit = CameraEdit | EnvironmentEdit | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
+  | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
+
+function environmentLabel({ field }: EnvironmentChange) {
+  return field === 'assetId' ? 'Change Environment' : 'Change Environment ' + propertyLabel(field);
+}
 
 type RecordedSceneEdit = SceneEdit & { label: string };
 
@@ -287,6 +299,86 @@ class Scene implements SceneInterface {
 
   get environment() { return this.environmentState.environment; }
   get environmentRevision() { return this.environmentState.environmentRevision; }
+
+  @observable.ref
+  private accessor environmentDraft: EnvironmentChange | undefined;
+
+  @observable.shallow
+  private accessor environmentWrites: EnvironmentChange[] = [];
+
+  // Inspector feedback stays separate from the last acknowledged snapshot.
+  get environmentPreview() {
+    const values = { ...this.environment };
+    for (const { field, value } of this.environmentWrites) Object.assign(values, { [field]: value });
+    const draft = this.environmentDraft;
+    if (draft) Object.assign(values, { [draft.field]: draft.value });
+    return values;
+  }
+
+  private get canEditEnvironment() {
+    return store.scene === this && !!this.root && this.rootStack.length === 1 && !this.sceneHistoryPending;
+  }
+
+  setEnvironmentAsset(value: number | null) {
+    if (!this.canEditEnvironment) return;
+    sceneEnvironmentProperties.fields.assetId.codec.decode(value);
+    this.finishPropertyEdits();
+    if (this.environmentPreview.assetId !== value) this.queueEnvironment({ field: 'assetId', value });
+  }
+
+  previewEnvironment(field: 'intensity' | 'rotation', value: number) {
+    if (!this.canEditEnvironment) return;
+    if (!sceneEnvironmentProperties.fields[field].codec.accepts(value)) {
+      this.finishEnvironmentEdit(field, true);
+      return;
+    }
+    if (this.environmentDraft?.field !== field) this.finishPropertyEdits();
+    runInAction(() => {
+      this.environmentDraft = undefined;
+      if (this.environmentPreview[field] !== value) this.environmentDraft = { field, value };
+    });
+  }
+
+  finishEnvironmentEdit(field: 'intensity' | 'rotation', cancel = false) {
+    if (this.environmentDraft?.field !== field) return;
+    if (cancel) runInAction(() => { this.environmentDraft = undefined; });
+    else this.flushEnvironmentDraft();
+  }
+
+  private flushEnvironmentDraft() {
+    const draft = this.environmentDraft;
+    if (!draft) return;
+    runInAction(() => {
+      this.environmentDraft = undefined;
+      this.queueEnvironment(draft);
+    });
+  }
+
+  private queueEnvironment(change: EnvironmentChange) {
+    runInAction(() => { this.environmentWrites.push(change); });
+    void this.saves.enqueue('environment:' + change.field, 'Could not save the scene environment.', async () => {
+      try {
+        // Rebase just this field on earlier successful writes, never on failed previews.
+        const before = this.environment;
+        if (before[change.field] === change.value) return;
+        await this.persistEnvironment({ ...before, [change.field]: change.value });
+        this.recordSceneEdit({ kind: 'environment', before, after: this.environment }, environmentLabel(change));
+      } finally {
+        runInAction(() => { this.environmentWrites.shift(); });
+      }
+    });
+  }
+
+  private async persistEnvironment(environment: SceneEnvironment) {
+    if (this.rootStack.length !== 1) throw new Error('Return to the scene to edit its environment.');
+    const update = sceneEnvironmentUpdate.encode({ environment, expectedRevision: this.environmentRevision });
+    const response = await Http.patch<SceneEnvironmentUpdate, SceneEnvironmentState>(
+      `/api/scenes/${this.id}/environment`, update,
+    );
+    if (!response.ok) throw new Error(await response.errorMessage('The environment change was rejected.'));
+    const state = sceneEnvironmentState.decode(await response.body());
+    runInAction(() => { this.environmentState = state; });
+  }
 
   @observable.ref
   private accessor cameraState: CameraState = { defaultCamera: null, defaultCameraRevision: 0 };
@@ -454,20 +546,27 @@ class Scene implements SceneInterface {
     return this.propertyDraft !== undefined || this.propertyWrites > 0;
   }
 
+  private historyAvailable(edit: RecordedSceneEdit | undefined) {
+    return !!edit && (this.rootStack.length === 1 || (edit.kind !== 'default-camera' && edit.kind !== 'environment'));
+  }
+
   get canUndoScene() {
     const edit = this.sceneUndo.at(-1);
-    const available = edit && (edit.kind !== 'default-camera' || this.rootStack.length === 1);
-    return !this.sceneHistoryPending && (!!this.changedPreview || !!available || this.transformSavePending
+    const available = this.historyAvailable(edit) || !!this.environmentDraft || this.environmentWrites.length > 0;
+    return !this.sceneHistoryPending && (!!this.changedPreview || available || this.transformSavePending
       || this.propertySavePending || this.pendingObjectWrites.size > 0);
   }
 
   get canRedoScene() {
     const edit = this.sceneRedo.at(-1);
     return !this.sceneHistoryPending && !this.changedPreview && !this.transformSavePending && !this.propertySavePending
-      && this.pendingObjectWrites.size === 0 && !!edit && (edit.kind !== 'default-camera' || this.rootStack.length === 1);
+      && !this.environmentDraft && !this.environmentWrites.length
+      && this.pendingObjectWrites.size === 0 && this.historyAvailable(edit);
   }
 
   get undoSceneLabel() {
+    const environment = this.environmentDraft ?? this.environmentWrites.at(-1);
+    if (environment) return 'Undo ' + environmentLabel(environment);
     const pending = this.changedPreview ?? this.propertyDraft;
     if (pending) {
       const { path, componentType } = pending;
@@ -1259,6 +1358,7 @@ class Scene implements SceneInterface {
   }
 
   private flushPropertyWrites() {
+    this.flushEnvironmentDraft();
     this.transformGroup = undefined;
     this.flushTransformDraft();
     this.flushComponentPropertyDraft();
@@ -1502,6 +1602,7 @@ class Scene implements SceneInterface {
     const preview = this.changedPreview;
     if (preview && !preview.commit()) return;
     const prior = this.sceneUndo.at(-1);
+    const savingEnvironment = this.environmentDraft ?? this.environmentWrites.at(-1);
     const wasSaving = this.transformSavePending;
     const wasSavingProperty = this.propertySavePending;
     const pendingObjects = [...this.pendingObjectWrites.keys()];
@@ -1511,18 +1612,24 @@ class Scene implements SceneInterface {
       await this.saves.enqueue('scene-history', `Could not ${direction} the scene edit.`, async () => {
         if ((wasSaving && this.saves.errors.has('transform-edit'))
           || (wasSavingProperty && this.saves.errors.has('component-property-edit'))
+          || (savingEnvironment && this.saves.errors.has('environment:' + savingEnvironment.field))
           || pendingObjects.some((key) => this.saves.errors.has(key))) {
           return;
         }
         const from = direction === 'undo' ? this.sceneUndo : this.sceneRedo;
         const to = direction === 'undo' ? this.sceneRedo : this.sceneUndo;
         const edit = from.at(-1);
-        if (!edit || (preview && edit === prior)) {
+        if (!edit || ((preview || savingEnvironment) && edit === prior)) {
           return;
         }
         const reverting = direction === 'undo';
         let propagate: (() => void) | undefined;
-        if (edit.kind === 'default-camera') {
+        if (edit.kind === 'environment') {
+          if (!comparer.structural(this.environment, reverting ? edit.after : edit.before)) {
+            throw new Error('The scene environment changed since this edit.');
+          }
+          await this.persistEnvironment(reverting ? edit.before : edit.after);
+        } else if (edit.kind === 'default-camera') {
           const token = await this.persistCamera({ token: edit.token });
           if (token) edit.token = token;
         } else if (edit.kind === 'transform') {

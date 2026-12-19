@@ -314,3 +314,12 @@ test('switching HDR previews across projects releases GPU resources and stops id
     for (const project of projects) await request('DELETE', 'environments/' + project.asset);
   }
 });
+
+test('scene Inspector edits, previews and replays persisted environment settings', async () => {
+  const { id, rootFolder } = await request('POST', 'projects');
+  const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Studio' });
+  await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Inactive' });
+  const asset = await upload(rootFolder, compassPanorama());
+  await runBrowser('tests/inspector/scene-environment.jsx', ({ evaluate }) =>
+    evaluate(`window.verifySceneEnvironment(${id}, ${scene.itemId}, ${asset.itemId})`), [omitFont], 'es', origin);
+});

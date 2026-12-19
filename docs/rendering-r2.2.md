@@ -65,4 +65,20 @@ The PATCH endpoint validates the full snapshot, serializes changes under a scene
 - `npm run test:environments` checks both read paths, assignment, clearing, deletion protection, double precision, project isolation, prefab rejection and competing edits. It compares PostgreSQL row versions across an unchanged save.
 - `npm run test:scene-history` opens the editor scene from a stale descriptor after an API update, verifies the newer tree snapshot wins and checks that mutating an exported descriptor leaves authored settings intact.
 
-The Inspector and history integration follow in R2.2.2. Resource acquisition and runtime writes follow in R2.2.3.
+## R2.2.2 — Scene Inspector and history
+
+Double-click a scene in the Project panel to open it. Select that scene again after inspecting a node or asset to return to its **Environment** section. Other scenes display their settings read-only. Return from prefab editing to change scene settings or replay an environment edit.
+
+| Control | Behavior |
+| --- | --- |
+| HDR asset | Choose an imported environment by folder and name. Choose None or click the X to clear it while preserving intensity and rotation. An unavailable reference retains its ID until explicitly changed. |
+| Intensity | Enter a nonnegative lighting multiplier. Drag the label horizontally to adjust by 0.01 per pixel. |
+| Rotation (°) | Enter a signed angle or drag the label by one degree per pixel. Storage uses radians. |
+
+The Scene toolbar enables Undo as soon as a valid draft changes. Enter or leaving the field commits typing. Escape cancels it. Invalid input discards the draft, including any valid prefix. Each completed drag, typing session or asset choice creates one undo step when the value changes.
+
+The [Inspector](../src/Inspector/SceneEnvironment.tsx) shows pending changes while the scene retains its last confirmed settings for serialization. Each queued edit updates only its own field on the latest confirmed snapshot. A failed save rolls back that field and reports an error in the Scene panel. Failed undo or redo leaves the history entry in place. A revision conflict requires reloading the project to get the current settings.
+
+Run `npm run test:environments` for [browser coverage](../tests/inspector/scene-environment.jsx), including active scene selection, draft undo, dragging, clearing, unavailable assets, rejected saves and reopening. Run `npm run test:scene-history` for overlapping writes, prefab restrictions and concurrent edits.
+
+Changing a scene reference does not download an HDR file in this milestone. Scene resource management follows in R2.2.3, lighting in R2.3 and R2.4, and visible backgrounds in R2.5.

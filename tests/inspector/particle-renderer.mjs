@@ -30,7 +30,7 @@ async function verifyFallback({ click, check, aria, settle }) {
     materialManager.getItem = async () => undefined;
     Material.create = async () => {
       if (++attempts === 1) throw new CustomShaderPipelineError(new Error('Test compile failure'));
-      return { replaceFallback() { replaced = true; } };
+      return { pipeline: { settings: { tangents: false } }, replaceFallback() { replaced = true; } };
     };
     await materialManager.get(21, 'mesh', []);
     await settle();

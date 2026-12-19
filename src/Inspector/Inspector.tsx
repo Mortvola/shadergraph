@@ -7,7 +7,8 @@ import type Texture from '../Renderer/Textures/Texture';
 import SceneObject from './SceneObject';
 import type { MaterialItemInterface } from '../State/types';
 import type { SceneObjectInterface } from '../Scene/Types/Types';
-import { type ProjectItemLike, ProjectItemType } from '../Project/Types/types';
+import { isSceneItem, type ProjectItemLike, ProjectItemType } from '../Project/Types/types';
+import SceneEnvironment from './SceneEnvironment';
 import EnvironmentPreview from './EnvironmentPreview';
 import EnvironmentProjectItem from '../Project/Types/EnvironmentProjectItem';
 import type SceneNode from '../Scene/Types/SceneNode';
@@ -95,6 +96,10 @@ const Inspector: React.FC<PropsType> = observer(({
   const renderView = () => {
     if (selectedNode) {
       return <SceneObject sceneObject={selectedNode.sceneObject} />
+    }
+
+    if (isSceneItem(selectedItem)) {
+      return selectedItem.item ? <SceneEnvironment key={selectedItem.id} scene={selectedItem.item} /> : null;
     }
 
     if (selectedItem) {

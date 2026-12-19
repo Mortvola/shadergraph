@@ -1,4 +1,4 @@
-import type { SceneEnvironmentState } from '../../Properties/SceneEnvironment';
+import type { SceneEnvironment, SceneEnvironmentState } from '../../Properties/SceneEnvironment';
 import type { MeshShape } from '../../Properties/Mesh';
 import { type FolderInterface, type ProjectItemType } from '../../Project/Types/types';
 import type { ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
@@ -44,7 +44,11 @@ export interface SceneInterface {
   cancelCameraPilot?: (transform?: SceneNode) => void;
   readonly references: ReferenceRemapper;
   readonly cameraPlacements: ReadonlySet<SceneNode>;
-  readonly environment: Readonly<SceneEnvironmentState['environment']>;
+  readonly environment: Readonly<SceneEnvironment>;
+  readonly environmentPreview: Readonly<SceneEnvironment>;
+  setEnvironmentAsset(assetId: number | null): void;
+  previewEnvironment(field: 'intensity' | 'rotation', value: number): void;
+  finishEnvironmentEdit(field: 'intensity' | 'rotation', cancel?: boolean): void;
   readonly environmentRevision: number;
   readonly defaultCamera: SceneObjectReference | null;
   readonly defaultCameraRevision: number;

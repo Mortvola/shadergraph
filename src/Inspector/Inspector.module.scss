@@ -277,3 +277,41 @@
     margin: 0;
   }
 }
+
+.environmentFields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+
+  > div {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+  }
+
+  input {
+    width: min(100%, 7rem);
+    box-sizing: border-box;
+  }
+
+  small {
+    grid-column: 1 / -1;
+    color: #8a1c13;
+  }
+}
+
+.scrub {
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
