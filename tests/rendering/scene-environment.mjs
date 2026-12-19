@@ -1,4 +1,5 @@
 /* global window, document, Response, performance, setTimeout */
+import { verifyDiffuseLighting } from './diffuse-lighting.mjs';
 import { runInAction } from 'mobx';
 import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
@@ -78,6 +79,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     check(runtime && renderer.environment === runtime && runtime.status === 'unassigned', 'Wrong runtime');
     await draw();
     check(!files && !settings.length && !lookups && !runtime.binding, 'Unassigned scene prepared an HDR');
+    check(!renderer.combinePass.environment, 'Unassigned scene created an environment pipeline');
     scene.setEnvironmentAsset(first);
     await scene.pendingSaves;
     await until(() => runtime.status === 'error', 'Missing metadata failure');
@@ -136,11 +138,16 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     await scene.stepSceneHistory('redo');
     check(runtime.intensity === 4 && lookups === before, 'Numeric edits looked up assets');
 
+    playback.play();
+    await verifyDiffuseLighting(renderer, device, draw);
+    playback.stop();
     hold = true;
     scene.setEnvironmentAsset(second);
     check(!runtime.binding, 'Stale lighting on reassignment');
     await scene.pendingSaves;
     await until(() => blocked, 'Missing download');
+    await draw();
+    check(!renderer.combinePass.environment.group, 'Loading asset retained previous lighting');
     hold = false;
     fail = true;
     scene.setEnvironmentAsset(first);
@@ -152,6 +159,8 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     fail = false;
     runtime.retry();
     await until(() => runtime.status === 'ready', 'Failed retry');
+    await draw();
+    check(renderer.combinePass.environment.current === runtime.binding, 'Retry did not restore lighting');
     const previous = runtime.binding;
     const count = files;
     runInAction(() => { asset.item = { ...asset.item, revision: asset.item.revision + 1 }; });

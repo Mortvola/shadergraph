@@ -1,13 +1,56 @@
+import type { SceneEnvironmentBinding } from '../../Environment/SceneEnvironmentRuntime';
 import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import type { ShadowBindings } from './DirectionalShadowPass';
-import { deferredCombine } from '../shaders/deferredCombine';
+import { deferredCombine, deferredCombineShader } from '../shaders/deferredCombine';
 import { pointShadowMapBindings } from '../PointShadowSettings';
 import { getDisabledPointShadowView } from './PointShadowPass';
 import type { SpotShadowBindings } from './SpotShadowPass';
 
+class EnvironmentLighting {
+  readonly layout = gpu.device.createBindGroupLayout({
+    label: 'Diffuse environment lighting',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: 'cube' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform', minBindingSize: 16 } },
+    ],
+  });
+  readonly shader = gpu.device.createShaderModule({
+    label: 'Deferred environment lighting', code: deferredCombineShader(true),
+  });
+  private readonly sampler = gpu.device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  private current?: SceneEnvironmentBinding;
+  private group?: GPUBindGroup;
+  plain?: GPURenderPipeline;
+  coat?: GPURenderPipeline;
+
+  bind(binding: SceneEnvironmentBinding) {
+    if (this.current !== binding || !this.group) {
+      this.group = gpu.device.createBindGroup({
+        label: 'Diffuse environment lighting',
+        layout: this.layout,
+        entries: [
+          { binding: 0, resource: binding.cube.diffuse },
+          { binding: 1, resource: this.sampler },
+          { binding: 2, resource: { buffer: binding.uniform } },
+        ],
+      });
+      this.current = binding;
+    }
+    return this.group;
+  }
+
+  clear() {
+    this.current = undefined;
+    this.group = undefined;
+  }
+}
+
 class CombinePass {
+  private environment?: EnvironmentLighting;
+
   private readonly lightingPipeline: GPURenderPipeline;
 
   private coatPipeline?: GPURenderPipeline;
@@ -60,7 +103,9 @@ class CombinePass {
           texture: {},
         },
         { binding: 5, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
-        { binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: '2d-array' } },
+        {
+          binding: 6, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: '2d-array' },
+        },
         { binding: 7, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } },
         ...pointShadowMapBindings.map((binding): GPUBindGroupLayoutEntry => ({
           binding, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth', viewDimension: 'cube' },
@@ -106,8 +151,9 @@ class CombinePass {
     });
   }
 
-  private createPipeline(checkerboard = false, showShadowCascades = false, coat = false) {
-    const shaderModule = gpu.device.createShaderModule({
+  private createPipeline(checkerboard = false, showShadowCascades = false, coat = false,
+    environment?: EnvironmentLighting) {
+    const shaderModule = environment?.shader ?? gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: deferredCombine,
     })
@@ -143,6 +189,7 @@ class CombinePass {
         bindGroupLayouts: [
           bindGroups.getBindGroupLayout0(),
           this.bindGroupLayout,
+          ...(environment ? [environment.layout] : []),
         ],
       }),
     };
@@ -158,6 +205,7 @@ class CombinePass {
     showShadowCascades = false,
     timestampWrites?: GPURenderPassTimestampWrites,
     needsCoatDecoder = false,
+    binding?: SceneEnvironmentBinding,
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
@@ -172,16 +220,28 @@ class CombinePass {
       ],
     });
 
-    const pipeline = showShadowCascades
-      ? this.cascadeDebugPipeline ??= this.createPipeline(false, true)
-      : checkerboard
-        ? this.checkerboardPipeline ??= this.createPipeline(true)
-        : needsCoatDecoder
-          ? this.coatPipeline ??= this.createPipeline(false, false, true)
-          : this.lightingPipeline;
+    let pipeline: GPURenderPipeline;
+    let environmentGroup: GPUBindGroup | undefined;
+    if (!binding) this.environment?.clear();
+    if (showShadowCascades) {
+      pipeline = this.cascadeDebugPipeline ??= this.createPipeline(false, true);
+    } else if (checkerboard) {
+      pipeline = this.checkerboardPipeline ??= this.createPipeline(true);
+    } else if (binding) {
+      const lighting = this.environment ??= new EnvironmentLighting();
+      pipeline = needsCoatDecoder
+        ? lighting.coat ??= this.createPipeline(false, false, true, lighting)
+        : lighting.plain ??= this.createPipeline(false, false, false, lighting);
+      environmentGroup = lighting.bind(binding);
+    } else {
+      pipeline = needsCoatDecoder
+        ? this.coatPipeline ??= this.createPipeline(false, false, true)
+        : this.lightingPipeline;
+    }
     passEncoder.setPipeline(pipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
     passEncoder.setBindGroup(1, this.deferredCombineBindGroup);
+    if (environmentGroup) passEncoder.setBindGroup(2, environmentGroup);
     passEncoder.draw(3, 1);
 
     passEncoder.end();

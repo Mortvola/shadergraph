@@ -21,7 +21,8 @@ async function until(condition, message) {
 // Count only the scene environment's allocations, even when a renderer also
 // creates identically sized buffers and textures for other passes.
 function instrument(device) {
-  const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0 };
+  const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0,
+    groups: 0, pipelines: 0 };
   const restore = [];
   function wrap(target, key, intercept) {
     const method = target[key];
@@ -41,6 +42,14 @@ function instrument(device) {
     return fetch(url, options);
   });
   const label = 'Scene environment settings';
+  wrap(device, 'createBindGroup', create => descriptor => {
+    if (descriptor.label === 'Diffuse environment lighting') counts.groups++;
+    return create(descriptor);
+  });
+  wrap(device, 'createRenderPipeline', create => descriptor => {
+    if (descriptor.fragment?.module.label === 'Deferred environment lighting') counts.pipelines++;
+    return create(descriptor);
+  });
   wrap(device, 'createBuffer', create => descriptor => {
     const buffer = create(descriptor);
     if (descriptor.label === label) {
@@ -142,8 +151,10 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
 
     await measure('unassigned');
     check(!counts.uniforms && !counts.downloads && !live.binding, 'Unassigned resource work');
+    check(!counts.groups && !counts.pipelines, 'Unassigned lighting resources');
     const initialMs = await assign(main.asset);
     await measure('static');
+    check(counts.groups === 1 && counts.pipelines === 1, 'Expected one lighting pipeline and group');
     await measure('intensity', i => { live.intensity = 1 + (i % 2); });
     await measure('rotation', i => { live.rotation = i * Math.PI / 180; });
     await measure('combined', i => {

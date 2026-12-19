@@ -1,3 +1,4 @@
+import { diffuseEnvironment } from './functions/diffuseEnvironment';
 import { decodeCoat } from './functions/coat';
 import { octFold, pbrLighting } from './functions/pbr';
 import { common } from './common';
@@ -90,7 +91,9 @@ function lightLoops(pbr: boolean) {
 `;
 }
 
-export const deferredCombine = /*wgsl*/`
+// Keep the direct-only shader independent of environment resources and AO loads.
+export function deferredCombineShader(environment: boolean) {
+  return /*wgsl*/`
 ${common}
 
 ${fullscreen}
@@ -99,6 +102,7 @@ ${blinnPhongFunction}
 ${octFold}
 ${decodeCoat}
 ${pbrLighting}
+${environment ? diffuseEnvironment : ''}
 
 @group(1) @binding(0) var textureSampler: sampler;
 @group(1) @binding(1) var albedoTexture: texture_2d<f32>;
@@ -265,10 +269,11 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f {
   return (vec3f(0.25) + lighting.diffuse + lighting.specular) * albedo;
 }
 
-fn shadePbr(surface: Surface, position: vec3f, normal: vec3f) -> vec3f {
+fn shadePbr(surface: Surface, position: vec3f, normal: vec3f${environment ? ', ao: f32' : ''}) -> vec3f {
   let viewDir = select(normalize(-position), vec3f(0, 0, 1), projectionMatrix[3][3] == 1.0);
   ${lightLoops(true)}
-  return displayP3(lighting.diffuse + lighting.specular);
+  let direct = lighting.diffuse + lighting.specular;
+  return displayP3(direct${environment ? ' + indirectDiffuse(surface, normal, viewDir, ao)' : ''});
 }
 
 fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
@@ -319,15 +324,18 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
 
   if (isPbr) {
     var surface: Surface;
+    ${environment ? 'var ao: f32;' : ''}
     if (coated) {
       // Alpha contains payload bits. Only the display RGB path may use filtered samples.
       let alpha = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
       let fields = decodeCoat(vec3f(packed.zw, alpha));
+      ${environment ? 'ao = fields.base.z;' : ''}
       surface = withCoat(pbrSurface(saturate(albedo), fields.base.x, fields.base.y), fields.coat);
     } else {
       surface = pbrSurface(saturate(albedo), packed.z, -packed.w - 1.0);
+      ${environment ? 'ao = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;' : ''}
     }
-    albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy));
+    albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy)${environment ? ', ao' : ''});
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));
   }
@@ -339,3 +347,6 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
   return vec4f(albedo, 1.0);
 }
 `
+}
+
+export const deferredCombine = deferredCombineShader(false);

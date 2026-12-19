@@ -4,7 +4,7 @@ December 18, 2026 · [Rendering plan](rendering-system.md#r2--environment-render
 
 ## R2.3.0 — Design and acceptance criteria
 
-This milestone defines the contract and supplies a [CPU reference](../tests/rendering/diffuse-reference.mjs) for later GPU comparisons. The renderer still produces the R2.2 image. R2.3 targets opaque PBR pixels in Scene and Output. Specular reflections follow in R2.4 and the visible background in R2.5.
+This milestone defines the contract and supplies a [CPU reference](../tests/rendering/diffuse-reference.mjs) for later GPU comparisons. R2.3 targets opaque PBR pixels in Scene and Output. Specular reflections follow in R2.4 and the visible background in R2.5.
 
 ### R2.3.1 — Diffuse cube preparation
 
@@ -40,7 +40,7 @@ Two full sets exceed the 24 MiB resident limit by 96 KiB. Keep the 64 MiB peak l
 
 #### R2.3.1 implementation and measurements
 
-[EnvironmentCube](../src/Environment/EnvironmentCube.ts) submits conversion and both [diffuse passes](../src/Environment/DiffuseCube.ts) in one command buffer. On successful validation, the shared resource exposes the radiance view as `view` and the diffuse view as `diffuse`. The preview still samples radiance. Scene lighting will consume the diffuse view in R2.3.2.
+[EnvironmentCube](../src/Environment/EnvironmentCube.ts) submits conversion and both [diffuse passes](../src/Environment/DiffuseCube.ts) in one command buffer. On successful validation, the shared resource exposes the radiance view as `view` and the diffuse view as `diffuse`. The preview still samples radiance. Scene lighting consumes the diffuse view starting in R2.3.2.
 
 [Manager tests](../tests/rendering/environment-manager.test.mjs) cover reservations before device creation, cancellation, failure, shared device limits and recovery. [WebGPU tests](../tests/rendering/environment-cube.mjs) compare the actual radiance texels integrated on the CPU against the filtered result. They cover constant black, white and HDR on every output texel, a directional gradient, tiny and odd faces, a seam-crossing patch, cancellation after submission, upload failure, retry and device replacement. With two distinct 2K assets, either acquisition order gives the first 512² faces and the second 256² faces. A second automatic owner shares the reduced pair until release. An explicit 512² request fails while over budget and succeeds on retry after release.
 
@@ -62,7 +62,9 @@ HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/r231-gpu.json npm run test:envi
 
 ### R2.3.2 — Deferred lighting
 
-Extend [deferred combine](../src/Renderer/shaders/deferredCombine.ts) with an environment-enabled variant for both ordinary and coated PBR. Preserve the original pipeline when the binding is absent, loading, failed or released. Keep legacy lit, unlit, isolated material previews, shadow diagnostics and direct-light equations unchanged. Use a shared per-view binding with a linear cube sampler, diffuse view and existing scene uniform. No extra G-buffer attachment or per-material binding is needed.
+Assign an HDR environment in the Scene Inspector to illuminate opaque PBR surfaces in Scene and Output. To see the contribution clearly, start with a nonmetallic Standard PBR material, disable the direct lights and compare intensity zero with a low positive value. Rotate a panorama with directional variation to move the illumination. Pure metals receive no diffuse contribution. The background stays unchanged.
+
+[CombinePass](../src/Renderer/RenderPasses/CombinePass.ts) creates its environment shader and pipeline variants on first use. Both ordinary and coated PBR share one bind group at index 2 with a linear sampler, diffuse view and the scene's existing settings uniform. Changing intensity or rotation updates the uniform in place. A replacement binding creates a new group. Missing, loading, failed and released assets use the direct-only pipeline. Legacy lit, unlit, isolated previews and shadow diagnostics retain their existing paths. No extra G-buffer attachment or per-material binding is needed.
 
 Use the unpacked shading normal N in view space. Compute V as normalized negative view position for perspective and +Z for orthographic, as in shadePbr. Transform N by the inverse view matrix with w = 0 and normalize. Apply inverse world +Y yaw using the existing uniform cosine c and sine s. At +90° yaw, world −Z looks up +X. Use a level-zero cube sample.
 
@@ -79,6 +81,10 @@ output   = displayP3(directDiffuse + directSpecular + indirect)
 Return zero indirect for v ≤ 0, zero intensity or full occlusion. Use the [existing surface](../src/Renderer/shaders/functions/pbr.ts) after decal blending. It already includes the nonmetal fraction in diffuse and metallic interpolation in F0. Apply neither factor twice. Eπ already contains the Lambert division. Use unfiltered albedo alpha for ordinary AO and decoded fields.base.z for coated AO. Direct light receives no AO multiplier.
 
 View-angle Schlick Fresnel approximates the integrated base response. For clear coat, incoming transmission averaged over a uniform cosine-weighted hemisphere is ∫₀¹ 2u (1 − coatFresnel(u)) du = 32/35. Multiply by outgoing transmission on the covered fraction only. This is an approximation for directional environments. Coat roughness affects the future specular response. Apply intensity last with a finite float32 overflow guard for extreme settings. Retain HDR above one until the existing display conversion.
+
+The [diffuse shader](../src/Renderer/shaders/functions/diffuseEnvironment.ts) scales extreme intensities by a power of two before multiplication. This avoids a reciprocal that can underflow at maximum float32 intensity. The [deferred shader](../src/Renderer/shaders/deferredCombine.ts) adds indirect light once after the direct-light loops and before the existing Display P3 conversion.
+
+Run `npm run test:environments` for [GPU pixel comparisons](../tests/rendering/diffuse-lighting.mjs) and [playback resource checks](../tests/performance/scene-environments.mjs). The pixel fixture supplies controlled G-buffer values to the production pass with a directional HDR gradient and no direct lights. It checks the pre-bloom Display P3 result against the CPU reference, including signed yaw, zero and maximum intensity, metallic, both AO layouts and clear coat. The playback fixture counts pipeline and bind group creation on unchanged and edited frames. Both unassigned Music Room projects matched the original image hashes, batch counts and uploads in both camera orders.
 
 ### R2.3.3 — Correctness checks
 

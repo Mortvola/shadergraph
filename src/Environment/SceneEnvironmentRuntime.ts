@@ -7,7 +7,7 @@ import type { EnvironmentLease } from './EnvironmentManager';
 
 const fields = sceneEnvironmentProperties.fields;
 
-type Binding = Readonly<{ cube: EnvironmentCube; uniform: GPUBuffer }>;
+export type SceneEnvironmentBinding = Readonly<{ cube: EnvironmentCube; uniform: GPUBuffer }>;
 type Status = 'unassigned' | 'loading' | 'waiting' | 'ready' | 'error' | 'released';
 
 // One owner per displayed scene. Only asset resolution and Inspector feedback
@@ -18,7 +18,7 @@ export default class SceneEnvironmentRuntime {
   private readonly state = observable.box<{ status: Status; error?: string }>({ status: 'unassigned' });
   private entry?: EnvironmentProjectItem;
   private lease?: EnvironmentLease<EnvironmentCube>;
-  private current?: Binding;
+  private current?: SceneEnvironmentBinding;
   private authored: Readonly<SceneEnvironment>;
   private liveIntensity: number;
   private liveRotation: number;

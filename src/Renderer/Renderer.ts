@@ -791,6 +791,7 @@ class Renderer implements RendererInterface {
           this.mode === 'scene' && this.showShadowCascades,
           timedFrame?.recordPass('Deferred lighting'),
           needsCoatDecoder,
+          this.environment?.binding,
         )
 
         const bloomView = this.bloomPass?.bloomTextureView

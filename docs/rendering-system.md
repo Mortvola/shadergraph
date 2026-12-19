@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.3.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.3.2 is next.
+**Status — R2.3.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.3.3 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -312,7 +312,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 - [ ] **R2.3 — Diffuse image-based lighting.** Precompute irradiance. Verify world orientation, occlusion, coated surfaces and direct-light compatibility.
   - [x] **R2.3.0 — Design and acceptance criteria.** Define [sampling, energy conservation, ownership and reference tests](rendering-r2.3.md).
   - [x] **R2.3.1 — Diffuse cube preparation.** [Filter and share diffuse cubes within the device budget](rendering-r2.3.md#r231--diffuse-cube-preparation).
-  - [ ] **R2.3.2 — Deferred lighting.** Apply world-space diffuse lighting with live intensity and yaw.
+  - [x] **R2.3.2 — Deferred lighting.** [Apply world-space diffuse lighting with live intensity and yaw](rendering-r2.3.md#r232--deferred-lighting).
   - [ ] **R2.3.3 — Correctness checks.** Verify materials, orientation, compatibility and recovery.
   - [ ] **R2.3.4 — Visual and performance review.** Compare room captures, playback and resource lifetimes.
 - [ ] **R2.4 — Specular image-based lighting.** Prefilter radiance, integrate roughness and clear coat, and verify energy and grazing angles.
@@ -380,4 +380,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement [R2.3.2 deferred lighting](rendering-r2.3.md#r232--deferred-lighting).
+**Next step.** Run [R2.3.3 correctness checks](rendering-r2.3.md#r233--correctness-checks) for materials, cameras, compatibility and recovery.
