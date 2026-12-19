@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { env } from 'node:process';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { roomBaselineInput } from '../performance/editor-reads.mjs';
+import { lightingBaselineInput, roomBaselineInput } from '../performance/editor-reads.mjs';
 import { omitFont, runBrowser } from '../browser.mjs';
 import {
   compassPanorama, constantPanorama, directionPanorama, panorama, seamPanorama,
@@ -113,7 +113,8 @@ test('import, reopen, move, rename, reference protection and cleanup', async t =
   assert.deepEqual(initial.environment, defaults);
   assert.equal(initial.environmentRevision, 0);
   assert.equal('environmentId' in initial, false);
-  const environment = { ...defaults, assetId: id, intensity: 0, rotation: -Math.PI * 3 };
+  const environment = { ...defaults, assetId: id, intensity: 0, rotation: -Math.PI * 3,
+    backgroundMode: 'Environment', backgroundIntensity: 0 };
   const saved = { environment, environmentRevision: 1 };
   assert.deepEqual(await patch(environment, 0), saved);
   const read = async () => {
@@ -159,7 +160,9 @@ test('scene environment validates ownership and snapshot shape and serializes co
   for (const invalid of [
     { assetId: foreign.itemId }, { assetId: 2147483647 }, { assetId: 0 }, { assetId: '1' },
     { intensity: -1 }, { intensity: 1e39 }, { rotation: '90' }, { rotation: null },
-    { backgroundMode: 'Environment' }, { assetId: undefined }, { exposure: 1 },
+    { backgroundMode: 'Unknown' }, { backgroundIntensity: undefined }, { backgroundIntensity: null },
+    { backgroundIntensity: -1 }, { backgroundIntensity: 1e39 }, { backgroundIntensity: '1' },
+    { assetId: undefined }, { exposure: 1 },
   ]) {
     await request('PATCH', endpoint, { ...update, environment: { ...environment, ...invalid } }, 422);
   }
@@ -170,7 +173,7 @@ test('scene environment validates ownership and snapshot shape and serializes co
   await request('PATCH', 'scenes/1x/environment', update, 422);
   assert.deepEqual(readSceneEnvironment(await request('GET', path)), { environment, environmentRevision: 0 });
 
-  const edits = [Math.PI, Math.E].map(intensity => ({ ...environment, intensity }));
+  const edits = [Math.PI, Math.E].map(backgroundIntensity => ({ ...environment, backgroundIntensity }));
   const responses = await Promise.all(edits.map(value => fetch(origin + '/api/' + endpoint, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ ...update, environment: value }),
@@ -211,6 +214,26 @@ test('copying source bytes into another project creates independent assets and f
   assert.deepEqual(await request('GET', target), {
     ...await request('GET', path), projectId: other.id, name: 'Copy', id: copy.itemId,
   });
+  // Copy the authored snapshot within a project and across projects. A fresh
+  // destination owns its revision and must use its own HDR asset ID.
+  const settings = { ...readSceneEnvironment({}).environment, assetId: first.itemId,
+    backgroundMode: 'Environment', backgroundIntensity: 0.375, intensity: 2, rotation: 0.75 };
+  async function createScene(parent, environment) {
+    const scene = await request('POST', 'scenes?parentId=' + parent, { name: 'Study' });
+    const url = 'scenes/' + scene.itemId;
+    await request('PATCH', url + '/environment', { environment, expectedRevision: 0 });
+    const saved = await request('GET', url);
+    assert.deepEqual(saved.environment, environment);
+    return { url, saved };
+  }
+  const source = await createScene(original.rootFolder, settings);
+  const duplicate = await createScene(original.rootFolder, source.saved.environment);
+  const remapped = await createScene(other.rootFolder, { ...source.saved.environment, assetId: copy.itemId });
+  for (const { url, saved } of [source, duplicate, remapped]) {
+    const cleared = { ...saved.environment, assetId: null };
+    await request('PATCH', url + '/environment', { environment: cleared, expectedRevision: 1 });
+    assert.deepEqual((await request('GET', url)).environment, cleared);
+  }
   await request('DELETE', path);
   for (let i = 0; i < 50 && (await files()).includes(filename); i++) await delay(50);
   assert.equal((await files()).includes(filename), false);
@@ -362,11 +385,28 @@ test('R1 input hashes ignore only untouched scene environment defaults', () => {
       { environment: { ...defaults.environment, intensity: 0 } },
       { environment: { ...defaults.environment, rotation: 1 } },
       { environment: { ...defaults.environment, extra: 0 } },
+      { environment: { ...defaults.environment, backgroundMode: 'Environment' } },
+      { environment: { ...defaults.environment, backgroundIntensity: 0 } },
     ]) {
       const changed = encode({ ...legacy, ...defaults, ...change });
       assert.equal(roomBaselineInput(path, changed), changed);
     }
   }
+});
+
+test('lighting hashes remove only the new default brightness from scene and tree responses', () => {
+  const encode = value => Buffer.from(JSON.stringify(value));
+  const old = { environment: { assetId: 4, intensity: 0.12, rotation: 1, backgroundMode: 'Default' },
+    environmentRevision: 7 };
+  const body = changes => encode({ ...old, environment: { ...old.environment, backgroundIntensity: 1, ...changes } });
+  for (const path of ['/api/scenes/1', '/api/tree-nodes/1/-1']) {
+    assert.deepEqual(lightingBaselineInput(path, body()), encode(old));
+    for (const change of [{ backgroundIntensity: 0 }, { backgroundMode: 'Environment' }]) {
+      const changed = body(change);
+      assert.equal(lightingBaselineInput(path, changed), changed);
+    }
+  }
+  assert.deepEqual(lightingBaselineInput('/api/materials/1', body()), body());
 });
 
 test('scene environment playback has bounded uploads and releases resources across projects', async () => {

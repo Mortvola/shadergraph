@@ -36,9 +36,30 @@ Submission is included in draw time. Preparing early moved work out of the first
 Extend the [scene schema](../src/Properties/SceneEnvironment.ts) and [R2.2 snapshot](rendering-r2.2.md#persistence-boundary) together with the sibling game-server API.
 
 - Accept exactly `Default` (initial) and `Environment` for `backgroundMode`. Add `backgroundIntensity`, initially 1, with the same finite nonnegative float32 bound as lighting intensity. Retain both settings when switching assets or clearing the assignment.
-- Add a non-null double precision column with default 1. Update the scene model, tree and scene responses, copy paths and revision-checked PATCH validator. The existing server requires four fields and only accepts Default. Coordinate the release with the editor. New writes require all five fields. Reject malformed, partial, unknown and stale writes without losing saved brightness. Preserve ownership checks and reference deletion protection.
+- Add a non-null double precision column with default 1. Update the scene model, tree and scene responses, copy paths and revision-checked PATCH validator. The R2.2 server required four fields and only accepted Default. Coordinate the release with the editor. New writes require all five fields. Reject malformed, partial, unknown and stale writes without losing saved brightness. Preserve ownership checks and reference deletion protection.
 - Read pre-environment scenes with defaults. Upgrade only a complete legacy four-field Default snapshot in memory by supplying 1. Preserve its revision and avoid automatic saves. Reject incomplete new snapshots. Verify reload, scene duplication, project copy with remapped IDs, undo/redo, conflicting edits and migration of populated rows. Update baseline digest normalization only for verified defaults.
 - Follow R2.2 property capabilities. Background mode is authored and script-readable. Background intensity also supports live numeric writes and reset without history or persistence. Neither field participates in prefab overrides or animation.
+
+#### Implementation and verification · December 19, 2026
+
+The editor and game-server now share this PATCH body for `/api/scenes/:id/environment`. The server returns the complete environment with its acknowledged `environmentRevision`. Older four-field writes receive 422. Deploy both repositories together and run `node ace migration:run` in game-server before using the new server. Migration `1732487084684_scene_background_intensity` adds `scenes.environment_background_intensity` with default 1. A rollback and reapplication on a populated test database preserved lighting intensity, rotation, mode and revision.
+
+```json
+{
+  "environment": {
+    "assetId": 4,
+    "intensity": 0.12,
+    "rotation": 0.7853981633974483,
+    "backgroundMode": "Environment",
+    "backgroundIntensity": 0.375
+  },
+  "expectedRevision": 7
+}
+```
+
+[Scene](../src/Scene/Types/Scene.ts) queues mode changes and numeric previews through the existing save and history path. [SceneEnvironmentRuntime](../src/Environment/SceneEnvironmentRuntime.ts) stores live brightness separately and packs the fourth uniform lane as −1 for Default or the visible brightness. Hidden edits skip uploads. Rendering begins consuming this value in R2.5.3.
+
+Run `npm run test:properties`, `npm run test:scene-history` and `npm run test:environments`. The [integration tests](../tests/scene-history/environments.test.mjs) copy settings to fresh scenes in the same and a second project using the destination HDR ID and revision. There is no general scene or project duplication command. Future duplication must provide that ID mapping. Only the benchmark hash input discards the added default brightness for archived R2.3 and R2.4 comparisons. The browser receives the complete scene.
 
 ### R2.5.2 — Scene Inspector
 

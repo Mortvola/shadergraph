@@ -106,7 +106,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     check(preview.state.resource === initial.cube && files === 1, 'Scene and preview did not share');
     preview.release();
     await draw();
-    check(settings.length === 1 && settings[0].join() === '1,1,0,0', 'Initial settings not uploaded');
+    check(settings.length === 1 && settings[0].join() === '1,1,0,-1', 'Initial settings not uploaded');
     const before = lookups;
     const history = scene.undoSceneLabel;
     const playback = renderer.playback = new Playback(scene.root, project.clips);
@@ -114,7 +114,11 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     runtime.intensity = 2;
     runtime.intensity = 3;
     runtime.rotation = Math.PI / 2;
-    for (const [field, value] of [['rotation', NaN], ['intensity', -1], ['intensity', Infinity]]) {
+    runtime.backgroundIntensity = 0.5;
+    for (const [field, value] of [
+      ['backgroundIntensity', -1], ['backgroundIntensity', NaN], ['rotation', NaN],
+      ['intensity', -1], ['intensity', Infinity],
+    ]) {
       let rejected = false;
       try { runtime[field] = value; } catch { rejected = true; }
       check(rejected, 'Accepted invalid runtime setting');
@@ -137,6 +141,8 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     }
     check(settings.length === 2 && runtime.binding === initial && files === 1 && lookups === before,
       'Unchanged frames repeated environment work');
+    check(runtime.backgroundIntensity === 0.5 && scene.toDescriptor().environment.backgroundIntensity === 1 &&
+      settings.at(-1)[3] === -1, 'Hidden live brightness changed the descriptor or uniform');
     check(scene.toDescriptor().environment.intensity === 1 && !scene.environment.rotation &&
       scene.undoSceneLabel === history && writes === 1, 'Runtime edits reached authoring');
     scene.previewEnvironment('intensity', 4);
@@ -145,12 +151,47 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     await scene.pendingSaves;
     playback.stop();
     await draw();
-    check(runtime.intensity === 4 && runtime.rotation === 0 && settings.at(-1).join() === '4,1,0,0',
+    check(runtime.intensity === 4 && runtime.rotation === 0 && runtime.backgroundIntensity === 1 &&
+      settings.at(-1).join() === '4,1,0,-1',
       'Stop failed to restore authored settings');
     await scene.stepSceneHistory('undo');
     check(runtime.intensity === 1 && files === 1 && runtime.binding === initial, 'Undo rebuilt cube');
     await scene.stepSceneHistory('redo');
     check(runtime.intensity === 4 && lookups === before, 'Numeric edits looked up assets');
+
+    const prior = settings.length;
+    scene.previewEnvironment('backgroundIntensity', 0);
+    scene.finishEnvironmentEdit('backgroundIntensity');
+    await scene.pendingSaves;
+    runtime.flush();
+    check(runtime.backgroundIntensity === 0 && settings.length === prior, 'Hidden brightness caused an upload');
+    scene.setEnvironmentBackgroundMode('Environment');
+    await scene.pendingSaves;
+    runtime.flush();
+    check(settings.at(-1)[3] === 0, 'Visible black confused with default');
+    const savedRevision = scene.environmentRevision;
+    const savedWrites = writes;
+    playback.play();
+    runtime.backgroundIntensity = 0.25;
+    runtime.intensity = 2;
+    runtime.rotation = 1;
+    runtime.flush();
+    runtime.flush();
+    check(settings.length === prior + 2 && settings.at(-1)[3] === 0.25 && settings.at(-1)[0] === 2 &&
+      runtime.binding === initial && lookups === before && files === 1, 'Repeated background work');
+    playback.stop();
+    runtime.flush();
+    check(settings.at(-1)[3] === 0 && scene.environmentRevision === savedRevision && writes === savedWrites,
+      'Playback changed authored brightness');
+    await scene.stepSceneHistory('undo');
+    runtime.flush();
+    check(runtime.backgroundMode === 'Default' && settings.at(-1)[3] === -1, 'Mode undo failed');
+    await scene.stepSceneHistory('undo');
+    check(runtime.backgroundIntensity === 1, 'Brightness undo failed');
+    await scene.stepSceneHistory('redo');
+    await scene.stepSceneHistory('redo');
+    runtime.flush();
+    check(runtime.backgroundMode === 'Environment' && settings.at(-1)[3] === 0, 'Background redo failed');
 
     playback.play();
     await verifyDiffuseLighting(renderer, device, draw);
@@ -180,6 +221,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
       firstOwner.release();
     }
     const replaced = await captureLighting();
+    check(runtime.backgroundMode === 'Environment' && settings.at(-1)[3] === 0, 'Swap reset background');
     check(replaced.some((v, i) => Math.abs(v - beforeReplacement[i]) > 0.01), 'Replacement retained stale light');
     scene.setEnvironmentAsset(first);
     await scene.pendingSaves;

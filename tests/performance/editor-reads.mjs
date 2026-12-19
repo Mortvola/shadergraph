@@ -25,7 +25,17 @@ export const editorReads = (onRead) => createServer(async (req, res) => {
 export function roomBaselineInput(path, body) {
   if (!/^\/api\/(scenes\/\d+|tree-nodes\/\d+\/-?\d+)$/.test(path)) return body;
   const { environment, environmentRevision, ...legacy } = JSON.parse(body.toString());
-  const defaults = { assetId: null, intensity: 1, rotation: 0, backgroundMode: 'Default' };
+  const defaults = { assetId: null, intensity: 1, rotation: 0, backgroundMode: 'Default', backgroundIntensity: 1 };
   return environmentRevision === 0 && isDeepStrictEqual(environment, defaults)
     ? Buffer.from(JSON.stringify(legacy)) : body;
+}
+
+// R2.3 and R2.4 captured assigned scenes before background brightness existed.
+// Keep every other field, revision and property order in the digest.
+export function lightingBaselineInput(path, body) {
+  if (!/^\/api\/(scenes\/\d+|tree-nodes\/\d+\/-?\d+)$/.test(path)) return body;
+  const scene = JSON.parse(body.toString());
+  if (scene.environment?.backgroundMode !== 'Default' || scene.environment.backgroundIntensity !== 1) return body;
+  delete scene.environment.backgroundIntensity;
+  return Buffer.from(JSON.stringify(scene));
 }

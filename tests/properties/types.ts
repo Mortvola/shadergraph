@@ -141,5 +141,7 @@ sceneEnvironmentUpdate.encode({ environment, expectedRevision: savedScene.enviro
 sceneEnvironmentUpdate.encode({ environment });
 // @ts-expect-error Environment IDs cannot be paths
 environment.assetId = 'Lighting/Room.hdr';
-// @ts-expect-error Background selection arrives in R2.5
 environment.backgroundMode = 'Environment';
+environment.backgroundIntensity = 0;
+// @ts-expect-error Only registered background modes are supported
+environment.backgroundMode = 'Panorama';

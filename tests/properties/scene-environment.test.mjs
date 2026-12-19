@@ -4,8 +4,9 @@ import {
   readSceneEnvironment, sceneEnvironmentProperties as properties, sceneEnvironmentState, sceneEnvironmentUpdate,
 } from '../../src/Properties/SceneEnvironment.ts';
 
-const defaults = { assetId: null, intensity: 1, rotation: 0, backgroundMode: 'Default' };
-const environment = { ...defaults, assetId: 42, intensity: 0, rotation: -Math.PI / 2 };
+const defaults = { assetId: null, intensity: 1, rotation: 0, backgroundMode: 'Default', backgroundIntensity: 1 };
+const environment = { ...defaults, assetId: 42, intensity: 0, rotation: -Math.PI / 2,
+  backgroundMode: 'Environment', backgroundIntensity: 0 };
 
 test('legacy scenes get independent defaults without mutating the scene descriptor', () => {
   const scene = Object.freeze({ id: 1, defaultCameraRevision: 9 });
@@ -19,10 +20,10 @@ test('legacy scenes get independent defaults without mutating the scene descript
 test('scene properties have stable IDs and only numeric controls allow runtime writes', () => {
   assert.deepEqual(properties.entries.map(entry => entry.id), [
     'SceneEnvironment.assetId', 'SceneEnvironment.intensity',
-    'SceneEnvironment.rotation', 'SceneEnvironment.backgroundMode',
+    'SceneEnvironment.rotation', 'SceneEnvironment.backgroundMode', 'SceneEnvironment.backgroundIntensity',
   ]);
   assert.deepEqual(properties.entries.filter(entry => entry.scriptWritable).map(entry => entry.id),
-    ['SceneEnvironment.intensity', 'SceneEnvironment.rotation']);
+    ['SceneEnvironment.intensity', 'SceneEnvironment.rotation', 'SceneEnvironment.backgroundIntensity']);
   for (const entry of properties.entries) {
     assert(entry.serializable && entry.scriptReadable && !entry.animatable && !entry.overridable);
     assert.throws(() => properties.decodeOverrides({ [entry.path[0]]: entry.defaultValue }), /Cannot override/);
@@ -49,7 +50,8 @@ test('reject invalid settings consistently across property, read and write bound
     assetId: [0, -1, 1.5, '42', 2147483648, NaN],
     intensity: [null, -1, NaN, Infinity, Number.MAX_VALUE, '1'],
     rotation: [null, NaN, -Infinity, '90'],
-    backgroundMode: [null, 'Environment'],
+    backgroundMode: [null, 'Sky'],
+    backgroundIntensity: [null, -1, Infinity, NaN, Number.MAX_VALUE, '0'],
     exposure: [1],
   })) {
     for (const value of invalid) {
@@ -83,4 +85,17 @@ test('only a completely absent tree snapshot falls back to the scene descriptor'
   assert.deepEqual(readSceneEnvironment(newer, saved), newer);
   assert.throws(() => readSceneEnvironment({ environmentRevision: 4 }, saved), TypeError);
   assert.throws(() => readSceneEnvironment({ environment: defaults }, saved), TypeError);
+});
+
+test('only complete legacy Default snapshots upgrade on read and never on write', () => {
+  const old = Object.freeze({ assetId: 7, intensity: 0, rotation: 2, backgroundMode: 'Default' });
+  const state = { environment: old, environmentRevision: 12 };
+  const upgraded = { environment: { ...old, backgroundIntensity: 1 }, environmentRevision: 12 };
+  assert.deepEqual(readSceneEnvironment(state), upgraded);
+  assert.deepEqual(readSceneEnvironment({}, state), upgraded);
+  assert.throws(() => sceneEnvironmentUpdate.decode({ environment: old, expectedRevision: 12 }), TypeError);
+  for (const bad of [{ ...old, extra: 1 }, { ...old, backgroundIntensity: undefined },
+    { ...old, backgroundMode: 'Environment' }, { backgroundMode: 'Default' }]) {
+    assert.throws(() => readSceneEnvironment({ ...state, environment: bad }), TypeError);
+  }
 });

@@ -22,6 +22,7 @@ export default class SceneEnvironmentRuntime {
   private current?: SceneEnvironmentBinding;
   private authored: Readonly<SceneEnvironment>;
   private liveIntensity: number;
+  private liveBackgroundIntensity: number;
   private liveRotation: number;
   private dirty = true;
   private readonly data = new Float32Array(4);
@@ -34,9 +35,14 @@ export default class SceneEnvironmentRuntime {
     this.authored = settings.get();
     this.liveIntensity = this.authored.intensity;
     this.liveRotation = this.authored.rotation;
+    this.liveBackgroundIntensity = this.authored.backgroundIntensity;
     this.stopSettings = reaction(() => settings.get(), next => {
       if (next.intensity !== this.authored.intensity) this.intensity = next.intensity;
       if (next.rotation !== this.authored.rotation) this.rotation = next.rotation;
+      if (next.backgroundMode !== this.authored.backgroundMode) this.dirty = true;
+      if (next.backgroundIntensity !== this.authored.backgroundIntensity) {
+        this.backgroundIntensity = next.backgroundIntensity;
+      }
       this.authored = next;
     });
     // Numeric edits must not traverse the project tree. Observe the project item
@@ -85,6 +91,13 @@ export default class SceneEnvironmentRuntime {
     this.dirty = true;
   }
 
+  get backgroundIntensity() { return this.liveBackgroundIntensity; }
+  set backgroundIntensity(value: number) {
+    if (this.liveBackgroundIntensity === value) return;
+    this.liveBackgroundIntensity = fields.backgroundIntensity.codec.decode(value);
+    if (this.backgroundMode === 'Environment') this.dirty = true;
+  }
+
   get rotation() { return this.liveRotation; }
   set rotation(value: number) {
     if (this.liveRotation === value) return;
@@ -95,6 +108,7 @@ export default class SceneEnvironmentRuntime {
   reset() {
     this.intensity = this.authored.intensity;
     this.rotation = this.authored.rotation;
+    this.backgroundIntensity = this.authored.backgroundIntensity;
   }
 
   private report(status: Status, error?: string) {
@@ -135,10 +149,13 @@ export default class SceneEnvironmentRuntime {
     const intensity = Math.fround(this.liveIntensity);
     const cos = Math.fround(Math.cos(this.liveRotation));
     const sin = Math.fround(Math.sin(this.liveRotation));
-    if (this.data[0] !== intensity || this.data[1] !== cos || this.data[2] !== sin) {
+    // Zero is an opaque black panorama. Reserve -1 for the default background.
+    const background = this.backgroundMode === 'Environment' ? Math.fround(this.liveBackgroundIntensity) : -1;
+    if (this.data[0] !== intensity || this.data[1] !== cos || this.data[2] !== sin || this.data[3] !== background) {
       this.data[0] = intensity;
       this.data[1] = cos;
       this.data[2] = sin;
+      this.data[3] = background;
       gpu.device.queue.writeBuffer(this.current.uniform, 0, this.data);
     }
     this.dirty = false;

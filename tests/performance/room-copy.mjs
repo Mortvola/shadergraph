@@ -83,6 +83,7 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
     assert.equal(scene.environment.assetId, items.find(i => i.type === 'environment').itemId);
     assert.ok(scene.environment.intensity > 0);
     assert.equal(scene.environment.backgroundMode, 'Default');
+    assert.equal(scene.environment.backgroundIntensity, 1);
   }
   assert.equal(scene.name, items.find(i => i.type === 'scene').name);
   const tree = await read('tree-nodes/' + sceneId + '/' + scene.rootNodeId);

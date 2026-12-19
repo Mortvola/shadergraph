@@ -1,5 +1,7 @@
 import type SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
-import type { SceneEnvironment, SceneEnvironmentState } from '../../Properties/SceneEnvironment';
+import type {
+  EnvironmentNumericField, SceneEnvironment, SceneEnvironmentState,
+} from '../../Properties/SceneEnvironment';
 import type { MeshShape } from '../../Properties/Mesh';
 import { type FolderInterface, type ProjectItemType } from '../../Project/Types/types';
 import type { ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
@@ -48,8 +50,9 @@ export interface SceneInterface {
   readonly environment: Readonly<SceneEnvironment>;
   readonly environmentPreview: Readonly<SceneEnvironment>;
   setEnvironmentAsset(assetId: number | null): void;
-  previewEnvironment(field: 'intensity' | 'rotation', value: number): void;
-  finishEnvironmentEdit(field: 'intensity' | 'rotation', cancel?: boolean): void;
+  setEnvironmentBackgroundMode(mode: SceneEnvironment['backgroundMode']): void;
+  previewEnvironment(field: EnvironmentNumericField, value: number): void;
+  finishEnvironmentEdit(field: EnvironmentNumericField, cancel?: boolean): void;
   readonly environmentRuntime: SceneEnvironmentRuntime | undefined;
   readonly environmentRevision: number;
   readonly defaultCamera: SceneObjectReference | null;

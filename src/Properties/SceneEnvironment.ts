@@ -13,17 +13,20 @@ export const sceneEnvironmentProperties = defineComponent('SceneEnvironment', {
   intensity: field(numeric(0, maxFloat), 1, live),
   // Yaw around world +Y, in radians. Only the Inspector displays degrees.
   rotation: field(numeric(), 0, live),
-  backgroundMode: field(enumeration('Default'), 'Default', authored),
+  backgroundMode: field(enumeration('Default', 'Environment'), 'Default', authored),
+  backgroundIntensity: field(numeric(0, maxFloat), 1, live),
 });
 
 export type SceneEnvironment = ValuesOf<typeof sceneEnvironmentProperties>;
+export type EnvironmentNumericField = 'intensity' | 'rotation' | 'backgroundIntensity';
 export type SceneEnvironmentDescriptor = DescriptorOf<typeof sceneEnvironmentProperties>;
 
 // Persistence requires a complete snapshot. Missing fields must never silently
 // reset other controls during an edit, undo or redo.
-const { assetId, intensity, rotation, backgroundMode } = sceneEnvironmentProperties.fields;
+const { assetId, intensity, rotation, backgroundMode, backgroundIntensity } = sceneEnvironmentProperties.fields;
 const snapshot = record({
   assetId: assetId.codec, intensity: intensity.codec, rotation: rotation.codec, backgroundMode: backgroundMode.codec,
+  backgroundIntensity: backgroundIntensity.codec,
 });
 
 function revision(value: unknown) {
@@ -48,6 +51,13 @@ export function readSceneEnvironment(
   if (environment === undefined && environmentRevision === undefined) {
     if (fallback) return readSceneEnvironment(fallback);
     return { environment: sceneEnvironmentProperties.decode(), environmentRevision: 0 };
+  }
+  // R2.2–R2.4 stored exactly four fields. Upgrade reads only, keeping
+  // update snapshots strict so a partial edit cannot reset saved brightness.
+  if (environment?.backgroundMode === 'Default' && !Object.hasOwn(environment, 'backgroundIntensity')) {
+    return sceneEnvironmentState.decode({
+      environment: { ...environment, backgroundIntensity: 1 }, environmentRevision,
+    });
   }
   return sceneEnvironmentState.decode({ environment, environmentRevision });
 }

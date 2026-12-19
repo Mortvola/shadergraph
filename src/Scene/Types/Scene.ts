@@ -8,7 +8,7 @@ import { meshProperties, type MeshShape } from '../../Properties/Mesh';
 import type MeshProps from '../../Renderer/Properties/MeshProps';
 import {
   readSceneEnvironment, sceneEnvironmentProperties, sceneEnvironmentState, sceneEnvironmentUpdate,
-  type SceneEnvironment, type SceneEnvironmentState, type SceneEnvironmentUpdate,
+  type EnvironmentNumericField, type SceneEnvironment, type SceneEnvironmentState, type SceneEnvironmentUpdate,
 } from '../../Properties/SceneEnvironment';
 import { transformProperties } from '../../Properties/Components';
 import {
@@ -196,7 +196,8 @@ type CameraEdit = { kind: 'default-camera', token: string };
 type EnvironmentEdit = { kind: 'environment', before: SceneEnvironment, after: SceneEnvironment };
 type EnvironmentChange =
   | { field: 'assetId', value: number | null }
-  | { field: 'intensity' | 'rotation', value: number };
+  | { field: 'backgroundMode', value: SceneEnvironment['backgroundMode'] }
+  | { field: EnvironmentNumericField, value: number };
 type SceneEdit = CameraEdit | EnvironmentEdit | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
   | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
@@ -331,7 +332,14 @@ class Scene implements SceneInterface {
     if (this.environmentPreview.assetId !== value) this.queueEnvironment({ field: 'assetId', value });
   }
 
-  previewEnvironment(field: 'intensity' | 'rotation', value: number) {
+  setEnvironmentBackgroundMode(value: SceneEnvironment['backgroundMode']) {
+    if (!this.canEditEnvironment) return;
+    sceneEnvironmentProperties.fields.backgroundMode.codec.decode(value);
+    this.finishPropertyEdits();
+    if (this.environmentPreview.backgroundMode !== value) this.queueEnvironment({ field: 'backgroundMode', value });
+  }
+
+  previewEnvironment(field: EnvironmentNumericField, value: number) {
     if (!this.canEditEnvironment) return;
     if (!sceneEnvironmentProperties.fields[field].codec.accepts(value)) {
       this.finishEnvironmentEdit(field, true);
@@ -344,7 +352,7 @@ class Scene implements SceneInterface {
     });
   }
 
-  finishEnvironmentEdit(field: 'intensity' | 'rotation', cancel = false) {
+  finishEnvironmentEdit(field: EnvironmentNumericField, cancel = false) {
     if (this.environmentDraft?.field !== field) return;
     if (cancel) runInAction(() => { this.environmentDraft = undefined; });
     else this.flushEnvironmentDraft();

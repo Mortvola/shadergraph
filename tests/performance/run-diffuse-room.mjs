@@ -10,7 +10,7 @@ import { argv } from 'node:process';
 import { URL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { omitFont, runBrowser } from '../browser.mjs';
-import { editorReads } from './editor-reads.mjs';
+import { editorReads, lightingBaselineInput } from './editor-reads.mjs';
 
 const { positionals, values } = parseArgs({ args: argv.slice(2), allowPositionals: true, options: {
   frames: { type: 'string', default: '180' }, samples: { type: 'string', default: '21' },
@@ -38,7 +38,9 @@ const report = { cpu: cpus()[0].model, memory: totalmem(), project, scene, frame
 const sha = data => createHash('sha256').update(data).digest('hex');
 for (const reverse of candidates ? [false] : [false, true]) {
   const reads = new Map();
-  const server = editorReads((path, body) => reads.set(path, sha(body))).listen(0, '127.0.0.1');
+  const server = editorReads((path, body) => {
+    reads.set(path, sha(lightingBaselineInput(path, body)));
+  }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
     const args = [project, scene, reverse, frames, samples, candidates, values.compare];

@@ -11148,7 +11148,8 @@ test('scene loading prefers the tree environment and serializes an independent a
   const item = await expectSuccess(request('POST', '/api/scenes?parentId=' + rootFolder, { name: 'Environment' }));
   const path = '/api/scenes/' + item.itemId;
   const stale = await expectSuccess(request('GET', path));
-  const environment = { ...stale.environment, intensity: 0, rotation: -Math.PI / 3 };
+  const environment = { ...stale.environment, intensity: 0, rotation: -Math.PI / 3,
+    backgroundMode: 'Environment', backgroundIntensity: 0.625 };
   await expectSuccess(request('PATCH', path + '/environment', { expectedRevision: 0, environment }));
   const scene = await PropertyScene.fromDescriptor(stale);
   try {
