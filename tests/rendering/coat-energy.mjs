@@ -12,7 +12,7 @@ export function masking(v, l, a) {
 // Integrate diffuse by cosine-weighted incoming direction and specular by
 // GGX-distributed half vector. The latter resolves even the mirror peak.
 // Return the ordinary and twice-transmitted terms separately.
-function integrate(v, a, f0, steps) {
+export function integrate(v, a, f0, steps) {
   let plain = 0, covered = 0;
   const vx = Math.sqrt(1 - v * v);
   for (let i = 0; i < steps; i++) {

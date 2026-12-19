@@ -11,6 +11,10 @@ const area = (x, y) => Math.atan2(x * y, Math.sqrt(1 + x * x + y * y));
 
 // read(face, column, row, direction) returns linear RGB. The normal is unit length.
 export function irradianceOverPi(normal, size, read) {
+  return weightedHemisphere(normal, size, read, cosine => cosine);
+}
+
+export function weightedHemisphere(normal, size, read, kernel) {
   const sum = [0, 0, 0];
   let weight = 0;
   for (let row = 0; row < size; row++) {
@@ -27,8 +31,9 @@ export function irradianceOverPi(normal, size, read) {
         const cosine = normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2];
         if (cosine <= 0) continue;
         const rgb = read(face, col, row, d);
-        weight += omega * cosine;
-        for (let i = 0; i < 3; i++) sum[i] += rgb[i] * omega * cosine;
+        const w = omega * kernel(cosine);
+        weight += w;
+        for (let i = 0; i < 3; i++) sum[i] += rgb[i] * w;
       }
     }
   }
