@@ -5,6 +5,8 @@ import { gpu } from '../../src/Renderer/Gpu';
 import Renderer from '../../src/Renderer/Renderer';
 import { store } from '../../src/State/store';
 import { CameraGuide } from '../../src/Scene/cameraGuide';
+import { capture, verifyCapture } from './probe-capture.mjs';
+import { close } from './diffuse-pass.mjs';
 import { materialLab } from './material-lab.mjs';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
 import { shaderManager } from '../../src/Renderer/shaders/ShaderManager';
@@ -24,6 +26,7 @@ function material(id, rgb, alpha) {
 
 export async function verifyComposition(binding, set) {
   const renderer = store.mainView = await Renderer.create(false);
+  await verifyCapture(renderer, binding, set);
   const canvas = document.createElement('canvas');
   const copy = document.createElement('canvas');
   const width = canvas.width = copy.width = 320;
@@ -150,6 +153,21 @@ export async function verifyComposition(binding, set) {
       }
       check(halo && background > 0 && background < 50, 'Missing bloom falloff in ' + mode);
     }
+    const baseline = await draw(1);
+    const paths = guide();
+    const previous = submitted;
+    const time = renderer.timeBuffer[0];
+    const probe = await capture(renderer, [0, 1.25, 2]);
+    close(probe(5), [0.0625, 0.0625, 0.0625, 1], 'Excluded particle');
+    close(probe(5, 32, 128), [0.0625, 0.0625, 0.0625, 1], 'Excluded forward glow');
+    check(previous === submitted && paths === guide() && renderer.timeBuffer[0] === time &&
+      canvas.width === width && canvas.height === height && pick(65, 88) === sphere.renderNode,
+    'Probe affected viewport');
+    check(same(baseline, await draw(1)), 'Output changed after capture');
+    const near = await capture(renderer, [-0.55, -0.88, 0.04]);
+    const far = await capture(renderer, [-0.55, -0.88, 0.12]);
+    close(near(5), probe(5), 'Near plane');
+    check(!same(far(5), near(5)), 'Missing opaque cube beyond near plane');
   } finally {
     stop();
     lab.dispose();

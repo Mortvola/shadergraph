@@ -115,9 +115,10 @@ class SceneGraph implements SceneGraphInterface {
     for (const owner of this.overflowOwners) owner.clearOverflow();
   }
 
-  addInstanceInfo(renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null) {
+  addInstanceInfo(renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null,
+    capture = false) {
     try {
-      return this.collectInstances(renderer, exclude, outline);
+      return this.collectInstances(renderer, exclude, outline, capture);
     } finally {
       for (let i = 0; i < this.mixedCount; i++) {
         this.mixedBatches[i]!.clearPending();
@@ -128,7 +129,7 @@ class SceneGraph implements SceneGraphInterface {
   }
 
   private collectInstances(
-    renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null,
+    renderer: RendererInterface, exclude?: RenderNodeInterface, outline?: RenderNodeInterface | null, capture = false,
   ) {
     let selected: DrawableComponent | undefined;
     let selectedBatch: Mesh | undefined;
@@ -144,7 +145,9 @@ class SceneGraph implements SceneGraphInterface {
         const c = component as DrawableComponent;
 
         if (c.type === ComponentType.Drawable && c.enabled !== false) {
+          if (capture && c.emitter) continue;
           const material = c.material;
+          if (capture && !material.decal && material.pipeline.settings.transparent) continue;
           const pass = material.decal && renderer.decalPass ? renderer.decalPass
             : material.pipeline.settings.transparent && renderer.transparentPass ? renderer.transparentPass
               : material.pipeline.settings.lit && renderer.deferredRenderPass ? renderer.deferredRenderPass

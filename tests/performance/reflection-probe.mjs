@@ -1,31 +1,15 @@
-/* global GPUTextureUsage, GPUBufferUsage, GPUMapMode, window, document, performance, setTimeout */
-import { mat4, vec3 } from 'wgpu-matrix';
+/* global AbortController, GPUBufferUsage, GPUMapMode, window, document, performance, setTimeout */
+import { environmentMemory } from '../../src/Environment/EnvironmentManager';
 import { gpu } from '../../src/Renderer/Gpu';
-import { RenderView } from '../../src/Renderer/RenderView';
+import { probeBytes, probeSize as size } from '../../src/Renderer/ProbeCapture';
 import { encodeSpecular, specularPipeline } from '../../src/Environment/SpecularCube';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
-import { radianceBytes, environmentLimits } from '../../src/Environment/EnvironmentMemory';
+import { environmentLimits } from '../../src/Environment/EnvironmentMemory';
 import { check } from '../inspector/input.mjs';
 import { room, createViewport, waitForMeshes } from './room-fixture.mjs';
 import { gpuTimes, stats } from './frame-times.mjs';
 
-const size = 256;
 const origin = [0, 1.25, 0];
-const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-
-// Keep the ordinary right-handed camera and culling. Mirror source pixel addresses
-// in the fullscreen pass to match the cube face convention without a copy.
-function captureShader(code) {
-  return code.replace('fn fs(vertexOut: VertexOut)', 'fn fs(input: VertexOut)')
-    .replace('var albedo = textureSample', `
-      var vertexOut = input;
-      vertexOut.position.x = f32(textureDimensions(positionTexture).x) - input.position.x;
-      vertexOut.texcoord.x = 1.0 - input.texcoord.x;
-      var albedo = textureSample`)
-    .replace('return displayP3(direct', 'return (direct')
-    .replace('return vec4f(albedo, 1.0);', 'return vec4f(clamp(albedo, vec3f(0), vec3f(65504)), 1);');
-}
-
 // Fixed positive global gain in the study. Apply it only to the global terms.
 // Projection is in world space, independent of panorama yaw.
 function localShader(code) {
@@ -66,7 +50,7 @@ async function readFaces(device, cube, mipLevel) {
     device.queue.submit([encoder.finish()]);
     await buffer.mapAsync(GPUMapMode.READ);
     const data = new Float16Array(buffer.getMappedRange());
-    return axes.map((_, face) => {
+    return Array.from({ length: 6 }, (_, face) => {
       let sum = 0, peak = 0;
       for (let y = 0; y < width; y++) {
         const row = (face * width + y) * bytesPerRow / 2;
@@ -92,9 +76,8 @@ window.probeStudy = async (project, scene) => {
   document.body.append(canvas);
   const start = performance.now();
   const fixture = await room(renderer, project, scene);
-  const cube = device.createTexture({ size: [size, size, 6], format: 'rgba16float', mipLevelCount: 9,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING |
-      GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC });
+  let scope, cube;
+  window.probeShader = code => code;
   const box = device.createBuffer({ size: 32, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM });
   device.pushErrorScope('validation');
   try {
@@ -103,33 +86,23 @@ window.probeStudy = async (project, scene) => {
       check(performance.now() - start < 30000, 'Missing global environment');
       await new Promise(resolve => setTimeout(resolve, 5));
     }
-    const resident = environmentCubes.usage.residentBytes + radianceBytes(size) + box.size;
+    const resident = environmentCubes.usage.residentBytes + probeBytes + box.size;
     check(resident <= environmentLimits.steadyBytes, 'Probe exceeds steady limit');
     const result = { adapter: device.adapterInfo.architecture, size, origin, resident,
       sampledTextureLimit: device.limits.maxSampledTexturesPerShaderStage };
-    renderer.scene.updateTransforms();
-    canvas.width = canvas.height = size;
-    renderer.setViewportPixelSize(size, size);
-    window.probeShader = captureShader;
-    const camera = new RenderView();
-    camera.lens.verticalFov = 90;
-    camera.lens.near = 0.05;
-    const faces = axes.map((axis, baseArrayLayer) => ({
-      cameraToWorld: mat4.cameraAim(origin, vec3.add(origin, axis), axis[1] ? [0, 0, axis[1]] : [0, 1, 0]),
-      poseRevision: 1,
-      view: cube.createView({ dimension: '2d', baseArrayLayer, arrayLayerCount: 1, mipLevelCount: 1 }),
-    }));
     const filter = await specularPipeline(device);
-    const source = cube.createView({ dimension: 'cube', mipLevelCount: 1 });
     const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
     const samples = [];
+    const timing = [];
     for (let i = 0; i < 7; i++) {
+      window.probeTimes = { faces: [] };
+      timing.push(window.probeTimes);
       const begin = performance.now();
-      for (const face of faces) {
-        camera.setPose(face);
-        window.probeFace = face.view;
-        await renderer.drawScene(0, camera);
-      }
+      scope?.release();
+      scope = environmentMemory(device).begin(device, new AbortController().signal, probeBytes);
+      cube = await renderer.captureProbeFaces(scope.build, origin, () => true);
+      scope.finish();
+      const source = cube.createView({ dimension: 'cube', mipLevelCount: 1 });
       const submitted = performance.now();
       await device.queue.onSubmittedWorkDone();
       const captured = performance.now();
@@ -140,11 +113,12 @@ window.probeStudy = async (project, scene) => {
       samples.push([submitted - begin, captured - begin, performance.now() - captured]);
     }
     result.firstMs = samples.shift();
+    result.firstBreakdownMs = timing.shift();
+    result.warmFaceHost = stats(timing.flatMap(t => t.faces));
     result.warm = ['submit', 'capture', 'filter'].reduce((out, key, i) => {
       out[key] = stats(samples.map(s => s[i]));
       return out;
     }, {});
-    window.probeFace = undefined;
     result.faces = await readFaces(device, cube, 0);
     check(result.faces.some(face => face.peak > 1), 'Lost HDR highlights');
     result.roughest = await readFaces(device, cube, 8);
@@ -196,6 +170,6 @@ window.probeStudy = async (project, scene) => {
     renderer.clearCanvas(canvas);
     canvas.remove();
     box.destroy();
-    cube.destroy();
+    scope?.release();
   }
 };

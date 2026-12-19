@@ -1,3 +1,5 @@
+import type { EnvironmentBuild } from '../Environment/EnvironmentMemory';
+import { captureFaces } from './ProbeCapture';
 import type SceneEnvironmentRuntime from '../Environment/SceneEnvironmentRuntime';
 import type Playback from '../Animation/Playback';
 
@@ -331,51 +333,58 @@ class Renderer implements RendererInterface {
   }
 
   createCameraBindGroups(frameBindGroupLayout: GPUBindGroupLayout) {
+    this.frameBindGroup = this.createFrameBuffers(frameBindGroupLayout);
+  }
+
+  private createFrameBuffers(frameBindGroupLayout: GPUBindGroupLayout, build?: EnvironmentBuild): BindGroup {
+    const buffer = (descriptor: GPUBufferDescriptor) => build
+      ? build.allocate(descriptor.size, 'temporary', () => build.device.createBuffer(descriptor))
+      : gpu.device.createBuffer(descriptor);
     const matrixBufferSize = 16 * Float32Array.BYTES_PER_ELEMENT;
 
-    const projectionTransformBuffer = gpu.device.createBuffer({
+    const projectionTransformBuffer = buffer({
       label: 'projection Matrix',
       size: matrixBufferSize,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const worldToCameraBuffer = gpu.device.createBuffer({
+    const worldToCameraBuffer = buffer({
       label: 'view Matrix',
       size: matrixBufferSize,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const cameraToWorldBuffer = gpu.device.createBuffer({
+    const cameraToWorldBuffer = buffer({
       label: 'inverse view Matrix',
       size: matrixBufferSize,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const cameraPosBuffer = gpu.device.createBuffer({
+    const cameraPosBuffer = buffer({
       label: 'camera position',
       size: 4 * Float32Array.BYTES_PER_ELEMENT,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const aspectRatioBuffer = gpu.device.createBuffer({
+    const aspectRatioBuffer = buffer({
       label: 'aspect ratio',
       size: 1 * Float32Array.BYTES_PER_ELEMENT,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    const lightsBuffer = gpu.device.createBuffer({
+    const lightsBuffer = buffer({
       label: 'lights',
       size: this.lightBuffer.structure.arrayBuffer.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
 
-    const circlesBuffer = gpu.device.createBuffer({
+    const circlesBuffer = buffer({
       label: 'circles',
       size: circlesStructure.arrayBuffer.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
 
-    const timeBuffer = gpu.device.createBuffer({
+    const timeBuffer = buffer({
       label: 'time',
       size: 1 * Float32Array.BYTES_PER_ELEMENT,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -396,7 +405,7 @@ class Renderer implements RendererInterface {
       ],
     });
 
-    this.frameBindGroup = {
+    return {
       bindGroup: frameBindGroup,
       buffer: [
           projectionTransformBuffer,
@@ -551,6 +560,106 @@ class Renderer implements RendererInterface {
     return this.view;
   }
 
+  private uploadLights(view: RenderView, buffer: LightBuffer, target: GPUBuffer, capture: boolean) {
+    const { worldToCamera } = view;
+
+    const lights = this.scene.getLights();
+    const directionalLights = lights.filter(light => light.props.lightType === 'directional')
+      .slice(0, maxDirectionalLights);
+    const shadowDirectionalIndex = this.directionalShadows
+      ? directionalLights.findIndex((light) => light.props.castShadows)
+      : -1;
+    const shadowDirection = directionalLights[shadowDirectionalIndex]?.directionToLight;
+    const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
+    const spotLights = lights.filter((light) => light.props.lightType === 'spot').slice(0, maxSpotLights);
+
+    if (!capture) this.updatePointShadowPool();
+    const pointOwners = this.assignPointShadowSlots(pointLights, capture);
+    const pointShadowLights = pointOwners.map((light) => light && ({
+      name: light.renderNode?.name,
+      position: light.worldPosition,
+      distance: Math.fround(light.props.pointShadowDistance),
+    }));
+
+    const spotOwner = this.assignSpotShadowSlot(spotLights, capture);
+    const spotShadowLight = spotOwner && {
+      name: spotOwner.renderNode?.name,
+      position: spotOwner.worldPosition,
+      directionToLight: spotOwner.directionToLight,
+      range: Math.fround(spotOwner.props.spotRange),
+      outerAngle: Math.fround(spotOwner.props.spotOuterAngle),
+    };
+
+    buffer.structure.set({
+      numDirectional: directionalLights.length,
+      shadowDirectionalIndex,
+      directional: directionalLights.map((light) => ({
+        direction: vec4.transformMat4(light.directionToLight, worldToCamera),
+        color: light.renderColor,
+      })),
+      numPointLights: pointLights.length,
+      pointLights: pointLights.map((light) => ({
+        position: vec4.transformMat4(light.worldPosition, worldToCamera),
+        color: light.renderColor,
+        attConstant: light.props.constant,
+        attLinear: light.props.linear,
+        attQuadratic: light.props.quadratic,
+        shadowSlot: pointOwners.indexOf(light),
+        shadowDistance: Math.fround(light.props.pointShadowDistance),
+      })),
+      numSpotLights: spotLights.length,
+      shadowSpotIndex: spotOwner ? spotLights.indexOf(spotOwner) : -1,
+      spotLights: spotLights.map((light) => ({
+        position: vec4.transformMat4(light.worldPosition, worldToCamera),
+        directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, worldToCamera)),
+        color: light.renderColor,
+        range: light.props.spotRange,
+        // A prefab can inherit an outer angle smaller than its authored inner angle.
+        innerCosine: Math.cos(degToRad(Math.min(light.props.spotInnerAngle, light.props.spotOuterAngle) * 0.5)),
+        outerCosine: Math.cos(degToRad(light.props.spotOuterAngle * 0.5)),
+      })),
+    });
+
+    buffer.upload(gpu.device.queue, target);
+
+    return { shadowDirection, pointShadowLights, spotShadowLight };
+  }
+
+  // The caller owns the build and invalidates it on scene edits. No canvas,
+  // submitted camera, simulation or playback state participates in capture.
+  captureProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
+    const environment = this.environment;
+    const binding = environment?.binding;
+    const rotation = environment?.rotation;
+    const intensity = environment?.intensity;
+    const generation = this.viewGeneration;
+    const shadows = this.pointShadows.slice();
+    const lights = new LightBuffer();
+    return captureFaces(build, origin, {
+      scene: this.scene, floor: this.floor, binding,
+      time: this.playback?.shaderTime ?? this.timeBuffer[0],
+      isCurrent: () => isCurrent() && generation === this.viewGeneration && !this.playback?.active
+        && this.environment === environment && environment?.binding === binding
+        && environment?.rotation === rotation && environment?.intensity === intensity
+        && shadows.length === this.pointShadows.length && shadows.every((pass, i) => pass === this.pointShadows[i]),
+      frame: () => this.createFrameBuffers(bindGroups.getBindGroupLayout0(), build),
+      combine: (albedo, position, normal, decal) => new CombinePass(albedo, position, normal, decal,
+        this.directionalShadows?.bindings ?? getDisabledShadowBindings(), shadows.map(pass => pass.view),
+        this.spotShadows?.bindings ?? getDisabledSpotShadowBindings(), true),
+      light: (view, target, encoder, casters, position) => {
+        environment?.flush();
+        const { shadowDirection, pointShadowLights, spotShadowLight } = this.uploadLights(view, lights, target, true);
+        if (shadowDirection) this.directionalShadows?.render(encoder, casters, view.lens.matrix, view.cameraToWorld,
+          shadowDirection, view.lens.near, Math.min(view.lens.far, this.directionalShadowDistance),
+          this.fitShadowCascadesToView ? { view: position, width: view.width, height: view.height } : undefined);
+        pointShadowLights.forEach((light, i) => {
+          if (light) shadows[i].render(encoder, casters, light.position, light.distance);
+        });
+        if (spotShadowLight) this.spotShadows?.render(encoder, casters, spotShadowLight);
+      },
+    });
+  }
+
   async drawScene(timestamp: number, view = this.resolveView()) {
     const generation = this.viewGeneration;
     const context = this.context;
@@ -604,67 +713,9 @@ class Renderer implements RendererInterface {
     // Fixed output framing is independent of integer backing-store rounding.
     view.update(context.canvas.width, context.canvas.height, view === this.sceneView ? this.outputAspect : undefined);
     this.cameraUniforms.upload(gpu.device.queue, this.frameBindGroup.buffer, view);
-    const { worldToCamera } = view;
-
-    const lights = this.scene.getLights();
-    const directionalLights = lights.filter(light => light.props.lightType === 'directional')
-      .slice(0, maxDirectionalLights);
-    const shadowDirectionalIndex = this.directionalShadows
-      ? directionalLights.findIndex((light) => light.props.castShadows)
-      : -1;
-    const shadowDirection = directionalLights[shadowDirectionalIndex]?.directionToLight;
-    const pointLights = lights.filter((light) => light.props.lightType === 'point').slice(0, maxPointLights);
-    const spotLights = lights.filter((light) => light.props.lightType === 'spot').slice(0, maxSpotLights);
-
-    this.updatePointShadowPool();
-    this.assignPointShadowSlots(pointLights);
-    const pointShadowLights = this.pointShadowOwners.map((light) => light && ({
-      name: light.renderNode?.name,
-      position: light.worldPosition,
-      distance: Math.fround(light.props.pointShadowDistance),
-    }));
-
-    this.assignSpotShadowSlot(spotLights);
-    const spotOwner = this.spotShadowOwner;
-    const spotShadowLight = spotOwner && {
-      name: spotOwner.renderNode?.name,
-      position: spotOwner.worldPosition,
-      directionToLight: spotOwner.directionToLight,
-      range: Math.fround(spotOwner.props.spotRange),
-      outerAngle: Math.fround(spotOwner.props.spotOuterAngle),
-    };
-
-    this.lightBuffer.structure.set({
-      numDirectional: directionalLights.length,
-      shadowDirectionalIndex,
-      directional: directionalLights.map((light) => ({
-        direction: vec4.transformMat4(light.directionToLight, worldToCamera),
-        color: light.renderColor,
-      })),
-      numPointLights: pointLights.length,
-      pointLights: pointLights.map((light) => ({
-        position: vec4.transformMat4(light.worldPosition, worldToCamera),
-        color: light.renderColor,
-        attConstant: light.props.constant,
-        attLinear: light.props.linear,
-        attQuadratic: light.props.quadratic,
-        shadowSlot: this.pointShadowOwners.indexOf(light),
-        shadowDistance: Math.fround(light.props.pointShadowDistance),
-      })),
-      numSpotLights: spotLights.length,
-      shadowSpotIndex: spotOwner ? spotLights.indexOf(spotOwner) : -1,
-      spotLights: spotLights.map((light) => ({
-        position: vec4.transformMat4(light.worldPosition, worldToCamera),
-        directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, worldToCamera)),
-        color: light.renderColor,
-        range: light.props.spotRange,
-        // A prefab can inherit an outer angle smaller than its authored inner angle.
-        innerCosine: Math.cos(degToRad(Math.min(light.props.spotInnerAngle, light.props.spotOuterAngle) * 0.5)),
-        outerCosine: Math.cos(degToRad(light.props.spotOuterAngle * 0.5)),
-      })),
-    });
-
-    this.lightBuffer.upload(gpu.device.queue, this.frameBindGroup.buffer[5]);
+    const { shadowDirection, pointShadowLights, spotShadowLight } = this.uploadLights(
+      view, this.lightBuffer, this.frameBindGroup.buffer[5], false,
+    );
 
     const circles = this.mode === 'scene' ? this.scene.getRangeCircles() : [];
 
@@ -857,9 +908,9 @@ class Renderer implements RendererInterface {
     for (const pass of removed) pass.destroy();
   }
 
-  private assignPointShadowSlots(pointLights: readonly Light[]) {
+  private assignPointShadowSlots(pointLights: readonly Light[], capture: boolean) {
     const passes = this.pointShadows;
-    if (passes.length === 0) return;
+    if (passes.length === 0) return this.pointShadowOwners;
 
     const eligible = pointLights.filter((light) => light.props.pointCastShadows);
     const previous = this.pointShadowOwners;
@@ -876,12 +927,14 @@ class Renderer implements RendererInterface {
       }
     });
 
+    if (capture) return slots;
     if (slots.length !== previous.length || slots.some((owner, index) => owner !== previous[index])) {
       runInAction(() => { this.pointShadowOwners = slots; });
     }
+    return slots;
   }
 
-  private assignSpotShadowSlot(spotLights: readonly Light[]) {
+  private assignSpotShadowSlot(spotLights: readonly Light[], capture: boolean) {
     if (!this.spotShadows) return;
 
     const eligible = spotLights.filter((light) => {
@@ -890,13 +943,14 @@ class Renderer implements RendererInterface {
       return Number.isFinite(length) && length > 0;
     });
     const previous = this.spotShadowOwner;
-    if (previous && eligible.includes(previous)) return;
+    if (previous && eligible.includes(previous)) return previous;
 
     const owner = eligible[0];
     if (owner !== previous) {
       this.spotShadows.invalidate();
-      runInAction(() => { this.spotShadowOwner = owner; });
+      if (!capture) runInAction(() => { this.spotShadowOwner = owner; });
     }
+    return owner;
   }
 
   hasSpotShadowSlot(lightProps: LightPropsInterface): boolean {

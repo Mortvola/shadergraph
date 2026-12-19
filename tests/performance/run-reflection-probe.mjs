@@ -15,18 +15,19 @@ function replace(code, target, replacement) {
 const experiment = {
   name: 'reflection-probe-study', enforce: 'pre',
   transform(code, id) {
-    if (id.endsWith('/Renderer/Renderer.ts')) {
-      code = replace(code, /this\.combinePass!\.render\(\s*this\.screenTextureView!,/,
-        'this.combinePass!.render(\n          window.probeFace ?? this.screenTextureView!,');
-      return replace(code, 'const bloomView = this.bloomPass?.bloomTextureView', `
-        if (window.probeFace) {
-          gpu.device.queue.submit([commandEncoder.finish()]);
-          return;
-        }
-        const bloomView = this.bloomPass?.bloomTextureView`);
+    if (id.endsWith('/Renderer/ProbeCapture.ts')) {
+      code = replace(code, 'await combine.prepareCapture(!!binding);', `
+        const start = performance.now();
+        await combine.prepareCapture(!!binding);
+        window.probeTimes.prepare = performance.now() - start;`);
+      code = replace(code, 'const up = axis', 'const host = performance.now(); const up = axis');
+      return replace(code, 'device.queue.submit([encoder.finish()]);', `
+        device.queue.submit([encoder.finish()]);
+        window.probeTimes.faces.push(performance.now() - host);`);
     }
     if (!id.endsWith('/RenderPasses/CombinePass.ts')) return;
-    code = replace(code, 'code: deferredCombineShader(true)', 'code: window.probeShader(deferredCombineShader(true))');
+    code = replace(code, 'code: deferredCombineShader(true, capture)',
+      'code: capture ? deferredCombineShader(true, true) : window.probeShader(deferredCombineShader(true))');
     code = replace(code, /label: 'Environment lighting',\s*entries: \[/, `
     label: 'Environment lighting',
     entries: [

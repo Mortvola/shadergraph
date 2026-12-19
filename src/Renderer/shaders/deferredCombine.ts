@@ -91,8 +91,28 @@ function lightLoops(pbr: boolean) {
 `;
 }
 
+// Legacy lighting produces display-encoded P3. Undo its transfer function and
+// the linear sRGB-to-P3 matrix used by displayP3 before storing probe radiance.
+const captureFunctions = /*wgsl*/`
+fn legacyRadiance(rgb: vec3f) -> vec3f {
+  // Extend the Display P3 transfer above white for bright legacy lights.
+  let c = clamp(rgb, vec3f(0), vec3f(65504));
+  let linear = select(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
+  return mat3x3f(vec3f(1.22494, -0.042057, -0.019638),
+                vec3f(-0.22494, 1.042057, -0.078636),
+                vec3f(0, 0, 1.098274)) * linear;
+}
+
+fn probeRadiance(rgb: vec3f) -> vec4f {
+  // Exclude NaNs before filtering can spread a bad texel across the cube.
+  let valid = (bitcast<vec3u>(rgb) & vec3u(0x7fffffffu)) <= vec3u(0x7f800000u);
+  return vec4f(clamp(select(vec3f(0), rgb, valid), vec3f(0), vec3f(65504)), 1);
+}
+`;
+
 // Keep the direct-only shader independent of environment resources and AO loads.
-export function deferredCombineShader(environment: boolean) {
+export function deferredCombineShader(environment: boolean, capture = false) {
+  const indirect = environment ? ' + indirectLighting(surface, normal, viewDir, ao, roughness)' : '';
   const environmentInputs = environment ? ', ao: f32, roughness: vec2f' : '';
   return /*wgsl*/`
 ${common}
@@ -103,6 +123,7 @@ ${blinnPhongFunction}
 ${octFold}
 ${decodeCoat}
 ${pbrLighting}
+${capture ? captureFunctions : ''}
 ${environment ? environmentResources + environmentLighting : ''}
 
 @group(1) @binding(0) var textureSampler: sampler;
@@ -274,7 +295,7 @@ fn shadePbr(surface: Surface, position: vec3f, normal: vec3f${environmentInputs}
   let viewDir = select(normalize(-position), vec3f(0, 0, 1), projectionMatrix[3][3] == 1.0);
   ${lightLoops(true)}
   let direct = lighting.diffuse + lighting.specular;
-  return displayP3(direct${environment ? ' + indirectLighting(surface, normal, viewDir, ao, roughness)' : ''});
+  return ${capture ? '' : 'displayP3'}(direct${indirect});
 }
 
 fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
@@ -295,8 +316,12 @@ override showCheckerboard: bool = false;
 override showShadowCascades: bool = false;
 
 @fragment
-fn fs(vertexOut: VertexOut) -> @location(0) vec4f
+fn fs(${capture ? 'input' : 'vertexOut'}: VertexOut) -> @location(0) vec4f
 {
+  ${capture ? `// Cube layers have the opposite horizontal convention from our camera.
+  var vertexOut = input;
+  vertexOut.position.x = f32(textureDimensions(positionTexture).x) - input.position.x;
+  vertexOut.texcoord.x = 1.0 - input.texcoord.x;` : ''}
   var albedo = textureSample(albedoTexture, textureSampler, vertexOut.texcoord).rgb;
   var position = textureLoad(positionTexture, vec2i(vertexOut.position.xy), 0);
   let packed = textureLoad(normalTexture, vec2i(vertexOut.position.xy), 0);
@@ -316,7 +341,13 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
     return vec4f(shadowCascadeColor(-position.z), 1.0);
   }
 
-  ${environment ? `// Only the clear value has w = 1. A zero xyz alone can be a PBR surface.
+  ${capture ? `if (all(packed == vec4f(0, 0, 0, 1))) {
+    ${environment ? `let ndc = vertexOut.texcoord * vec2f(2, -2) + vec2f(-1, 1);
+    let ray = environmentDirection(vec3f(ndc, -1));
+    let sky = textureSampleLevel(specularCube, environmentSampler, ray, 0.0).rgb;
+    return probeRadiance(sky * min(environmentSettings.x, 5.0e33));` : 'return vec4f(0, 0, 0, 1);'}
+  }
+  ` : environment ? `// Only the clear value has w = 1. A zero xyz alone can be a PBR surface.
   if (environmentSettings.w >= 0.0 && all(packed == vec4f(0, 0, 0, 1)) && decal.a == 0.0) {
     return environmentBackground(vertexOut.texcoord);
   }
@@ -344,13 +375,14 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
     albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy)${environment ? ', ao, roughness' : ''});
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));
+    ${capture ? 'albedo = legacyRadiance(albedo);' : ''}
   }
 
-  if (id == 0.0) {
+  ${capture ? 'return probeRadiance(albedo);' : `if (id == 0.0) {
     albedo = rangeCircles(wp, albedo);
   }
 
-  return vec4f(albedo, 1.0);
+  return vec4f(albedo, 1.0);`}
 }
 `
 }

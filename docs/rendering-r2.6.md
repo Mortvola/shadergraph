@@ -98,3 +98,27 @@ The numeric ceiling is 1e20. Each axis is a separate authored property so a plac
 - The server stores component fields with ordinary component data. The scene owns `activeProbe` and `activeProbeRevision`. The active probe and default camera have separate revision checks and history tokens. Structural history identifies changes by scene and selection type. Older camera history retains its meaning.
 - A selected placement is identified by prefab boundaries and stable node ID. Removing its component directly clears the selection in the same undo step. Deleting its subtree clears it without choosing another probe. Undo restores the specific placement. A missing or incompatible target can be cleared from the Scene panel.
 - Run `npm run test:scene-history` and `npm run test:inspector-saved` with the sibling game-server checkout. Tests cover invalid values, stale edits, selection history, nested placement overrides, camera independence, deletion, reparenting and reload. The browser test also checks focused override labels, Apply and Revert. Run `npm run test:environments` to check baseline digest handling. Only an untouched null probe selection at revision zero is excluded from pre-probe comparison inputs.
+
+## R2.6.2 — Offscreen linear HDR capture
+
+Implemented December 19, 2026. The renderer exposes `captureProbeFaces(build, origin, isCurrent)` for stopped scenes. It returns a 256² RGBA16F cube after submitting six faces. Only level zero contains captured radiance. R2.6.3 owns filtering, scheduling and publication. Local shading and manual Refresh follow in R2.6.4 and R2.6.5. Opening the editor or playing a scene never requests a capture.
+
+- [Capture](../src/Renderer/ProbeCapture.ts) uses a dedicated camera, frozen shader time, separate frame buffers and one reusable set of offscreen attachments. Each face uses a 90° lens with clips at 0.05 and 2000. The pole cameras use −Z up at +Y and +Z up at −Y. The original feasibility prototype had both poles rotated 180°. An asymmetric cube readback exposed the error.
+- Opaque geometry and decals share the viewport's lighting and shadow calculations. Capture leaves point and spot ownership unchanged. It skips the floor helper, forward passes, particles, outlines, debug displays and bloom. Clear rays sample the global map at level zero with lighting gain and yaw, or return opaque black. Background controls have no effect.
+- [Combine](../src/Renderer/shaders/deferredCombine.ts) takes linear PBR lighting before display conversion. For legacy materials it treats the lit result as encoded Display P3, extends the inverse transfer above white and converts the primaries to linear sRGB. This approximates the existing display appearance. It cannot recover physical emission from a legacy shader. Output RGB is limited to the nonnegative half-float range.
+- The caller reserves `probeBytes` in the device ledger and supplies a predicate for scene revision, selection and generation. The renderer also checks the signal, device, view generation, playback, environment and shadow resources between submissions. The caller releases the build on any failure or cancellation and retires temporary resources with `finish()` after successful preparation. The renderer yields between faces and uses asynchronous combine pipelines cached per device and lighting variant.
+
+### Capture checks
+
+Run `node tests/rendering/run.mjs` for [GPU readback](../tests/rendering/probe-capture.mjs) and [viewport isolation](../tests/rendering/background-composition.mjs). These cover all faces and edges, HDR limits, clear rays, yaw, legacy conversion, direct shadows, decals, near clipping, excluded particles and glow, cancellation, retirement, camera guides, picking and Output pixel equality.
+
+The Music Room runner now exercises production capture. Only timing instrumentation, filtering and the experimental local shading comparison remain in the test harness. Run `node tests/performance/run-reflection-probe.mjs` with the local study API. The room, camera and global lighting match the feasibility study. Chrome 159 on Metal 3 produced the following results in milliseconds for six warm refreshes per run.
+
+| Run | First completion | Warm median | Warm p95 | Filter median | Filter p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Initial](../tests/performance/rendering-r2.6.2.json) | 1078.3 | 19.7 | 25.1 | 8.1 | 9.5 |
+| [Repeat with timing breakdown](../tests/performance/rendering-r2.6.2-repeat.json) | 74.2 | 22.5 | 33.9 | 8.65 | 10.5 |
+
+First use remains open. The initial run spent 1074.8 ms before the final submission, including asynchronous waits. The repeat spent 18.4 ms preparing the combine pipeline and 13.9 ms encoding the first face. Warm face encoding took 1.7 ms median and 3.5 ms p95 across 36 faces. The repeat narrowly exceeded both warm completion targets at p95. These short runs cannot identify the cause of the initial delay. Keep preparation asynchronous and measure cold preparation, first geometry submission and input responsiveness again when integrating Refresh.
+
+`node tests/performance/run-diffuse-room.mjs --compare --frames 3 --samples 1 18 257 /tmp/probe-room` matched all nine archived image hashes and unchanged-frame upload counts in both orders.

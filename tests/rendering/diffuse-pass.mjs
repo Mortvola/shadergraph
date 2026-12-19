@@ -12,7 +12,7 @@ import { payload } from './diffuse-lighting.mjs';
 
 // One controlled G-buffer pixel through the production combine pass. Create
 // fresh pass resources on each device, including its disabled shadow bindings.
-export async function withDiffusePass(verify, shadows = false, [width, height] = [1, 1]) {
+export async function withDiffusePass(verify, shadows = false, [width, height] = [1, 1], capture = false) {
   const device = gpu.device;
   const resources = [];
   const keep = resource => { resources.push(resource); return resource; };
@@ -51,7 +51,8 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
       write(directional.buffer, data);
       write(spot.matrixBuffer, data.slice(0, 16));
     }
-    const pass = new CombinePass(...views, directional, [], spot);
+    const pass = new CombinePass(...views, directional, [], spot, capture);
+    if (capture) await pass.prepareCapture(false);
     async function pixel(binding, { metal = 0, ao = 1, coverage = 0, roughness, coatRoughness,
       empty = false, pose, x = 0, ortho = false, rotation = 0, timer,
       base = [1, 1, 1], decal = [0, 0, 0, 0], spotOccluded,

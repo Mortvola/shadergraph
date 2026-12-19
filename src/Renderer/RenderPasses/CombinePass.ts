@@ -19,9 +19,17 @@ class EnvironmentLighting {
       { binding: 4, visibility: GPUShaderStage.FRAGMENT, texture: {} },
     ],
   });
-  readonly shader = gpu.device.createShaderModule({
-    label: 'Deferred environment lighting', code: deferredCombineShader(true),
-  });
+  private module?: GPUShaderModule;
+
+  constructor(private readonly capture = false) {}
+
+  get shader() {
+    const capture = this.capture;
+    return this.module ??= gpu.device.createShaderModule({
+      label: 'Deferred environment lighting', code: deferredCombineShader(true, capture),
+    });
+  }
+
   private readonly sampler = gpu.device.createSampler({
     minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear',
   });
@@ -54,10 +62,14 @@ class EnvironmentLighting {
   }
 }
 
+// Explicit layouts with identical entries are compatible across capture jobs.
+const capturePipelines = new WeakMap<GPUDevice, Map<boolean, Promise<GPURenderPipeline>>>();
+
 class CombinePass {
   private environment?: EnvironmentLighting;
 
-  private readonly lightingPipeline: GPURenderPipeline;
+  private readonly lightingPipeline?: GPURenderPipeline;
+  private capturePipeline?: GPURenderPipeline;
 
   private coatPipeline?: GPURenderPipeline;
 
@@ -79,6 +91,7 @@ class CombinePass {
     shadows: ShadowBindings,
     pointShadowViews: readonly GPUTextureView[],
     spotShadows: SpotShadowBindings,
+    private readonly capture = false,
   ) {
     const bindGroupLayout = gpu.device.createBindGroupLayout({
       label: 'Deferred Combine Pass',
@@ -137,7 +150,7 @@ class CombinePass {
       { binding: 13, resource: { buffer: spotShadows.matrixBuffer } },
     ];
     this.deferredCombineBindGroup = this.createBindGroup(pointShadowViews);
-    this.lightingPipeline = this.createPipeline();
+    if (!capture) this.lightingPipeline = this.createPipeline();
   }
 
   setPointShadowViews(views: readonly GPUTextureView[]) {
@@ -159,9 +172,31 @@ class CombinePass {
 
   private createPipeline(checkerboard = false, showShadowCascades = false, coat = false,
     environment?: EnvironmentLighting) {
+    const pipelineDescriptor = this.descriptor(checkerboard, showShadowCascades, coat, environment);
+    return gpu.device.createRenderPipeline(pipelineDescriptor);
+  }
+
+  async prepareCapture(global: boolean) {
+    if (!this.capture) throw new Error('Expected a probe combine pass.');
+    const device = gpu.device;
+    let cache = capturePipelines.get(device);
+    if (!cache) capturePipelines.set(device, cache = new Map());
+    if (global) this.environment = new EnvironmentLighting(true);
+    let pending = cache.get(global);
+    if (!pending) {
+      // One decoder handles both coated and plain geometry across all six faces.
+      pending = device.createRenderPipelineAsync(this.descriptor(false, false, true, this.environment));
+      cache.set(global, pending);
+      void pending.catch(() => cache.delete(global));
+    }
+    this.capturePipeline = await pending;
+  }
+
+  private descriptor(checkerboard: boolean, showShadowCascades: boolean, coat: boolean,
+    environment?: EnvironmentLighting) {
     const shaderModule = environment?.shader ?? gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
-      code: deferredCombine,
+      code: this.capture ? deferredCombineShader(false, true) : deferredCombine,
     })
 
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
@@ -200,7 +235,7 @@ class CombinePass {
       }),
     };
 
-    return gpu.device.createRenderPipeline(pipelineDescriptor);
+    return pipelineDescriptor;
   }
 
   render(
@@ -229,7 +264,11 @@ class CombinePass {
     let pipeline: GPURenderPipeline;
     let environmentGroup: GPUBindGroup | undefined;
     if (!binding) this.environment?.clear();
-    if (showShadowCascades) {
+    if (this.capture) {
+      if (!this.capturePipeline || !!binding !== !!this.environment) throw new Error('Unprepared probe pipeline.');
+      pipeline = this.capturePipeline;
+      if (binding) environmentGroup = this.environment!.bind(binding);
+    } else if (showShadowCascades) {
       pipeline = this.cascadeDebugPipeline ??= this.createPipeline(false, true);
     } else if (checkerboard) {
       pipeline = this.checkerboardPipeline ??= this.createPipeline(true);
@@ -242,7 +281,7 @@ class CombinePass {
     } else {
       pipeline = needsCoatDecoder
         ? this.coatPipeline ??= this.createPipeline(false, false, true)
-        : this.lightingPipeline;
+        : this.lightingPipeline!;
     }
     passEncoder.setPipeline(pipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
