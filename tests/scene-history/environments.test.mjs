@@ -260,8 +260,12 @@ test('HDR cubemaps preserve world directions, seams and radiance within the GPU 
   const { rootFolder } = await request('POST', 'projects');
   const assets = [];
   try {
+    const patch = Array.from({ length: 32 * 16 }, (_, i) =>
+      [7, 8].includes(Math.floor(i / 32)) && [0, 31].includes(i % 32) ? [128, 16, 32, 135] : [0, 0, 0, 0]);
     for (const source of [compassPanorama(), directionPanorama(), seamPanorama(),
-      constantPanorama(1024), constantPanorama(2048)]) {
+      constantPanorama(1024), constantPanorama(2048), constantPanorama(2048),
+      panorama(4, Array(32).fill(0)), panorama(4, Array(8).fill([128, 128, 128, 129]).flat()),
+      panorama(32, patch.flat())]) {
       const { itemId } = await upload(rootFolder, source);
       assets.push(await request('GET', 'environments/' + itemId));
     }
@@ -382,6 +386,7 @@ test('scene environment playback has bounded uploads and releases resources acro
   assert.equal(result.usage.allocatedBytes, 0);
   assert.equal(result.usage.residentBytes, 0);
   const { width, height } = validateRadiance(source);
-  assert.equal(result.usage.peakBytes, Math.max(7 * 1024 ** 2, width * height * 8 + Math.ceil(width / 4) ** 2 * 48));
+  assert.equal(result.usage.peakBytes, Math.max(7 * 1024 ** 2, width * height * 8 + Math.ceil(width / 4) ** 2 * 48) +
+    32 ** 2 * 6 * (8 + 32));
   if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
 });

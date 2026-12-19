@@ -22,10 +22,11 @@ export function createEnvironmentManager<T>(
   prepare: (
     request: EnvironmentRequest, build: EnvironmentBuild, source: ReturnType<typeof decodeRadiance>,
   ) => Promise<T>,
+  residentBytes?: (resolution: number) => number,
 ) {
   return new EnvironmentManager(gpu, async (request, build) => {
     const source = await loadEnvironmentSource(request, build.signal);
     build.signal.throwIfAborted();
     return prepare(request, build, source);
-  });
+  }, residentBytes);
 }

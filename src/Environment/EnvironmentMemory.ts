@@ -13,6 +13,7 @@ export interface EnvironmentBuild {
 // One ledger per GPUDevice, including allocations awaiting the last submitted work.
 export class EnvironmentMemory {
   private resident = 0;
+  private reserved = 0;
   private allocated = 0;
   private peak = 0;
 
@@ -20,7 +21,22 @@ export class EnvironmentMemory {
     return { residentBytes: this.resident, allocatedBytes: this.allocated, peakBytes: this.peak };
   }
 
-  begin(device: GPUDevice, signal: AbortSignal) {
+  get availableResidentBytes() {
+    return environmentLimits.steadyBytes - this.resident - this.reserved;
+  }
+
+  // Reserve complete sets before enqueueing. Only created resources count as
+  // allocations, and their bytes replace the matching reservation.
+  begin(device: GPUDevice, signal: AbortSignal, reservation = 0) {
+    if (!Number.isSafeInteger(reservation) || reservation < 0) throw new Error('Invalid environment reservation.');
+    if (reservation > this.availableResidentBytes) {
+      throw new Error('Environment exceeds the 24 MiB resident budget. Release another asset or reduce resolution.');
+    }
+    this.reserved += reservation;
+    const unreserve = (bytes: number) => {
+      reservation -= bytes;
+      this.reserved -= bytes;
+    };
     const resident: Allocation[] = [];
     const temporary: Allocation[] = [];
     let finished = false;
@@ -31,7 +47,7 @@ export class EnvironmentMemory {
       if (finished) throw new Error('Environment preparation has ended.');
       if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new Error('Invalid environment allocation size.');
       const keep = lifetime === 'resident';
-      if (keep && this.resident + bytes > environmentLimits.steadyBytes) {
+      if (keep && bytes > this.availableResidentBytes + reservation) {
         throw new Error('Environment exceeds the 24 MiB resident budget. Release another asset or reduce resolution.');
       }
       if (this.allocated + bytes > environmentLimits.peakBytes) {
@@ -40,6 +56,7 @@ export class EnvironmentMemory {
       const resource = create();
       this.allocated += bytes;
       if (keep) {
+        unreserve(Math.min(bytes, reservation));
         this.resident += bytes;
         retainedBytes += bytes;
       }
@@ -62,10 +79,12 @@ export class EnvironmentMemory {
     return {
       build: { device, signal, allocate },
       finish() {
+        unreserve(reservation);
         finished = true;
         retire(temporary);
       },
       release: () => {
+        unreserve(reservation);
         finished = true;
         retire(temporary);
         this.resident -= retainedBytes;

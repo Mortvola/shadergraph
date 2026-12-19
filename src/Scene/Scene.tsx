@@ -54,6 +54,7 @@ const Scene: React.FC<PropsType> = observer(({
     <div className={`${styles.scene} ${className ?? ''}`}>
       <div>
         {header}
+        {scene.environmentRuntime?.notice && <div role="status">{scene.environmentRuntime.notice}</div>}
         {scene.environmentRuntime?.error && <div role="alert">
           {scene.environmentRuntime.error}
           {scene.environmentRuntime.canRetry &&

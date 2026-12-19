@@ -1,9 +1,11 @@
+import { cubeDirection, diffusePipelines, diffuseSize, createDiffuse } from './DiffuseCube';
 import type { EnvironmentBuild } from './EnvironmentMemory';
 import type { EnvironmentRequest } from './EnvironmentManager';
 import { createEnvironmentManager } from './EnvironmentSource';
 import type { decodeRadiance } from './Radiance';
 
 export interface EnvironmentCube {
+  readonly diffuse: GPUTextureView;
   readonly view: GPUTextureView;
   readonly resolution: number;
 }
@@ -13,17 +15,7 @@ const convert = /* wgsl */`
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var faces: texture_storage_2d_array<rgba16float, write>;
 
-// WebGPU cube layer order. Face coordinates increase right and down.
-fn direction(face: u32, p: vec2f) -> vec3f {
-  switch face {
-    case 0u: { return vec3f( 1, -p.y, -p.x); }
-    case 1u: { return vec3f(-1, -p.y,  p.x); }
-    case 2u: { return vec3f( p.x,  1,  p.y); }
-    case 3u: { return vec3f( p.x, -1, -p.y); }
-    case 4u: { return vec3f( p.x, -p.y,  1); }
-    default: { return vec3f(-p.x, -p.y, -1); }
-  }
-}
+${cubeDirection}
 
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -62,13 +54,14 @@ async function prepareCube(
 ): Promise<EnvironmentCube> {
   const { device, signal } = build;
   const { width, height, pixels } = source;
-  const pipeline = await conversionPipeline(device);
+  const [pipeline, filters] = await Promise.all([conversionPipeline(device), diffusePipelines(device)]);
   signal.throwIfAborted();
 
   // Keep the error scopes local to synchronous encoding, including failed allocations.
   device.pushErrorScope('out-of-memory');
   device.pushErrorScope('validation');
   let view: GPUTextureView;
+  let diffuse: GPUTextureView;
   let errors: (GPUError | null)[];
   try {
     const cube = build.allocate(resolution * resolution * 6 * 8, 'resident', () => device.createTexture({
@@ -83,6 +76,7 @@ async function prepareCube(
       format: 'rgba16float',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     }));
+    const filter = createDiffuse(build, cube, filters);
     device.queue.writeTexture({ texture: panorama }, pixels, { bytesPerRow: width * 8 }, [width, height]);
     const sampler = device.createSampler({
       addressModeU: 'repeat', addressModeV: 'clamp-to-edge', minFilter: 'linear', magFilter: 'linear',
@@ -101,6 +95,8 @@ async function prepareCube(
     pass.setBindGroup(0, bindings);
     pass.dispatchWorkgroups(Math.ceil(resolution / 8), Math.ceil(resolution / 8), 6);
     pass.end();
+    filter.encode(encoder);
+    diffuse = filter.view;
     device.queue.submit([encoder.finish()]);
     view = cube.createView({ dimension: 'cube' });
   } finally {
@@ -108,21 +104,29 @@ async function prepareCube(
   }
   const failure = errors.find(error => error);
   if (failure) throw new Error('Environment conversion failed. ' + failure.message);
-  return { view, resolution };
+  return { view, diffuse, resolution };
 }
 
-const manager = createEnvironmentManager(prepareCube);
+const manager = createEnvironmentManager(prepareCube, size => (size ** 2 + diffuseSize ** 2) * 48);
+
+export function resolutionNotice(cube: EnvironmentCube, width: number) {
+  return cube.resolution < Math.ceil(width / 4)
+    ? `Environment reduced to ${cube.resolution} × ${cube.resolution} per face to fit GPU memory.`
+    : undefined;
+}
 
 // Scene and preview consumers share this manager. No work is scheduled until acquisition.
 export const environmentCubes = {
   get usage() { return manager.usage; },
   acquire(
     asset: { id: number; revision: number; width: number }, changed: () => void,
-    resolution = Math.ceil(asset.width / 4),
+    requested?: number,
   ) {
+    const resolution = requested ?? Math.ceil(asset.width / 4);
     if (!Number.isInteger(resolution) || resolution < 1 || resolution > 512) {
       throw new Error('Environment face resolution must be between 1 and 512.');
     }
-    return manager.acquire({ id: asset.id, revision: asset.revision, resolution, filterVersion: 1 }, changed);
+    return manager.acquire({ id: asset.id, revision: asset.revision, resolution, filterVersion: 2 }, changed,
+      requested === undefined ? 256 : undefined);
   },
 };

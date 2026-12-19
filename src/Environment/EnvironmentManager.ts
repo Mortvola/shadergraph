@@ -1,5 +1,5 @@
 import type Gpu from '../Renderer/Gpu';
-import { EnvironmentMemory, type EnvironmentBuild } from './EnvironmentMemory.ts';
+import { EnvironmentMemory, environmentLimits, type EnvironmentBuild } from './EnvironmentMemory.ts';
 
 export interface EnvironmentRequest {
   readonly id: number;
@@ -26,6 +26,7 @@ type Entry<T> = {
   state: EnvironmentState<T>;
   owners: Set<() => void>;
   job?: Job;
+  automaticOwners: number;
 };
 
 // Serialize live preparations across managers on a device. An aborted producer
@@ -68,7 +69,10 @@ export default class EnvironmentManager<T> {
   private readonly gpu: Gpu;
   private readonly prepare: Prepare<T>;
 
-  constructor(gpu: Gpu, prepare: Prepare<T>) {
+  private readonly residentBytes: (resolution: number) => number;
+
+  constructor(gpu: Gpu, prepare: Prepare<T>, residentBytes: (resolution: number) => number = () => 0) {
+    this.residentBytes = residentBytes;
     this.gpu = gpu;
     this.prepare = prepare;
     this.unsubscribe = gpu.onDeviceChanged(() => {
@@ -82,23 +86,45 @@ export default class EnvironmentManager<T> {
     return this.gpu.d ? memory(this.gpu.d).usage : null;
   }
 
-  acquire(request: EnvironmentRequest, changed: () => void): EnvironmentLease<T> {
+  private availableBytes() {
+    if (this.gpu.d) return memory(this.gpu.d).availableResidentBytes;
+    // Requests can arrive before device creation. Plan in acquisition order.
+    let bytes: number = environmentLimits.steadyBytes;
+    for (const { request } of this.entries.values()) {
+      const size = this.residentBytes(request.resolution);
+      if (size <= bytes) bytes -= size;
+    }
+    return bytes;
+  }
+
+  acquire(request: EnvironmentRequest, changed: () => void, fallback?: number): EnvironmentLease<T> {
     if (!this.unsubscribe) throw new Error('Environment manager is disposed.');
-    const { id, revision, filterVersion, resolution } = request;
+    const { id, revision, filterVersion } = request;
+    let resolution = request.resolution;
     if (![id, revision, filterVersion, resolution].every(n => Number.isSafeInteger(n) && n > 0)) {
       throw new Error('Invalid environment request.');
     }
-    const key = [id, revision, filterVersion, resolution].join('/');
+    const prefix = [id, revision, filterVersion].join('/') + '/';
+    if (fallback !== undefined && fallback < resolution) {
+      const reduced = this.entries.get(prefix + fallback);
+      const full = this.entries.get(prefix + resolution);
+      // Keep automatic consumers together even if another owner has since
+      // released enough memory to fit the preferred resolution.
+      if (reduced?.automaticOwners || ((!full || full.state.status === 'error') &&
+        this.residentBytes(resolution) > this.availableBytes())) resolution = fallback;
+    }
+    const key = prefix + resolution;
     let entry = this.entries.get(key);
     if (!entry) {
       entry = { request: Object.freeze({ id, revision, filterVersion, resolution }),
-        state: { status: 'waiting' }, owners: new Set() };
+        state: { status: 'waiting' }, owners: new Set(), automaticOwners: 0 };
       this.entries.set(key, entry);
       this.start(entry);
     }
     // Independent ownership even when two callers use the same callback.
     const notify = () => changed();
     entry.owners.add(notify);
+    if (fallback !== undefined) entry.automaticOwners++;
     return {
       get state(): EnvironmentState<T> {
         return entry.owners.has(notify) ? entry.state : { status: 'released' };
@@ -107,7 +133,9 @@ export default class EnvironmentManager<T> {
         if (entry.owners.has(notify) && entry.state.status === 'error') this.start(entry);
       },
       release: () => {
-        if (!entry.owners.delete(notify) || entry.owners.size) return;
+        if (!entry.owners.delete(notify)) return;
+        if (fallback !== undefined) entry.automaticOwners--;
+        if (entry.owners.size) return;
         this.entries.delete(key);
         this.cancel(entry);
       },
@@ -149,7 +177,14 @@ export default class EnvironmentManager<T> {
     if (device) {
       const controller = new AbortController();
       const resources = memory(device);
-      const scope = resources.begin(device, controller.signal);
+      let scope: Job['scope'];
+      try {
+        scope = resources.begin(device, controller.signal, this.residentBytes(entry.request.resolution));
+      } catch (cause) {
+        entry.state = { status: 'error', error: cause instanceof Error ? cause : new Error(String(cause)) };
+        this.notify(entry);
+        return;
+      }
       const job = { controller, scope };
       entry.job = job;
       entry.state = { status: 'loading' };

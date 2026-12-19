@@ -1,4 +1,4 @@
-/* global document, window, WheelEvent, performance, requestAnimationFrame */
+/* global GPUBufferUsage, GPUMapMode, document, window, WheelEvent, performance, requestAnimationFrame */
 import { createRoot } from 'react-dom/client';
 import Project from '../../src/Project/Types/Project';
 import Inspector from '../../src/Inspector/Inspector';
@@ -33,6 +33,53 @@ window.measureEnvironments = async projects => {
     target[key] = intercept(original.bind(target));
     restore.push(() => { target[key] = original; });
   }
+  // Instrument only the preparation command buffer. Read back after the
+  // first preview draw, outside the measured first-frame interval.
+  const timed = device.features.has('timestamp-query');
+  const passes = ['Convert environment', 'Diffuse environment reduce', 'Diffuse environment convolve'];
+  const querySet = timed && device.createQuerySet({ type: 'timestamp', count: 6 });
+  const resolve = timed && device.createBuffer({
+    size: 48, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+  });
+  const output = timed && device.createBuffer({
+    size: 48, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  if (timed) {
+    restore.push(() => { output.destroy(); resolve.destroy(); querySet.destroy(); });
+    wrap(device, 'createCommandEncoder', create => descriptor => {
+      const encoder = create(descriptor);
+      if (converting) {
+        const begin = encoder.beginComputePass.bind(encoder);
+        encoder.beginComputePass = options => {
+          const index = passes.indexOf(options.label) * 2;
+          check(index >= 0, 'Unknown preparation pass');
+          return begin({ ...options, timestampWrites: {
+            querySet, beginningOfPassWriteIndex: index, endOfPassWriteIndex: index + 1,
+          } });
+        };
+        const finish = encoder.finish.bind(encoder);
+        encoder.finish = () => {
+          encoder.resolveQuerySet(querySet, 0, 6, resolve, 0);
+          encoder.copyBufferToBuffer(resolve, 0, output, 0, 48);
+          return finish();
+        };
+      }
+      return encoder;
+    });
+  }
+
+  async function gpuTimes() {
+    if (!timed) return {};
+    await output.mapAsync(GPUMapMode.READ);
+    try {
+      const times = new BigUint64Array(output.getMappedRange());
+      const ms = i => Number(times[i + 1] - times[i]) / 1e6;
+      return { conversionGpuMs: ms(0), reductionGpuMs: ms(2), convolutionGpuMs: ms(4) };
+    } finally {
+      output.unmap();
+    }
+  }
+
   const counts = { downloads: 0, decodes: 0, uploads: 0, conversions: 0, draws: 0,
     textures: 0, buffers: 0, destroyed: 0 };
   const live = new Set();
@@ -119,13 +166,15 @@ window.measureEnvironments = async projects => {
         const firstPreviewMs = await draw(() => root.render(<Inspector selectedItem={entry} />));
         await settle();
         const { width, height } = entry.item;
-        const resident = Math.ceil(width / 4) ** 2 * 48;
-        check(sample.residentBytes === resident && sample.temporaryBytes === width * height * 8 &&
-          sample.decodedBytes === sample.temporaryBytes, 'Unexpected preparation memory');
-        check(environmentCubes.usage.allocatedBytes === resident && live.size === 2,
+        const face = Math.ceil(width / 4);
+        const resident = (face ** 2 + 32 ** 2) * 48;
+        const scratch = Math.min(face, 32) ** 2 * 6 * 32;
+        check(sample.residentBytes === resident && sample.temporaryBytes === width * height * 8 + scratch &&
+          sample.decodedBytes === width * height * 8, 'Unexpected preparation memory');
+        check(environmentCubes.usage.allocatedBytes === resident && live.size === 3,
           'Retained previous asset, uniform or upload');
         const { downloadMs, decodeMs, uploadMs, conversionDrainMs } = sample;
-        loads[index].push({ downloadMs, decodeMs, uploadMs, conversionDrainMs, firstPreviewMs });
+        loads[index].push({ downloadMs, decodeMs, uploadMs, conversionDrainMs, firstPreviewMs, ...await gpuTimes() });
       }
     }
     const selections = loads.flat().length;
@@ -141,8 +190,9 @@ window.measureEnvironments = async projects => {
         { deltaX: 12, bubbles: true, cancelable: true }))));
       exposure.push(await draw(() => type(slider, i % 2 ? '0' : '1')));
     }
-    check([counts.downloads, counts.decodes, counts.uploads, counts.conversions, counts.buffers]
-      .every(n => n === selections) && counts.textures === 2 * selections, 'Unexpected repeated preparation');
+    check([counts.downloads, counts.decodes, counts.uploads, counts.conversions]
+      .every(n => n === selections) && counts.buffers === 2 * selections && counts.textures === 3 * selections,
+    'Unexpected repeated preparation');
     check(counts.draws === idle + navigation.length + exposure.length, 'Unexpected interaction draws');
     const size = [canvas.width, canvas.height];
     root.render(null);

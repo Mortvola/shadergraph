@@ -90,7 +90,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     }, 'Environment never became ready');
     live.flush();
     await device.queue.onSubmittedWorkDone();
-    check(environmentCubes.usage.allocatedBytes === live.binding.cube.resolution ** 2 * 48,
+    check(environmentCubes.usage.allocatedBytes === (live.binding.cube.resolution ** 2 + 32 ** 2) * 48,
       'Temporary or previous cube retained');
   }
 

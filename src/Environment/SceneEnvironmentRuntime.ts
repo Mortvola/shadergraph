@@ -2,7 +2,7 @@ import { comparer, computed, observable, reaction, runInAction } from 'mobx';
 import { sceneEnvironmentProperties, type SceneEnvironment } from '../Properties/SceneEnvironment';
 import type EnvironmentProjectItem from '../Project/Types/EnvironmentProjectItem';
 import { gpu } from '../Renderer/Gpu';
-import { environmentCubes, type EnvironmentCube } from './EnvironmentCube';
+import { environmentCubes, resolutionNotice, type EnvironmentCube } from './EnvironmentCube';
 import type { EnvironmentLease } from './EnvironmentManager';
 
 const fields = sceneEnvironmentProperties.fields;
@@ -69,6 +69,11 @@ export default class SceneEnvironmentRuntime {
   get backgroundMode() { return this.authored.backgroundMode; }
   get status() { return this.state.get().status; }
   get error() { return this.state.get().error; }
+  get notice() {
+    if (this.status === 'ready' && this.current && this.entry?.item) {
+      return resolutionNotice(this.current.cube, this.entry.item.width);
+    }
+  }
   get canRetry() { return this.status === 'error' && (!!this.lease || !!this.entry?.loadError); }
   get binding() { return this.current; }
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ChevronDown, ChevronRight, Maximize2, RotateCcw, X } from 'lucide-react';
-import { environmentCubes, type EnvironmentCube } from '../Environment/EnvironmentCube';
+import { environmentCubes, resolutionNotice, type EnvironmentCube } from '../Environment/EnvironmentCube';
 import type { EnvironmentState } from '../Environment/EnvironmentManager';
 import { createPreviewRenderer, type PreviewView } from '../Environment/PreviewRenderer';
 import type { EnvironmentMetadata } from '../Project/Types/EnvironmentProjectItem';
@@ -139,6 +139,7 @@ function ActivePreview({ asset }: { asset: EnvironmentMetadata }) {
   }, [expanded]);
 
   const failure = error || (state.status === 'error' && state.error.message);
+  const notice = state.status === 'ready' && resolutionNotice(state.resource, asset.width);
   const preview = <div className={styles.preview}>
     <div className={styles.toolbar}>
       {['Panorama', 'Perspective'].map((mode, index) => (
@@ -159,6 +160,7 @@ function ActivePreview({ asset }: { asset: EnvironmentMetadata }) {
         ? <PreviewCanvas cube={state.resource} view={view} setView={setView} onError={setError} />
         : <div role="status">{state.status === 'waiting' ? 'Waiting for GPU…' : 'Loading preview…'}</div>}
     </div>
+    {notice && <div role="status">{notice}</div>}
     <label className={styles.exposure}>Exposure
       <input type="range" aria-label="Preview exposure" min={-10} max={10} step={0.1} value={view.exposure}
         onChange={event => setView({ ...view, exposure: event.currentTarget.valueAsNumber })} />

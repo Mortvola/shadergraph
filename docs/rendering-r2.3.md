@@ -19,11 +19,11 @@ Use a deterministic two-pass compute filter on the existing radiance cube. This 
 1. For a face of width S use B = min(S, 32) bins per axis. Bin i covers integer texels from floor(i S/B) up to, excluding, floor((i+1) S/B). Read each source texel once through a 2D array view. Accumulate RGB times solid angle, total solid angle and direction times solid angle in float32. Normalize the accumulated direction. Store two vec4f values per bin, at most 192 KiB of temporary storage.
 2. For each output direction N, multiply each bin's integrated RGB and solid angle by max(N·D, 0) using the bin direction D. Divide the RGB sum by the weighted solid angle sum. This discrete normalization preserves uniform radiance across faces. Clamp only for half-float roundoff at the representable endpoints [0, 65504]. The maximum is 6,144 bins per output texel. Measure this cost separately from conversion and playback.
 
-For texel corners in face coordinates [−1, 1], the exact solid angle is the rectangle difference of A(x,y) = atan2(xy, √(1+x²+y²)). The CPU reference uses this directly. For GPU accumulation use the midpoint weight 4 / (S² (1+x²+y²)^(3/2)) at the texel center to avoid cancellation in float32 for small texels. Check odd and small faces against the exact integral. Use exact weights for small faces if needed to meet the tolerances below.
+For texel corners in face coordinates [−1, 1], the exact solid angle is the rectangle difference of A(x,y) = atan2(xy, √(1+x²+y²)). The CPU reference uses this directly. For GPU accumulation use the midpoint weight 4 / (S² (1+x²+y²)^(3/2)) at the texel center to avoid cancellation in float32 for small texels. Check odd and small faces against the exact integral. The GPU uses exact corner differences below 32 texels per face edge and midpoint weights otherwise.
 
 ### Ownership and simultaneous consumers
 
-Extend the existing [device manager](../src/Environment/EnvironmentManager.ts) and [allocation ledger](../src/Environment/EnvironmentMemory.ts). Publish the radiance and diffuse views together under one lease. Bump the filter version. The key includes device, asset ID, revision, effective face resolution and filter version. Views of the same asset share the pending job and both textures, including a preview opened first. This trades one small diffuse build on preview-only use for a single lifetime and no second upload on assignment.
+Extend the existing [device manager](../src/Environment/EnvironmentManager.ts) and [allocation ledger](../src/Environment/EnvironmentMemory.ts). Publish the radiance and diffuse views together under one lease. The combined filter uses version 2. The key includes device, asset ID, revision, effective face resolution and filter version. Views of the same asset share the pending job and both textures, including a preview opened first. This trades one small diffuse build on preview-only use for a single lifetime and no second upload on assignment.
 
 | Resident allocation | Bytes |
 | --- | ---: |
@@ -37,6 +37,28 @@ Two full sets exceed the 24 MiB resident limit by 96 KiB. Keep the 64 MiB peak l
 - Reuse an existing automatic selection for the same asset and revision first. For a new automatic request, reserve both textures together, accounting for queued jobs. Prefer ceil(panorama width / 4). If that size exceeds the resident budget, try a maximum of 256 per face and indicate reduced resolution in the preview or scene diagnostic. Keep the 32² diffuse output. Explicit resolution requests remain exact.
 - If neither fits, return a retryable budget diagnostic. Preserve existing owners and never evict a live texture. The first owner may be a preview. Keep a reduced selection stable through playback until its last owner releases it. Reconsider quality on fresh acquisition. Do not serialize the selection.
 - Release reservations on failure, cancellation and device loss. Retire allocations after the last submitted use. Reject stale completions, rebuild active leases on device replacement and return to direct lighting while unavailable. Recheck the budget when R2.4 adds specular mips.
+
+#### R2.3.1 implementation and measurements
+
+[EnvironmentCube](../src/Environment/EnvironmentCube.ts) submits conversion and both [diffuse passes](../src/Environment/DiffuseCube.ts) in one command buffer. On successful validation, the shared resource exposes the radiance view as `view` and the diffuse view as `diffuse`. The preview still samples radiance. Scene lighting will consume the diffuse view in R2.3.2.
+
+[Manager tests](../tests/rendering/environment-manager.test.mjs) cover reservations before device creation, cancellation, failure, shared device limits and recovery. [WebGPU tests](../tests/rendering/environment-cube.mjs) compare the actual radiance texels integrated on the CPU against the filtered result. They cover constant black, white and HDR on every output texel, a directional gradient, tiny and odd faces, a seam-crossing patch, cancellation after submission, upload failure, retry and device replacement. With two distinct 2K assets, either acquisition order gives the first 512² faces and the second 256² faces. A second automatic owner shares the reduced pair until release. An explicit 512² request fails while over budget and succeeds on retry after release.
+
+[Recorded preview results](../tests/performance/rendering-r2.3.1.json) used headless Chrome 159 on Apple M1, Metal 3. The test cycled six times through generated 1K and 2K panoramas and the 2K Lebombo HDR. It recorded 18 uploads for 18 selections and zero idle submissions. All 54 textures and 36 buffers were destroyed. Peak tracked memory was 28.234375 MiB for one 2K build, including 48 KiB of resident diffuse data and 192 KiB of temporary bins. Both allocated and resident bytes returned to zero.
+
+| Lebombo 2K GPU pass | First selection (ms) | Five repeat selections, median (ms) |
+| --- | ---: | ---: |
+| Panorama conversion | 0.524 | 0.524 |
+| Reduction | 1.769 | 1.114 |
+| Convolution | 5.439 | 4.063 |
+
+These are GPU timestamps for asset preparation. The benchmark reads them after the preview draw when the device supports timestamp queries. End-to-end repeat preview time was 85.5 ms median, including 50.8 ms median CPU decoding. Changing lighting intensity or rotation leaves both maps intact.
+
+Run `npm run test:hdr` and `npm run test:environments` for generated fixtures. To repeat the preview measurements with the same real asset, use the [R2.1 Lebombo fixture](rendering-r2.1.md) and a local output path.
+
+```sh
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/r231-gpu.json npm run test:environments
+```
 
 ### R2.3.2 — Deferred lighting
 
