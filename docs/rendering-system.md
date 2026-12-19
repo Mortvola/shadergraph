@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.5.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.5.4 is next.
+**Status — R1.5.4 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.5.5 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -128,9 +128,13 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [x] **R1.5.1 — Deferred surface storage.** Integrate the writer and reader together. Test mixed pixels, precision, existing consumers, legacy captures and disabled cost.
   - [x] **R1.5.2 — Clear coat lighting.** Implement layered direct lighting. Verify energy, grazing angles, moving lights and zero-coat equivalence.
   - [x] **R1.5.3 — Authoring and runtime.** Expose Clear Coat and Coat Roughness in Standard PBR and PBR Display. Verify previews, persistence, animation and runtime writes.
-  - [ ] **R1.5.4 — Reference materials.** Build piano lacquer and reusable walnut with independent grain, marquetry, border, scratch and varnish controls in a lab scene.
+  - [x] **R1.5.4 — Reference materials.** Build piano lacquer and reusable walnut with independent grain, marquetry, border, scratch and varnish controls in a lab scene.
   - [ ] **R1.5.5 — Regression and performance.** Compare disabled and enabled cost, first use, cached switches, uniform lifetime and matched captures against R1.4.
 - [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+
+#### R1.5.4 reference materials — December 18, 2026
+
+[Finish Studio](rendering-r1.5.md#r154--finish-studio) pairs an upright piano in Standard PBR lacquer with a walnut cabinet. Its door and case share a graph with different material values. Run `npm run test:finishes` for the isolated lab. The saved local project is **Finish Studio • Lacquer and Walnut**. The Music Room projects remain unchanged.
 
 #### R1.5.3 authoring and runtime — December 18, 2026
 
@@ -322,4 +326,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Build the piano lacquer and reusable walnut lab materials in R1.5.4.
+**Next step.** Measure clear coat costs, pipeline reuse and resource lifetime in R1.5.5 before converting the Music Room.

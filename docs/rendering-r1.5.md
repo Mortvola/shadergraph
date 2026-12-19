@@ -183,3 +183,37 @@ Standard PBR always binds both floats so a live edit, runtime write or animation
 ### Production controls and measurements
 
 The [41-frame coat benchmark](../tests/performance/rendering-r1.5.3-coat.json) now uses the production Standard PBR fields. On the reference M1 the custom graph with literal zero coverage measured 9.568 ms median GPU time, Standard PBR at zero measured 10.093 ms and active Standard PBR measured 10.355 ms. These short fixed-order samples suggest rechecking disabled cost in R1.5.5. All three cases kept six draws and 7,124 bytes of steady writes with no repeated material uploads. All six coat captures matched R1.5.2. The nine baseline and ten map captures also matched their references.
+
+## R1.5.4 — Finish Studio
+
+Open **Finish Studio • Lacquer and Walnut** in the project picker, open the **Finish Studio** scene and select **Output**. The default camera is **Duet**. Use **Piano detail** or **Walnut detail** for close inspection. The reference captures use 4:3. The local project and scene IDs are 16 and 254. The lab owns its materials, graph and textures independently of both Music Room projects.
+
+![Duet camera showing the lacquered upright and compass rose cabinet](rendering-comparisons/finishes-duet.webp)
+
+### Editing the finishes
+
+Select a material in the **Finishes** folder. To compare highlights, move **Traveling light** under **Lighting** from its saved position (0.44, 1.41, 2.1) toward (−1.6, 1.2, 1.8). Undo the move to restore the starting view.
+
+| Material | What to try |
+| --- | --- |
+| Piano lacquer | Standard PBR with nonmetallic blue-black paint, roughness 0.39, Clear Coat 1 and Coat Roughness 0.14. Set Clear Coat to zero to isolate the broad base highlight. Restore it and increase Coat Roughness to soften the small highlight. |
+| Walnut • Compass rose | The cabinet door uses the **Walnut • Layered finish** graph. Set Marquetry or Border to zero independently. Compare Varnish at 0 and 0.86 with the light near the upper edge. |
+| Walnut • Plain veneer | The surrounding case uses the same graph with Marquetry and Border at zero, Varnish at 0.56 and CoatRoughness at 0.3. Editing this material leaves the door unchanged. |
+
+| Piano detail | Walnut detail |
+| --- | --- |
+| ![Lacquer highlight above the keys](rendering-comparisons/finishes-piano.webp) | ![Walnut door, inlay and edge detail](rendering-comparisons/finishes-walnut.webp) |
+
+The [walnut graph](../tests/rendering/finishes/materials.mjs) uses three [generated textures](../tests/rendering/finishes/maps.mjs) at 1024 × 1024. Each panel uses one UV square.
+
+- **Veneer** reads bookmatched wood as sRGB. **Grain** blends from BaseTint to the sampled color. **BaseRoughness** controls the underlying finish.
+- **DetailMask** reads linear data. Red blends InlayTint through **Marquetry**. Green blends BorderTint through **Border**. Blue adds **Scratches** to **CoatRoughness**, so wear is most apparent in a highlight. Turning **Varnish** off removes the wear response without changing the wood color.
+- **Relief** reads a linear tangent-space normal map. **ReliefStrength** is 0.16 because the same normal affects the grain and the varnish. Strong relief breaks up the second highlight. Direct lights produce the highlights in this scene. Reflections of surrounding objects remain future work.
+
+![Same Duet view with the point light moved left](rendering-comparisons/finishes-moving.webp)
+
+### Verification
+
+Run `npm run test:finishes` for a fresh in-memory scene. Use `npm run test:finishes -- --project 16 --capture /tmp/finish-review` with the local editor running to read the saved project through the GET-only proxy. Substitute the local project ID if needed. The test expects the original object names and material settings. With no project selected, `--export /tmp/finish-assets` writes the graph, materials and scene descriptors with fixture-local IDs plus the three PNG maps.
+
+The [WebGPU check](../tests/rendering/finishes/visual.mjs) waits for a stable image after changing cameras, varies nine material controls one at a time and checks exact pixel restoration after each reset. It also checks shared pipeline reuse and moves the point light in memory. All four WebP captures matched byte for byte between the fresh fixture and the reopened project on the reference M1. The smallest observed response was 8,051 pixels for Scratches at 1440 × 1080.
