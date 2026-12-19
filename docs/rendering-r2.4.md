@@ -152,7 +152,7 @@ The [Music Room run](../tests/performance/rendering-r2.4.3-room.json) used the e
 | Reference Photo 2 | [Before](rendering-comparisons/diffuse-room-2.webp) | [After](rendering-comparisons/specular-room-2.webp) | The piano lid picks up cool highlights from the panorama. |
 | Reference Photo 3 | [Before](rendering-comparisons/diffuse-room-3.webp) | [After](rendering-comparisons/specular-room-3.webp) | More sheen on the table. The leather still lacks the folds in IMG_6763. |
 
-Static views cannot establish temporal stability. Check for sparkle while moving the camera in R2.4.4. The global HDR contains no local room geometry. Revisit room-specific reflections in R2.6.
+The R2.4.4 review below checks moving highlights. The global HDR contains no local room geometry. Revisit room-specific reflections in R2.6.
 
 Run `npm run test:hdr`, `npm run test:environments` and `node tests/rendering/run.mjs`. Set SCENE_HDR_REPORT and HDR_FILE as above for the timed cases. With the local editor API running, use `node tests/performance/run-diffuse-room.mjs 18 257 /tmp/combined` to reproduce the paired captures.
 
@@ -162,6 +162,40 @@ Run `npm run test:hdr`, `npm run test:environments` and `node tests/rendering/ru
 - Read back raw A and B at centers including the first and last columns. Target absolute error ≤ 0.005 per coefficient, ≤ 0.015 for v < 0.05. Check bilinear samples separately against interpolated CPU values. Require finite coefficients and A + B ≤ 1.005.
 - Measure pre-display linear RGB for black and white environments, colored HDR, chrome, white dielectric, intermediate metals and independent coat roughness at zero, partial and full coverage. Sweep normal to grazing views. Require no negative or nonfinite output, unit furnace ≤ 1.005 per channel and agreement with the composed reference within 0.02 for unit inputs. Verify AO, zero intensity, yaw, camera translation, orthographic views, normal maps, decals and multiple shadowed lights.
 - Verify all R2.3 disabled captures and direct-light results. Update diffuse-only readbacks to isolate the diffuse term and separately test the sum. Exercise shared preview and scene ownership in both orders, swaps, retry, cancellation, budget reduction and device replacement. Check table creation, retirement and unchanged uniforms independently of cube uploads.
+
+#### Acceptance coverage
+
+The [linear GPU tests](../tests/rendering/specular-acceptance.mjs) send controlled G-buffer values through the production combine shader before display conversion. The white furnace covers six viewing angles down to N·V ≈ 0.00195, three metallic values, three base roughnesses and seven coat combinations. The CPU reference uses the material values after 10-bit base and 8-bit coat quantization. Extra cases cover black, colored HDR and translucent decals over a colored base. Red directional and blue spot shadows switch independently while a green fill remains unshadowed. Each of the 12 combinations checks that the environment adds once. The shadow fixture uses 0.5 coat roughness to keep the indirect contribution measurable in a half-float target.
+
+The [filtered cube tests](../tests/rendering/environment-cube.mjs) sweep 1,025 reflection directions across a bright panorama seam and two cube edges at 13 integer and half-integer mip levels. They check neighboring changes and isolated peaks relative to the brightest red sample at each level. A second sweep interpolates through the complete mip chain at 1,025 positions and compares against the two adjacent integer levels. The limits are 5% for adjacent changes, 1% for spikes and 2% for interpolation error. These limits apply to this fixture and sampling interval.
+
+[Scene lifecycle checks](../tests/rendering/scene-environment.mjs) now acquire the replacement HDR for preview before switching the live scene. Both acquisition orders must share a cube and download. Switching replaces the scene's uniform buffer, retains the device table and continues rendering after the preview releases its lease.
+
+#### Acceptance results
+
+The [recorded run](../tests/performance/rendering-r2.4.4.json) passed on Apple M1, Chrome 159, Metal 3. It includes a selection of the numeric results and capture hashes. The following maxima were measured before display conversion.
+
+| Check | Observed | Limit |
+| --- | ---: | ---: |
+| White furnace, 378 material and view combinations | 0.999512 | 1.005 |
+| Absolute channel error for unit inputs | 0.002953 | 0.02 |
+| Absolute channel error for HDR with peak 8 | 0.006996 | 0.16 |
+| BRDF coefficient error, ordinary / grazing | 0.00120 / 0.00241 | 0.005 / 0.015 |
+| Gradient error / bright patch error relative to peak | 0.00604 / 1.77% | 0.02 / 5% + 0.001 absolute |
+| Highlight step / isolated spike / fractional mip error | 1.07% / 0% / 0.86% | 5% / 1% / 2% |
+
+All 399 linear comparisons produced finite, nonnegative channels. Black illumination returned zero. The 900 playback frames recorded no uploads, filtering, pipeline or binding creation. Live settings edits wrote one uniform per changed frame. The device retained only the 256 KiB BRDF table after closing the scenes.
+
+The read-only room checks reproduced the R2.3.4 input and image hashes for both original projects, all three cameras and both orders. The study matched R2.4.3 with lighting enabled and the PBR baseline with lighting disabled. In an isolated browser, moving cameras 1 and 3 along local position X from −0.04 to +0.04 relative to the saved pose in 0.01 increments produced nine distinct frames each. Both center frames matched their saved views. The tabletop highlight and piano finish changed smoothly across the sampled positions. Fine trim still shows edge aliasing. This short sweep cannot rule out sparkle at other angles or under smaller light sources.
+
+Run `npm run test:hdr` and `node tests/rendering/run.mjs`. To repeat the numeric checks and read-only comparisons, substitute the local fixture path and project and scene IDs.
+
+```sh
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_QUALITY_REPORT=/tmp/quality.json BRDF_REPORT=/tmp/brdf.json \
+  SCENE_HDR_REPORT=/tmp/runtime.json LIGHTING_REPORT=/tmp/lighting.json npm run test:environments
+node tests/performance/run-room-review.mjs --frames 3 --verify 14 252 17 255
+node tests/performance/run-diffuse-room.mjs --frames 6 --samples 3 18 257 /tmp/room
+```
 
 ### R2.4.5 — Visual and performance review
 

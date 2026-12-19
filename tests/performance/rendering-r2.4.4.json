@@ -1,0 +1,188 @@
+{
+  "cpu": "Apple M1",
+  "product": "Chrome/159.0.8154.108",
+  "adapter": "metal-3",
+  "lighting": {
+    "samples": 399,
+    "maximumEnergy": 0.99951171875,
+    "maximumError": 0.0029522213174354994,
+    "maximumHdrError": 0.00699565854215578
+  },
+  "filtering": {
+    "patch": [
+      0.0029512077223883015,
+      0.017663498320297125,
+      0.011435158807528555,
+      0.009771575307455435,
+      0.012933420966952842,
+      0.0041829253525775085
+    ],
+    "highlight": {
+      "maxStep": 0.010700389105058366,
+      "maxSpike": 0,
+      "maxLodError": 0.00858839897260274
+    },
+    "gradient": [
+      0.006037617725739963,
+      0.0027826737542020474,
+      0.0023255779260296094,
+      0.0017300936264033062,
+      0.0019663154701361485
+    ]
+  },
+  "brdf": {
+    "centers": 143,
+    "maximum": 0.9999847412109375,
+    "grazing": 0.002408002090868111,
+    "ordinary": 0.0011995999405383095,
+    "interpolation": 0.0006591850315732506
+  },
+  "playback": {
+    "unassigned": {
+      "writes": 0,
+      "specularMips": 0,
+      "filters": 0,
+      "pipelines": 0,
+      "groups": 0,
+      "tables": 0,
+      "uploads": 0
+    },
+    "static": {
+      "writes": 0,
+      "specularMips": 0,
+      "filters": 0,
+      "pipelines": 0,
+      "groups": 0,
+      "tables": 0,
+      "uploads": 0
+    },
+    "intensity": {
+      "writes": 180,
+      "specularMips": 0,
+      "filters": 0,
+      "pipelines": 0,
+      "groups": 0,
+      "tables": 0,
+      "uploads": 0
+    },
+    "rotation": {
+      "writes": 180,
+      "specularMips": 0,
+      "filters": 0,
+      "pipelines": 0,
+      "groups": 0,
+      "tables": 0,
+      "uploads": 0
+    },
+    "combined": {
+      "writes": 180,
+      "specularMips": 0,
+      "filters": 0,
+      "pipelines": 0,
+      "groups": 0,
+      "tables": 0,
+      "uploads": 0
+    }
+  },
+  "usage": {
+    "residentBytes": 262144,
+    "allocatedBytes": 262144,
+    "peakBytes": 34062320
+  },
+  "controls": [
+    {
+      "pair": [
+        14,
+        252
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b",
+      "images": {
+        "room-1": "af4ebdf7de0014514546f591890f986c56c33c8ff1ffe807236bca67d3f49398",
+        "room-2": "a6c3214dbee97021f861e8a54519bc960c1eba0d2d505c9aee5c36515a57f8e6",
+        "room-3": "1fe4d36b87b41cd361ce8985d44bf05be32600b22c71ecf714e601b0c5be7060"
+      }
+    },
+    {
+      "pair": [
+        17,
+        255
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441",
+      "images": {
+        "room-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "room-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "room-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581"
+      }
+    },
+    {
+      "pair": [
+        17,
+        255
+      ],
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441",
+      "images": {
+        "room-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "room-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "room-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581"
+      }
+    },
+    {
+      "pair": [
+        14,
+        252
+      ],
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b",
+      "images": {
+        "room-1": "af4ebdf7de0014514546f591890f986c56c33c8ff1ffe807236bca67d3f49398",
+        "room-2": "a6c3214dbee97021f861e8a54519bc960c1eba0d2d505c9aee5c36515a57f8e6",
+        "room-3": "1fe4d36b87b41cd361ce8985d44bf05be32600b22c71ecf714e601b0c5be7060"
+      }
+    }
+  ],
+  "environmentStudy": [
+    {
+      "reverse": false,
+      "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510",
+      "images": {
+        "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+        "on-1": "a212254b9adfb448b2effd55ec8ffc3bf0c54a9b72f33fa6421762b04ee813d7",
+        "on-2": "d53b3f489af83441ff6cf7256efdd55fcf43c22bd4bc19dba7d1a8d93f1b8d47",
+        "on-3": "99c64a619cce8d88514d323a564eb9fa921af67b5d0778fa3078b9aa86b7ed3c"
+      }
+    },
+    {
+      "reverse": true,
+      "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510",
+      "images": {
+        "on-3": "99c64a619cce8d88514d323a564eb9fa921af67b5d0778fa3078b9aa86b7ed3c",
+        "on-2": "d53b3f489af83441ff6cf7256efdd55fcf43c22bd4bc19dba7d1a8d93f1b8d47",
+        "on-1": "a212254b9adfb448b2effd55ec8ffc3bf0c54a9b72f33fa6421762b04ee813d7",
+        "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+        "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235"
+      }
+    }
+  ]
+}

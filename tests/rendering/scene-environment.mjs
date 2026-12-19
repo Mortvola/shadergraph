@@ -164,9 +164,21 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     }
     const beforeReplacement = await captureLighting();
     check(beforeReplacement[2] > beforeReplacement[0] && beforeReplacement[0] > 0, 'Directional HDR control');
-    scene.setEnvironmentAsset(second);
-    await scene.pendingSaves;
-    await until(() => runtime.status === 'ready', 'Replacement asset not ready');
+    // Reverse the acquisition order. Leave the preview open through the switch.
+    const other = await project.getItemByItemId(second, 'environment').getItem();
+    const downloads = files;
+    const firstOwner = environmentCubes.acquire(other, () => {});
+    try {
+      await until(() => firstOwner.state.status === 'ready', 'Preview did not prepare replacement');
+      scene.setEnvironmentAsset(second);
+      await scene.pendingSaves;
+      await until(() => runtime.status === 'ready', 'Replacement asset not ready');
+      check(runtime.binding.cube === firstOwner.state.resource && files === downloads + 1, 'Preview-first duplicate');
+      check(runtime.binding.brdf === initial.brdf && runtime.binding.uniform !== initial.uniform,
+        'Replacement must reuse the table and replace scene settings');
+    } finally {
+      firstOwner.release();
+    }
     const replaced = await captureLighting();
     check(replaced.some((v, i) => Math.abs(v - beforeReplacement[i]) > 0.01), 'Replacement retained stale light');
     scene.setEnvironmentAsset(first);

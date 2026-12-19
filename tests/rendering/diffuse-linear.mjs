@@ -4,6 +4,7 @@ import { brdf, indirectLighting } from './specular-reference.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
 import { check } from '../inspector/input.mjs';
 import { close, withDiffusePass } from './diffuse-pass.mjs';
+import { verifyCombined } from './specular-acceptance.mjs';
 import { diffuseLighting } from './diffuse-reference.mjs';
 
 // The linear test bundle bypasses only the final Display P3 conversion.
@@ -34,6 +35,7 @@ window.verifyLinearDiffuse = async () => {
   }
   const white = [1, 1, 1];
   const black = [0, 0, 0];
+  let results;
   try {
     await withDiffusePass(async pixel => {
       faces(Array(6).fill(white));
@@ -112,7 +114,14 @@ window.verifyLinearDiffuse = async () => {
       }
       settings(0);
       close(await pixel(combined, { lights: 2 }), direct, 'Zero intensity with specular');
+      settings(1);
+      results = await verifyCombined(pixel, combined, color => {
+        const colors = Array(6).fill(color);
+        faces(colors);
+        for (const level of [0, 1, 2]) mip(level, colors);
+      });
     }, true);
+    return results;
   } finally {
     zero.destroy();
     specular.destroy();

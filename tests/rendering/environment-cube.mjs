@@ -27,7 +27,8 @@ async function sample(view, directions, lod = 0) {
   });
   const output = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
   try {
-    device.queue.writeBuffer(data, 0, new Float32Array(directions.flatMap(v => [...v, lod])));
+    const inputs = directions.flatMap((v, i) => [...v, Array.isArray(lod) ? lod[i] : lod]);
+    device.queue.writeBuffer(data, 0, new Float32Array(inputs));
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
@@ -133,6 +134,40 @@ async function compareSpecular(view, specular, size, patch) {
       0.001 * peak + 0.001, 'Fractional specular LOD'));
   }
   return errors;
+}
+
+// Sweep the reflection through the bright panorama seam and both neighboring
+// cube edges. Also sweep fractional LOD at the center of the highlight.
+async function highlightSweep(view, last) {
+  const directions = Array.from({ length: 1025 }, (_, i) => {
+    const angle = (i - 512) * Math.PI / 1536;
+    return [Math.sin(angle), 0, Math.cos(angle)];
+  });
+  let maxStep = 0, maxSpike = 0;
+  for (let level = 0; level <= last; level += 0.5) {
+    const colors = await sample(view, directions, level);
+    const peak = Math.max(...colors.map(c => c[0]));
+    check(peak > 0 && colors.every(c => c.every(v => v >= 0 && Number.isFinite(v))), 'Invalid highlight');
+    for (let i = 1; i < colors.length - 1; i++) {
+      const before = colors[i - 1][0], value = colors[i][0], after = colors[i + 1][0];
+      maxStep = Math.max(maxStep, Math.abs(value - before) / peak);
+      maxSpike = Math.max(maxSpike, (value - Math.max(before, after)) / peak);
+    }
+  }
+  const center = directions.map(() => [0, 0, 1]);
+  const levels = await sample(view, center, center.map((_, i) => i * last / (center.length - 1)));
+  let maxLodError = 0;
+  const endpoints = await sample(view, Array(last + 1).fill([0, 0, 1]), Array.from({ length: last + 1 }, (_, i) => i));
+  for (const [i, color] of levels.entries()) {
+    const lod = i * last / (levels.length - 1);
+    const lo = endpoints[Math.floor(lod)][0], hi = endpoints[Math.ceil(lod)][0];
+    const expected = lo + (hi - lo) * (lod - Math.floor(lod));
+    maxLodError = Math.max(maxLodError, Math.abs(color[0] - expected) / Math.max(lo, hi));
+  }
+  // A 1/64 hardware interpolation step is visible on some adapters.
+  check(maxStep < 0.05 && maxSpike < 0.01 && maxLodError < 0.02,
+    'Discontinuous reflection ' + JSON.stringify({ maxStep, maxSpike, maxLodError }));
+  return { maxStep, maxSpike, maxLodError };
 }
 
 async function verifySelection(first, second) {
@@ -258,6 +293,7 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large, other, blac
     await inspect(patch, 65, async (view, diffuse, specular) => {
       await compareDiffuse(view, diffuse, 65, normals, 0.05);
       results.patch = await compareSpecular(view, specular, 65, true);
+      results.highlight = await highlightSweep(specular, mipSizes(65).length - 1);
     });
     await inspect(compass, 33, async (view, diffuse) => {
       await compareDiffuse(view, diffuse, 33, normals, 0.005);

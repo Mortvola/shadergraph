@@ -5,6 +5,7 @@ import { bindGroups } from '../../src/Renderer/BindGroups';
 import CombinePass from '../../src/Renderer/RenderPasses/CombinePass';
 import { getDisabledShadowBindings } from '../../src/Renderer/RenderPasses/DirectionalShadowPass';
 import { getDisabledSpotShadowBindings } from '../../src/Renderer/RenderPasses/SpotShadowPass';
+import { maxDirectionalLights, maxPointLights } from '../../src/Renderer/shaders/lights';
 import { shadowCascadeCount } from '../../src/Renderer/DirectionalShadowCascades';
 import { check } from '../inspector/input.mjs';
 import { payload } from './diffuse-lighting.mjs';
@@ -38,6 +39,8 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
     const depth = shadows && texture('depth32float', shadowCascadeCount);
     const directional = depth ? { ...disabled, buffer: buffer(288),
       view: depth.createView({ dimension: '2d-array' }) } : disabled;
+    const spot = shadows ? { view: texture('depth32float').createView(), matrixBuffer: buffer(64) }
+      : getDisabledSpotShadowBindings();
     if (depth) {
       // First cascade maps the receiver to the center of the map at depth 0.5.
       const data = new Float32Array(72);
@@ -46,25 +49,39 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
       data[64] = 10;
       data[68] = 9;
       write(directional.buffer, data);
+      write(spot.matrixBuffer, data.slice(0, 16));
     }
-    const pass = new CombinePass(...views, directional, [], getDisabledSpotShadowBindings());
+    const pass = new CombinePass(...views, directional, [], spot);
     async function pixel(binding, { metal = 0, ao = 1, coverage = 0, roughness, coatRoughness,
-      x = 0, ortho = false, rotation = 0, timer,
+      x = 0, ortho = false, rotation = 0, timer, base = [1, 1, 1], decal = [0, 0, 0, 0], spotOccluded,
       translation = [0, 0, 0], lights = 0, occluded = false, debug = false, checker = false, legacy = false } = {}) {
       write(uniforms[0], ortho ? mat4.ortho(-1, 1, -1, 1, 0.1, 100) : mat4.perspective(1, 1, 0.1, 100));
       write(uniforms[2], mat4.setTranslation(mat4.rotationY(rotation), translation));
       const data = new Float32Array([0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1]);
       new Int32Array(data.buffer).set([lights, lights ? 0 : -1]);
       write(uniforms[5], data);
+      // Each count header occupies a vec4 before its aligned light array.
+      const spotOffset = 4 + 8 * maxDirectionalLights + 4 + 16 * maxPointLights;
+      const spotData = new Float32Array(20);
+      if (spotOccluded !== undefined) {
+        new Int32Array(spotData.buffer).set([1, 0]);
+        spotData.set([0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1, 10, 0.9, 0.8], 4);
+      }
+      device.queue.writeBuffer(uniforms[5], spotOffset * 4, spotData);
       const encoder = device.createCommandEncoder();
       if (depth) {
+        if (spotOccluded !== undefined) {
+          encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: {
+            view: spot.view, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: spotOccluded ? 0 : 1,
+          } }).end();
+        }
         encoder.beginRenderPass({ colorAttachments: [], depthStencilAttachment: {
           view: depth.createView({ dimension: '2d', arrayLayerCount: 1 }),
           depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: occluded ? 0 : 1,
         } }).end();
       }
       const [z, w, alpha] = payload(metal, ao, coverage, roughness, coatRoughness);
-      const colors = [[1, 1, 1, alpha], [x, 0, -4, 1], legacy ? [0, 0, 1, 0] : [0, 0, z, w], [0, 0, 0, 0]];
+      const colors = [[...base, alpha], [x, 0, -4, 1], legacy ? [0, 0, 1, 0] : [0, 0, z, w], decal];
       for (const [i, view] of views.entries()) {
         encoder.beginRenderPass({ colorAttachments: [
           { view, clearValue: colors[i], loadOp: 'clear', storeOp: 'store' },

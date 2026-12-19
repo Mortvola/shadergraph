@@ -411,6 +411,7 @@ test('linear diffuse and specular match material, camera and shadow references',
       return code.replace('return displayP3(', 'return (');
     },
   };
-  await runBrowser('tests/rendering/diffuse-linear.mjs', ({ evaluate }) =>
+  const report = await runBrowser('tests/rendering/diffuse-linear.mjs', ({ evaluate }) =>
     evaluate('window.verifyLinearDiffuse()'), [omitFont, linear], 'es', origin);
+  if (env.LIGHTING_REPORT) await writeFile(env.LIGHTING_REPORT, JSON.stringify(report, null, 2) + '\n');
 });
