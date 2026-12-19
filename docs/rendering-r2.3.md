@@ -1,0 +1,74 @@
+# R2.3 — Diffuse image-based lighting
+
+December 18, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [R2.0 architecture](rendering-r2.0.md) · [R2.2 playback baseline](rendering-r2.2.md#r224--regression-and-performance)
+
+## R2.3.0 — Design and acceptance criteria
+
+This milestone defines the contract and supplies a [CPU reference](../tests/rendering/diffuse-reference.mjs) for later GPU comparisons. The renderer still produces the R2.2 image. R2.3 targets opaque PBR pixels in Scene and Output. Specular reflections follow in R2.4 and the visible background in R2.5.
+
+### R2.3.1 — Diffuse cube preparation
+
+Store linear sRGB irradiance divided by π in a 32 × 32 × 6 RGBA16F cube with one level and alpha one. For a unit normal N and radiance L from direction D, integrate over the sphere.
+
+```text
+Eπ(N) = ∫ L(D) max(N·D, 0) dΩ / π
+```
+
+Use a deterministic two-pass compute filter on the existing radiance cube. This avoids missing a small bright texel between sparse samples. Reuse [the conversion face directions](../src/Environment/EnvironmentCube.ts) and sample texel centers. Keep yaw, intensity and material properties out of preparation.
+
+1. For a face of width S use B = min(S, 32) bins per axis. Bin i covers integer texels from floor(i S/B) up to, excluding, floor((i+1) S/B). Read each source texel once through a 2D array view. Accumulate RGB times solid angle, total solid angle and direction times solid angle in float32. Normalize the accumulated direction. Store two vec4f values per bin, at most 192 KiB of temporary storage.
+2. For each output direction N, multiply each bin's integrated RGB and solid angle by max(N·D, 0) using the bin direction D. Divide the RGB sum by the weighted solid angle sum. This discrete normalization preserves uniform radiance across faces. Clamp only for half-float roundoff at the representable endpoints [0, 65504]. The maximum is 6,144 bins per output texel. Measure this cost separately from conversion and playback.
+
+For texel corners in face coordinates [−1, 1], the exact solid angle is the rectangle difference of A(x,y) = atan2(xy, √(1+x²+y²)). The CPU reference uses this directly. For GPU accumulation use the midpoint weight 4 / (S² (1+x²+y²)^(3/2)) at the texel center to avoid cancellation in float32 for small texels. Check odd and small faces against the exact integral. Use exact weights for small faces if needed to meet the tolerances below.
+
+### Ownership and simultaneous consumers
+
+Extend the existing [device manager](../src/Environment/EnvironmentManager.ts) and [allocation ledger](../src/Environment/EnvironmentMemory.ts). Publish the radiance and diffuse views together under one lease. Bump the filter version. The key includes device, asset ID, revision, effective face resolution and filter version. Views of the same asset share the pending job and both textures, including a preview opened first. This trades one small diffuse build on preview-only use for a single lifetime and no second upload on assignment.
+
+| Resident allocation | Bytes |
+| --- | ---: |
+| 512² radiance and 32² diffuse | 12,632,064 |
+| 256² radiance and 32² diffuse | 3,194,880 |
+| Both sets | 15,826,944 |
+| Two full sets | 25,264,128 |
+
+Two full sets exceed the 24 MiB resident limit by 96 KiB. Keep the 64 MiB peak limit including the transient panorama, bins and resources awaiting retirement. The scene's 16-byte uniform remains separate.
+
+- Reuse an existing automatic selection for the same asset and revision first. For a new automatic request, reserve both textures together, accounting for queued jobs. Prefer ceil(panorama width / 4). If that size exceeds the resident budget, try a maximum of 256 per face and indicate reduced resolution in the preview or scene diagnostic. Keep the 32² diffuse output. Explicit resolution requests remain exact.
+- If neither fits, return a retryable budget diagnostic. Preserve existing owners and never evict a live texture. The first owner may be a preview. Keep a reduced selection stable through playback until its last owner releases it. Reconsider quality on fresh acquisition. Do not serialize the selection.
+- Release reservations on failure, cancellation and device loss. Retire allocations after the last submitted use. Reject stale completions, rebuild active leases on device replacement and return to direct lighting while unavailable. Recheck the budget when R2.4 adds specular mips.
+
+### R2.3.2 — Deferred lighting
+
+Extend [deferred combine](../src/Renderer/shaders/deferredCombine.ts) with an environment-enabled variant for both ordinary and coated PBR. Preserve the original pipeline when the binding is absent, loading, failed or released. Keep legacy lit, unlit, isolated material previews, shadow diagnostics and direct-light equations unchanged. Use a shared per-view binding with a linear cube sampler, diffuse view and existing scene uniform. No extra G-buffer attachment or per-material binding is needed.
+
+Use the unpacked shading normal N in view space. Compute V as normalized negative view position for perspective and +Z for orthographic, as in shadePbr. Transform N by the inverse view matrix with w = 0 and normalize. Apply inverse world +Y yaw using the existing uniform cosine c and sine s. At +90° yaw, world −Z looks up +X. Use a level-zero cube sample.
+
+```text
+D        = (c Nx − s Nz, Ny, s Nx + c Nz)     using the world normal
+v        = saturate(N·V)                       using view-space vectors
+F        = surface.f0 + (1 − surface.f0) (1 − v)^5
+T        = (32/35) (1 − coatFresnel(v))
+weight   = mix(1, T, surface.coverage)
+indirect = Eπ(D) × surface.diffuse × (1 − F) × weight × AO × intensity
+output   = displayP3(directDiffuse + directSpecular + indirect)
+```
+
+Return zero indirect for v ≤ 0, zero intensity or full occlusion. Use the [existing surface](../src/Renderer/shaders/functions/pbr.ts) after decal blending. It already includes the nonmetal fraction in diffuse and metallic interpolation in F0. Apply neither factor twice. Eπ already contains the Lambert division. Use unfiltered albedo alpha for ordinary AO and decoded fields.base.z for coated AO. Direct light receives no AO multiplier.
+
+View-angle Schlick Fresnel approximates the integrated base response. For clear coat, incoming transmission averaged over a uniform cosine-weighted hemisphere is ∫₀¹ 2u (1 − coatFresnel(u)) du = 32/35. Multiply by outgoing transmission on the covered fraction only. This is an approximation for directional environments. Coat roughness affects the future specular response. Apply intensity last with a finite float32 overflow guard for extreme settings. Retain HDR above one until the existing display conversion.
+
+### R2.3.3 — Correctness checks
+
+Run `npm run test:hdr` for the [reference checks](../tests/rendering/diffuse-reference.test.mjs) and existing manager and decoder tests. The following GPU checks belong to R2.3.1–R2.3.3. Compare linear values before display conversion, using actual radiance texels for the CPU convolution to isolate filtering from panorama conversion.
+
+- Check every output texel for constant black, white and colored HDR. Require finite values and error within max(0.001, 0.002 × absolute reference) per channel. For L(D) = 1 + D, the analytic result is 1 + 2N/3. Check axes, poles, edges and corners within 0.01 at 32² or higher source resolution.
+- Compare an HDR patch across a face boundary with the full CPU integral on both sides. Require error below 5% of the peak reference response plus 0.001, including near the horizon. Include tiny, odd and maximum resolutions. Check orientation with signed quarter turns and a full turn, translated and rotated cameras, both projections and normal maps.
+- Under white radiance at normal incidence a white dielectric contributes 0.96, a pure metal contributes zero and half AO halves only indirect diffuse. Check fractional metallic, partial and full coat, grazing angles and AO from both payloads. Evaluate against the CPU material reference using decoded values and the constant-light tolerance. Test multiple direct lights, shadows, no direct lights and zero intensity.
+- Confirm shared preparation, reduced resolution in both acquisition orders, no duplicate downloads, cancellation during filtering, retry, device loss and complete retirement. Update R2.2 allocation assertions to include both textures and temporary bins. Preserve the existing checks for no work on unassigned scenes.
+
+### R2.3.4 — Visual and performance review
+
+Repeat the [R2.2 measurements](rendering-r2.2.md#r224--regression-and-performance) on the same hardware. Require identical disabled captures, draws and uploads for both original rooms. Use an independent copy for enabled comparisons. Record first compilation, preparation, GPU lighting cost, host submission, callback intervals, queue drain, peak and retained bytes. Compare against the [R2.0 review thresholds](rendering-r2.0.md#proposed-performance-checks-for-r28).
+
+Count zero asset lookups, downloads, filtering dispatches, new bindings and environment uploads on unchanged frames. Intensity and rotation edits share at most one uniform write per changed frame. They never regenerate a cube or alter scene history. Report asset swaps separately.
