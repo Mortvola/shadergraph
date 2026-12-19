@@ -10962,3 +10962,176 @@ test('reparenting and deleting cameras release unfinished poses before structura
     assert.equal(await pilot.commit(), false);
   }
 });
+
+// Exercise the saved room graphs in the disposable history database. Only the
+// shader fetch is adapted to the test transport. No GPU or user assets needed.
+function roomMaterialManager() {
+  const shaderManager = {
+    shaders: new Map(),
+    getShader: id => expectSuccess(request('GET', '/api/shader-descriptors/' + id)),
+  };
+  const item = load('src/Renderer/Materials/MaterialItem.ts', {
+    '../../Animation/Material': materialFields,
+    '../../State/Entity': load('src/State/Entity.ts'),
+    '../ShaderBuilder/Value': load('src/Renderer/ShaderBuilder/Value.ts'),
+    '../shaders/ShaderManager': { shaderManager },
+  });
+  return load('src/Renderer/Materials/MaterialManager.ts', {
+    '../../Http/src': Http,
+    './MaterialItem': item,
+    '../shaders/descriptors/StandardPbr': load('src/Renderer/shaders/descriptors/StandardPbr.ts'),
+    '../../State/SaveQueue': load('src/State/SaveQueue.ts'),
+    '../../Animation/Material': materialFields,
+    '../shaders/ShaderManager': { shaderManager },
+  }).materialManager;
+}
+
+for (const [slot, finish] of [['Mesh', 'wood'], ['Cube', 'wood'], ['Mesh', 'surfaces'], ['Cube', 'surfaces']]) {
+  test(`Music Room ${slot} ${finish} persist, inherit and animate independently`, async t => {
+    const { woodGraph } = await import('../performance/room-wood.mjs');
+    const { surfaceGraph } = await import('../performance/room-surfaces.mjs');
+    const db = await connectTestDatabase(t);
+    const project = await expectSuccess(request('POST', '/api/projects'));
+    const parent = '?parentId=' + project.rootFolder;
+    const { rows: [texture] } = await db.query(
+      'insert into textures(name, filename) values ($1, $2) returning id', ['Grain', 'grain.png']);
+    const wood = finish === 'wood';
+    const descriptor = (wood ? woodGraph : surfaceGraph)(texture.id);
+    const { itemId: shaderId } = await expectSuccess(request('POST', '/api/shader-descriptors' + parent,
+      { name: wood ? 'Finished wood' : 'Interior finishes', descriptor }));
+    const fields = descriptor.properties.filter(p => p.dataType === 'float');
+    const properties = descriptor.properties.map(({ name, propertyId, dataType, value }) => ({
+      name, propertyId, builtin: false, value: { dataType, value },
+    }));
+    const create = async name => (await expectSuccess(request('POST', '/api/materials' + parent,
+      { name, shaderId, properties }))).itemId;
+    const original = await create('Inherited');
+    const alternate = await create('Alternate');
+    const editor = roomMaterialManager();
+    const edited = await editor.getItem(alternate);
+    const values = wood ? { Gain: 5, BaseRoughness: 0.46, ClearCoat: 0.86, CoatRoughness: 0.19 }
+      : { Gain: 3.5, Metallic: 0.76, Roughness: 0.43 };
+    mobx.runInAction(() => {
+      for (const p of edited.properties) {
+        if (p.name in values) p.value.value = values[p.name];
+      }
+    });
+    await editor.applyPropertyValues(edited);
+    assert.equal(editor.saves.errors.size, 0);
+    const manager = roomMaterialManager();
+    const saved = await manager.getItem(alternate);
+    assert.deepEqual(saved.shaderDescriptor, descriptor);
+    const read = item => Object.fromEntries(item.properties.map(p => [p.name, p.value.value]));
+    const savedValues = { [properties[0].name]: texture.id, ...values };
+    assert.deepEqual(read(saved), savedValues);
+    const inheritedValues = Object.fromEntries(properties.map(p => [p.name, p.value.value]));
+    assert.deepEqual(read(await manager.getItem(original)), inheritedValues);
+    for (const key of ['resolveParameters', 'animatedValues']) {
+      t.mock.method(sceneMaterials, key, manager[key].bind(manager));
+    }
+
+    const tracks = fields.map((field, i) => ({
+      id: field.name, kind: 'property',
+      target: { nodeId: null, instancePath: [], component: slot,
+        property: materialFields.materialKey(slot, shaderId, field) },
+      channels: { x: [
+        { id: 'start-' + i, time: 0, value: 0, interpolation: 'linear' },
+        { id: 'end-' + i, time: 2, value: (i + 1) / 4, interpolation: 'linear' },
+      ] },
+    }));
+    const animation = { schemaVersion: 1, frameRate: 30, duration: 2, loop: false, tracks };
+    const { clip } = await expectSuccess(request('POST', '/api/animation-clips', {
+      projectId: project.id, parentId: project.rootFolder, name: 'Finish sweep', descriptor: animation,
+    }));
+    const persisted = await expectSuccess(request('GET', '/api/animation-clips/' + clip.id));
+    assert.deepEqual(persisted.descriptor, animation);
+    const leaf = await createScene(db, 'Panel');
+    const world = await createScene(db, 'Room');
+    for (const [asset, type] of [[leaf, 'tree-node'], [world, 'scene']]) {
+      await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
+        [asset.name, type, asset.id, project.rootFolder]);
+    }
+    const components = { [slot]: { materialId: original }, AnimationPlayer: { autoplay: clip.id, speed: 1 } };
+    for (const [type, props] of Object.entries(components)) {
+      await expectSuccess(request('POST', '/api/scene-objects/' + leaf.objectId + '/components', { type, props }));
+    }
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(leaf.id, scene.root);
+    await scene.instantiatePrefab(leaf.id, scene.root);
+    const [a, b] = scene.root.children;
+    const runtime = node => slot === 'Mesh' ? node.meshRuntime : node.cubeRuntime;
+    const verify = async (first, second, override) => {
+      await scene.pendingSaves;
+      assert.equal(scene.saveErrors.size, 0);
+      const reopened = await PropertyScene.fromDescriptor(world);
+      for (const node of [a, b]) {
+        const copy = reopened.root.children.find(n => n.actualNodeId === node.actualNodeId);
+        for (const placement of [node, copy]) {
+          assert.equal(runtime(placement).materialId, node === a ? first : second);
+          assert.equal(placement.sceneObject.components[slot].materialId.override, node === a && override);
+        }
+      }
+    };
+    const menu = async label => {
+      scene.getApplyTargets(a, slot, 'materialId').find(item => item.label === label).action();
+      await scene.pendingSaves;
+      await delay(0);
+    };
+    if (slot === 'Mesh') {
+      const field = inspectorModules()['./Fields/ComponentFields'].meshFields.materialId;
+      scene.setComponentProperty(a, field.target(a.sceneObject.components.Mesh, a), alternate);
+    } else cubeControls(a).material(String(alternate));
+    await verify(alternate, original, true);
+    await menu('Revert Override');
+    await verify(original, original, false);
+    await scene.stepSceneHistory('undo');
+    await verify(alternate, original, true);
+    await menu('Apply to Panel');
+    await verify(alternate, alternate, false);
+    await scene.stepSceneHistory('undo');
+    await verify(alternate, original, true);
+    await scene.stepSceneHistory('redo');
+    await verify(alternate, alternate, false);
+
+    // Leave a real redo entry in place so accidental history clearing is observable.
+    await scene.stepSceneHistory('undo');
+    await verify(alternate, original, true);
+    assert.ok(scene.sceneRedo.length);
+    const history = () => JSON.stringify([scene.sceneUndo, scene.sceneRedo]);
+    const before = history();
+    const saves = [scene.saves, manager.saves].map(queue => t.mock.method(queue, 'enqueue'));
+    const playback = new playbackModule.default(scene.root,
+      { find: id => id === clip.id ? { clip: persisted.descriptor } : undefined });
+    const local = runtime(a).material, sibling = runtime(b).material;
+    assert.equal(local.parameter(properties[0].name), undefined);
+    for (const field of fields) {
+      const handle = local.parameter(field.propertyId);
+      assert.equal(handle.value, values[field.name]);
+      handle.value = 0.875;
+      assert.equal(handle.value, 0.875);
+      assert.equal(sibling.parameter(field.name).value, inheritedValues[field.name]);
+    }
+    for (const time of [0, 1, 1.5]) {
+      playback.seek(time);
+      assert.equal(playback.warning, '');
+      for (const [i, track] of tracks.entries()) {
+        for (const material of [local, sibling]) {
+          assert.equal(material.pose[track.target.property][0], time * (i + 1) / 8);
+        }
+      }
+    }
+    playback.stop();
+    for (const material of [local, sibling]) {
+      assert.equal(material.pose, undefined);
+      const expected = material === local ? values : inheritedValues;
+      for (const field of fields) assert.equal(material.parameter(field.name).value, expected[field.name]);
+    }
+    await Promise.all([scene.pendingSaves, manager.saves.pending]);
+    for (const save of saves) assert.equal(save.mock.callCount(), 0);
+    assert.equal(history(), before);
+    await verify(alternate, original, true);
+    await scene.stepSceneHistory('redo');
+    await verify(alternate, alternate, false);
+    assert.deepEqual(read(await roomMaterialManager().getItem(alternate)), savedValues);
+  });
+}

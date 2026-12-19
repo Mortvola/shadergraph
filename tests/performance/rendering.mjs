@@ -1,4 +1,5 @@
 /* global GPUShaderStage, window, document, performance, setTimeout */
+import { checkRoomRuntime } from './room-runtime.mjs';
 import { traceFirstUse } from './coat-cost.mjs';
 import { stats, gpuTimes } from './frame-times.mjs';
 import { measureCoat } from './coat-storage.mjs';
@@ -254,6 +255,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
         }
       }
       check(new Set(Object.values(captures)).size === 3, 'Duplicate camera captures');
+      if (surfaces) edit = await checkRoomRuntime(nodes, device.queue, draw, batches, ctx);
     } else {
       const left = await capture(mode + '-left');
       fixture.light.transformRuntime.setRotation(-0.42, 1.22, 0);

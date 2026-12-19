@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.6.2 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.6.3 is next.
+**Status — R1.6.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.6.4 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -134,8 +134,12 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [x] **R1.6.0 — Independent working copy.** Verify project isolation, asset references and matched baseline captures.
   - [x] **R1.6.1 — Piano and table.** Convert piano lacquer and walnut coffee table finishes to PBR with clear coat.
   - [x] **R1.6.2 — Representative surfaces.** Evaluate metals, fabrics, painted surfaces and flooring.
-  - [ ] **R1.6.3 — Editor and runtime regression.** Verify persistence, prefab overrides, animation and runtime edits.
+  - [x] **R1.6.3 — Editor and runtime regression.** Verify persistence, prefab overrides, animation and runtime edits.
   - [ ] **R1.6.4 — Visual and performance review.** Compare three views, frame times, batching, uploads and resource lifetime.
+
+#### R1.6.3 editor and runtime regression — December 18, 2026
+
+The [finish regressions](rendering-r1.6.md#r163--editor-and-runtime-regression) cover both custom graphs on Mesh and Cube. Persistence, prefab material assignments, history and clip playback use a temporary database. The read-only room benchmark checks per-placement GPU uploads and reset after collecting the reference captures.
 
 #### R1.6.2 representative surfaces — December 18, 2026
 
@@ -347,4 +351,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Verify persistence, prefab overrides, animation and runtime material edits in R1.6.3. Preserve the R1.6.2 saved views for comparison.
+**Next step.** Complete the R1.6.4 visual and performance review across all three room views. Recheck frame and lighting p95, batching, GPU uploads and resource lifetime.

@@ -141,3 +141,26 @@ Run these commands with the local editor server available. The exact image and i
 node tests/performance/run-rendering.mjs --surfaces --verify 17 255 > /tmp/music-room-surfaces.json
 node tests/performance/room-copy.mjs --surfaces 14 17 /tmp/music-room-surfaces.json
 ```
+
+## R1.6.3 — Editor and runtime regression
+
+The [scene history suite](../tests/scene-history/scene-history.test.cjs) exercises **PBR • Finished wood** and **PBR • Interior finishes** on both Mesh and Cube. Each of the four cases creates a project, shader, two materials, a clip and two instances of a prefab in disposable PostgreSQL. The fixture uses the same graph builders as the room audit. Texture IDs exercise persistence here. The browser check uses the actual images.
+
+- Save edited material parameters through the material manager. Reopen with an empty cache and verify the graph, texture reference, scalar values and untouched original.
+- Override one placement's material assignment. Check Revert, Apply to the prefab, undo and redo against both live and reloaded placements. The prefab override applies to the material selection. Scalar edits on a material asset are shared by its users.
+- Reload a clip with one linear track per numeric field. Sample both placements at 0, 1 and 1.5 seconds. The wood tracks cover Gain, BaseRoughness, ClearCoat and CoatRoughness. The other graph covers Gain, Metallic and Roughness.
+- Write through the public runtime parameter handles while a redo is pending. Check sibling isolation, restoration of each placement's authored values on stop, zero scene or material saves, unchanged history and a successful subsequent redo.
+
+The [WebGPU probe](../tests/performance/room-runtime.mjs) runs after timing and capture in the isolated browser. It selects a Cube with a shared wood finish and a Mesh with a shared interior finish. For each placement it changes all scalar fields together, checks the values submitted to the private uniform buffer and repeats the same writes. Each changed set requires one upload. Repeated values require none. The sibling keeps the shared binding, subsequent edits reuse the private binding and the pipeline stays shared. Reset must restore the original batch count, material sharing and final view pixels.
+
+### Reproduction
+
+Run the history suite with the sibling game server repository available. The last two checks require the local R1.6.2 projects and editor server. The browser uses a GET-only proxy and the audit issues only reads. Three frames suffice for regression verification. Use longer runs for the R1.6.4 timing review.
+
+```sh
+npm run test:scene-history
+node tests/performance/run-rendering.mjs --surfaces --frames 3 --verify 17 255 > /tmp/music-room-runtime.json
+node tests/performance/room-copy.mjs --surfaces 14 17 /tmp/music-room-runtime.json
+```
+
+All 187 history tests passed on December 18, 2026. The WebGPU probe passed on the reference M1, all three captures matched R1.6.2 and the project audit confirmed the saved scene and assets were unchanged. No renderer or persistence changes were needed.
