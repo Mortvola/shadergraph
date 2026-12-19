@@ -88,12 +88,16 @@ export async function createPreviewRenderer(
       { binding: 2, resource: { buffer: uniform } },
     ],
   });
+  let lastView: PreviewView | undefined;
   return (view: PreviewView) => {
     const bounds = canvas.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
     const scale = Math.min(devicePixelRatio, 2048 / bounds.width);
     const width = Math.max(1, Math.round(bounds.width * scale));
     const height = Math.max(1, Math.round(bounds.height * scale));
+    // The initial ResizeObserver notification can follow a draw at the same size.
+    // React replaces the view object on every navigation or exposure change.
+    if (view === lastView && canvas.width === width && canvas.height === height) return;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     device.queue.writeBuffer(uniform, 0, new Float32Array([
@@ -112,5 +116,6 @@ export async function createPreviewRenderer(
     pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
+    lastView = view;
   };
 }

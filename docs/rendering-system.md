@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.1.5 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.1.6 is next.
+**Status — R2.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.2 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -295,14 +295,14 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 Follow the [environment architecture and playback baseline](rendering-r2.0.md). Keep existing scenes visually unchanged without an environment. Measure preparation separately from steady rendering.
 
 - [x] **R2.0 — Architecture and baseline.** Define asset ownership, HDR color handling, compatibility, memory targets and a repeatable overlapping playback benchmark.
-- [ ] **R2.1 — Environment assets.** Import and persist HDR panoramas. Validate references and implement shared GPU resources, cancellation, eviction and device recovery.
+- [x] **R2.1 — Environment assets.** Import and persist HDR panoramas. Validate references and implement shared GPU resources, cancellation, eviction and device recovery.
   - [x] **R2.1.0 — HDR format and decoder.** Define the [Radiance contract](rendering-r2.1.md), validate full payloads and test linear half-float decoding.
   - [x] **R2.1.1 — Server storage.** Add the [environment API](rendering-r2.1.md#r211--server-storage-and-api), database migration, validated source uploads, retrieval, reference protection and cleanup.
   - [x] **R2.1.2 — Editor integration.** [Import environments](rendering-r2.1.md#r212--editor-integration), manage project items and show Inspector metadata.
   - [x] **R2.1.3 — GPU resource management.** [Share asynchronous loads](rendering-r2.1.md#r213--gpu-resource-management), handle cancellation and stale results, release leases and recover from device loss.
   - [x] **R2.1.4 — Cubemap conversion.** [Upload linear HDR](rendering-r2.1.md#r214--cubemap-conversion) and verify cube orientation, seams and radiance through WebGPU readback.
   - [x] **R2.1.5 — Asset preview.** [Inspect the shared cubemap](rendering-r2.1.md#r215--environment-asset-preview) in panoramic and perspective views independently of scene lighting.
-  - [ ] **R2.1.6 — Regression and performance.** Verify persistence, duplication, failure handling, memory, load cost and disposal.
+  - [x] **R2.1.6 — Regression and performance.** [Verify persistence, independent asset copies, failure handling, memory, load cost and disposal](rendering-r2.1.md#r216--regression-and-performance).
 - [ ] **R2.2 — Scene controls.** Add the environment reference, intensity and rotation with Inspector editing, undo, persistence and isolated runtime writes.
 - [ ] **R2.3 — Diffuse image-based lighting.** Precompute irradiance. Verify world orientation, occlusion, coated surfaces and direct-light compatibility.
 - [ ] **R2.4 — Specular image-based lighting.** Prefilter radiance, integrate roughness and clear coat, and verify energy and grazing angles.
@@ -370,4 +370,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Complete R2.1.6 regression and performance testing for environment assets, including preview resource lifetime and load costs.
+**Next step.** Start R2.2 with scene environment references, intensity and rotation. Keep preview state independent of scene settings.

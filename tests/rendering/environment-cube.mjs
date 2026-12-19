@@ -72,10 +72,6 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large]) => {
     compilations++;
     return compile.apply(this, args);
   };
-  device.queue.writeTexture = function(...args) {
-    uploads++;
-    return write.apply(this, args);
-  };
   async function inspect(asset, resolution, verify) {
     const before = uploads;
     const first = environmentCubes.acquire(asset, () => {}, resolution);
@@ -100,6 +96,24 @@ window.verifyCubes = async ([compass, gradient, seam, medium, large]) => {
 
   device.pushErrorScope('validation');
   try {
+    // Fail after both textures have been allocated, before any submission.
+    device.queue.writeTexture = () => { throw new Error('Injected upload failure'); };
+    const failed = environmentCubes.acquire(compass, () => {});
+    try {
+      await waitFor(() => failed.state.status === 'error');
+      check(failed.state.error.message === 'Injected upload failure', 'Unexpected preparation error');
+      await waitFor(() => !environmentCubes.usage.allocatedBytes);
+      device.queue.writeTexture = write;
+      failed.retry();
+      await waitFor(() => failed.state.status === 'ready');
+    } finally {
+      failed.release();
+    }
+    await waitFor(() => !environmentCubes.usage.allocatedBytes);
+    device.queue.writeTexture = function(...args) {
+      uploads++;
+      return write.apply(this, args);
+    };
     const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
     await inspect(compass, 33, async view => {
       const colors = await sample(view, axes);

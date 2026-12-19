@@ -1,7 +1,8 @@
 /* global fetch, FormData, Blob */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { env } from 'node:process';
@@ -119,6 +120,32 @@ test('import, reopen, move, rename, reference protection and cleanup', async t =
   assert.deepEqual((await db.query('SELECT id FROM environments')).rows, []);
 });
 
+test('copying source bytes into another project creates independent assets and files', async () => {
+  const original = await request('POST', 'projects');
+  const other = await request('POST', 'projects');
+  const first = await upload(original.rootFolder, compassPanorama());
+  const path = 'environments/' + first.itemId;
+  const bytes = await request('GET', path + '/file');
+  const [filename] = await files();
+  const copy = await upload(other.rootFolder, bytes);
+  const target = 'environments/' + copy.itemId;
+  assert.notEqual(first.itemId, copy.itemId);
+  assert.notEqual(first.id, copy.id);
+  assert.equal((await files()).length, 2);
+  await request('PATCH', target, { name: 'Copy' });
+  assert.deepEqual(await request('GET', 'folders/' + original.rootFolder), [first]);
+  assert.deepEqual(await request('GET', target), {
+    ...await request('GET', path), projectId: other.id, name: 'Copy', id: copy.itemId,
+  });
+  await request('DELETE', path);
+  for (let i = 0; i < 50 && (await files()).includes(filename); i++) await delay(50);
+  assert.equal((await files()).includes(filename), false);
+  assert.deepEqual(await request('GET', target + '/file'), bytes);
+  await request('DELETE', target);
+  for (let i = 0; i < 50 && (await files()).length; i++) await delay(50);
+  assert.deepEqual(await files(), []);
+});
+
 test('existing texture and model uploads still use their own storage and retrieval paths', async () => {
   const { rootFolder } = await request('POST', 'projects');
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -169,5 +196,49 @@ test('HDR cubemaps preserve world directions, seams and radiance within the GPU 
       evaluate(`window.verifyCubes(${JSON.stringify(assets)})`), [omitFont], 'es', origin);
   } finally {
     for (const asset of assets) await request('DELETE', 'environments/' + asset.id);
+  }
+});
+
+// Wrap the production decoder only in the in-memory browser bundle.
+const timeDecode = {
+  name: 'measure-environment-decode',
+  enforce: 'pre',
+  resolveId(id, importer) {
+    if (id === './Radiance' && importer?.endsWith('/Environment/EnvironmentSource.ts')) return '\0timed-decoder';
+  },
+  load(id) {
+    if (id !== '\0timed-decoder') return;
+    return `
+      import { decodeRadiance as decodeSource } from '/src/Environment/Radiance.ts';
+      export { radianceLimits } from '/src/Environment/Radiance.ts';
+      export function decodeRadiance(bytes) {
+        const start = performance.now();
+        const result = decodeSource(bytes);
+        window.recordDecode(start, performance.now(), result.pixels.byteLength);
+        return result;
+      }`;
+  },
+};
+
+test('switching HDR previews across projects releases GPU resources and stops idle draws', async () => {
+  const projects = [];
+  const sources = [constantPanorama(1024), constantPanorama(2048)];
+  if (env.HDR_FILE) sources.push(await readFile(env.HDR_FILE));
+  for (const source of sources) {
+    const { id, rootFolder } = await request('POST', 'projects');
+    const item = await upload(rootFolder, source);
+    projects.push({ id, asset: item.itemId });
+  }
+  try {
+    const result = await runBrowser('tests/performance/environments.jsx', async ({ evaluate, product }) => ({
+      product,
+      sources: sources.map(source => ({
+        bytes: source.length, sha256: createHash('sha256').update(source).digest('hex'),
+      })),
+      ...await evaluate(`window.measureEnvironments(${JSON.stringify(projects)})`),
+    }), [omitFont, timeDecode], 'es', origin);
+    if (env.HDR_REPORT) await writeFile(env.HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
+  } finally {
+    for (const project of projects) await request('DELETE', 'environments/' + project.asset);
   }
 });

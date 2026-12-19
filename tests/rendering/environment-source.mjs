@@ -1,4 +1,4 @@
-/* global window, GPUBufferUsage, performance, setTimeout, Response */
+/* global window, GPUBufferUsage, performance, setTimeout, Response, ReadableStream */
 import { createEnvironmentManager } from '../../src/Environment/EnvironmentSource';
 import { gpu } from '../../src/Renderer/Gpu';
 import { check } from '../inspector/input.mjs';
@@ -42,6 +42,13 @@ window.verifyEnvironmentSource = async id => {
       }
       if (attempt === 2) return Promise.resolve(new Response('{"message":"Source unavailable"}',
         { status: 404, headers: { 'Content-Type': 'application/json' } }));
+      if (attempt === 3) return Promise.resolve(new Response('#?RADIANCE\n'));
+      if (attempt === 4) return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new Uint8Array([35, 63]));
+          controller.error(new Error('Interrupted download'));
+        },
+      })));
       signals.push(options.signal);
     }
     return original(url, options);
@@ -56,6 +63,13 @@ window.verifyEnvironmentSource = async id => {
     const right = manager.acquire(request, () => {});
     await until(() => left.state.status === 'error', 'Missing server error');
     check(right.state.error.message === 'Source unavailable' && !builds, 'Incorrect download failure');
+    left.retry();
+    await until(() => right.state.status === 'error', 'Missing corrupt source error');
+    check(right.state.error.message.includes('header') && !builds, 'Invalid source reached GPU preparation');
+    right.retry();
+    await until(() => left.state.status === 'error', 'Ignored interrupted download');
+    // Browsers may replace the stream error with a generic body read failure.
+    check(attempt === 4 && left.state.error === right.state.error && !builds, 'Partial download reached GPU');
     right.retry();
     await until(() => left.state.status !== 'loading', 'Loading timed out');
     check(left.state.status === 'ready', left.state.error?.message || 'Source missing');

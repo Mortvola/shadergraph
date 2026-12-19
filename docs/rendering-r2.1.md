@@ -124,3 +124,39 @@ The [WebGPU renderer](../src/Environment/PreviewRenderer.ts) samples the same li
 The preview coalesces changes into an animation frame on demand. A resize redraws at the display pixel ratio up to 2048 pixels wide. An unchanged preview submits no frames. Switching selections or closing the preview cancels pending draws, releases the uniform buffer and canvas context, and returns the cubemap lease. Loading and error messages appear within the preview. Retry leaves the metadata available.
 
 Run `npm run test:environments` for the [Inspector browser checks](../tests/inspector/environment.jsx). They read rendered pixels, compare modes and exposure, exercise drag, wheel, reset, expansion and retry, and check for idle submissions, duplicate downloads, unexpected writes and retained resources.
+
+## R2.1.6 — Regression and performance
+
+Run `npm run test:hdr` and `npm run test:environments`. The integration suite uses the sibling server, temporary PostgreSQL storage, an isolated upload directory and Chrome with WebGPU. Generated fixtures cover the supported resolutions without network access. To include a real file and write a report, download [Poly Haven’s Lebombo 2K HDR](https://polyhaven.com/a/lebombo) and run the following command.
+
+```sh
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/environments.json npm run test:environments
+```
+
+### Regression coverage
+
+- The [storage tests](../tests/scene-history/environments.test.mjs) verify import, rename, folder moves, reopening, deletion and reference protection. They also copy the stored bytes into a second project. Both entries have their own asset IDs and files. Renaming the copy leaves the original unchanged and deleting the original preserves the copy. A future project duplication command will also need to remap scene references.
+- [Source tests](../tests/rendering/environment-source.mjs) cover cancellation, a missing file, a corrupt header, an interrupted response body and successful shared retry. [Conversion tests](../tests/rendering/environment-cube.mjs) force an upload failure after both textures are allocated, verify retirement, then retry. Replacement devices rebuild live leases.
+- The [browser benchmark](../tests/performance/environments.jsx) opens each project, loads metadata and alternates the selected Inspector entry across projects for six rounds. It checks source identity, exact preparation counts, per-selection memory, idle behavior, interaction draws and destruction. Only the test bundle instruments decoding and WebGPU calls. Timing observations have no pass threshold.
+
+The WebGPU rendering suite passed its shader and Standard PBR checks. The read-only Music Room comparison matched projects 14 and 17 across 1,244 objects, 132 materials, 101 textures and three shaders.
+
+### Preview resource lifetime
+
+An initial resize notification caused a second draw at the same size. The preview now skips an unchanged view at the same pixel dimensions. Across 18 selections, 20 wheel events and 20 exposure edits, draws fell from 76 to 58. Twenty idle animation frames produced zero submissions. Each selection downloaded, decoded, uploaded and converted once. There were no extra preparations during interaction.
+
+All 36 textures and 18 preview uniform buffers were destroyed. The largest upload used 16 MiB of decoded pixels and 16 MiB of temporary GPU texture storage. The 12 MiB resident cube brought the logical GPU peak to 28 MiB. Both resident and allocated bytes returned to zero on unmount. The ledger excludes the 16-byte preview uniform, canvas storage and driver overhead.
+
+### Load and interaction costs
+
+[Recorded results](../tests/performance/rendering-r2.1.6.json) on Apple M1, Metal 3, headless Chrome 159, local API and a 355 × 178 preview. The first column of timings describes each source's first selection. Only the first 1K selection includes cold pipeline setup. Other columns are medians over five returns to each source, in milliseconds.
+
+| Source | First preview | Download | Decode | Upload call | Conversion through queue drain | Repeat preview |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Generated 1K | 85.2 | 2.8 | 9.6 | 0.1 | 1.8 | 18.4 |
+| Generated 2K | 68.1 | 2.6 | 38.2 | 1.1 | 6.2 | 52.4 |
+| Lebombo 2K | 102.1 | 18.9 | 47.6 | 1.1 | 5.9 | 85.3 |
+
+Download includes reading the body into memory. Upload measures the host call to `writeTexture`. Conversion includes encoding, pending upload work and waiting for the queue after compute submission. Preview measures selection through the first completed draw with metadata already loaded. These elapsed times include browser scheduling. Use GPU timestamps for isolated shader costs.
+
+Wheel-to-completion latency was 17.6 ms median and 18.6 ms p95. Exposure changes took 17.7 ms median and 18.4 ms p95. The largest remaining load cost is synchronous decoding. Lebombo reached 58.2 ms p95 on repeat selections. Investigate moving decode and validation to a worker with transferable buffers before raising the resolution limit or introducing frequent environment changes. Keep cancellation and the single-job memory limit intact.
