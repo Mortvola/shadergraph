@@ -102,3 +102,43 @@ if (live) {
 - Changing intensity or rotation never regenerates the cube. R2.3 and R2.4 will consume the binding for lighting. Visible backgrounds follow in R2.5.
 
 Run `npm run test:environments` for the [WebGPU runtime test](../tests/rendering/scene-environment.mjs). It checks actual Scene and Output submissions, shared ownership, playback isolation, Inspector feedback, cancellation, retries, content revision changes, missing assets, device replacement and cleanup. Use `npm run test:scene-history` for the broader editor and playback regressions.
+
+## R2.2.4 — Regression and performance
+
+The [environment suite](../tests/scene-history/environments.test.mjs) uses temporary projects and PostgreSQL. It covers assignment, clearing, reopen, Inspector history, competing revisions, invalid references, retry, device replacement and cleanup. The [playback test](../tests/performance/scene-environments.mjs) adds a camera and cube, edits live values in Output, swaps assets and reopens two projects twice each. It checks the saved settings and revision on reopen and verifies that playback leaves the undo and redo labels unchanged.
+
+### Playback with a 2K environment
+
+[Recorded results](../tests/performance/rendering-r2.2.4.json) use the Lebombo 2048 × 1024 HDR panorama on an Apple M1 with 8 GiB, Metal 3 and headless Chrome 159. Output was 800 × 450. Each case measured 180 intervals after warmup. Host time includes the edit and frame submission. GPU work overlaps subsequent frames.
+
+| Settings | Callback p95 (ms) | Host p95 (ms) | Environment uniform writes |
+| --- | ---: | ---: | ---: |
+| Unassigned | 16.7 | 0.3 | 0 |
+| Assigned, unchanged | 16.8 | 0.3 | 0 |
+| Intensity | 16.7 | 0.2 | 180 |
+| Rotation | 16.7 | 0.3 | 180 |
+| Two intensity edits and a rotation per frame | 16.7 | 0.2 | 180 |
+
+None of the 900 measured intervals exceeded 25 ms. No measured frame performed an environment asset lookup, fetch, panorama upload or settings buffer allocation. Multiple changes shared one 16-byte uniform write per frame. These numbers cover scene controls and resource management. Diffuse lighting begins in R2.3.
+
+Initial assignment took 118.7 ms. Switching back to the 2K panorama from a generated 1K panorama took a median 88.2 ms across three runs. Reopening a project took a median 84.5 ms across four runs. These end-to-end measurements include persistence or project loading, preparation and queue drain. Treat them as small samples. Asset swaps can span several frames. [Synchronous HDR decoding](rendering-r2.1.md) remains a candidate for a worker before supporting frequent swaps.
+
+The run recorded 11 downloads and 11 panorama uploads. All 11 settings buffers were destroyed by the final scene close. A preview sharing the cube kept it alive after scene close. Tracked texture allocations peaked at 28 MiB (16 MiB panorama and 12 MiB cube) and returned to zero after the last release in each project. This accounting excludes driver overhead and unrelated renderer allocations.
+
+### Legacy Music Room scenes
+
+Both projects were read through a GET-only proxy. The R1 input comparison omits the environment fields only for the exact default settings at revision zero. Chrome receives the full response. All three camera captures matched the stored hashes in both orders, with 230 geometry and 244 PBR batches. Camera settings, placements, materials, upload counts, memory and controls matched the original baselines.
+
+[Playback at 1400 × 1050](../tests/performance/rendering-r2.2.4-playback.json) produced 2,160 intervals across the two rooms and both orders. Callback p95 was 16.7–16.8 ms with zero intervals over 25 ms, matching [R2.0](rendering-r2.0.md). Host submission p95 ranged from 1.6 to 2.0 ms and the longest final queue drain was 17.5 ms. Chrome reported display-link warnings. Headless callback timing cannot establish physical presentation rate or GPU headroom.
+
+### Reproduction
+
+Run `npm run test:environments` for six measured frames per case with generated fixtures. To record a full run, supply a local HDR file and output path. The report includes the source SHA-256. The last two commands require the local editor API and the original room projects.
+
+```sh
+HDR_FILE=/path/to/lebombo_2k.hdr SCENE_HDR_REPORT=/tmp/scene-hdr.json npm run test:environments
+npm run --silent bench:room -- --frames 3 --verify 14 252 17 255
+npm run --silent bench:room -- --playback --frames 180 --verify 14 252 17 255
+```
+
+The suite enforces work counts, ownership and persistence. Timing comparisons are for review across runs on the same hardware.

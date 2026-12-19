@@ -8,7 +8,7 @@ import { cpus, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
 import { URL } from 'node:url';
 import { runBrowser, omitFont } from '../browser.mjs';
-import { editorReads } from './editor-reads.mjs';
+import { editorReads, roomBaselineInput } from './editor-reads.mjs';
 
 const { values, positionals } = parseArgs({ options: {
   playback: { type: 'boolean' },
@@ -24,7 +24,9 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function trial(study, reverse) {
   const reads = new Map();
-  const server = editorReads((path, body) => reads.set(path, sha(body))).listen(0, '127.0.0.1');
+  const server = editorReads((path, body) => {
+    reads.set(path, sha(roomBaselineInput(path, body)));
+  }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
     const order = reverse ? [2, 1, 0] : [0, 1, 2];
@@ -45,7 +47,7 @@ async function trial(study, reverse) {
     }
     if (values.verify) {
       assert.deepEqual(images, reference.images);
-      for (const key of ['cameras', 'placements', 'materials', 'cold', 'warm', 'memory', 'controls']) {
+      for (const key of ['cameras', 'placements', 'materials', 'batches', 'cold', 'warm', 'memory', 'controls']) {
         assert.deepEqual(result[key], reference[key], key);
       }
     }

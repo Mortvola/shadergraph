@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { URL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { omitFont, runBrowser } from '../browser.mjs';
-import { editorReads } from './editor-reads.mjs';
+import { editorReads, roomBaselineInput } from './editor-reads.mjs';
 
 const { values, positionals } = parseArgs({
   options: {
@@ -71,7 +71,9 @@ async function baseline() {
   }
   if (room.length) {
     const reads = new Map();
-    const server = editorReads((url, body) => reads.set(url, createHash('sha256').update(body).digest('hex')));
+    const server = editorReads((url, body) => {
+      reads.set(url, createHash('sha256').update(roomBaselineInput(url, body)).digest('hex'));
+    });
     try {
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');

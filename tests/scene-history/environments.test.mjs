@@ -8,12 +8,13 @@ import { join } from 'node:path';
 import { env } from 'node:process';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { roomBaselineInput } from '../performance/editor-reads.mjs';
 import { omitFont, runBrowser } from '../browser.mjs';
 import {
   compassPanorama, constantPanorama, directionPanorama, panorama, seamPanorama,
 } from '../rendering/fixtures/radiance.mjs';
 import { readSceneEnvironment } from '../../src/Properties/SceneEnvironment.ts';
-import { radianceLimits } from '../../src/Environment/Radiance.ts';
+import { radianceLimits, validateRadiance } from '../../src/Environment/Radiance.ts';
 
 const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: server, TEST_UPLOADS_DIR: uploads } = env;
 assert(origin && server && uploads, 'Run npm run test:environments');
@@ -332,4 +333,55 @@ test('active scenes share HDR resources and isolate live settings through playba
   const args = [id, scene.itemId, first.itemId, second.itemId];
   await runBrowser('tests/rendering/scene-environment.mjs', ({ evaluate }) =>
     evaluate(`window.verifyRuntime(...${JSON.stringify(args)})`), [omitFont], 'es', origin);
+});
+
+test('R1 input hashes ignore only untouched scene environment defaults', () => {
+  const legacy = { id: 1, defaultCameraRevision: 3 };
+  const defaults = readSceneEnvironment({});
+  const encode = value => Buffer.from(JSON.stringify(value));
+  const body = encode({ ...legacy, ...defaults });
+  assert.equal(roomBaselineInput('/api/materials/1', body), body);
+  for (const path of ['/api/scenes/1', '/api/tree-nodes/1/-1']) {
+    assert.deepEqual(roomBaselineInput(path, body), encode(legacy));
+    for (const change of [
+      { environmentRevision: 1 }, { environmentRevision: undefined },
+      { environment: { ...defaults.environment, assetId: 42 } },
+      { environment: { ...defaults.environment, intensity: 0 } },
+      { environment: { ...defaults.environment, rotation: 1 } },
+      { environment: { ...defaults.environment, extra: 0 } },
+    ]) {
+      const changed = encode({ ...legacy, ...defaults, ...change });
+      assert.equal(roomBaselineInput(path, changed), changed);
+    }
+  }
+});
+
+test('scene environment playback has bounded uploads and releases resources across projects', async () => {
+  const source = env.HDR_FILE ? await readFile(env.HDR_FILE) : constantPanorama(2048);
+  const fixtures = [];
+  const defaults = readSceneEnvironment({}).environment;
+  for (const name of ['Main', 'Other']) {
+    const { id, rootFolder } = await request('POST', 'projects');
+    const { itemId: sceneId } = await request('POST', 'scenes?parentId=' + rootFolder, { name });
+    const { itemId: asset } = await upload(rootFolder, source);
+    if (name === 'Main') {
+      const { itemId: alternate } = await upload(rootFolder, constantPanorama(1024), undefined, 'Alternate.hdr');
+      fixtures.push({ id, sceneId, asset, alternate });
+    } else {
+      await request('PATCH', 'scenes/' + sceneId + '/environment', {
+        environment: { ...defaults, assetId: asset }, expectedRevision: 0,
+      });
+      fixtures.push({ id, sceneId, asset });
+    }
+  }
+  const frames = env.SCENE_HDR_REPORT ? 180 : 6;
+  const result = await runBrowser('tests/performance/scene-environments.mjs', async ({ evaluate, product }) => ({
+    product, sourceBytes: source.length, sha256: createHash('sha256').update(source).digest('hex'),
+    ...await evaluate(`window.measureSceneEnvironments(${JSON.stringify(fixtures)}, ${frames})`),
+  }), [omitFont], 'es', origin);
+  assert.equal(result.usage.allocatedBytes, 0);
+  assert.equal(result.usage.residentBytes, 0);
+  const { width, height } = validateRadiance(source);
+  assert.equal(result.usage.peakBytes, Math.max(7 * 1024 ** 2, width * height * 8 + Math.ceil(width / 4) ** 2 * 48));
+  if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
 });

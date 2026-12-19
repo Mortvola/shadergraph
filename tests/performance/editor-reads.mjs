@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import console from 'node:console';
 import { createServer } from 'node:http';
 import { Buffer } from 'node:buffer';
@@ -18,3 +19,13 @@ export const editorReads = (onRead) => createServer(async (req, res) => {
     res.writeHead(502).end();
   }
 });
+
+// R1 captured these API responses before scene environments existed. Remove
+// only the exact new defaults from the hash input. Serve original bytes to Chrome.
+export function roomBaselineInput(path, body) {
+  if (!/^\/api\/(scenes\/\d+|tree-nodes\/\d+\/-?\d+)$/.test(path)) return body;
+  const { environment, environmentRevision, ...legacy } = JSON.parse(body.toString());
+  const defaults = { assetId: null, intensity: 1, rotation: 0, backgroundMode: 'Default' };
+  return environmentRevision === 0 && isDeepStrictEqual(environment, defaults)
+    ? Buffer.from(JSON.stringify(legacy)) : body;
+}

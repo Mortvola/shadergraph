@@ -1,7 +1,7 @@
-/* global GPUShaderStage, window, document, performance, setTimeout, requestAnimationFrame */
+/* global GPUShaderStage, window, document, performance, setTimeout */
 import { checkRoomRuntime } from './room-runtime.mjs';
 import { traceFirstUse } from './coat-cost.mjs';
-import { stats, gpuTimes } from './frame-times.mjs';
+import { stats, gpuTimes, playbackTimes } from './frame-times.mjs';
 import { measureCoat } from './coat-storage.mjs';
 import { measureMaps } from './material-maps.mjs';
 import { checkPbr, checkPbrScene } from '../rendering/pbr.mjs';
@@ -169,30 +169,7 @@ window.roomPlayback = async (frames, project, scene, order) => {
       fixture.select(name);
       renderer.playback.play();
       try {
-        const intervals = [];
-        const host = [];
-        let previous;
-        let start;
-        for (let i = 0; i <= warmup + frames; i++) {
-          const timestamp = await new Promise(resolve => requestAnimationFrame(t => setTimeout(resolve, 0, t)));
-          const delta = timestamp - (previous ?? timestamp);
-          previous = timestamp;
-          const begin = performance.now();
-          const before = renderer.framesRendered;
-          await renderer.renderFrame(timestamp, Math.min(0.1, delta / 1000));
-          check(renderer.framesRendered === before + 1 && renderer.playback.active, 'Missing playback frame');
-          if (i === warmup) start = performance.now();
-          if (i > warmup) {
-            intervals.push(delta);
-            host.push(performance.now() - begin);
-          }
-        }
-        const submitted = performance.now();
-        await device.queue.onSubmittedWorkDone();
-        const end = performance.now();
-        views[name] = { interval: stats(intervals), host: stats(host),
-          over25ms: intervals.filter(ms => ms > 25).length,
-          drainMs: +(end - submitted).toFixed(2), elapsedMs: +(end - start).toFixed(2) };
+        views[name] = await playbackTimes(renderer, device, warmup, frames);
       } finally {
         renderer.playback.stop();
       }
