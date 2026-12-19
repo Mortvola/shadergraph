@@ -128,7 +128,72 @@ async function changedPixels(materials, field, value, draw, ctx) {
   }
 }
 
-window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
+async function createViewport() {
+  const renderer = store.mainView = await Renderer.create();
+  renderer.scene.removeNode(renderer.floor);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1400;
+  canvas.height = 1050;
+  renderer.setCanvas(canvas);
+  renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
+  return { renderer, canvas };
+}
+
+async function waitForMeshes(nodes, start) {
+  while (nodes.some(n => n.meshLoading || !drawable(n))) {
+    check(!nodes[0].scene.treeError && performance.now() - start < 30000,
+      nodes[0].scene.treeError || 'Scene load timed out');
+    await wait(5);
+  }
+}
+
+function loadedTextures() {
+  return [...textureManager.textures.values()].flatMap(t => [t.texture, t.explicitTexture]).filter(Boolean);
+}
+
+window.roomLifetime = async pairs => {
+  check(await gpu.ready(), 'WebGPU unavailable');
+  const device = gpu.device;
+  const { renderer } = await createViewport();
+  const probe = trackGeometry(device, () => true, { meshInstancesOnly: true });
+  const roots = [];
+  const rows = [];
+  device.pushErrorScope('validation');
+  try {
+    for (const [project, scene] of pairs) {
+      const fixture = await room(renderer, project, scene);
+      const row = { project };
+      try {
+        const { nodes } = fixture;
+        roots.push(new WeakRef(nodes[0].scene.root));
+        await waitForMeshes(nodes, performance.now());
+        const before = probe.counts.draws;
+        renderer.scene.updateTransforms();
+        await renderer.drawScene(performance.now());
+        await device.queue.onSubmittedWorkDone();
+        row.draws = probe.counts.draws - before;
+        row.geometry = probe.live.size;
+        row.instances = probe.instances.size;
+      } finally {
+        fixture.dispose();
+      }
+      const textures = loadedTextures();
+      row.after = { geometry: probe.live.size, instances: probe.instances.size,
+        subscriptions: materialManager.placements.size, materialItems: materialManager.materialItems.size,
+        materials: materialManager.materials.size, textures: textures.length,
+        sampledTextureBytes: textures.reduce((sum, t) => sum + t.width * t.height * 4, 0) };
+      rows.push(row);
+    }
+    window.retainedRoots = () => roots.filter(ref => ref.deref()).length;
+    return rows;
+  } finally {
+    probe.restore();
+    const error = await device.popErrorScope();
+    check(!error, error?.message);
+  }
+};
+
+window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab', order) => {
   const pbr = !projectId && mode !== 'lab';
   const surfaces = mode === 'surfaces';
   const wood = surfaces || mode === 'wood';
@@ -137,13 +202,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
   const device = gpu.device;
   check(outputFormat === 'rgba16float' && positionFormat === 'rgba32float', 'Revisit attachment budget');
   device.pushErrorScope('validation');
-  const renderer = store.mainView = await Renderer.create();
-  renderer.scene.removeNode(renderer.floor);
-  const canvas = document.createElement('canvas');
-  canvas.width = 1400;
-  canvas.height = 1050;
-  renderer.setCanvas(canvas);
-  renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
+  const { renderer, canvas } = await createViewport();
   const copy = document.createElement('canvas');
   copy.width = canvas.width;
   copy.height = canvas.height;
@@ -158,20 +217,19 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     fixture = projectId ? await room(renderer, projectId, sceneId)
       : materialLab(renderer, device, mode === 'maps' || mode === 'coat' ? 'standard' : mode);
     const { nodes } = fixture;
-    while (nodes.some(n => n.meshLoading || !drawable(n))) {
-      check(!nodes[0].scene.treeError && performance.now() - start < 30000,
-        nodes[0].scene.treeError || 'Scene load timed out');
-      await wait(5);
-    }
+    await waitForMeshes(nodes, start);
     const materials = new Set(nodes.map(n => (n.meshRuntime ?? n.cubeRuntime).materialId));
     for (const id of materials) check(!materialManager.getRenderError(id), 'Material failed ' + id);
     check(materials.size === (projectId ? roomMaterials : 6), 'Unexpected material count');
     const batches = () => new Set(nodes.map(n => drawable(n).drawable)).size;
-    async function draw(capture) {
+    async function draw(capture, playing = false) {
       const before = counts.instances;
       const begin = performance.now();
-      renderer.scene.updateTransforms();
-      await renderer.drawScene(begin);
+      if (playing) await renderer.renderFrame(begin, 0);
+      else {
+        renderer.scene.updateTransforms();
+        await renderer.drawScene(begin);
+      }
       const submitted = performance.now();
       if (capture) ctx.drawImage(canvas, 0, 0);
       await device.queue.onSubmittedWorkDone();
@@ -183,20 +241,20 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     const coldMs = performance.now() - start;
     const cold = { ...counts };
     const warm = await uploads(device.queue, instances, draw);
-    const textures = [...textureManager.textures.values()].flatMap(t => [t.texture, t.explicitTexture]).filter(Boolean);
+    const textures = loadedTextures();
     // Each assigned material in these scenes has one map. Shared legacy/sRGB maps require both uploads.
     const roomTextures = roomMaterials;
     check(textures.length === (projectId ? roomTextures : 1), 'Unexpected loaded textures ' + textures.length);
     const memory = { geometryBytes: bytes(probe.live), instanceBytes: bytes(instances),
       sampledTextureBytes: textures.reduce((sum, t) => sum + t.width * t.height * 4, 0),
       deferredColorBytes: canvas.width * canvas.height * 32 };
-    async function measure(edit) {
+    async function measure(edit, playing = false) {
       const times = [];
       for (let i = 0; i < frames; i++) {
         const begin = performance.now();
         edit?.(i);
         const editMs = performance.now() - begin;
-        const t = await draw();
+        const t = await draw(false, playing);
         times.push({ host: t.host + editMs, elapsed: t.elapsed + editMs });
       }
       return { host: stats(times.map(t => t.host)), completed: stats(times.map(t => t.elapsed)) };
@@ -236,8 +294,9 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       return { ...maps, captures, adapter: device.adapterInfo?.architecture,
         width: canvas.width, height: canvas.height };
     }
-    const still = await measure();
-    const gpuFrame = await gpuTimes(renderer, draw, frames, true);
+    const views = order ? {} : undefined;
+    const still = !order ? await measure() : undefined;
+    const gpuFrame = !order ? await gpuTimes(renderer, draw, frames, true) : undefined;
     let edit, controls;
     if (projectId) {
       if (wood) controls = {};
@@ -256,6 +315,38 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       }
       check(new Set(Object.values(captures)).size === 3, 'Duplicate camera captures');
       if (surfaces) edit = await checkRoomRuntime(nodes, device.queue, draw, batches, ctx);
+      if (order) {
+        for (const index of order) {
+          const name = names[index];
+          fixture.select(name);
+          await draw();
+          const before = counts.draws;
+          const uploadsPerFrame = await uploads(device.queue, instances, draw);
+          const draws = counts.draws - before;
+          const view = views[name] = { draws, batches: batches(), uploads: uploadsPerFrame, still: await measure() };
+          view.gpu = await gpuTimes(renderer, draw, frames, true);
+          renderer.playback.play();
+          try {
+            await draw(false, true);
+            view.playback = await measure(undefined, true);
+          } finally {
+            renderer.playback.stop();
+          }
+          if (surfaces) {
+            const target = nodes.find(n => drawable(n).material.fragBindings.defaults?.Metallic > 0);
+            const handle = (target.meshRuntime ?? target.cubeRuntime).material.parameter('Roughness');
+            try {
+              handle.value = 0.25;
+              await draw();
+              view.edit = await measure(i => { handle.value = i % 2 ? 0.25 : 0.75; });
+            } finally {
+              handle.reset();
+              await draw();
+            }
+            check(batches() === view.batches, 'Edit changed batch count after reset');
+          }
+        }
+      }
     } else {
       const left = await capture(mode + '-left');
       fixture.light.transformRuntime.setRotation(-0.42, 1.22, 0);
@@ -294,11 +385,15 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       attachmentLimit: device.limits.maxColorAttachmentBytesPerSample, adapter: device.adapterInfo?.architecture,
       width: canvas.width, height: canvas.height,
       placements: nodes.length, materials: materials.size, batches: batches(), coldMs, cold, warm, memory,
-      still, gpuFrame, controls, edit, captures };
+      still, gpuFrame, controls, edit, captures, views };
   } finally {
     trace?.stop();
-    probe.restore();
-    fixture?.dispose();
+    try {
+      fixture?.dispose();
+    } finally {
+      probe.restore();
+    }
+    if (order) check(!probe.live.size && !instances.size, 'Room retained mesh buffers');
     const error = await device.popErrorScope();
     check(!error, error?.message);
   }

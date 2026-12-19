@@ -48,6 +48,7 @@
     "madge": "clear && madge -c ./src/index.tsx",
     "knip": "clear && knip",
     "bench:geometry": "node tests/performance/run-geometry.mjs",
+    "bench:room": "node tests/performance/run-room-review.mjs",
     "bench:rendering": "node tests/performance/run-rendering.mjs",
     "bench:mesh": "node tests/performance/run-mesh.mjs",
     "bench:navigation": "node tests/performance/run-navigation.mjs",

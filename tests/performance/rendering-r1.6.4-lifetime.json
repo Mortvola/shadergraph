@@ -1,0 +1,65 @@
+{
+  "rows": [
+    {
+      "project": 14,
+      "draws": 230,
+      "geometry": 356,
+      "instances": 690,
+      "after": {
+        "geometry": 0,
+        "instances": 0,
+        "subscriptions": 0,
+        "materialItems": 100,
+        "materials": 101,
+        "textures": 100,
+        "sampledTextureBytes": 102681840
+      }
+    },
+    {
+      "project": 17,
+      "draws": 244,
+      "geometry": 356,
+      "instances": 732,
+      "after": {
+        "geometry": 0,
+        "instances": 0,
+        "subscriptions": 0,
+        "materialItems": 216,
+        "materials": 217,
+        "textures": 216,
+        "sampledTextureBytes": 216635872
+      }
+    },
+    {
+      "project": 14,
+      "draws": 230,
+      "geometry": 356,
+      "instances": 690,
+      "after": {
+        "geometry": 0,
+        "instances": 0,
+        "subscriptions": 0,
+        "materialItems": 216,
+        "materials": 217,
+        "textures": 216,
+        "sampledTextureBytes": 216635872
+      }
+    },
+    {
+      "project": 17,
+      "draws": 244,
+      "geometry": 356,
+      "instances": 732,
+      "after": {
+        "geometry": 0,
+        "instances": 0,
+        "subscriptions": 0,
+        "materialItems": 216,
+        "materials": 217,
+        "textures": 216,
+        "sampledTextureBytes": 216635872
+      }
+    }
+  ],
+  "retainedRoots": 0
+}

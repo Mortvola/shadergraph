@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R1.6.3 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). R1.6.4 is next.
+**Status — R1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). R2 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -130,12 +130,16 @@ Check off each milestone after its acceptance checks pass. Record the date, deci
   - [x] **R1.5.3 — Authoring and runtime.** Expose Clear Coat and Coat Roughness in Standard PBR and PBR Display. Verify previews, persistence, animation and runtime writes.
   - [x] **R1.5.4 — Reference materials.** Build piano lacquer and reusable walnut with independent grain, marquetry, border, scratch and varnish controls in a lab scene.
   - [x] **R1.5.5 — Regression and performance.** Compare disabled and enabled cost, first use, cached switches, uniform lifetime and matched captures against R1.4.
-- [ ] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
+- [x] **R1.6 — Music Room conversion and regression testing.** Convert representative materials in a working copy. Compare all three views. Verify save and reopen, prefab overrides, animation, runtime scripting access, batching, GPU uploads and resource lifetime. Record performance before widening the conversion.
   - [x] **R1.6.0 — Independent working copy.** Verify project isolation, asset references and matched baseline captures.
   - [x] **R1.6.1 — Piano and table.** Convert piano lacquer and walnut coffee table finishes to PBR with clear coat.
   - [x] **R1.6.2 — Representative surfaces.** Evaluate metals, fabrics, painted surfaces and flooring.
   - [x] **R1.6.3 — Editor and runtime regression.** Verify persistence, prefab overrides, animation and runtime edits.
-  - [ ] **R1.6.4 — Visual and performance review.** Compare three views, frame times, batching, uploads and resource lifetime.
+  - [x] **R1.6.4 — Visual and performance review.** Compare three views, frame times, batching, uploads and resource lifetime.
+
+#### R1.6.4 visual and performance review — December 18, 2026
+
+The [three-view comparison and measurements](rendering-r1.6.md#r164--visual-and-performance-review) close R1. Keep the representative conversion. Investigate playback and edit latency before widening it. The PBR room peaked at 14.35 ms GPU frame p95 across the trials. Include the third camera in R2 benchmarks. Scene buffers released on every switch, but the shared asset caches held 206.6 MiB of sampled textures after both projects. Define cache ownership and eviction before adding large HDR assets.
 
 #### R1.6.3 editor and runtime regression — December 18, 2026
 
@@ -351,4 +355,4 @@ A read-only run of `npm run bench:rendering -- --frames 3 14 252` matched all se
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Complete the R1.6.4 visual and performance review across all three room views. Recheck frame and lighting p95, batching, GPU uploads and resource lifetime.
+**Next step.** Plan R2 environment lighting, including HDR resource lifetime, memory limits and a repeatable playback benchmark.

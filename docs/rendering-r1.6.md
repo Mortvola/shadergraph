@@ -164,3 +164,71 @@ node tests/performance/room-copy.mjs --surfaces 14 17 /tmp/music-room-runtime.js
 ```
 
 All 187 history tests passed on December 18, 2026. The WebGPU probe passed on the reference M1, all three captures matched R1.6.2 and the project audit confirmed the saved scene and assets were unchanged. No renderer or persistence changes were needed.
+
+## R1.6.4 — Visual and performance review
+
+**Keep the current conversion and move to environment lighting.** The wood looks less orange and the table edge catches a more distinct highlight. The missing window reflection and the lack of light from the window now limit the match across several materials. Increasing the coat strength alone cannot reproduce the window. Keep the original walls and trim as controls until indirect lighting is available.
+
+### Three saved Output views
+
+Compare the same camera across the two projects. The local photographs informed this review and remain outside the repository. The third photograph was taken at a different time of day.
+
+| Reference | Geometry Study | PBR Study | What to look for |
+| --- | --- | --- | --- |
+| IMG_6756 | [Original 1](rendering-comparisons/room-1.webp) | [Converted 1](rendering-comparisons/surfaces-room-1.webp) | The table has a softer highlight near the front edge. The photograph has a much brighter continuous reflection. The dark piano face still lacks the room reflection. The bench looks red against it. The darker carpet helps ground the table, though the contact shadows have sharp edges. |
+| IMG_6757 | [Original 2](rendering-comparisons/room-2.webp) | [Converted 2](rendering-comparisons/surfaces-room-2.webp) | The less saturated wood is closer to the photograph. The brass pulls and stool hardware have lost too much sparkle. Check the rounded piano edge and brass against a bright environment before adjusting roughness. The sofa fills more of the photograph and the instrument case sits at a different angle. |
+| IMG_6761 | [Original 3](rendering-comparisons/room-3.webp) | [Converted 3](rendering-comparisons/surfaces-room-3.webp) | A highlight crosses the tabletop, but the window is absent in the finish. The photograph has cool daylight through the blind. Both renders retain the warm lighting, static mirror and flat illumination on the sofa. Use this angle to judge reflection placement. A daylight comparison needs a separate lighting setup. |
+
+### Frame costs
+
+[Four trials](../tests/performance/rendering-r1.6.4.json) on Apple M1, 8 GiB, Metal 3, Chrome 159, 1400 × 1050. Each project started in a fresh browser. Pair A ran Geometry then PBR, cameras 1 to 3. Pair B ran PBR then Geometry, cameras 3 to 1. All twelve captures and the project input hashes matched the saved R1.4 and R1.6.2 references. Opening the project through the first completed frame took 8.01 and 7.22 seconds for Geometry and 5.13 and 4.62 seconds for PBR. This includes local API and asset loading. Server and OS caches were uncontrolled.
+
+Each cell shows median / p95 milliseconds for 61 samples. GPU timestamps were sampled separately at least 155 ms apart. CPU covers transform updates through submission. Playback and edit columns include waiting for the GPU queue to finish each frame. Playback runs the playback loop in the saved static scenes. Edit alternates one metallic placement's roughness between 0.25 and 0.75 after establishing the private binding. The JSON also includes geometry pass timing, CPU costs for playback and edits, and still frame completion.
+
+| Pair | View | Project | GPU frame | GPU lighting | Still CPU | Playback completed | Edit completed |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| A | 1 | Geometry | 5.702 / 11.141 | 4.325 / 9.044 | 2 / 2.8 | 11.3 / 17.2 | — |
+| A | 1 | PBR | 6.423 / 10.879 | 5.308 / 9.437 | 3.1 / 3.7 | 15.2 / 18.4 | 16.8 / 19.2 |
+| A | 2 | Geometry | 6.16 / 11.928 | 4.915 / 9.241 | 2.2 / 4.2 | 12 / 14.7 | — |
+| A | 2 | PBR | 6.226 / 12.059 | 4.85 / 10.158 | 3.4 / 4.1 | 15.1 / 17.4 | 16.3 / 19.2 |
+| A | 3 | Geometry | 6.488 / 11.338 | 5.177 / 9.961 | 2.3 / 2.8 | 11.5 / 16.6 | — |
+| A | 3 | PBR | 6.029 / 12.255 | 4.719 / 9.896 | 3.2 / 3.8 | 11.8 / 16.6 | 16.4 / 19.1 |
+| B | 1 | Geometry | 6.75 / 9.699 | 5.636 / 8.52 | 3.6 / 4.4 | 10.3 / 14.9 | — |
+| B | 1 | PBR | 6.423 / 11.338 | 5.243 / 9.306 | 4 / 5 | 15.9 / 18.4 | 17.3 / 23.4 |
+| B | 2 | Geometry | 5.505 / 11.665 | 4.194 / 10.093 | 2.4 / 2.8 | 15.4 / 20.9 | — |
+| B | 2 | PBR | 6.488 / 10.945 | 4.981 / 9.372 | 4.1 / 5.1 | 16.6 / 22.5 | 16.4 / 20.8 |
+| B | 3 | Geometry | 6.095 / 12.124 | 5.046 / 10.093 | 2.3 / 2.9 | 13.2 / 17.1 | — |
+| B | 3 | PBR | 6.423 / 14.352 | 5.112 / 11.6 | 2.8 / 3.7 | 15.9 / 22.9 | 16.5 / 21.3 |
+
+GPU frame p95 rose in four of six comparisons. Only view 3 rose in both pairs, reaching 14.352 ms in the repeat. Lighting p95 also rose in four comparisons, with only view 1 consistently higher. These are whole-scene comparisons. They do not isolate a shader cost. Playback completion p95 rose in five comparisons and reached 22.9 ms. A live edit reached 23.4 ms. CPU submission also varied between runs.
+
+For a potential 60 Hz target, use 16.67 ms as an investigation threshold. The GPU alone stayed below that figure. Waiting for every frame to complete serializes the benchmark, so measure sustained presentation with normal frame overlap before committing to a frame budget or enabling more effects by default.
+
+### Batching, uploads and lifetime
+
+| Per scene or unchanged frame | Geometry | PBR |
+| --- | ---: | ---: |
+| Placements | 1,159 | 1,159 |
+| Assigned materials | 100 | 116 |
+| Mesh batches and draws | 230 | 244 |
+| Vertex and index bytes | 1,192,120 | 1,192,120 |
+| Allocated instance bytes | 36,800,000 | 39,040,000 |
+| Sampled texture bytes | 102,681,840 | 113,954,032 |
+| Deferred color bytes | 47,040,000 | 47,040,000 |
+| Buffer writes per frame | 692 | 734 |
+| Bytes written per frame | 191,604 | 191,604 |
+
+Every camera produced the same draw and upload counts within each project. The extra 14 batches cost 2,240,000 allocated instance bytes and 42 more writes per frame. Instance writes still account for 185,440 bytes even on a static frame. Profile dirty instance uploads and batch capacity before adding more material variants. Sampled texture sizes count four bytes per pixel for each loaded representation. These figures exclude driver overhead and other allocations.
+
+The [switch test](../tests/performance/rendering-r1.6.4-lifetime.json) opened Geometry, PBR, Geometry and PBR in one renderer. Each close released all 356 geometry buffers and 690 or 732 instance buffers and left zero material placement subscriptions. Neither project retained any of the four watched scene roots after forced collection.
+
+The managers retained 216 material items and 216 sampled textures after both projects, totaling 206.6 MiB of texture data. Counts plateaued on the second cycle. Opening projects with distinct assets can still grow the caches. Before introducing HDR environments, define which assets can outlive a project and when to evict unused textures. Retest with additional distinct projects and ensure shared resources survive while referenced.
+
+### Reproduction
+
+Start the local editor server with the projects listed above. The first command checks the saved captures, input hashes, camera settings, surface controls and resource counts. The second checks repeated disposal and cache stability in one browser. Both use the GET-only proxy. Run separately on an idle machine. Timings are observations and have no pass threshold.
+
+```sh
+npm run --silent bench:room -- --verify 14 252 17 255 > /tmp/room-review.json
+npm run --silent bench:room -- --lifetime 14 252 17 255 > /tmp/room-lifetime.json
+```
