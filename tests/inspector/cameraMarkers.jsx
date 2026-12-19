@@ -38,6 +38,10 @@ export async function verifyCameraMarkers(scene, renderer, first, sibling, draw,
     check(scene.selectedNode === sibling && scene.defaultCameraNode === first
       && other.getAttribute('aria-pressed') === 'true', 'Camera selection changed default or chose sibling');
     await frame();
+    const box = host.querySelector('[data-probe="bounds"]');
+    const fade = host.querySelector('[data-probe="fade"]');
+    check(box?.getAttribute('d') && fade?.getAttribute('d') && box.getAttribute('d') !== fade.getAttribute('d')
+      && getComputedStyle(box).pointerEvents === 'none', 'Missing or interactive reflection probe bounds');
     const guide = nearPlane().ownerSVGElement;
     const perspective = nearPlane().getAttribute('d');
     check(perspective && getComputedStyle(guide).pointerEvents === 'none'

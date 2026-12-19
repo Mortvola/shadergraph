@@ -219,7 +219,9 @@ window.verifySavedInspector = async ({
     check(live.emissionRate === 37 && !live.emissionsEnabled, 'Reset lost applied rate or local enablement');
   }
   try {
-    renderer.scene.addNode(scene.root.renderNode);
+    const mockView = store.mainView;
+    store.mainView = renderer;
+    scene.renderScene();
     view.render(<Inspector selectedNode={scene.root} />);
     await settle();
     await click('Add Component');
@@ -230,10 +232,53 @@ window.verifySavedInspector = async ({
     await settle();
     check(scene.activeProbeNode === scene.root && label('Size X')?.control.value === '5',
       'First probe did not become active or display its size');
+    const runtime = scene.probeRuntime;
+    const timeout = performance.now() + 15000;
+    while (runtime.blocked && performance.now() < timeout) await settle();
+    check(!runtime.blocked && runtime.status === 'Needs capture', runtime.blocked || 'Unexpected capture');
+    const count = scene.sceneUndo.length;
+    const job = runtime.refresh();
+    runtime.cancel();
+    await job;
+    check(runtime.status === 'Needs capture' && !renderer.probeBinding, 'Cancelled capture published');
+    const refresh = renderer.refreshProbe;
+    try {
+      renderer.refreshProbe = async () => { throw new Error('Test capture failure'); };
+      await click('Refresh');
+      check(runtime.status === 'Failed' && runtime.error === 'Test capture failure', 'Missing capture error');
+    } finally {
+      renderer.refreshProbe = refresh;
+    }
+    await click('Retry capture');
+    while (runtime.status === 'Capturing' && performance.now() < timeout) await settle();
+    check(runtime.status === 'Ready' && renderer.probeBinding && scene.sceneUndo.length === count,
+      runtime.error || 'Manual refresh created history or did not publish');
+    const captured = renderer.probeBinding;
     const size = label('Size X').control;
     type(size, '8');
     await finish(size);
     await scene.pendingSaves;
+    await settle();
+    check(runtime.status === 'Ready' && renderer.probeBinding === captured, 'Box edit invalidated radiance');
+    await scene.commitTransform(first, { translate: [4, 0, 0] });
+    await settle();
+    check(runtime.status === 'Stale' && renderer.probeBinding === captured, 'Geometry edit lost stale capture');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    await runtime.refresh();
+    check(runtime.status === 'Ready' && renderer.probeBinding !== captured, runtime.error || 'Refresh after undo');
+    await scene.stepSceneHistory('redo');
+    await settle();
+    check(runtime.status === 'Stale', 'Redo did not mark probe stale');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    await scene.commitTransform(scene.root, { translate: [2, 0, 0] });
+    await settle();
+    check(runtime.status === 'Needs capture' && !renderer.probeBinding, 'Moved probe retained its cube');
+    await scene.stepSceneHistory('undo');
+    await settle();
+    await runtime.refresh();
+    check(runtime.status === 'Ready', runtime.error || 'Capture after probe move');
     const savedProbe = await Scene.fromDescriptor(world);
     check(savedProbe.activeProbeNode?.sceneObject.components.ReflectionProbe.sizeX.get() === 8,
       'Probe size or selection did not persist');
@@ -241,7 +286,7 @@ window.verifySavedInspector = async ({
     await click('Clear Active Probe');
     await scene.pendingSaves;
     await settle();
-    check(!scene.activeProbe, 'Probe selection was not cleared');
+    check(!scene.activeProbe && !renderer.probeBinding, 'Probe selection was not cleared');
     await click('Make Active Probe');
     await scene.pendingSaves;
     await settle();
@@ -250,6 +295,9 @@ window.verifySavedInspector = async ({
     await scene.pendingSaves;
     await settle();
     check(!scene.activeProbe && !label('Size X') && !scene.saveErrors.size, 'Probe removal failed');
+    scene.removeScene();
+    store.mainView = mockView;
+    renderer.scene.addNode(scene.root.renderNode);
     view.render(<Inspector selectedNode={first} />);
     const deadline = performance.now() + 10000;
     do { await settle(); } while ((!first.cubeDrawable || !sibling.cubeDrawable)

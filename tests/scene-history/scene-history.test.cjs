@@ -462,6 +462,10 @@ const sceneEnvironment = load('src/Properties/SceneEnvironment.ts', {
   './Schema.ts': load('src/Properties/Schema.ts'),
 });
 const sceneImports = {
+  '../SceneProbeRuntime': load('src/Scene/SceneProbeRuntime.ts', {
+    '../Renderer/Gpu': { gpu: { onDeviceChanged: () => () => {} } },
+    '../Renderer/Materials/MaterialManager': { materialManager: sceneMaterials },
+  }),
   '../../Properties/SceneEnvironment': sceneEnvironment,
   '../../Environment/SceneEnvironmentRuntime': load('src/Environment/SceneEnvironmentRuntime.ts', {
     '../Properties/SceneEnvironment': sceneEnvironment,
@@ -8682,6 +8686,7 @@ const navigationProject = load('src/Project/Types/Project.ts', {
 function renderGraph(t) {
   const graph = new SceneGraph();
   store.mainView = {
+    clearProbe() { this.onProbeReset?.(); },
     addSceneNode: node => graph.addNode(node),
     removeSceneNode: (node, keepBatches) => graph.removeNode(node, keepBatches),
     clock: { restart() {} },

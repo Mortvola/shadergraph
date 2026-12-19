@@ -1,4 +1,5 @@
 import React from 'react';
+import ProbeControls from '../Scene/ProbeControls';
 import { observer } from 'mobx-react-lite';
 import { probeTarget } from '../Properties/Editing';
 import { ComponentType } from '../Renderer/Types';
@@ -32,6 +33,8 @@ export default observer(function ReflectionProbe({ owner, node }: { owner: Refle
       </button>
       {isolated && <small>Return to the scene to choose an active probe.</small>}
     </div>
+    {selected && scene.probeRuntime && <ProbeControls runtime={scene.probeRuntime} />}
+    {!isolated && !scene.activeProbe && <small>Active reflection probe · Unassigned</small>}
     <CheckboxField {...row} spec={enabled} />
     {numbers.map(spec => <NumberField key={spec.propertyPath} {...row} spec={spec} />)}
     <small>Size uses world units along the world axes. Rotation and scale do not change the box.</small>

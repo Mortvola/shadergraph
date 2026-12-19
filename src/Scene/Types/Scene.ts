@@ -1,3 +1,4 @@
+import SceneProbeRuntime from '../SceneProbeRuntime';
 import SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
 import type EnvironmentProjectItem from '../../Project/Types/EnvironmentProjectItem';
 import { descendants, SceneReferenceIndex, type ReferenceBinding, type SceneObjectReference } from '../SceneObjectReference';
@@ -427,6 +428,14 @@ class Scene implements SceneInterface {
 
   @observable.ref
   private accessor probeBinding: ReferenceBinding = { status: 'unassigned' };
+
+  @observable.ref
+  accessor probeRuntime: SceneProbeRuntime | undefined;
+
+  get probeEditPending() {
+    return this.transformSavePending || this.propertySavePending || !!this.changedPreview
+      || !!this.environmentDraft || !!this.environmentWrites.length || !!this.pendingObjectWrites.size;
+  }
 
   get activeProbe() { return this.probeState.activeProbe; }
   get activeProbeRevision() { return this.probeState.activeProbeRevision; }
@@ -2680,6 +2689,8 @@ class Scene implements SceneInterface {
         );
         runInAction(() => { this.environmentRuntime = runtime; });
         store.mainView.environment = runtime;
+        const probe = new SceneProbeRuntime(this, store.mainView);
+        runInAction(() => { this.probeRuntime = probe; });
       }
       this.renderedScene = this.root
     }
@@ -2695,6 +2706,8 @@ class Scene implements SceneInterface {
         playback.stop();
         store.mainView.playback = undefined;
       }
+      this.probeRuntime?.dispose();
+      runInAction(() => { this.probeRuntime = undefined; });
       if (this.environmentRuntime) {
         if (store.mainView.environment === this.environmentRuntime) store.mainView.environment = undefined;
         this.environmentRuntime.dispose();

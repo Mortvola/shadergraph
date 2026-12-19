@@ -94,6 +94,10 @@ class Material implements MaterialInterface {
   hasMissingTextures: boolean;
 
   private textureIds: number[];
+
+  get captureTextures() {
+    return this.textureIds.map(id => textureManager.cached(id));
+  }
   private textures: (GPUTextureView | undefined)[];
   private defaultsRevision = 0;
   private plans: Partial<Record<Slot, ReturnType<typeof compileUniforms>>> = {};

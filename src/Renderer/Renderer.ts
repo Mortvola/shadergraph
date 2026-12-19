@@ -83,6 +83,8 @@ class Renderer implements RendererInterface {
   private probe?: ProbeResources<ProbeBinding>;
 
   private probeBox?: ProbeBox;
+  onProbeReset?: () => void;
+  onProbeContextChange?: () => void;
 
   get environment() { return this.globalEnvironment; }
   set environment(value: SceneEnvironmentRuntime | undefined) {
@@ -96,6 +98,7 @@ class Renderer implements RendererInterface {
   clearProbe() {
     this.probeBox = undefined;
     this.probe?.clear();
+    this.onProbeReset?.();
   }
 
   private session?: Playback;
@@ -123,6 +126,7 @@ class Renderer implements RendererInterface {
     if (this.session === value) return;
     this.camera.stopMovement();
     this.session = value;
+    this.onProbeContextChange?.();
     this.invalidateView();
   }
 

@@ -100,6 +100,23 @@ class MaterialManager implements MaterialManagerInterface {
   materials: Map<string | number, Map<string, Material>> = new Map()
   private readonly failedMaterials = observable.map<string, FailedMaterial>(undefined, { deep: false });
   private readonly pendingMaterials = new Map<string, { request: Promise<Material>, invalidate(): void }>();
+  // Only authored material work participates. Live script and animation
+  // uniforms never touch this map or subscribe to the probe.
+  private readonly captureChanges = observable.map<number, { revision: number; pending: number; editing: boolean }>(
+    undefined, { deep: false },
+  );
+
+  captureState(id: number) { return this.captureChanges.get(id); }
+
+  private changeCapture(id: number, pending: number, commit = false, editing?: boolean) {
+    const previous = this.captureChanges.get(id);
+    runInAction(() => this.captureChanges.set(id, {
+      revision: (previous?.revision ?? 0) + Number(commit),
+      pending: (previous?.pending ?? 0) + pending,
+      editing: editing ?? previous?.editing ?? false,
+    }));
+  }
+
   private readonly saves = new SaveQueue<number>();
 
   getSaveError(id: number) {
@@ -273,8 +290,11 @@ class MaterialManager implements MaterialManagerInterface {
         }
       } finally {
         this.pendingMaterials.delete(requestKey);
+        if (replacement !== undefined) this.changeCapture(replacement, -1, true);
       }
     };
+    const replacement = existing && typeof id === 'number' ? id : undefined;
+    if (replacement !== undefined) this.changeCapture(replacement, 1);
     const request = load();
     this.pendingMaterials.set(requestKey, { request, invalidate: () => { stale = true; } });
     return request;
@@ -302,10 +322,11 @@ class MaterialManager implements MaterialManagerInterface {
   }
 
   async applyPropertyValues(item: MaterialItemInterface) {
-    await Promise.all([this.saveItem(item), this.previewPropertyValues(item)]);
+    await Promise.all([this.saveItem(item), this.previewPropertyValues(item, false)]);
   }
 
-  async previewPropertyValues(item: MaterialItemInterface) {
+  async previewPropertyValues(item: MaterialItemInterface, editing = true) {
+    this.changeCapture(item.id, 1, false, editing);
     this.refreshParameters(item.id);
     const key = JSON.stringify(item.id);
     const materials = this.materials.get(key);
@@ -318,7 +339,7 @@ class MaterialManager implements MaterialManagerInterface {
     });
     await Promise.all(updates).catch((error: unknown) => {
       console.error('Could not refresh material properties.', error);
-    });
+    }).finally(() => this.changeCapture(item.id, -1));
   }
 
   saveItem(materialItem: MaterialItemInterface): Promise<void> {
@@ -328,12 +349,13 @@ class MaterialManager implements MaterialManagerInterface {
     })) as Pick<MaterialRecordDescriptor, 'shaderId' | 'properties'>;
     const { id } = materialItem;
 
+    this.changeCapture(id, 1, false, false);
     return this.saves.enqueue(id, 'Unsaved material changes.', async () => {
       const response = await Http.patch(`/api/materials/${id}`, snapshot);
       if (!response.ok) {
         throw new Error(await response.errorMessage('The material save was rejected.'));
       }
-    });
+    }).finally(() => this.changeCapture(id, -1, true));
   }
 }
 

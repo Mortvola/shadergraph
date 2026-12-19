@@ -1,4 +1,5 @@
 import React from 'react';
+import ProbeBounds from './ProbeBounds';
 import { Lightbulb, Star, Video } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { vec4 } from 'wgpu-matrix';
@@ -228,6 +229,9 @@ const SceneOverlay = observer(function SceneOverlay(
       onLostPointerCapture={(event) => dragHandlers().onLostPointerCapture(event)}
       onWheel={(event) => { if (isDragging() || currentHandle()) event.stopPropagation(); }}
     >
+      {scene.selectedNode?.sceneObject.components.ReflectionProbe && (
+        <ProbeBounds renderer={renderer} node={scene.selectedNode} />
+      )}
       {scene.selectedNode?.sceneObject.components.Camera && (
         <CameraFrustum renderer={renderer} node={scene.selectedNode} />
       )}

@@ -163,3 +163,15 @@ The [Music Room report](../tests/performance/rendering-r2.6.4.json) uses product
 First capture took 57.9 ms. The following preparation stage took 1,069 ms including asynchronous creation of the two sampling pipelines. The timing hook reports that entire stage as filter time. Warm capture and preparation medians were 19.15 and 8.55 ms, with p95 values of 29.8 and 12.3 ms. First-use latency and the 10 ms warm filtering target remain open. Refresh should show progress and remain cancellable throughout pipeline preparation.
 
 With no active probe, the three archived Music Room cameras matched all nine reference image hashes and unchanged-frame upload counts in both orders using the R2.6.2 comparison command.
+
+## R2.6.5 — Bounds, refresh and stale indicators
+
+Implemented December 19, 2026. Select a Reflection Probe in Scene view to see its world-aligned box. The solid outline marks the outer boundary. The dashed inset shows where full influence starts, capped at the smallest half-extent. A zero fade hides the inset. The guides ignore pointer input and stay out of Output and captures.
+
+With playback and animation preview stopped, choose **Refresh** in the active probe's Inspector or the Scene panel. The editor waits for edits and asset loads to finish before enabling Refresh. During capture and pipeline preparation the panel shows progress and **Cancel capture**. Scene and Output use global fallback until publication. A failure shows the error and **Retry capture**. Refresh creates no save or undo entry. Reopening a scene requires a new capture.
+
+[SceneProbeRuntime](../src/Scene/SceneProbeRuntime.ts) watches authored inputs while a probe is active. It compares snapshots on edit notifications, outside the frame loop. Geometry, visibility, contributing transforms, lights, shadows, materials, texture orientation and global lighting can change **Ready** to **Stale**. Undo, redo and propagated edits use the same observations. A stale cube stays visible until manual refresh. Moving the origin, changing active placement, disabling or removing the probe, switching scenes or replacing the device releases it and invalidates outstanding work.
+
+Camera navigation, background display controls and playback never request capture. Size, fade and intensity update sampling on the existing cube. The first refresh may take longer while the device prepares pipelines, as measured in R2.6.4.
+
+Run `npm run test:inspector-saved` for bounds alongside camera guides, cancellation, failed capture and retry, history isolation, stale retention, movement and selection changes. Run `npm run test:scene-history` for scene and prefab editing coverage.

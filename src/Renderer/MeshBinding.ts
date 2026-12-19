@@ -10,6 +10,7 @@ import { litDescriptor } from './shaders/descriptors/LitDescriptor';
 // One binding owns the presented lease and at most one replacement. Material
 // preparation may finish out of order, so only the pending lease can publish.
 export default class MeshBinding {
+  onCaptureChange?: () => void;
   private hasError = false;
   private deviceRevision = geometryManager.deviceRevision;
   private queued?: 'microtask' | 'waiting';
@@ -58,6 +59,7 @@ export default class MeshBinding {
     if (this.queued === 'microtask') return;
     const revision = this.deviceRevision;
     this.queued = 'microtask';
+    this.onCaptureChange?.();
     // An earlier material promise may already have a continuation queued.
     // Revoke its right to publish before yielding to the microtask queue.
     this.pending?.release();
@@ -127,6 +129,7 @@ export default class MeshBinding {
         ? geometryManager.acquireMesh(runtime.geometry, id, invalidate)
         : geometryManager.acquireCube(id, invalidate);
       this.pending = lease;
+      this.onCaptureChange?.();
       previous?.release();
       const drawable = await DrawableComponent.create(lease.batch, id ?? { shaderDescriptor: litDescriptor });
       if (lease !== this.pending) return;
@@ -148,6 +151,7 @@ export default class MeshBinding {
       this.pending = undefined;
       this.setFailure(true);
     } finally {
+      this.onCaptureChange?.();
       // A late result must not release a matching slot on a replacement device.
       this.syncDevice();
       if (revision === this.deviceRevision) {

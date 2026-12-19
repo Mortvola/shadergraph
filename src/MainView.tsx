@@ -28,6 +28,11 @@ const MainView: React.FC = observer(() => {
 
   const viewport = useCameraPreview(mainView, scene?.root, graph ? undefined : project.clips);
   const { playback, mode } = viewport;
+  const probeRuntime = scene?.probeRuntime;
+  const onPreviewChange = React.useCallback((active: boolean) => {
+    viewport.onPreviewChange(active);
+    probeRuntime?.setPreview(active);
+  }, [viewport.onPreviewChange, probeRuntime]);
   const alignmentViewport = React.useMemo(() => graph ? undefined : { renderer: mainView, mode, playback },
     [graph, mainView, mode, playback]);
 
@@ -41,6 +46,7 @@ const MainView: React.FC = observer(() => {
   const pointShadowSlots = project.pointShadowSlots;
   React.useLayoutEffect(() => {
     mainView.pointShadowSlotCount = pointShadowSlots;
+    mainView.onProbeContextChange?.();
   }, [mainView, pointShadowSlots]);
   const [gpuTiming, setGpuTiming] = React.useState<GpuTimingSample | null>();
   const gpuTimingVisible = showGpuTiming && !graph && viewport.mode !== 'output';
@@ -54,6 +60,7 @@ const MainView: React.FC = observer(() => {
   const [fitShadowCascades, setFitShadowCascades] = React.useState(true);
   React.useLayoutEffect(() => {
     mainView.fitShadowCascadesToView = fitShadowCascades;
+    mainView.onProbeContextChange?.();
   }, [mainView, fitShadowCascades]);
   React.useLayoutEffect(() => {
     mainView.showShadowCascades = showShadowCascades;
@@ -216,7 +223,7 @@ const MainView: React.FC = observer(() => {
           </Container>
         </Navbar>
         <AnimationDock playback={playback} project={project} open={animationOpen && !graph} node={scene?.selectedNode}
-          onPreviewChange={viewport.onPreviewChange}
+          onPreviewChange={onPreviewChange}
           show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
           <SceneViewport renderer={mainView} scene={scene} renderScale={renderScale}
             outputAspect={framing.aspect} mode={viewport.mode} pilot={viewport.pilot}>

@@ -36,6 +36,8 @@ class DrawableComponent extends Component implements DrawableComponentInterface 
     });
   }
 
+  get authoredMaterial() { return this.shared; }
+
   get material(): Material {
     return this.shared.instance(this.materialRuntime);
   }

@@ -1,3 +1,4 @@
+import type SceneProbeRuntime from '../SceneProbeRuntime';
 import type SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
 import type {
   EnvironmentNumericField, SceneEnvironment, SceneEnvironmentState,
@@ -55,6 +56,8 @@ export interface SceneInterface {
   finishEnvironmentEdit(field: EnvironmentNumericField, cancel?: boolean): void;
   readonly environmentRuntime: SceneEnvironmentRuntime | undefined;
   readonly environmentRevision: number;
+  readonly probeRuntime?: SceneProbeRuntime;
+  readonly probeEditPending: boolean;
   readonly activeProbe: SceneObjectReference | null;
   readonly activeProbeRevision: number;
   readonly activeProbeNode: SceneNode | undefined;

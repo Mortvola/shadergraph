@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.6.4 complete, December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — R2.6.5 complete, December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -335,7 +335,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.6.2 — [Offscreen linear HDR capture](rendering-r2.6.md#r262--offscreen-linear-hdr-capture).**
   - [x] **R2.6.3 — [Roughness filtering and GPU lifetime](rendering-r2.6.md#r263--roughness-filtering-and-gpu-lifetime).**
   - [x] **R2.6.4 — [Box projection, influence and fallback](rendering-r2.6.md#r264--box-projection-influence-and-fallback).**
-  - [ ] **R2.6.5 — Bounds, refresh and stale indicators.**
+  - [x] **[R2.6.5 — Bounds, refresh and stale indicators](rendering-r2.6.md#r265--bounds-refresh-and-stale-indicators).**
   - [ ] **R2.6.6 — Integration and regression tests.**
   - [ ] **R2.6.7 — Music Room visual and performance review.**
 - [ ] **R2.7 — Optional reflections.** Compare screen-space reflections with probes at screen edges and for off-screen objects. Evaluate a planar hall mirror separately.
@@ -400,4 +400,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement [R2.6.5 bounds, refresh and stale indicators](rendering-r2.6.md#authoring-and-lifetime). Connect the active scene probe to manual capture, edit tracking and diagnostics.
+**Next step.** Implement R2.6.6 integration and regression tests across Scene, Output, previews, project switches, recovery and unchanged frames.

@@ -156,6 +156,16 @@ class SceneNode {
 
   get meshWorldBounds() { return this.binding?.worldBounds; }
   get cubeWorldBounds() { return this.liveCube && this.meshWorldBounds; }
+  private captureBinding?: ReturnType<typeof createAtom>;
+
+  get probeSurface() {
+    const binding = this.binding;
+    const atom = this.captureBinding ??= createAtom('Probe surface');
+    atom.reportObserved();
+    if (binding && !binding.onCaptureChange) binding.onCaptureChange = () => atom.reportChanged();
+    return binding;
+  }
+
   get meshLoading() { return this.binding?.loading ?? false; }
   get meshDrawable() { return this.binding?.drawable; }
   private get cubeDrawable() { return this.liveCube && this.meshDrawable; }
@@ -466,6 +476,7 @@ class SceneNode {
     this.binding = undefined;
     this.liveCube = cube?.runtime;
     this.liveMesh = mesh?.runtime;
+    this.captureBinding?.reportChanged();
     this.materialBinding?.reportChanged();
     if (!runtime) return;
     this.binding = new MeshBinding(this.renderNode, runtime,
@@ -484,6 +495,7 @@ class SceneNode {
         }
       }),
     );
+    this.captureBinding?.reportChanged();
   }
 
   // Only permanent removal tears down bindings. Reparenting within a graph

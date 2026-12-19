@@ -17,6 +17,10 @@ class TextureManager {
   private flatNormalTexture?: GPUTexture;
   private fallbackTexture: GPUTexture | undefined;
 
+  public cached(id: number) {
+    return this.textures.get(id);
+  }
+
   public async get(id: number): Promise<Texture | undefined> {
     const texture = this.textures.get(id);
     if (texture) {
