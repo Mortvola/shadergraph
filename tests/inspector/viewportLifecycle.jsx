@@ -93,7 +93,7 @@ export async function verifyViewportLifecycle(renderer, clips, scene, original) 
     const other = renderer.playback;
     await mode('output');
     original.removeScene();
-    await scene.refreshCachedCamera();
+    await scene.refreshCachedSelections();
     await show(scene);
     restored(other);
     check(scene.defaultCameraNode.parent.actualNodeId === selectedId, 'Cached return changed default placement');

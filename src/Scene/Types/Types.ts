@@ -55,6 +55,11 @@ export interface SceneInterface {
   finishEnvironmentEdit(field: EnvironmentNumericField, cancel?: boolean): void;
   readonly environmentRuntime: SceneEnvironmentRuntime | undefined;
   readonly environmentRevision: number;
+  readonly activeProbe: SceneObjectReference | null;
+  readonly activeProbeRevision: number;
+  readonly activeProbeNode: SceneNode | undefined;
+  readonly activeProbeStatus: ReferenceBinding['status'];
+  setActiveProbe(node: SceneNode | null): Promise<void>;
   readonly defaultCamera: SceneObjectReference | null;
   readonly defaultCameraRevision: number;
   readonly defaultCameraNode: SceneNode | undefined;
@@ -102,7 +107,7 @@ export interface SceneInterface {
 
   setSelected(node: SceneNode | null): void;
 
-  refreshCachedCamera(): Promise<void>;
+  refreshCachedSelections(): Promise<void>;
   renderScene(): void;
 
   removeScene(): void;
@@ -262,9 +267,10 @@ export type ObjectOverrides = {
   overrides: (ConnectedObjectOverride | PropertyOverride)[],
 }
 
+export type ProbeState = { activeProbe: SceneObjectReference | null, activeProbeRevision: number };
 export type CameraState = { defaultCamera: SceneObjectReference | null, defaultCameraRevision: number };
 
-export type SceneDescriptor = Partial<CameraState & SceneEnvironmentState> & {
+export type SceneDescriptor = Partial<CameraState & ProbeState & SceneEnvironmentState> & {
   id: number,
   name: string,
   rootNodeId: number,
@@ -372,7 +378,7 @@ export const isTreeNodeDescriptor = (r: unknown): r is TreeNodeDescriptor => (
   (r as TreeModifierDescriptor)?.rootNodeId === undefined
 )
 
-export type NodesResponse2 = Partial<CameraState & SceneEnvironmentState> & {
+export type NodesResponse2 = Partial<CameraState & ProbeState & SceneEnvironmentState> & {
   supportsInitialTransform?: boolean;
   root: {
     id: number,

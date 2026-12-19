@@ -20,11 +20,21 @@ export const editorReads = (onRead) => createServer(async (req, res) => {
   }
 });
 
+// Ignore only an untouched new selection when comparing pre-probe baselines.
+function baselineScene(body) {
+  const scene = JSON.parse(body.toString());
+  if (scene.activeProbe === null && scene.activeProbeRevision === 0) {
+    delete scene.activeProbe;
+    delete scene.activeProbeRevision;
+  }
+  return scene;
+}
+
 // R1 captured these API responses before scene environments existed. Remove
 // only the exact new defaults from the hash input. Serve original bytes to Chrome.
 export function roomBaselineInput(path, body) {
   if (!/^\/api\/(scenes\/\d+|tree-nodes\/\d+\/-?\d+)$/.test(path)) return body;
-  const { environment, environmentRevision, ...legacy } = JSON.parse(body.toString());
+  const { environment, environmentRevision, ...legacy } = baselineScene(body);
   const defaults = { assetId: null, intensity: 1, rotation: 0, backgroundMode: 'Default', backgroundIntensity: 1 };
   return environmentRevision === 0 && isDeepStrictEqual(environment, defaults)
     ? Buffer.from(JSON.stringify(legacy)) : body;
@@ -34,7 +44,7 @@ export function roomBaselineInput(path, body) {
 // Keep every other field, revision and property order in the digest.
 export function lightingBaselineInput(path, body) {
   if (!/^\/api\/(scenes\/\d+|tree-nodes\/\d+\/-?\d+)$/.test(path)) return body;
-  const scene = JSON.parse(body.toString());
+  const scene = baselineScene(body);
   if (scene.environment?.backgroundMode !== 'Default' || scene.environment.backgroundIntensity !== 1) return body;
   delete scene.environment.backgroundIntensity;
   return Buffer.from(JSON.stringify(scene));

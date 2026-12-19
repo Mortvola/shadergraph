@@ -1,9 +1,10 @@
 import { propertyDefinition } from '../../Properties/Editing';
 import type {
-  cameraProperties, cubeProperties, meshProperties, lightProperties,
+  probeProperties, cameraProperties, cubeProperties, meshProperties, lightProperties,
   particleProperties, playerProperties, transformProperties,
 } from '../../Properties/Components';
 import type { ComponentType } from '../../Renderer/Types';
+import type ReflectionProbeProps from '../../Renderer/Properties/ReflectionProbeProps';
 import type CameraProps from '../../Renderer/Properties/CameraProps';
 import type LightProps from '../../Renderer/Properties/LightProps';
 import type MeshProps from '../../Renderer/Properties/MeshProps';
@@ -15,6 +16,7 @@ import type SceneNode from '../../Scene/Types/SceneNode';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../../Scene/Types/Types';
 
 type Components = {
+  [ComponentType.ReflectionProbe]: [typeof probeProperties, ReflectionProbeProps];
   [ComponentType.Camera]: [typeof cameraProperties, CameraProps];
   [ComponentType.Light]: [typeof lightProperties, LightProps];
   [ComponentType.Mesh]: [typeof meshProperties, MeshProps];

@@ -61,6 +61,12 @@ const Scene: React.FC<PropsType> = observer(({
             <button type="button" onClick={() => scene.environmentRuntime?.retry()}>Retry environment</button>}
         </div>}
         {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}
+        {scene.rootStack.length === 1 && scene.activeProbeStatus !== 'unassigned'
+          && scene.activeProbeStatus !== 'resolved' && <div role="status">
+            Active reflection probe · {referenceLabels[scene.activeProbeStatus]}
+            <button type="button" disabled={scene.sceneHistoryPending}
+              onClick={() => void scene.setActiveProbe(null)}>Clear Active Probe</button>
+          </div>}
         {scene.rootStack.length === 1 && scene.defaultCameraStatus !== 'unassigned'
           && scene.defaultCameraStatus !== 'resolved' && <div role="status">
             Default camera · {referenceLabels[scene.defaultCameraStatus]}

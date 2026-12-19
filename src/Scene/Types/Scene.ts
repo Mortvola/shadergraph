@@ -5,6 +5,7 @@ import { ReferenceRemapper } from '../ReferenceRemapper';
 import { quatd } from 'wgpu-matrix';
 import { comparer, observable, runInAction } from 'mobx';
 import { meshProperties, type MeshShape } from '../../Properties/Mesh';
+import type ReflectionProbeProps from '../../Renderer/Properties/ReflectionProbeProps';
 import type MeshProps from '../../Renderer/Properties/MeshProps';
 import {
   readSceneEnvironment, sceneEnvironmentProperties, sceneEnvironmentState, sceneEnvironmentUpdate,
@@ -19,7 +20,7 @@ import Http from '../../Http/src';
 import SaveQueue from '../../State/SaveQueue';
 import { isTreeNodeDescriptor, type SceneDescriptor } from './Types';
 import type {
-  CameraState, InitialTransform, ItemResponse,
+  CameraState, ProbeState, InitialTransform, ItemResponse,
   ModificationEntry,
   NodeId,
   ComponentPropertyInput, ComponentPropertyOptions, ComponentPropertyTarget, ComponentPropertyValue, PropertyEdit,
@@ -140,6 +141,7 @@ type ComponentPropertyDraft = {
 
 type ComponentPresenceEdit = {
   kind: 'component-presence';
+  selectProbe?: boolean;
   added: boolean;
   objectId: number;
   componentType: ComponentType;
@@ -192,13 +194,13 @@ type ConversionEdit = {
 type SubtreeResponse = NodesResponse2 & { historyToken?: string };
 type DeleteResponse = { deletedNodeIds: number[]; historyToken?: string };
 type ReplayResponse<T> = T & { historyToken: string };
-type CameraEdit = { kind: 'default-camera', token: string };
+type SelectionEdit = { kind: 'default-camera', token: string } | { kind: 'active-probe', token: string };
 type EnvironmentEdit = { kind: 'environment', before: SceneEnvironment, after: SceneEnvironment };
 type EnvironmentChange =
   | { field: 'assetId', value: number | null }
   | { field: 'backgroundMode', value: SceneEnvironment['backgroundMode'] }
   | { field: EnvironmentNumericField, value: number };
-type SceneEdit = CameraEdit | EnvironmentEdit | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
+type SceneEdit = SelectionEdit | EnvironmentEdit | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
   | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
 function environmentLabel({ field }: EnvironmentChange) {
@@ -249,6 +251,10 @@ type TransformDraft = {
   group: TransformGroup;
   values: number[];
 };
+
+function hasProbe(node: SceneNode) {
+  return !!node.sceneObject.components[ComponentType.ReflectionProbe];
+}
 
 function hasCamera(node: SceneNode) {
   return !!node.sceneObject.components[ComponentType.Camera];
@@ -416,47 +422,92 @@ class Scene implements SceneInterface {
     });
   }
 
-  async setDefaultCamera(node: SceneNode | null) {
+  @observable.ref
+  private accessor probeState: ProbeState = { activeProbe: null, activeProbeRevision: 0 };
+
+  @observable.ref
+  private accessor probeBinding: ReferenceBinding = { status: 'unassigned' };
+
+  get activeProbe() { return this.probeState.activeProbe; }
+  get activeProbeRevision() { return this.probeState.activeProbeRevision; }
+  get activeProbeNode() { return this.probeBinding.node; }
+  get activeProbeStatus() {
+    const { status, node } = this.probeBinding;
+    const props = node?.sceneObject.components[ComponentType.ReflectionProbe] as ReflectionProbeProps | undefined;
+    return status === 'resolved' && !props?.enabled.get() ? 'inactive' : status;
+  }
+
+  private bindActiveProbe({ activeProbe, activeProbeRevision }: ProbeState) {
+    const binding: ReferenceBinding = this.root && this.rootStack.length === 1 && activeProbe
+      ? new SceneReferenceIndex(descendants(this.root, false)).bind(activeProbe, hasProbe)
+      : { status: 'unassigned' };
+    runInAction(() => {
+      this.probeState = { activeProbe, activeProbeRevision };
+      this.probeBinding = binding;
+    });
+  }
+
+  setActiveProbe(node: SceneNode | null) {
+    return this.setSelection('active-probe', node);
+  }
+
+  setDefaultCamera(node: SceneNode | null) {
+    return this.setSelection('default-camera', node);
+  }
+
+  private async setSelection(kind: SelectionEdit['kind'], node: SceneNode | null) {
     if (!this.root || this.rootStack.length !== 1 || this.sceneHistoryPending) return;
-    const address = node ? new SceneReferenceIndex(descendants(this.root, false)).repair(node, hasCamera) : null;
-    if (address === undefined || comparer.structural(this.defaultCamera, address)) return;
+    const probe = kind === 'active-probe';
+    const address = node
+      ? new SceneReferenceIndex(descendants(this.root, false)).repair(node, probe ? hasProbe : hasCamera) : null;
+    if (address === undefined || comparer.structural(probe ? this.activeProbe : this.defaultCamera, address)) return;
+    const label = probe ? 'Active Probe' : 'Default Camera';
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
     try {
-      await this.saves.enqueue('default-camera', 'Could not save the default camera.', async () => {
-        const token = await this.persistCamera({ address });
-        if (token) this.recordSceneEdit({ kind: 'default-camera', token },
-          node ? 'Set Default Camera' : 'Clear Default Camera');
+      await this.saves.enqueue(kind, 'Could not save the ' + label.toLowerCase() + '.', async () => {
+        const token = await this.persistSelection(kind, { address });
+        if (token) this.recordSceneEdit({ kind, token }, (node ? 'Set ' : 'Clear ') + label);
       });
     } finally {
       runInAction(() => { this.sceneHistoryPending = false; });
     }
   }
 
-  private async persistCamera(change: { address: SceneObjectReference | null } | { token: string }) {
-    if (this.rootStack.length !== 1) throw new Error('Return to the scene to change its default camera.');
-    const response = await Http.patch<unknown, CameraState & { historyToken?: string }>(
-      `/api/scenes/${this.id}/default-camera`, { ...change, expectedRevision: this.defaultCameraRevision },
+  private async persistSelection(kind: SelectionEdit['kind'],
+    change: { address: SceneObjectReference | null } | { token: string }) {
+    if (this.rootStack.length !== 1) throw new Error('Return to the scene to change its selection.');
+    const expectedRevision = kind === 'active-probe' ? this.activeProbeRevision : this.defaultCameraRevision;
+    const response = await Http.patch<unknown, (CameraState | ProbeState) & { historyToken?: string }>(
+      `/api/scenes/${this.id}/${kind}`, { ...change, expectedRevision },
     );
-    if (!response.ok) throw new Error(await response.errorMessage('The default camera change was rejected.'));
+    if (!response.ok) throw new Error(await response.errorMessage('The scene selection was rejected.'));
     const result = await response.body();
-    this.bindDefaultCamera(result);
+    if ('activeProbe' in result) this.bindActiveProbe(result);
+    else this.bindDefaultCamera(result);
     return result.historyToken;
   }
 
-  // The structural write and its camera revision have already committed. A failed
-  // refresh must neither reverse history nor leave a detached camera available.
-  private async refreshCamera() {
-    if (this.rootStack.length !== 1 || (!this.defaultCameraRevision && !this.defaultCamera)) return;
+  private get hasSelections() {
+    return !!(this.defaultCameraRevision || this.defaultCamera || this.activeProbeRevision || this.activeProbe);
+  }
+
+  // A structural write has already committed. Keep history on refresh failure
+  // and prevent consumers from using detached placements.
+  private async refreshSelections() {
+    if (this.rootStack.length !== 1 || !this.hasSelections) return;
     try {
-      const response = await Http.get<CameraState>(`/api/scenes/${this.id}`);
+      const response = await Http.get<CameraState & ProbeState>(`/api/scenes/${this.id}`);
       if (!response.ok) throw new Error();
-      this.bindDefaultCamera(await response.body());
-      runInAction(() => { this.saves.errors.delete('camera-refresh'); });
+      const state = await response.body();
+      this.bindDefaultCamera(state);
+      this.bindActiveProbe(state);
+      runInAction(() => { this.saves.errors.delete('selection-refresh'); });
     } catch {
       runInAction(() => {
-        this.cameraBinding = { status: 'missing' };
-        this.saves.errors.set('camera-refresh', 'Could not refresh the default camera. Reload the scene.');
+        if (this.defaultCamera) this.cameraBinding = { status: 'missing' };
+        if (this.activeProbe) this.probeBinding = { status: 'missing' };
+        this.saves.errors.set('selection-refresh', 'Could not refresh scene selections. Reload the scene.');
       });
     }
   }
@@ -473,6 +524,7 @@ class Scene implements SceneInterface {
     for (let node = pending.pop(); node; node = pending.pop()) {
       if (!add) {
         // A structural write can leave a gap before the updated default arrives.
+        if (this.activeProbeNode === node) runInAction(() => { this.probeBinding = { status: 'missing' }; });
         if (this.defaultCameraNode === node) runInAction(() => { this.cameraBinding = { status: 'missing' }; });
         node.releaseBindings();
       }
@@ -806,6 +858,9 @@ class Scene implements SceneInterface {
           throw new Error('The component is already in the requested state.');
         }
         const edit: ComponentPresenceEdit = { kind: 'component-presence', added, objectId, componentType, props: snapshot };
+        if (componentType === ComponentType.ReflectionProbe && this.rootStack.length === 1) {
+          edit.selectProbe = added ? !this.activeProbe : this.activeProbeNode === node;
+        }
         await this.persistComponentPresence(edit, false);
         this.refreshSavedObject(objectId, componentType);
         const verb = added ? 'Add' : 'Remove';
@@ -821,17 +876,24 @@ class Scene implements SceneInterface {
     const object = this.objects.get(objectId);
     if (!object) throw new Error('The scene object is unavailable.');
     const adding = edit.added !== reverting;
-    const response = await Http.put<unknown, { restoreToken?: string }>(
+    const response = await Http.put<unknown, { restoreToken?: string } & Partial<ProbeState>>(
       `/api/scene-objects/${objectId}/components/${componentType}/presence`, {
         previous: adding ? null : props,
         value: adding ? props : null,
         ...(adding && restoreToken && { restoreToken }),
+        ...(edit.selectProbe && { probeSelection: { sceneId: this.id, expectedRevision: this.activeProbeRevision } }),
       },
     );
     if (!response.ok) {
       throw new Error(await response.errorMessage('The component change was rejected.'));
     }
-    edit.restoreToken = (await response.body()).restoreToken;
+    const result = await response.body();
+    edit.restoreToken = result.restoreToken;
+    if (result.activeProbeRevision !== undefined) {
+      this.bindActiveProbe({
+        activeProbe: result.activeProbe ?? null, activeProbeRevision: result.activeProbeRevision,
+      });
+    }
     if (adding) {
       object.components.set(componentType, props);
     } else {
@@ -1461,7 +1523,7 @@ class Scene implements SceneInterface {
           const move = await node.reparent(newParent);
           if (move) {
             this.references.moved();
-            await this.refreshCamera();
+            await this.refreshSelections();
             this.recordSceneEdit({ kind: 'reparent', ...move }, 'Move ' + node.sceneObject.name.get());
           }
         } catch (error) {
@@ -1642,8 +1704,8 @@ class Scene implements SceneInterface {
             throw new Error('The scene environment changed since this edit.');
           }
           await this.persistEnvironment(reverting ? edit.before : edit.after);
-        } else if (edit.kind === 'default-camera') {
-          const token = await this.persistCamera({ token: edit.token });
+        } else if (edit.kind === 'default-camera' || edit.kind === 'active-probe') {
+          const token = await this.persistSelection(edit.kind, { token: edit.token });
           if (token) edit.token = token;
         } else if (edit.kind === 'transform') {
           propagate = this.preparePropagation(edit.objectId, ComponentType.Transform);
@@ -1673,12 +1735,12 @@ class Scene implements SceneInterface {
           await this.replayOverrideTransfer(edit, direction);
         } else if (edit.kind === 'reparent') {
           await this.replayReparent(edit, reverting);
-          await this.refreshCamera();
+          await this.refreshSelections();
         } else if (edit.kind === 'convert-prefab') {
           await this.replayConversion(edit, direction);
         } else {
           await this.replaySubtree(edit, reverting);
-          await this.refreshCamera();
+          await this.refreshSelections();
         }
         runInAction(() => {
           from.pop();
@@ -1808,6 +1870,10 @@ class Scene implements SceneInterface {
       scene.processNodeResponse(body)
       scene.supportsInitialTransform = body.supportsInitialTransform === true;
 
+      scene.probeState = {
+        activeProbe: body.activeProbe === undefined ? descriptor.activeProbe ?? null : body.activeProbe,
+        activeProbeRevision: body.activeProbeRevision ?? descriptor.activeProbeRevision ?? 0,
+      };
       scene.cameraState = {
         defaultCamera: body.defaultCamera === undefined ? descriptor.defaultCamera ?? null : body.defaultCamera,
         defaultCameraRevision: body.defaultCameraRevision ?? descriptor.defaultCameraRevision ?? 0,
@@ -2317,11 +2383,11 @@ class Scene implements SceneInterface {
   }
 
   // Another scene may have edited a shared prefab while this scene was cached.
-  // Read the hierarchy and camera from one snapshot before reusing the selection.
-  async refreshCachedCamera() {
-    if (this.rootStack.length !== 1 || (!this.defaultCamera && !this.defaultCameraRevision) || !this.root) return;
+  // Read the hierarchy and selections from one snapshot before reusing the scene.
+  async refreshCachedSelections() {
+    if (this.rootStack.length !== 1 || !this.hasSelections || !this.root) return;
     if (!await this.navigateTree(this.root.id, this.id, [], true)) {
-      throw new Error(this.treeError ?? 'Could not reload the default camera.');
+      throw new Error(this.treeError ?? 'Could not reload scene selections.');
     }
   }
 
@@ -2342,6 +2408,7 @@ class Scene implements SceneInterface {
     const previousNodes = this.nodes;
     const previousObjects = this.objects;
     let state = this.cameraState;
+    let probe = this.probeState;
     let environment = this.environmentState;
     try {
       if (reload) {
@@ -2353,6 +2420,7 @@ class Scene implements SceneInterface {
         this.objects = new Map();
         this.processNodeResponse(body);
         if (sceneId === this.id) environment = readSceneEnvironment(body, environment);
+        probe = { activeProbe: body.activeProbe ?? null, activeProbeRevision: body.activeProbeRevision ?? 0 };
         state = { defaultCamera: body.defaultCamera ?? null, defaultCameraRevision: body.defaultCameraRevision ?? 0 };
       }
       const tree = await this.createTree(nodeId, sceneId);
@@ -2371,6 +2439,7 @@ class Scene implements SceneInterface {
         this.references.clear();
         this.root = tree;
         this.bindDefaultCamera(state);
+        this.bindActiveProbe(probe);
         this.environmentState = environment;
         this.placements.clear();
         this.indexSubtree(tree, true);
@@ -2395,7 +2464,7 @@ class Scene implements SceneInterface {
   popTree() {
     const previous = this.rootStack.at(-2);
     if (!previous) return Promise.resolve(false);
-    const reload = this.rootStack.length === 2 && !!(this.defaultCamera || this.defaultCameraRevision);
+    const reload = this.rootStack.length === 2 && this.hasSelections;
     return this.navigateTree(previous.id, previous.sceneId, this.rootStack.slice(0, -2), reload);
   }
 
@@ -2483,7 +2552,7 @@ class Scene implements SceneInterface {
     } else {
       this.references.removed(node);
     }
-    await this.refreshCamera();
+    await this.refreshSelections();
   }
 
   private async replayConversion(edit: ConversionEdit, direction: 'undo' | 'redo') {
@@ -2581,6 +2650,7 @@ class Scene implements SceneInterface {
       name: this.name,
       rootNodeId: this.rootStack[0].id,
       ...this.cameraState,
+      ...this.probeState,
       ...sceneEnvironmentState.encode(this.environmentState),
     })
   }
@@ -2642,6 +2712,7 @@ class Scene implements SceneInterface {
       this.references.clear();
       this.root = undefined;
       this.cameraBinding = { status: 'unassigned' };
+      this.probeBinding = { status: 'unassigned' };
       this.rootStack = [];
       this.selectedNode = null;
       this.draggingNode = null;
@@ -2707,7 +2778,7 @@ class Scene implements SceneInterface {
           runInAction(() => { this.sceneRedo = []; });
         }
         runInAction(() => { this.removeNode(node, result.deletedNodeIds, result.historyToken); });
-        await this.refreshCamera();
+        await this.refreshSelections();
       });
       if (failure) {
         throw failure;

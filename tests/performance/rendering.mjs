@@ -12,10 +12,7 @@ import { measureMaps } from './material-maps.mjs';
 import { checkPbr, checkPbrScene } from '../rendering/pbr.mjs';
 import { checkLayout } from '../rendering/deferred-layout.mjs';
 import { outputFormat, positionFormat } from '../../src/Renderer/RenderSettings';
-import Playback from '../../src/Animation/Playback';
-import Project from '../../src/Project/Types/Project';
-import { store } from '../../src/State/store';
-import Renderer from '../../src/Renderer/Renderer';
+import { room, createViewport, waitForMeshes, drawable, names } from './room-fixture.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import { textureManager } from '../../src/Renderer/Textures/TextureManager';
@@ -25,46 +22,6 @@ import { materialLab } from '../rendering/material-lab.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size, 0);
-const drawable = n => n.meshDrawable ?? n.cubeDrawable;
-const names = ['Reference Photo', 'Reference Photo 2', 'Reference Photo 3'];
-
-export async function room(renderer, projectId, sceneId) {
-  const project = store.project = new Project();
-  await project.open(projectId);
-  const scene = await project.getAllItemsOfType('scene').find(x => x.itemId === sceneId)?.getItem();
-  check(scene?.defaultCameraNode?.sceneObject.name.get() === names[0], 'Expected the saved Reference Photo view');
-  renderer.playback = new Playback(scene.root, project.clips);
-  renderer.viewMode = 'output';
-  scene.renderScene();
-  const nodes = [];
-  const cameras = new Map();
-  function visit(node) {
-    if (node.meshRuntime || node.cubeRuntime) nodes.push(node);
-    if (node.cameraRuntime) cameras.set(node.sceneObject.name.get(), node);
-    node.children.forEach(visit);
-  }
-  visit(scene.root);
-  check(nodes.length === 1159 && names.every(name => cameras.has(name)), 'Expected the refined Geometry Study');
-  const saved = { defaultCamera: scene.defaultCamera, defaultCameraRevision: scene.defaultCameraRevision };
-  return {
-    scene, nodes,
-    cameras: names.map(name => {
-      const { cameraRuntime, transformRuntime } = cameras.get(name);
-      return { name, fieldOfView: cameraRuntime.fieldOfView,
-        translate: transformRuntime.position, rotate: transformRuntime.rotation };
-    }),
-    select(name) {
-      const node = cameras.get(name);
-      // Rebind only in this isolated browser. setDefaultCamera would enqueue a save.
-      scene.bindDefaultCamera({ ...saved, defaultCamera: { ...saved.defaultCamera, nodeId: node.id } });
-      check(scene.defaultCameraNode === node, 'Missing ' + name);
-    },
-    dispose() {
-      scene.bindDefaultCamera(saved);
-      project.releaseScenes(scene);
-    },
-  };
-}
 
 async function uploads(queue, instances, draw, target) {
   const write = queue.writeBuffer;
@@ -130,25 +87,6 @@ async function changedPixels(materials, field, value, draw, ctx) {
     materials.forEach((m, i) => m.updateProperty(GPUShaderStage.FRAGMENT, field, saved[i]));
     await draw(true);
     check(!read().some((v, i) => v !== before[i]), field + ' did not restore');
-  }
-}
-
-export async function createViewport() {
-  const renderer = store.mainView = await Renderer.create();
-  renderer.scene.removeNode(renderer.floor);
-  const canvas = document.createElement('canvas');
-  canvas.width = 1400;
-  canvas.height = 1050;
-  renderer.setCanvas(canvas);
-  renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
-  return { renderer, canvas };
-}
-
-export async function waitForMeshes(nodes, start) {
-  while (nodes.some(n => n.meshLoading || !drawable(n))) {
-    check(!nodes[0].scene.treeError && performance.now() - start < 30000,
-      nodes[0].scene.treeError || 'Scene load timed out');
-    await wait(5);
   }
 }
 

@@ -51,7 +51,7 @@ const Http = { default: Object.fromEntries(['post', 'patch', 'get', 'delete', 'p
   [method, (path, payload) => request(method.toUpperCase(), path, payload)])) };
 const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
-    Mesh: 'Mesh', AnimationPlayer: 'AnimationPlayer', Camera: 'Camera' },
+    Mesh: 'Mesh', AnimationPlayer: 'AnimationPlayer', Camera: 'Camera', ReflectionProbe: 'ReflectionProbe' },
 };
 const Light = load('src/Renderer/Drawables/Light.ts', {
   './Component': { default: class { constructor(type) { this.type = type; } } },
@@ -514,6 +514,10 @@ const sceneObjectModule = load('src/Scene/Types/SceneObject.ts', {
   '../../Renderer/Properties/LightProps': lightModule,
   '../../Renderer/Properties/CubeProps': cubeModule,
   '../../Renderer/Properties/MeshProps': { default: MeshProps },
+  '../../Renderer/Properties/ReflectionProbeProps': load('src/Renderer/Properties/ReflectionProbeProps.ts', {
+    '../../Properties/Components': componentDefinitions, './Property': properties, './PropsBase': propsBase,
+    './Types': propertyTypes,
+  }),
   '../../Renderer/Properties/CameraProps': cameraModule,
   '../../Renderer/Properties/TransformProps': load('src/Renderer/Properties/TransformProps.ts', {
     '../../Properties/Components': componentDefinitions,
@@ -10381,7 +10385,7 @@ test('closed scene references follow nested edits atomically with guarded histor
     await verify(world, initial, 6);
     await step('redo');
     await verify(world, converted, 7);
-    await reopened.refreshCachedCamera();
+    await reopened.refreshCachedSelections();
     assert.ok(!reopened.cameraPlacements.has(placement));
     assert.ok(reopened.cameraPlacements.has(reopened.defaultCameraNode));
     assert.equal(reopened.defaultCameraNode.parent.actualNodeId, second);
@@ -10391,12 +10395,12 @@ test('closed scene references follow nested edits atomically with guarded histor
     checkShot();
     assert.equal(preview.current.status, 'missing');
     await verify(world, null, 9);
-    await reopened.refreshCachedCamera();
+    await reopened.refreshCachedSelections();
     assert.equal(reopened.defaultCameraStatus, 'unassigned');
     await step('undo');
     assert.equal(preview.current.node.id, child.id);
     await verify(world, initial, 10);
-    await reopened.refreshCachedCamera();
+    await reopened.refreshCachedSelections();
     assert.equal(reopened.defaultCameraNode.parent.actualNodeId, second);
     await step('redo');
     assert.equal(preview.current.status, 'missing');
@@ -11215,5 +11219,153 @@ test('queued environment fields isolate rejected saves and protect undo while ed
   } finally {
     store.scene = undefined;
     scene.dispose();
+  }
+});
+
+test('reflection probe presence, settings and selection share history without changing the camera', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const world = await createScene(db, 'Reflection study');
+    const scene = await PropertyScene.fromDescriptor(world);
+    const defaults = componentDefinitions.probeProperties.decode();
+    const node = scene.root;
+    assert.equal(scene.activeProbeStatus, 'unassigned');
+    await scene.setComponentPresence(node, 'Camera', componentDefinitions.cameraProperties.decode());
+    await scene.setDefaultCamera(node);
+    await scene.setComponentPresence(node, 'ReflectionProbe', defaults);
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.activeProbeNode, node);
+    assert.equal(scene.activeProbeStatus, 'resolved');
+    assert.equal(scene.activeProbeRevision, 1);
+    assert.equal(references.referenceKey(scene.activeProbe), '[[],null]');
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.activeProbe, null);
+    assert.equal(node.sceneObject.components.ReflectionProbe, undefined);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.activeProbeNode, node);
+    const props = node.sceneObject.components.ReflectionProbe;
+    for (const [key, value] of Object.entries({ sizeX: 9, sizeY: 4, sizeZ: 8, intensity: 0, fadeDistance: 0, enabled: false })) {
+      scene.setComponentProperty(node, editing.probeTarget(props, key), value);
+      await scene.pendingSaves;
+      assert.deepEqual([...scene.saveErrors], []);
+      assert.equal(props[key].get(), value);
+    }
+    const saved = await PropertyScene.fromDescriptor(world);
+    assert.equal(saved.activeProbeNode, saved.root);
+    assert.equal(saved.activeProbeStatus, 'inactive');
+    assert.equal(saved.defaultCameraNode, saved.root);
+    assert.equal(saved.defaultCameraRevision, 1);
+    assert.deepEqual(saved.root.sceneObject.components.ReflectionProbe.toDescriptor(false), props.toDescriptor(false));
+    const url = '/api/scene-objects/' + world.objectId + '/components/ReflectionProbe';
+    for (const patch of [{ sizeX: 0 }, { enabled: 1 }, { fadeDistance: -1 }, { intensity: -1 }, { other: 0 }]) {
+      assert.equal((await request('PATCH', url, { ...defaults, ...patch })).status, 422);
+    }
+    await scene.setComponentPresence(node, 'ReflectionProbe', null);
+    assert.equal(scene.activeProbe, null);
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.activeProbeNode, node);
+    assert.equal(node.sceneObject.components.ReflectionProbe.sizeX.get(), 9);
+    await scene.setActiveProbe(null);
+    await saved.setActiveProbe(null);
+    assert.match(saved.saveErrors.get('active-probe'), /changed/i);
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.activeProbeNode, node);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.activeProbe, null);
+    assert.equal(scene.defaultCameraNode, node);
+  } finally {
+    await db.end();
+  }
+});
+
+test('reflection probe and camera references track separate nested placements through deletion and undo', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const source = await createScene(db, 'Probe source');
+    const base = await PropertyScene.fromDescriptor(source);
+    await base.setComponentPresence(base.root, 'ReflectionProbe', componentDefinitions.probeProperties.decode());
+    await base.setComponentPresence(base.root, 'Camera', componentDefinitions.cameraProperties.decode());
+    const outer = await createScene(db, 'Probe rig');
+    const rig = await PropertyScene.fromDescriptor(outer);
+    await rig.instantiatePrefab(source.id, rig.root);
+    const world = await createScene(db, 'Probe placements');
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    await scene.instantiatePrefab(outer.id, scene.root);
+    const [first, second] = scene.root.children.map(n => n.children[0]);
+    await scene.setDefaultCamera(first);
+    await scene.setActiveProbe(second);
+    assert.deepEqual([...scene.saveErrors], []);
+    const props = second.sceneObject.components.ReflectionProbe;
+    scene.setComponentProperty(second, editing.probeTarget(props, 'sizeZ'), 10);
+    await scene.pendingSaves;
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.deepEqual(structuredClone(props.toDescriptor(true)), { sizeZ: 10 });
+    assert.equal(first.sceneObject.components.ReflectionProbe.sizeZ.get(), 5);
+    const saved = await PropertyScene.fromDescriptor(world);
+    assert.equal(saved.activeProbeNode.parent.actualNodeId, second.parent.actualNodeId);
+    assert.equal(saved.activeProbeNode.sceneObject.components.ReflectionProbe.sizeZ.get(), 10);
+    assert.equal(saved.defaultCameraNode.parent.actualNodeId, first.parent.actualNodeId);
+    await scene.setActiveProbe(first);
+    await scene.deleteNode(first.parent);
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.activeProbe, null);
+    assert.equal(scene.defaultCamera, null);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.defaultCameraStatus, 'resolved');
+    assert.equal(scene.activeProbeNode, scene.defaultCameraNode);
+    await scene.stepSceneHistory('redo');
+    assert.equal(scene.activeProbe, null);
+    assert.equal(scene.defaultCamera, null);
+  } finally {
+    await db.end();
+  }
+});
+
+test('auto-selection uses the full prefab attachment path and follows reparenting', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const source = await createScene(db, 'Probe mount');
+    const world = await createScene(db, 'Attached probe');
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(source.id, scene.root);
+    const mount = scene.root.children[0];
+    const child = await scene.addChild(undefined, 'Attached', mount);
+    const defaults = componentDefinitions.probeProperties.decode();
+    await scene.setComponentPresence(child, 'ReflectionProbe', defaults);
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.activeProbeNode, child);
+    assert.equal(references.referenceKey(scene.activeProbe), references.referenceKey(references.referenceFor(scene.root, child)));
+    await scene.moveNode(child, scene.root);
+    assert.equal(scene.activeProbeNode, child);
+    assert.equal(scene.activeProbe.instancePath.length, 0);
+    await scene.stepSceneHistory('undo');
+    assert.equal(scene.activeProbeNode.parent, mount);
+    await scene.setComponentPresence(scene.root, 'ReflectionProbe', defaults);
+    assert.equal(scene.activeProbeNode, child);
+    const url = '/api/scenes/' + world.id + '/active-probe';
+    const invalid = await request('PATCH', url, {
+      address: references.referenceFor(scene.root, mount), expectedRevision: scene.activeProbeRevision,
+    });
+    assert.equal(invalid.status, 422);
+    await scene.setComponentPresence(child, 'ReflectionProbe', null);
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.activeProbeStatus, 'unassigned');
+    assert.ok(scene.root.sceneObject.components.ReflectionProbe);
+  } finally {
+    await db.end();
   }
 });

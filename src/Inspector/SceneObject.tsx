@@ -9,7 +9,7 @@ import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ParticleSystemProps from '../Renderer/ParticleSystem/ParticleSystemProps';
 import AnimationPlayer from '../Animation/AnimationPlayer';
-import { cameraProperties, meshProperties } from '../Properties/Components';
+import { cameraProperties, meshProperties, probeProperties } from '../Properties/Components';
 import LightProps from '../Renderer/Properties/LightProps';
 import PopupButton from './PopupButton';
 import Overrides from './Overrides';
@@ -115,6 +115,9 @@ const SceneObject: React.FC<PropsType> = observer(({
 
   const componentTypeName = (type: ComponentType) => {
     switch (type) {
+      case ComponentType.ReflectionProbe:
+        return 'Reflection Probe';
+
       case ComponentType.AnimationPlayer:
         return 'Animation Player';
 
@@ -161,6 +164,7 @@ const SceneObject: React.FC<PropsType> = observer(({
     return [
       { type: ComponentType.AnimationPlayer, name: 'Animation Player',
         create: () => new AnimationPlayer().toDescriptor(false) },
+      { type: ComponentType.ReflectionProbe, name: 'Reflection Probe', create: () => probeProperties.decode() },
       { type: ComponentType.Camera, name: 'Camera', create: () => cameraProperties.decode() },
       { type: ComponentType.Mesh, name: 'Mesh', create: () => meshProperties.decode() },
       { type: ComponentType.Light, name: 'Light', create: () => new LightProps().toDescriptor() },
@@ -220,6 +224,7 @@ const SceneObject: React.FC<PropsType> = observer(({
               disabled={componentEditPending || (
                 !!sceneObject.components[ComponentType.AnimationPlayer] && !!sceneObject.components[ComponentType.Light]
                 && !!sceneObject.components[ComponentType.ParticleSystem]
+                && !!sceneObject.components[ComponentType.ReflectionProbe]
                 && !!sceneObject.components[ComponentType.Camera] && hasShape
               )}
               onClick={handleAddClick}

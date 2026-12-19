@@ -87,6 +87,7 @@ try {
     if (asset === box) {
       components.Transform.translate = [3, 1, 0];
       components.Cube = {};
+      components.ReflectionProbe = {};
       components.Camera = {};
     }
     for (const [type, props] of Object.entries(components)) {

@@ -8,6 +8,8 @@ import type ShaderGraph from './ShaderBuilder/ShaderGraph';
 import type { ParticleSystemPropsDescriptor } from './ParticleSystem/Types';
 import type { MaterialItemInterface } from '../State/types';
 import type ParticleSystemProps from './ParticleSystem/ParticleSystemProps';
+import type ReflectionProbeProps from './Properties/ReflectionProbeProps';
+import type { ProbeDescriptor } from './Properties/ReflectionProbeProps';
 import type CameraProps from './Properties/CameraProps';
 import type { CameraDescriptor } from './Properties/CameraProps';
 import type LightProps from './Properties/LightProps';
@@ -205,6 +207,7 @@ export enum ComponentType {
   Drawable = 'Drawable',
   Light = 'Light',
   Camera = 'Camera',
+  ReflectionProbe = 'ReflectionProbe',
   RangeCircle = 'RangeCircle',
   ParticleSystem = 'ParticleSystem',
   Mesh = 'Mesh',
@@ -224,7 +227,7 @@ export interface ComponentInterface {
 }
 
 export type ComponentPropsDescriptor =
-  CameraDescriptor |
+  ProbeDescriptor | CameraDescriptor |
   PlayerDescriptor |
   LightPropsDescriptor |
   ParticleSystemPropsDescriptor |
@@ -279,7 +282,7 @@ export interface LightInterface extends ComponentInterface {
   props: LightPropsInterface;
 }
 
-export type SceneObjectComponent = CameraProps | AnimationPlayer | TransformProps | ParticleSystemProps
+export type SceneObjectComponent = ReflectionProbeProps | CameraProps | AnimationPlayer | TransformProps | ParticleSystemProps
   | LightProps | CubeProps | MeshProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {

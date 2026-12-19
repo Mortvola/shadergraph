@@ -220,11 +220,55 @@ window.verifySavedInspector = async ({
   }
   try {
     renderer.scene.addNode(scene.root.renderNode);
+    view.render(<Inspector selectedNode={scene.root} />);
+    await settle();
+    await click('Add Component');
+    const probeItem = [...document.querySelectorAll('div')].find(el => el.textContent === 'Reflection Probe');
+    check(probeItem, 'Missing Reflection Probe menu item');
+    probeItem.click();
+    await scene.pendingSaves;
+    await settle();
+    check(scene.activeProbeNode === scene.root && label('Size X')?.control.value === '5',
+      'First probe did not become active or display its size');
+    const size = label('Size X').control;
+    type(size, '8');
+    await finish(size);
+    await scene.pendingSaves;
+    const savedProbe = await Scene.fromDescriptor(world);
+    check(savedProbe.activeProbeNode?.sceneObject.components.ReflectionProbe.sizeX.get() === 8,
+      'Probe size or selection did not persist');
+    savedProbe.dispose();
+    await click('Clear Active Probe');
+    await scene.pendingSaves;
+    await settle();
+    check(!scene.activeProbe, 'Probe selection was not cleared');
+    await click('Make Active Probe');
+    await scene.pendingSaves;
+    await settle();
+    check(scene.activeProbeNode === scene.root, 'Probe was not reselected');
+    await click('Remove Reflection Probe');
+    await scene.pendingSaves;
+    await settle();
+    check(!scene.activeProbe && !label('Size X') && !scene.saveErrors.size, 'Probe removal failed');
     view.render(<Inspector selectedNode={first} />);
     const deadline = performance.now() + 10000;
     do { await settle(); } while ((!first.cubeDrawable || !sibling.cubeDrawable)
       && !scene.treeError && performance.now() < deadline);
     check(first.cubeDrawable && sibling.cubeDrawable, scene.treeError || 'Missing cubes');
+    const depth = label('Size Z').control;
+    type(depth, '7');
+    await settle();
+    check(blue('Size Z'), 'Probe override was not marked while focused');
+    await finish(depth);
+    await scene.pendingSaves;
+    await menu('Revert Override', 'Size Z');
+    check(!blue('Size Z') && depth.value === '5', 'Probe revert failed');
+    type(depth, '9');
+    await finish(depth);
+    await scene.pendingSaves;
+    await menu('Apply to Box', 'Size Z');
+    check(!blue('Size Z') && sibling.sceneObject.components.ReflectionProbe.sizeZ.get() === 9,
+      'Probe apply did not propagate to its sibling');
     const background = await center();
     check(scene.defaultCameraStatus === 'unassigned', 'First camera became the default automatically');
     await click('Make Active Camera');

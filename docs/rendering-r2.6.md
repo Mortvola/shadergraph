@@ -75,3 +75,26 @@ The prototype assumes a positive global intensity, fixed bounds and a closed roo
 - **R2.6.5** — Scene-only bounds, manual refresh, diagnostics, invalidation and retry. Verify no automatic refresh on edit or playback.
 - **R2.6.6** — Integration tests across Scene, Output, previews, undo, project switches, recovery, unchanged frames and archived controls.
 - **R2.6.7** — Review a separate room copy. Compare window placement and motion on piano, table and leather, roughness, grazing angles, leaks and fallback. Repeat the performance gates before considering automatic updates or multiple probes.
+
+## R2.6.1 — Component authoring and scene selection
+
+Implemented December 19, 2026 in the editor and game-server. Run the server migration `1732487084685_scene_active_probe` before using the updated API. Existing scenes start with a null selection and revision zero. Opening a scene does not create a probe or enqueue a save.
+
+### Inspector
+
+Select an editable 3D object and choose **Add Component → Reflection Probe**. Each object can have one probe. The first direct addition to an unassigned scene also selects that placement in the same transaction and undo step. Adding a second probe leaves the current selection intact. Use **Make Active Probe** on another placement or **Clear Active Probe** to leave the scene unassigned. Prefab placement alone never changes the selection. Return from prefab isolation to choose the scene's active placement.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| Enabled | On | Turning this off retains the saved selection and marks it inactive. |
+| Size X, Y, Z | 5, 3, 5 | Full dimensions along the world axes, each at least 0.000001 scene units. |
+| Fade Distance | 0.3 | Interior distance from the nearest wall. Zero requests a hard edge. |
+| Intensity | 1 | Nonnegative multiplier for local specular radiance. |
+
+The numeric ceiling is 1e20. Each axis is a separate authored property so a placement can override one dimension and inherit the others. The normal blue label menu provides Apply and Revert. The properties have no animation, script or per-frame observers. This milestone saves configuration only. Visible bounds, refresh controls and rendered reflections come later.
+
+### Persistence and checks
+
+- The server stores component fields with ordinary component data. The scene owns `activeProbe` and `activeProbeRevision`. The active probe and default camera have separate revision checks and history tokens. Structural history identifies changes by scene and selection type. Older camera history retains its meaning.
+- A selected placement is identified by prefab boundaries and stable node ID. Removing its component directly clears the selection in the same undo step. Deleting its subtree clears it without choosing another probe. Undo restores the specific placement. A missing or incompatible target can be cleared from the Scene panel.
+- Run `npm run test:scene-history` and `npm run test:inspector-saved` with the sibling game-server checkout. Tests cover invalid values, stale edits, selection history, nested placement overrides, camera independence, deletion, reparenting and reload. The browser test also checks focused override labels, Apply and Revert. Run `npm run test:environments` to check baseline digest handling. Only an untouched null probe selection at revision zero is excluded from pre-probe comparison inputs.

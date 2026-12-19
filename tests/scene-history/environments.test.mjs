@@ -410,6 +410,20 @@ test('lighting hashes remove only the new default brightness from scene and tree
   assert.deepEqual(lightingBaselineInput('/api/materials/1', body()), body());
 });
 
+test('pre-probe hashes ignore only a null selection at revision zero', () => {
+  const defaults = readSceneEnvironment({});
+  const encode = probe => Buffer.from(JSON.stringify({ ...defaults, ...probe }));
+  for (const hash of [roomBaselineInput, lightingBaselineInput]) {
+    for (const path of ['/api/scenes/1', '/api/tree-nodes/1/-1']) {
+      const original = hash(path, encode({}));
+      assert.deepEqual(hash(path, encode({ activeProbe: null, activeProbeRevision: 0 })), original);
+      assert.notDeepEqual(hash(path, encode({ activeProbe: null, activeProbeRevision: 1 })), original);
+      assert.notDeepEqual(hash(path, encode({ activeProbe: { instancePath: [], nodeId: null },
+        activeProbeRevision: 0 })), original);
+    }
+  }
+});
+
 test('scene environment playback has bounded uploads and releases resources across projects', async () => {
   const source = env.HDR_FILE ? await readFile(env.HDR_FILE) : constantPanorama(2048);
   const fixtures = [];

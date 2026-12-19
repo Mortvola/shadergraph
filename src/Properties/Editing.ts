@@ -1,3 +1,5 @@
+import type ReflectionProbeProps from '../Renderer/Properties/ReflectionProbeProps';
+import type { ProbeSettings } from '../Renderer/Properties/ReflectionProbeProps';
 import type CameraProps from '../Renderer/Properties/CameraProps';
 import { validClipRange, type CameraSettings } from '../Renderer/CameraRuntime';
 import type MeshProps from '../Renderer/Properties/MeshProps';
@@ -6,7 +8,7 @@ import { resolveGeometry, shapeDefinition } from '../Renderer/Drawables/Shapes/S
 import type CubeProps from '../Renderer/Properties/CubeProps';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
-import { cameraProperties, createPropertyRegistry, cubeProperties, lightProperties } from './Components';
+import { cameraProperties, createPropertyRegistry, cubeProperties, lightProperties, probeProperties } from './Components';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../Scene/Types/Types';
 
 const definitions = createPropertyRegistry();
@@ -147,6 +149,18 @@ export function lightTarget<K extends keyof LightPropsInterface>(
       if (key === 'spotInnerAngle') return Number(value) <= props.spotOuterAngle;
       if (key === 'spotOuterAngle') return Number(value) >= Math.min(props.spotInnerAngle, props.spotOuterAngle);
       return true;
+    },
+  };
+}
+
+export function probeTarget<K extends keyof ProbeSettings>(owner: ReflectionProbeProps, key: K) {
+  return {
+    componentType: ComponentType.ReflectionProbe, owner, path: [key],
+    defaultValue: probeProperties.fields[key].defaultValue as ProbeSettings[K],
+    field: {
+      get: () => owner[key].get() as ProbeSettings[K],
+      get override() { return owner[key].override; },
+      replace: (value: ProbeSettings[K], override: boolean) => owner.applyModifications({ [key]: value }, override),
     },
   };
 }

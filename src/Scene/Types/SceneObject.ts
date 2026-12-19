@@ -14,6 +14,7 @@ import TransformProps from '../../Renderer/Properties/TransformProps';
 import type SceneNode from './SceneNode';
 import ParticleSystemProps from '../../Renderer/ParticleSystem/ParticleSystemProps';
 import { type ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
+import ReflectionProbeProps, { type ProbeDescriptor } from '../../Renderer/Properties/ReflectionProbeProps';
 import CameraProps, { type CameraDescriptor } from '../../Renderer/Properties/CameraProps';
 import LightProps from '../../Renderer/Properties/LightProps';
 import MeshProps, { type MeshPropsDescriptor } from '../../Renderer/Properties/MeshProps';
@@ -95,6 +96,10 @@ class SceneObject implements SceneObjectInterface {
         this.components[componentType] = new CubeProps(descriptor as CubePropsDescriptor);
         break;
 
+      case ComponentType.ReflectionProbe:
+        this.components[componentType] = new ReflectionProbeProps(descriptor as ProbeDescriptor);
+        break;
+
       case ComponentType.Camera:
         this.components[componentType] = new CameraProps(descriptor as CameraDescriptor);
         break;
@@ -148,6 +153,12 @@ class SceneObject implements SceneObjectInterface {
             (component as CubeProps).applyModifications(componentDescriptor as CubePropsDescriptor, override, reset);
             break;
           }
+
+          case ComponentType.ReflectionProbe:
+            (component as ReflectionProbeProps).applyModifications(
+              componentDescriptor as ProbeDescriptor, override, reset,
+            );
+            break;
 
           case ComponentType.Camera:
             (component as CameraProps).applyModifications(componentDescriptor as CameraDescriptor, override, reset);

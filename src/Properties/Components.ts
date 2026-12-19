@@ -41,6 +41,15 @@ export const cameraProperties = defineComponent('Camera', {
   farClip: field(numeric(-1e20, 1e20), 1000, live),
 });
 
+export const probeProperties = defineComponent('ReflectionProbe', {
+  enabled: field(flag, true),
+  sizeX: field(numeric(1e-6, 1e20), 5),
+  sizeY: field(numeric(1e-6, 1e20), 3),
+  sizeZ: field(numeric(1e-6, 1e20), 5),
+  fadeDistance: field(numeric(0, 1e20), 0.3),
+  intensity: field(numeric(0, 1e20), 1),
+});
+
 export const cubeProperties = defineComponent('Cube', {
   castShadows: field(flag, true, live),
   materialId: field(optional(assetReference('Material', { allowZero: true })), undefined, live),
@@ -73,6 +82,7 @@ export function createPropertyRegistry() {
   const registry = new PropertyRegistry();
   registry.register(lightProperties);
   registry.register(cameraProperties);
+  registry.register(probeProperties);
   registry.register(cubeProperties);
   registry.register(meshProperties);
   registry.register(transformProperties);

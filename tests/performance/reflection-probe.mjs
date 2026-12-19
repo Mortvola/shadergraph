@@ -6,7 +6,7 @@ import { encodeSpecular, specularPipeline } from '../../src/Environment/Specular
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { radianceBytes, environmentLimits } from '../../src/Environment/EnvironmentMemory';
 import { check } from '../inspector/input.mjs';
-import { room, createViewport, waitForMeshes } from './rendering.mjs';
+import { room, createViewport, waitForMeshes } from './room-fixture.mjs';
 import { gpuTimes, stats } from './frame-times.mjs';
 
 const size = 256;
