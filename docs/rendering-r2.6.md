@@ -144,3 +144,22 @@ Run `node tests/performance/run-reflection-probe.mjs` with the local study API. 
 | [Browser scheduler yield](../tests/performance/rendering-r2.6.3-repeat.json) | 59.8 / 11.6 | 20.35 / 22.5 | 7.1 / 10.3 | 1.9 |
 
 Use the browser scheduler to yield between faces where available, with a timer fallback. Run-to-run variation also affected GPU costs, so this comparison cannot isolate the scheduling effect. The repeat met the warm capture target. Filtering still exceeded 10 ms at p95, and first-face host time reached 10 ms. Recheck those costs and the earlier cold-start delay during Refresh integration.
+
+## R2.6.4 — Box projection, influence and fallback
+
+Implemented December 19, 2026. Scene and Output now sample the same ready probe on opaque PBR surfaces. `Renderer.refreshProbe(origin, isCurrent, settings)` accepts decoded component settings and defaults to the schema values. Call `updateProbeSettings(settings)` for influence changes. The renderer can display a manually prepared capture. The Inspector command, scene revision tracking and box guides follow in R2.6.5.
+
+- The [lighting shader](../src/Renderer/shaders/functions/environmentLighting.ts) transforms the receiver as a point and the reflection as a direction. For receivers strictly inside the box, it finds the first wall by comparing the reciprocal exit times. A parallel ray contributes zero along that axis. The cube lookup points from the capture center to the exit.
+- The nearest wall sets the blend weight. Fade is capped at the smallest half-extent. Zero fade gives full influence inside and none on the boundary. Global panorama yaw affects only global lookups. Global and local intensities scale their radiance independently before interpolation. Base and coat each use their own roughness and each cube's actual level count.
+- Global diffuse, AO, direct lighting, shadows and the background retain their existing roles. Without a panorama the local variant uses the shared BRDF table and zero distant radiance. Zero global intensity still permits local reflections. With no enabled probe the renderer uses the original global or direct path. Capture, camera previews, checkerboards and shadow diagnostics skip local sampling.
+- [ProbeLighting](../src/Renderer/RenderPasses/ProbeLighting.ts) prepares two pipelines asynchronously during refresh and caches them per device. The combined variant uses 14 sampled textures. Scene bindings stay with the capture. Settings edits pack center, fade, half-extents and intensity into two vec4s and coalesce into one 32-byte write before the next enabled draw. Steady frames reuse the group and uniform.
+
+### Sampling checks
+
+Run `npm run test:hdr`, `node tests/rendering/run.mjs` and `npm run test:environments`. The [linear GPU checks](../tests/rendering/probe-lighting.mjs) compare translated, rotated, off-axis and orthographic receivers against the independent ray/plane reference. They also exercise exact boundaries, parallel rays, fade limits, missing and dark global maps, distinct mip counts, coat transmission and coalesced edits. The viewport checks exercise a shared capture across Scene and Output, resizing without recapture, background preservation and release.
+
+The [Music Room report](../tests/performance/rendering-r2.6.4.json) uses production shading and injects timing instrumentation only. Run `node tests/performance/run-reflection-probe.mjs` with the local study API. On Chrome 159 and Metal 3 both local trials changed 610,926 of 1,470,000 Reference Photo pixels. Returning to global lighting restored every pixel. Median deferred lighting times in global, local, local, global order were 11.796, 11.665, 10.879 and 10.027 ms. These short runs establish a visible, reversible change. R2.6.7 still needs to assess visual accuracy and sustained frame costs.
+
+First capture took 57.9 ms. The following preparation stage took 1,069 ms including asynchronous creation of the two sampling pipelines. The timing hook reports that entire stage as filter time. Warm capture and preparation medians were 19.15 and 8.55 ms, with p95 values of 29.8 and 12.3 ms. First-use latency and the 10 ms warm filtering target remain open. Refresh should show progress and remain cancellable throughout pipeline preparation.
+
+With no active probe, the three archived Music Room cameras matched all nine reference image hashes and unchanged-frame upload counts in both orders using the R2.6.2 comparison command.

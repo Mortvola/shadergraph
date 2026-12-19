@@ -54,7 +54,7 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
     const pass = new CombinePass(...views, directional, [], spot, capture);
     if (capture) await pass.prepareCapture(false);
     async function pixel(binding, { metal = 0, ao = 1, coverage = 0, roughness, coatRoughness,
-      empty = false, pose, x = 0, ortho = false, rotation = 0, timer,
+      empty = false, probe, pose, x = 0, ortho = false, rotation = 0, timer,
       base = [1, 1, 1], decal = [0, 0, 0, 0], spotOccluded,
       translation = [0, 0, 0], lights = 0, occluded = false, debug = false, checker = false, legacy = false } = {}) {
       write(uniforms[0], ortho ? mat4.ortho(-1, 1, -1, 1, 0.1, 100) : mat4.perspective(1, 1, 0.1, 100));
@@ -91,7 +91,7 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
           { view, clearValue: colors[i], loadOp: 'clear', storeOp: 'store' },
         ] }).end();
       }
-      pass.render(output.createView(), encoder, frame, checker, debug, timer?.writes, !!coverage, binding);
+      pass.render(output.createView(), encoder, frame, checker, debug, timer?.writes, !!coverage, binding, probe);
       if (timer) return timer.measure(encoder);
       encoder.copyTextureToBuffer({ texture: output }, { buffer: read }, [1, 1]);
       device.queue.submit([encoder.finish()]);
@@ -100,7 +100,7 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
       read.unmap();
       return rgb;
     }
-    await verify(pixel);
+    await verify(pixel, pass);
   } finally {
     for (const resource of resources) resource.destroy();
     const error = await device.popErrorScope();

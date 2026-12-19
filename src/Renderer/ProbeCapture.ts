@@ -1,3 +1,4 @@
+import { type ProbeBox, ProbeLighting } from './RenderPasses/ProbeLighting';
 import { mat4 } from 'wgpu-matrix';
 import { brdfTable } from '../Environment/BrdfTable';
 import { encodeSpecular, specularPipeline } from '../Environment/SpecularCube';
@@ -121,7 +122,7 @@ export async function captureFaces(build: EnvironmentBuild, position: readonly n
     });
   }
   current();
-  return cube;
+  return { cube, combine };
 }
 
 // The box is two vec4s (center/fade and half-extents/intensity). The sampling
@@ -129,14 +130,16 @@ export async function captureFaces(build: EnvironmentBuild, position: readonly n
 export const probeResidentBytes = probeBytes + 32;
 
 export async function filterProbe(build: EnvironmentBuild, cube: GPUTexture, origin: readonly number[],
-  current: () => boolean) {
+  combine: CombinePass, box: ProbeBox, current: () => boolean) {
   const { device, signal } = build;
   const check = () => {
     signal.throwIfAborted();
     if (!current() || gpu.d !== device) throw new DOMException('Obsolete probe filter', 'AbortError');
   };
   check();
-  const [pipeline, brdf] = await Promise.all([specularPipeline(device), brdfTable()]);
+  const [pipeline, brdf, variants] = await Promise.all([
+    specularPipeline(device), brdfTable(), combine.prepareProbeLighting(),
+  ]);
   check();
   const binding = await checked(device, () => {
     const uniform = build.allocate(32, 'resident', () => device.createBuffer({
@@ -149,7 +152,8 @@ export async function filterProbe(build: EnvironmentBuild, cube: GPUTexture, ori
     encodeSpecular(device, encoder, pipeline, cube, source, sampler);
     const specular = cube.createView({ dimension: 'cube' });
     device.queue.submit([encoder.finish()]);
-    return { origin, cube, specular, brdf, uniform };
+    const probe = { origin, cube, specular, brdf, uniform };
+    return { ...probe, lighting: new ProbeLighting(variants, box, probe) };
   });
   // Only the background job waits. Keep the renderer on global lighting until
   // the entire mip chain has completed and the generation is still current.

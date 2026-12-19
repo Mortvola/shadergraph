@@ -1,3 +1,4 @@
+import { prepareProbeLighting, type ProbeLighting } from './ProbeLighting';
 import type { SceneEnvironmentBinding } from '../../Environment/SceneEnvironmentRuntime';
 import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
@@ -192,8 +193,12 @@ class CombinePass {
     this.capturePipeline = await pending;
   }
 
+  prepareProbeLighting() {
+    return prepareProbeLighting(gpu.device, lighting => this.descriptor(false, false, true, lighting));
+  }
+
   private descriptor(checkerboard: boolean, showShadowCascades: boolean, coat: boolean,
-    environment?: EnvironmentLighting) {
+    environment?: Pick<EnvironmentLighting, 'layout' | 'shader'>) {
     const shaderModule = environment?.shader ?? gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: this.capture ? deferredCombineShader(false, true) : deferredCombine,
@@ -247,6 +252,7 @@ class CombinePass {
     timestampWrites?: GPURenderPassTimestampWrites,
     needsCoatDecoder = false,
     binding?: SceneEnvironmentBinding,
+    probe?: ProbeLighting,
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
@@ -272,6 +278,9 @@ class CombinePass {
       pipeline = this.cascadeDebugPipeline ??= this.createPipeline(false, true);
     } else if (checkerboard) {
       pipeline = this.checkerboardPipeline ??= this.createPipeline(true);
+    } else if (probe?.box.enabled) {
+      pipeline = probe.pipeline(binding);
+      environmentGroup = probe.bind(gpu.device, binding);
     } else if (binding) {
       const lighting = this.environment ??= new EnvironmentLighting();
       pipeline = needsCoatDecoder

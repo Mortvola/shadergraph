@@ -4,6 +4,7 @@ import { brdf, indirectLighting } from './specular-reference.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
 import { check } from '../inspector/input.mjs';
 import { close, withDiffusePass } from './diffuse-pass.mjs';
+import { verifyProbeLighting } from './probe-lighting.mjs';
 import { verifyCombined } from './specular-acceptance.mjs';
 import { diffuseLighting } from './diffuse-reference.mjs';
 
@@ -37,7 +38,7 @@ window.verifyLinearDiffuse = async () => {
   const black = [0, 0, 0];
   let results;
   try {
-    await withDiffusePass(async pixel => {
+    await withDiffusePass(async (pixel, pass) => {
       faces(Array(6).fill(white));
       settings(1);
       for (const options of [{}, { ao: 0.5 }, { metal: 0.5 }, { metal: 1 }, { x: 40 }, { x: 40, ortho: true },
@@ -120,6 +121,7 @@ window.verifyLinearDiffuse = async () => {
         faces(colors);
         for (const level of [0, 1, 2]) mip(level, colors);
       });
+      await verifyProbeLighting(pixel, pass, binding, { mip, faces, settings });
     }, true);
     return results;
   } finally {

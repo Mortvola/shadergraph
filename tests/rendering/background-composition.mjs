@@ -168,6 +168,26 @@ export async function verifyComposition(binding, set) {
     const far = await capture(renderer, [-0.55, -0.88, 0.12]);
     close(near(5), probe(5), 'Near plane');
     check(!same(far(5), near(5)), 'Missing opaque cube beyond near plane');
+
+    const box = { enabled: true, sizeX: 8, sizeY: 8, sizeZ: 8, intensity: 8, fadeDistance: 0.5 };
+    await renderer.refreshProbe([0, 1.25, 2], () => true, box);
+    const captured = renderer.probeBinding;
+    for (const mode of ['output', 'scene']) {
+      renderer.viewMode = mode;
+      renderer.updateProbeSettings({ ...box, enabled: false });
+      const control = await draw(1);
+      renderer.updateProbeSettings(box);
+      const local = await draw(1);
+      check(!same(control, local), 'Missing reflections in ' + mode);
+      check(same(pixel(control, 0, 0), pixel(local, 0, 0)), 'Probe changed the background');
+      check(same(local, await draw(1)), 'Unstable reflections in ' + mode);
+      renderer.updateProbeSettings({ ...box, sizeZ: 0.1 });
+      check(same(control, await draw(1)), 'Outside box fallback in ' + mode);
+      check(renderer.probeBinding === captured, 'View or box edit replaced the probe');
+    }
+    renderer.viewMode = 'output';
+    renderer.clearProbe();
+    check(same(baseline, await draw(1)), 'Release did not restore Output');
   } finally {
     stop();
     lab.dispose();

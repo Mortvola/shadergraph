@@ -8,34 +8,6 @@ import { room, createViewport, waitForMeshes } from './room-fixture.mjs';
 import { gpuTimes, stats } from './frame-times.mjs';
 
 const origin = [0, 1.25, 0];
-// Fixed positive global gain in the study. Apply it only to the global terms.
-// Projection is in world space, independent of panorama yaw.
-function localShader(code) {
-  return code.replace('fn indirectLighting(surface:', `
-    struct Box { center: vec3f, fade: f32, extent: vec3f, gain: f32 }
-    @group(2) @binding(5) var localCube: texture_cube<f32>;
-    @group(2) @binding(6) var<uniform> box: Box;
-    fn localLight(global: vec3f, hit: vec3f, weight: f32, rough: f32) -> vec3f {
-      if (weight <= 0.0) { return global; }
-      let level = f32(textureNumLevels(localCube) - 1u) * rough;
-      return mix(global, textureSampleLevel(localCube, environmentSampler, hit, level).rgb * box.gain, weight);
-    }
-    fn indirectLighting(position: vec3f, surface:`)
-    .replace('indirectLighting(surface, normal', 'indirectLighting(position, surface, normal')
-    .replace('let reflected = textureSampleLevel', `
-      let p = (inverseViewMatrix * vec4f(position, 1)).xyz - box.center;
-      let d = (inverseViewMatrix * vec4f(reflect(-viewDir, normal), 0)).xyz;
-      let margin = box.extent - abs(p);
-      let weight = saturate(min(margin.x, min(margin.y, margin.z)) / box.fade);
-      let distances = (box.extent - sign(d) * p) / max(abs(d), vec3f(1e-8));
-      let hit = p + d * min(distances.x, min(distances.y, distances.z));
-      let reflected = textureSampleLevel`)
-    .replace('diffuse + reflected * specular',
-      'diffuse * intensity + localLight(reflected * intensity, hit, weight, roughness.x) * specular')
-    .replace('coatLight * coat,', 'localLight(coatLight * intensity, hit, weight, roughness.y) * coat,')
-    .replace('return indirect * intensity;', 'return indirect;');
-}
-
 async function readFaces(device, cube, mipLevel) {
   const width = size >> mipLevel;
   const bytesPerRow = Math.ceil(width * 8 / 256) * 256;
@@ -74,7 +46,6 @@ window.probeStudy = async (project, scene) => {
   document.body.append(canvas);
   const start = performance.now();
   const fixture = await room(renderer, project, scene);
-  window.probeShader = code => code;
   device.pushErrorScope('validation');
   try {
     await waitForMeshes(fixture.nodes, start);
@@ -99,7 +70,7 @@ window.probeStudy = async (project, scene) => {
       samples.push([submitted - begin, captured - begin, performance.now() - captured]);
       check(environmentCubes.usage.residentBytes === resident, 'Unexpected probe residency');
     }
-    const { cube, specular: full, uniform: box } = renderer.probeBinding;
+    const { cube } = renderer.probeBinding;
     result.peak = environmentCubes.usage.peakBytes;
     check(result.peak <= environmentLimits.peakBytes, 'Probe exceeded peak budget');
     result.firstMs = samples.shift();
@@ -120,8 +91,6 @@ window.probeStudy = async (project, scene) => {
     canvas.height = 1050;
     renderer.setViewportPixelSize(canvas.width, canvas.height, 4 / 3);
     fixture.select('Reference Photo');
-    window.probeBox = box;
-    device.queue.writeBuffer(box, 0, new Float32Array([...origin, 0.3, 2.6, 1.5, 3.2, 1]));
     const draw = async () => {
       await renderer.drawScene(0);
       await device.queue.onSubmittedWorkDone();
@@ -138,9 +107,9 @@ window.probeStudy = async (project, scene) => {
     let baseline;
     result.trials = [];
     for (const local of [false, true, true, false]) {
-      window.localCube = local ? full : undefined;
-      window.probeShader = local ? localShader : code => code;
-      if (renderer.combinePass) renderer.combinePass.environment = undefined;
+      renderer.updateProbeSettings({
+        enabled: local, sizeX: 5.2, sizeY: 3, sizeZ: 6.4, fadeDistance: 0.3, intensity: 1,
+      });
       const begin = performance.now();
       await draw();
       const firstMs = performance.now() - begin;

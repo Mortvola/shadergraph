@@ -1,3 +1,6 @@
+import { probeProperties } from '../Properties/Components';
+import type { ProbeSettings } from './Properties/ReflectionProbeProps';
+import { ProbeBox } from './RenderPasses/ProbeLighting';
 import type { EnvironmentBuild } from '../Environment/EnvironmentMemory';
 import ProbeResources from '../Environment/ProbeResources';
 import { captureFaces, filterProbe, probeResidentBytes, type ProbeBinding } from './ProbeCapture';
@@ -79,6 +82,8 @@ class Renderer implements RendererInterface {
   private globalEnvironment?: SceneEnvironmentRuntime;
   private probe?: ProbeResources<ProbeBinding>;
 
+  private probeBox?: ProbeBox;
+
   get environment() { return this.globalEnvironment; }
   set environment(value: SceneEnvironmentRuntime | undefined) {
     if (this.globalEnvironment === value) return;
@@ -89,6 +94,7 @@ class Renderer implements RendererInterface {
   get probeBinding() { return this.probe?.binding; }
 
   clearProbe() {
+    this.probeBox = undefined;
     this.probe?.clear();
   }
 
@@ -643,15 +649,20 @@ class Renderer implements RendererInterface {
     return { shadowDirection, pointShadowLights, spotShadowLight };
   }
 
-  // The scene supplies selection and edit revision checks. Snapshot renderer
-  // inputs before enqueueing, since global preparation may still be running.
-  refreshProbe(position: readonly number[], isCurrent: () => boolean) {
+  updateProbeSettings(settings: ProbeSettings) {
+    this.probeBox?.update(settings);
+  }
+
+  // Snapshot renderer inputs and scene revision checks before enqueueing,
+  // since global preparation may still be running.
+  refreshProbe(position: readonly number[], isCurrent: () => boolean, settings = probeProperties.decode()) {
     const origin = Object.freeze([...position]);
     const current = this.probeGuard(isCurrent);
+    const box = this.probeBox = new ProbeBox(origin, settings);
     this.probe ??= new ProbeResources();
     return this.probe.refresh(gpu, probeResidentBytes, current, async build => {
-      const cube = await this.encodeProbeFaces(build, origin, current);
-      return filterProbe(build, cube, origin, current);
+      const { cube, combine } = await this.encodeProbeFaces(build, origin, current);
+      return filterProbe(build, cube, origin, combine, box, current);
     });
   }
 
@@ -668,8 +679,8 @@ class Renderer implements RendererInterface {
       && shadows.length === this.pointShadows.length && shadows.every((pass, i) => pass === this.pointShadows[i]);
   }
 
-  captureProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
-    return this.encodeProbeFaces(build, origin, this.probeGuard(isCurrent));
+  async captureProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
+    return (await this.encodeProbeFaces(build, origin, this.probeGuard(isCurrent))).cube;
   }
 
   private encodeProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
@@ -884,6 +895,7 @@ class Renderer implements RendererInterface {
           timedFrame?.recordPass('Deferred lighting'),
           needsCoatDecoder,
           this.environment?.binding,
+          this.mode === 'camera' ? undefined : this.probeBinding?.lighting,
         )
 
         const bloomView = this.bloomPass?.bloomTextureView

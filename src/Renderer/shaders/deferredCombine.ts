@@ -1,4 +1,4 @@
-import { environmentLighting, environmentResources } from './functions/environmentLighting';
+import { environmentLighting, environmentResources, probeLighting } from './functions/environmentLighting';
 import { decodeCoat } from './functions/coat';
 import { octFold, pbrLighting } from './functions/pbr';
 import { common } from './common';
@@ -111,9 +111,11 @@ fn probeRadiance(rgb: vec3f) -> vec4f {
 `;
 
 // Keep the direct-only shader independent of environment resources and AO loads.
-export function deferredCombineShader(environment: boolean, capture = false) {
-  const indirect = environment ? ' + indirectLighting(surface, normal, viewDir, ao, roughness)' : '';
-  const environmentInputs = environment ? ', ao: f32, roughness: vec2f' : '';
+export function deferredCombineShader(environment: boolean, capture = false, probe = false) {
+  const indirectEnabled = environment || probe;
+  const indirect = probe ? ' + indirectLighting(surface, normal, viewDir, ao, roughness, position)'
+    : environment ? ' + indirectLighting(surface, normal, viewDir, ao, roughness)' : '';
+  const environmentInputs = indirectEnabled ? ', ao: f32, roughness: vec2f' : '';
   return /*wgsl*/`
 ${common}
 
@@ -124,7 +126,7 @@ ${octFold}
 ${decodeCoat}
 ${pbrLighting}
 ${capture ? captureFunctions : ''}
-${environment ? environmentResources + environmentLighting : ''}
+${probe ? probeLighting(environment) : environment ? environmentResources + environmentLighting : ''}
 
 @group(1) @binding(0) var textureSampler: sampler;
 @group(1) @binding(1) var albedoTexture: texture_2d<f32>;
@@ -360,19 +362,19 @@ fn fs(${capture ? 'input' : 'vertexOut'}: VertexOut) -> @location(0) vec4f
 
   if (isPbr) {
     var surface: Surface;
-    ${environment ? 'var ao: f32; var roughness: vec2f;' : ''}
+    ${indirectEnabled ? 'var ao: f32; var roughness: vec2f;' : ''}
     if (coated) {
       // Alpha contains payload bits. Only the display RGB path may use filtered samples.
       let alpha = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
       let fields = decodeCoat(vec3f(packed.zw, alpha));
-      ${environment ? 'ao = fields.base.z; roughness = vec2f(fields.base.y, fields.coat.y);' : ''}
+      ${indirectEnabled ? 'ao = fields.base.z; roughness = vec2f(fields.base.y, fields.coat.y);' : ''}
       surface = withCoat(pbrSurface(saturate(albedo), fields.base.x, fields.base.y), fields.coat);
     } else {
       surface = pbrSurface(saturate(albedo), packed.z, -packed.w - 1.0);
-      ${environment ? `ao = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
+      ${indirectEnabled ? `ao = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
       roughness = vec2f(-packed.w - 1.0, 0.0);` : ''}
     }
-    albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy)${environment ? ', ao, roughness' : ''});
+    albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy)${indirectEnabled ? ', ao, roughness' : ''});
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));
     ${capture ? 'albedo = legacyRadiance(albedo);' : ''}

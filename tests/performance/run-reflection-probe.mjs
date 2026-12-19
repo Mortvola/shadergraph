@@ -22,31 +22,15 @@ const experiment = {
         window.probeTimes.prepare = performance.now() - start;`);
       code = replace(code, 'const up = axis', 'const host = performance.now(); const up = axis');
       // Insert a fence only in this build to separate capture from GGX timing.
-      code = replace(code, 'return cube;', `
+      code = replace(code, /return\s*\{\s*cube,\s*combine\s*\};/, `
         window.probeTimes.submitted = performance.now();
         await device.queue.onSubmittedWorkDone();
         window.probeTimes.captured = performance.now();
-        return cube;`);
+        return { cube, combine };`);
       return replace(code, 'geometry.discardPending();', `
         window.probeTimes.faces.push(performance.now() - host);
         geometry.discardPending();`);
     }
-    if (!id.endsWith('/RenderPasses/CombinePass.ts')) return;
-    code = replace(code, 'code: deferredCombineShader(true, capture)',
-      'code: capture ? deferredCombineShader(true, true) : window.probeShader(deferredCombineShader(true))');
-    code = replace(code, /label: 'Environment lighting',\s*entries: \[/, `
-    label: 'Environment lighting',
-    entries: [
-      ...(window.localCube ? [
-        {binding: 5, visibility: GPUShaderStage.FRAGMENT, texture: {viewDimension: 'cube'}},
-        {binding: 6, visibility: GPUShaderStage.FRAGMENT, buffer: {type: 'uniform'}},
-      ] : []),`);
-    return replace(code, /\{\s*binding: 4,\s*resource: binding\.brdf,?\s*\},?/, `
-          { binding: 4, resource: binding.brdf },
-          ...(window.localCube ? [
-            {binding: 5, resource: window.localCube},
-            {binding: 6, resource: {buffer: window.probeBox}},
-          ] : []),`);
   },
 };
 const baseline = JSON.parse(await readFile(new URL('./rendering-r2.5.5-room.json', import.meta.url), 'utf8'));
