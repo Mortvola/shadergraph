@@ -390,3 +390,17 @@ test('scene environment playback has bounded uploads and releases resources acro
     32 ** 2 * 6 * (8 + 32));
   if (env.SCENE_HDR_REPORT) await writeFile(env.SCENE_HDR_REPORT, JSON.stringify(result, null, 2) + '\n');
 });
+
+test('linear deferred diffuse matches material, camera and shadow references before display conversion', async () => {
+  const linear = {
+    name: 'linear-deferred-readback',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.endsWith('/shaders/deferredCombine.ts')) return;
+      assert.ok(code.includes('return displayP3('));
+      return code.replace('return displayP3(', 'return (');
+    },
+  };
+  await runBrowser('tests/rendering/diffuse-linear.mjs', ({ evaluate }) =>
+    evaluate('window.verifyLinearDiffuse()'), [omitFont, linear], 'es', origin);
+});

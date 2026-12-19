@@ -1,4 +1,5 @@
 /* global window, document, Response, performance, setTimeout */
+import { close, withDiffusePass } from './diffuse-pass.mjs';
 import { verifyDiffuseLighting } from './diffuse-lighting.mjs';
 import { runInAction } from 'mobx';
 import Playback from '../../src/Animation/Playback';
@@ -141,6 +142,24 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     playback.play();
     await verifyDiffuseLighting(renderer, device, draw);
     playback.stop();
+    async function captureLighting() {
+      let result;
+      runtime.intensity = 0.125;
+      runtime.flush();
+      await withDiffusePass(async pixel => { result = await pixel(runtime.binding); });
+      return result;
+    }
+    const beforeReplacement = await captureLighting();
+    check(beforeReplacement[2] > beforeReplacement[0] && beforeReplacement[0] > 0, 'Directional HDR control');
+    scene.setEnvironmentAsset(second);
+    await scene.pendingSaves;
+    await until(() => runtime.status === 'ready', 'Replacement asset not ready');
+    const replaced = await captureLighting();
+    check(replaced.some((v, i) => Math.abs(v - beforeReplacement[i]) > 0.01), 'Replacement retained stale light');
+    scene.setEnvironmentAsset(first);
+    await scene.pendingSaves;
+    await until(() => runtime.status === 'ready', 'Original asset not restored');
+    close(await captureLighting(), beforeReplacement, 'Original asset restored');
     hold = true;
     scene.setEnvironmentAsset(second);
     check(!runtime.binding, 'Stale lighting on reassignment');
@@ -156,16 +175,19 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     await until(() => runtime.status === 'error', 'Missing download failure');
     check(runtime.error === 'Test failure' && !runtime.binding && scene.environment.assetId === first,
       'Failure lost the reference or retained a binding');
+    close(await captureLighting(), [0, 0, 0], 'Failed environment still illuminated the scene');
     fail = false;
     runtime.retry();
     await until(() => runtime.status === 'ready', 'Failed retry');
     await draw();
     check(renderer.combinePass.environment.current === runtime.binding, 'Retry did not restore lighting');
+    close(await captureLighting(), beforeReplacement, 'Retry changed lighting');
     const previous = runtime.binding;
     const count = files;
     runInAction(() => { asset.item = { ...asset.item, revision: asset.item.revision + 1 }; });
     await until(() => runtime.status === 'ready' && runtime.binding !== previous, 'Stale revision');
     check(files === count + 1, 'Unexpected revision downloads');
+    close(await captureLighting(), beforeReplacement, 'Revision changed lighting');
 
     const folder = asset.parent;
     runInAction(() => { folder.items = folder.items.filter(item => item !== asset); });
@@ -182,7 +204,7 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     check(!runtime.binding && await gpu.ready(), 'Replacement device unavailable');
     await until(() => runtime.status === 'ready', 'Failed device recovery');
     check(runtime.binding.cube !== old.cube && runtime.binding.uniform !== old.uniform, 'Stale GPU binding');
-    runtime.flush();
+    close(await captureLighting(), beforeReplacement, 'Replacement GPU changed lighting');
     const shared = environmentCubes.acquire(asset.item, () => {});
     scene.removeScene();
     check(!renderer.environment && !scene.environmentRuntime && !runtime.binding && runtime.status === 'released',

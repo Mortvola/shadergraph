@@ -25,6 +25,7 @@ function createDepth(size: number) {
 }
 
 let disabledBindings: SpotShadowBindings | undefined;
+gpu.onDeviceInvalidated(() => { disabledBindings = undefined; });
 
 export function getDisabledSpotShadowBindings() {
   return disabledBindings ??= {

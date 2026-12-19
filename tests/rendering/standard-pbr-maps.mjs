@@ -1,4 +1,4 @@
-/* global document, GPUMapMode, GPUBufferUsage, GPUShaderStage */
+/* global GPUTextureUsage, document, GPUMapMode, GPUBufferUsage, GPUShaderStage */
 import { runInAction } from 'mobx';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import Renderer from '../../src/Renderer/Renderer';
@@ -161,6 +161,45 @@ async function compareOrm(device, renderer, target, type, vertexProperties) {
   }
 }
 
+// Illuminate the material lab from the environment alone. Opposite cube
+// faces differ so a tilted tangent normal must change the sampled radiance.
+async function checkMappedEnvironment(device, renderer, lab, render, original, flat, tilted, custom) {
+  const texture = device.createTexture({ size: [1, 1, 6], format: 'rgba8unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  const uniform = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const previous = renderer.environment;
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  try {
+    device.queue.writeTexture({ texture }, new Uint8Array([
+      255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255,
+      255, 255, 0, 255, 128, 128, 128, 255, 0, 0, 0, 255,
+    ]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1, 6]);
+    device.queue.writeBuffer(uniform, 0, new Float32Array([0.5, 1, 0, 0]));
+    lab.light.transformRuntime.enabled = false;
+    const off = await render(original);
+    check(!renderer.scene.getLights().length, 'Expected environment-only lighting');
+    renderer.environment = { binding: { cube: { diffuse: texture.createView({ dimension: 'cube' }) }, uniform },
+      flush() {} };
+    const on = await render(original);
+    check(!same(on, off), 'No environment illumination on PBR geometry');
+    check(same(on, await render(flat)), 'Flat map changed indirect lighting');
+    const mapped = await render(tilted);
+    check(!same(on, mapped), 'Tilted normal had no effect on indirect lighting');
+    check(same(mapped, await render(custom)), 'Standard and custom indirect normal response differ');
+    // Centers of the two lower swatches in the fixed 320 x 240 lab view.
+    for (const x of [126, 194]) {
+      const start = (174 * 320 + x) * 4;
+      const rgb = off.slice(start, start + 3);
+      check(rgb.some(v => v > 0) && same(rgb, on.slice(start, start + 3)), 'Legacy swatch changed at ' + x);
+    }
+  } finally {
+    renderer.environment = previous;
+    lab.light.transformRuntime.enabled = true;
+    texture.destroy();
+    uniform.destroy();
+  }
+}
+
 async function compareNormals(renderer, lab, target) {
   const { type, vertexProperties, resource } = target.drawable;
   const standard = async (id, strength = 1, convention = 'opengl') => {
@@ -209,6 +248,7 @@ async function compareNormals(renderer, lab, target) {
     } },
   } });
   check(same(mapped, await render(custom)), 'Standard and custom normal maps differ');
+  await checkMappedEnvironment(resource.device, renderer, lab, render, original, flat, tilted, custom);
   lab.light.transformRuntime.setRotation(0.5, 0.4, 0);
   const moved = await render(tilted);
   const plain = await render(original);

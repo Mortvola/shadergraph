@@ -10,7 +10,7 @@ function display([r, g, b]) {
 
 // Construct a constant G-buffer with a +Z normal. Coated lanes carry the
 // coverage byte and zero coat roughness in the sign and exponent bits.
-function payload(metal, ao, coverage) {
+export function payload(metal, ao, coverage) {
   if (!coverage) return [metal, -1.5, ao];
   function lane(value, digit, bias) {
     const bits = ((digit % 2) << 15) | ((bias + Math.floor(digit / 2)) << 10) | Math.round(1023 * value);

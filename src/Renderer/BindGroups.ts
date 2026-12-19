@@ -3,7 +3,6 @@ import { gpu } from './Gpu';
 class BindGroups {
   private bindGroupLayout0: GPUBindGroupLayout | null = null;
 
-  private instanceDevice?: GPUDevice;
   private bindGroupLayout1: GPUBindGroupLayout | null = null;
 
   private bindGroupLayout2: GPUBindGroupLayout | null = null;
@@ -11,6 +10,14 @@ class BindGroups {
   private bindGroupLayout2A: GPUBindGroupLayout | null = null;
 
   private bindGroupLayout3: GPUBindGroupLayout | null = null;
+
+  invalidate() {
+    this.bindGroupLayout0 = null;
+    this.bindGroupLayout1 = null;
+    this.bindGroupLayout2 = null;
+    this.bindGroupLayout2A = null;
+    this.bindGroupLayout3 = null;
+  }
 
   getBindGroupLayout0() {
     if (this.bindGroupLayout0) {
@@ -71,7 +78,7 @@ class BindGroups {
   }
 
   getBindGroupLayout1() {
-    if (this.bindGroupLayout1 && this.instanceDevice === gpu.device) {
+    if (this.bindGroupLayout1) {
       return this.bindGroupLayout1;
     }
 
@@ -96,7 +103,6 @@ class BindGroups {
       ],
     });
 
-    this.instanceDevice = gpu.device;
     return this.bindGroupLayout1;
   }
 
@@ -175,5 +181,6 @@ class BindGroups {
 }
 
 export const bindGroups = new BindGroups();
+gpu.onDeviceInvalidated(() => bindGroups.invalidate());
 
 export default BindGroups;

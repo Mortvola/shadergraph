@@ -2,7 +2,7 @@ import { mat4, vec3, type Vec3 } from 'wgpu-matrix';
 import { gpu } from '../Gpu';
 import { pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
 import ShadowCasterCache, { type ShadowCasters } from './ShadowCasterCache';
-import ShadowDepthPass from './ShadowDepthPass';
+import type ShadowDepthPass from './ShadowDepthPass';
 
 const faces = [
   { direction: [1, 0, 0], up: [0, -1, 0] },
@@ -23,6 +23,7 @@ function createCubeDepth(size: number) {
 }
 
 let disabledView: GPUTextureView | undefined;
+gpu.onDeviceInvalidated(() => { disabledView = undefined; });
 
 export function getDisabledPointShadowView() {
   return disabledView ??= createCubeDepth(1).createView({ dimension: 'cube' });

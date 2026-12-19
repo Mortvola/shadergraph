@@ -37,6 +37,7 @@ function createResources(size: number) {
 }
 
 let disabledBindings: ShadowBindings | undefined;
+gpu.onDeviceInvalidated(() => { disabledBindings = undefined; });
 
 export function getDisabledShadowBindings(): ShadowBindings {
   // Zero-initialized split distances disable sampling for preview renderers.
@@ -73,7 +74,8 @@ export default class DirectionalShadowPass {
     this.fitter.fit(encoder, projection, cameraToWorld, directionToLight, near, far, resolution, receivers);
     encoder.copyBufferToBuffer(this.fitter.output, 0, this.bindings.buffer, 0, shadowUniformBytes);
     this.layers.forEach((layer, cascade) => {
-      encoder.copyBufferToBuffer(this.fitter.output, cascade * shadowMatrixBytes, layer.matrixBuffer, 0, shadowMatrixBytes);
+      const offset = cascade * shadowMatrixBytes;
+      encoder.copyBufferToBuffer(this.fitter.output, offset, layer.matrixBuffer, 0, shadowMatrixBytes);
       this.depthPass.renderLayer(encoder, layer, casters, `Directional shadow cascade ${cascade + 1}`);
     });
   }
