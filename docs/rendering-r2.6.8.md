@@ -2,7 +2,7 @@
 
 December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Probe review](rendering-r2.6.md#r267--music-room-visual-and-performance-review)
 
-**Status — Mirror wall and hallway verified in project 19.** The nighttime lighting baseline is next. The aim is to explain the nighttime photographs with one lighting setup across all three cameras and identify what the renderer needs next.
+**Status — Nighttime lighting baseline verified in project 19.** Findings and priorities are next. The aim is to explain the nighttime photographs with one lighting setup across all three cameras and identify what the renderer needs next.
 
 ## Photographic references
 
@@ -71,7 +71,7 @@ Two Feit Electric adjustable white A21 LEDs with E26 bases are set to **3000 K**
 - [x] **R2.6.8.2 — Geometry.** Fit the vault, partition, openings and fixture in the copy. Model enough surrounding geometry to block implausible light paths. Record residual measurement errors and uncertain dimensions. Keep the cameras and initial lighting fixed for geometry comparisons. Reassess the earlier 2.444 m tall probe box against the vault and open boundaries.
 - [x] **R2.6.8.2.1 — Room dimension correction.** Fit the measured piano and partial wall widths. Reposition furnishings without resizing them and recalibrate the three Output views. Preserve opening sizes and fixture offsets.
 - [x] **R2.6.8.2.2 — Mirror wall and hallway.** Set the span from the door wall to the near hallway edge to 152″ and preserve the 42″ × 96″ opening.
-- [ ] **R2.6.8.3 — Lighting baseline.** Preserve the initial control. Disable compensating lights in groups and isolate baked contributions where possible. Capture the entrance fixture alone, then add spill from the adjoining room. Keep the hallway dark in both comparisons. Record proxy lights and all intensity assumptions. Keep exposure and materials fixed during light comparisons. Check global fallback, then manually refresh one fitted probe after relevant edits. Compare PBR leather and bench finishes separately.
+- [x] **R2.6.8.3 — Lighting baseline.** Preserve the initial control. Disable compensating lights in groups and isolate baked contributions where possible. Capture the entrance fixture alone, then add spill from the adjoining room. Keep the hallway dark in both comparisons. Record proxy lights and all intensity assumptions. Keep exposure and materials fixed during light comparisons. Check global fallback, then manually refresh one fitted probe after relevant edits. Compare PBR leather and bench finishes separately.
 - [ ] **R2.6.8.4 — Findings and priorities.** Publish matched views and motion observations for the piano, leather, bench, table, blinds and contact shadows. Distinguish geometry and material errors from direct-light, bounce, reflection and exposure limitations. Record costs, unresolved assumptions and recommended R3 experiments. Verify that all existing room projects remain unchanged.
 
 Follow the [comparison protocol](rendering-system.md#comparison-and-performance-protocol) at 1400 × 1050 with saved camera poses. Keep renders and source photos outside Git. Record reproducible settings, comparison results and performance measurements in the review. Track the [R2.6.7 timing issues](rendering-r2.6.md#playback-results) separately from visual accuracy.
@@ -213,3 +213,61 @@ Run `node tests/performance/run-room-architecture.mjs /tmp/room-architecture` wi
 Use this revision of project 19, scene 258 for R2.6.8.3. The measured span from the finished door wall to the near edge of the hallway is 152″ (3.8608 m), replacing the 164.3″ estimate. The hallway moved 0.3126 m toward the door. The opening now runs from X −2.0066 to −3.0734 m. Its near edge is 6″ beyond the partition plane. The two wall returns and their baseboards were resized around the opening. The hall depth remains an estimate.
 
 The architecture check measures the span, the 42″ × 96″ opening and alignment of both jambs within 0.1 mm. Inspect `mirror-wall.webp` and `hall.webp` from the reopening command above. All 14 captures matched the preview after saving. The three saved Output views were byte-identical to R2.6.8.2.1 without a local probe. Temporary probe captures changed with the geometry. No camera, light or material settings changed. The project 18 control tree remained unchanged.
+
+## R2.6.8.3 — Nighttime lighting baseline
+
+Project 19, scene 258 opens with the entrance fixture and both adjoining-room proxies enabled. The original 19 light nodes are disabled and retain their authored values. The Lebombo asset remains assigned at intensity zero with the Default background. The hallway has no source and receives only incidental spill and legacy ambient. There is no incoming window light. Cameras, exposure, furnishings and material definitions stayed fixed. Project 18 remains the control.
+
+### Light assumptions
+
+The 3000 K sources share an estimated camera white balance with relative RGB (1, 0.946, 0.883). Multiply each channel by the strength below. The editor has no calibrated lumen or camera exposure scale. Strengths were fitted visually to the three nighttime references. The entrance point represents both bulbs together, with a combined nominal rating of 3,000 lm. Adjoining-room strengths are independent estimates. No dimmer or transmission measurements are available.
+
+| Source | World position in metres | Strength | Shadow and falloff settings |
+| --- | --- | ---: | --- |
+| Entrance fixture 3000 K | 0.889, 2.08, 2.2905 | 0.96 | Point, 9 m shadow range, quadratic 0.084 |
+| Adjoining room above partition | −1.895, 2.73, 0.26 | 0.69 | Point, 9 m shadow range, quadratic 0.22 |
+| Adjoining room through passage | −2.145, 1.59, 2.49 | 0.46 | Shadowed spot, rotation XYZ (−0.45, −1, 0) radians, 65° inner and 115° outer angles, 6 m range |
+
+Both points use 1 / (1 + 0.08d + Qd²). The spot uses the renderer's smooth cone and distance fades. The proxies approximate light arriving at the openings. The renderer does not compute diffuse interreflection here.
+
+A light inside the opaque bowl left its underside dark. The effective source is on axis 0.1298 m below the finial. Shadow casting is disabled on the eleven fixture pieces to avoid blocking upward light or projecting enlarged clips. The geometry remains visible. This approximation leaves a bright ceiling patch, a dark band around the bowl and hard shadows. The upper point also produces a visible pool on the adjoining ceiling.
+
+### Comparison sequence
+
+With the local editor API running, execute the following from the repository root. The browser proxy only allows API reads. Use separate directories because comparison modes share view names.
+
+```sh
+for mode in baseline plain leather bench
+do
+  node tests/performance/run-room-night.mjs "/tmp/r2683/$mode" "$mode"
+done
+```
+
+The table gives mean normalized RGB channel values across each decoded 1400 × 1050 WebP, rounded to three decimals using ImageMagick's mean statistic. These values track display changes and have no photometric units.
+
+| Capture | Active contributions | View 1 | View 2 | View 3 |
+| --- | --- | ---: | ---: | ---: |
+| control | Previous 19 lights and HDR 0.12 | .430 | .436 | .429 |
+| no-hdr | Previous 19 lights | .406 | .415 | .406 |
+| no-daylight | Remove Afternoon key, Window fill and Window bounce | .214 | .190 | .307 |
+| no-bounce | Also remove Ceiling bounce and both upward reflection spots | .127 | .135 | .202 |
+| old-entry | Retain only Entrance fill and Hall wall wash | .100 | .106 | .179 |
+| ambient | All lights and HDR off | .091 | .094 | .085 |
+| fixture | New entrance point alone | .249 | .300 | .252 |
+| upper | Fixture plus upper spill | .322 | .346 | .325 |
+| passage | Fixture plus passage spill | .269 | .316 | .278 |
+| global | Saved baseline with both paths and no probe | .340 | .360 | .348 |
+| panorama | Saved baseline with HDR restored to 0.12 | .369 | .384 | .377 |
+| local | Saved baseline with a freshly captured probe | .352 | .370 | .365 |
+
+The fixture alone leaves very dark carpet under the table. Upper spill has the larger effect on the piano and seating. The passage adds a smaller contribution. The previous daylight group supplied substantial brightness. Restoring the outdoor HDR brightens PBR surfaces even with closed blinds. Leave it at zero for the night study.
+
+Each mode captures the global fallback first, then manually refreshes one temporary probe after the edits. Center (0, 1.4097, 0.70935), dimensions (3.7084, 2.8194, 4.8387) m, intensity 1, fade 0.15 m. The probe lifts the tabletop and piano reflections. Its box still crosses the sloped roof and open partition. No probe is saved.
+
+### Surface controls and verification
+
+- **Plain surfaces.** Temporarily replace the piano wall, window wall and main carpet Surface textures with Warm ivory. Leave shader and scalar settings intact. The old furniture silhouettes and carpet texture disappear together. The stand shadow persists with the rig on. The lights-off view retains legacy ambient shading. The replacement changes albedo too, so it cannot quantify baked shadow strength alone.
+- **Leather.** Switch the five sofa leather materials to Interior finishes with the same textures, gain 4, metallic 0 and roughness 0.42. View 3 shows darker cushions with global fallback and a broader, lighter reflection with the local probe. Baked creases remain.
+- **Bench.** Independently switch only Bench seat with the same settings except roughness 0.28. In view 3 the seat darkens under global fallback and picks up a pale sheen with the probe. Neither finish experiment changes the saved materials.
+
+All 42 baseline captures matched the preview byte for byte on reopening. The three reconstructed control views matched the pre-edit R2.6.8.2.2 renders. The separate material runs produced 21 captures and left the scene tree unchanged. Project 18's tree matched the prior control byte for byte. R2.6.8.4 covers matched motion, performance and priorities.
