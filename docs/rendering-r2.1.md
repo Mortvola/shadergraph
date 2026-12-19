@@ -84,3 +84,24 @@ The [R2.0 limits](rendering-r2.0.md#ownership-and-proposed-memory-limits) apply 
 - `npm run test:hdr` runs the decoder and [controlled lifecycle tests](../tests/rendering/environment-manager.test.mjs). These cover request identity, independent owners, serialization, cancellation, stale success and failure, retries, partial cleanup, queue rejection, allocation limits and device changes.
 - `npm run test:environments` adds a [WebGPU check](../tests/rendering/environment-source.mjs) in isolated Chrome. It uses the disposable server's compass file, a real GPU buffer and a device replacement. Two owners must share the download and prepared buffer. The remaining owner must acquire a fresh resource after replacement. The test also simulates an interrupted request and a missing source.
 - `node tests/rendering/run.mjs` exercises existing geometry, shader and Standard PBR behavior.
+
+## R2.1.4 — Cubemap conversion
+
+[EnvironmentCube](../src/Environment/EnvironmentCube.ts) supplies the first production preparation stage. Use `environmentCubes.acquire(metadata, changed)` for each consumer. A ready lease exposes a cube texture view and the face resolution. Release the lease after submitting the last commands that use the view. The Inspector still requests only metadata. R2.1.5 will connect the preview.
+
+The default face size is one quarter of the panorama width rounded up. An explicit resolution from 1 to 512 can override it. The shared manager keys the result by asset ID, revision, resolution and filter version 1. Compilation is shared per device, with a fresh attempt after failure. Device replacement rebuilds live leases.
+
+The importer supplies linear RGBA16F pixels in top-to-bottom order. A temporary 2D texture receives those bytes directly. A single compute dispatch writes all six layers of the resident RGBA16F texture in WebGPU order (+X, −X, +Y, −Y, +Z, −Z). Each invocation maps a face texel center to a world direction. The panorama center faces −Z. Longitude increases toward +X and wraps at +Z. Latitude clamps at the poles. At an exact pole the shader uses the central meridian. Filtering is bilinear in linear light. The result contains only mip level zero. R2.4 adds roughness filtering.
+
+| Source | Face | Temporary | Resident | Conversion peak |
+| --- | --- | ---: | ---: | ---: |
+| 1024 × 512 | 256 × 256 | 4 MiB | 3 MiB | 7 MiB |
+| 2048 × 1024 | 512 × 512 | 16 MiB | 12 MiB | 28 MiB |
+
+These logical GPU sizes cover one environment with no other allocations in flight. The manager retires the temporary upload after queue completion. No conversion is scheduled on unchanged frames.
+
+### Verification
+
+Run `npm run test:environments` with Chrome and the sibling server. The [cubemap test](../tests/rendering/environment-cube.mjs) uploads five generated HDR files to the disposable project and reads the converted results through a cube sampler. Direction-encoded RGB checks 98 world directions across faces, edges and corners. An asymmetric wrap fixture checks interpolation across the +Z seam. The compass covers poles and cardinal directions at an odd face size. Constant 1K and 2K panoramas check highlights above one, face resolution and allocation accounting.
+
+The test checks one upload per shared pair of leases, one pipeline compilation across sizes, a 28 MiB peak, retirement after release and successful sampling on a replacement GPU device. Run `npm run test:hdr` for decoder and manager tests.

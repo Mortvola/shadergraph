@@ -8,7 +8,9 @@ import { env } from 'node:process';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { omitFont, runBrowser } from '../browser.mjs';
-import { compassPanorama, panorama } from '../rendering/fixtures/radiance.mjs';
+import {
+  compassPanorama, constantPanorama, directionPanorama, panorama, seamPanorama,
+} from '../rendering/fixtures/radiance.mjs';
 import { radianceLimits } from '../../src/Environment/Radiance.ts';
 
 const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: server, TEST_UPLOADS_DIR: uploads } = env;
@@ -151,5 +153,21 @@ test('WebGPU environment consumers share the HDR download and rebuild on a repla
       evaluate(`window.verifyEnvironmentSource(${itemId})`), [omitFont], 'es', origin);
   } finally {
     await request('DELETE', 'environments/' + itemId);
+  }
+});
+
+test('HDR cubemaps preserve world directions, seams and radiance within the GPU budget', async () => {
+  const { rootFolder } = await request('POST', 'projects');
+  const assets = [];
+  try {
+    for (const source of [compassPanorama(), directionPanorama(), seamPanorama(),
+      constantPanorama(1024), constantPanorama(2048)]) {
+      const { itemId } = await upload(rootFolder, source);
+      assets.push(await request('GET', 'environments/' + itemId));
+    }
+    await runBrowser('tests/rendering/environment-cube.mjs', ({ evaluate }) =>
+      evaluate(`window.verifyCubes(${JSON.stringify(assets)})`), [omitFont], 'es', origin);
+  } finally {
+    for (const asset of assets) await request('DELETE', 'environments/' + asset.id);
   }
 });
