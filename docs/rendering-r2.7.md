@@ -67,6 +67,19 @@ Use the front of project 19's **Entry mirror → Reflection from IMG 6761** inse
 
 The saved piano and map cameras reject the entire face. Require zero mirror passes for both. The entrance camera projects a bounding rectangle of about 175 × 222 pixels and a polygon of about 31,039 pixels (2.11% of the frame before occlusion). Start at 192 × 240 and compare 96 × 120. Check the full mirror from a closer inspection pose. Use IMG_6763 for framing and IMG_6762 for highlight detail. Compare the fixed image and live reflection during the seven-position camera sweep. Require correct parallax, moving door and switch registration, no wall leakage, no double flip and stable frame edges.
 
+### Entrance results
+
+Completed December 19, 2026. **Carry 192 × 240 into the paired performance review.** At the entrance camera this size resolves the door moulding and three switches more clearly than 96 × 120. The thin casing bead still breaks into dots at some angles. The closer view projects a 576 × 719 rectangle, large enough to show stair steps along the ceiling and soft sheet music even at the larger setting. Evaluate filtering or a larger target for close shots if the budget permits.
+
+With the editor API on localhost port 3000, run `npm run test:entrance -- /tmp/r272`. The [runner](../tests/rendering/run-entrance.mjs) uses the GET-only proxy and compares room fingerprints before and after the run. The [study](../tests/rendering/entrance.mjs) changes only the displayed face in an isolated Output renderer. It retains the saved lens, zero HDR intensity, original material and frame. Readback and PNG encoding are for visual verification only. R2.7.5 measures the cost separately.
+
+Open `comparison.png`. Rows show the fixed photograph, 192 × 240 and 96 × 120. Columns show camera X offsets of −18 cm, zero and +18 cm. Full frames use the row name (`fixed`, `192`, `96`) and a suffix from `_-3` to `_3` in 6 cm steps. The `_near` frames look straight at the mirror from 1.1767 m away.
+
+- The saved entrance footprint matched the estimate of 175 × 222 and 31,039 square pixels. The composite changed 30,133 pixels. All changes stayed inside the projected face across all 16 comparisons. The piano and map views each recorded zero captures at both sizes. Disposing the override restored the original entrance PNG exactly.
+- The fixed image holds the same framing within the mirror. In the live sweep the door moves left relative to the frame as the blinds enter on the right. The door, casing and plate appear in the order seen in IMG_6763. The modeled switch plate sits nearer the lower edge, and the modeled door occupies more of the mirror. The casing and switch highlights look warmer and brighter than in IMG_6762. The top rail loses detail in the existing lighting in both modes.
+- The test reads the private position texture, transforms samples back to the room and projects their reflection independently across the measured plane. No sampled surface came from behind the plane. Maximum reprojection error was below 0.016 output pixels. This checks coordinate mapping, separate from the sampling quality of the final image.
+- The nearest visible casing and plate samples were within 1.76 output pixels of their respective projected landmarks at 192 × 240 and 2.59 pixels at 96 × 120. The [measurements](../tests/performance/rendering-r2.7.2.json) include sample counts and the intersection of each landmark ray with the insert in world metres.
+
 ## R2.7.3 — Screen-space reflection prototype
 
 Generate a current-frame half-resolution linear source after shadows and decals, before the main combine. Explicitly map its pixels to full-resolution G-buffer coordinates. Start with direct and diffuse lighting, excluding recursive reflections. Reuse existing light and shadow data. Write validity in alpha. Finish the source pass before sampling it. Never sample the active attachment or reuse the previous displayed frame.

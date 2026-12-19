@@ -64,7 +64,7 @@ export async function createMirror(renderer, insert, width = 192, height = 240) 
   const texture = (format, label) => {
     const target = device.createTexture({ label: 'Planar ' + label, format, size: [width, height],
       usage: GPUTextureUsage.RENDER_ATTACHMENT | (format === 'depth24plus' ? 0 : GPUTextureUsage.TEXTURE_BINDING)
-        | (label === 'radiance' ? GPUTextureUsage.COPY_SRC : 0) });
+        | (['radiance', 'position'].includes(label) ? GPUTextureUsage.COPY_SRC : 0) });
     resources.push(target);
     return target;
   };
@@ -77,7 +77,8 @@ export async function createMirror(renderer, insert, width = 192, height = 240) 
   try {
     const albedo = texture('rgba16float', 'albedo').createView();
     const normal = texture('rgba16float', 'normal').createView();
-    const position = texture('rgba32float', 'position').createView();
+    const positions = texture('rgba32float', 'position');
+    const position = positions.createView();
     const decal = texture('rgba16float', 'decal').createView();
     const depth = texture('depth24plus', 'depth').createView();
     const target = texture('rgba16float', 'radiance');
@@ -143,7 +144,7 @@ export async function createMirror(renderer, insert, width = 192, height = 240) 
       device.queue.writeBuffer(buffer, 0, data);
     }
     mirror = {
-      target, dispose, captures: 0, reason: '',
+      target, positions, camera, dispose, captures: 0, reason: '',
       geometry(view, encoder, directional) {
         active = undefined;
         this.reason = '';
