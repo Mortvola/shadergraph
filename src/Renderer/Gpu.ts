@@ -2,6 +2,14 @@ class Gpu {
   private current: GPUDevice | null = null;
   private readonly invalidations = new Set<(device: GPUDevice) => void>();
 
+  private readonly changes = new Set<() => void>();
+
+  // Includes initial acquisition and recovery from a period without a device.
+  onDeviceChanged(listener: () => void) {
+    this.changes.add(listener);
+    return () => this.changes.delete(listener);
+  }
+
   onDeviceInvalidated(listener: (device: GPUDevice) => void) {
     this.invalidations.add(listener);
     return () => this.invalidations.delete(listener);
@@ -18,6 +26,7 @@ class Gpu {
       this.adpapterPromise = null;
       for (const invalidate of this.invalidations) invalidate(previous);
     }
+    for (const changed of this.changes) changed();
     if (device) {
       void device.lost.then(() => {
         if (this.current === device) this.d = null;

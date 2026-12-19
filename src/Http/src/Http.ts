@@ -115,10 +115,10 @@ class Http {
     )
   }
 
-  static async get<Res>(url: string): Promise<HttpResponse<Res>> {
+  static async get<Res>(url: string, signal?: AbortSignal): Promise<HttpResponse<Res>> {
     return (
       Http.fetch<Res>(url, Http.defaultHeaders(), {
-        method: 'GET',
+        method: 'GET', signal,
       })
     )
   }

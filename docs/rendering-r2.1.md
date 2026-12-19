@@ -59,3 +59,28 @@ The imported item has a globe icon and becomes the current selection. The Inspec
 Press Enter on a focused item to rename it, drag it to another folder in the same project, or choose **Delete** from its context menu. Reopen the project to verify the folder and name. A reference conflict leaves the item in place. Preview starts in R2.1.5 and scene assignment in R2.2.
 
 Run `npm run test:environments` with Chrome available. The [browser test](../tests/inspector/environment.jsx) uses the Project and Inspector panels with a disposable server and database. It covers a truncated file, valid import, automatic selection, read-only metadata, rename, drag and drop, reopen, a simulated metadata failure, retry and deletion. It checks that invalid inputs cause no upload and that the Inspector never requests the HDR file.
+
+## R2.1.3 — GPU resource management
+
+The [environment manager](../src/Environment/EnvironmentManager.ts) owns active jobs and GPU allocations. The [source loader](../src/Environment/EnvironmentSource.ts) connects the existing HTTP client and RGBE decoder to an injected preparation function. R2.1.4 will supply the upload and conversion stage. R2.1.3 leaves the Project panel, Inspector and render loop unchanged.
+
+### Consumer lifecycle
+
+- Create one shared manager for the preparation stage with `createEnvironmentManager(prepare)`. Acquire a lease per consumer with the asset ID, content revision, filter version and cube face resolution. Copy those fields from the selected source and processing settings. Names, intensity and rotation do not affect sharing.
+- Read `lease.state` immediately and again on change notifications. The states are waiting for a device, loading, ready, error and released. A ready lease exposes the prepared resource. Clear dependent bindings when the lease leaves ready. A new subscriber to an existing entry can use its current state immediately. A shared failure remains visible until an owner calls `retry()` or the device changes.
+- Release the previous lease on selection change, project close or preview disposal after submitting any commands that use its resources. Release is idempotent. The final release removes the entry immediately, aborts the HTTP request and invalidates the job. Late completions cannot publish into a newer entry. Dispose the shared manager only when retiring the entire preparation stage.
+- [GPU notifications](../src/Renderer/Gpu.ts) cover initial acquisition, loss and replacement. Existing owners wait through device loss and reload from source when a new device becomes available. The renderer remains responsible for obtaining a device. No per-frame polling or automatic retry loop is required.
+
+### Preparation contract
+
+Only one active preparation runs per device. The source loader checks cancellation before decoding and before dispatching preparation. Synchronous scanline decoding runs to completion once started. Treat the decoded pixels as temporary and avoid capturing them in the returned resource. Check `build.signal` after asynchronous work and before submitting GPU commands.
+
+Use `build.allocate(bytes, lifetime, create)` for each destroyable GPU allocation. Supply the full logical byte count including mip levels, array layers and padding. Mark scratch resources temporary and shared results resident. Submit preparation work before returning. The [memory tracker](../src/Environment/EnvironmentMemory.ts) retires scratch at completion, resident allocations at last release and both on failure. Destruction follows queue settlement, including rejected completion on device loss.
+
+The [R2.0 limits](rendering-r2.0.md#ownership-and-proposed-memory-limits) apply across managers on a device. The 24 MiB resident check covers live resources. The 64 MiB peak check includes scratch and pending destruction. Over-budget requests fail before the allocation callback runs. Existing owners keep their resources. Retry after release or lower the requested resolution. The usage snapshot reports current resident, total allocated and high-water bytes. Counts exclude browser and driver overhead.
+
+### Verification
+
+- `npm run test:hdr` runs the decoder and [controlled lifecycle tests](../tests/rendering/environment-manager.test.mjs). These cover request identity, independent owners, serialization, cancellation, stale success and failure, retries, partial cleanup, queue rejection, allocation limits and device changes.
+- `npm run test:environments` adds a [WebGPU check](../tests/rendering/environment-source.mjs) in isolated Chrome. It uses the disposable server's compass file, a real GPU buffer and a device replacement. Two owners must share the download and prepared buffer. The remaining owner must acquire a fresh resource after replacement. The test also simulates an interrupted request and a missing source.
+- `node tests/rendering/run.mjs` exercises existing geometry, shader and Standard PBR behavior.

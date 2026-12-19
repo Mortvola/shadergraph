@@ -142,3 +142,14 @@ test('editor imports an HDR panorama and manages its metadata across project reo
     evaluate(`window.verifyEnvironment(${id}, ${bytes})`), [omitFont], 'es', origin);
   await request('GET', 'environments/' + asset, undefined, 404);
 });
+
+test('WebGPU environment consumers share the HDR download and rebuild on a replacement device', async () => {
+  const { rootFolder } = await request('POST', 'projects');
+  const { itemId } = await upload(rootFolder, compassPanorama());
+  try {
+    await runBrowser('tests/rendering/environment-source.mjs', ({ evaluate }) =>
+      evaluate(`window.verifyEnvironmentSource(${itemId})`), [omitFont], 'es', origin);
+  } finally {
+    await request('DELETE', 'environments/' + itemId);
+  }
+});

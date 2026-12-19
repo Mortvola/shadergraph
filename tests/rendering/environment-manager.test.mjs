@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setImmediate as tick } from 'node:timers/promises';
+import Gpu from '../../src/Renderer/Gpu.ts';
+import EnvironmentManager from '../../src/Environment/EnvironmentManager.ts';
+import { environmentLimits } from '../../src/Environment/EnvironmentMemory.ts';
+
+const request = { id: 1, revision: 1, resolution: 512, filterVersion: 1 };
+const noop = () => {};
+function device(completion = Promise.resolve()) {
+  const loss = Promise.withResolvers();
+  return { lost: loss.promise, lose: loss.resolve, queue: { onSubmittedWorkDone: () => completion } };
+}
+
+function setup(t, prepare, initial = device()) {
+  const gpu = new Gpu();
+  gpu.d = initial;
+  const manager = new EnvironmentManager(gpu, prepare);
+  t.after(() => manager.dispose());
+  return { gpu, manager };
+}
+
+function buffer(build, bytes = 64, lifetime = 'resident') {
+  return build.allocate(bytes, lifetime, () => ({ destroyed: 0, destroy() { this.destroyed++; } }));
+}
+
+test('shared consumers release independently and retire after queue completion', async t => {
+  const fence = Promise.withResolvers();
+  let builds = 0;
+  let temporary;
+  const { manager } = setup(t, async (_, build) => {
+    builds++;
+    temporary = buffer(build, 16, 'temporary');
+    return buffer(build);
+  }, device(fence.promise));
+  let changes = 0;
+  const changed = () => changes++;
+  const one = manager.acquire(request, changed);
+  const two = manager.acquire({ ...request }, changed);
+  assert.equal(one.state.status, 'loading');
+  await tick();
+  assert.equal(builds, 1);
+  assert.equal(changes, 2);
+  const resource = one.state.resource;
+  assert.equal(resource, two.state.resource);
+  const three = manager.acquire(request, changed);
+  assert.equal(three.state.resource, resource);
+  one.release();
+  one.release();
+  two.release();
+  assert.equal(one.state.status, 'released');
+  assert.equal(manager.usage.residentBytes, 64);
+  three.release();
+  assert.deepEqual(manager.usage, { residentBytes: 0, allocatedBytes: 80, peakBytes: 80 });
+  assert.equal(resource.destroyed + temporary.destroyed, 0);
+  fence.resolve();
+  await tick();
+  assert.equal(manager.usage.allocatedBytes, 0);
+  assert.equal(resource.destroyed, 1);
+  assert.equal(temporary.destroyed, 1);
+});
+
+test('request dimensions and versions separate entries, queued work is serialized and cancellable', async t => {
+  const gate = Promise.withResolvers();
+  const jobs = [];
+  const { manager } = setup(t, async (key, build) => {
+    jobs.push(key);
+    await gate.promise;
+    return buffer(build);
+  });
+  const mutable = { ...request };
+  manager.acquire(mutable, noop);
+  mutable.id++;
+  const variants = Object.keys(request).map(key => ({ ...request, [key]: request[key] * 2 }));
+  for (const variant of variants) manager.acquire(variant, noop);
+  manager.acquire({ ...request, id: 3 }, noop).release();
+  await tick();
+  assert.deepEqual(jobs, [request]);
+  gate.resolve();
+  await tick();
+  assert.deepEqual(jobs, [request, ...variants]);
+  assert.throws(() => manager.acquire({ ...request, resolution: 0 }, noop), /Invalid/);
+});
+
+for (const late of ['resolve', 'reject']) {
+  test('last release aborts an active job and ignores late ' + late + ' after reacquisition', async t => {
+    const gate = Promise.withResolvers();
+    const jobs = [];
+    const { manager } = setup(t, async (_, build) => {
+      const allocation = buffer(build);
+      jobs.push({ build, allocation });
+      if (jobs.length === 1) await gate.promise;
+      return allocation;
+    });
+    const a = manager.acquire(request, noop);
+    const b = manager.acquire(request, noop);
+    await tick();
+    a.release();
+    assert(!jobs[0].build.signal.aborted);
+    b.release();
+    assert(jobs[0].build.signal.aborted);
+    assert.throws(() => buffer(jobs[0].build), { name: 'AbortError' });
+    const current = manager.acquire(request, noop);
+    await tick();
+    assert.equal(current.state.resource, jobs[1].allocation);
+    gate[late](new Error('stale'));
+    await tick();
+    assert.equal(current.state.resource, jobs[1].allocation);
+    assert.equal(jobs[0].allocation.destroyed, 1);
+    assert.equal(manager.usage.allocatedBytes, 64);
+  });
+}
+
+test('partial failure releases all allocations and retry is shared', async t => {
+  const jobs = [];
+  const { manager } = setup(t, async (_, build) => {
+    jobs.push([buffer(build), buffer(build, 32, 'temporary')]);
+    if (jobs.length === 1) throw new Error('incomplete');
+    return jobs[1][0];
+  });
+  const a = manager.acquire(request, noop);
+  const b = manager.acquire(request, noop);
+  await tick();
+  assert.match(a.state.error.message, /incomplete/);
+  assert.equal(b.state, a.state);
+  assert(jobs[0].every(item => item.destroyed === 1));
+  assert.equal(manager.usage.allocatedBytes, 0);
+  a.retry();
+  b.retry();
+  await tick();
+  assert.equal(jobs.length, 2);
+  assert.equal(a.state.resource, jobs[1][0]);
+  assert.equal(b.state.resource, a.state.resource);
+});
+
+test('device loss invalidates ready resources and only active owners rebuild on replacement', async t => {
+  const builds = [];
+  const { gpu, manager } = setup(t, async (_, build) => {
+    builds.push(build.device);
+    return buffer(build);
+  }, null);
+  const a = manager.acquire(request, noop);
+  assert.equal(a.state.status, 'waiting');
+  const first = gpu.d = device();
+  await tick();
+  const old = a.state.resource;
+  const b = manager.acquire({ ...request, id: 2 }, noop);
+  await tick();
+  first.lose();
+  await tick();
+  assert.equal(a.state.status, 'waiting');
+  assert.equal(old.destroyed, 1);
+  b.release();
+  const next = gpu.d = device();
+  await tick();
+  assert.equal(a.state.status, 'ready');
+  assert.deepEqual(builds, [first, first, next]);
+  manager.dispose();
+  manager.dispose();
+  assert.equal(a.state.status, 'released');
+  gpu.d = device();
+  await tick();
+  assert.equal(builds.length, 3);
+  assert.throws(() => manager.acquire(request, noop), /disposed/);
+});
+
+test('replacement during preparation ignores old completion and a delayed loss event', async t => {
+  const gate = Promise.withResolvers();
+  const { gpu, manager } = setup(t, async (_, build) => {
+    if (build.device === first) await gate.promise;
+    return build.device;
+  });
+  const first = gpu.d;
+  const a = manager.acquire(request, noop);
+  await tick();
+  const next = gpu.d = device();
+  await tick();
+  assert.equal(a.state.resource, next);
+  first.lose();
+  gate.resolve();
+  await tick();
+  assert.equal(a.state.resource, next);
+});
+
+test('device budget includes scratch and retiring resources and never evicts a live allocation', async t => {
+  const { steadyBytes, peakBytes } = environmentLimits;
+  const fence = Promise.withResolvers();
+  let created = 0;
+  const { manager } = setup(t, async ({ id }, build) => {
+    if (id === 1) {
+      buffer(build, peakBytes - steadyBytes, 'temporary');
+      return buffer(build, steadyBytes);
+    }
+    return build.allocate(1, 'resident', () => { created++; return { destroy: noop }; });
+  }, device(fence.promise));
+  const full = manager.acquire(request, noop);
+  await tick();
+  const other = manager.acquire({ ...request, id: 2 }, noop);
+  await tick();
+  assert.match(other.state.error.message, /resident/);
+  assert.equal(full.state.resource.destroyed, 0);
+  full.release();
+  other.retry();
+  await tick();
+  assert.match(other.state.error.message, /peak/);
+  assert.equal(manager.usage.allocatedBytes, peakBytes);
+  assert.equal(created, 0);
+  fence.reject(new Error('queue lost'));
+  await tick();
+  other.retry();
+  await tick();
+  assert.equal(created, 1);
+  assert.deepEqual(manager.usage, { residentBytes: 1, allocatedBytes: 1, peakBytes });
+});
