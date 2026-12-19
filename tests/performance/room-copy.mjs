@@ -1,11 +1,12 @@
-// Read-only pre-conversion audit for the two Music Room projects. Resolve every
+// Read-only audit for the two Music Room projects. Resolve every
 // reference inside its own project before comparing content across different IDs.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { argv } from 'node:process';
 import { URL } from 'node:url';
 import console from 'node:console';
+import { parseArgs } from 'node:util';
+import { applyWoodFinishes } from './room-wood.mjs';
 
 async function read(path) {
   const response = await globalThis.fetch('http://localhost:3000/api/' + path, { redirect: 'error' });
@@ -18,7 +19,7 @@ async function read(path) {
   return response.json();
 }
 
-async function snapshot(projectId) {
+async function snapshot(projectId, wood = false) {
   const project = await read('projects/' + projectId);
   assert.deepEqual(await read('projects/' + projectId + '/animation-clips'), []);
   const ids = new Map();
@@ -56,15 +57,15 @@ async function snapshot(projectId) {
     } else if (type === 'material') {
       const { name, shaderId, properties } = await read('materials/' + itemId);
       for (const { value } of properties) {
-        assert.equal(value.dataType, 'texture2D');
-        value.value = resolve('texture', value.value);
+        if (value.dataType === 'texture2D') value.value = resolve('texture', value.value);
+        else assert(wood && value.dataType === 'float' && Number.isFinite(value.value));
       }
       assets[key] = { name, properties, shader: resolve('shader', shaderId) };
     } else if (type === 'shader') {
       const { name, descriptor } = await read('shader-descriptors/' + itemId);
       for (const p of descriptor.properties) {
-        assert.equal(p.dataType, 'texture2D');
-        p.value = resolve('texture', p.value);
+        if (p.dataType === 'texture2D') p.value = resolve('texture', p.value);
+        else assert(wood && p.dataType === 'float' && Number.isFinite(p.value));
       }
       assets[key] = { name, descriptor };
     } else assert.equal(type, 'scene');
@@ -95,29 +96,36 @@ async function snapshot(projectId) {
   const camera = resolve('node', scene.defaultCamera.nodeId);
   assert(nodes[camera].components.Camera && nodes[camera].name === 'Reference Photo');
   const counts = Object.fromEntries([...ids].map(([type, table]) => [type, table.size]));
-  assert.deepEqual(counts, { entry: 206, scene: 1, texture: 101, material: 100, shader: 1, node: 1244, object: 1244 });
+  assert.deepEqual(counts, { entry: wood ? 226 : 206, scene: 1, texture: 101, material: wood ? 118 : 100,
+    shader: wood ? 2 : 1, node: 1244, object: 1244 });
   assert.equal(tree.components.length, 2425);
   return { ids, sceneId, counts, content: { assets, nodes, camera, root: resolve('node', scene.rootNodeId),
     pointShadowSlots: project.pointShadowSlots } };
 }
 
-const [original, copy, benchmark] = argv.slice(2);
+const { values: { wood }, positionals } = parseArgs({
+  options: { wood: { type: 'boolean' } }, allowPositionals: true,
+});
+const [original, copy, benchmark] = positionals;
 assert([original, copy].every(v => Number.isSafeInteger(Number(v)) && Number(v) > 0),
-  'Usage: node tests/performance/room-copy.mjs ORIGINAL_PROJECT COPY_PROJECT [BENCHMARK_JSON]');
+  'Usage: node tests/performance/room-copy.mjs [--wood] ORIGINAL_PROJECT COPY_PROJECT [BENCHMARK_JSON]');
 const source = await snapshot(Number(original));
-const target = await snapshot(Number(copy));
+const target = await snapshot(Number(copy), wood);
 for (const [type, table] of source.ids) {
   for (const id of table.keys()) assert(!target.ids.get(type).has(id), 'Shared ' + type + ' ' + id);
 }
+if (wood) assert.deepEqual(applyWoodFinishes(source.content), { 'Upright piano': 42, 'Coffee table': 103 });
 assert.deepEqual(target.content, source.content);
 if (benchmark) {
   const { room } = JSON.parse(await readFile(benchmark, 'utf8'));
-  const reference = JSON.parse(await readFile(new URL('./rendering-r1.4.json', import.meta.url), 'utf8')).room;
+  const file = wood ? './rendering-r1.6.1.json' : './rendering-r1.4.json';
+  const reference = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).room;
   assert.equal(room.projectId, Number(copy));
   assert.equal(room.sceneId, target.sceneId);
   // The raw API digest includes project-local IDs, which must differ.
   assert.match(room.inputSha256, /^[a-f0-9]{64}$/);
-  assert.notEqual(room.inputSha256, reference.inputSha256);
+  if (wood) assert.equal(room.inputSha256, reference.inputSha256);
+  else assert.notEqual(room.inputSha256, reference.inputSha256);
   const fields = [
     'images', 'cameras', 'width', 'height', 'placements', 'materials', 'batches', 'cold', 'warm', 'memory',
   ];
@@ -125,4 +133,4 @@ if (benchmark) {
     assert.deepEqual(room[key], reference[key], 'Changed ' + key);
   }
 }
-console.log('Matched independent Music Room projects', source.counts);
+console.log('Matched independent Music Room projects', target.counts);

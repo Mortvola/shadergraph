@@ -13,18 +13,18 @@ import { editorReads } from './editor-reads.mjs';
 
 const { values, positionals } = parseArgs({
   options: {
-    maps: { type: 'boolean' }, coat: { type: 'boolean' }, verify: { type: 'boolean' },
+    wood: { type: 'boolean' }, maps: { type: 'boolean' }, coat: { type: 'boolean' }, verify: { type: 'boolean' },
     frames: { type: 'string', default: '41' }, capture: { type: 'string' },
   },
   allowPositionals: true,
 });
 const room = positionals.map(Number);
 const frames = Number(values.frames);
-if ((values.maps && values.coat) || ((values.maps || values.coat) && room.length) ||
+if ((values.wood && !room.length) || (values.maps && values.coat) || ((values.maps || values.coat) && room.length) ||
     (room.length && room.length !== 2) ||
     [frames, ...room].some(n => !Number.isSafeInteger(n) || n < 1)) {
   throw new Error('Usage: npm run bench:rendering -- [--frames N] [--capture DIRECTORY] '
-    + '[--verify] [--maps | --coat | PROJECT_ID SCENE_ID]');
+    + '[--verify] [--maps | --coat | [--wood] PROJECT_ID SCENE_ID]');
 }
 
 async function run(ids, origin) {
@@ -72,7 +72,7 @@ async function baseline() {
     try {
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
-      results.room = await run(room, 'http://127.0.0.1:' + server.address().port);
+      results.room = await run(values.wood ? [...room, 'wood'] : room, 'http://127.0.0.1:' + server.address().port);
       results.room.inputSha256 = createHash('sha256').update(JSON.stringify([...reads].sort())).digest('hex');
     } finally {
       server.close();
@@ -128,6 +128,9 @@ if (values.verify) {
       deepStrictEqual(results.images['plain-' + light], reference.standard.images['standard-' + light]);
     }
   } else {
+    if (values.wood) {
+      reference.room = JSON.parse(await readFile(new URL('./rendering-r1.6.1.json', import.meta.url), 'utf8')).room;
+    }
     for (const key of ['lab', 'pbr', 'standard', ...(room.length ? ['room'] : [])]) {
       for (const field of ['inputSha256', 'cameras', 'images', 'placements', 'materials', 'batches',
         'cold', 'warm', 'memory', 'controls']) {

@@ -1,4 +1,4 @@
-/* global window, document, performance, setTimeout */
+/* global GPUShaderStage, window, document, performance, setTimeout */
 import { traceFirstUse } from './coat-cost.mjs';
 import { stats, gpuTimes } from './frame-times.mjs';
 import { measureCoat } from './coat-storage.mjs';
@@ -80,8 +80,36 @@ async function uploads(queue, instances, draw, target) {
   }
 }
 
+// Run after timing and capture. Only the isolated browser's fragment uniforms change.
+async function checkWood(nodes, draw, ctx) {
+  const coated = nodes.map(n => drawable(n).material).filter(m => m.pipeline.settings.coat);
+  const materials = [...new Set(coated)];
+  check(coated.length === 145 && materials.length === 18, 'Unexpected wood assignments');
+  check(new Set(materials.map(m => m.pipeline)).size === 1, 'Wood finishes did not share a pipeline');
+  const saved = materials.map(m => m.fragBindings.defaults.ClearCoat);
+  check(saved.every(v => v > 0 && v <= 1), 'Missing wood coverage');
+  const read = () => ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
+  const before = read();
+  try {
+    for (const m of materials) m.updateProperty(GPUShaderStage.FRAGMENT, 'ClearCoat', 0);
+    await draw(true);
+    const zero = read();
+    let changed = 0;
+    for (let i = 0; i < before.length; i += 4) {
+      if (before[i] !== zero[i] || before[i+1] !== zero[i+1] || before[i+2] !== zero[i+2]) changed++;
+    }
+    check(changed > 1000, 'Missing clear coat response');
+    return changed;
+  } finally {
+    materials.forEach((m, i) => m.updateProperty(GPUShaderStage.FRAGMENT, 'ClearCoat', saved[i]));
+    await draw(true);
+    check(!read().some((v, i) => v !== before[i]), 'Wood coverage did not restore');
+  }
+}
+
 window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
-  const pbr = mode !== 'lab';
+  const pbr = !projectId && mode !== 'lab';
+  const roomMaterials = mode === 'wood' ? 110 : 100;
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   check(outputFormat === 'rgba16float' && positionFormat === 'rgba32float', 'Revisit attachment budget');
@@ -114,7 +142,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     }
     const materials = new Set(nodes.map(n => (n.meshRuntime ?? n.cubeRuntime).materialId));
     for (const id of materials) check(!materialManager.getRenderError(id), 'Material failed ' + id);
-    check(materials.size === (projectId ? 100 : 6), 'Unexpected material count');
+    check(materials.size === (projectId ? roomMaterials : 6), 'Unexpected material count');
     const batches = () => new Set(nodes.map(n => drawable(n).drawable)).size;
     async function draw(capture) {
       const before = counts.instances;
@@ -133,7 +161,9 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     const cold = { ...counts };
     const warm = await uploads(device.queue, instances, draw);
     const textures = [...textureManager.textures.values()].flatMap(t => [t.texture, t.explicitTexture]).filter(Boolean);
-    check(textures.length === (projectId ? 100 : 1), 'Unexpected loaded textures ' + textures.length);
+    // Ten maps are used for both legacy and explicit sRGB reads after conversion.
+    const roomTextures = mode === 'wood' ? 110 : 100;
+    check(textures.length === (projectId ? roomTextures : 1), 'Unexpected loaded textures ' + textures.length);
     const memory = { geometryBytes: bytes(probe.live), instanceBytes: bytes(instances),
       sampledTextureBytes: textures.reduce((sum, t) => sum + t.width * t.height * 4, 0),
       deferredColorBytes: canvas.width * canvas.height * 32 };
@@ -187,9 +217,11 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
     const gpuFrame = await gpuTimes(renderer, draw, frames, true);
     let edit, controls;
     if (projectId) {
+      if (mode === 'wood') controls = {};
       for (const [i, name] of names.entries()) {
         fixture.select(name);
         await capture('room-' + (i + 1));
+        if (mode === 'wood') controls[name] = await checkWood(nodes, draw, ctx);
       }
       check(new Set(Object.values(captures)).size === 3, 'Duplicate camera captures');
     } else {
