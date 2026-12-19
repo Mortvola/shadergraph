@@ -1,4 +1,6 @@
 /* global GPUShaderStage, window, document, performance, setTimeout */
+import { environmentLighting } from '../../src/Renderer/shaders/functions/environmentLighting';
+import { diffuseEnvironment } from './diffuse-baseline.mjs';
 import { brdfBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { checkRoomRuntime } from './room-runtime.mjs';
@@ -433,9 +435,9 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab', order) 
   }
 };
 
-// Use the same scene and cameras for both variants. The disabled case detaches
+// Use the same scene and cameras for all variants. The disabled case detaches
 // the renderer binding locally without saving or releasing the prepared cube.
-window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candidates) => {
+window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candidates, compare) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   const { renderer, canvas } = await createViewport();
@@ -451,9 +453,11 @@ window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candid
   const result = { adapter: device.adapterInfo.architecture, width: canvas.width, height: canvas.height,
     settings: { assetId: live.assetId, intensity: live.intensity, rotation: live.rotation },
     cameras: fixture.cameras, views: {}, captures: {} };
-  async function draw(capture = false) {
+  const createModule = device.createShaderModule;
+  async function draw(capture = false, submitted) {
     renderer.scene.updateTransforms();
     await renderer.drawScene(performance.now());
+    submitted?.();
     if (capture) ctx.drawImage(canvas, 0, 0);
     await device.queue.onSubmittedWorkDone();
   }
@@ -468,9 +472,19 @@ window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candid
     await waitForMeshes(fixture.nodes, start);
     const order = reverse ? [2, 1, 0] : [0, 1, 2];
     result.residentBytes = environmentCubes.usage.residentBytes;
-    const modes = candidates ?? (reverse ? ['on', 'off'] : ['off', 'on']);
+    const modes = candidates ?? (compare ? ['off', 'diffuse', 'on'] : ['off', 'on']);
+    if (reverse) modes.reverse();
     for (const mode of modes) {
       const key = Array.isArray(mode) ? mode.join('_') : mode;
+      if (compare) {
+        // Rebuild only the lazy environment pipelines when switching shader variants.
+        if (renderer.combinePass) renderer.combinePass.environment = undefined;
+        device.createShaderModule = mode !== 'diffuse' ? createModule : function(desc) {
+          if (desc.label !== 'Deferred environment lighting') return createModule.call(this, desc);
+          check(desc.code.includes(environmentLighting), 'Environment shader changed');
+          return createModule.call(this, { ...desc, code: desc.code.replace(environmentLighting, diffuseEnvironment) });
+        };
+      }
       renderer.environment = mode === 'off' ? undefined : live;
       if (Array.isArray(mode)) {
         live.intensity = mode[0];
@@ -482,7 +496,9 @@ window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candid
         fixture.select(name);
         const trace = traceFirstUse(device);
         const begin = performance.now();
-        try { await draw(); } finally { trace.stop(); }
+        let submitted;
+        try { await draw(false, () => { submitted = performance.now(); }); } finally { trace.stop(); }
+        const submitMs = submitted - begin;
         const firstMs = performance.now() - begin;
         await draw(true);
         result.captures[key + '-' + (index + 1)] = copy.toDataURL('image/webp', 0.97);
@@ -495,13 +511,14 @@ window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candid
         renderer.playback.play();
         try {
           const playback = await playbackTimes(renderer, device, 30, frames);
-          views[name] = { firstMs, pipelines: trace.calls, draws, writes, timing, playback };
+          views[name] = { firstMs, submitMs, pipelines: trace.calls, draws, writes, timing, playback };
         } finally {
           renderer.playback.stop();
         }
       }
     }
   } finally {
+    if (compare) device.createShaderModule = createModule;
     renderer.environment = live;
     fixture.dispose();
     canvas.remove();

@@ -1,0 +1,694 @@
+{
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "project": 18,
+  "scene": 257,
+  "frames": 360,
+  "samples": 21,
+  "trials": [
+    {
+      "product": "Chrome/159.0.8154.108",
+      "reverse": false,
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "settings": {
+        "assetId": 4,
+        "intensity": 0.12,
+        "rotation": 0.7853981633974483
+      },
+      "cameras": [
+        {
+          "name": "Reference Photo",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -0.8311450689390039,
+            1.4705311152586236,
+            2.438641605645872
+          ],
+          "rotate": [
+            -0.3041407522629716,
+            -0.25583654820191704,
+            -0.0846707025205639
+          ]
+        },
+        {
+          "name": "Reference Photo 2",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            1.21202002383445,
+            1.4922278922785235,
+            2.4869536890928234
+          ],
+          "rotate": [
+            -0.3185876687350342,
+            0.6222046136547154,
+            0.168414508653069
+          ]
+        },
+        {
+          "name": "Reference Photo 3",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -1.5868744341371137,
+            1.5926312370218354,
+            -1.2239585864970646
+          ],
+          "rotate": [
+            0.5137516773122413,
+            -2.330772010104215,
+            0.381180100327409
+          ]
+        }
+      ],
+      "views": {
+        "off": {
+          "Reference Photo": {
+            "firstMs": 89.7000000178814,
+            "submitMs": 19.900000005960464,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": false,
+                "hostMs": 0.09999999403953552
+              },
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 0.09999999403953552
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.19,
+              "p95Ms": 15.729,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.884
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.879,
+                "p95Ms": 14.877
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 7,
+              "elapsedMs": 6006.9
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 10.199999988079071,
+            "submitMs": 1.300000011920929,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.255,
+              "p95Ms": 16.45,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.473
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.403,
+                "p95Ms": 15.598
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 9.2,
+              "elapsedMs": 6009
+            }
+          },
+          "Reference Photo 3": {
+            "firstMs": 11.299999982118607,
+            "submitMs": 1.2999999821186066,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.911,
+              "p95Ms": 14.483,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.949
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.748,
+                "p95Ms": 13.173
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.6,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 10.6,
+              "elapsedMs": 6010.7
+            }
+          }
+        },
+        "on": {
+          "Reference Photo": {
+            "firstMs": 95,
+            "submitMs": 11.800000011920929,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 1.4000000059604645
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.059,
+              "p95Ms": 16.45,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.032
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.01,
+                "p95Ms": 15.466
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.6,
+                "p95Ms": 2.4
+              },
+              "over25ms": 0,
+              "drainMs": 8.6,
+              "elapsedMs": 6008.4
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 17,
+            "submitMs": 1.2999999821186066,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.714,
+              "p95Ms": 14.418,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.408
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.469,
+                "p95Ms": 13.107
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 8.4,
+              "elapsedMs": 6008.1
+            }
+          },
+          "Reference Photo 3": {
+            "firstMs": 12.900000005960464,
+            "submitMs": 1.2000000178813934,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 10.813,
+              "p95Ms": 16.384,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.228
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.634,
+                "p95Ms": 13.959
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.6,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 6009.1
+            }
+          }
+        }
+      },
+      "readyFromOpenMs": 1942.5999999940395,
+      "residentBytes": 17088496,
+      "released": {
+        "residentBytes": 262144,
+        "allocatedBytes": 262144,
+        "peakBytes": 34062320
+      },
+      "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510",
+      "hdrSha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b",
+      "images": {
+        "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+        "on-1": "a212254b9adfb448b2effd55ec8ffc3bf0c54a9b72f33fa6421762b04ee813d7",
+        "on-2": "d53b3f489af83441ff6cf7256efdd55fcf43c22bd4bc19dba7d1a8d93f1b8d47",
+        "on-3": "99c64a619cce8d88514d323a564eb9fa921af67b5d0778fa3078b9aa86b7ed3c"
+      }
+    },
+    {
+      "product": "Chrome/159.0.8154.108",
+      "reverse": true,
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "settings": {
+        "assetId": 4,
+        "intensity": 0.12,
+        "rotation": 0.7853981633974483
+      },
+      "cameras": [
+        {
+          "name": "Reference Photo",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -0.8311450689390039,
+            1.4705311152586236,
+            2.438641605645872
+          ],
+          "rotate": [
+            -0.3041407522629716,
+            -0.25583654820191704,
+            -0.0846707025205639
+          ]
+        },
+        {
+          "name": "Reference Photo 2",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            1.21202002383445,
+            1.4922278922785235,
+            2.4869536890928234
+          ],
+          "rotate": [
+            -0.3185876687350342,
+            0.6222046136547154,
+            0.168414508653069
+          ]
+        },
+        {
+          "name": "Reference Photo 3",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -1.5868744341371137,
+            1.5926312370218354,
+            -1.2239585864970646
+          ],
+          "rotate": [
+            0.5137516773122413,
+            -2.330772010104215,
+            0.381180100327409
+          ]
+        }
+      ],
+      "views": {
+        "on": {
+          "Reference Photo 3": {
+            "firstMs": 79.5,
+            "submitMs": 11.799999982118607,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": false,
+                "hostMs": 0
+              },
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 0.09999999403953552
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.403,
+              "p95Ms": 14.746,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.473
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.289,
+                "p95Ms": 13.435
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "over25ms": 0,
+              "drainMs": 8.4,
+              "elapsedMs": 6008.2
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 10.199999988079071,
+            "submitMs": 1.199999988079071,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.796,
+              "p95Ms": 15.86,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.294
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.748,
+                "p95Ms": 14.287
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.6,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 9.8,
+              "elapsedMs": 6008.5
+            }
+          },
+          "Reference Photo": {
+            "firstMs": 12.400000005960464,
+            "submitMs": 1.800000011920929,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.09,
+              "p95Ms": 16.908,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.408
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 13.173,
+                "p95Ms": 15.991
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 7,
+              "elapsedMs": 6005.7
+            }
+          }
+        },
+        "off": {
+          "Reference Photo 3": {
+            "firstMs": 97.30000001192093,
+            "submitMs": 6.9000000059604645,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 1.699999988079071
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.059,
+              "p95Ms": 15.794,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.604
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.551,
+                "p95Ms": 14.615
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 1.7
+              },
+              "over25ms": 0,
+              "drainMs": 10.3,
+              "elapsedMs": 6010.6
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 12.800000011920929,
+            "submitMs": 1.2000000178813934,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.911,
+              "p95Ms": 14.68,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.311,
+                "p95Ms": 3.867
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.731,
+                "p95Ms": 13.435
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.4,
+                "p95Ms": 1.7
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 6009.2
+            }
+          },
+          "Reference Photo": {
+            "firstMs": 9.400000005960464,
+            "submitMs": 1.4000000059604645,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.255,
+              "p95Ms": 16.122,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.425
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.272,
+                "p95Ms": 14.156
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 360,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 360,
+                "medianMs": 1.5,
+                "p95Ms": 1.7
+              },
+              "over25ms": 0,
+              "drainMs": 8.9,
+              "elapsedMs": 6009.3
+            }
+          }
+        }
+      },
+      "readyFromOpenMs": 3364.800000011921,
+      "residentBytes": 17088496,
+      "released": {
+        "residentBytes": 262144,
+        "allocatedBytes": 262144,
+        "peakBytes": 34062320
+      },
+      "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510",
+      "hdrSha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b",
+      "images": {
+        "on-3": "99c64a619cce8d88514d323a564eb9fa921af67b5d0778fa3078b9aa86b7ed3c",
+        "on-2": "d53b3f489af83441ff6cf7256efdd55fcf43c22bd4bc19dba7d1a8d93f1b8d47",
+        "on-1": "a212254b9adfb448b2effd55ec8ffc3bf0c54a9b72f33fa6421762b04ee813d7",
+        "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+        "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235"
+      }
+    }
+  ]
+}

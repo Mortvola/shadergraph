@@ -144,7 +144,7 @@ The [linear test](../tests/rendering/diffuse-linear.mjs) isolates diffuse lighti
 
 The alternating benchmark deliberately switches bindings and pipelines after playback. The report's aggregate counts include those switches. Static playback and live numeric edits created zero bindings or pipelines and performed no filtering.
 
-The [Music Room run](../tests/performance/rendering-r2.4.3-room.json) used the existing Diffuse Environment Study through a read-only proxy. Inputs match R2.3.4. Direct-only captures matched the PBR baseline and both orders reproduced all captures with 244 draws and 734 warm writes. Worst enabled GPU frame p95 was 15.991 ms, host submission p95 was 2.0 ms and no callback exceeded 25 ms. One first enabled draw took 1,003.8 ms through queue completion. The opposite order took 86.8 ms. A short repeat with fresh browser sessions took 27.4 and 111.2 ms and reproduced the same images. The cause of the outlier remains unconfirmed. Recheck cold activation in R2.4.5.
+The [Music Room run](../tests/performance/rendering-r2.4.3-room.json) used the existing Diffuse Environment Study through a read-only proxy. Inputs match R2.3.4. Direct-only captures matched the PBR baseline and both orders reproduced all captures with 244 draws and 734 warm writes. Worst enabled GPU frame p95 was 15.991 ms, host submission p95 was 2.0 ms and no callback exceeded 25 ms. One first enabled draw took 1,003.8 ms through queue completion. The opposite order took 86.8 ms. A short repeat with fresh browser sessions took 27.4 and 111.2 ms and reproduced the same images. The cause of the outlier remains unconfirmed. See the [R2.4.5 follow-up](#first-use).
 
 | Camera | Diffuse | Combined | Initial observation |
 | --- | --- | --- | --- |
@@ -199,6 +199,64 @@ node tests/performance/run-diffuse-room.mjs --frames 6 --samples 3 18 257 /tmp/r
 
 ### R2.4.5 — Visual and performance review
 
-Preserve the original rooms and the [R2.3.4 captures](rendering-r2.3.md#r234--visual-and-performance-review). Compare direct, diffuse and combined lighting in an independent study with identical settings, geometry and camera order reversed on the second run. Use IMG_6756, IMG_6757 and **IMG_6763** for framing and warm lighting. Use IMG_6762 for close inspection of leather and tabletop highlights. Keep IMG_6761 for alternate daylight only. Assess brass, piano finish and highlight width separately from missing room reflections, leather folds and material detail.
+**December 18, 2026.** [Open the local comparison](rendering-comparisons/environment-room.html) in a browser. Choose a camera and drag the divider to compare the same pixels across lighting modes. All three include the original direct lights. The image links below also work in a Markdown viewer.
 
-Repeat the [R2.0 checks](rendering-r2.0.md#proposed-performance-checks-for-r28) at the first integrated shader and again at review. R2.3.4 reached 16.06 ms GPU frame p95 at 1400 × 1050 on M1, leaving 0.61 ms at 60 Hz. Measure plain and coated costs separately. Investigate repeated p95 above 16.67 ms GPU, 5 ms host or 17 ms callback, or over 1% of intervals above 25 ms. Record queue drain, first compilation, table generation, each filter stage, peak and retained bytes, draws, writes and pipeline counts. Confirm zero preparation on unchanged frames and at most one uniform write per changed frame for combined intensity and yaw edits.
+| Warm reference | Direct | Add diffuse | Add diffuse and specular | Assessment |
+| --- | --- | --- | --- | --- |
+| IMG_6756 | [Piano](rendering-comparisons/surfaces-room-1.webp) | [Piano](rendering-comparisons/diffuse-room-1.webp) | [Piano](rendering-comparisons/specular-room-1.webp) | The broad sheen separates the tabletop from the apron. The piano lip catches light, but the varnish reads cooler than the warm brown in the photograph. The carpet remains dark. |
+| IMG_6757 | [Map](rendering-comparisons/surfaces-room-2.webp) | [Map](rendering-comparisons/diffuse-room-2.webp) | [Map](rendering-comparisons/specular-room-2.webp) | The drawer pulls pick up small reflections. They still lack the bright brass glints in the photo. Blue highlights along the keyboard surround are particularly visible here. |
+| IMG_6763 | [Sofa](rendering-comparisons/surfaces-room-3.webp) | [Sofa](rendering-comparisons/diffuse-room-3.webp) | [Sofa](rendering-comparisons/specular-room-3.webp) | The table has a soft highlight near the papers. The reflection lacks the direction and bright edge visible from this corner. The sofa remains too even across both cushions. |
+
+IMG_6762 shows a concentrated bright core inside the broad tabletop reflection and narrow broken streaks along the leather folds. A global panorama cannot place the room's blinds in the reflection. Revisit the table and piano with local reflections in R2.6. The leather also needs folds and spatial variation in normals and roughness. Inspect the curvature and roughness of the small brass fittings before changing global intensity. Keep IMG_6761 as a daylight reference only.
+
+Repeating the [R2.3.4 spot checks](rendering-r2.3.md#r234--visual-and-performance-review) on view 1, the 21 × 21 pixel mean at (361,344) after resizing to 640 × 480 went from (80,49,26) through (100,61,32) to (106,70,50) against the photo's (103,66,36). The combined result adds too much blue here. The carpet at (153,364) went from (79,69,55) through (99,84,65) to (100,85,67) against (116,100,78). Keep intensity 0.12 and yaw 45°. Raising both lighting contributions to brighten the carpet risks washing out the wood. These are local sRGB comparisons with different exposures and imperfect alignment.
+
+#### Protocol
+
+The [room runner](../tests/performance/run-diffuse-room.mjs) uses the independent Music Room — Diffuse Environment Study (project 18, scene 257, Lebombo 2K, Default background) through a GET-only proxy. The renderer detaches the binding in memory for direct lighting. For diffuse it substitutes the [R2.3.4 function](../tests/performance/diffuse-baseline.mjs) with the current call signature. Combined uses the shipping shader. All modes keep the prepared textures resident. Only the lighting evaluation changes, so this isolates draw cost from preparation. The study opens with combined lighting in the editor. The copy audit matched 1,244 objects, 132 materials and 101 textures against the PBR room. Both original projects (Geometry 14/252 and PBR 17/255) passed baseline verification in both orders. No project was edited.
+
+[Room measurements](../tests/performance/rendering-r2.4.5-room.json) used Chrome 159 on an 8 GiB Apple M1, Metal 3, at 1400 × 1050. A ran direct, diffuse, combined in camera order 1→2→3. B used a fresh browser, reversed the modes and visited 3→2→1. Both reproduced all nine archived WebPs byte for byte with identical study input digests. Each warm frame used 244 draws and 734 buffer writes (191,604 bytes including 185,440 instance bytes). Room environment residency was 17,088,496 bytes, peak allocation reached 34,062,320 bytes and closing left only the shared table.
+
+Each cell lists cameras **1 / 2 / 3** in milliseconds regardless of execution order. Each view has 21 independent GPU samples and 180 playback intervals after 30 warmups. GPU timestamps and playback run separately to avoid readback interference.
+
+| Run | Lighting | GPU frame p95 | Deferred lighting median | Host p95 | Final drain |
+| --- | --- | --- | --- | --- | --- |
+| A | Direct | 16.843 / 15.663 / 15.794 | 10.945 / 11.796 / 10.945 | 1.9 / 2.0 / 4.1 | 8.7 / 11.7 / 8.8 |
+| A | Diffuse | 15.335 / 16.515 / 15.532 | 10.355 / 11.469 / 11.076 | 1.9 / 2.1 / 1.7 | 8.1 / 8.5 / 8.4 |
+| A | Combined | 15.335 / 15.729 / 15.598 | 10.945 / 10.813 / 8.520 | 1.9 / 2.2 / 2.2 | 9.8 / 10.0 / 9.2 |
+| B | Direct | 16.318 / 15.925 / 15.008 | 11.796 / 10.158 / 10.027 | 1.8 / 1.9 / 1.9 | 9.8 / 8.3 / 9.3 |
+| B | Diffuse | 16.253 / 14.615 / 16.908 | 11.731 / 9.634 / 12.321 | 2.0 / 1.8 / 2.0 | 7.8 / 8.6 / 7.4 |
+| B | Combined | 15.139 / 15.598 / 15.466 | 11.534 / 10.682 / 11.534 | 2.1 / 1.9 / 2.0 | 8.7 / 8.5 / 8.6 |
+
+Worst combined GPU p95 was 15.729 ms, leaving 0.94 ms against the [16.67 ms target](rendering-r2.0.md#proposed-performance-checks-for-r28). Direct view 1 and diffuse view 3 each crossed it once. The largest paired increase in median lighting time was 1.507 ms from direct to combined and 1.048 ms from diffuse to combined. Both fit the 2 ms allowance. The sign changes with camera and order, so use the controlled fullscreen test below for individual material costs. Callback p95 peaked at 16.8 ms. One of 3,240 intervals exceeded 25 ms (A, direct view 3). Headless Chrome reported display link warnings. Callback intervals alone cannot establish visible smoothness.
+
+#### First use
+
+The one-second delay **recurred**. In A, the first combined draw spent 7.9 ms through host submission including 3.9 ms in synchronous pipeline creation, then waited 1,009.9 ms for queue completion. In B the first combined draw took 77.6 ms total including 17.6 ms through submission. The diffuse shader took 939.2 and 1,050.8 ms on first use. Both runs already had an environment binding and loaded meshes before timing. Capture and WebP encoding ran afterward. Each mode created its coated pipeline once per browser. Later camera changes created none.
+
+A [production-only repeat](../tests/performance/rendering-r2.4.5-repeat.json) used the same inputs, direct and combined modes, fresh browsers and 360 playback frames per view. First combined draws took 95.0 and 79.5 ms including 11.8 ms through submission in each. All six images matched again. Combined queue drains ranged from 7.0 to 9.8 ms compared with 8.5 to 10.0 ms over 180 frames. No evidence of accumulating backlog appeared. Worst host and callback p95 were 2.4 and 16.8 ms. None of 4,320 intervals exceeded 25 ms.
+
+Combined GPU frame p95 reached **16.908 ms** in reverse view 1 (16.450 ms forward). Deferred lighting alone reached 15.991 ms p95 in that view. One of twelve combined samples of frame p95 crossed the target across the two runs. The largest paired median lighting increase in the repeat was 1.901 ms. Budget headroom is too small to assume a sustained 60 Hz. Recheck this camera with the background enabled in R2.5.
+
+**Open performance issue.** The long delay occurred after submission on first use of both environment shaders. Deferred pipeline compilation is plausible. The queue fence includes all outstanding work and the browser profiles do not control driver caches, so these measurements cannot isolate compilation. Before adding more pipeline variants, compare asynchronous pipeline preparation with lazy creation in a visible editor session. Measure time to first usable direct and combined frames separately and keep direct lighting available during preparation.
+
+#### Preparation and steady playback
+
+- The [preview run](../tests/performance/rendering-r2.4.5-gpu.json) recorded five repeat 2K loads. Median download, decode and upload took 18.5, 50.7 and 1.3 ms. GPU conversion, reduction, diffuse convolution and specular filtering took 0.524, 0.983, 2.818 and 14.156 ms. The conversion queue drained in 27.7 ms including GPU work. Median time to first preview was 100 ms. Across 18 loads the preview peaked at 33,800,176 bytes and released all tracked resources. No idle draws.
+- The [shared BRDF table](../tests/performance/rendering-r2.4.5-brdf.json) took 26.1 ms on first use. Repeated generation at 256, 1,024 and 4,096 samples took 1.5, 4.0 and 14.8 ms median. Keep 1,024 samples. The [399 lighting comparisons](../tests/performance/rendering-r2.4.5-lighting.json) returned a maximum energy of 0.99951 and maximum HDR error below 0.007.
+- [Scene runtime](../tests/performance/rendering-r2.4.5-runtime.json) initial assignment took 145 ms, swaps back to 2K took 115.4 ms median and reopens took 128.4 ms median. The fixture including separate lighting measurements recorded 11 uploads, 11 uniform buffers created and destroyed, 22 filter runs, 96 specular mip dispatches, one table, 56 groups and three pipelines. Tracked peak was 34,062,320 bytes. Only the device's 262,144-byte table remained.
+- Across five 180-frame playback tests at 800 × 450, unassigned and static frames generated zero environment writes. Intensity, yaw and both together each produced exactly 180 writes. All five had zero environment lookups, requests, uploads, filters, table builds, pipeline builds or group creation during measurement. Worst callback and host p95 were 16.8 and 0.3 ms. No interval exceeded 25 ms and drains were 1.1–1.3 ms.
+- In the separate 1400 × 1050 fullscreen lighting test (32 samples each), plain direct and combined median GPU times were 0.721 and 0.983 ms (+0.262 ms). Coated medians were 1.049 and 1.311 ms (+0.262 ms). Corresponding p95 values were 1.835 and 1.442 ms plain, 1.704 and 2.163 ms coated. The spread exceeds the median difference. These deltas include both environment terms.
+
+#### Reproduction
+
+With the local editor API running and the original study IDs, run the following commands. The room check requires the recorded inputs and WebP encoder output. The photographs and HDR stay outside the repository.
+
+```sh
+node tests/performance/room-copy.mjs --diffuse 17 18
+node tests/performance/run-room-review.mjs --frames 3 --verify 14 252 17 255
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/gpu.json BRDF_REPORT=/tmp/brdf.json \
+  SCENE_HDR_REPORT=/tmp/runtime.json LIGHTING_REPORT=/tmp/lighting.json npm run test:environments
+node tests/performance/run-diffuse-room.mjs --compare 18 257 /tmp/room-review
+node tests/performance/run-diffuse-room.mjs --frames 360 18 257 /tmp/room-repeat
+```

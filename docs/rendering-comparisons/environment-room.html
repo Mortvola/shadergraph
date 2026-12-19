@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Environment lighting review</title>
+<style>
+  :root { color-scheme: dark; font: 1rem system-ui; background: #191919; color: #eee }
+  body { max-width: min(1400px, 110vh); margin: auto; padding: 1rem }
+  h1 { font-size: 1.25rem; margin: 0 }
+  header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: .75rem }
+  select { padding: .4rem; font: inherit }
+  header select { margin-left: auto }
+  main { position: relative; aspect-ratio: 4/3; margin-bottom: .75rem; --split: 50% }
+  img { position: absolute; width: 100% }
+  #left { clip-path: inset(0 calc(100% - var(--split)) 0 0) }
+  main::after { content: ""; position: absolute; left: var(--split); height: 100%; border-left: 1px solid white }
+  input { flex: 1; min-width: 5rem; accent-color: #ffc880 }
+  p { color: #ccc; line-height: 1.45 }
+</style>
+<header>
+  <h1>Music Room · Environment lighting</h1>
+  <select id="camera" aria-label="Camera">
+    <option value="1">1 · Piano and table</option>
+    <option value="2">2 · Map and piano</option>
+    <option value="3">3 · Sofa and entry</option>
+  </select>
+</header>
+<main>
+  <img id="right" alt="">
+  <img id="left" alt="">
+</main>
+<footer>
+  <select id="before" aria-label="Left lighting">
+    <option value="surfaces">Direct</option>
+    <option value="diffuse" selected>+ Diffuse</option>
+    <option value="specular">+ Diffuse and specular</option>
+  </select>
+  <input type="range" aria-label="Percentage of left image" value="50">
+  <select id="after" aria-label="Right lighting"></select>
+</footer>
+<p id="note"></p>
+<script>
+  const camera = document.querySelector('#camera')
+  const before = document.querySelector('#before')
+  const after = document.querySelector('#after')
+  const slider = document.querySelector('input')
+  after.replaceChildren(...Array.from(before.options, option => option.cloneNode(true)))
+  after.value = 'specular'
+  const notes = [
+    'IMG_6756 · Compare the sheen across the tabletop and the front lip of the piano.',
+    'IMG_6757 · Look at the brass drawer pulls and the cool reflection beside the keys.',
+    'IMG_6763 · Compare the sofa backs and the table edge. IMG_6762 shows the highlights up close.'
+  ]
+  function update() {
+    for (const [image, mode] of [['#left', before], ['#right', after]]) {
+      const target = document.querySelector(image)
+      target.src = mode.value + '-room-' + camera.value + '.webp'
+      target.alt = camera.selectedOptions[0].text + ' · ' + mode.selectedOptions[0].text
+    }
+    document.querySelector('#note').textContent = notes[camera.selectedIndex]
+  }
+  document.addEventListener('change', update)
+  slider.oninput = () => document.querySelector('main').style.setProperty('--split', slider.value + '%')
+  update()
+</script>
+</html>

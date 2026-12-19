@@ -14,13 +14,17 @@ import { editorReads } from './editor-reads.mjs';
 
 const { positionals, values } = parseArgs({ args: argv.slice(2), allowPositionals: true, options: {
   frames: { type: 'string', default: '180' }, samples: { type: 'string', default: '21' },
-  candidates: { type: 'string' },
+  candidates: { type: 'string' }, compare: { type: 'boolean' },
 } });
 const [project, scene] = positionals.slice(0, 2).map(Number);
 const output = positionals[2];
 const frames = Number(values.frames), samples = Number(values.samples);
 const candidates = values.candidates && JSON.parse(values.candidates);
+const baseline = async file => JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).trials[0];
+const diffuse = values.compare && await baseline('./rendering-r2.3.4.json');
+const combined = values.compare && await baseline('./rendering-r2.4.3-room.json');
 if (candidates) {
+  assert(!values.compare, 'Choose either --compare or --candidates');
   assert(Array.isArray(candidates) && candidates.length && candidates.every(pair =>
     Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite) && pair[0] >= 0),
   'Expected [intensity, rotation in degrees] pairs');
@@ -37,13 +41,17 @@ for (const reverse of candidates ? [false] : [false, true]) {
   const server = editorReads((path, body) => reads.set(path, sha(body))).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try {
-    const args = [project, scene, reverse, frames, samples, candidates];
+    const args = [project, scene, reverse, frames, samples, candidates, values.compare];
     const trial = await runBrowser('tests/performance/rendering.mjs', async ({ evaluate, product }) => ({
       product, reverse, ...await evaluate('window.diffuseRoom(...' + JSON.stringify(args) + ')'),
     }), [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
     trial.inputSha256 = sha(JSON.stringify([...reads].sort()));
     trial.hdrSha256 = reads.get('/api/environments/' + trial.settings.assetId + '/file');
     assert.ok(trial.hdrSha256);
+    if (values.compare) {
+      assert.equal(trial.inputSha256, diffuse.inputSha256);
+      assert.equal(trial.inputSha256, combined.inputSha256);
+    }
     const images = {};
     for (const [key, url] of Object.entries(trial.captures)) {
       const bytes = Buffer.from(url.split(',')[1], 'base64');
@@ -58,9 +66,14 @@ for (const reverse of candidates ? [false] : [false, true]) {
     }
     for (let i = 1; i <= 3; i++) {
       assert.equal(images['off-' + i], reference.images['room-' + i], 'Disabled camera ' + i);
+      if (values.compare) {
+        assert.equal(images['diffuse-' + i], diffuse.images['on-' + i], 'Diffuse camera ' + i);
+        assert.equal(images['on-' + i], combined.images['on-' + i], 'Combined camera ' + i);
+      }
       if (!candidates) assert.notEqual(images['on-' + i], images['off-' + i]);
     }
     if (!candidates) for (const name of Object.keys(trial.views.on)) {
+      if (values.compare) assert.deepEqual(trial.views.diffuse[name].writes, reference.warm);
       assert.deepEqual(trial.views.on[name].writes, trial.views.off[name].writes);
       assert.deepEqual(trial.views.off[name].writes, reference.warm);
     }
