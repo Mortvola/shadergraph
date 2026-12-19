@@ -6,8 +6,10 @@ import type GraphNotification from '../GraphNotification';
 import { BlendMode, CullMode, type DisplaySettings, type LightingModel } from '../Types';
 
 // Keep stable port identities for edges, defaults, history and serialization.
+type DisplayPort = 'rgb' | 'a' | 'metallic' | 'roughness' | 'occlusion' | 'normal' | 'clearCoat' | 'coatRoughness';
+
 class DisplayInput extends InputPort {
-  constructor(private display: Display, name: 'rgb' | 'a' | 'metallic' | 'roughness' | 'occlusion' | 'normal') {
+  constructor(private display: Display, name: DisplayPort) {
     super(display, name === 'rgb' ? 'vec4f' : name === 'normal' ? 'vec3f' : 'float', name);
   }
 
@@ -19,6 +21,8 @@ class DisplayInput extends InputPort {
   override get label() {
     if (this.name === 'rgb') return this.display.model === 'pbr' ? 'Base Color' : 'Color';
     if (this.name === 'a') return 'Alpha';
+    if (this.name === 'clearCoat') return 'Clear Coat';
+    if (this.name === 'coatRoughness') return 'Coat Roughness';
     if (this.name === 'normal') return 'Normal';
     if (this.name === 'occlusion') return 'Occlusion';
     return this.name === 'metallic' ? 'Metallic' : 'Roughness';
@@ -34,6 +38,9 @@ class Display extends OperationNode {
     depthWriteEnabled: true,
     lit: false,
   };
+
+  private readonly clearCoat = new DisplayInput(this, 'clearCoat');
+  readonly coatRoughness = new DisplayInput(this, 'coatRoughness');
 
   onChange?: () => void;
 
@@ -54,13 +61,19 @@ class Display extends OperationNode {
       new DisplayInput(this, 'roughness'),
       new DisplayInput(this, 'occlusion'),
       new DisplayInput(this, 'normal'),
+      this.clearCoat,
+      this.coatRoughness,
     ];
     this.inputPorts[3].value!.value = 0.5;
     this.inputPorts[4].value!.value = 1;
     this.inputPorts[5].value!.value = [0, 0, 1];
+    this.coatRoughness.value!.value = 0.1;
 
     if (this.settings.model === 'pbr') {
       for (const { port, value } of nodeDescriptor?.portValues ?? []) {
+        if ((port === 'clearCoat' || port === 'coatRoughness') && typeof value !== 'number') {
+          throw new Error('Invalid PBR input ' + port);
+        }
         if (!Array.isArray(value) ? !Number.isFinite(value) : !value.every(Number.isFinite)) {
           throw new Error('Invalid PBR input ' + port);
         }
@@ -143,19 +156,29 @@ class Display extends OperationNode {
     return !!port.edge || (Array.isArray(value) && (value[0] !== 0 || value[1] !== 0 || value[2] !== 1));
   }
 
+  usesCoat(editMode: boolean) {
+    // Editor defaults are live uniforms. Only a runtime literal can remove this layer.
+    return editMode || !!this.clearCoat.edge || this.clearCoat.value!.value !== 0;
+  }
+
   output(editMode: boolean): string {
     const [value] = this.getExpression(editMode)
 
     if (this.settings.model === 'pbr') {
-      const [metallic, roughness, occlusion] = this.inputPorts.slice(2, 5).map(port => {
+      const scalar = (port: InputPort) => {
         const [expression, type] = port.getValue(editMode);
         if (type !== 'float') throw new Error('PBR ' + port.name + ' must be a scalar');
         return expression;
-      });
+      };
+      const [metallic, roughness, occlusion] = this.inputPorts.slice(2, 5).map(scalar);
+      const coat = this.usesCoat(editMode)
+        ? `let surfaceCoat = vec2f(${scalar(this.clearCoat)}, ${scalar(this.coatRoughness)});`
+        : '';
       return `var fragOut = ${value};
         let surfaceMetallic = f32(${metallic});
         let surfaceRoughness = f32(${roughness});
         let surfaceOcclusion = f32(${occlusion});
+        ${coat}
         ${this.usesNormal ? 'let surfaceNormal = (' + this.inputPorts[5].getValue(editMode)[0] + ').xyz;' : ''}`;
     }
     return `var fragOut = ${value};`;

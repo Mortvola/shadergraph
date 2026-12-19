@@ -33,7 +33,9 @@ const descriptions: Record<FunctionalNodeType, string> = {
   VertexColor: 'Outputs the mesh’s interpolated vertex color as RGBA. Use it to tint a material or read masks stored in vertex color channels.',
   PhongShading: 'Currently passes through the input color and exposes its individual RGBA channels. The node itself applies no lighting.',
   Display: 'Choose Unlit, Blinn–Phong or PBR in settings. Color becomes Base Color for PBR. Metallic, '
-    + 'Roughness and Occlusion range from 0 to 1. Occlusion is stored for indirect lighting. '
+    + 'Roughness, Occlusion, Clear Coat and Coat Roughness range from 0 to 1. '
+    + 'Clear Coat controls coverage. Coat Roughness softens the second highlight. '
+    + 'Occlusion is stored for indirect lighting. '
     + 'Switching models preserves hidden connections. A connected Alpha overrides '
     + 'the color alpha for legacy models.',
 };

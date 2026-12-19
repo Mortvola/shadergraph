@@ -78,7 +78,7 @@ The original [CPU prototype](rendering-r1.0.md) used half-float rounding in Java
 
 ## R1.5.1 — Deferred surface integration
 
-The [fragment generator](../src/Renderer/shaders/fragmentStage.ts) emits the encoder only for opaque PBR shaders with the internal `coat` setting. These shaders supply `surfaceCoat`, a two-component vector of coverage and coat roughness. The [benchmark graph](../tests/performance/coat-storage.mjs) supplies a uniform so it can cross zero without regenerating shader code. The normal comes from the existing geometric or normal-mapped path and receives the same face correction. Other shaders keep their ordinary surface writes. RGB and alpha preview channels disable the coat layout.
+The [fragment generator](../src/Renderer/shaders/fragmentStage.ts) emits the encoder only for opaque PBR shaders with the internal `coat` setting. These shaders supply `surfaceCoat`, a two-component vector of coverage and coat roughness. The [benchmark](../tests/performance/coat-storage.mjs) originally supplied a test uniform. It now uses Standard PBR directly. The normal comes from the existing geometric or normal-mapped path and receives the same face correction. Other shaders keep their ordinary surface writes. RGB and alpha preview channels disable the coat layout.
 
 The renderer checks the submitted deferred pipelines before the geometry pass clears its batch list. This reads layout flags once per distinct pipeline, without walking material properties or inspecting uniform values. The ordinary lighting pipeline specializes `enableCoat` to false. The [combine pass](../src/Renderer/RenderPasses/CombinePass.ts) creates and caches a second lighting pipeline on first use of a coat-capable shader. Checkerboard and cascade debug pipelines accept either layout. Moving coverage through zero leaves the selected pipeline unchanged.
 
@@ -131,7 +131,7 @@ Values are median / p95 in milliseconds. With coat decoding disabled, Music Room
 
 The [deferred reader](../src/Renderer/shaders/deferredCombine.ts) now passes coverage and coat roughness from the packed attachments to the [PBR lighting functions](../src/Renderer/shaders/functions/pbr.ts). Each pixel prepares both roughness terms once. Both layers share the normal, half vector, light color, attenuation and shadow test. The second GGX highlight is colorless even over a tinted metal. Only covered pixels evaluate the extra specular term and transmission. Uncoated pixels in a mixed draw skip both. The ordinary pipeline still specializes coat support away.
 
-The test fixture supplies coat inputs until R1.5.3. Repeat the commands under [Reproduction](#reproduction). For visual inspection, add `--capture /tmp/coat` to the coat benchmark and compare the plain, zero and coated images for each light direction.
+R1.5.2 used a test fixture for coat inputs. Repeat the commands under [Reproduction](#reproduction). For visual inspection, add `--capture /tmp/coat` to the coat benchmark and compare the plain, zero and coated images for each light direction.
 
 ### Numerical checks and energy limits
 
@@ -167,3 +167,19 @@ The [coat benchmark](../tests/performance/rendering-r1.5.2-coat.json) passed 824
 | Nonzero coverage | 2.425 / 5.243 | 9.961 / 11.534 | 4.3 / 6.1 |
 
 All cases kept six draws, 7,124 bytes of steady buffer writes, zero repeated material uploads and 32 bytes per deferred sample. These results cover four spheres under a single light. The small median differences do not establish a speedup or predict full-screen, many-light cost. Recheck larger coated areas and first-use compilation in R1.5.5.
+
+## R1.5.3 — Authoring and runtime
+
+Select a Standard PBR material in the Inspector. Set Roughness to 0.7, Clear Coat to 1 and Coat Roughness to 0.15. Move a direct light across the surface to see the narrow highlight over the broader base response. Increase Coat Roughness to soften it. Returning Clear Coat to zero preserves the selected finish for the next edit. Existing materials open at zero coverage and 0.1 coat roughness without a database write.
+
+In Shader Graph, select PBR on Display. Clear Coat and Coat Roughness follow Normal. For a shared mask, select Linear Data on Sample Texture and connect red to Clear Coat and green to Coat Roughness. Switching lighting models hides the ports while retaining wires and values. The composited preview shows lighting. RGB and alpha previews show the underlying graph output.
+
+Standard PBR always binds both floats so a live edit, runtime write or animation can cross zero without changing the pipeline. Custom graphs with unconnected zero coverage omit the coat layout and any dependencies used exclusively by coat roughness at runtime. Editing keeps the inputs live. Coverage and finish are saturated when encoded. The Inspector clamps both to the unit interval.
+
+- Mesh and Cube use the existing per-placement parameter handles `clearCoat` and `coatRoughness`. Runtime changes and animation poses leave the saved material alone. Standard PBR tracks use the existing float format, for example `material:Mesh:0:float:clearCoat`.
+- The companion server validates these two IDs for Standard PBR in `app/services/AnimationClips.ts`. Deploy that change with the editor so saving a clip succeeds. The database schema is unchanged.
+- Run `npm run test:scene-history` for database round trips and track validation. Run `node tests/rendering/run.mjs` for Inspector gestures, live previews, history, model changes, saved values, animation and texture masks. The linear mask test compares the rendered pixels against equivalent Standard PBR scalar values.
+
+### Production controls and measurements
+
+The [41-frame coat benchmark](../tests/performance/rendering-r1.5.3-coat.json) now uses the production Standard PBR fields. On the reference M1 the custom graph with literal zero coverage measured 9.568 ms median GPU time, Standard PBR at zero measured 10.093 ms and active Standard PBR measured 10.355 ms. These short fixed-order samples suggest rechecking disabled cost in R1.5.5. All three cases kept six draws and 7,124 bytes of steady writes with no repeated material uploads. All six coat captures matched R1.5.2. The nine baseline and ten map captures also matched their references.

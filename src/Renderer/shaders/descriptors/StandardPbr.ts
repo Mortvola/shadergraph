@@ -27,6 +27,8 @@ const properties = [
   { propertyId: 'normalConvention', name: 'normalConvention', dataType: 'string', value: 'opengl' },
   { propertyId: 'mapMode', name: 'mapMode', dataType: 'string', value: 'separate' },
   { propertyId: 'occlusionStrength', name: 'occlusionStrength', dataType: 'float', value: 1 },
+  { propertyId: 'clearCoat', name: 'clearCoat', dataType: 'float', value: 0 },
+  { propertyId: 'coatRoughness', name: 'coatRoughness', dataType: 'float', value: 0.1 },
 ] satisfies NonNullable<ShaderDescriptor['properties']>;
 
 // Only active maps affect graph structure. Texture IDs remain material overrides.
@@ -102,6 +104,10 @@ function buildDescriptor(mask: number) {
       [property('normalStrength'), { id, port: 'strength' }],
       [{ id, port: 'normal' }, { id: 1, port: 'normal' }],
     );
+  }
+  // Both values stay editable without changing the map variant or rebuilding the pipeline.
+  for (const port of ['clearCoat', 'coatRoughness']) {
+    edges.push([property(port), { id: 1, port }]);
   }
   return { properties, graphDescriptor: { vertex: { nodes: [], edges: [] }, fragment } };
 }

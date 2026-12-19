@@ -78,8 +78,10 @@ window.checkShaderModels = async () => {
     check(port('rgb')?.textContent.startsWith(pbr ? 'Base Color' : 'Color'), 'Base color label');
     check(Boolean(port('metallic')) === pbr && Boolean(port('roughness')) === pbr &&
       Boolean(port('occlusion')) === pbr && Boolean(port('normal')) === pbr &&
+      Boolean(port('clearCoat')) === pbr && Boolean(port('coatRoughness')) === pbr &&
       Boolean(port('a')) !== pbr, 'Visible ports');
     const [, , properties, state] = store.graph.graph.generateShaderCode(DrawableType.Mesh, []);
+    check(Boolean(state.coat) === pbr, 'Inactive coat layout');
     const names = properties.map(p => p.name);
     check(names.includes('Tint') && names.includes('Opacity') !== pbr, 'Hidden alpha binding');
     check(names.includes('Polish') === (pbr && Boolean(display().inputPorts[3].edge)), 'Hidden roughness binding');
@@ -131,11 +133,28 @@ window.checkShaderModels = async () => {
     const edited = await capture(preview);
     check(edited.pixels.some((v, i) => v !== pixels[i]) && store.graph.previewSource === source,
       'Metallic edit failed to update preview in place');
+    check(port('clearCoat').textContent.startsWith('Clear Coat') &&
+      port('coatRoughness').textContent.startsWith('Coat Roughness'), 'Coat labels');
+    const coverage = port('clearCoat').parentElement.querySelector('input');
+    type(coverage, '0.8');
+    coverage.blur();
+    await ready();
+    const coated = await capture(preview);
+    check(coated.pixels.some((v, i) => v !== edited.pixels[i]) && store.graph.previewSource === source,
+      'Coat did not update the live preview');
+    button('Undo').click();
+    await ready();
+    check(display().inputPorts[6].value.value === 0, 'Coat undo');
+    button('Redo').click();
+    await ready();
+    check(display().inputPorts[6].value.value === 0.8, 'Coat redo');
     const polish = store.graph.graph.fragment.nodes.find(n => n.id === 3).outputPort[0];
     store.graph.link(polish, display().inputPorts[3]);
     await ready();
     verify('pbr');
     store.graph.link(polish, display().inputPorts[4]);
+    await ready();
+    store.graph.link(polish, display().inputPorts[7]);
     await ready();
     const normal = store.graph.graph.fragment.nodes.find(n => n.id === 5).outputPort[0];
     store.graph.link(normal, display().inputPorts[5]);
@@ -146,13 +165,15 @@ window.checkShaderModels = async () => {
     check(!polish.connected() && display().inputPorts[3].edge, 'Hidden wire state');
     button('Save').click();
     await until(() => saves.length === 1, 'No save');
-    check(saves[0].descriptor.graphDescriptor.fragment.edges.length === 5, 'Lost hidden edge');
+    check(saves[0].descriptor.graphDescriptor.fragment.edges.length === 6, 'Lost hidden edge');
     await open(saves[0].descriptor);
     verify('blinn-phong');
     await choose('pbr');
     check(display().inputPorts[2].value.value === 0.65, 'Lost hidden metallic default');
     check(display().inputPorts[3].edge?.output.node.id === 3, 'Lost roughness connection');
     check(display().inputPorts[5].edge?.output.node.type === 'NormalMap', 'Lost normal connection');
+    check(display().inputPorts[6].value.value === 0.8 && display().inputPorts[7].value.value === 0.1 &&
+      display().inputPorts[7].edge?.output.node.id === 3, 'Lost hidden coat values or connection');
     check(display().inputPorts[4].edge?.output.node.id === 3, 'Lost occlusion connection');
     button('Save').click();
     await until(() => saves.length === 2, 'No PBR save');

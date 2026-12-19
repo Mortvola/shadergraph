@@ -121,6 +121,8 @@ const StandardPbrFields = observer(({ item }: { item: MaterialItemInterface }) =
       {!packed && <MapSelect item={item} input="metallic" label="Metallic" />}
       {scalar('roughness', 'Roughness')}
       {!packed && <MapSelect item={item} input="roughness" label="Roughness" />}
+      {scalar('clearCoat', 'Clear Coat')}
+      {scalar('coatRoughness', 'Coat Roughness')}
       {scalar('occlusionStrength', 'Occlusion Strength')}
       {!packed && <MapSelect item={item} input="occlusion" label="Occlusion" />}
       <small>Occlusion is stored for indirect lighting. Direct lighting is unchanged.</small>

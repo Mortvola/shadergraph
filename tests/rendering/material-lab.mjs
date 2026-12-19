@@ -27,7 +27,12 @@ function checkSurfaceDescriptor() {
   check(settings.lit && settings.model === 'pbr' && source.includes('surfaceOcclusion = f32(1)') &&
     source.includes('surfaceRoughness = f32(0.5)') &&
     source.includes('surfaceMetallic = f32(0)'), 'PBR defaults or legacy precedence');
+  check(!settings.coat && !source.includes('fn encodeCoat('), 'Zero constant enabled coat');
+  const [coated, , , layout] = compile({}, DrawableType.Mesh, [{ port: 'clearCoat', value: 1 }]);
+  check(layout.coat && coated.includes('surfaceCoat = vec2f(1, 0.1)'), 'Missing literal coat or default finish');
   for (const [args, message] of [
+    [[{}, DrawableType.Mesh, [{ port: 'clearCoat', value: [1, 0] }]], 'Invalid PBR'],
+    [[{}, DrawableType.Mesh, [{ port: 'coatRoughness', value: Infinity }]], 'Invalid PBR'],
     [[{ transparent: true }], 'opaque surfaces'],
     [[{ depthWriteEnabled: false }], 'opaque surfaces'],
     [[{}, DrawableType.Billboard], 'opaque meshes'],

@@ -1,4 +1,4 @@
-/* global GPUBufferUsage, GPUMapMode, GPUShaderStage */
+/* global GPUBufferUsage, GPUMapMode, GPUShaderStage, structuredClone */
 import Billboard from '../../src/Renderer/Drawables/Billboard';
 import DrawableComponent from '../../src/Renderer/Drawables/DrawableComponent';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
@@ -11,19 +11,9 @@ import { check } from '../inspector/input.mjs';
 import { checkCoatLighting } from '../rendering/coat-lighting.mjs';
 import { checkPbrScene } from '../rendering/pbr.mjs';
 
-// Supply a dynamic input without adding authoring controls or serializing new fields.
-// Include the fixture uniform in the descriptor so it cannot alias the plain pipeline.
-function storageGraph(editMode = false) {
-  const descriptor = standardPbr.descriptor;
-  const graph = new ShaderGraph({ ...descriptor, properties: [...descriptor.properties,
-    { name: 'fixtureCoat', dataType: 'vec2f', value: [0, 0.1] }] }, editMode);
-  const generate = graph.fragment.generateCode.bind(graph.fragment);
-  graph.fragment.generateCode = (...args) => {
-    const [body, properties, settings] = generate(...args);
-    return [body + '\nlet surfaceCoat = fragProperties.fixtureCoat;',
-      [...properties, graph.properties.at(-1)], { ...settings, coat: true }];
-  };
-  return graph;
+function setCoat(material, [coverage, roughness]) {
+  material.updateProperty(GPUShaderStage.FRAGMENT, 'clearCoat', coverage);
+  material.updateProperty(GPUShaderStage.FRAGMENT, 'coatRoughness', roughness);
 }
 
 // Read the actual attachments after geometry and before bloom reuses the normal buffer.
@@ -89,7 +79,7 @@ async function verifyMixed(renderer, device, draw) {
 async function movingHighlights(light, material, draw, ctx) {
   const { transformRuntime, lightRuntime } = light;
   const pixels = async coverage => {
-    material.updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', [coverage, 0.22]);
+    setCoat(material, [coverage, 0.22]);
     await draw(true);
     return ctx.getImageData(40, 310, 316, 306).data;
   };
@@ -121,29 +111,37 @@ async function movingHighlights(light, material, draw, ctx) {
 
 export async function measureCoat({ renderer, device, fixture, draw, ctx, capture, measure, timing, writes, batches }) {
   const nodes = fixture.nodes.slice(0, 4);
-  const graph = storageGraph();
-  const preview = storageGraph(true);
+  const preview = new ShaderGraph(standardPbr.descriptor, true);
+  // Compare the actual Standard PBR uniforms against a custom graph with literal zero coverage.
+  const plain = structuredClone(standardPbr.descriptor);
+  const stage = plain.graphDescriptor.fragment;
+  stage.edges = stage.edges.filter(([, input]) => input.port !== 'clearCoat');
+  const graph = new ShaderGraph(plain);
   const meshType = nodes[0].meshDrawable.drawable.type;
   for (const channel of ['composited', 'rgb', 'alpha']) {
     const { code, settings } = await preview.generateShaderModule(meshType, [], undefined, channel);
     const lit = channel === 'composited';
     check(!!settings.coat === lit && code.includes('fn encodeCoat(') === lit, 'Coat preview layout ' + channel);
   }
-  const materials = await Promise.all(nodes.map(async node => {
+  const plainMaterials = await Promise.all(nodes.map(async node => {
     const { type, vertexProperties } = node.meshDrawable.drawable;
     const item = await materialManager.getItem(node.meshRuntime.materialId);
     return Material.create(type, vertexProperties, { graph, shaderId: standardPbr.id, properties: item.properties });
   }));
-  const originals = nodes.map(n => n.meshDrawable.material);
+  check(plainMaterials.every(m => !m.pipeline.settings.coat && !('coatRoughness' in m.fragBindings.defaults)),
+    'Dormant coat dependencies');
+  const materials = nodes.map(n => n.meshDrawable.material);
+  nodes.forEach((node, i) => { node.meshDrawable.material = plainMaterials[i]; });
   const pipeline = materials[0].pipeline;
   check(pipeline.settings.coat && materials.every(m => m.pipeline === pipeline), 'Expected one shared coat layout');
   const results = {};
   for (const mode of ['plain', 'zero', 'coated']) {
     if (mode === 'zero') nodes.forEach((node, i) => { node.meshDrawable.material = materials[i]; });
     if (mode === 'coated') materials.forEach((m, i) =>
-      m.updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', i % 2 ? [128 / 255, 16 / 255] : [1, 1]));
+      setCoat(m, i % 2 ? [128 / 255, 16 / 255] : [1, 1]));
     await draw();
-    check(!!renderer.combinePass.coatPipeline === (mode !== 'plain'), 'Unexpected coat pipeline creation');
+    check(nodes.every(n => !!n.meshDrawable.material.pipeline.settings.coat === (mode !== 'plain')),
+      'Unexpected coat layout');
     check(batches() === 6, 'Coat changed batching');
     const warm = await writes(nodes[0]);
     check(!warm.editedMaterialWrites, 'Repeated coat upload');
@@ -157,10 +155,10 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
   // Use exactly representable base values to isolate the lighting reader from quantization.
   materials.forEach(m => m.updateProperty(GPUShaderStage.FRAGMENT, 'roughness', 1));
   const mixed = [[1, 1], [128 / 255, 16 / 255], [0, 1], [0.001, 1]];
-  materials.forEach((m, i) => m.updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', mixed[i]));
+  materials.forEach((m, i) => setCoat(m, mixed[i]));
   await verifyMixed(renderer, device, draw);
   async function pixels(enabled) {
-    materials.forEach((m, i) => m.updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', enabled ? mixed[i] : [0, 0]));
+    materials.forEach((m, i) => setCoat(m, enabled ? mixed[i] : [0, 0]));
     await draw(true);
     return ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data;
   }
@@ -200,13 +198,13 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
   await movingHighlights(fixture.light, materials[0], draw, ctx);
   fixture.light.lightRuntime.lightType = 'directional';
   fixture.light.transformRuntime.setRotation(-0.42, -0.65, 0);
-  materials[0].updateProperty(GPUShaderStage.FRAGMENT, 'fixtureCoat', [1, 1]);
+  setCoat(materials[0], [1, 1]);
   materials[0].updateProperty(GPUShaderStage.FRAGMENT, 'roughness', 0.16);
   await checkPbrScene(renderer, fixture, draw, ctx);
   const decoder = renderer.combinePass.coatPipeline;
-  nodes.forEach((n, i) => { n.meshDrawable.material = originals[i]; });
+  nodes.forEach((n, i) => { n.meshDrawable.material = plainMaterials[i]; });
   await draw();
-  nodes[0].meshDrawable.material = materials[0];
+  nodes.forEach((node, i) => { node.meshDrawable.material = materials[i]; });
   await draw();
   check(renderer.combinePass.coatPipeline === decoder, 'Coat decoder was recompiled');
   return { results, lighting: await checkCoatLighting(device) };

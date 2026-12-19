@@ -7725,6 +7725,8 @@ test('Standard PBR material values round trip without a project shader', async (
     properties.find(p => p.name === 'mapMode').value.value = 'orm';
     properties.find(p => p.name === 'normalStrength').value.value = 1.6;
     properties.find(p => p.name === 'normalConvention').value.value = 'directx';
+    properties.find(p => p.name === 'clearCoat').value.value = 0.9;
+    properties.find(p => p.name === 'coatRoughness').value.value = 0.18;
     properties.find(p => p.name === 'occlusionStrength').value.value = 0.6;
     await expectSuccess(request('PATCH', path, { shaderId: 0, properties }));
     const deletion = await request('DELETE', '/api/textures/' + rows[0].id);
@@ -7833,6 +7835,8 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Mesh', 'material:Mesh:0:float:mapMode', 1),
       componentTrack('Mesh', 'material:Mesh:0:float:normalConvention', 1),
       componentTrack('Mesh', 'material:Mesh:0:color:normalStrength', 1),
+      componentTrack('Mesh', 'material:Mesh:0:color:clearCoat', 1),
+      componentTrack('Cube', 'material:Cube:0:vec2f:coatRoughness', 1),
       componentTrack('Mesh', 'material:Mesh:0:color:occlusionStrength', 1),
       componentTrack('Mesh', 'material:Mesh:00:float:metallic', 1),
       componentTrack('ParticleSystem', 'material:ParticleSystem:0:float:roughness', 1),
@@ -7844,6 +7848,10 @@ test('project clips enforce revision, project ownership, player references and d
       componentTrack('Cube', 'material:Cube:0:color:baseColor', 0.3, 'z'),
       componentTrack('Mesh', 'material:Mesh:0:float:metallic', 1),
       componentTrack('Mesh', 'material:Mesh:0:float:roughness', 0.75),
+      componentTrack('Mesh', 'material:Mesh:0:float:clearCoat', 0.8),
+      componentTrack('Mesh', 'material:Mesh:0:float:coatRoughness', 0.14),
+      componentTrack('Cube', 'material:Cube:0:float:clearCoat', 0.4),
+      componentTrack('Cube', 'material:Cube:0:float:coatRoughness', 0.6),
       componentTrack('Mesh', 'material:Mesh:0:float:normalStrength', 1.5),
       componentTrack('Cube', 'material:Cube:0:float:normalStrength', 0),
       componentTrack('Cube', 'material:Cube:0:float:occlusionStrength', 0.6),

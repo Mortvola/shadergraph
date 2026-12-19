@@ -37,7 +37,9 @@ import DynamicNumericInput from './Ports/DynamicNumericInput';
 import Property from './Property';
 import PropertyNode from './PropertyNode';
 import { type ShaderModuleSettings } from './Types';
-import type { GraphEdgeInterface, GraphNodeInterface, PropertyInterface, OutputPortInterface } from './Types';
+import type {
+  GraphEdgeInterface, GraphNodeInterface, InputPortInterface, PropertyInterface, OutputPortInterface,
+} from './Types';
 import { getLength, getPreviewWidth, isPropertyNode } from './Types';
 import Value from './Value';
 import ValueNode from './ValueNode';
@@ -278,7 +280,7 @@ class StageGraph {
     return this.nodes.find((n) => n.type === 'Display') as Display;
   }
 
-  private getDependencyOrder(roots: GraphNodeInterface[]): GraphNodeInterface[] {
+  private getDependencyOrder(roots: GraphNodeInterface[], skip?: InputPortInterface): GraphNodeInterface[] {
     const ordered: GraphNodeInterface[] = [];
     const active = new Set<GraphNodeInterface>();
     const complete = new Set<GraphNodeInterface>();
@@ -298,7 +300,7 @@ class StageGraph {
         active.add(node);
         stack.push({ node, leaving: true });
         for (const input of node.inputPorts) {
-          if (!input.active) continue;
+          if (input === skip || !input.active) continue;
           if (input.edge) {
             stack.push({ node: input.edge.output.node, leaving: false });
           }
@@ -309,10 +311,10 @@ class StageGraph {
     return ordered;
   }
 
-  private validateConnections(nodes: GraphNodeInterface[]): void {
+  private validateConnections(nodes: GraphNodeInterface[], skip?: InputPortInterface): void {
     for (const inputNode of nodes) {
       for (const port of inputNode.inputPorts) {
-        if (!port.active || !port.edge || acceptsConnection(port.edge.output, port)) {
+        if (port === skip || !port.active || !port.edge || acceptsConnection(port.edge.output, port)) {
           continue;
         }
         const { output, input } = port.edge;
@@ -330,8 +332,10 @@ class StageGraph {
     // dependencies of the requested output, including for inline previews.
     const display = this.getDisplayNode();
     const outputNode = previewPort?.node ?? display;
-    const dependencies = this.getDependencyOrder(outputNode ? [outputNode] : this.nodes);
-    this.validateConnections(dependencies);
+    // Keep the wire in the graph but omit a dormant coat roughness branch and its textures.
+    const skip = !previewPort && display && !display.usesCoat(editMode) ? display.coatRoughness : undefined;
+    const dependencies = this.getDependencyOrder(outputNode ? [outputNode] : this.nodes, skip);
+    this.validateConnections(dependencies, skip);
 
     const settings: ShaderModuleSettings = {
       transparent: false,
@@ -360,6 +364,7 @@ class StageGraph {
         throw new Error('PBR requires opaque surfaces with depth writes enabled');
       }
       settings.model = display.model;
+      if (pbr && display.usesCoat(editMode)) settings.coat = true;
       if (pbr && display.usesNormal) settings.tangents = true;
       settings.lit = display.model !== 'unlit';
 
@@ -383,7 +388,7 @@ class StageGraph {
       outputNode.priority = 0;
       for (const node of dependencies.reverse()) {
         for (const input of node.inputPorts) {
-          if (!input.active) continue;
+          if (input === skip || !input.active) continue;
           if (input.edge) {
             const upstream = input.edge.output.node;
             upstream.priority = Math.max(upstream.priority ?? 0, (node.priority ?? 0) + 1);
@@ -438,7 +443,7 @@ class StageGraph {
           }
 
           for (const input of node.inputPorts) {
-            if (!input.active) continue;
+            if (input === skip || !input.active) continue;
             if (input.edge) {
               const upstream = input.edge.output.node;
               if (!discovered.has(upstream)) {

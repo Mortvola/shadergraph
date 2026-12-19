@@ -67,7 +67,7 @@ window.checkStandardPbr = async () => {
     check(item.shaderId === standardPbr.id && item.shaderDescriptor === standardPbr.descriptor,
       'New material did not resolve the built-in shader');
     check(record.properties.map(field => field.propertyId).join() ===
-      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap,occlusionMap,ormMap,normalMap,normalStrength,normalConvention,mapMode,occlusionStrength',
+      'baseColor,metallic,roughness,baseColorMap,metallicMap,roughnessMap,occlusionMap,ormMap,normalMap,normalStrength,normalConvention,mapMode,occlusionStrength,clearCoat,coatRoughness',
       'Stable IDs');
     await mount(item);
     const select = document.querySelector('select');
@@ -201,6 +201,7 @@ window.checkStandardPbr = async () => {
       input('Base Color Map').value === '' && saves.length === 19, 'Legacy defaults caused a write');
     check(input('Normal Map').value === '' && input('Normal Strength').value === '1' &&
       input('Normal Convention').value === 'opengl', 'Legacy normal defaults');
+    check(input('Clear Coat').value === '0' && input('Coat Roughness').value === '0.1', 'Legacy coat defaults');
     await setMap('Normal', 56);
     const normalPipeline = material.pipeline;
     check(normalPipeline.settings.tangents, 'Missing tangent layout');
@@ -223,6 +224,57 @@ window.checkStandardPbr = async () => {
     check(material.pipeline !== normalPipeline && material.pipeline.settings.tangents, 'Normal convention switch');
     await setMap('Normal', '');
     check(!material.pipeline.settings.tangents, 'Unmapped material still requires tangents');
+    const before = saves.length;
+    const bindings = material.fragBindings;
+    type(input('Coat Roughness'), '0.27');
+    await finish(input('Coat Roughness'));
+    type(input('Clear Coat'), '0.3', '1.5');
+    await settle();
+    check(saves.length === before + 1 && bindings.defaults.clearCoat === 1 &&
+      bindings.defaults.coatRoughness === 0.27, 'Live coat update, clamping or early save');
+    await finish(input('Clear Coat'));
+    check(saves.length === before + 2 && material.fragBindings === bindings, 'Coat commit replaced bindings');
+    runInAction(() => materialManager.materialItems.delete(31));
+    await mount(await materialManager.getItem(31));
+    check(input('Clear Coat').value === '1' && input('Coat Roughness').value === '0.27', 'Reopened coat');
+    for (const slot of ['Mesh', 'Cube']) {
+      const live = new MaterialRuntime(slot);
+      materialManager.resolveParameters(31, live);
+      const coat = live.parameter('clearCoat');
+      const finish = live.parameter('coatRoughness');
+      check(coat.value === 1 && finish.value === 0.27, 'Missing coat handles ' + slot);
+      coat.value = 0;
+      finish.value = 0.8;
+      const instance = material.instance(live);
+      check(instance !== material && instance.pipeline === material.pipeline, 'Missing private coat uniforms');
+      coat.value = 0.6;
+      check(material.instance(live) === instance && bindings.defaults.clearCoat === 1, 'Coat override leaked');
+      live.reset();
+      const pose = roughness => ({ ['material:' + slot + ':0:float:clearCoat']: [0.25],
+        ['material:' + slot + ':0:float:coatRoughness']: [roughness] });
+      live.setPose(pose(0.3));
+      check(material.instance(live) === instance, 'Coat animation replaced bindings');
+      const queue = gpu.device.queue;
+      const write = queue.writeBuffer;
+      let uploads = 0;
+      try {
+        queue.writeBuffer = function(buffer, ...args) {
+          if (buffer === instance.fragBindings.uniformsBuffer) uploads++;
+          return write.call(this, buffer, ...args);
+        };
+        live.setPose(pose(0.3));
+        material.instance(live);
+        check(uploads === 0, 'Repeated pose wrote coat uniforms');
+        live.setPose(pose(0.45));
+        material.instance(live);
+        check(uploads === 1, 'Coat roughness change did not write once');
+      } finally {
+        queue.writeBuffer = write;
+      }
+      live.reset();
+      check(material.instance(live) === material && saves.length === before + 2, 'Coat runtime edit persisted');
+      live.clear();
+    }
     await compareStandardMaps(gpu.device);
     return 'Standard PBR Inspector, persistence, animation, shader switching, map comparisons, normal mapping and ORM readback passed';
   } finally {

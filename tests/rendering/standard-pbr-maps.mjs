@@ -71,6 +71,25 @@ export async function compareStandardMaps(device) {
       results.push(pixels);
     }
     check(pipelines.size === 8, 'Missing layout variant');
+    // The shared linear sample drives coverage from red and coat roughness from green.
+    const mask = reference(0);
+    const stage = mask.graphDescriptor.fragment;
+    stage.edges.push([{ id: 7, port: 'g' }, { id: 5, port: 'coatRoughness' }]);
+    const dormant = await Material.create(type, vertexProperties, { shaderDescriptor: mask });
+    check(!dormant.pipeline.settings.coat && !dormant.textures.length, 'Unused coat sampled a texture');
+    stage.edges.push([{ id: 7, port: 'r' }, { id: 5, port: 'clearCoat' }]);
+    target.material = await Material.create(type, vertexProperties, { shaderDescriptor: mask });
+    check(target.material.pipeline.settings.coat && target.material.textures.length === 1, 'Coat mask binding');
+    const masked = await capture(renderer);
+    const properties = standardPbrDefaults();
+    for (const [name, value] of Object.entries({ baseColor: [0.7, 0.42, 0.28, 1], metallic: 0.8,
+      roughness: 0.65, clearCoat: 128 / 255, coatRoughness: 96 / 255 })) {
+      properties.find(p => p.name === name).value.value = value;
+    }
+    target.material = await Material.create(type, vertexProperties, { shaderId: 0, properties });
+    const coated = await capture(renderer);
+    check(coated.pixels.some((v, i) => v !== results[0][i]) &&
+      coated.pixels.every((v, i) => v === masked.pixels[i]), 'Coat mask differs from Standard PBR');
     await compareOrm(device, renderer, target, type, vertexProperties);
     await compareNormals(renderer, lab, target);
   } finally {
