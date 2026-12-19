@@ -11,6 +11,7 @@ import MaterialItem from '../../../src/Renderer/Materials/MaterialItem';
 import Project from '../../../src/Project/Types/Project';
 import { store } from '../../../src/State/store';
 import { check } from '../../inspector/input.mjs';
+import { compareFinish, fade } from './transitions.mjs';
 import { walnutMaps } from './maps.mjs';
 import { finishes, walnutGraph } from './materials.mjs';
 import { cameras, studio, title } from './studio.mjs';
@@ -62,7 +63,7 @@ async function reopen(id) {
   return scene.root;
 }
 
-window.runFinishes = async (project, exportAssets) => {
+window.runFinishes = async (project, exportAssets, frames) => {
   check(await gpu.ready(), 'WebGPU unavailable');
   gpu.device.pushErrorScope('validation');
   const renderer = store.mainView = await Renderer.create();
@@ -98,10 +99,13 @@ window.runFinishes = async (project, exportAssets) => {
   check(panel.pipeline === byName('Carcass').meshDrawable.material.pipeline, 'Walnut graph did not reuse pipeline');
   renderer.viewMode = 'camera';
   const images = window.finishImages = {};
-  async function draw(camera, label) {
+  async function submit(camera) {
     renderer.previewCamera = byName(cameras[camera]).cameraRuntime;
     renderer.scene.updateTransforms();
     await renderer.drawScene(performance.now());
+  }
+  async function draw(camera, label) {
+    await submit(camera);
     ctx.drawImage(canvas, 0, 0);
     if (label) images[label] = copy.toDataURL('image/webp', 0.96);
     return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -113,7 +117,7 @@ window.runFinishes = async (project, exportAssets) => {
     }
     return count;
   }
-  const counts = {};
+  const counts = {}, transitions = {};
   // Compare edits within one settled view. Switching cameras can change fitted shadow bounds.
   async function reference(camera, label) {
     let previous = await draw(camera);
@@ -138,6 +142,11 @@ window.runFinishes = async (project, exportAssets) => {
   check(!difference(overview, await draw(0)), 'Moving light did not reset');
   async function sweep(camera, label, material, changes) {
     const baseline = await reference(camera, label);
+    const field = material === panel ? 'Varnish' : 'clearCoat';
+    transitions[label] = await fade(material, field, () => draw(camera), baseline);
+    if (frames) {
+      transitions[label].gpu = await compareFinish(renderer, material, field, frames, () => submit(camera));
+    }
     for (const [name, value] of Object.entries(changes)) {
       const original = material.fragBindings.defaults[name];
       check(Number.isFinite(original), 'Missing control ' + name);
@@ -153,5 +162,5 @@ window.runFinishes = async (project, exportAssets) => {
     Varnish: 0, CoatRoughness: 0.65, ReliefStrength: 0 });
   const error = await gpu.device.popErrorScope();
   check(!error, error?.message);
-  return { nodes: nodes.length, counts };
+  return { nodes: nodes.length, counts, transitions };
 };

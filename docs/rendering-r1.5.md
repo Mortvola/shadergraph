@@ -217,3 +217,75 @@ The [walnut graph](../tests/rendering/finishes/materials.mjs) uses three [genera
 Run `npm run test:finishes` for a fresh in-memory scene. Use `npm run test:finishes -- --project 16 --capture /tmp/finish-review` with the local editor running to read the saved project through the GET-only proxy. Substitute the local project ID if needed. The test expects the original object names and material settings. With no project selected, `--export /tmp/finish-assets` writes the graph, materials and scene descriptors with fixture-local IDs plus the three PNG maps.
 
 The [WebGPU check](../tests/rendering/finishes/visual.mjs) waits for a stable image after changing cameras, varies nine material controls one at a time and checks exact pixel restoration after each reset. It also checks shared pipeline reuse and moves the point light in memory. All four WebP captures matched byte for byte between the fresh fixture and the reopened project on the reference M1. The smallest observed response was 8,051 pixels for Scratches at 1440 × 1080.
+
+## R1.5.5 — Regression and performance
+
+### Reproduction
+
+Run these tests sequentially on an idle machine. The two saved projects require the local editor server. The Music Room and Finish Studio checks use a GET-only proxy. The other tests use temporary browser profiles and in-memory scenes. Omit `--verify` on different hardware or browser versions to skip exact image comparisons.
+
+```sh
+npm run bench:rendering -- --verify 14 252
+npm run bench:rendering -- --coat --verify
+npm run bench:rendering -- --maps --verify
+npm run test:finishes -- --verify
+npm run test:finishes -- --project 16 --frames 41 --verify
+```
+
+- **First use.** The [probe](../tests/performance/coat-cost.mjs) starts before creating the material lab. It records asynchronous pipeline requests and the synchronous call that creates the optional deferred lighting pipeline. Requests can overlap. The synchronous call can leave work for submission. Use the first frame through queue completion to include that work. Cold scene load also includes mesh creation and material preparation. Renderer initialization and browser startup are excluded.
+- **Cached use.** The lab exchanges four prebuilt materials between plain and coat-capable pipelines 20 times. Switch time includes drawing and waiting for the queue. A separate path alternates zero and full coverage on a single placement while changing coat roughness. The map benchmark rebuilds material bindings for five layouts with textures already resident.
+- **Lifetime.** The harness watches retired buffers and bind groups through weak references, releases the fixture and collects garbage from a later browser task. This checks whether JavaScript still holds the objects. WebGPU does not expose the driver's reclamation time or physical allocation size. The manager intentionally keeps the current shared material defaults. Mesh and instance buffer destruction is checked separately.
+- **Frame cost.** GPU timestamps are sampled separately from continuous CPU submissions. The sphere lab rotates which of the three modes runs first. Finish Studio reverses the order on each successive pair of samples. Only the selected material changes between its authored coverage and zero. Both variants keep the dynamic pipeline. No image readback runs inside the timed series.
+
+### Measurements
+
+[Recorded results](../tests/performance/rendering-r1.5.5.json) from December 18, 2026 on an Apple M1 with Chrome 159 and Metal 3. Values are GPU median / p95 in milliseconds over 41 frames per mode unless noted. The lab uses 1400 × 1050 and Finish Studio uses 1440 × 1080. Pass percentiles are independent and cannot be added to recover the frame percentile.
+
+| View and material | Frame | Geometry | Deferred lighting |
+| --- | ---: | ---: | ---: |
+| Lab, literal zero in custom graph | 8.716 / 13.763 | 1.114 / 5.571 | 1.901 / 6.095 |
+| Lab, Standard PBR at zero | 7.340 / 15.532 | 1.376 / 4.063 | 2.228 / 5.177 |
+| Lab, Standard PBR with coat | 7.471 / 14.156 | 1.245 / 4.915 | 2.228 / 7.537 |
+| Piano, zero | 5.439 / 10.551 | 0.852 / 6.029 | 2.556 / 3.539 |
+| Piano, authored | 4.784 / 8.978 | 0.655 / 3.146 | 2.687 / 4.588 |
+| Walnut, zero | 5.243 / 8.847 | 0.786 / 3.801 | 2.294 / 4.522 |
+| Walnut, authored | 5.439 / 12.386 | 0.786 / 3.146 | 2.884 / 4.260 |
+
+The clearest median lighting increase was 0.590 ms on the walnut close-up. Walnut frame p95 also rose by 3.539 ms even though lighting p95 fell. Frame variability exceeds several of the measured differences. The piano result does not establish a speedup. Retest the converted room under its own lights before drawing conclusions about its cost.
+
+All three lab modes kept six draws, 47,040,000 logical deferred color bytes, 7,124 bytes of steady writes and no repeated material uploads. Plain and zero coverage matched under both light positions. All six coat captures matched R1.5.2 and all ten map captures matched R1.4.
+
+### Startup, switching and lifetime
+
+- The coat pipeline request took 0.1 ms on the host in the full run and fell below timer resolution in a second browser profile. The first complete lab frames took 64.3 and 65.6 ms respectively, including other first-use work. The entire lab load through that frame took 120.1 and 106.6 ms. These timings cannot isolate driver compilation.
+- Twenty cached switches between prebuilt material sets took 6.35 / 9.90 ms through queue completion. The first placement override allocated one uniform buffer and one bind group. Each of 32 paired edits crossing zero uploaded once. Unchanged frames uploaded nothing for that material. Reset restored sharing. No new pipelines were observed.
+- The first separate-map switch with a normal map took 25.4 ms. Across 25 cached layout changes the median / p95 was 8.9 / 13.0 ms. Four materials per change replaced 100 uniform buffers and 100 bind groups with no new pipelines or textures. Logical uniform allocations totaled 4,480 bytes, up from 3,200 in R1.4. Keep layout changes out of per-frame animation.
+- No JavaScript references survived collection for the five watched coat bindings or the 105 watched map bindings. Both labs released all tracked geometry and instance buffers.
+
+### R1.4 comparison
+
+Two alternating pairs used clean archives of R1.4.6 (`22c84591`) and R1.5.4 (`f4441bbe`). R1.5.5 changes only tests and documentation. All four runs matched the [R1.4 reference](../tests/performance/rendering-r1.4.json) for nine images, the room input digest, cameras, placements, materials, batching, resource counts, steady writes and control samples.
+
+| View | R1.4 A1 | R1.5 B1 | R1.4 A2 | R1.5 B2 |
+| --- | ---: | ---: | ---: | ---: |
+| Legacy lab | 8.782 / 12.583 | 7.799 / 13.369 | 7.274 / 14.025 | 7.340 / 11.928 |
+| Custom PBR | 7.864 / 12.845 | 7.602 / 15.139 | 8.258 / 12.321 | 7.406 / 15.466 |
+| Standard PBR | 7.406 / 13.173 | 7.274 / 13.500 | 6.947 / 11.403 | 8.061 / 13.107 |
+| Music Room | 6.947 / 11.862 | 6.291 / 13.173 | 5.833 / 12.714 | 5.833 / 12.714 |
+
+The custom PBR p95 rose in both initial pairs. To check for an order effect, I repeated just that fixture for 101 GPU samples per run in B3, A3, B4, A4 order. Both archives used the same timing helper with pass reporting enabled. Both light positions still matched R1.4.
+
+| Custom PBR | Frame | Geometry | Deferred lighting |
+| --- | ---: | ---: | ---: |
+| R1.5 B3 | 7.012 / 14.156 | 1.376 / 5.439 | 2.097 / 6.160 |
+| R1.4 A3 | 7.799 / 13.304 | 1.245 / 5.243 | 1.966 / 5.833 |
+| R1.5 B4 | 6.750 / 11.469 | 0.655 / 4.653 | 1.049 / 5.308 |
+| R1.4 A4 | 7.733 / 14.287 | 1.376 / 5.177 | 2.228 / 5.767 |
+
+The p95 difference changed sign and neither pass showed a consistent increase. The original room had equal or lower median GPU times and host medians of 1.4–1.5 ms on R1.5. These runs establish visual compatibility on this adapter. They leave small timing differences unresolved. Recheck on another backend and keep the original room intact for R1.6.
+
+### Fades and highlights
+
+Fresh and reopened Finish Studio matched all four reference WebPs, including the moving light. The [fade check](../tests/rendering/finishes/transitions.mjs) compared raw display pixels at zero, 0.001, 1/255 and 32 more points through full coverage. The two lowest values matched exactly. Every sampled increase from 1/255 onward produced a response and both materials restored exactly.
+
+The first nonzero step changed an RGB channel by up to 11 of 255 levels on piano lacquer and 3 on walnut. In the fresh fixture, 1,386 piano pixels exceeded four levels in any channel, about 0.09% of the frame. No walnut pixels crossed that threshold. The largest changes between sampled points were 56 and 14 levels respectively, with most intervals spanning eight coverage codes. Check slow fades on bright piano highlights during R1.6. The existing eight-bit coverage encoding can produce a visible first step even when the authored control moves continuously.

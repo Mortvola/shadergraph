@@ -1,4 +1,6 @@
 /* global GPUBufferUsage, GPUMapMode, GPUShaderStage, structuredClone */
+import { gpuSamples, summarize } from './frame-times.mjs';
+import { cachedCoat } from './coat-cost.mjs';
 import Billboard from '../../src/Renderer/Drawables/Billboard';
 import DrawableComponent from '../../src/Renderer/Drawables/DrawableComponent';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
@@ -109,7 +111,7 @@ async function movingHighlights(light, material, draw, ctx) {
   }
 }
 
-export async function measureCoat({ renderer, device, fixture, draw, ctx, capture, measure, timing, writes, batches }) {
+export async function measureCoat({ renderer, device, fixture, draw, ctx, capture, measure, frames, writes, batches }) {
   const nodes = fixture.nodes.slice(0, 4);
   const preview = new ShaderGraph(standardPbr.descriptor, true);
   // Compare the actual Standard PBR uniforms against a custom graph with literal zero coverage.
@@ -131,26 +133,48 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
   check(plainMaterials.every(m => !m.pipeline.settings.coat && !('coatRoughness' in m.fragBindings.defaults)),
     'Dormant coat dependencies');
   const materials = nodes.map(n => n.meshDrawable.material);
-  nodes.forEach((node, i) => { node.meshDrawable.material = plainMaterials[i]; });
   const pipeline = materials[0].pipeline;
   check(pipeline.settings.coat && materials.every(m => m.pipeline === pipeline), 'Expected one shared coat layout');
   const results = {};
-  for (const mode of ['plain', 'zero', 'coated']) {
-    if (mode === 'zero') nodes.forEach((node, i) => { node.meshDrawable.material = materials[i]; });
-    if (mode === 'coated') materials.forEach((m, i) =>
-      setCoat(m, i % 2 ? [128 / 255, 16 / 255] : [1, 1]));
+  const modes = ['plain', 'zero', 'coated'];
+  function select(mode) {
+    const set = mode === 'plain' ? plainMaterials : materials;
+    nodes.forEach((node, i) => {
+      if (node.meshDrawable.material !== set[i]) node.meshDrawable.material = set[i];
+      if (mode !== 'plain') {
+        const coat = i % 2 ? [128 / 255, 16 / 255] : [1, 1];
+        if (mode === 'zero') coat[0] = 0;
+        setCoat(materials[i], coat);
+      }
+    });
+  }
+  for (const mode of modes) {
+    select(mode);
     await draw();
     check(nodes.every(n => !!n.meshDrawable.material.pipeline.settings.coat === (mode !== 'plain')),
       'Unexpected coat layout');
     check(batches() === 6, 'Coat changed batching');
     const warm = await writes(nodes[0]);
     check(!warm.editedMaterialWrites, 'Repeated coat upload');
-    results[mode] = { warm, still: await measure(), gpuFrame: await timing() };
+    results[mode] = { warm, still: await measure() };
     await capture(mode + '-left');
     fixture.light.transformRuntime.setRotation(-0.42, 1.22, 0);
     await capture(mode + '-right');
     fixture.light.transformRuntime.setRotation(-0.42, -0.65, 0);
   }
+
+  // Rotate which material goes first within each block of three timestamped frames.
+  const modeAt = i => modes[(i + Math.floor(i / modes.length)) % modes.length];
+  const samples = await gpuSamples(renderer, i => {
+    select(modeAt(i));
+    return draw();
+  }, frames * modes.length);
+  for (const mode of modes) {
+    results[mode].gpuFrame = samples && summarize(samples.filter((_, i) => modeAt(i) === mode), true);
+  }
+  select('coated');
+  await draw();
+  const cached = await cachedCoat({ nodes, plainMaterials, materials, renderer, device, draw, writes });
 
   // Use exactly representable base values to isolate the lighting reader from quantization.
   materials.forEach(m => m.updateProperty(GPUShaderStage.FRAGMENT, 'roughness', 1));
@@ -207,5 +231,5 @@ export async function measureCoat({ renderer, device, fixture, draw, ctx, captur
   nodes.forEach((node, i) => { node.meshDrawable.material = materials[i]; });
   await draw();
   check(renderer.combinePass.coatPipeline === decoder, 'Coat decoder was recompiled');
-  return { results, lighting: await checkCoatLighting(device) };
+  return { results, cached, lighting: await checkCoatLighting(device) };
 }

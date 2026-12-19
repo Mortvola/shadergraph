@@ -28,8 +28,15 @@ if ((values.maps && values.coat) || ((values.maps || values.coat) && room.length
 }
 
 async function run(ids, origin) {
-  return runBrowser('tests/performance/rendering.mjs', async ({ evaluate, product, jsVersion }) => {
+  return runBrowser('tests/performance/rendering.mjs', async ({ evaluate, product, jsVersion, page }) => {
     const result = await evaluate('window.renderBaseline(...' + JSON.stringify([frames, ...ids]) + ')');
+    if (values.maps || values.coat) {
+      await evaluate('new Promise(resolve => setTimeout(resolve, 0))');
+      await page('HeapProfiler.collectGarbage');
+      result.released = await evaluate('window.bindingLifetime()');
+      const { watched, buffers, groups } = result.released;
+      if (!watched || buffers || groups) throw new Error('Retained bindings ' + JSON.stringify(result.released));
+    }
     const images = {};
     for (const [name, url] of Object.entries(result.captures)) {
       const bytes = Buffer.from(url.split(',')[1], 'base64');
@@ -100,7 +107,7 @@ async function coat() {
 const results = await (values.coat ? coat() : values.maps ? maps() : baseline());
 // Exact reference checks are opt-in because capture hashes depend on the adapter and encoder.
 if (values.verify) {
-  const reference = JSON.parse(await readFile(new URL('./rendering-r1.3.json', import.meta.url), 'utf8'));
+  const reference = JSON.parse(await readFile(new URL('./rendering-r1.4.json', import.meta.url), 'utf8'));
   if (values.coat) {
     const coat = JSON.parse(await readFile(new URL('./rendering-r1.5.2-coat.json', import.meta.url), 'utf8'));
     deepStrictEqual(results.images, coat.images, 'Coat captures changed');

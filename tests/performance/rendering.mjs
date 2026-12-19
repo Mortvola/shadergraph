@@ -1,4 +1,6 @@
 /* global window, document, performance, setTimeout */
+import { traceFirstUse } from './coat-cost.mjs';
+import { stats, gpuTimes } from './frame-times.mjs';
 import { measureCoat } from './coat-storage.mjs';
 import { measureMaps } from './material-maps.mjs';
 import { checkPbr, checkPbrScene } from '../rendering/pbr.mjs';
@@ -58,39 +60,6 @@ async function room(renderer, projectId, sceneId) {
   };
 }
 
-function stats(samples) {
-  const sorted = [...samples].sort((a, b) => a - b);
-  const n = sorted.length;
-  check(n && sorted.every(Number.isFinite), 'Missing frame samples');
-  return { samples: n, medianMs: +((sorted[Math.floor(n / 2)] + sorted[Math.floor((n - 1) / 2)]) / 2).toFixed(3),
-    p95Ms: +sorted[Math.ceil(n * 0.95) - 1].toFixed(3) };
-}
-
-// Collect timestamps separately so the viewport sampler's 150 ms throttle and
-// asynchronous readback do not perturb the host submission measurements.
-async function gpuTimes(renderer, draw, frames, includeSurfacePasses = false) {
-  if (!renderer.supportsGpuTiming) return null;
-  const samples = [];
-  const stop = renderer.startGpuTiming(sample => samples.push(sample));
-  try {
-    for (let i = 0; i < frames; i++) {
-      if (i) await wait(155);
-      await draw();
-      const deadline = performance.now() + 3000;
-      while (samples.length <= i && performance.now() < deadline) await wait(1);
-      check(samples[i], 'GPU timestamp readback failed');
-    }
-    const frame = stats(samples.map(s => s.frameMs));
-    if (includeSurfacePasses) {
-      const pass = name => stats(samples.map(s => s.passes.find(p => p.name === name)?.ms));
-      return { ...frame, geometry: pass('Geometry'), lighting: pass('Deferred lighting') };
-    }
-    return frame;
-  } finally {
-    stop();
-  }
-}
-
 async function uploads(queue, instances, draw, target) {
   const write = queue.writeBuffer;
   const writes = [];
@@ -131,6 +100,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
   const captures = {};
   const probe = trackGeometry(device, () => true, { meshInstancesOnly: true });
   const { counts, instances } = probe;
+  const trace = mode === 'coat' ? traceFirstUse(device) : undefined;
   let fixture;
   try {
     const start = performance.now();
@@ -157,7 +127,8 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       check(counts.instances - before === nodes.length, 'Missing or duplicate placements');
       return { host: submitted - begin, elapsed: performance.now() - begin };
     }
-    await draw();
+    const firstFrame = await draw();
+    trace?.stop();
     const coldMs = performance.now() - start;
     const cold = { ...counts };
     const warm = await uploads(device.queue, instances, draw);
@@ -184,13 +155,20 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       return { lit: sample(551), unlit: sample(849), spheres: [198, 533, 867, 1202].map(x => sample(x, 463)) };
     }
     if (mode === 'coat') {
-      const { results, lighting } = await measureCoat({
-        renderer, device, fixture, draw, ctx, capture, measure, batches,
-        timing: () => gpuTimes(renderer, draw, frames, true),
+      const firstUse = { coldMs, firstFrame, calls: trace.calls };
+      check(trace.calls.filter(c => c.coat).length === 1, 'Missing first coat pipeline');
+      const { results, lighting, cached } = await measureCoat({
+        renderer, device, fixture, draw, ctx, capture, measure, batches, frames,
         writes: target => uploads(device.queue, instances, draw, target),
       });
-      check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes, 'Geometry churn');
-      return { results, lighting, captures, memory, batches: batches(), adapter: device.adapterInfo?.architecture,
+      check(counts.builds === cold.builds && counts.buffers === cold.buffers &&
+        counts.instanceBuffers === cold.instanceBuffers && !counts.writes, 'Geometry churn');
+      const batchCount = batches();
+      fixture.dispose();
+      fixture = undefined;
+      check(!probe.live.size && !instances.size, 'Coat lab retained mesh buffers');
+      return { results, lighting, firstUse, cached, captures, memory, batches: batchCount,
+        adapter: device.adapterInfo?.architecture,
         width: canvas.width, height: canvas.height };
     }
     if (mode === 'maps') {
@@ -206,7 +184,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
         width: canvas.width, height: canvas.height };
     }
     const still = await measure();
-    const gpuFrame = await gpuTimes(renderer, draw, frames);
+    const gpuFrame = await gpuTimes(renderer, draw, frames, true);
     let edit, controls;
     if (projectId) {
       for (const [i, name] of names.entries()) {
@@ -254,6 +232,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       placements: nodes.length, materials: materials.size, batches: batches(), coldMs, cold, warm, memory,
       still, gpuFrame, controls, edit, captures };
   } finally {
+    trace?.stop();
     probe.restore();
     fixture?.dispose();
     const error = await device.popErrorScope();

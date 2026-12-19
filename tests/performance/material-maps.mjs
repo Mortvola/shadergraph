@@ -1,4 +1,5 @@
 /* global GPUTextureUsage, performance */
+import { trackBindings } from './coat-cost.mjs';
 import { runInAction } from 'mobx';
 import { materialManager } from '../../src/Renderer/Materials/MaterialManager';
 import { textureManager } from '../../src/Renderer/Textures/TextureManager';
@@ -46,6 +47,7 @@ function installMaps(device, textures) {
 export async function measureMaps({
   fixture, device, probe, draw, capture, measure, batches, bytes, timing, writes, stats,
 }) {
+  const watch = trackBindings();
   const nodes = fixture.nodes.slice(0, 4);
   const target = nodes[0];
   const shared = nodes.map(n => n.meshDrawable.material);
@@ -147,6 +149,7 @@ export async function measureMaps({
       const handle = runtime.parameter(field);
       handle.value = 0.75;
       const changed = await writes(target);
+      watch(target.meshDrawable.material);
       const privateState = { ...allocations };
       const unchanged = await writes(target);
       check(!warm.editedMaterialWrites && changed.editedMaterialWrites === 1 && !unchanged.editedMaterialWrites,
@@ -168,6 +171,7 @@ export async function measureMaps({
     const switches = [];
     for (let i = 0; i < cycles; i++) {
       for (const mode of modes) {
+        shared.forEach(watch);
         const start = performance.now();
         await select(mode);
         switches.push(performance.now() - start);
