@@ -8,6 +8,7 @@ import SceneObject from './SceneObject';
 import type { MaterialItemInterface } from '../State/types';
 import type { SceneObjectInterface } from '../Scene/Types/Types';
 import { type ProjectItemLike, ProjectItemType } from '../Project/Types/types';
+import EnvironmentProjectItem from '../Project/Types/EnvironmentProjectItem';
 import type SceneNode from '../Scene/Types/SceneNode';
 
 type PropsType = {
@@ -48,10 +49,42 @@ const TextureSettings = observer(({ name, texture }: { name: string, texture: Te
   );
 });
 
+const EnvironmentSettings = observer(({ entry }: { entry: EnvironmentProjectItem }) => {
+  const metadata = entry.item;
+  return (
+    <div className={styles.inspector}>
+      <div>
+        <section aria-label="Environment" className={styles.environment}>
+          <strong>{entry.name}</strong>
+          {metadata ? (
+            <dl>
+              <dt>Format</dt><dd>Radiance HDR (RGBE)</dd>
+              <dt>Dimensions</dt><dd>{metadata.width} × {metadata.height}</dd>
+              <dt>Projection</dt><dd>Equirectangular</dd>
+              <dt>Color space</dt><dd>Linear sRGB</dd>
+              <dt>Content revision</dt><dd>{metadata.revision}</dd>
+              <dt>Importer version</dt><dd>{metadata.importerVersion}</dd>
+            </dl>
+          ) : entry.loadError ? (
+            <div role="alert">
+              <div>{entry.loadError}</div>
+              <button type="button" onClick={() => void entry.getItem()}>Retry</button>
+            </div>
+          ) : <div role="status">Loading environment metadata…</div>}
+        </section>
+      </div>
+    </div>
+  );
+});
+
 const Inspector: React.FC<PropsType> = observer(({
   selectedItem,
   selectedNode,
 }) => {
+  if (selectedItem instanceof EnvironmentProjectItem) {
+    return <EnvironmentSettings entry={selectedItem} />;
+  }
+
   if (selectedItem?.type === 'texture' && selectedItem.item) {
     const texture = selectedItem.item as Texture;
     return <TextureSettings key={texture.id} name={selectedItem.name} texture={texture} />;

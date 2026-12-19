@@ -14,6 +14,8 @@ import type { ParticleSystemInterface } from '../../Renderer/Types';
 import SceneProjectItem from './SceneProjectItem';
 import ShaderProjectItem from './ShaderProjectItem';
 import MaterialProjectItem from './MaterialProjectItem';
+import { radianceLimits, validateRadiance } from '../../Environment/Radiance';
+import EnvironmentProjectItem from './EnvironmentProjectItem';
 import TextureProjectItem from './TextureProjectItem';
 import type { ProjectItemRecord } from '../../State/ProjectItemRecord';
 import type SceneNode from '../../Scene/Types/SceneNode';
@@ -111,13 +113,12 @@ class Project implements ProjectInterface {
       if (response.ok) {
         const list = await response.body();
 
-        // Reopening a folder must not orphan cached scenes or in-flight loads
-        // in that folder or its descendants.
+        // Preserve cached scenes, selected environments and their pending loads on refresh.
         const previous = new Map(folder.items.map(item => [item.id, item]));
         runInAction(() => folder.addItems(list.map(record => {
           const item = previous.get(record.id);
           if (item && item.type === record.type && item.itemId === record.itemId
-            && (isFolder(item) || item instanceof SceneProjectItem)) {
+            && (isFolder(item) || item instanceof SceneProjectItem || item.type === ProjectItemType.Environment)) {
             item.name = record.name;
             return item;
           }
@@ -166,8 +167,7 @@ class Project implements ProjectInterface {
     }
   }
 
-  private async importItem(file: File, url: string) {
-    const parent = this.getNewItemParent();
+  private async uploadItem(file: File, url: string, parent: FolderInterface) {
     const destination = parent.id === -1 ? url : `${url}?parentId=${parent.id}`;
     const formData = new FormData();
     formData.append('file', file);
@@ -179,6 +179,21 @@ class Project implements ProjectInterface {
 
     const item = this.constructProjectItem(await response.body(), parent);
     parent.addItem(item);
+    return item;
+  }
+
+  async importEnvironment(file: File) {
+    const parent = this.getNewItemParent();
+    if (!/\.hdr$/i.test(file.name)) throw new Error('Choose a Radiance .hdr file.');
+    if (file.size > radianceLimits.fileBytes) throw new Error('HDR file exceeds 16 MiB.');
+    validateRadiance(new Uint8Array(await file.arrayBuffer()));
+    const item = await this.uploadItem(file, '/api/environments', parent);
+    runInAction(() => { parent.open = true; });
+    return item;
+  }
+
+  private async importItem(file: File, url: string) {
+    const item = await this.uploadItem(file, url, this.getNewItemParent());
     runInAction(() => {
       this.selectedItem = item;
     });
@@ -369,6 +384,10 @@ class Project implements ProjectInterface {
 
       case ProjectItemType.Model:
         return new ModelProjectItem(rec.id, rec.name, rec.type as ProjectItemType, folder, rec.itemId)
+
+      case ProjectItemType.Environment:
+        if (rec.itemId === null) throw new Error('Missing environment asset ID.');
+        return new EnvironmentProjectItem(rec.id, rec.name, folder, rec.itemId);
 
       case ProjectItemType.Texture:
         return new TextureProjectItem(rec.id, rec.name, folder, rec.itemId)

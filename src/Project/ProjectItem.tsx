@@ -7,7 +7,7 @@ import { useStores } from '../State/store';
 import { observer } from 'mobx-react-lite';
 import ContextMenu from '../ContextMenu/ContextMenu';
 import type { MenuItemLike } from '../ContextMenu/types';
-import { Box, Boxes, Film } from 'lucide-react';
+import { Box, Boxes, Film, Globe } from 'lucide-react';
 
 type PropsType = {
   item: ProjectItemLike,
@@ -206,6 +206,9 @@ const ProjectItem: React.FC<PropsType> = observer(({
 
   const renderIcon = () => {
     switch (item.type) {
+      case ProjectItemType.Environment:
+        return <Globe size={14} aria-label="Environment" />;
+
       case ProjectItemType.AnimationClip:
         return <Film size={14} />;
 

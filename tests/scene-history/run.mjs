@@ -103,7 +103,8 @@ try {
   run(process.execPath, tests, {
     cwd: workspace,
     env: {
-      ...env, NODE_ENV: inspector ? 'production' : 'test', HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: serverRepo,
+      ...env, NODE_ENV: inspector || environmentTests ? 'production' : 'test',
+      HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR: serverRepo,
     },
   });
 } catch (error) {

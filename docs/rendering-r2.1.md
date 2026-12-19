@@ -49,3 +49,13 @@ Each import receives a unique storage path under `uploads/environments` and cont
 Run `npm run test:environments` from the editor with the sibling server and PostgreSQL tools available. The [integration tests](../tests/scene-history/environments.test.mjs) use disposable PostgreSQL and an isolated upload directory. They cover validator parity, rejected imports, failed folder association, metadata, original bytes, project boundaries, rename, scene references, deletion through both endpoints, cleanup and existing texture and model uploads. Run `npm run test:scene-history` for the wider regression suite.
 
 On December 18, 2026 all four integration tests and 187 scene-history tests passed. A separate disposable database check rolled back the migration with a populated environment, verified folder removal and the cleanup queue, then reapplied the migration.
+
+## R2.1.2 — Editor integration
+
+Open a project with the R2.1.1 server migration installed. Select the destination folder, then choose **Project → + → Import environment...**. Select a Radiance `.hdr` panorama matching the R2.1.0 contract. The editor checks the extension and size before reading the file, validates the full image locally and uploads the original file. Invalid images show an import error. The server repeats validation before storage.
+
+The imported item has a globe icon and becomes the current selection. The Inspector shows the name, format, dimensions, projection, color space, content revision and importer version. Metadata loads on selection. Repeated requests share the pending read. If loading fails, use **Retry**. The [project item](../src/Project/Types/EnvironmentProjectItem.ts) caches metadata independently of the editable folder name. Selecting it does not download the original panorama or create GPU resources.
+
+Press Enter on a focused item to rename it, drag it to another folder in the same project, or choose **Delete** from its context menu. Reopen the project to verify the folder and name. A reference conflict leaves the item in place. Preview starts in R2.1.5 and scene assignment in R2.2.
+
+Run `npm run test:environments` with Chrome available. The [browser test](../tests/inspector/environment.jsx) uses the Project and Inspector panels with a disposable server and database. It covers a truncated file, valid import, automatic selection, read-only metadata, rename, drag and drop, reopen, a simulated metadata failure, retry and deletion. It checks that invalid inputs cause no upload and that the Inspector never requests the HDR file.

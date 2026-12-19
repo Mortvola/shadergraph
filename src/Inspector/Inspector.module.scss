@@ -257,3 +257,23 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.environment {
+  padding: 0.5rem;
+  overflow-wrap: anywhere;
+
+  dl {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0.35rem 0.75rem;
+    margin: 0.5rem 0 0;
+  }
+
+  dt {
+    font-weight: normal;
+  }
+
+  dd {
+    margin: 0;
+  }
+}

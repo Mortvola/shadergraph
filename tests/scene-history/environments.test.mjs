@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { env } from 'node:process';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { omitFont, runBrowser } from '../browser.mjs';
 import { compassPanorama, panorama } from '../rendering/fixtures/radiance.mjs';
 import { radianceLimits } from '../../src/Environment/Radiance.ts';
 
@@ -131,4 +132,13 @@ test('existing texture and model uploads still use their own storage and retriev
     await request('DELETE', path);
   }
   assert.deepEqual(await request('GET', 'folders/' + rootFolder), []);
+});
+
+test('editor imports an HDR panorama and manages its metadata across project reopen', async () => {
+  const { id, rootFolder } = await request('POST', 'projects');
+  await request('POST', 'folders', { parentId: rootFolder, name: 'Lighting' });
+  const bytes = JSON.stringify([...compassPanorama()]);
+  const asset = await runBrowser('tests/inspector/environment.jsx', ({ evaluate }) =>
+    evaluate(`window.verifyEnvironment(${id}, ${bytes})`), [omitFont], 'es', origin);
+  await request('GET', 'environments/' + asset, undefined, 404);
 });

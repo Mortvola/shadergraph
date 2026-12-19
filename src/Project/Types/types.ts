@@ -8,8 +8,10 @@ import type {
 import type { SceneObjectInterface } from '../../Scene/Types/Types';
 import type { SceneInterface } from '../../Scene/Types/Types';
 import type SceneNode from '../../Scene/Types/SceneNode';
+import type { EnvironmentMetadata } from './EnvironmentProjectItem';
 
 export type ProjectItemLike =
+  ProjectItemInterface<EnvironmentMetadata> |
   ProjectItemInterface<SceneObjectInterface> |
   ProjectItemInterface<GameObject2DInterface> |
   ProjectItemInterface<MaterialItemInterface> |
@@ -27,6 +29,7 @@ export enum ProjectItemType {
   Model = 'model',
   Shader = 'shader',
   AnimationClip = 'animation-clip',
+  Environment = 'environment',
   Texture = 'texture',
   Material = 'material',
   SceneObject = 'object',

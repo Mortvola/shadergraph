@@ -7,6 +7,13 @@ import ContextMenu from '../ContextMenu/ContextMenu';
 import styles from './Project.module.scss'
 import { ProjectItemType } from './Types/types';
 
+const chooseFile = (input: HTMLInputElement | null) => {
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+};
+
 const ProjectToolbar: React.FC = () => {
   const store = useStores();
 
@@ -30,26 +37,14 @@ const ProjectToolbar: React.FC = () => {
     setShowMenu(null);
   }
 
+  const environmentInputRef = React.useRef<HTMLInputElement>(null);
   const textureInputRef = React.useRef<HTMLInputElement>(null);
   const modelInputRef = React.useRef<HTMLInputElement>(null);
 
   const menuItems = React.useCallback((): MenuItemLike[] => ([
-    { name: 'Import texture...', action: () => {
-      const inputElement = textureInputRef.current;
-
-      if (inputElement) {
-        inputElement.value = '';
-        inputElement.click();
-      }
-    } },
-    { name: 'Import model...', action: () => {
-      const inputElement = modelInputRef.current;
-
-      if (inputElement) {
-        inputElement.value = '';
-        inputElement.click();
-      }
-    } },
+    { name: 'Import texture...', action: () => chooseFile(textureInputRef.current) },
+    { name: 'Import environment...', action: () => chooseFile(environmentInputRef.current) },
+    { name: 'Import model...', action: () => chooseFile(modelInputRef.current) },
     { name: 'Create animation clip', action: () => { store.project.addNewItem(ProjectItemType.AnimationClip) } },
     { name: 'Create material', action: () => { store.project.addNewItem(ProjectItemType.Material) } },
     { name: 'Create shader', action: () => { store.project.addNewItem(ProjectItemType.Shader) } },
@@ -57,7 +52,9 @@ const ProjectToolbar: React.FC = () => {
     { name: 'Create folder', action: () => { store.project.addNewItem(ProjectItemType.Folder) } },
   ]), [store.project]);
 
-  const handleFileSelection = (type: 'texture' | 'model'): React.ChangeEventHandler<HTMLInputElement> => {
+  const handleFileSelection = (
+    type: 'texture' | 'model' | 'environment',
+  ): React.ChangeEventHandler<HTMLInputElement> => {
     return async (event) => {
       const file = event.currentTarget.files?.[0];
       if (!file) {
@@ -65,7 +62,12 @@ const ProjectToolbar: React.FC = () => {
       }
 
       try {
-        if (type === 'texture') {
+        if (type === 'environment') {
+          const project = store.project;
+          const item = await project.importEnvironment(file);
+          await store.selectItem(item, project);
+        }
+        else if (type === 'texture') {
           await store.project.importTexture(file);
         }
         else {
@@ -91,6 +93,13 @@ const ProjectToolbar: React.FC = () => {
         accept=".png"
         // multiple={multiple}
         onChange={handleFileSelection('texture')}
+      />
+      <input
+        ref={environmentInputRef}
+        type="file"
+        style={{ display: 'none' }}
+        accept=".hdr"
+        onChange={handleFileSelection('environment')}
       />
       <input
         ref={modelInputRef}
