@@ -1,4 +1,5 @@
 /* global GPUShaderStage, window, document, performance, setTimeout */
+import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { checkRoomRuntime } from './room-runtime.mjs';
 import { traceFirstUse } from './coat-cost.mjs';
 import { stats, gpuTimes, playbackTimes } from './frame-times.mjs';
@@ -429,4 +430,86 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab', order) 
     const error = await device.popErrorScope();
     check(!error, error?.message);
   }
+};
+
+// Use the same scene and cameras for both variants. The disabled case detaches
+// the renderer binding locally without saving or releasing the prepared cube.
+window.diffuseRoom = async (projectId, sceneId, reverse, frames, samples, candidates) => {
+  check(await gpu.ready(), 'WebGPU unavailable');
+  const device = gpu.device;
+  const { renderer, canvas } = await createViewport();
+  document.body.append(canvas);
+  const copy = document.createElement('canvas');
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  const probe = trackGeometry(device, () => true, { meshInstancesOnly: true });
+  const start = performance.now();
+  const fixture = await room(renderer, projectId, sceneId);
+  const live = renderer.environment;
+  const result = { adapter: device.adapterInfo.architecture, width: canvas.width, height: canvas.height,
+    settings: { assetId: live.assetId, intensity: live.intensity, rotation: live.rotation },
+    cameras: fixture.cameras, views: {}, captures: {} };
+  async function draw(capture = false) {
+    renderer.scene.updateTransforms();
+    await renderer.drawScene(performance.now());
+    if (capture) ctx.drawImage(canvas, 0, 0);
+    await device.queue.onSubmittedWorkDone();
+  }
+  device.pushErrorScope('validation');
+  try {
+    check(live.assetId, 'Expected an assigned HDR in the independent copy');
+    while (!live.binding) {
+      check(!live.error && performance.now() - start < 30000, live.error || 'Environment timeout');
+      await wait(5);
+    }
+    result.readyFromOpenMs = performance.now() - start;
+    await waitForMeshes(fixture.nodes, start);
+    const order = reverse ? [2, 1, 0] : [0, 1, 2];
+    result.residentBytes = environmentCubes.usage.residentBytes;
+    const modes = candidates ?? (reverse ? ['on', 'off'] : ['off', 'on']);
+    for (const mode of modes) {
+      const key = Array.isArray(mode) ? mode.join('_') : mode;
+      renderer.environment = mode === 'off' ? undefined : live;
+      if (Array.isArray(mode)) {
+        live.intensity = mode[0];
+        live.rotation = mode[1] * Math.PI / 180;
+      }
+      const views = result.views[key] = {};
+      for (const index of order) {
+        const name = names[index];
+        fixture.select(name);
+        const trace = traceFirstUse(device);
+        const begin = performance.now();
+        try { await draw(); } finally { trace.stop(); }
+        const firstMs = performance.now() - begin;
+        await draw(true);
+        result.captures[key + '-' + (index + 1)] = copy.toDataURL('image/webp', 0.97);
+        if (candidates) continue;
+        const before = probe.counts.draws;
+        const writes = await uploads(device.queue, probe.instances, draw);
+        const draws = probe.counts.draws - before;
+        check(draws === 244, 'Unexpected room draw count');
+        const timing = await gpuTimes(renderer, draw, samples, true);
+        renderer.playback.play();
+        try {
+          const playback = await playbackTimes(renderer, device, 30, frames);
+          views[name] = { firstMs, pipelines: trace.calls, draws, writes, timing, playback };
+        } finally {
+          renderer.playback.stop();
+        }
+      }
+    }
+  } finally {
+    renderer.environment = live;
+    fixture.dispose();
+    canvas.remove();
+    probe.restore();
+    await device.queue.onSubmittedWorkDone();
+    result.released = environmentCubes.usage;
+    check(!result.released.allocatedBytes && !probe.live.size && !probe.instances.size, 'Room resources retained');
+    const error = await device.popErrorScope();
+    check(!error, error?.message);
+  }
+  return result;
 };

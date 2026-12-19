@@ -98,6 +98,56 @@ Run `npm run test:hdr` for the CPU references, decoder and resource manager. Run
 
 ### R2.3.4 — Visual and performance review
 
-Repeat the [R2.2 measurements](rendering-r2.2.md#r224--regression-and-performance) on the same hardware. Require identical disabled captures, draws and uploads for both original rooms. Use an independent copy for enabled comparisons. Record first compilation, preparation, GPU lighting cost, host submission, callback intervals, queue drain, peak and retained bytes. Compare against the [R2.0 review thresholds](rendering-r2.0.md#proposed-performance-checks-for-r28).
+Open **The Music Room — Diffuse Environment Study** (local project 18, scene 257) in Output. The saved camera is Reference Photo. The [copy audit](../tests/performance/room-copy.mjs) compares the hierarchy, components, materials, shaders and texture contents to the PBR Study after resolving independent IDs. The copy preserves all 1,244 objects, 2,425 components, 132 materials, 101 textures, three shaders, camera transforms and direct lights. Its only added asset is the [R2.1 Lebombo 2K HDR](rendering-r2.1.md). The original rooms remain unassigned.
 
-Count zero asset lookups, downloads, filtering dispatches, new bindings and environment uploads on unchanged frames. Intensity and rotation edits share at most one uniform write per changed frame. They never regenerate a cube or alter scene history. Report asset swaps separately.
+#### Photo comparison
+
+The saved settings are **0.12 intensity, 45° rotation, Default background**. All three cameras use the same lighting. Comparing 12 candidates showed why tuning the intensity matters here. At 1 the table became too bright and orange across rotations. At 3 the rug washed out. At lower intensities turning to −90° brightened the piano too much. The 45° setting kept the case dark while opening up the floor and furniture shadows.
+
+| Reference | Direct only | Diffuse enabled | Observations |
+| --- | --- | --- | --- |
+| IMG_6756 | [View 1](rendering-comparisons/surfaces-room-1.webp) | [View 1](rendering-comparisons/diffuse-room-1.webp) | The tabletop and carpet are closer to the warm photo. The carpet is still dark. |
+| IMG_6757 | [View 2](rendering-comparisons/surfaces-room-2.webp) | [View 2](rendering-comparisons/diffuse-room-2.webp) | More detail comes through in the inlay, drawer fronts and legs. Brass still lacks bright highlights. |
+| IMG_6761 | [View 3](rendering-comparisons/surfaces-room-3.webp) | [View 3](rendering-comparisons/diffuse-room-3.webp) | The opposite corner was photographed at a different time. The cooler light from the blinds and the window reflection on the table are missing. |
+
+As a spot check, resize view 1 and the photo to 640 × 480 and average 21 × 21 sRGB patches. At (361,344) the tabletop changed from (80,49,26) to (100,61,32) against (103,66,36) in the photo. At (153,364) the carpet changed from (79,69,55) to (99,84,65) against (116,100,78). Framing and camera exposure limit these comparisons. The photos and HDR remain external.
+
+Global diffuse lighting leaves the shadows fairly even and legacy materials unchanged. Test rough wood, clear coat and brass in R2.4. The global panorama can supply highlights, but reproducing this room's window in the tabletop requires a local reflection source. Revisit that in R2.6 and assess the third photo separately under cooler daylight.
+
+#### Measurements
+
+Apple M1, 8 GiB, Metal 3, Chrome 159, 1400 × 1050. The [original room checks](../tests/performance/rendering-r2.3.4-room.json) reproduced the saved WebP hashes, 230 and 244 draws respectively, and baseline upload counts in both camera orders. [Original room playback](../tests/performance/rendering-r2.3.4-playback.json) recorded callback p95 of 16.7–16.8 ms and host p95 of 1.6–2.8 ms across 2,160 callbacks. None exceeded 25 ms.
+
+The [paired study](../tests/performance/rendering-r2.3.4.json) disabled the renderer binding locally while keeping the prepared maps resident. One browser ran off then on in camera order 1–3. A fresh browser ran on then off in order 3–1. Both orders reproduced the same inputs and captures. Every disabled view matched the PBR Study. Each variant used 244 draws and 734 warm writes totaling 191,604 bytes, including 185,440 instance bytes.
+
+Each cell gives GPU median / p95 in ms from 21 timestamps per view and mode. The lighting pass is included in the frame.
+
+| Order and camera | Frame off | Frame on | Lighting off | Lighting on |
+| --- | ---: | ---: | ---: | ---: |
+| Forward 1 | 12.19 / 15.07 | 11.93 / 15.53 | 11.01 / 13.83 | 11.01 / 14.62 |
+| Forward 2 | 11.86 / 15.47 | 13.24 / 15.93 | 10.49 / 13.83 | 11.80 / 13.83 |
+| Forward 3 | 12.71 / 15.07 | 11.01 / 15.14 | 10.95 / 13.37 | 9.90 / 13.37 |
+| Reverse 3 | 11.86 / 15.60 | 12.12 / 15.60 | 10.22 / 14.42 | 11.14 / 14.22 |
+| Reverse 2 | 14.16 / 15.86 | 13.17 / 16.06 | 12.58 / 14.94 | 11.60 / 15.20 |
+| Reverse 1 | 11.93 / 16.45 | 12.58 / 14.88 | 10.62 / 14.75 | 11.14 / 13.63 |
+
+The largest paired increase in lighting median was 1.31 ms, within the [2 ms allowance](rendering-r2.0.md#proposed-performance-checks-for-r28). The sign changed between runs on camera 2. These short samples cannot establish a precise incremental cost. The worst enabled frame p95 left only **0.61 ms** at 60 Hz. Repeat this comparison early in R2.4 before adding further samples to the lighting pass.
+
+- **Playback.** After 30 warmup frames per condition, 12 × 180 callbacks yielded interval p95 of 16.7–16.8 ms, host submission p95 of 2.0–2.3 ms and final queue drains of 8.4–11.5 ms. No interval exceeded 25 ms.
+- **First use.** The environment was ready 1.79–2.01 s after starting room load, including scene and asset reads. Synchronous combine pipeline creation calls took 0–1.4 ms. WebGPU can defer compilation. The first enabled draw through queue completion took 71.8 ms from cold and 78.6 ms after direct lighting. Direct took 106.6 ms from cold and 62.9 ms after diffuse. Later cameras created no new combine pipelines. Budget separately for this first-frame hitch.
+- **Preparation.** Five repeat [preview loads](../tests/performance/rendering-r2.3.4-gpu.json) of Lebombo had median download, decode and upload times of 17.5, 52.2 and 1.1 ms. GPU conversion, reduction and convolution took 0.524, 0.918 and 4.260 ms median. First preview took 85.3 ms median. The [scene fixture](../tests/performance/rendering-r2.3.4-runtime.json) took 111.7 ms on initial assignment, 87.7 ms median on three swaps back to 2K and 99.75 ms median on four reopens.
+- **Live edits and lifetime.** At 800 × 450 the unassigned and static cases recorded zero lookups, requests, downloads, uploads, filter dispatches, binding or pipeline creations and environment writes. Intensity, rotation and combined edits each produced exactly one 16-byte settings write per changed frame with no additional preparation. The fixture recorded 22 filter dispatches for 11 uploads and released all 11 settings buffers. The study held 12,632,064 resident bytes. Tracked environment allocations peaked at 29,605,888 bytes including preparation and returned to zero after release in both orders.
+
+#### Reproduction
+
+Use the local editor API, substitute the corresponding project and scene IDs and set HDR_FILE to the R2.1 fixture. The room runners use a read-only proxy. The candidate option takes intensity and degrees and skips timing.
+
+```sh
+node tests/performance/room-copy.mjs --diffuse 17 18
+npm run --silent bench:room -- --frames 3 --verify 14 252 17 255
+npm run --silent bench:room -- --playback --frames 180 --verify 14 252 17 255
+node tests/performance/run-diffuse-room.mjs 18 257 /tmp/diffuse
+node tests/performance/run-diffuse-room.mjs 18 257 /tmp/candidates \
+  --candidates '[[0.25,0],[1,0],[1,90],[1,180],[1,-90],[3,0],[0.12,0],[0.12,45],[0.12,90],[0.12,-90],[0.18,45],[0.18,90]]'
+HDR_FILE=/path/to/lebombo_2k.hdr HDR_REPORT=/tmp/gpu.json SCENE_HDR_REPORT=/tmp/runtime.json npm run test:environments
+```

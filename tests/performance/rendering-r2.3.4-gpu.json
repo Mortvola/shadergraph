@@ -1,0 +1,218 @@
+{
+  "product": "Chrome/159.0.8154.108",
+  "sources": [
+    {
+      "bytes": 6194,
+      "sha256": "73de08930d304ae223bd4875a6d094756d3aff3c6406bd97c61fa3b01d004b1d"
+    },
+    {
+      "bytes": 12339,
+      "sha256": "a6bc8b7cc58234c3c039f88411190c88f2b30db78185d32f58ac78526a94e91a"
+    },
+    {
+      "bytes": 6010815,
+      "sha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b"
+    }
+  ],
+  "adapter": "metal-3",
+  "size": [
+    355,
+    178
+  ],
+  "counts": {
+    "downloads": 18,
+    "decodes": 18,
+    "uploads": 18,
+    "conversions": 18,
+    "draws": 58,
+    "textures": 54,
+    "buffers": 36,
+    "destroyed": 90
+  },
+  "usage": {
+    "residentBytes": 0,
+    "allocatedBytes": 0,
+    "peakBytes": 29605888
+  },
+  "loads": [
+    {
+      "width": 1024,
+      "height": 512,
+      "first": {
+        "downloadMs": 28.5,
+        "decodeMs": 29.6,
+        "uploadMs": 2,
+        "conversionDrainMs": 12.9,
+        "firstPreviewMs": 117.5,
+        "conversionGpuMs": 0.131,
+        "reductionGpuMs": 0.197,
+        "convolutionGpuMs": 4.063
+      },
+      "repeat": {
+        "downloadMs": {
+          "samples": 5,
+          "medianMs": 2.5,
+          "p95Ms": 5.3
+        },
+        "decodeMs": {
+          "samples": 5,
+          "medianMs": 10.8,
+          "p95Ms": 29.4
+        },
+        "uploadMs": {
+          "samples": 5,
+          "medianMs": 0.2,
+          "p95Ms": 0.5
+        },
+        "conversionDrainMs": {
+          "samples": 5,
+          "medianMs": 7.5,
+          "p95Ms": 13.2
+        },
+        "firstPreviewMs": {
+          "samples": 5,
+          "medianMs": 21.2,
+          "p95Ms": 51.6
+        },
+        "conversionGpuMs": {
+          "samples": 5,
+          "medianMs": 0.131,
+          "p95Ms": 0.131
+        },
+        "reductionGpuMs": {
+          "samples": 5,
+          "medianMs": 0.262,
+          "p95Ms": 0.524
+        },
+        "convolutionGpuMs": {
+          "samples": 5,
+          "medianMs": 4.588,
+          "p95Ms": 7.602
+        }
+      }
+    },
+    {
+      "width": 2048,
+      "height": 1024,
+      "first": {
+        "downloadMs": 4.7,
+        "decodeMs": 52.8,
+        "uploadMs": 2.3,
+        "conversionDrainMs": 20.2,
+        "firstPreviewMs": 84,
+        "conversionGpuMs": 2.556,
+        "reductionGpuMs": 3.08,
+        "convolutionGpuMs": 6.357
+      },
+      "repeat": {
+        "downloadMs": {
+          "samples": 5,
+          "medianMs": 2.7,
+          "p95Ms": 11.4
+        },
+        "decodeMs": {
+          "samples": 5,
+          "medianMs": 45,
+          "p95Ms": 48
+        },
+        "uploadMs": {
+          "samples": 5,
+          "medianMs": 1.1,
+          "p95Ms": 1.3
+        },
+        "conversionDrainMs": {
+          "samples": 5,
+          "medianMs": 14,
+          "p95Ms": 17.6
+        },
+        "firstPreviewMs": {
+          "samples": 5,
+          "medianMs": 68.4,
+          "p95Ms": 72.4
+        },
+        "conversionGpuMs": {
+          "samples": 5,
+          "medianMs": 0.721,
+          "p95Ms": 0.852
+        },
+        "reductionGpuMs": {
+          "samples": 5,
+          "medianMs": 0.918,
+          "p95Ms": 0.983
+        },
+        "convolutionGpuMs": {
+          "samples": 5,
+          "medianMs": 3.998,
+          "p95Ms": 6.095
+        }
+      }
+    },
+    {
+      "width": 2048,
+      "height": 1024,
+      "first": {
+        "downloadMs": 38.7,
+        "decodeMs": 63.4,
+        "uploadMs": 2.2,
+        "conversionDrainMs": 12.9,
+        "firstPreviewMs": 118.3,
+        "conversionGpuMs": 0.524,
+        "reductionGpuMs": 0.983,
+        "convolutionGpuMs": 3.998
+      },
+      "repeat": {
+        "downloadMs": {
+          "samples": 5,
+          "medianMs": 17.5,
+          "p95Ms": 26.1
+        },
+        "decodeMs": {
+          "samples": 5,
+          "medianMs": 52.2,
+          "p95Ms": 59.4
+        },
+        "uploadMs": {
+          "samples": 5,
+          "medianMs": 1.1,
+          "p95Ms": 2.4
+        },
+        "conversionDrainMs": {
+          "samples": 5,
+          "medianMs": 12.8,
+          "p95Ms": 18.3
+        },
+        "firstPreviewMs": {
+          "samples": 5,
+          "medianMs": 85.3,
+          "p95Ms": 107.4
+        },
+        "conversionGpuMs": {
+          "samples": 5,
+          "medianMs": 0.524,
+          "p95Ms": 0.721
+        },
+        "reductionGpuMs": {
+          "samples": 5,
+          "medianMs": 0.918,
+          "p95Ms": 1.049
+        },
+        "convolutionGpuMs": {
+          "samples": 5,
+          "medianMs": 4.26,
+          "p95Ms": 5.308
+        }
+      }
+    }
+  ],
+  "navigation": {
+    "samples": 20,
+    "medianMs": 17.75,
+    "p95Ms": 18
+  },
+  "exposure": {
+    "samples": 20,
+    "medianMs": 17.7,
+    "p95Ms": 17.9
+  },
+  "idleFrames": 0
+}

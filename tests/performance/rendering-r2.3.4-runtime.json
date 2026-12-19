@@ -1,0 +1,165 @@
+{
+  "product": "Chrome/159.0.8154.108",
+  "sourceBytes": 6010815,
+  "sha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b",
+  "adapter": "metal-3",
+  "width": 800,
+  "height": 450,
+  "warmup": 30,
+  "frames": 180,
+  "timing": {
+    "unassigned": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.8
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 3.7,
+      "elapsedMs": 3003.6,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0
+    },
+    "static": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.4
+      },
+      "over25ms": 0,
+      "drainMs": 1.1,
+      "elapsedMs": 3002.1,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 0,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0
+    },
+    "intensity": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 3.3,
+      "elapsedMs": 3002,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 180,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0
+    },
+    "rotation": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 3,
+      "elapsedMs": 3002.8,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 180,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0
+    },
+    "combined": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 0.2,
+        "p95Ms": 0.3
+      },
+      "over25ms": 0,
+      "drainMs": 4.8,
+      "elapsedMs": 3005.2,
+      "lookups": 0,
+      "requests": 0,
+      "downloads": 0,
+      "uploads": 0,
+      "uniforms": 0,
+      "destroyed": 0,
+      "writes": 180,
+      "groups": 0,
+      "pipelines": 0,
+      "filters": 0
+    }
+  },
+  "initialMs": 111.7,
+  "swap": {
+    "samples": 3,
+    "medianMs": 87.7,
+    "p95Ms": 126.5
+  },
+  "reopen": {
+    "samples": 4,
+    "medianMs": 99.75,
+    "p95Ms": 104
+  },
+  "counts": {
+    "lookups": 21,
+    "requests": 52,
+    "downloads": 11,
+    "uploads": 11,
+    "uniforms": 11,
+    "destroyed": 11,
+    "writes": 642,
+    "groups": 1,
+    "pipelines": 1,
+    "filters": 22
+  },
+  "usage": {
+    "residentBytes": 0,
+    "allocatedBytes": 0,
+    "peakBytes": 29605888
+  }
+}

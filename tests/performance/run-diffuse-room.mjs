@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import console from 'node:console';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cpus, totalmem } from 'node:os';
+import { join } from 'node:path';
+import { argv } from 'node:process';
+import { URL } from 'node:url';
+import { parseArgs } from 'node:util';
+import { omitFont, runBrowser } from '../browser.mjs';
+import { editorReads } from './editor-reads.mjs';
+
+const { positionals, values } = parseArgs({ args: argv.slice(2), allowPositionals: true, options: {
+  frames: { type: 'string', default: '180' }, samples: { type: 'string', default: '21' },
+  candidates: { type: 'string' },
+} });
+const [project, scene] = positionals.slice(0, 2).map(Number);
+const output = positionals[2];
+const frames = Number(values.frames), samples = Number(values.samples);
+const candidates = values.candidates && JSON.parse(values.candidates);
+if (candidates) {
+  assert(Array.isArray(candidates) && candidates.length && candidates.every(pair =>
+    Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite) && pair[0] >= 0),
+  'Expected [intensity, rotation in degrees] pairs');
+  candidates.unshift('off');
+}
+assert(output && [project, scene, frames, samples].every(n => Number.isSafeInteger(n) && n > 0),
+  'Usage: node tests/performance/run-diffuse-room.mjs PROJECT SCENE OUTPUT_DIR');
+await mkdir(output, { recursive: true });
+const reference = JSON.parse(await readFile(new URL('./rendering-r1.6.2.json', import.meta.url), 'utf8')).room;
+const report = { cpu: cpus()[0].model, memory: totalmem(), project, scene, frames, samples, trials: [] };
+const sha = data => createHash('sha256').update(data).digest('hex');
+for (const reverse of candidates ? [false] : [false, true]) {
+  const reads = new Map();
+  const server = editorReads((path, body) => reads.set(path, sha(body))).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const args = [project, scene, reverse, frames, samples, candidates];
+    const trial = await runBrowser('tests/performance/rendering.mjs', async ({ evaluate, product }) => ({
+      product, reverse, ...await evaluate('window.diffuseRoom(...' + JSON.stringify(args) + ')'),
+    }), [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
+    trial.inputSha256 = sha(JSON.stringify([...reads].sort()));
+    trial.hdrSha256 = reads.get('/api/environments/' + trial.settings.assetId + '/file');
+    assert.ok(trial.hdrSha256);
+    const images = {};
+    for (const [key, url] of Object.entries(trial.captures)) {
+      const bytes = Buffer.from(url.split(',')[1], 'base64');
+      images[key] = sha(bytes);
+      if (!reverse) await writeFile(join(output, key + '.webp'), bytes);
+    }
+    delete trial.captures;
+    trial.images = images;
+    if (reverse) {
+      assert.equal(trial.inputSha256, report.trials[0].inputSha256);
+      assert.deepEqual(images, report.trials[0].images);
+    }
+    for (let i = 1; i <= 3; i++) {
+      assert.equal(images['off-' + i], reference.images['room-' + i], 'Disabled camera ' + i);
+      if (!candidates) assert.notEqual(images['on-' + i], images['off-' + i]);
+    }
+    if (!candidates) for (const name of Object.keys(trial.views.on)) {
+      assert.deepEqual(trial.views.on[name].writes, trial.views.off[name].writes);
+      assert.deepEqual(trial.views.off[name].writes, reference.warm);
+    }
+    report.trials.push(trial);
+    console.error('Verified', project, scene, reverse ? 'reverse' : 'forward');
+  } finally {
+    server.close();
+  }
+}
+await writeFile(join(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');

@@ -20,7 +20,7 @@ async function read(path) {
   return response.json();
 }
 
-async function snapshot(projectId, wood = false, surfaces = false) {
+async function snapshot(projectId, wood = false, surfaces = false, diffuse = false) {
   const project = await read('projects/' + projectId);
   assert.deepEqual(await read('projects/' + projectId + '/animation-clips'), []);
   const ids = new Map();
@@ -69,11 +69,21 @@ async function snapshot(projectId, wood = false, surfaces = false) {
         else assert(wood && p.dataType === 'float' && Number.isFinite(p.value));
       }
       assets[key] = { name, descriptor };
+    } else if (diffuse && type === 'environment') {
+      const asset = await read('environments/' + itemId);
+      assert.equal(asset.projectId, projectId);
+      assert.equal(await read('environments/' + itemId + '/file'),
+        'd9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b');
     } else assert.equal(type, 'scene');
   }
   const sceneId = items.find(i => i.type === 'scene').itemId;
   const scene = await read('scenes/' + sceneId);
   assert.equal(scene.id, sceneId);
+  if (diffuse) {
+    assert.equal(scene.environment.assetId, items.find(i => i.type === 'environment').itemId);
+    assert.ok(scene.environment.intensity > 0);
+    assert.equal(scene.environment.backgroundMode, 'Default');
+  }
   assert.equal(scene.name, items.find(i => i.type === 'scene').name);
   const tree = await read('tree-nodes/' + sceneId + '/' + scene.rootNodeId);
   assert.deepEqual(tree.root, { id: scene.rootNodeId, sceneId });
@@ -97,7 +107,8 @@ async function snapshot(projectId, wood = false, surfaces = false) {
   const camera = resolve('node', scene.defaultCamera.nodeId);
   assert(nodes[camera].components.Camera && nodes[camera].name === 'Reference Photo');
   const counts = Object.fromEntries([...ids].map(([type, table]) => [type, table.size]));
-  assert.deepEqual(counts, { entry: surfaces ? 242 : wood ? 226 : 206, scene: 1, texture: 101,
+  assert.deepEqual(counts, { ...(diffuse && { environment: 1 }),
+    entry: diffuse ? 243 : surfaces ? 242 : wood ? 226 : 206, scene: 1, texture: 101,
     material: surfaces ? 132 : wood ? 118 : 100,
     shader: surfaces ? 3 : wood ? 2 : 1, node: 1244, object: 1244 });
   assert.equal(tree.components.length, 2425);
@@ -106,21 +117,26 @@ async function snapshot(projectId, wood = false, surfaces = false) {
 }
 
 const { values, positionals } = parseArgs({
-  options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' } }, allowPositionals: true,
+  options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' }, diffuse: { type: 'boolean' } },
+  allowPositionals: true,
 });
-const { surfaces } = values;
+const { diffuse } = values;
+const surfaces = values.surfaces || diffuse;
 const wood = values.wood || surfaces;
 assert(!(values.wood && surfaces), 'Choose a single room variant');
 const [original, copy, benchmark] = positionals;
 assert([original, copy].every(v => Number.isSafeInteger(Number(v)) && Number(v) > 0),
-  'Usage: node tests/performance/room-copy.mjs [--wood | --surfaces] ORIGINAL_PROJECT COPY_PROJECT [BENCHMARK_JSON]');
-const source = await snapshot(Number(original));
-const target = await snapshot(Number(copy), wood, surfaces);
+  'Usage: node tests/performance/room-copy.mjs [--wood | --surfaces | --diffuse] SOURCE COPY [REPORT]');
+if (diffuse) assert(!benchmark && !values.surfaces, 'Use --diffuse with just the PBR and environment project IDs');
+const source = await snapshot(Number(original), diffuse, diffuse);
+const target = await snapshot(Number(copy), wood, surfaces, diffuse);
 for (const [type, table] of source.ids) {
   for (const id of table.keys()) assert(!target.ids.get(type).has(id), 'Shared ' + type + ' ' + id);
 }
-if (wood) assert.deepEqual(applyWoodFinishes(source.content), { 'Upright piano': 42, 'Coffee table': 103 });
-if (surfaces) assert.deepEqual(applySurfaces(source.content), { Metal: 33, Fabric: 27, Paint: 18, Floor: 3 });
+if (!diffuse) {
+  if (wood) assert.deepEqual(applyWoodFinishes(source.content), { 'Upright piano': 42, 'Coffee table': 103 });
+  if (surfaces) assert.deepEqual(applySurfaces(source.content), { Metal: 33, Fabric: 27, Paint: 18, Floor: 3 });
+}
 assert.deepEqual(target.content, source.content);
 if (benchmark) {
   const { room } = JSON.parse(await readFile(benchmark, 'utf8'));

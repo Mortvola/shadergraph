@@ -1,0 +1,682 @@
+{
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "project": 18,
+  "scene": 257,
+  "frames": 180,
+  "samples": 21,
+  "trials": [
+    {
+      "product": "Chrome/159.0.8154.108",
+      "reverse": false,
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "settings": {
+        "assetId": 4,
+        "intensity": 0.12,
+        "rotation": 0.7853981633974483
+      },
+      "cameras": [
+        {
+          "name": "Reference Photo",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -0.8311450689390039,
+            1.4705311152586236,
+            2.438641605645872
+          ],
+          "rotate": [
+            -0.3041407522629716,
+            -0.25583654820191704,
+            -0.0846707025205639
+          ]
+        },
+        {
+          "name": "Reference Photo 2",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            1.21202002383445,
+            1.4922278922785235,
+            2.4869536890928234
+          ],
+          "rotate": [
+            -0.3185876687350342,
+            0.6222046136547154,
+            0.168414508653069
+          ]
+        },
+        {
+          "name": "Reference Photo 3",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -1.5868744341371137,
+            1.5926312370218354,
+            -1.2239585864970646
+          ],
+          "rotate": [
+            0.5137516773122413,
+            -2.330772010104215,
+            0.381180100327409
+          ]
+        }
+      ],
+      "views": {
+        "off": {
+          "Reference Photo": {
+            "firstMs": 106.59999999403954,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": false,
+                "hostMs": 0.09999999403953552
+              },
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 0.09999999403953552
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.19,
+              "p95Ms": 15.073,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.49
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.01,
+                "p95Ms": 13.828
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 11.5,
+              "elapsedMs": 3010.6
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 13.400000005960464,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.862,
+              "p95Ms": 15.466,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.408
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.486,
+                "p95Ms": 13.828
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 9.2,
+              "elapsedMs": 3009
+            }
+          },
+          "Reference Photo 3": {
+            "firstMs": 11.599999994039536,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.714,
+              "p95Ms": 15.073,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.949
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.945,
+                "p95Ms": 13.369
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 8.8,
+              "elapsedMs": 3008.4
+            }
+          }
+        },
+        "on": {
+          "Reference Photo": {
+            "firstMs": 78.59999999403954,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 0.9000000059604645
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.928,
+              "p95Ms": 15.532,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.015
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.01,
+                "p95Ms": 14.615
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 3009.4
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 13.900000005960464,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.238,
+              "p95Ms": 15.925,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.801
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.796,
+                "p95Ms": 13.828
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 8.4,
+              "elapsedMs": 3008.3
+            }
+          },
+          "Reference Photo 3": {
+            "firstMs": 12.300000011920929,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.01,
+              "p95Ms": 15.139,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.425
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.896,
+                "p95Ms": 13.369
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.55,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 8.8,
+              "elapsedMs": 3008.9
+            }
+          }
+        }
+      },
+      "readyFromOpenMs": 1793.7999999821186,
+      "residentBytes": 12632064,
+      "released": {
+        "residentBytes": 0,
+        "allocatedBytes": 0,
+        "peakBytes": 29605888
+      },
+      "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510",
+      "hdrSha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b",
+      "images": {
+        "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+        "on-1": "a0ad0cf30fdb80f99683a322527aca24b23989541ef57bded8a6f9f823a7e656",
+        "on-2": "6c02e51453a70dee6fe416e43ef9fd24b9466b8d0d33ddfb7c96fce4d5e123b3",
+        "on-3": "e8fec7fae6c240bf3db3f9a6000282002b5493aaf15546fbd2a0d9c743f25623"
+      }
+    },
+    {
+      "product": "Chrome/159.0.8154.108",
+      "reverse": true,
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "settings": {
+        "assetId": 4,
+        "intensity": 0.12,
+        "rotation": 0.7853981633974483
+      },
+      "cameras": [
+        {
+          "name": "Reference Photo",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -0.8311450689390039,
+            1.4705311152586236,
+            2.438641605645872
+          ],
+          "rotate": [
+            -0.3041407522629716,
+            -0.25583654820191704,
+            -0.0846707025205639
+          ]
+        },
+        {
+          "name": "Reference Photo 2",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            1.21202002383445,
+            1.4922278922785235,
+            2.4869536890928234
+          ],
+          "rotate": [
+            -0.3185876687350342,
+            0.6222046136547154,
+            0.168414508653069
+          ]
+        },
+        {
+          "name": "Reference Photo 3",
+          "fieldOfView": 52.78550844006118,
+          "translate": [
+            -1.5868744341371137,
+            1.5926312370218354,
+            -1.2239585864970646
+          ],
+          "rotate": [
+            0.5137516773122413,
+            -2.330772010104215,
+            0.381180100327409
+          ]
+        }
+      ],
+      "views": {
+        "on": {
+          "Reference Photo 3": {
+            "firstMs": 71.7999999821186,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": false,
+                "hostMs": 0.19999998807907104
+              },
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 0
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.124,
+              "p95Ms": 15.598,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 1.835
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.141,
+                "p95Ms": 14.221
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 8.9,
+              "elapsedMs": 3008.8
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 12.299999982118607,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.173,
+              "p95Ms": 16.056,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.342
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.6,
+                "p95Ms": 15.204
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.55,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 10.5,
+              "elapsedMs": 3010.7
+            }
+          },
+          "Reference Photo": {
+            "firstMs": 11,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.583,
+              "p95Ms": 14.877,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.884
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.141,
+                "p95Ms": 13.631
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 10.2,
+              "elapsedMs": 3010.1
+            }
+          }
+        },
+        "off": {
+          "Reference Photo 3": {
+            "firstMs": 62.900000005960464,
+            "pipelines": [
+              {
+                "label": "Deferred Combine Pass",
+                "coat": true,
+                "hostMs": 1.399999976158142
+              }
+            ],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.862,
+              "p95Ms": 15.598,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.49
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.224,
+                "p95Ms": 14.418
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 3008.2
+            }
+          },
+          "Reference Photo 2": {
+            "firstMs": 17.200000017881393,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.156,
+              "p95Ms": 15.86,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.604
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 12.583,
+                "p95Ms": 14.942
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 10,
+              "elapsedMs": 3010
+            }
+          },
+          "Reference Photo": {
+            "firstMs": 17.80000001192093,
+            "pipelines": [],
+            "draws": 244,
+            "writes": {
+              "writes": 734,
+              "bytes": 191604,
+              "instanceBytes": 185440
+            },
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.928,
+              "p95Ms": 16.45,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.311,
+                "p95Ms": 4.26
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.617,
+                "p95Ms": 14.746
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 9.8,
+              "elapsedMs": 3009.5
+            }
+          }
+        }
+      },
+      "readyFromOpenMs": 2008.2999999821186,
+      "residentBytes": 12632064,
+      "released": {
+        "residentBytes": 0,
+        "allocatedBytes": 0,
+        "peakBytes": 29605888
+      },
+      "inputSha256": "ded8f8e4520d2b535fa0f0486582bb55c7ef56d65e69bef10c70b8451244e510",
+      "hdrSha256": "d9581004963990b0e740e26f6468b87903bc2b79c1efd54adfbac985fbf7ec1b",
+      "images": {
+        "on-3": "e8fec7fae6c240bf3db3f9a6000282002b5493aaf15546fbd2a0d9c743f25623",
+        "on-2": "6c02e51453a70dee6fe416e43ef9fd24b9466b8d0d33ddfb7c96fce4d5e123b3",
+        "on-1": "a0ad0cf30fdb80f99683a322527aca24b23989541ef57bded8a6f9f823a7e656",
+        "off-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581",
+        "off-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "off-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235"
+      }
+    }
+  ]
+}

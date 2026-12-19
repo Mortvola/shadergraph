@@ -1,4 +1,4 @@
-/* global document, window, performance, setTimeout */
+/* global GPUComputePassEncoder, document, window, performance, setTimeout */
 import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import Project from '../../src/Project/Types/Project';
@@ -22,7 +22,7 @@ async function until(condition, message) {
 // creates identically sized buffers and textures for other passes.
 function instrument(device) {
   const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0,
-    groups: 0, pipelines: 0 };
+    groups: 0, pipelines: 0, filters: 0 };
   const restore = [];
   function wrap(target, key, intercept) {
     const method = target[key];
@@ -41,6 +41,12 @@ function instrument(device) {
     if (/^\/api\/environments\/\d+\/file$/.test(url)) counts.downloads++;
     return fetch(url, options);
   });
+  const dispatch = GPUComputePassEncoder.prototype.dispatchWorkgroups;
+  GPUComputePassEncoder.prototype.dispatchWorkgroups = function(...args) {
+    if (this.label.startsWith('Diffuse environment ')) counts.filters++;
+    return dispatch.apply(this, args);
+  };
+  restore.push(() => { GPUComputePassEncoder.prototype.dispatchWorkgroups = dispatch; });
   const label = 'Scene environment settings';
   wrap(device, 'createBindGroup', create => descriptor => {
     if (descriptor.label === 'Diffuse environment lighting') counts.groups++;
@@ -192,6 +198,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
       check(counts.downloads === previous + 1, 'Project switch repeated a download');
     }
     check(counts.downloads === counts.uploads && counts.uploads === counts.uniforms, 'Duplicate GPU preparation');
+    check(counts.filters === 2 * counts.uploads, 'Expected one reduction and convolution per upload');
     const error = await device.popErrorScope();
     check(!error, error?.message);
     return { adapter: device.adapterInfo.architecture, width: canvas.width, height: canvas.height, warmup, frames,

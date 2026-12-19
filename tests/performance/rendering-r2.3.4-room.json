@@ -1,0 +1,783 @@
+{
+  "cpu": "Apple M1",
+  "memory": 8589934592,
+  "frames": 3,
+  "trials": [
+    {
+      "pair": [
+        14,
+        252
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "coldMs": 2618.199999988079,
+      "batches": 230,
+      "materials": 100,
+      "memory": {
+        "geometryBytes": 1192120,
+        "instanceBytes": 36800000,
+        "sampledTextureBytes": 102681840,
+        "deferredColorBytes": 47040000
+      },
+      "images": {
+        "room-1": "af4ebdf7de0014514546f591890f986c56c33c8ff1ffe807236bca67d3f49398",
+        "room-2": "a6c3214dbee97021f861e8a54519bc960c1eba0d2d505c9aee5c36515a57f8e6",
+        "room-3": "1fe4d36b87b41cd361ce8985d44bf05be32600b22c71ecf714e601b0c5be7060"
+      },
+      "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b",
+      "views": {
+        "Reference Photo": {
+          "draws": 230,
+          "batches": 230,
+          "uploads": {
+            "writes": 692,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.5,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.1,
+              "p95Ms": 9.7
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 10.42,
+            "p95Ms": 11.272,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.18,
+              "p95Ms": 1.245
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 8.389,
+              "p95Ms": 9.83
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.5
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 11.3,
+              "p95Ms": 13.1
+            }
+          }
+        },
+        "Reference Photo 2": {
+          "draws": 230,
+          "batches": 230,
+          "uploads": {
+            "writes": 692,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.3,
+              "p95Ms": 1.4
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.1,
+              "p95Ms": 8.8
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 10.486,
+            "p95Ms": 12.911,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.376,
+              "p95Ms": 2.884
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 9.11,
+              "p95Ms": 10.289
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.6,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8,
+              "p95Ms": 8.3
+            }
+          }
+        },
+        "Reference Photo 3": {
+          "draws": 230,
+          "batches": 230,
+          "uploads": {
+            "writes": 692,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.6,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.6,
+              "p95Ms": 9.7
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 8.847,
+            "p95Ms": 10.093,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.245,
+              "p95Ms": 1.245
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 8.061,
+              "p95Ms": 8.258
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.8,
+              "p95Ms": 1.8
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.4,
+              "p95Ms": 9.3
+            }
+          }
+        }
+      }
+    },
+    {
+      "pair": [
+        17,
+        255
+      ],
+      "order": [
+        0,
+        1,
+        2
+      ],
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "coldMs": 2844.9000000059605,
+      "batches": 244,
+      "materials": 116,
+      "memory": {
+        "geometryBytes": 1192120,
+        "instanceBytes": 39040000,
+        "sampledTextureBytes": 113954032,
+        "deferredColorBytes": 47040000
+      },
+      "images": {
+        "room-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "room-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "room-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581"
+      },
+      "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441",
+      "views": {
+        "Reference Photo": {
+          "draws": 244,
+          "batches": 244,
+          "uploads": {
+            "writes": 734,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.3,
+              "p95Ms": 1.8
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.1,
+              "p95Ms": 10
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 9.11,
+            "p95Ms": 16.187,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.311,
+              "p95Ms": 1.376
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 8.258,
+              "p95Ms": 15.204
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.5,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 10.2,
+              "p95Ms": 10.3
+            }
+          },
+          "edit": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.2,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.3,
+              "p95Ms": 8.6
+            }
+          }
+        },
+        "Reference Photo 2": {
+          "draws": 244,
+          "batches": 244,
+          "uploads": {
+            "writes": 734,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.3,
+              "p95Ms": 1.3
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.5,
+              "p95Ms": 8.5
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 12.648,
+            "p95Ms": 13.435,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.311,
+              "p95Ms": 3.801
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 10.289,
+              "p95Ms": 12.452
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.5
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.5,
+              "p95Ms": 9.9
+            }
+          },
+          "edit": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.5,
+              "p95Ms": 1.9
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.1,
+              "p95Ms": 8.3
+            }
+          }
+        },
+        "Reference Photo 3": {
+          "draws": 244,
+          "batches": 244,
+          "uploads": {
+            "writes": 734,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.6,
+              "p95Ms": 1.8
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.1,
+              "p95Ms": 8.4
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 12.452,
+            "p95Ms": 15.401,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.442,
+              "p95Ms": 1.442
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 11.403,
+              "p95Ms": 13.369
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.5,
+              "p95Ms": 1.7
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.1,
+              "p95Ms": 9.1
+            }
+          },
+          "edit": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.3,
+              "p95Ms": 1.3
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.5,
+              "p95Ms": 9.9
+            }
+          }
+        }
+      }
+    },
+    {
+      "pair": [
+        17,
+        255
+      ],
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "coldMs": 2517.699999988079,
+      "batches": 244,
+      "materials": 116,
+      "memory": {
+        "geometryBytes": 1192120,
+        "instanceBytes": 39040000,
+        "sampledTextureBytes": 113954032,
+        "deferredColorBytes": 47040000
+      },
+      "images": {
+        "room-1": "0cca5e1a08ea6ea2902041b670139c69ce18a107bef82da853472f46ef1ba235",
+        "room-2": "549f9d22e61da2b62b18b47c2cfb80fcd134a75dfc6145a032aa09e0a9e58a57",
+        "room-3": "2e5fe29b5b9f18307971f5d402b394944156f963bcc80efe52b1c18aea66b581"
+      },
+      "inputSha256": "4d03cd465d504908453015622fb9ddda52ff60fbfbd3a1f520c52de01d787441",
+      "views": {
+        "Reference Photo 3": {
+          "draws": 244,
+          "batches": 244,
+          "uploads": {
+            "writes": 734,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.6,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.5,
+              "p95Ms": 9.8
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 8.716,
+            "p95Ms": 10.42,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.311,
+              "p95Ms": 1.376
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 7.799,
+              "p95Ms": 9.044
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 10.4,
+              "p95Ms": 11.1
+            }
+          },
+          "edit": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.6,
+              "p95Ms": 1.9
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.2,
+              "p95Ms": 11.2
+            }
+          }
+        },
+        "Reference Photo 2": {
+          "draws": 244,
+          "batches": 244,
+          "uploads": {
+            "writes": 734,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.6,
+              "p95Ms": 1.8
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.2,
+              "p95Ms": 9.2
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 11.141,
+            "p95Ms": 12.845,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.311,
+              "p95Ms": 3.342
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 10.224,
+              "p95Ms": 11.665
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9,
+              "p95Ms": 9.6
+            }
+          },
+          "edit": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 2.1
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.7,
+              "p95Ms": 10.3
+            }
+          }
+        },
+        "Reference Photo": {
+          "draws": 244,
+          "batches": 244,
+          "uploads": {
+            "writes": 734,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.3,
+              "p95Ms": 1.5
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.8,
+              "p95Ms": 8.8
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 10.224,
+            "p95Ms": 11.6,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.376,
+              "p95Ms": 2.49
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 9.372,
+              "p95Ms": 10.617
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 2,
+              "p95Ms": 4.1
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 13.5,
+              "p95Ms": 13.7
+            }
+          },
+          "edit": {
+            "host": {
+              "samples": 3,
+              "medianMs": 2.1,
+              "p95Ms": 2.4
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 10.7,
+              "p95Ms": 11.5
+            }
+          }
+        }
+      }
+    },
+    {
+      "pair": [
+        14,
+        252
+      ],
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "coldMs": 2196.7999999821186,
+      "batches": 230,
+      "materials": 100,
+      "memory": {
+        "geometryBytes": 1192120,
+        "instanceBytes": 36800000,
+        "sampledTextureBytes": 102681840,
+        "deferredColorBytes": 47040000
+      },
+      "images": {
+        "room-1": "af4ebdf7de0014514546f591890f986c56c33c8ff1ffe807236bca67d3f49398",
+        "room-2": "a6c3214dbee97021f861e8a54519bc960c1eba0d2d505c9aee5c36515a57f8e6",
+        "room-3": "1fe4d36b87b41cd361ce8985d44bf05be32600b22c71ecf714e601b0c5be7060"
+      },
+      "inputSha256": "d9c44de2f417dca79d9b5a20b64c3113ec4c6a4d4bf78980636cd418886e845b",
+      "views": {
+        "Reference Photo 3": {
+          "draws": 230,
+          "batches": 230,
+          "uploads": {
+            "writes": 692,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.5
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.4,
+              "p95Ms": 9.7
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 8.651,
+            "p95Ms": 9.044,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.638,
+              "p95Ms": 2.294
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 7.864,
+              "p95Ms": 7.995
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.9
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.6,
+              "p95Ms": 10.1
+            }
+          }
+        },
+        "Reference Photo 2": {
+          "draws": 230,
+          "batches": 230,
+          "uploads": {
+            "writes": 692,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.6
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.3,
+              "p95Ms": 12.2
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 10.027,
+            "p95Ms": 13.042,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.376,
+              "p95Ms": 1.835
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 8.978,
+              "p95Ms": 12.19
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.5,
+              "p95Ms": 1.7
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 8.7,
+              "p95Ms": 9.2
+            }
+          }
+        },
+        "Reference Photo": {
+          "draws": 230,
+          "batches": 230,
+          "uploads": {
+            "writes": 692,
+            "bytes": 191604,
+            "instanceBytes": 185440
+          },
+          "still": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.3,
+              "p95Ms": 1.4
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.4,
+              "p95Ms": 12.1
+            }
+          },
+          "gpu": {
+            "samples": 3,
+            "medianMs": 7.93,
+            "p95Ms": 10.617,
+            "geometry": {
+              "samples": 3,
+              "medianMs": 1.245,
+              "p95Ms": 2.753
+            },
+            "lighting": {
+              "samples": 3,
+              "medianMs": 6.881,
+              "p95Ms": 8.782
+            }
+          },
+          "playback": {
+            "host": {
+              "samples": 3,
+              "medianMs": 1.4,
+              "p95Ms": 1.7
+            },
+            "completed": {
+              "samples": 3,
+              "medianMs": 9.1,
+              "p95Ms": 10.5
+            }
+          }
+        }
+      }
+    }
+  ]
+}
