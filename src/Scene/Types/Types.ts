@@ -1,3 +1,4 @@
+import type { SceneEnvironmentState } from '../../Properties/SceneEnvironment';
 import type { MeshShape } from '../../Properties/Mesh';
 import { type FolderInterface, type ProjectItemType } from '../../Project/Types/types';
 import type { ParticleSystemPropsDescriptor } from '../../Renderer/ParticleSystem/Types';
@@ -128,7 +129,9 @@ export interface SceneInterface {
   finishPropertyEdits(): void;
 
   changeMeshShape(node: SceneNode, type: MeshShape): Promise<void>;
-  setComponentPresence(node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null): Promise<void>;
+  setComponentPresence(
+    node: SceneNode, componentType: ComponentType, props: ComponentPropsDescriptor | null,
+  ): Promise<void>;
 
   beginPropertyEdit<T extends ComponentPropertyValue>(
     node: SceneNode, target: ComponentPropertyTarget<T>, mode?: 'live' | 'deferred',
@@ -250,13 +253,14 @@ export type ObjectOverrides = {
 
 export type CameraState = { defaultCamera: SceneObjectReference | null, defaultCameraRevision: number };
 
-export type SceneDescriptor = Partial<CameraState> & {
+export type SceneDescriptor = Partial<CameraState & SceneEnvironmentState> & {
   id: number,
   name: string,
   rootNodeId: number,
 }
 
-export type ComponentPropertyValue = number | boolean | string | readonly unknown[] | Record<string, unknown> | null | undefined;
+export type ComponentPropertyValue =
+  number | boolean | string | readonly unknown[] | Record<string, unknown> | null | undefined;
 
 export type PropertyEdit<T> = {
   invalidate(): void;
@@ -357,7 +361,7 @@ export const isTreeNodeDescriptor = (r: unknown): r is TreeNodeDescriptor => (
   (r as TreeModifierDescriptor)?.rootNodeId === undefined
 )
 
-export type NodesResponse2 = Partial<CameraState> & {
+export type NodesResponse2 = Partial<CameraState & SceneEnvironmentState> & {
   supportsInitialTransform?: boolean;
   root: {
     id: number,

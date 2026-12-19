@@ -1,0 +1,45 @@
+# R2.2 — Scene environment controls
+
+December 18, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Environment architecture](rendering-r2.0.md)
+
+## R2.2.0 — Scene settings contract
+
+Each scene owns one environment. All cameras, Scene and Output share it. Selecting an HDR asset in the Project panel still opens its independent preview. Preview exposure, orientation and projection stay local to that preview.
+
+The [scene environment schema](../src/Properties/SceneEnvironment.ts) uses the editor's property codecs, defaults and capability flags. Its fields are serializable and readable by scripts. Only the numeric controls allow runtime writes. The schema stays outside the node component registry. No field participates in prefab inheritance, overrides or animation.
+
+| Property ID | Default | Contract |
+| --- | --- | --- |
+| `SceneEnvironment.assetId` | `null` | Clear with null. Otherwise use the positive 32-bit signed ID of an environment in the same project. |
+| `SceneEnvironment.intensity` | `1` | Nonnegative linear lighting multiplier within finite float32 range. Zero disables environment illumination while retaining the asset. |
+| `SceneEnvironment.rotation` | `0` | Finite yaw in radians about world +Y. Preserve signed values and full turns. Display degrees in the Inspector. Apply inverse yaw to world lookup directions. |
+| `SceneEnvironment.backgroundMode` | `"Default"` | Preserve the existing background. R2.5 adds panorama visibility and independent background intensity. |
+
+### Persistence boundary
+
+R2.2.1 will implement the following API. Scene and tree reads include the same complete pair of fields. A successful update returns that pair too.
+
+```json
+{
+  "environment": { "assetId": 42, "intensity": 1, "rotation": 0, "backgroundMode": "Default" },
+  "environmentRevision": 3
+}
+```
+
+`readSceneEnvironment` accepts a scene or tree descriptor. If both fields are absent, it supplies fresh defaults and revision zero without modifying the descriptor or requesting a save. Prefer the current tree response when it includes the pair. Fall back to the scene descriptor only when both fields are absent. Reject incomplete pairs, incomplete settings, unknown settings and invalid values. Keep a valid ID on load even when the asset is missing or fails to prepare. Report the problem and use legacy lighting until repaired.
+
+Send a complete authored snapshot to `PATCH /api/scenes/:id/environment` for a commit, undo or redo.
+
+```json
+{
+  "environment": { "assetId": null, "intensity": 1, "rotation": 0, "backgroundMode": "Default" },
+  "expectedRevision": 3
+}
+```
+
+- Map `assetId` to the existing nullable `scenes.environment_id` foreign key. Validate scene ownership, project membership and the complete snapshot on the server. Reject prefab targets and invalid settings with 422.
+- Compare the nonnegative integer revision under a scene lock. Return 409 for stale edits. Increment once per changed snapshot and preserve the revision for a no-op. The scene environment revision is independent of the default camera revision and the HDR asset's content revision.
+- Use the latest acknowledged revision for each history operation. History stores authored values. Omit leases, GPU objects, preview controls, diagnostics and runtime values.
+- Keep runtime edits in a separate live copy. Coalesce numeric changes into dirty uniforms. Resolve resources only on reference, asset revision or device changes. Unchanged frames need no property traversal or uploads.
+
+Run `npm run test:properties` for the [contract cases](../tests/properties/scene-environment.test.mjs) and compile-time descriptor checks. This milestone defines data and validation only. It leaves saved scenes, Inspector controls and rendering unchanged.

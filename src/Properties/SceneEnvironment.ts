@@ -1,0 +1,50 @@
+import {
+  assetReference, codec, defineComponent, enumeration, field, nullable, numeric, record,
+  type DescriptorOf, type ValuesOf,
+} from './Schema.ts';
+
+const authored = { overridable: false, scriptReadable: true } as const;
+const live = { ...authored, scriptWritable: true } as const;
+const maxFloat = 3.4028234663852886e38;
+
+// Scene-owned properties use the shared schema without registering a node component.
+export const sceneEnvironmentProperties = defineComponent('SceneEnvironment', {
+  assetId: field(nullable(assetReference('Environment')), null, authored),
+  intensity: field(numeric(0, maxFloat), 1, live),
+  // Yaw around world +Y, in radians. Only the Inspector displays degrees.
+  rotation: field(numeric(), 0, live),
+  backgroundMode: field(enumeration('Default'), 'Default', authored),
+});
+
+export type SceneEnvironment = ValuesOf<typeof sceneEnvironmentProperties>;
+export type SceneEnvironmentDescriptor = DescriptorOf<typeof sceneEnvironmentProperties>;
+
+// Persistence requires a complete snapshot. Missing fields must never silently
+// reset other controls during an edit, undo or redo.
+const { assetId, intensity, rotation, backgroundMode } = sceneEnvironmentProperties.fields;
+const snapshot = record({
+  assetId: assetId.codec, intensity: intensity.codec, rotation: rotation.codec, backgroundMode: backgroundMode.codec,
+});
+
+function revision(value: unknown) {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError('Invalid scene environment revision');
+  }
+  return value;
+}
+
+const revisionCodec = codec('revision', revision, revision);
+export const sceneEnvironmentState = record({ environment: snapshot, environmentRevision: revisionCodec });
+export const sceneEnvironmentUpdate = record({ environment: snapshot, expectedRevision: revisionCodec });
+export type SceneEnvironmentState = ValuesOf<typeof sceneEnvironmentState>;
+export type SceneEnvironmentUpdate = DescriptorOf<typeof sceneEnvironmentUpdate>;
+
+// Read only the scene-owned fields from a scene or tree response. Legacy scenes
+// omit both. An incomplete response must not turn a saved reference into null.
+export function readSceneEnvironment(source: Partial<SceneEnvironmentState>): SceneEnvironmentState {
+  const { environment, environmentRevision } = source;
+  if (environment === undefined && environmentRevision === undefined) {
+    return { environment: sceneEnvironmentProperties.decode(), environmentRevision: 0 };
+  }
+  return sceneEnvironmentState.decode({ environment, environmentRevision });
+}

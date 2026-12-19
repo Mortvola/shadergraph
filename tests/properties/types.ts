@@ -1,3 +1,7 @@
+import {
+  sceneEnvironmentProperties, sceneEnvironmentUpdate, type SceneEnvironmentDescriptor,
+} from '../../src/Properties/SceneEnvironment';
+import type { SceneDescriptor, NodesResponse2 } from '../../src/Scene/Types/Types';
 import type MeshRuntime from '../../src/Renderer/MeshRuntime';
 import type { ParticleHandle } from '../../src/Renderer/ParticleSystem/ParticleRuntime';
 import { lightProperties, meshProperties, particleProperties, playerProperties } from '../../src/Properties/Components';
@@ -126,3 +130,16 @@ if (mesh.geometry.type === 'cone') {
 }
 // @ts-expect-error Cylinder caps are boolean
 meshProperties.encodeOverrides({ geometry: { capBottom: 1 } });
+
+const environment: SceneEnvironmentDescriptor = sceneEnvironmentProperties.decode();
+const legacy: SceneDescriptor = { id: 1, rootNodeId: 2, name: 'Room' };
+const savedScene: SceneDescriptor = { ...legacy, environment, environmentRevision: 0 };
+declare const tree: NodesResponse2;
+if (tree.environment) sceneEnvironmentProperties.encode(tree.environment);
+sceneEnvironmentUpdate.encode({ environment, expectedRevision: savedScene.environmentRevision! });
+// @ts-expect-error A write requires an expected scene revision
+sceneEnvironmentUpdate.encode({ environment });
+// @ts-expect-error Environment IDs cannot be paths
+environment.assetId = 'Lighting/Room.hdr';
+// @ts-expect-error Background selection arrives in R2.5
+environment.backgroundMode = 'Environment';

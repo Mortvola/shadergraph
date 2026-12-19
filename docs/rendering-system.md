@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — R2.1 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.2 is next.
+**Status — R2.2.0 complete, December 18, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. R2.2.1 is next.
 
 **Recommendation — Start with physically based rendering (PBR) materials.** The room already has enough geometry to distinguish most objects by silhouette. The clearest remaining problem is how those objects respond to light. Moving the camera past the piano, sofa and music stand should reveal a sharp reflection in the lacquer, a broader highlight on the leather and very little glare on the paper.
 
@@ -304,6 +304,11 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.1.5 — Asset preview.** [Inspect the shared cubemap](rendering-r2.1.md#r215--environment-asset-preview) in panoramic and perspective views independently of scene lighting.
   - [x] **R2.1.6 — Regression and performance.** [Verify persistence, independent asset copies, failure handling, memory, load cost and disposal](rendering-r2.1.md#r216--regression-and-performance).
 - [ ] **R2.2 — Scene controls.** Add the environment reference, intensity and rotation with Inspector editing, undo, persistence and isolated runtime writes.
+  - [x] **R2.2.0 — Scene settings contract.** Define [property defaults, validation and persistence](rendering-r2.2.md).
+  - [ ] **R2.2.1 — Persistence.** Implement server storage, same-project validation, revision checks and scene loading.
+  - [ ] **R2.2.2 — Inspector.** Select or clear an environment, edit intensity and rotation, and support undo and redo.
+  - [ ] **R2.2.3 — Runtime.** Isolate live writes, track dirty uniforms and manage scene resource lifetimes.
+  - [ ] **R2.2.4 — Regression and performance.** Verify persistence, legacy scenes, failure recovery and steady playback costs.
 - [ ] **R2.3 — Diffuse image-based lighting.** Precompute irradiance. Verify world orientation, occlusion, coated surfaces and direct-light compatibility.
 - [ ] **R2.4 — Specular image-based lighting.** Prefilter radiance, integrate roughness and clear coat, and verify energy and grazing angles.
 - [ ] **R2.5 — Background.** Control panorama visibility and brightness independently of lighting. Check both view modes and transparency.
@@ -370,4 +375,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Start R2.2 with scene environment references, intensity and rotation. Keep preview state independent of scene settings.
+**Next step.** Implement R2.2.1 server persistence and scene loading using the [scene settings contract](rendering-r2.2.md).
