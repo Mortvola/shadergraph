@@ -86,6 +86,29 @@ Generate a current-frame half-resolution linear source after shadows and decals,
 
 Start with smooth opaque PBR receivers. Reflect the view ray about the decoded view normal, using a constant view direction for orthographic cameras. Bias away from the receiver, clip to the frustum and advance in projected screen space with perspective-correct depth. Try 24 steps, four refinement steps and a 6 m cap. Sweep thickness on thin legs and wall discontinuities. Reject self-hits, clear samples, back faces, invalid depth and off-screen rays. Provide test-only hit, confidence, distance and step-count views. Check first-hit order with labeled geometry and finite HDR values above one.
 
+### Screen-space results
+
+Completed December 19, 2026. Run `npm run test:ssr` in a WebGPU-capable Chrome environment. Use `npm run test:ssr -- /tmp/r273` to save lossless frames and `report.json`. The [fixture](../tests/rendering/ssr.mjs) uses an in-memory scene and a single Output renderer. It needs no editor server or saved project.
+
+The [test passes](../tests/rendering/ssr-pass.mjs) run at the deferred combine after geometry, shadows and decals. The first pass reuses the current G-buffer, light and shadow bindings. It writes linear direct lighting and diffuse environment light to RGBA16F, omitting both environment specular lobes. Alpha distinguishes empty pixels from valid dark surfaces. Source pixel (x, y) reads full-resolution pixel (2x + 1, 2y + 1), clamped at odd edges. The 481 × 361 test uses 241 × 181 texels. At 1400 × 1050 the source would occupy 2,940,000 logical bytes. Only the test reads data back.
+
+The [trace](../tests/rendering/ssr-shaders.mjs) starts 5 mm above opaque PBR surfaces with base roughness ≤ 0.2. It clips against the six WebGPU frustum planes and 6 m range, advances up to 24 times in screen space and bisects candidate intervals four times. It interpolates depth divided by W and reciprocal W separately. The debug pass replaces the usual display combine. Compare `control.png` with `hit.png` for incoming color, `confidence.png` for remaining depth tolerance, `distance.png` for distance divided by 6 m and `steps.png` for coarse steps divided by 24.
+
+- The center ray hit green A at 1.6 m with both lenses. Removing A exposed red B, then removing B cleared the reflection. The test also checked an off-axis orthographic ray, self-intersection, a back face, a screen exit and targets at 5.6 and 6.4 m.
+- Numeric readback measured 1.878 green on A and 1.876 red on B. A directional shadow reduced A to valid black while B stayed lit. With direct light disabled the diffuse cube produced 1.920 green. Disabling diffuse left valid black even with specular radiance 16. The original control image returned byte for byte after disposal.
+
+The thickness sweep counts green hits along a 31-pixel row across a 60 mm leg. A separate wall starts just beyond the intended intersection, so a center hit there is a false positive.
+
+| Depth tolerance | Leg hits | False wall hit |
+| ---: | ---: | :--- |
+| 5 mm | 1 | No |
+| 15 mm | 2 | No |
+| 30 mm | 3 | No |
+| 60 mm | 5 | Yes |
+| 120 mm | 5 | Yes |
+
+**Use 30 mm provisionally.** Thin features can still fall between samples, and the source contains only visible surfaces. The diagnostics establish hit order and source validity. Material blending and fallback remain in R2.7.4. Room quality, device lifecycle and frame costs still need evaluation.
+
 ## R2.7.4 — Roughness, edge fading and fallback
 
 Blend incoming specular radiance by confidence **before** the [environment BRDF](../src/Renderer/shaders/functions/environmentLighting.ts). Use the existing box-corrected local/global mix as the miss value. Without either source, a miss adds zero indirect specular and preserves direct lighting. Provide the BRDF lookup for valid hits even without a global map. Apply base and clear-coat weighting once per lobe. Leave diffuse, AO, direct light and legacy receivers unchanged.

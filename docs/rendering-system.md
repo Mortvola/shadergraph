@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R2.7.2 entrance mirror evaluation complete](rendering-r2.7.md#entrance-results), December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R2.7.3 screen-space reflection prototype complete](rendering-r2.7.md#screen-space-results), December 19, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the R2.6.8 findings to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. Evaluate optional reflections independently in R2.7 before the R2.8 room review. R4 retains its camera rendering scope.
 
@@ -345,7 +345,7 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.7.0 — Architecture, feasibility and budgets.** [Review assumptions and limits](rendering-r2.7.md#resource-and-frame-budgets).
   - [x] **R2.7.1 — Planar reflection prototype.** [Fixture results and limitations](rendering-r2.7.md#prototype-results).
   - [x] **R2.7.2 — Entrance mirror evaluation.** [Room sweep and resolution comparison](rendering-r2.7.md#entrance-results).
-  - [ ] **R2.7.3 — Screen-space reflection prototype.** Trace opaque hits and validate linear radiance.
+  - [x] **R2.7.3 — Screen-space reflection prototype.** [First-hit, radiance and thickness results](rendering-r2.7.md#screen-space-results).
   - [ ] **R2.7.4 — Roughness, edge fading and fallback.** Test probe and global transitions during motion.
   - [ ] **R2.7.5 — Visual and performance comparisons.** Measure each prototype against its paired control.
   - [ ] **R2.7.6 — Findings and integration decisions.** Decide separately whether to adopt, revise or defer each feature.
@@ -414,4 +414,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Implement the isolated [R2.7.3 screen-space reflection prototype](rendering-r2.7.md#r273--screen-space-reflection-prototype). Keep the planar experiment disabled during SSR tests.
+**Next step.** Implement [R2.7.4 roughness, edge fading and fallback](rendering-r2.7.md#r274--roughness-edge-fading-and-fallback) in the isolated SSR build. Start with a 30 mm depth tolerance.
