@@ -4,20 +4,24 @@ import { X } from 'lucide-react';
 import { useStores } from '../State/store';
 import { ProjectItemType, type ProjectItemLike } from '../Project/Types/types';
 import type { SceneInterface } from '../Scene/Types/Types';
-import { sceneEnvironmentProperties } from '../Properties/SceneEnvironment';
+import { sceneEnvironmentProperties, type EnvironmentNumericField } from '../Properties/SceneEnvironment';
 import NumberInput from './NumberInput';
 import styles from './Inspector.module.scss';
 
-type NumericField = 'intensity' | 'rotation';
+const labels: Record<EnvironmentNumericField, string> = {
+  intensity: 'Lighting Intensity',
+  rotation: 'Rotation (°)',
+  backgroundIntensity: 'Background Intensity',
+};
+const backgroundMode = sceneEnvironmentProperties.fields.backgroundMode.codec;
 
 const EnvironmentNumber = observer(function EnvironmentNumber({ scene, field, disabled }: {
   scene: SceneInterface;
-  field: NumericField;
+  field: EnvironmentNumericField;
   disabled: boolean;
 }) {
   const id = React.useId();
   const rotation = field === 'rotation';
-  const label = rotation ? 'Rotation (°)' : 'Intensity';
   const scale = rotation ? 180 / Math.PI : 1;
   const value = scene.environmentPreview[field] * scale;
   const drag = React.useRef<{ pointer: number; x: number; initial: number }>();
@@ -51,7 +55,7 @@ const EnvironmentNumber = observer(function EnvironmentNumber({ scene, field, di
       }}
       onPointerCancel={cancel}
       onLostPointerCapture={() => { if (drag.current) cancel(); }}>
-      {label}
+      {labels[field]}
     </label>
     <NumberInput id={id} key={String(scene.sceneHistoryPending)} disabled={disabled}
       value={Number(value.toFixed(6))} ariaInvalid={invalid}
@@ -107,8 +111,24 @@ const EnvironmentAsset = observer(function EnvironmentAsset({ scene, disabled, a
   </>;
 });
 
+function backgroundNotice(scene: SceneInterface) {
+  if (scene.environmentPreview.assetId === null) {
+    return 'The default background is used until you assign an HDR asset.';
+  }
+  switch (scene.environmentRuntime?.status) {
+    case 'waiting':
+    case 'loading':
+      return 'The default background is used while the HDR asset loads.';
+    case 'error':
+      return 'The default background is used because the HDR asset is unavailable.';
+  }
+}
+
 export default observer(function SceneEnvironment({ scene }: { scene: SceneInterface }) {
   const { scene: active } = useStores();
+  const id = React.useId();
+  const { assetId, backgroundMode: mode } = scene.environmentPreview;
+  const notice = mode === 'Environment' && scene === active && backgroundNotice(scene);
   const restriction = scene !== active ? 'Double-click this scene in the Project panel to edit its environment.'
     : scene.rootStack.length !== 1 ? 'Return to the scene to edit its environment.' : undefined;
   const disabled = !!restriction || scene.sceneHistoryPending;
@@ -117,9 +137,16 @@ export default observer(function SceneEnvironment({ scene }: { scene: SceneInter
     <h4 className={styles.title}>Environment</h4>
     {restriction && <p>{restriction}</p>}
     <div className={styles.environmentFields}>
-      <EnvironmentAsset scene={scene} disabled={disabled} assetId={scene.environmentPreview.assetId} />
+      <EnvironmentAsset scene={scene} disabled={disabled} assetId={assetId} />
       <EnvironmentNumber scene={scene} field="intensity" disabled={disabled} />
       <EnvironmentNumber scene={scene} field="rotation" disabled={disabled} />
+      <label htmlFor={id}>Background</label>
+      <select id={id} disabled={disabled} value={mode}
+        onChange={event => scene.setEnvironmentBackgroundMode(backgroundMode.decode(event.target.value))}>
+        {backgroundMode.options.map(option => <option key={option} value={option}>{option}</option>)}
+      </select>
+      {mode === 'Environment' && <EnvironmentNumber scene={scene} field="backgroundIntensity" disabled={disabled} />}
+      {notice && <small role="status">{notice}</small>}
     </div>
   </section>;
 });

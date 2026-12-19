@@ -63,7 +63,11 @@ Run `npm run test:properties`, `npm run test:scene-history` and `npm run test:en
 
 ### R2.5.2 — Scene Inspector
 
-Add a Background selector and show Background Intensity when Environment is selected. Keep lighting intensity and the single rotation control independent. Preserve the hidden value when returning to Default. Reuse numeric preview, commit, cancellation, undo and redo behavior. Keep settings editable without a ready asset and explain the fallback using existing status and retry controls. Verify one undo step per edit, no save on cancellation and identical settings across camera and view switches. Isolated asset and material previews retain their own controls.
+Implemented December 19, 2026. Open a scene and select its project item. In the [Environment section](../src/Inspector/SceneEnvironment.tsx), choose **Environment** under **Background** to reveal **Background Intensity**. **Lighting Intensity** controls illumination and reflections independently. Both use the same **Rotation (°)**. Choosing **Default** hides the brightness control and retains its value. The visible panorama follows in R2.5.3.
+
+Set brightness before assigning an HDR asset if desired. The Inspector explains when an unassigned, loading or unavailable asset falls back to the default background. The scene's existing error message and retry action handle failed loads. Asset and material previews remain independent.
+
+Run `npm run test:environments` to exercise the [Inspector](../tests/inspector/scene-environment.jsx) and [runtime](../tests/rendering/scene-environment.mjs). For a manual check, type 0.5 and press Enter, then scrub the label and undo once. Expect 0.5 again. Cancel another edit with Escape. Switch to Default and back, then reopen the project. Verify that 0.5 persists and lighting intensity is unchanged.
 
 ### R2.5.3 — Rendering
 

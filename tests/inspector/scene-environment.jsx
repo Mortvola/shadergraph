@@ -31,7 +31,16 @@ window.verifySceneEnvironment = async (projectId, sceneId, assetId) => {
     return fetch(url, options);
   };
   const find = selector => container.querySelector(selector);
-  const select = () => find('select');
+  const control = text => Array.from(container.querySelectorAll('label'))
+    .find(label => label.textContent === text)?.control;
+  const select = () => control('HDR asset');
+  const background = () => control('Background');
+  const brightness = () => control('Background Intensity');
+  const choose = (element, value) => {
+    check(element && !element.disabled, 'Expected an editable selector');
+    element.value = value;
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+  };
   const input = i => container.querySelectorAll('input')[i];
   const undo = () => find('button[aria-label^="Undo"]');
   const redo = () => find('button[aria-label^="Redo"]');
@@ -46,9 +55,11 @@ window.verifySceneEnvironment = async (projectId, sceneId, assetId) => {
   };
   try {
     await show(other);
-    check(select()?.disabled && input(0).disabled, 'Inactive scene editable');
+    check(select()?.disabled && background()?.disabled && input(0).disabled, 'Inactive scene editable');
     await show(entry);
     check(!select().disabled && select().value === '' && undo().disabled, 'Incorrect initial settings');
+    check(control('Lighting Intensity') === input(0) && background().value === 'Default' && !brightness(),
+      'Incorrect initial background controls');
     type(input(0), '2', '2.5');
     await settle();
     check(!undo().disabled && redo().disabled && !writes && scene.environment.intensity === 1,
@@ -64,8 +75,7 @@ window.verifySceneEnvironment = async (projectId, sceneId, assetId) => {
     type(input(0), '4');
     await finish(input(0), 'Escape');
     check(writes === 3 && input(0).value === '2.5', 'Invalid or cancelled edit persisted');
-    select().value = String(assetId);
-    select().dispatchEvent(new Event('change', { bubbles: true }));
+    choose(select(), String(assetId));
     await saved();
     check(scene.environment.assetId === assetId, 'Missing environment assignment');
     type(input(1), '-90');
@@ -113,10 +123,63 @@ window.verifySceneEnvironment = async (projectId, sceneId, assetId) => {
     await show(null);
     await saved();
     check(scene.environment.intensity === 0 && scene.environmentRevision === 10, 'Unmount lost edit');
+    await show(entry);
+    find('[aria-label="Clear environment"]').click();
+    await saved();
+    const before = writes;
+    choose(background(), 'Environment');
+    await saved();
+    check(writes === before + 1 && brightness()?.value === '1' &&
+      find('[role=status]')?.textContent.includes('assign an HDR asset'), 'Missing unassigned fallback');
+    type(brightness(), '3', '-1');
+    await finish(brightness());
+    type(brightness(), '4');
+    await finish(brightness(), 'Escape');
+    check(writes === before + 1 && brightness().value === '1', 'Invalid or cancelled brightness persisted');
+    type(brightness(), '0', '0.5');
+    await settle();
+    check(scene.environmentPreview.backgroundIntensity === 0.5 && scene.environment.backgroundIntensity === 1 &&
+      writes === before + 1, 'Brightness draft escaped');
+    await finish(brightness());
+    await saved();
+    check(writes === before + 2 && scene.environment.backgroundIntensity === 0.5, 'Typing did not group edits');
+    const scrub = brightness().labels[0];
+    scrub.setPointerCapture = () => {};
+    const move = (name, x) => scrub.dispatchEvent(new PointerEvent(name,
+      { pointerId: 2, clientX: x, bubbles: true, isPrimary: true }));
+    move('pointerdown', 100);
+    move('pointermove', 0);
+    await settle();
+    check(brightness().value === '0', 'Brightness drag did not clamp at zero');
+    move('pointercancel', 0);
+    await settle();
+    check(brightness().value === '0.5' && writes === before + 2, 'Cancelled drag persisted');
+    move('pointerdown', 0);
+    move('pointermove', 10);
+    move('pointermove', 25);
+    move('pointerup', 25);
+    await saved();
+    check(writes === before + 3 && brightness().value === '0.75', 'Brightness drag did not group edits');
+    undo().click();
+    await saved();
+    check(brightness().value === '0.5', 'Brightness undo failed');
+    redo().click();
+    await saved();
+    choose(background(), 'Default');
+    await saved();
+    check(!brightness() && scene.environment.backgroundIntensity === 0.75, 'Hiding brightness lost its value');
+    undo().click();
+    await saved();
+    check(background().value === 'Environment' && brightness()?.value === '0.75', 'Mode undo failed');
+    choose(select(), String(assetId));
+    await saved();
+    check(!find('[role=status]') && brightness().value === '0.75' && input(0).value === '0',
+      'Asset assignment changed brightness or lighting');
     const reopened = new Project();
     await reopened.open(projectId);
     const loaded = await reopened.getItemByItemId(sceneId, 'scene').getItem();
     check(loaded.environment.assetId === assetId && loaded.environment.rotation === -Math.PI / 2 &&
+      loaded.environment.backgroundMode === 'Environment' && loaded.environment.backgroundIntensity === 0.75 &&
       loaded.environment.intensity === 0 && !downloads, 'Reopen lost settings or downloaded HDR');
     reopened.releaseScenes();
   } finally {

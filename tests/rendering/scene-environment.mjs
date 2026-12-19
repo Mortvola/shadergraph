@@ -179,6 +179,14 @@ window.verifyRuntime = async (projectId, sceneId, first, second) => {
     runtime.flush();
     check(settings.length === prior + 2 && settings.at(-1)[3] === 0.25 && settings.at(-1)[0] === 2 &&
       runtime.binding === initial && lookups === before && files === 1, 'Repeated background work');
+    renderer.previewCamera = scene.defaultCameraRuntime;
+    for (const mode of ['camera', 'output', 'scene']) {
+      renderer.viewMode = mode;
+      await draw();
+      check(runtime.backgroundIntensity === 0.25 && runtime.backgroundMode === 'Environment' &&
+        runtime.binding === initial && settings.length === prior + 2, 'View switch changed background settings');
+    }
+    renderer.previewCamera = undefined;
     playback.stop();
     runtime.flush();
     check(settings.at(-1)[3] === 0 && scene.environmentRevision === savedRevision && writes === savedWrites,
