@@ -11,15 +11,16 @@ const output = argv[2];
 assert(output, 'Supply an output directory');
 const mode = argv[3] ?? 'baseline';
 assert(['baseline', 'plain', 'leather', 'bench'].includes(mode), 'Unknown comparison');
+const motion = argv[4] === '--motion';
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const images = await runBrowser('tests/performance/room-night.mjs', async ({ evaluate }) => {
-    return evaluate(`window.night(${JSON.stringify(mode)})`);
+    return evaluate(`window.night(${JSON.stringify(mode)}, ${motion})`);
   }, [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
   await mkdir(output, { recursive: true });
   const expected = { baseline: 42, plain: 9, leather: 6, bench: 6 };
-  assert.equal(Object.keys(images).length, expected[mode]);
+  assert.equal(Object.keys(images).length, expected[mode] + (motion ? 36 : 0));
   for (const i of [1, 2, 3]) {
     assert.notEqual(images['local-' + i], images['global-' + i], 'No local reflection response');
     if (mode === 'baseline') {

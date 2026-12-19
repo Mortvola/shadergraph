@@ -65,3 +65,18 @@ export async function waitForMeshes(nodes, start) {
     await wait(5);
   }
 }
+
+// Use a temporary pose so sampled float32 positions never replace the saved pose.
+export async function captureRoomMotion(study, index, key, draw) {
+  const pose = study.scene.defaultCameraNode.transformRuntime.beginPosePreview();
+  check(pose, 'Camera already has a preview');
+  const { translate: [x, y, z], rotate } = study.cameras[index];
+  try {
+    for (const step of [-3, -2, -1, 1, 2, 3]) {
+      check(pose.update([x + step * 0.06, y, z], rotate), 'Lost camera preview');
+      await draw(key + '_' + step);
+    }
+  } finally {
+    pose.release();
+  }
+}

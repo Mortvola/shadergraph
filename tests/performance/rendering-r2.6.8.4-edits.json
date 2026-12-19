@@ -1,0 +1,66 @@
+{
+  "stationary": {
+    "timing": {
+      "samples": 21,
+      "medianMs": 8.389,
+      "p95Ms": 14.352,
+      "geometry": {
+        "samples": 21,
+        "medianMs": 1.507,
+        "p95Ms": 3.539
+      },
+      "lighting": {
+        "samples": 21,
+        "medianMs": 6.881,
+        "p95Ms": 11.928
+      }
+    },
+    "playback": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 1.4,
+        "p95Ms": 2
+      },
+      "over25ms": 0,
+      "drainMs": 7.5,
+      "elapsedMs": 3007.3
+    }
+  },
+  "moving": {
+    "timing": {
+      "samples": 21,
+      "medianMs": 11.993,
+      "p95Ms": 16.056,
+      "geometry": {
+        "samples": 21,
+        "medianMs": 1.507,
+        "p95Ms": 2.425
+      },
+      "lighting": {
+        "samples": 21,
+        "medianMs": 6.685,
+        "p95Ms": 10.42
+      }
+    },
+    "playback": {
+      "interval": {
+        "samples": 180,
+        "medianMs": 16.7,
+        "p95Ms": 16.7
+      },
+      "host": {
+        "samples": 180,
+        "medianMs": 2.2,
+        "p95Ms": 2.9
+      },
+      "over25ms": 0,
+      "drainMs": 11.3,
+      "elapsedMs": 3010.2
+    }
+  }
+}

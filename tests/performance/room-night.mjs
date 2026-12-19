@@ -1,7 +1,7 @@
 /* global document, window, performance, Response */
 import { gpu } from '../../src/Renderer/Gpu';
 import { check } from '../inspector/input.mjs';
-import { createViewport, names, room, waitForMeshes } from './room-fixture.mjs';
+import { captureRoomMotion, createViewport, names, room, waitForMeshes } from './room-fixture.mjs';
 
 const fixture = 'Entrance fixture 3000 K';
 const upper = 'Adjoining room above partition';
@@ -14,7 +14,7 @@ const property = (name, value, dataType = 'float') => ({
   name, propertyId: name, builtin: false, value: { dataType, value },
 });
 
-window.night = async mode => {
+window.night = async (mode, motion = false) => {
   const { renderer, canvas } = await createViewport();
   const start = performance.now();
   const device = gpu.device;
@@ -64,7 +64,11 @@ window.night = async mode => {
   async function views(key) {
     for (const [i, name] of names.entries()) {
       study.select(name);
-      await draw(key + '-' + (i + 1));
+      const view = key + '-' + (i + 1);
+      await draw(view);
+      if (motion && (key === 'global' || key === 'local')) {
+        await captureRoomMotion(study, i, view, draw);
+      }
     }
   }
   async function inspect(label) {

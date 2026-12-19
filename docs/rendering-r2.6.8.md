@@ -2,7 +2,7 @@
 
 December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Probe review](rendering-r2.6.md#r267--music-room-visual-and-performance-review)
 
-**Status — Nighttime lighting baseline verified in project 19.** Findings and priorities are next. The aim is to explain the nighttime photographs with one lighting setup across all three cameras and identify what the renderer needs next.
+**Status — R2.6.8 complete.** See the [nighttime findings and priorities](#r2684--findings-and-priorities). The aim is to explain the nighttime photographs with one lighting setup across all three cameras and identify what the renderer needs next.
 
 ## Photographic references
 
@@ -72,7 +72,7 @@ Two Feit Electric adjustable white A21 LEDs with E26 bases are set to **3000 K**
 - [x] **R2.6.8.2.1 — Room dimension correction.** Fit the measured piano and partial wall widths. Reposition furnishings without resizing them and recalibrate the three Output views. Preserve opening sizes and fixture offsets.
 - [x] **R2.6.8.2.2 — Mirror wall and hallway.** Set the span from the door wall to the near hallway edge to 152″ and preserve the 42″ × 96″ opening.
 - [x] **R2.6.8.3 — Lighting baseline.** Preserve the initial control. Disable compensating lights in groups and isolate baked contributions where possible. Capture the entrance fixture alone, then add spill from the adjoining room. Keep the hallway dark in both comparisons. Record proxy lights and all intensity assumptions. Keep exposure and materials fixed during light comparisons. Check global fallback, then manually refresh one fitted probe after relevant edits. Compare PBR leather and bench finishes separately.
-- [ ] **R2.6.8.4 — Findings and priorities.** Publish matched views and motion observations for the piano, leather, bench, table, blinds and contact shadows. Distinguish geometry and material errors from direct-light, bounce, reflection and exposure limitations. Record costs, unresolved assumptions and recommended R3 experiments. Verify that all existing room projects remain unchanged.
+- [x] **R2.6.8.4 — Findings and priorities.** Publish matched views and motion observations for the piano, leather, bench, table, blinds and contact shadows. Distinguish geometry and material errors from direct-light, bounce, reflection and exposure limitations. Record costs, unresolved assumptions and recommended R3 experiments. Verify that all existing room projects remain unchanged.
 
 Follow the [comparison protocol](rendering-system.md#comparison-and-performance-protocol) at 1400 × 1050 with saved camera poses. Keep renders and source photos outside Git. Record reproducible settings, comparison results and performance measurements in the review. Track the [R2.6.7 timing issues](rendering-r2.6.md#playback-results) separately from visual accuracy.
 
@@ -271,3 +271,69 @@ Each mode captures the global fallback first, then manually refreshes one tempor
 - **Bench.** Independently switch only Bench seat with the same settings except roughness 0.28. In view 3 the seat darkens under global fallback and picks up a pale sheen with the probe. Neither finish experiment changes the saved materials.
 
 All 42 baseline captures matched the preview byte for byte on reopening. The three reconstructed control views matched the pre-edit R2.6.8.2.2 renders. The separate material runs produced 21 captures and left the scene tree unchanged. Project 18's tree matched the prior control byte for byte. R2.6.8.4 covers matched motion, performance and priorities.
+
+## R2.6.8.4 — Findings and priorities
+
+**Keep the saved nighttime setup as the comparison baseline.** A local probe helps with the wood, especially viewed from the entrance. It cannot spread the fixture's light across the ceiling or soften a cast shadow. Keep manual refresh and leave the probe unassigned. The largest visible gains should come from controlling the source shape, contact and bounce. The old room-wide daylight fills make it harder to judge those changes.
+
+### Matched views and motion
+
+Use the [comparison viewer](../tests/performance/night-review.html) with the files generated below. The saved views use the corrected R2.6.8.2.1 camera poses and fields of view (52.3°, 52.2°, 54°) at 1400 × 1050. The photograph and render share a framing target. Small registration differences remain. Seven poses per camera translate along world X from −18 to +18 cm in 6 cm steps with fixed rotation. This samples changes in appearance across positions. Playback timings below use a stationary camera.
+
+| View | Evidence | What to test next |
+| --- | --- | --- |
+| Piano · IMG_6756 | The four frames and keyboard line up closely. The left edge shows extra stand and map. The dark, sharply edged piano silhouette on the wall and the stand's shadow on the floor recede with shadows disabled. The probe lifts the front wood panel as the table crosses it in the foreground. | Keep the camera fixed. Compare an extended fixture against the point source on a clean wall. Check the piano feet independently of the large wall shadow. |
+| Map · IMG_6757 | The cabinet takes up more of the left edge, the bench is harder to read and the sofa intrudes farther into the foreground. Camera travel reveals the drawer side and changes the overlap of the table legs with the bench. The plain carpet exposes straight shadow boundaries. Disabling shadows brightens the underside but weakens grounding. | Separate placement and framing from illumination. Remove baked furniture footprints for the contact test. Check small feet and thin stand legs at every offset. |
+| Entrance · IMG_6763 | The strongest tabletop highlight moves across the near edge as the camera travels. The probe broadens the light area and raises the apron and leg values. The mirror wall is too bright near the fixture. The blinds show a smoother gradient and less slat detail than the photo. The fixed mirror image does not track the changed viewpoint. | Check the fixture size and white balance before changing roughness. Keep the window dark. Evaluate the mirror separately in R2.7. |
+
+IMG_6762 shows a bright, broad tabletop patch and broken highlights along the creased leather. It is an extra observation from a different position. The precise source of the patch remains uncertain. The rendered bright patch alone does not establish a window contribution. IMG_6761 was excluded from the night match.
+
+**Finish motion.** The separate PBR leather run shows a soft band moving over the upper cushions and arm. Enabling the local probe makes the sofa paler and does little to recover the broken creases in IMG_6762. Test normal and roughness variation before raising reflection strength. In the bench-only run the seat darkens with global fallback. The local probe restores a broad sheen with little change across the seven positions. The moving table highlight is much more conspicuous. At the negative X limit of view 3 the stand enters the lower right edge. That is a framing issue. No abrupt probe boundary was visible on this short path. The path does not establish accuracy at the partition opening.
+
+### Performance and integrity
+
+The [trial report](../tests/performance/rendering-r2.6.8.4.json) records Chrome 159.0.8154.108 on the Metal 3 adapter. Project 19, scene 258 used the three saved night sources, the assigned HDR at zero intensity and the original materials. Four fresh browser runs paired 180 and 360 measured frames with forward and reversed camera and probe order. Each sequence used 30 warmup frames, overlapping submissions and one final queue drain. The 21 GPU timestamp samples per condition were collected separately. All numbers below are the range of per-trial statistics in milliseconds. Shadows off was a separate GPU diagnostic after the playback sequences.
+
+| View | Saved GPU median / p95 | Local probe median / p95 | Shadows off median / p95 |
+| --- | --- | --- | --- |
+| Piano | 8.72–10.81 / 14.75–15.66 | 8.52–11.53 / 13.30–15.47 | 5.37–6.82 / 8.59–9.50 |
+| Map | 8.26–10.75 / 13.50–15.34 | 8.98–10.68 / 14.03–14.94 | 5.77–6.75 / 7.73–9.04 |
+| Entrance | 8.72–9.63 / 12.85–14.03 | 8.85–10.36 / 13.70–14.81 | 5.96–7.01 / 7.80–9.24 |
+
+- **Playback.** Host submission medians were 1.5–1.9 ms and p95 was 1.8–2.9 ms. Callback median was 16.7 ms and p95 was 16.7–16.8 ms. None of 6,480 intervals exceeded 25 ms. Drains were 7.2–9.6 ms at 180 frames and 7.2–11.9 ms at 360. Headless Chrome logged display-link warnings. These intervals describe scheduling on this machine. The saved and local GPU ranges overlap. Shadow sampling has a larger, repeatable cost even when the depth maps are cached.
+- **Startup and refresh.** Room open through the first completed frame and WebP encoding took 3.18–5.27 s after viewport creation. First probe refresh took 62–85.2 ms. Warm refresh including queue completion took 26.3–35.8 ms, with three of eight above 33 ms. The playback comparison toggled sampling on a resident cube. No camera movement or playback replaced it.
+- **Memory.** The environment ledger held 17,088,496 bytes without the probe and 21,282,816 with it. Refresh peaked at 34,062,320 and release returned to the initial value. Separately, two 512² six-face depth32float point maps and one 1024² depth32float spot map represent 16 MiB of depth storage. These are scoped counts and exclude driver overhead.
+- **Submission.** All unchanged samples had 251 mesh batches, 251 indexed draws, two other draws and 755 buffer writes totaling 198,964 bytes. Returning the camera to its saved pose added four writes and 2,368 bytes. Moving the table 15 cm produced 3,594 draws including 3,592 indexed, with 768 writes and 199,796 bytes. There were zero queue texture writes in those frames. The extra 3,341 draws are consistent with 257 caster runs over 13 shadow views. These counters came from separate instrumented frames.
+
+**Moving caster.** In the [separate entrance test](../tests/performance/rendering-r2.6.8.4-edits.json) the table traveled 15 cm along X and back every 60 frames, with no local probe. The hard shadow followed the table. The control used the same pose preview at zero displacement. GPU frame median / p95 went from 8.39 / 14.35 to 11.99 / 16.06 ms. Host submission went from 1.4 / 2.0 to 2.2 / 2.9 ms. The final drain rose from 7.5 to 11.3 ms. Both 180-frame sequences kept a 16.7 ms callback p95. This single paired run warrants profiling shadow invalidation before adding more samples.
+
+**Checks.** The three saved and three local center views matched R2.6.8.3 byte for byte. The four runs reproduced all nine center images including the shadows-off diagnostic. An early direct position write rounded camera 2's saved offset to float32 in browser memory and broke the return-image check. That run was discarded. The shared movement helper now releases a temporary transform preview. The center render matched exactly after every tested return. The room, asset and file fingerprints matched for projects 12, 14, 17, 18 and 19.
+
+### R3 experiments in priority order
+
+1. **Establish a direct-light reference.** Use one fixture with a shared flux budget, 3000 K and a recorded camera white balance. Expose intensity units, distance falloff and source radius. Compare the two-bulb rating with a range of fixture losses. Check the bowl, wall near the mirror, piano and white score in the same exposure. The 3000 lm package rating does not give the transmitted flux.
+2. **Bound shadow work before increasing quality.** Retain the static cache. Measure a moving table against a fixed room and count invalidated light faces, batches and instance uploads. Test caster filtering and partial invalidation. Verify a vacated shadow disappears as well as a new one appearing. Profile unchanged instance writes separately.
+3. **Compare finite emitters and shadow filtering.** Use the 13-inch bowl as a size reference. Hold total power fixed and compare the current point, a finite source approximation and distance-dependent penumbrae. The stand's feet should stay grounded while the piano shadow softens away from the wall. Recheck clipping near the mirror and temporal stability at the blinds.
+4. **Separate contact from bounce.** Test clean albedo first. Compare no AO, SSAO and GTAO for contact only. Inspect thin edges, corners and halos during travel. Compare ceiling and adjoining-room bounce independently, retaining the dark window and unlit hallway. Take residual indirect-light needs to the R6 bake investigation.
+
+Keep R4 responsible for authored exposure and tone mapping. R2.7 can evaluate a planar mirror and screen-space reflections separately. Use the moving tabletop highlight and the off-screen entrance fixture as failure cases. Reflections alone cannot repair the dark floor or wall shadows.
+
+### Reproduce the review
+
+Use the local editor API and the unchanged room projects. Keep captures and private photographs outside Git. Place oriented 4∶3 JPEG copies of IMG_6756, IMG_6757 and IMG_6763 in the output directory as `photo-1.jpg`, `photo-2.jpg` and `photo-3.jpg`. Only the local viewer reads them.
+
+```sh
+out=/tmp/r2684
+mkdir -p "$out"
+node tests/performance/run-night-review.mjs "$out"
+for mode in baseline plain; do
+  node tests/performance/run-room-night.mjs "$out/$mode" "$mode"
+done
+for mode in leather bench; do
+  node tests/performance/run-room-night.mjs "$out/$mode" "$mode" --motion
+done
+node tests/performance/run-night-edits.mjs "$out"
+cp tests/performance/night-review.html "$out/index.html"
+```
+
+Open `index.html` locally. The divider compares matching poses. The motion control steps through actual renders. The table test uses the entrance camera. The review runner compares the scene and asset fingerprints before and after all timing trials. The edit runner checks them again against the report. Both use a browser proxy that rejects writes. The benchmark report records capture hashes, camera settings, frame distributions and resource counts. The separate edit report isolates moving-caster cost.

@@ -275,4 +275,4 @@ The saved bench seat and leather use the legacy Lit shader. They appear in the c
 
 ## R2.6.8 — Interior lighting audit
 
-The [audit plan and measurement record](rendering-r2.6.8.md) supersede the flat-ceiling assumption for future work. Preserve the R2.6.7 room and its fitted box as historical controls. Compare the measured vault, partition, openings and indoor light sources in a separate project before selecting further reflection techniques.
+The [audit plan and measurement record](rendering-r2.6.8.md) supersede the flat-ceiling assumption for future work. Preserve the R2.6.7 room and its fitted box as historical controls. The [nighttime review](rendering-r2.6.8.md#r2684--findings-and-priorities) uses the corrected geometry in project 19. Keep probe updates manual and retain the saved global fallback for comparison.
