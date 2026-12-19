@@ -458,9 +458,13 @@ const editing = load('src/Properties/Editing.ts', {
   '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
 });
 const references = load('src/Scene/SceneObjectReference.ts');
+const sceneEnvironment = load('src/Properties/SceneEnvironment.ts', {
+  './Schema.ts': load('src/Properties/Schema.ts'),
+});
 const sceneImports = {
-  '../../Properties/SceneEnvironment': load('src/Properties/SceneEnvironment.ts', {
-    './Schema.ts': load('src/Properties/Schema.ts'),
+  '../../Properties/SceneEnvironment': sceneEnvironment,
+  '../../Environment/SceneEnvironmentRuntime': load('src/Environment/SceneEnvironmentRuntime.ts', {
+    '../Properties/SceneEnvironment': sceneEnvironment,
   }),
   '../../Properties/Mesh': meshSchema,
   'wgpu-matrix': matrix,

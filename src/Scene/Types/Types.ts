@@ -1,3 +1,4 @@
+import type SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
 import type { SceneEnvironment, SceneEnvironmentState } from '../../Properties/SceneEnvironment';
 import type { MeshShape } from '../../Properties/Mesh';
 import { type FolderInterface, type ProjectItemType } from '../../Project/Types/types';
@@ -49,6 +50,7 @@ export interface SceneInterface {
   setEnvironmentAsset(assetId: number | null): void;
   previewEnvironment(field: 'intensity' | 'rotation', value: number): void;
   finishEnvironmentEdit(field: 'intensity' | 'rotation', cancel?: boolean): void;
+  readonly environmentRuntime: SceneEnvironmentRuntime | undefined;
   readonly environmentRevision: number;
   readonly defaultCamera: SceneObjectReference | null;
   readonly defaultCameraRevision: number;

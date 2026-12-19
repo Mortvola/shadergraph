@@ -48,7 +48,7 @@ Run `npm run test:properties` for the [contract cases](../tests/properties/scene
 
 The sibling `game-server` migration `1732487084683_scene_environment` adds double-precision intensity and rotation, background mode and a scene environment revision. It keeps the existing nullable asset foreign key and deletion protection. Run `node ace migration:run` in the server repository when upgrading a development database. Existing rows receive the defaults without an editor save.
 
-Both `GET /api/scenes/:id` and `GET /api/tree-nodes/:sceneId/:id` return the complete pair above. The [editor scene](../src/Scene/Types/Scene.ts) reads the tree snapshot in preference to the earlier scene read. It retains the owning scene's settings during prefab navigation and emits an independent copy in `toDescriptor()`. Opening a scene does not download the HDR source or prepare GPU resources.
+Both `GET /api/scenes/:id` and `GET /api/tree-nodes/:sceneId/:id` return the complete pair above. The [editor scene](../src/Scene/Types/Scene.ts) reads the tree snapshot in preference to the earlier scene read. It retains the owning scene's settings during prefab navigation and emits an independent copy in `toDescriptor()`. Reading the descriptor alone does not download the HDR source or prepare GPU resources.
 
 The PATCH endpoint validates the full snapshot, serializes changes under a scene row lock and checks the owning project while folder ancestry is stable. The asset reference lock coordinates assignments with deletion. Only a changed snapshot updates the row and advances its revision.
 
@@ -81,4 +81,24 @@ The [Inspector](../src/Inspector/SceneEnvironment.tsx) shows pending changes whi
 
 Run `npm run test:environments` for [browser coverage](../tests/inspector/scene-environment.jsx), including active scene selection, draft undo, dragging, clearing, unavailable assets, rejected saves and reopening. Run `npm run test:scene-history` for overlapping writes, prefab restrictions and concurrent edits.
 
-Changing a scene reference does not download an HDR file in this milestone. Scene resource management follows in R2.2.3, lighting in R2.3 and R2.4, and visible backgrounds in R2.5.
+## R2.2.3 — Scene environment runtime
+
+The [runtime](../src/Environment/SceneEnvironmentRuntime.ts) belongs to the displayed scene. Scene, camera preview and Output use the same binding on the main renderer. Inactive scenes, isolated prefab editing and material previews have no scene environment binding. An unassigned scene allocates no environment GPU resources.
+
+The scene exposes a synchronous handle while displayed. Its intensity and rotation are independent of serialization, history and the save queue. Rotation uses radians. The asset ID and background mode are read-only.
+
+```ts
+const live = scene.environmentRuntime;
+if (live) {
+  live.intensity = 0.5;
+  live.rotation = Math.PI / 2;
+}
+```
+
+- Inspector drafts, cancellation, failed saves and history replay synchronize the changed authored fields, preserving unrelated live values. Playback starts from the current settings. Pause and resume preserve runtime changes. Stop and restart restore the latest authored values.
+- Project metadata resolves on assignment and reacts to item availability and content revision. The scene and Inspector preview share the [cubemap manager](../src/Environment/EnvironmentCube.ts). Reassignment immediately drops the old binding. Removing the last owner cancels pending source work. Late metadata updates cannot reattach a previous selection.
+- Until the cube is ready the binding is absent. The Scene panel reports missing assets and offers retry for failed metadata or GPU preparation. Restoring a missing project entry rebinds it automatically. Device replacement rebuilds the cube and uniform for active owners.
+- The scene owns one 16-byte uniform outside the cube ledger. The renderer flushes it before submitting a view. Its four float32 values are lighting intensity, cosine of yaw, sine of yaw and a reserved zero. Multiple writes before a draw collapse into one upload. A return to the last uploaded values skips the upload. Clean frames perform a dirty check without property traversal, resource lookup or allocation.
+- Changing intensity or rotation never regenerates the cube. R2.3 and R2.4 will consume the binding for lighting. Visible backgrounds follow in R2.5.
+
+Run `npm run test:environments` for the [WebGPU runtime test](../tests/rendering/scene-environment.mjs). It checks actual Scene and Output submissions, shared ownership, playback isolation, Inspector feedback, cancellation, retries, content revision changes, missing assets, device replacement and cleanup. Use `npm run test:scene-history` for the broader editor and playback regressions.

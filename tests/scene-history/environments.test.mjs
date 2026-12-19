@@ -323,3 +323,13 @@ test('scene Inspector edits, previews and replays persisted environment settings
   await runBrowser('tests/inspector/scene-environment.jsx', ({ evaluate }) =>
     evaluate(`window.verifySceneEnvironment(${id}, ${scene.itemId}, ${asset.itemId})`), [omitFont], 'es', origin);
 });
+
+test('active scenes share HDR resources and isolate live settings through playback and device loss', async () => {
+  const { id, rootFolder } = await request('POST', 'projects');
+  const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Live' });
+  const first = await upload(rootFolder, compassPanorama());
+  const second = await upload(rootFolder, seamPanorama());
+  const args = [id, scene.itemId, first.itemId, second.itemId];
+  await runBrowser('tests/rendering/scene-environment.mjs', ({ evaluate }) =>
+    evaluate(`window.verifyRuntime(...${JSON.stringify(args)})`), [omitFont], 'es', origin);
+});

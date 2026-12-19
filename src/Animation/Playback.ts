@@ -545,6 +545,7 @@ export default class Playback {
     if (starting || this.finished) {
       this.root.resetRuntime();
       const scene = this.root.scene;
+      if (scene.root === this.root) scene.environmentRuntime?.reset();
       const address = scene.defaultCamera;
       this.replaceShot(address && scene.root === this.root && scene.rootStack.length === 1
         ? scene.references.track([this.root], address) : undefined);
@@ -589,7 +590,10 @@ export default class Playback {
     this.release();
     this.releasePinned();
     for (const player of (this.savedSources ?? this.sources).keys()) player.runtime.bind();
-    if (this.active) this.root.resetRuntime();
+    if (this.active) {
+      this.root.resetRuntime();
+      if (this.root.scene.root === this.root) this.root.scene.environmentRuntime?.reset();
+    }
     this.emitters = [];
     this.sources.clear();
     this.targets.clear();

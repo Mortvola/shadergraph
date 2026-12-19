@@ -1,3 +1,5 @@
+import SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
+import type EnvironmentProjectItem from '../../Project/Types/EnvironmentProjectItem';
 import { descendants, SceneReferenceIndex, type ReferenceBinding, type SceneObjectReference } from '../SceneObjectReference';
 import { ReferenceRemapper } from '../ReferenceRemapper';
 import { quatd } from 'wgpu-matrix';
@@ -30,7 +32,7 @@ import SceneObject, { type ComponentMap } from './SceneObject';
 import ModifierNode from './ModifierNode';
 import { isModifierNode } from './ModifierNode';
 import ProjectItem from '../../Project/Types/ProjectItem';
-import { type FolderInterface } from '../../Project/Types/types';
+import { type FolderInterface, ProjectItemType } from '../../Project/Types/types';
 import {
   type ComponentPropsDescriptor,
   ComponentType, type TransformPropsInterface,
@@ -264,6 +266,9 @@ class Scene implements SceneInterface {
   accessor root: SceneNode | undefined
 
   private renderedScene: SceneNode | undefined
+
+  @observable.ref
+  accessor environmentRuntime: SceneEnvironmentRuntime | undefined;
 
   @observable
   accessor selectedNode: SceneNode | null = null;
@@ -2590,6 +2595,14 @@ class Scene implements SceneInterface {
       store.mainView.addSceneNode(this.root.renderNode);
       store.mainView.clock.restart();
 
+      if (this.rootStack.length === 1) {
+        const runtime = new SceneEnvironmentRuntime(
+          () => this.environmentPreview,
+          id => store.project.getItemByItemId(id, ProjectItemType.Environment) as EnvironmentProjectItem | undefined,
+        );
+        runInAction(() => { this.environmentRuntime = runtime; });
+        store.mainView.environment = runtime;
+      }
       this.renderedScene = this.root
     }
   }
@@ -2603,6 +2616,11 @@ class Scene implements SceneInterface {
       if (playback?.root === this.renderedScene) {
         playback.stop();
         store.mainView.playback = undefined;
+      }
+      if (this.environmentRuntime) {
+        if (store.mainView.environment === this.environmentRuntime) store.mainView.environment = undefined;
+        this.environmentRuntime.dispose();
+        runInAction(() => { this.environmentRuntime = undefined; });
       }
       store.mainView.removeSceneNode(this.renderedScene.renderNode, true);
       this.renderedScene = undefined

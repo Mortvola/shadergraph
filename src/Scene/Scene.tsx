@@ -54,6 +54,11 @@ const Scene: React.FC<PropsType> = observer(({
     <div className={`${styles.scene} ${className ?? ''}`}>
       <div>
         {header}
+        {scene.environmentRuntime?.error && <div role="alert">
+          {scene.environmentRuntime.error}
+          {scene.environmentRuntime.canRetry &&
+            <button type="button" onClick={() => scene.environmentRuntime?.retry()}>Retry environment</button>}
+        </div>}
         {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}
         {scene.rootStack.length === 1 && scene.defaultCameraStatus !== 'unassigned'
           && scene.defaultCameraStatus !== 'resolved' && <div role="status">

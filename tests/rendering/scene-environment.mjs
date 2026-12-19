@@ -1,0 +1,190 @@
+/* global window, document, Response, performance, setTimeout */
+import { runInAction } from 'mobx';
+import Playback from '../../src/Animation/Playback';
+import { environmentCubes } from '../../src/Environment/EnvironmentCube';
+import Project from '../../src/Project/Types/Project';
+import { cameraProperties } from '../../src/Properties/Components';
+import { gpu } from '../../src/Renderer/Gpu';
+import Renderer from '../../src/Renderer/Renderer';
+import { store } from '../../src/State/store';
+import { check } from '../inspector/input.mjs';
+
+async function until(condition, message) {
+  const deadline = performance.now() + 5000;
+  while (!condition()) {
+    check(performance.now() < deadline, message);
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+}
+
+window.verifyRuntime = async (projectId, sceneId, first, second) => {
+  const project = store.project = new Project();
+  await project.open(projectId);
+  const renderer = store.mainView = await Renderer.create(false);
+  const canvas = document.createElement('canvas');
+  canvas.width = 160;
+  canvas.height = 90;
+  renderer.setCanvas(canvas);
+  renderer.setViewportPixelSize(160, 90);
+  const scene = store.scene = await project.getItemByItemId(sceneId, 'scene').getItem();
+  await scene.setComponentPresence(scene.root, 'Camera', cameraProperties.decode());
+  await scene.setDefaultCamera(scene.root);
+  check(scene.defaultCameraRuntime, 'Missing Output camera');
+  const asset = project.getItemByItemId(first, 'environment');
+  const find = project.getItemByItemId.bind(project);
+  let lookups = 0;
+  project.getItemByItemId = (...args) => {
+    lookups++;
+    return find(...args);
+  };
+  const device = gpu.device;
+  const write = device.queue.writeBuffer;
+  const settings = [];
+  device.queue.writeBuffer = function(buffer, offset, data, ...args) {
+    if (buffer.label === 'Scene environment settings') settings.push([...data]);
+    write.call(this, buffer, offset, data, ...args);
+  };
+  const original = window.fetch;
+  let writes = 0;
+  let files = 0;
+  let hold = false;
+  let blocked;
+  let fail = false;
+  let metadataRequests = 0;
+  window.fetch = (url, options) => {
+    if (options?.method && options.method !== 'GET') writes++;
+    if (url === '/api/environments/' + first && ++metadataRequests === 1) {
+      return Promise.resolve(new Response('{"message":"Metadata unavailable"}',
+        { status: 404, headers: { 'Content-Type': 'application/json' } }));
+    }
+    if (url.endsWith('/file')) {
+      files++;
+      if (hold) {
+        blocked = options.signal;
+        return new Promise((_, reject) => {
+          blocked.addEventListener('abort', () => reject(blocked.reason), { once: true });
+        });
+      }
+      if (fail) return Promise.resolve(new Response('{"message":"Test failure"}',
+        { status: 404, headers: { 'Content-Type': 'application/json' } }));
+    }
+    return original(url, options);
+  };
+  const draw = () => renderer.drawScene(performance.now());
+  device.pushErrorScope('validation');
+  try {
+    scene.renderScene();
+    const runtime = scene.environmentRuntime;
+    check(runtime && renderer.environment === runtime && runtime.status === 'unassigned', 'Wrong runtime');
+    await draw();
+    check(!files && !settings.length && !lookups && !runtime.binding, 'Unassigned scene prepared an HDR');
+    scene.setEnvironmentAsset(first);
+    await scene.pendingSaves;
+    await until(() => runtime.status === 'error', 'Missing metadata failure');
+    check(runtime.error === 'Metadata unavailable' && runtime.canRetry && !files, 'Unexpected metadata failure');
+    runtime.retry();
+    await until(() => runtime.status === 'ready', 'Environment not ready');
+    check(metadataRequests === 2, 'Duplicate metadata requests');
+    const initial = runtime.binding;
+    const preview = environmentCubes.acquire(asset.item, () => {});
+    check(preview.state.resource === initial.cube && files === 1, 'Scene and preview did not share');
+    preview.release();
+    await draw();
+    check(settings.length === 1 && settings[0].join() === '1,1,0,0', 'Initial settings not uploaded');
+    const before = lookups;
+    const history = scene.undoSceneLabel;
+    const playback = renderer.playback = new Playback(scene.root, project.clips);
+    playback.play();
+    runtime.intensity = 2;
+    runtime.intensity = 3;
+    runtime.rotation = Math.PI / 2;
+    for (const [field, value] of [['rotation', NaN], ['intensity', -1], ['intensity', Infinity]]) {
+      let rejected = false;
+      try { runtime[field] = value; } catch { rejected = true; }
+      check(rejected, 'Accepted invalid runtime setting');
+    }
+    playback.pause();
+    renderer.viewMode = 'output';
+    await draw();
+    check(settings.length === 2 && settings[1][0] === 3 && Math.abs(settings[1][1]) < 1e-6 &&
+      settings[1][2] === 1, 'Output did not coalesce live updates');
+    playback.play();
+    renderer.viewMode = 'scene';
+    await draw();
+    check(runtime.intensity === 3 && runtime.rotation === Math.PI / 2, 'Pause or resume lost live values');
+    runtime.intensity = 0;
+    runtime.rotation = 0;
+    for (let i = 0; i < 100; i++) {
+      runtime.intensity = 3;
+      runtime.rotation = Math.PI / 2;
+      runtime.flush();
+    }
+    check(settings.length === 2 && runtime.binding === initial && files === 1 && lookups === before,
+      'Unchanged frames repeated environment work');
+    check(scene.toDescriptor().environment.intensity === 1 && !scene.environment.rotation &&
+      scene.undoSceneLabel === history && writes === 1, 'Runtime edits reached authoring');
+    scene.previewEnvironment('intensity', 4);
+    check(runtime.intensity === 4 && runtime.rotation === Math.PI / 2, 'Inspector reset an unrelated live field');
+    scene.finishEnvironmentEdit('intensity');
+    await scene.pendingSaves;
+    playback.stop();
+    await draw();
+    check(runtime.intensity === 4 && runtime.rotation === 0 && settings.at(-1).join() === '4,1,0,0',
+      'Stop failed to restore authored settings');
+    await scene.stepSceneHistory('undo');
+    check(runtime.intensity === 1 && files === 1 && runtime.binding === initial, 'Undo rebuilt cube');
+    await scene.stepSceneHistory('redo');
+    check(runtime.intensity === 4 && lookups === before, 'Numeric edits looked up assets');
+
+    hold = true;
+    scene.setEnvironmentAsset(second);
+    check(!runtime.binding, 'Stale lighting on reassignment');
+    await scene.pendingSaves;
+    await until(() => blocked, 'Missing download');
+    hold = false;
+    fail = true;
+    scene.setEnvironmentAsset(first);
+    check(blocked.aborted, 'Reassignment did not abort download');
+    await scene.pendingSaves;
+    await until(() => runtime.status === 'error', 'Missing download failure');
+    check(runtime.error === 'Test failure' && !runtime.binding && scene.environment.assetId === first,
+      'Failure lost the reference or retained a binding');
+    fail = false;
+    runtime.retry();
+    await until(() => runtime.status === 'ready', 'Failed retry');
+    const previous = runtime.binding;
+    const count = files;
+    runInAction(() => { asset.item = { ...asset.item, revision: asset.item.revision + 1 }; });
+    await until(() => runtime.status === 'ready' && runtime.binding !== previous, 'Stale revision');
+    check(files === count + 1, 'Unexpected revision downloads');
+
+    const folder = asset.parent;
+    runInAction(() => { folder.items = folder.items.filter(item => item !== asset); });
+    check(!runtime.binding && runtime.error && !runtime.canRetry && runtime.assetId === first,
+      'Missing asset retained stale binding');
+    folder.addItem(asset);
+    await until(() => runtime.status === 'ready', 'Restored asset did not rebind');
+    renderer.clearCanvas(canvas);
+    const error = await device.popErrorScope();
+    check(!error, error?.message);
+    const old = runtime.binding;
+    device.destroy();
+    await until(() => runtime.status === 'waiting', 'Scene did not invalidate lost device');
+    check(!runtime.binding && await gpu.ready(), 'Replacement device unavailable');
+    await until(() => runtime.status === 'ready', 'Failed device recovery');
+    check(runtime.binding.cube !== old.cube && runtime.binding.uniform !== old.uniform, 'Stale GPU binding');
+    runtime.flush();
+    const shared = environmentCubes.acquire(asset.item, () => {});
+    scene.removeScene();
+    check(!renderer.environment && !scene.environmentRuntime && !runtime.binding && runtime.status === 'released',
+      'Scene removal leaked resources');
+    check(shared.state.status === 'ready', 'Scene removal invalidated another owner');
+    shared.release();
+    await until(() => !environmentCubes.usage.allocatedBytes, 'Leaked cubemap');
+    check(!scene.saveErrors.size, 'Unexpected persistence error');
+  } finally {
+    window.fetch = original;
+    device.queue.writeBuffer = write;
+    project.releaseScenes();
+  }
+};

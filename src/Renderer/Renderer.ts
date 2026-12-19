@@ -1,3 +1,4 @@
+import type SceneEnvironmentRuntime from '../Environment/SceneEnvironmentRuntime';
 import type Playback from '../Animation/Playback';
 
 import type { Vec4 } from 'wgpu-matrix';
@@ -72,6 +73,7 @@ class Renderer implements RendererInterface {
   render = true;
 
   clock = new Clock();
+  environment?: SceneEnvironmentRuntime;
   private session?: Playback;
   private mode: ViewMode = 'scene';
   private preview?: ViewCamera;
@@ -721,6 +723,7 @@ class Renderer implements RendererInterface {
     outlineComponent: ReturnType<SceneGraph['addInstanceInfo']>,
   ) {
     if (this.context && this.frameBindGroup) {
+      this.environment?.flush();
       const commandEncoder = gpu.device.createCommandEncoder();
       const canvasTexture = this.context.getCurrentTexture();
       const canvasView = canvasTexture.createView();
