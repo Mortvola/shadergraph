@@ -1,3 +1,4 @@
+import { decodeCoat } from './functions/coat';
 import { octFold, pbrLighting } from './functions/pbr';
 import { common } from './common';
 import { fullscreen } from './vertex/fullscreen';
@@ -96,6 +97,7 @@ ${fullscreen}
 
 ${blinnPhongFunction}
 ${octFold}
+${decodeCoat}
 ${pbrLighting}
 
 @group(1) @binding(0) var textureSampler: sampler;
@@ -283,6 +285,7 @@ fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
   return albedo;
 }
 
+override enableCoat: bool = false;
 override showCheckerboard: bool = false;
 override showShadowCascades: bool = false;
 
@@ -292,7 +295,9 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
   var albedo = textureSample(albedoTexture, textureSampler, vertexOut.texcoord).rgb;
   var position = textureLoad(positionTexture, vec2i(vertexOut.position.xy), 0);
   let packed = textureLoad(normalTexture, vec2i(vertexOut.position.xy), 0);
-  let isPbr = packed.w <= -1.0;
+  // Coated tags may have either sign. Classify before background and cascade tests.
+  let coated = enableCoat && isCoated(packed.w);
+  let isPbr = coated || packed.w <= -1.0;
   let normalSample = packed.xyz;
   var decal = textureSample(decalTexture, textureSampler, vertexOut.texcoord);
 
@@ -314,7 +319,14 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
   albedo = mix(albedo, decal.rgb, decal.aaa);
 
   if (isPbr) {
-    let surface = pbrSurface(saturate(albedo), packed.z, -packed.w - 1.0);
+    var factors = vec2f(packed.z, -packed.w - 1.0);
+    if (coated) {
+      // Alpha contains payload bits. Only the display RGB path may use filtered samples.
+      let alpha = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
+      let fields = decodeCoat(vec3f(packed.zw, alpha));
+      factors = fields.base.xy;
+    }
+    let surface = pbrSurface(saturate(albedo), factors.x, factors.y);
     albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy));
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));

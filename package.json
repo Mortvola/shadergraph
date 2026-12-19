@@ -37,7 +37,7 @@
     "build": "clear && tsc && vite build",
     "serve": "vite preview",
     "test:scene-history": "node tests/scene-history/run.mjs",
-    "test:rendering": "node tests/rendering/run.mjs && npm run bench:rendering -- --frames 3 && npm run bench:rendering -- --maps --frames 3 && npm run bench:geometry && npm run bench:mesh && npm run test:bevels",
+    "test:rendering": "node tests/rendering/run.mjs && npm run bench:rendering -- --frames 3 && npm run bench:rendering -- --maps --frames 3 && npm run bench:rendering -- --coat --frames 3 && npm run bench:geometry && npm run bench:mesh && npm run test:bevels",
     "test:bevels": "node tests/rendering/showcase/run.mjs",
     "test:viewport": "node tests/rendering/run-viewport.mjs",
     "test:inspector-saved": "node tests/scene-history/run.mjs --inspector",

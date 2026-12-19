@@ -171,6 +171,7 @@ class ShaderGraph {
       // Channel inspection shows the graph output before lighting and blending.
       delete settings.model;
       delete settings.tangents;
+      delete settings.coat;
       settings.lit = false;
       settings.transparent = false;
       settings.depthWriteEnabled = true;

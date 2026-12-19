@@ -222,7 +222,11 @@ export const isDisplaySettings = (r: unknown): r is DisplaySettings => (
   (r as DisplaySettings)?.blendMode !== undefined
 )
 
-export type ShaderModuleSettings = DisplaySettings & { tangents?: boolean, decodeNormals?: boolean };
+export type ShaderModuleSettings = DisplaySettings & {
+  tangents?: boolean;
+  decodeNormals?: boolean;
+  coat?: boolean;
+};
 
 export type ShaderSource = {
   code: string;

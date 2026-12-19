@@ -1,0 +1,134 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M1",
+  "systemBytes": 8589934592,
+  "frames": 41,
+  "product": "Chrome/159.0.8154.108",
+  "jsVersion": "15.9.128.73",
+  "results": {
+    "plain": {
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.4
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.6,
+          "p95Ms": 6.2
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 9.372,
+        "p95Ms": 11.01,
+        "geometry": {
+          "samples": 41,
+          "medianMs": 1.507,
+          "p95Ms": 2.556
+        },
+        "lighting": {
+          "samples": 41,
+          "medianMs": 2.687,
+          "p95Ms": 4.325
+        }
+      }
+    },
+    "zero": {
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.1,
+          "p95Ms": 0.2
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4.1,
+          "p95Ms": 5.9
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 9.896,
+        "p95Ms": 13.304,
+        "geometry": {
+          "samples": 41,
+          "medianMs": 1.18,
+          "p95Ms": 2.621
+        },
+        "lighting": {
+          "samples": 41,
+          "medianMs": 2.425,
+          "p95Ms": 4.063
+        }
+      }
+    },
+    "coated": {
+      "warm": {
+        "writes": 20,
+        "bytes": 7124,
+        "instanceBytes": 960,
+        "editedMaterialWrites": 0
+      },
+      "still": {
+        "host": {
+          "samples": 41,
+          "medianMs": 0.2,
+          "p95Ms": 0.3
+        },
+        "completed": {
+          "samples": 41,
+          "medianMs": 4,
+          "p95Ms": 5.8
+        }
+      },
+      "gpuFrame": {
+        "samples": 41,
+        "medianMs": 9.503,
+        "p95Ms": 11.01,
+        "geometry": {
+          "samples": 41,
+          "medianMs": 1.245,
+          "p95Ms": 2.49
+        },
+        "lighting": {
+          "samples": 41,
+          "medianMs": 2.49,
+          "p95Ms": 4.522
+        }
+      }
+    }
+  },
+  "memory": {
+    "geometryBytes": 110560,
+    "instanceBytes": 960000,
+    "sampledTextureBytes": 4,
+    "deferredColorBytes": 47040000
+  },
+  "batches": 6,
+  "adapter": "metal-3",
+  "width": 1400,
+  "height": 1050,
+  "images": {
+    "plain-left": "21428984ea31c0e2f4679267dd8cf852b2d0bfd7ddb172a56cea14c9b0d88914",
+    "plain-right": "bef8f6420ef791b1316a73fc126dbc01c8e58d3eb118719b3e41b154c339b17c",
+    "zero-left": "21428984ea31c0e2f4679267dd8cf852b2d0bfd7ddb172a56cea14c9b0d88914",
+    "zero-right": "bef8f6420ef791b1316a73fc126dbc01c8e58d3eb118719b3e41b154c339b17c",
+    "coated-left": "57ea98be831e6f111a8afeeac06ef6a0ddb752dda2ffbe2795f1ca0fc81f25cc",
+    "coated-right": "10445a13fd551b73075cbfdd1b30e1fcee1567c0ad33e5bb3be3fd8047d1a2ee"
+  }
+}

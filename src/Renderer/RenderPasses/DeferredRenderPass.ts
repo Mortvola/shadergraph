@@ -35,6 +35,15 @@ class DeferredRenderPass extends RenderPass {
     }
   }
 
+  // Inspect unique pipelines before submission clears the batch list. Uniform
+  // edits never change which layouts a shader can write.
+  get needsCoatDecoder() {
+    for (const entry of this.pipelines) {
+      if (entry.pipeline.settings.coat) return true;
+    }
+    return false;
+  }
+
   getShadowCasters(): ReadonlyMap<Mesh, readonly ShadowInstanceRange[]> {
     return this.shadowCasters;
   }

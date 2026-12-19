@@ -6,12 +6,15 @@ fn octFold(p: vec2f) -> vec2f {
 `;
 
 export const packSurface = /*wgsl*/`
-fn packSurface(normal: vec3f, front: bool, metallic: f32, roughness: f32) -> vec4f {
+fn packNormal(normal: vec3f, front: bool) -> vec2f {
   let n = select(-normal, normal, front);
   let xy = n.xy / max(dot(abs(n), vec3f(1)), 1e-12);
-  let oct = select(xy, octFold(xy), n.z < 0.0);
+  return select(xy, octFold(xy), n.z < 0.0);
+}
+
+fn packSurface(normal: vec3f, front: bool, metallic: f32, roughness: f32) -> vec4f {
   // Negative W distinguishes PBR from legacy normals (±0) and the clear value (1).
-  return vec4f(oct, saturate(metallic), -1.0 - saturate(roughness));
+  return vec4f(packNormal(normal, front), saturate(metallic), -1.0 - saturate(roughness));
 }
 `;
 

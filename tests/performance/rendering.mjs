@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { measureCoat } from './coat-storage.mjs';
 import { measureMaps } from './material-maps.mjs';
 import { checkPbr, checkPbrScene } from '../rendering/pbr.mjs';
 import { checkLayout } from '../rendering/deferred-layout.mjs';
@@ -67,7 +68,7 @@ function stats(samples) {
 
 // Collect timestamps separately so the viewport sampler's 150 ms throttle and
 // asynchronous readback do not perturb the host submission measurements.
-async function gpuTimes(renderer, draw, frames) {
+async function gpuTimes(renderer, draw, frames, includeSurfacePasses = false) {
   if (!renderer.supportsGpuTiming) return null;
   const samples = [];
   const stop = renderer.startGpuTiming(sample => samples.push(sample));
@@ -79,7 +80,12 @@ async function gpuTimes(renderer, draw, frames) {
       while (samples.length <= i && performance.now() < deadline) await wait(1);
       check(samples[i], 'GPU timestamp readback failed');
     }
-    return stats(samples.map(s => s.frameMs));
+    const frame = stats(samples.map(s => s.frameMs));
+    if (includeSurfacePasses) {
+      const pass = name => stats(samples.map(s => s.passes.find(p => p.name === name)?.ms));
+      return { ...frame, geometry: pass('Geometry'), lighting: pass('Deferred lighting') };
+    }
+    return frame;
   } finally {
     stop();
   }
@@ -129,7 +135,7 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
   try {
     const start = performance.now();
     fixture = projectId ? await room(renderer, projectId, sceneId)
-      : materialLab(renderer, device, mode === 'maps' ? 'standard' : mode);
+      : materialLab(renderer, device, mode === 'maps' || mode === 'coat' ? 'standard' : mode);
     const { nodes } = fixture;
     while (nodes.some(n => n.meshLoading || !drawable(n))) {
       check(!nodes[0].scene.treeError && performance.now() - start < 30000,
@@ -176,6 +182,16 @@ window.renderBaseline = async (frames, projectId, sceneId, mode = 'lab') => {
       captures[key] = copy.toDataURL('image/webp', 0.97);
       const sample = (x, y = 762) => [...ctx.getImageData(x, y, 1, 1).data].slice(0, 3);
       return { lit: sample(551), unlit: sample(849), spheres: [198, 533, 867, 1202].map(x => sample(x, 463)) };
+    }
+    if (mode === 'coat') {
+      const results = await measureCoat({
+        renderer, device, fixture, draw, ctx, capture, measure, batches,
+        timing: () => gpuTimes(renderer, draw, frames, true),
+        writes: target => uploads(device.queue, instances, draw, target),
+      });
+      check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes, 'Geometry churn');
+      return { results, captures, memory, batches: batches(), adapter: device.adapterInfo?.architecture,
+        width: canvas.width, height: canvas.height };
     }
     if (mode === 'maps') {
       const maps = await measureMaps({

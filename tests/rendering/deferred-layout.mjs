@@ -24,7 +24,8 @@ export function checkLayout() {
       samples++;
     }
   }
-  const pbr = tag => tag <= -1;
+  const pbr = tag => Math.abs(tag) >= 4 || tag <= -1;
+  check([4, -4, 8192, -8192].every(pbr), 'Coated surface misclassified');
   check(![0, -0, 1].some(pbr), 'Legacy or clear pixel classified as PBR');
   for (let i = 0; i <= 10000; i++) {
     const value = i / 10000;

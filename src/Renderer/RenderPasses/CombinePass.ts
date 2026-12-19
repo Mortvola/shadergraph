@@ -10,6 +10,8 @@ import type { SpotShadowBindings } from './SpotShadowPass';
 class CombinePass {
   private readonly lightingPipeline: GPURenderPipeline;
 
+  private coatPipeline?: GPURenderPipeline;
+
   private checkerboardPipeline?: GPURenderPipeline;
 
   private cascadeDebugPipeline?: GPURenderPipeline;
@@ -104,7 +106,7 @@ class CombinePass {
     });
   }
 
-  private createPipeline(checkerboard = false, showShadowCascades = false) {
+  private createPipeline(checkerboard = false, showShadowCascades = false, coat = false) {
     const shaderModule = gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: deferredCombine,
@@ -120,6 +122,8 @@ class CombinePass {
         module: shaderModule,
         entryPoint: 'fs',
         constants: {
+          // Preview and debug views can contain either layout.
+          enableCoat: coat || checkerboard || showShadowCascades ? 1 : 0,
           showCheckerboard: checkerboard ? 1 : 0,
           showShadowCascades: showShadowCascades ? 1 : 0,
         },
@@ -153,6 +157,7 @@ class CombinePass {
     checkerboard = false,
     showShadowCascades = false,
     timestampWrites?: GPURenderPassTimestampWrites,
+    needsCoatDecoder = false,
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
@@ -171,7 +176,9 @@ class CombinePass {
       ? this.cascadeDebugPipeline ??= this.createPipeline(false, true)
       : checkerboard
         ? this.checkerboardPipeline ??= this.createPipeline(true)
-        : this.lightingPipeline;
+        : needsCoatDecoder
+          ? this.coatPipeline ??= this.createPipeline(false, false, true)
+          : this.lightingPipeline;
     passEncoder.setPipeline(pipeline);
     passEncoder.setBindGroup(0, frameBindGroup);
     passEncoder.setBindGroup(1, this.deferredCombineBindGroup);

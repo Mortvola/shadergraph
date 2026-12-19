@@ -4,7 +4,7 @@ December 18, 2026 · [Rendering plan](rendering-system.md) · [R1.4 measurements
 
 ## R1.5.0 decision
 
-Keep the existing 32-byte deferred layout. For opaque PBR pixels with a visible coat, encode two additional scalars in the same three half-float channels that currently hold metallic, roughness and occlusion. A zero coat uses the R1.4 representation and lighting exactly. The [WebGPU prototype](../tests/rendering/coat-layout.mjs) exercises the storage decision in tests only. Production integration starts in R1.5.1.
+Keep the existing 32-byte deferred layout. For opaque PBR pixels with a visible coat, encode two additional scalars in the same three half-float channels that currently hold metallic, roughness and occlusion. A zero coat uses the R1.4 representation and lighting exactly. The [WebGPU test](../tests/rendering/coat-layout.mjs) and renderer now use the same [WGSL helpers](../src/Renderer/shaders/functions/coat.ts). Only the test fixture supplies nonzero coat inputs in R1.5.1.
 
 The initial use cases are a smooth dielectric finish on piano lacquer and a varnish mask over walnut. Both need a second highlight that can vary independently of the base roughness. R1.5 covers direct lights. Reflections of other objects in the room depend on the later environment and reflection work.
 
@@ -59,7 +59,7 @@ Each half uses the low bit of its digit for the sign. The ten fraction bits hold
 
 1. In [deferred combine](../src/Renderer/shaders/deferredCombine.ts), classify `abs(normal.w) >= 4` as coated first. Otherwise W in [−2, −1] is ordinary PBR, W ±0 is legacy, and W 1 is the clear value. Both PBR forms must bypass the legacy zero-normal background test and participate in cascade visualization. Positive coated tags would be missed by the current negative-only check.
 2. Read packed channels with unfiltered `textureLoad` at the same pixel. Albedo alpha on a coated pixel is encoded data. Never filter, blend, clamp or use it directly as opacity or occlusion. Preserve the existing RGB sampling path for legacy and plain PBR. Decode only coated pixels, once before the light loops. Keep the original position and ID reads for decals, range circles, picking and outlines. Preserve the lifetime of the normal target before bloom reuses it.
-3. R1.5.1 must ship the writer and reader together. Decode back to the ordinary base material while lighting integration is pending. Use test-only inputs for nonzero coats until R1.5.3. Promote the tested codec into a shared WGSL helper so the test and renderer exercise the same implementation.
+3. Decode back to the ordinary base material while lighting integration is pending. Use test-only inputs for nonzero coats until R1.5.3. Keep the writer and reader together when changing the encoding.
 4. Quantization applies only to coated pixels. The maximum ideal absolute error is 0.5/1023 for each base scalar and 0.5/255 for each coat scalar. Relative precision near zero can fall, especially for metallic and occlusion. Very small coverage rounds away. Check slow fades and polished highlight motion for visible steps before accepting the lighting path.
 
 ## Prototype evidence and remaining checks
@@ -76,4 +76,53 @@ Run `npm run test:rendering`. The built-in WebGPU checks render a 256 × 512 tar
 
 The original [CPU prototype](rendering-r1.0.md) used half-float rounding in JavaScript. On this GPU the existing uncoated attachment conversion reached nearly one half-float step in the roughness tag. The test therefore measures the actual uncoated reference separately and requires exact agreement at zero coverage. The coated limit stays below 0.0005. No production frame timing or visual improvement is claimed for this prototype.
 
-Before enabling the layout, R1.5.1 must test mixed coated, plain, legacy, billboard and background pixels, both projection modes, shadow fitting, decals, picking, selection, graph previews and unchanged R1.4 captures. Measure disabled cost and coated cost separately on the same adapter. Recheck on another WebGPU backend when available. If the encoding fails to round-trip or has unacceptable cost, revisit depth reconstruction or a dedicated coat pass before exposing the controls.
+## R1.5.1 — Deferred surface integration
+
+The [fragment generator](../src/Renderer/shaders/fragmentStage.ts) emits the encoder only for opaque PBR shaders with the internal `coat` setting. These shaders supply `surfaceCoat`, a two-component vector of coverage and coat roughness. The [benchmark graph](../tests/performance/coat-storage.mjs) supplies a uniform so it can cross zero without regenerating shader code. The normal comes from the existing geometric or normal-mapped path and receives the same face correction. Other shaders keep their ordinary surface writes. RGB and alpha preview channels disable the coat layout.
+
+The renderer checks the submitted deferred pipelines before the geometry pass clears its batch list. This reads layout flags once per distinct pipeline, without walking material properties or inspecting uniform values. The ordinary lighting pipeline specializes `enableCoat` to false. The [combine pass](../src/Renderer/RenderPasses/CombinePass.ts) creates and caches a second lighting pipeline on first use of a coat-capable shader. Checkerboard and cascade debug pipelines accept either layout. Moving coverage through zero leaves the selected pipeline unchanged.
+
+The [lighting reader](../src/Renderer/shaders/deferredCombine.ts) classifies both signs of the tag before checking for background or visualizing cascades. Coated pixels recover the base metallic and roughness before the existing light loops. The helper also reconstructs occlusion and both coat values. The compiler can eliminate unused results, including the extra alpha load, until lighting consumes them. These timings cover storage and base lighting only. R1.5.2 adds the second highlight.
+
+### Integration checks
+
+- The mixed test reads the live normal and albedo attachments before bloom reuses the normal texture. It checks both tag signs, zero and sub-threshold coverage, a legacy lit card, a lit billboard and the clear value. The exhaustive GPU test still checks all 65,536 byte pairs.
+- When the base values are exactly representable in both layouts, the mixed and disabled frames must match pixel for pixel in perspective and orthographic views, with checkerboard preview and fitted directional shadows. Other base values can round differently on coated pixels. The plain and zero-coverage captures must match exactly even with arbitrary base roughness.
+- The same fixture exercises picking, the selection outline, decal blending and directional, point and spot lighting. It compiles composited, RGB and alpha preview modules. The ordinary shader editor tests cover live preview, history and reopening.
+- Recheck precision on another WebGPU backend when available. Profile the first compilation of the optional combine pipeline and gradual coat transitions on polished materials before widening use. The steady measurements exclude first-use compilation.
+
+### Reproduction
+
+Run the commands sequentially on the reference machine. The first command reads the original Music Room through the GET-only proxy. The others use isolated lab scenes. Omit `--verify` on systems with different capture hashes.
+
+```sh
+npm run bench:rendering -- --verify 14 252
+npm run bench:rendering -- --maps --verify --frames 3
+npm run bench:rendering -- --coat --verify
+npm run test:rendering
+```
+
+### Storage cost
+
+[Coat measurements](../tests/performance/rendering-r1.5.1-coat.json) on the Apple M1, Chrome 159, Metal 3, 1400 × 1050. Each pair is median / p95 in milliseconds over 41 frames. Geometry and lighting are individual GPU passes within the sampled frame. Queue completion is a separate continuous series. The fixture keeps the camera, four spheres and two legacy cards fixed.
+
+| Writer and reader | Geometry | Deferred lighting | GPU frame | Queue completion |
+| --- | ---: | ---: | ---: | ---: |
+| Plain PBR | 1.507 / 2.556 | 2.687 / 4.325 | 9.372 / 11.010 | 4.6 / 6.2 |
+| Coat uniform at zero | 1.180 / 2.621 | 2.425 / 4.063 | 9.896 / 13.304 | 4.1 / 5.9 |
+| Nonzero coverage | 1.245 / 2.490 | 2.490 / 4.522 | 9.503 / 11.010 | 4.0 / 5.8 |
+
+All three cases kept six mesh draws and 20 steady buffer writes totaling 7,124 bytes, with zero material writes after warmup. The three attachments still use 47,040,000 bytes at this resolution. Both active and zero coverage use one shared writer pipeline and one cached combine variant. In this run the nonzero case took 0.131 ms more GPU time at the median than plain PBR. The zero case had the highest frame p95 despite lower median geometry and lighting times. Treat small differences as inconclusive given the fixed order, short samples and variation between runs.
+
+### Compatibility measurements
+
+All nine baseline captures and ten map captures matched their references. Draw counts, batching, buffer writes and attachment sizes stayed unchanged. The following GPU frame times use the same hardware and 41-frame sampling method as the storage test. The control ran from a clean archive of commit `b335dbe0` after the integration run.
+
+| Scene | [Saved R1.4](../tests/performance/rendering-r1.4.json) | [Same-session R1.5.0 control](../tests/performance/rendering-r1.5.1-control.json) | [R1.5.1](../tests/performance/rendering-r1.5.1.json) |
+| --- | ---: | ---: | ---: |
+| Lab | 8.782 / 10.945 | 9.503 / 11.469 | 9.306 / 11.534 |
+| Custom PBR | 9.372 / 11.010 | 9.961 / 11.141 | 9.699 / 11.272 |
+| Standard PBR | 8.520 / 11.338 | 9.044 / 9.241 | 9.568 / 11.731 |
+| Music Room | 8.585 / 14.680 | 9.110 / 9.241 | 9.896 / 12.517 |
+
+Values are median / p95 in milliseconds. With coat decoding disabled, Music Room and Standard PBR medians were 0.786 and 0.524 ms higher than the control. The other two medians were slightly lower. Music Room host time rose from 0.9 / 1.3 to 1.4 / 1.8 ms while queue completion fell from 9.5 / 10.3 to 8.2 / 10.2 ms. Earlier trials before specializing the combine pipeline ranged from 8.126 to 9.896 ms for the Music Room median. Repeat with alternating control and integration runs before attributing the difference to storage or claiming timing parity.

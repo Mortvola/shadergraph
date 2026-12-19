@@ -730,6 +730,7 @@ class Renderer implements RendererInterface {
       const shadows = shadowDirection && this.directionalShadows;
       const shadowCasters = shadows || spotShadowLight || pointShadowLights.some(Boolean)
         ? this.deferredRenderPass!.getShadowCasters() : undefined;
+      const needsCoatDecoder = this.deferredRenderPass!.needsCoatDecoder;
       this.deferredRenderPass!.render(
         this.albedoTextureView!,
         this.positionTextureView!,
@@ -786,6 +787,7 @@ class Renderer implements RendererInterface {
           this.previewCheckerboard,
           this.mode === 'scene' && this.showShadowCascades,
           timedFrame?.recordPass('Deferred lighting'),
+          needsCoatDecoder,
         )
 
         const bloomView = this.bloomPass?.bloomTextureView
