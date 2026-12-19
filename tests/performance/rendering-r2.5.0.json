@@ -1,0 +1,52 @@
+[
+  {
+    "product": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "prepare": false,
+    "directMs": 87.5,
+    "firstMs": 27.900000005960464,
+    "submitMs": 2.0999999940395355,
+    "pipelines": [
+      {
+        "label": "Deferred Combine Pass",
+        "coat": true,
+        "hostMs": 0
+      }
+    ]
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "prepare": true,
+    "directMs": 78.30000001192093,
+    "preparedMs": 12.099999994039536,
+    "firstMs": 14.900000005960464,
+    "submitMs": 2.7999999821186066,
+    "pipelines": []
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "prepare": true,
+    "directMs": 65.7000000178814,
+    "preparedMs": 10.900000005960464,
+    "firstMs": 13.399999976158142,
+    "submitMs": 1.5,
+    "pipelines": []
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "prepare": false,
+    "directMs": 75.2000000178814,
+    "firstMs": 21.30000001192093,
+    "submitMs": 1.600000023841858,
+    "pipelines": [
+      {
+        "label": "Deferred Combine Pass",
+        "coat": true,
+        "hostMs": 0.09999999403953552
+      }
+    ]
+  }
+]

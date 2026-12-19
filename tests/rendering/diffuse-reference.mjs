@@ -50,3 +50,9 @@ export function diffuseLighting(light, base, { nv = 1, metallic = 0, ao = 1, cov
     return light[i] * color * (1 - metallic) * (1 - fresnel(nv, f0)) * coat * ao * intensity;
   });
 }
+
+export function display([r, g, b]) {
+  return [0.822462 * r + 0.177538 * g, 0.033194 * r + 0.966806 * g,
+    0.017083 * r + 0.072397 * g + 0.910520 * b].map(v =>
+    v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(v, 1) ** (1 / 2.4) - 0.055);
+}

@@ -1,13 +1,7 @@
 /* global GPUTextureUsage, GPUBufferUsage, GPUMapMode */
 import { check } from '../inspector/input.mjs';
-import { lookupDirection } from './diffuse-reference.mjs';
+import { display, lookupDirection } from './diffuse-reference.mjs';
 import { brdf, indirectLighting, prefiltered } from './specular-reference.mjs';
-
-function display([r, g, b]) {
-  return [0.822462 * r + 0.177538 * g, 0.033194 * r + 0.966806 * g,
-    0.017083 * r + 0.072397 * g + 0.910520 * b].map(v =>
-    v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(v, 1) ** (1 / 2.4) - 0.055);
-}
 
 // Construct a constant G-buffer with a +Z normal. Coated lanes carry the
 // coverage and coat roughness bytes in the sign and exponent bits.
