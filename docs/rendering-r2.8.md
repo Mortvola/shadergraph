@@ -94,7 +94,85 @@ Values are mean maximum absolute channel differences on a 0–255 scale. Both fi
 
 All six project fingerprints were unchanged. The diagnostic materials, HDR rotations and probe were temporary. No saved defaults changed.
 
+## R2.8.2 — Performance review
+
+### Reproduce the measurements
+
+Run on an idle WebGPU machine with the local editor API on port 3000. Use a fresh directory outside Git. Run the two browser studies sequentially. The [playback runner](../tests/performance/run-environment-playback.mjs) accepts `--resume` after an interruption with unchanged inputs and code. Both runners use the GET-only proxy and compare project fingerprints before and after.
+
+```sh
+node tests/performance/run-environment-playback.mjs /tmp/r282
+node tests/performance/run-environment-lifetime.mjs /tmp/r282
+node tests/performance/environment-performance-results.mjs /tmp/r282
+```
+
+Run `node tests/performance/environment-performance-results.mjs` without the directory to verify the [playback archive](../tests/performance/rendering-r2.8.2-playback.json) and [lifetime archive](../tests/performance/rendering-r2.8.2-lifetime.json) offline.
+
+### Controls
+
+| Pair | Control | Enabled | Question |
+| --- | --- | --- | --- |
+| Global | Direct, binding detached | HDR at 0.12 and 45° | What does global lighting cost once the asset is ready? |
+| Probe | Saved, assigned HDR at zero | Same night lighting with the R2.8.1 local probe | What does sampling the prepared probe add? |
+
+The global pair keeps the panorama resident. A separate [lifetime run](../tests/performance/environment-lifetime.mjs) opens scene 259 with the asset reference removed from both API responses in memory. This isolates the default path before any environment loads. The instrumented run checks numeric edits, assignments, repeated probe captures and release. A separate [Inspector run](../tests/performance/environments.jsx) alternates between the independent, byte-identical HDR assets in projects 20 and 19.
+
+Each pair uses fresh Chrome sessions in both orders at 180 and 360 intervals, reversing camera order too. The three stationary Output views use the saved 1400 × 1050 framing. Playback resets live settings, so the HDR trial reapplies its test intensity after Play starts. The runner checks the rendered image during playback against the pre-play capture and verifies the capture against R2.8.1. It samples 21 GPU frames per condition separately from overlapping playback. Each playback measurement follows 30 warmups, with a single queue drain at the end. Upload counters wrap a separate steady frame. No R2.7 prototype runs here.
+
+Times are in milliseconds. GPU frame and pass arrays contain median and p95. Metal pass intervals can overlap. Use whole-frame timestamps for budgeting. Callback intervals measure scheduling in headless Chrome. They cannot establish physical presentation or input latency. The [R2.0 thresholds](rendering-r2.0.md#proposed-performance-checks-for-r28) guide investigation.
+
+### Playback results
+
+Chrome 159.0.8154.108 on Metal 3, December 20, 2026. Eight sessions covered 48 conditions, 1,008 timestamp samples and 12,960 measured playback intervals. Each group of four runs includes both orders at both durations. Each GPU column gives the median of four frame p95 values. The change column uses the median of the four within-run differences. The last column counts enabled trials over 16.67 ms.
+
+| Pair | View | Control | Enabled | Paired change | Worst enabled | Over budget |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Global | Piano | 13.24 | 16.06 | +2.65 | 16.91 | 2/4 |
+| Global | Map | 12.58 | 15.01 | +2.52 | 15.53 | 0/4 |
+| Global | Entrance | 14.84 | 13.53 | +0.49 | 18.48 | 1/4 |
+| Probe | Piano | 13.24 | 18.94 | +4.69 | 23.86 | 3/4 |
+| Probe | Map | 15.24 | 13.76 | −0.23 | 15.47 | 0/4 |
+| Probe | Entrance | 14.48 | 13.53 | −0.30 | 15.53 | 0/4 |
+
+**Investigate the piano view first.** Each probe pair added over 2 ms there. The slowest frame p95 coincided with 21.69 ms deferred lighting p95, compared with 7.86 ms for the paired control. No static shadow rebuilds occurred. The global pair exceeded the 2 ms allowance in three of four runs at both the piano and map. The entrance HDR difference changed sign with order. The saved map control itself hit 17.96 ms once. Treat small negative differences as variability. Repeat the piano test with a fixed camera and isolate the combine pass before attributing the full difference to sampling.
+
+| Mode | Worst host p95 | Worst callback p95 | Intervals over 25 ms per 3,240 | Max drain at 180 / 360 |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 4.0 | 16.8 | 0 | 24.6 / 34.2 |
+| HDR | 5.4 | 16.8 | 2 | 22.4 / 22.5 |
+| Saved | 4.9 | 16.8 | 0 | 33.0 / 21.1 |
+| Local | 4.8 | 16.8 | 0 | 30.9 / 26.8 |
+
+The reversed 180-interval HDR map run exceeded both the 5 ms host limit and 1% late threshold (2/180). Neither repeated in the longer runs. All callback p95 values met the 17 ms target. Drains did not rise consistently with duration. Two durations cannot rule out longer-term backlog.
+
+All 48 conditions matched the R2.8.1 reference captures. Each had 251 batches, 253 draws, 755 steady buffer writes totaling 198,964 bytes and no texture writes. The HDR remained resident at 17,088,496 bytes even with its binding detached. The probe added 4,194,320 bytes. Capture and refresh were outside the measured intervals.
+
+### Preparation and refresh
+
+These are first uses in fresh browser sessions on this machine. Driver and operating system caches may already be warm. The timing hooks run only in test builds.
+
+| Operation | First | Repeat |
+| --- | ---: | ---: |
+| Room assignment to ready binding | 285.8 | 168.1, 194.3 |
+| First room draw through queue completion | 48.3 | 31.1, 48.3 |
+| Probe capture through all six faces and queue completion | 54.0 | 26.9–33.2 |
+| Probe filtering and publication | 40.1 | 13.4–20.8 |
+| Entire manual probe refresh | 94.1 | 40.3–49.3 |
+
+The room assignment test removes and reassigns the same map in memory. Each assignment downloaded and uploaded it once. The first async pipeline waits were 10.9 ms for conversion, 10.5 and 10.4 ms for diffuse reduction and convolution, 10.4 ms for specular and 5.1 ms for the BRDF table. The compute requests overlap. The synchronous deferred pipeline call measured below timer resolution. Compilation can still affect the first draw. The first probe capture included 16.7 ms preparing the capture variant, and filtering included 15.9 ms waiting on pipelines and the table. An extra test-only fence separates those phases. Keep refresh manual and outside continuous playback.
+
+The Inspector alternated the two 2048 × 1024 panoramas six times each. The first project 20 preview took 325.4 ms. Download and source preparation before decode took 108.1 ms, decoding 111.0 ms, the upload call 6.2 ms and conversion through queue completion 45.4 ms. GPU timestamps measured 0.39 ms conversion, 0.66 ms reduction, 1.77 ms convolution and 16.58 ms specular filtering within that preparation. The first switch to project 19 took 334.7 ms. Median repeat previews were 220.7 and 196.3 ms respectively. Decode alone still took 99.9 and 96.5 ms. Investigate decode scheduling and first-frame delays separately from steady rendering.
+
+### Edits and lifetime
+
+The separate counter run used the entrance view with 180 measured intervals per condition. The unassigned path matched all three R2.8.0 direct PNGs, batches and uploads. It incurred zero environment lookups, downloads, uploads, lighting pipelines or texture allocations. No preview or room assignment preceded this check.
+
+- Static playback with no asset, saved lighting, positive HDR or a local probe issued zero scene environment uniform writes, asset lookups, requests or filter dispatches. Rotation and intensity edits each produced exactly 180 writes to the 16-byte scene uniform in 180 intervals, with no rebinding, filtering or asset work. Their host p95 values were 2.7 and 2.6 ms. The scene revision and undo/redo labels were unchanged.
+- The room peaked at 34,062,320 logical bytes. With a probe, resident usage was 21,282,816 bytes and total allocation was 24,175,000 bytes immediately after capture, including retiring resources. Both the 24 MiB steady and 64 MiB peak limits held. Clearing the probe returned allocation to 17,088,496 bytes.
+- A preview lease held the same cube through scene closure. All three scene uniforms were destroyed. Releasing the last lease left the device-owned 262,144-byte BRDF table. The separate Inspector-only run peaked at 33,800,176 bytes, submitted zero idle frames, destroyed all 60 tracked buffers and textures, and ended at zero bytes. These are logical resource counts. Driver overhead and physical memory reclamation are outside this measurement.
+
+All six room fingerprints matched before and after each study. No saved settings changed. R2.8.3 should carry forward the piano lighting cost, the sporadic map and entrance misses, HDR startup delay and probe refresh cost alongside the [visual limitations](#bench-and-leather).
+
 ## Remaining review
 
-- **R2.8.2 — Performance review.** Apply the [R2.0 protocol](rendering-r2.0.md#proposed-performance-checks-for-r28). Separate cold preparation, probe refresh, edits, playback, uploads and disposal. Include the no-asset path and active previews.
 - **R2.8.3 — Final assessment.** Record regressions, recommended defaults, remaining technical debt and priorities for R3. Verify the original rooms again.

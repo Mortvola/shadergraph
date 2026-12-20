@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import console from 'node:console';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { argv } from 'node:process';
+import { URL } from 'node:url';
+import { omitFont, runBrowser } from '../browser.mjs';
+import { editorReads } from './editor-reads.mjs';
+import { roomFingerprints } from './room-fingerprints.mjs';
+
+const output = argv[2];
+assert(output, 'Supply an output directory');
+await mkdir(output, { recursive: true });
+const archive = JSON.parse(await readFile(new URL('./rendering-r2.8.1.json', import.meta.url), 'utf8'));
+const projects = await roomFingerprints();
+for (const [id, control] of Object.entries(archive.projects)) assert.deepEqual(projects[id], control);
+const server = editorReads().listen(0, '127.0.0.1');
+await once(server, 'listening');
+const trials = [];
+try {
+  for (const frames of [180, 360]) for (const reverse of [false, true]) {
+    for (const group of ['global', 'probe']) {
+      const path = join(output, [group, frames, reverse].join('-') + '.json');
+      console.log(new Date().toISOString(), path);
+      if (argv.includes('--resume')) {
+        try {
+          const checkpoint = JSON.parse(await readFile(path, 'utf8'));
+          assert.deepEqual(checkpoint.projects, projects);
+          trials.push(checkpoint.trial);
+          continue;
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+      }
+      const trial = await runBrowser('tests/performance/environment-playback.mjs', async ({ evaluate, product }) => {
+        const { images, ...result } = await evaluate(`window.environmentPlayback("${group}", ${frames}, ${reverse})`);
+        const hashes = {};
+        for (const [key, url] of Object.entries(images)) {
+          hashes[key] = createHash('sha256').update(Buffer.from(url.split(',')[1], 'base64')).digest('hex');
+          assert.equal(hashes[key], archive.reviews.saved.hashes[key.replace(/^(direct|saved)/, 'global')], key);
+        }
+        return { group, frames, reverse, product, ...result, hashes };
+      }, [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
+      await writeFile(path, JSON.stringify({ projects, trial }));
+      trials.push(trial);
+    }
+  }
+} finally {
+  server.close();
+  assert.deepEqual(await roomFingerprints(), projects, 'Room projects changed');
+}
+await writeFile(join(output, 'playback.json'), JSON.stringify({ projects, trials }, null, 2) + '\n');

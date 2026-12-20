@@ -9,39 +9,8 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 import { omitFont, runBrowser } from '../browser.mjs';
 import { editorReads, lightingBaselineInput } from './editor-reads.mjs';
+import { probeTiming as experiment } from './environment-timing.mjs';
 
-// Instrument only this isolated build. Keep the production shader, pass and viewport untouched.
-function replace(code, target, replacement) {
-  assert.equal(code.split(target).length, 2, 'Expected one occurrence of ' + target);
-  return code.replace(target, replacement);
-}
-const experiment = {
-  name: 'reflection-probe-study', enforce: 'pre',
-  transform(code, id) {
-    if (id.endsWith('/Renderer/ProbeCapture.ts')) {
-      code = replace(code, 'const [pipeline, brdf, variants] = await', `
-        const prep = performance.now();
-        const [pipeline, brdf, variants] = await`);
-      code = replace(code, 'const binding = await checked(device,', `
-        window.probeTimes.pipelineWait = performance.now() - prep;
-        const binding = await checked(device,`);
-      code = replace(code, 'await combine.prepareCapture(!!binding);', `
-        const start = performance.now();
-        await combine.prepareCapture(!!binding);
-        window.probeTimes.prepare = performance.now() - start;`);
-      code = replace(code, 'const up = axis', 'const host = performance.now(); const up = axis');
-      // Insert a fence only in this build to separate capture from GGX timing.
-      code = replace(code, /return\s*\{\s*cube,\s*combine\s*\};/, `
-        window.probeTimes.submitted = performance.now();
-        await device.queue.onSubmittedWorkDone();
-        window.probeTimes.captured = performance.now();
-        return { cube, combine };`);
-      return replace(code, 'geometry.discardPending();', `
-        window.probeTimes.faces.push(performance.now() - host);
-        geometry.discardPending();`);
-    }
-  },
-};
 const baseline = JSON.parse(await readFile(new URL('./rendering-r2.5.5-room.json', import.meta.url), 'utf8'));
 const sha = data => createHash('sha256').update(data).digest('hex');
 const { positionals, values: { finishes } } = parseArgs({

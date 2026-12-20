@@ -10,6 +10,7 @@ import { env } from 'node:process';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { lightingBaselineInput, roomBaselineInput } from '../performance/editor-reads.mjs';
+import { timeDecode } from '../performance/environment-timing.mjs';
 import { omitFont, runBrowser } from '../browser.mjs';
 import {
   compassPanorama, constantPanorama, directionPanorama, panorama, seamPanorama,
@@ -300,27 +301,6 @@ test('HDR cubemaps preserve world directions, seams and radiance within the GPU 
     for (const asset of assets) await request('DELETE', 'environments/' + asset.id);
   }
 });
-
-// Wrap the production decoder only in the in-memory browser bundle.
-const timeDecode = {
-  name: 'measure-environment-decode',
-  enforce: 'pre',
-  resolveId(id, importer) {
-    if (id === './Radiance' && importer?.endsWith('/Environment/EnvironmentSource.ts')) return '\0timed-decoder';
-  },
-  load(id) {
-    if (id !== '\0timed-decoder') return;
-    return `
-      import { decodeRadiance as decodeSource } from '/src/Environment/Radiance.ts';
-      export { radianceLimits } from '/src/Environment/Radiance.ts';
-      export function decodeRadiance(bytes) {
-        const start = performance.now();
-        const result = decodeSource(bytes);
-        window.recordDecode(start, performance.now(), result.pixels.byteLength);
-        return result;
-      }`;
-  },
-};
 
 test('switching HDR previews across projects releases GPU resources and stops idle draws', async () => {
   const projects = [];
