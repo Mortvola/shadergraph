@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Reflection review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:18px;max-width:1250px;background:#171819;color:#f6f0e8;font:15px system-ui}
+h1{font:normal 28px Georgia;margin:4px 0 16px}
+header,footer,label{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+button,select{font:inherit;padding:7px 11px;border:1px solid #555;background:#26272a;color:inherit;border-radius:6px}
+select{max-width:85vw}
+button{cursor:pointer}
+button:enabled:hover{border-color:#f3c580}
+:disabled{opacity:.5}
+figure{width:min(100%,calc(105vh - 210px));min-width:min(380px,100%);aspect-ratio:4/3;position:relative;margin:14px auto}
+img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;background:white;width:1px;top:0;bottom:0}
+footer,header{justify-content:center}
+input{min-width:90px;accent-color:#efbb76}
+#split{flex:auto;max-width:430px}
+p{color:#c7c2ba;text-align:center;font-size:14px}
+</style>
+<main>
+<h1>The Music Room · Reflection review</h1>
+<header>
+<label>Study <select id="study">
+<option value="mirror">Entrance mirror</option>
+<option value="global">SSR · Night, global map at zero</option>
+<option value="local">SSR · Night, local probe</option>
+<option value="none">SSR · Night, no maps</option>
+<option value="hdr">SSR · Positive HDR control</option>
+</select></label>
+<label>Pose <select id="pose">
+<option value="0">Piano</option><option value="1">Map</option><option value="2" selected>Entrance</option>
+<option value="moving">Table moved 15 cm</option>
+<option value="exit-0.75">Lateral +75 cm</option>
+<option value="exit-1.35">Lateral +135 cm</option>
+<option value="exit-1.95">Lateral +195 cm</option>
+<option value="opening">Partition opening</option>
+</select></label>
+<label>Right <select id="layer">
+<option value="on">Enabled</option><option value="difference">Difference ×8</option>
+<option value="confidence">Confidence</option></select></label>
+</header>
+<figure><img id="right" alt="Enabled"><img id="left" alt="Control"><div id="bar"></div></figure>
+<footer>
+<button id="before">Control</button>
+<input id="split" type="range" aria-label="Comparison divider" value="50">
+<button id="after">Enabled</button>
+<label>Camera X <input id="step" type="range" min="-3" max="3" value="0"><output id="distance"></output></label>
+<button id="play">Play sweep</button>
+</footer>
+<p>Drag the divider or click either label for the full frame. The sweep uses seven rendered positions.
+Difference amplifies absolute channel changes before image compression. Black indicates no change.</p>
+</main>
+<script>
+const get = id => document.getElementById(id)
+const study = get('study'), pose = get('pose'), layer = get('layer'), split = get('split')
+const step = get('step'), play = get('play')
+let timer, direction = 1
+function divide(){
+  get('left').style.clipPath = 'inset(0 ' + (100 - split.value) + '% 0 0)'
+  get('bar').style.left = split.value + '%'
+  get('bar').hidden = [0,100].includes(+split.value)
+}
+function show(){
+  const fixed = pose.selectedIndex >= 3
+  step.disabled = play.disabled = fixed
+  get('distance').textContent = fixed ? '' : (step.value * 6) + ' cm'
+  layer.options[2].disabled = study.value === 'mirror'
+  if(layer.selectedOptions[0].disabled) layer.value = 'on'
+  const key = study.value + '-' + pose.value + (fixed ? '' : '-' + step.value)
+  get('left').src = key + '-off.webp'
+  get('right').src = key + '-' + layer.value + '.webp'
+  get('after').textContent = get('right').alt = layer.selectedOptions[0].text
+  divide()
+}
+function stop(){
+  clearInterval(timer)
+  timer = undefined
+  play.textContent = 'Play sweep'
+}
+play.onclick = () => {
+  if(timer) return stop()
+  play.textContent = 'Pause'
+  timer = setInterval(() => {
+    if(Math.abs(Number(step.value)) === 3) direction = -Math.sign(Number(step.value))
+    step.value = Number(step.value) + direction
+    show()
+  }, 330)
+}
+step.oninput = () => { stop(); show() }
+study.onchange = layer.onchange = show
+pose.onchange = () => { stop(); step.value = 0; show() }
+get('before').onclick = () => { split.value = 100; divide() }
+get('after').onclick = () => { split.value = 0; divide() }
+split.oninput = divide
+show()
+</script>
+</html>

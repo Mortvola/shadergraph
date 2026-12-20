@@ -9,6 +9,8 @@ import Scene from '../../src/Scene/Types/Scene';
 import SceneNode from '../../src/Scene/Types/SceneNode';
 import SceneObject from '../../src/Scene/Types/SceneObject';
 import { createViewport, waitForMeshes } from '../performance/room-fixture.mjs';
+import { installTintMaterial } from './tint-material.mjs';
+import { compareReflections } from './ssr-comparison.mjs';
 import { installTrace, modes } from './ssr-pass.mjs';
 
 function fixture(renderer) {
@@ -46,6 +48,8 @@ function fixture(renderer) {
   });
   // The center ray reflects along (sqrt(3)/2, 0, -1/2) from z = -2.5.
   const receiver = box('Polished plate', [-0.00866, 0, -2.505], [1.6, 2.4, 0.02], gloss, Math.PI / 3);
+  installTintMaterial();
+  box('Legacy control', [-1.39, 0, -3.31], [0.5, 1.85, 0.02], 2);
   const a = box('A', [1.39, 0, -3.31], [0.86, 1.85, 0.02], green);
   const b = box('B', [2.60, 0, -4.01], [0.68, 1.85, 0.02], red);
   const caster = add('Off-screen caster', { Transform: { translate: [1.39, 0, -1], scale: [0.65, 1, 0.05] },
@@ -106,7 +110,8 @@ async function environment(renderer) {
   device.queue.writeBuffer(uniform, 0, new Float32Array([1, 1, 0, -1]));
   const diffuse = cube(), specular = cube();
   function fill(texture, value) {
-    const data = new Float16Array(Array.from({ length: 6 }, () => [value, value, value, 1]).flat());
+    const rgba = Array.isArray(value) ? value : [value, value, value, 1];
+    const data = new Float16Array(Array(6).fill(rgba).flat());
     device.queue.writeTexture({ texture }, data, { bytesPerRow: 8, rowsPerImage: 1 }, [1, 1, 6]);
   }
   fill(specular, 16);
@@ -116,6 +121,8 @@ async function environment(renderer) {
     flush() {} };
   return {
     set(value) { fill(diffuse, value); },
+    specular(value) { fill(specular, value); },
+    intensity(value) { device.queue.writeBuffer(uniform, 0, new Float32Array([value])); },
     dispose() {
       diffuse.destroy();
       specular.destroy();
@@ -244,6 +251,9 @@ window.ssrTest = async () => {
     check(black(await draw()), 'Previous frame or specular lighting leaked');
     const dark = (await readSource(study.texture)).a;
     check(dark[3] === 1 && dark.slice(0, 3).every(v => v === 0), 'Expected valid black with specular only');
+    study.dispose();
+    lab.key.renderNode.enabled = true;
+    report.blend = await compareReflections(renderer, lab, sky, draw, ctx, report.direct.a);
     const error = await device.popErrorScope();
     check(!error, error?.message);
     return { images, report };

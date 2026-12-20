@@ -33,18 +33,11 @@ export function sourceShader(environment) {
   return code;
 }
 
-export const traceShader = /* wgsl */`
-${common}
-${fullscreen}
-${octFold}
-${decodeCoat}
-${blinnPhongFunction}
-${pbrLighting}
-@group(1) @binding(1) var albedo: texture_2d<f32>;
-@group(1) @binding(2) var positions: texture_2d<f32>;
-@group(1) @binding(3) var normals: texture_2d<f32>;
-@group(2) @binding(0) var source: texture_2d<f32>;
-@group(2) @binding(1) var<uniform> settings: vec4f;
+// The diagnostic and material passes share a single ray and the same rejection rules.
+function traceFunctions(group) {
+  return /* wgsl */`
+@group(${group}) @binding(0) var source: texture_2d<f32>;
+@group(${group}) @binding(1) var<uniform> settings: vec4f;
 
 const limit = 6.0;
 const strideCount = 24;
@@ -61,7 +54,7 @@ fn valid(p: vec3f) -> bool {
 }
 
 fn normalAt(pixel: vec2i) -> vec3f {
-  let n = textureLoad(normals, pixel, 0);
+  let n = textureLoad(normalTexture, pixel, 0);
   if (isCoated(n.w) || n.w <= -1) { return unpackNormal(n.xy); }
   return n.xyz;
 }
@@ -91,9 +84,11 @@ fn trace(receiver: vec2i, p: vec3f, n: vec3f, dir: vec3f) -> Hit {
   let lengthM = clippedLength(a, d);
   let b = a + lengthM * d;
   if (lengthM <= 0.01 || min(a.w, b.w) <= 0) { return hit; }
-  let size = vec2f(textureDimensions(positions));
+  let size = vec2f(textureDimensions(positionTexture));
   let start = screen(a, size);
-  let finish = screen(b, size);
+  // The positive clip boundary maps to size, one past the final texel.
+  // Keep the last interval available for refinement through the edge fade.
+  let finish = clamp(screen(b, size), vec2f(0.001), size - 0.001);
   let span = max(abs(finish.x - start.x), abs(finish.y - start.y));
   if (span < 1) { return hit; }
   let count = min(strideCount, i32(ceil(span)));
@@ -116,7 +111,7 @@ fn trace(receiver: vec2i, p: vec3f, n: vec3f, dir: vec3f) -> Hit {
       let xy = mix(start, finish, t);
       if (any(xy < vec2f(0)) || any(xy >= size)) { return hit; }
       let q = vec2i(xy);
-      let sampleP = textureLoad(positions, q, 0).xyz;
+      let sampleP = textureLoad(positionTexture, q, 0).xyz;
       let rayDepth = mix(depth.x, depth.y, t) / mix(invW.x, invW.y, t);
       let delta = rayDepth + sampleP.z;
       if (valid(sampleP) && any(q != receiver) && delta >= 0 &&
@@ -134,34 +129,105 @@ fn trace(receiver: vec2i, p: vec3f, n: vec3f, dir: vec3f) -> Hit {
     let halfPixel = pixel / 2;
     let mapped = min(halfPixel * 2 + 1, vec2i(size) - 1);
     let radiance = textureLoad(source, halfPixel, 0);
-    let surface = textureLoad(positions, mapped, 0).xyz;
+    let surface = textureLoad(positionTexture, mapped, 0).xyz;
     if (radiance.a == 0 || !valid(surface) || dot(dir, normalAt(mapped)) >= -0.001 ||
-        abs(surface.z - textureLoad(positions, pixel, 0).z) > thickness) { continue; }
+        abs(surface.z - textureLoad(positionTexture, pixel, 0).z) > thickness) { continue; }
     hit.color = radiance.rgb;
-    hit.confidence = 1.0 - gap / thickness;
     hit.distance = lengthM * hi * invW.y / mix(invW.x, invW.y, hi);
+    let edge = min(vec2f(pixel), size - 1.0 - vec2f(pixel));
+    hit.confidence = smoothstep(0.0, 16.0, min(edge.x, edge.y))
+      * (1.0 - smoothstep(limit - 1.0, limit, hit.distance))
+      * (1.0 - smoothstep(0.25 * thickness, thickness, gap));
     return hit;
   }
   return hit;
 }
 
+fn lobeWeights(roughness: vec2f, coverage: f32) -> vec2f {
+  let fade = 1.0 - smoothstep(vec2f(0.2), vec2f(0.5), roughness);
+  return vec2f(fade.x, select(0.0, fade.y, coverage > 0.0));
+}
+`;
+}
+
+export const traceShader = /* wgsl */`
+${common}
+${fullscreen}
+${octFold}
+${decodeCoat}
+${blinnPhongFunction}
+${pbrLighting}
+@group(1) @binding(1) var albedo: texture_2d<f32>;
+@group(1) @binding(2) var positionTexture: texture_2d<f32>;
+@group(1) @binding(3) var normalTexture: texture_2d<f32>;
+${traceFunctions(2)}
 @fragment fn fs(input: VertexOut) -> @location(0) vec4f {
   let pixel = vec2i(input.position.xy);
-  let packed = textureLoad(normals, pixel, 0);
-  let p = textureLoad(positions, pixel, 0).xyz;
+  let packed = textureLoad(normalTexture, pixel, 0);
+  let p = textureLoad(positionTexture, pixel, 0).xyz;
   let black = vec4f(0, 0, 0, 1);
   if (!valid(p) || (!isCoated(packed.w) && packed.w > -1)) { return black; }
   let fields = decodeCoat(vec3f(packed.zw, textureLoad(albedo, pixel, 0).a));
-  if (fields.base.y > 0.2) { return black; }
+  let weights = lobeWeights(vec2f(fields.base.y, fields.coat.y), fields.coat.x);
+  if (all(weights == vec2f(0))) { return black; }
   let n = unpackNormal(packed.xy);
   let incident = select(normalize(p), vec3f(0, 0, -1), projectionMatrix[3][3] == 1);
   if (dot(incident, n) >= 0) { return black; }
   let result = trace(pixel, p, n, reflect(incident, n));
   switch i32(settings.y) {
-    case 1: { return vec4f(vec3f(result.confidence), 1); }
+    case 1: { return vec4f(vec3f(result.confidence * max(weights.x, weights.y)), 1); }
     case 2: { return vec4f(vec3f(result.distance / limit), 1); }
     case 3: { return vec4f(vec3f(f32(result.steps) / f32(strideCount)), 1); }
     default: { return vec4f(displayP3(result.color), 1); }
   }
 }
 `;
+
+// Inject at the two incoming radiance samples. Keep the existing LUT,
+// diffuse energy partition, AO and coat transmission in one place.
+export function reflectionShader(global, local) {
+  const globalOnly = global && !local;
+  // The probe variant supplies the shared BRDF even with no maps bound.
+  let code = deferredCombineShader(global, false, !globalOnly);
+  function replace(pattern, replacement) {
+    if (code.split(pattern).length !== 2) throw new Error('Expected one reflection hook ' + pattern);
+    code = code.replace(pattern, replacement);
+  }
+  if (!global && !local) {
+    replace(/struct ProbeBox[^]*?fn indirectLighting/, 'fn indirectLighting');
+    replace('let hit = projectProbe(position, ray);', '');
+    replace('if (hit.w == 0.0) { return vec3f(0); }', 'if (screenHit.confidence == 0.0) { return vec3f(0); }');
+    code = code.replaceAll(/probeReflection\(hit, r, roughness\.[xy]\)/g, 'vec3f(0)');
+  } else if (!global) {
+    replace('if (hit.w == 0.0) { return vec3f(0); }',
+      'if (hit.w == 0.0 && screenHit.confidence == 0.0) { return vec3f(0); }');
+  }
+  replace('fn indirectLighting(', 'fn indirectLighting(screenHit: Hit, weights: vec2f, ');
+  replace('indirectLighting(surface, normal,', 'indirectLighting(screenHit, weights, surface, normal,');
+  replace('fn shadePbr(', 'fn shadePbr(pixel: vec2i, ');
+  replace('shadePbr(surface, position.xyz,', 'shadePbr(vec2i(vertexOut.position.xy), surface, position.xyz,');
+  replace('let direct = lighting.diffuse + lighting.specular;', `
+  let direct = lighting.diffuse + lighting.specular;
+  let weights = lobeWeights(roughness, surface.coverage);
+  var screenHit: Hit;
+  if (any(weights > vec2f(0)) && valid(position) && dot(viewDir, normal) > 0.0) {
+    screenHit = trace(pixel, position, normal, reflect(-viewDir, normal));
+  }`);
+  if (globalOnly) {
+    // On a miss preserve the exact global-only arithmetic, including HDR
+    // overflow handling. On a hit scale only the environment contributions.
+    replace('let intensity = environmentSettings.x;', `
+  let useScreen = screenHit.confidence > 0.0;
+  let gain = select(1.0, min(environmentSettings.x, 5.0e33), useScreen);
+  let intensity = select(environmentSettings.x, 1.0, useScreen);`);
+    replace('let light = textureSampleLevel(diffuseCube,', 'let light = gain * textureSampleLevel(diffuseCube,');
+  }
+  for (const [name, axis] of [['reflected', 'x'], ['coatLight', 'y']]) {
+    replace(new RegExp('let ' + name + ' = [^;]+;'), match => {
+      const fallback = match.slice(match.indexOf(' = ') + 3, -1);
+      return `let ${name} = mix(${globalOnly ? 'gain * ' : ''}${fallback},
+      screenHit.color, screenHit.confidence * weights.${axis});`;
+    });
+  }
+  return code + traceFunctions(3);
+}

@@ -6,7 +6,7 @@ December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-render
 
 **Decision.** Prototype a single flat mirror first. Evaluate screen-space reflections (SSR) separately on polished opaque surfaces. The mirror needs a second viewpoint because the reflected door can be outside the main camera. SSR can recover nearby visible details on the tabletop, but the entrance fixture can leave the screen. Preserve the manually refreshed probe and global environment as fallback sources.
 
-Run both experiments in isolated browser builds using the read-only [editor proxy](../tests/performance/editor-reads.mjs). Keep project 19, scene 258 as the measured night control with HDR intensity zero, three shadowed lights and no saved probe. Keep project 18, scene 257 as the positive-HDR control. Use temporary overrides. Defer scene schema, Inspector, component and scripting decisions to R2.7.6. R2.7.0 establishes the experiment and computes bounds from archived data. GPU timings for the new techniques remain unmeasured.
+Run both experiments in isolated browser builds using the read-only [editor proxy](../tests/performance/editor-reads.mjs). Keep project 19, scene 258 as the measured night control with HDR intensity zero, three shadowed lights and no saved probe. Keep project 18, scene 257 as the positive-HDR control. Use temporary overrides. Defer scene schema, Inspector, component and scripting decisions to R2.7.6. R2.7.0 establishes the experiment and computes bounds from archived data. See the [matched results](#matched-results) for measured costs.
 
 ### Renderer contract
 
@@ -115,11 +115,85 @@ Blend incoming specular radiance by confidence **before** the [environment BRDF]
 
 Start fading confidence over the last 16 screen pixels, near the distance and thickness limits, and across roughness 0.2–0.5 per lobe. Tune against actual captures. Skip tracing when both lobes have faded out. Check screen exits, newly revealed surfaces, thin occluders, camera cuts, coat-only highlights, missing maps and zero environment intensity. Require exact fallback at zero confidence and no visible jumps, doubled highlights or stale pixels. Defer history buffers and depth pyramids until evidence justifies their cost.
 
+### Reflection blending results
+
+Completed December 19, 2026. Run `npm run test:ssr -- /tmp/r274`. The [comparison fixture](../tests/rendering/ssr-comparison.mjs) writes `report.json` and PNGs. Compare `both-off.png`, `both-on.png` and `both-coat.png` for the red local probe and blue global map at the midpoint of the probe fade. The other prefixes are `direct`, `global` and `local`. All changes are confined to the isolated browser study.
+
+The [combined pass](../tests/rendering/ssr-pass.mjs) reuses one ray for base and coat. Each lobe mixes incoming screen radiance with its existing fallback before BRDF weighting. With both maps the fallback retains the renderer's box projection and fade. With neither map the pass binds the shared BRDF table and uses black for missing indirect specular. Global intensity scales only environment lighting. When both lobe weights are zero the shader skips tracing.
+
+The [shader](../tests/rendering/ssr-shaders.mjs) uses smooth transitions over roughness 0.2–0.5, the outer 16 pixels at the hit, the last metre of the 6 m ray and a depth gap of 7.5–30 mm. An initial edge sweep jumped from 231 to 0 because the final projected sample landed one texel beyond the viewport. Keeping the clipped endpoint just inside the last texel preserves that interval for refinement. Starting the thickness fade at one quarter of the tolerance reduced the drop at the wall edge.
+
+| Sweep | Measured confidence in 8-bit output |
+| --- | --- |
+| Base roughness | 255, 216, 128, 40, 0 |
+| Coat roughness over a rough base | 255, 216, 129, 41, 0 |
+| Screen exit | 255, 231, 127, 24, 0, 0 |
+| Ray length | 255, 211, 122, 35, 0 |
+| Wall edge | 255, 255, 240, 109, 2, 0, 0 |
+
+All four lighting configurations reproduced their control frames byte for byte when the targets were removed or the lobes fully faded. The tests also checked the displayed green contribution through each sweep, camera cuts, newly revealed surfaces, zero global intensity, unchanged legacy pixels and independent smooth base and coat responses. At full confidence the center pixel matched the original renderer sampling a cube filled with the measured hit radiance, both with and without clear coat.
+
+These tests cover a controlled fixture. Thin geometry can still disappear between steps. R2.7.5 covers room motion, visual quality and timing.
+
 ## R2.7.5 — Matched comparisons
 
 Repeat the [nighttime review protocol](rendering-r2.6.8.md#reproduce-the-review). Keep exposure, materials and the three corrected lenses fixed. Compare each option off/on in both orders with 21 GPU samples per view, 30 warmups and 180 and 360 overlapping playback intervals. Repeat with the moving table. Include the seven camera offsets, a fast cut, open geometry and a mirror leaving the screen. For SSR compare global alone, local fallback and no environment. Inspect the tabletop, piano, bench and leather. Check that the off-screen fixture fades to the available fallback.
 
 Report pass times, host and GPU median/p95, callback tails, drains, draws, batches, uploads, target bytes, first use, resize and release. Check unchanged off-path pixels and counters, restore original poses and compare all five project fingerprints. Store reports in Git and keep images outside it.
+
+### Matched results
+
+**The mirror improves the entrance view, but moving geometry can push it over budget. SSR exceeded the GPU budget in all 48 enabled conditions.** These are isolated prototype results on Chrome 159.0.8154.108, Metal 3, 1400 × 1050. Neither feature is enabled in the editor. The five Music Room project fingerprints matched before and after both reviews.
+
+#### Reproduction
+
+Run `node tests/performance/reflection-results.mjs` to verify the [timings](../tests/performance/rendering-r2.7.5.json) and [visual measurements](../tests/performance/rendering-r2.7.5-visuals.json) offline. To reproduce with the editor API on localhost port 3000, use a fresh directory outside the repository.
+
+```sh
+node tests/performance/run-reflection-review.mjs /tmp/r275
+node tests/performance/run-reflection-visuals.mjs /tmp/r275
+node tests/performance/reflection-results.mjs /tmp/r275
+```
+
+Open `index.html` in that directory. Drag the divider, play the seven camera positions or inspect differences at 8× gain. The last command also verifies all 494 WebP files against the new report. Use `--resume` on either runner only for interrupted runs with the same code and inputs. The runners use a GET-only proxy. Keep screenshots, checkpoints and the generated viewer outside Git.
+
+#### What changed in the room
+
+- **Mirror.** Door trim, switches and blinds move with the viewpoint. Narrow edges show stair steps. At the entrance 30,133 pixels changed. Moving laterally by 75, 135 and 195 cm gave 37,224, 235 and zero changed pixels. The last pose and the partition opening skipped capture. The piano and map controls remained identical with the mirror enabled. All 26 mirror control images matched the corresponding night SSR controls.
+- **SSR.** Sheet music and wall art are recognizable in the tabletop from the piano view. They look too sharp for the finish. Vertical strips of reflected trim shift across the wood during the entrance sweep. The near-edge highlight remains. Changes on the piano concentrate around thin edges and under the keys. The entrance leather patch stayed unchanged and the bench changed very little. The opening produced only 646 changed pixels with global lighting at zero. No finishes were adjusted.
+- **Fallback.** The saved night global map has zero intensity. All 104 night SSR images matched the unbound case. With the manually refreshed local probe, entrance pixels changing by at least eight channel levels fell from 46,302 to 20,607. The map view also showed less contrast against the probe. Project 18 supplied a separate positive-HDR visual control with 21,626 such pixels at its entrance. It is a different scene and excluded from timing comparisons.
+- **Fixture exit.** A separate pitch sweep hid only the fixture geometry while keeping lights and any captured probe fixed. The lower 750 rows stayed identical with SSR off. With SSR on and the night global map, visible fixture pixels fell from 4,575 to 3,960, 2,373, 548 and zero. Peak changes below row 300 fell from 22 to 19, 12, 5 and zero. All three night variants lost the contribution once the bowl left the screen. SSR cannot recover the missing off-screen fixture. No residual image appeared on return from the cuts.
+- **Precision.** Counts use maximum absolute RGB channel change before WebP encoding. A change of one counts, eight qualifies as strong. Some changed pixels have zero in the rounded 8-bit confidence image, including two at the global entrance. Use the R2.7.4 numeric fixture for exact fallback checks.
+
+#### Frame costs
+
+Each cell gives the median **paired change in GPU frame p95** in milliseconds across both orders at 180 and 360 intervals. Each condition used 21 GPU samples and 30 playback warmups. The 16 trials covered 128 conditions and 34,560 overlapping playback intervals. Timing excluded image capture.
+
+| Experiment | Piano | Map | Entrance | Moving table |
+| --- | ---: | ---: | ---: | ---: |
+| Mirror | −2.23 | +0.03 | +4.82 | +1.51 |
+| SSR, global at zero | +9.21 | +10.45 | +10.88 | +10.45 |
+| SSR, local probe | +9.60 | +11.93 | +9.80 | +8.19 |
+| SSR, no maps bound | +12.91 | +11.24 | +8.19 | +8.49 |
+
+Hidden mirror variation is measurement noise given identical pixels and counters. Entrance GPU p95 medians were 8.85 ms off and 13.70 ms on. Three of four pairs exceeded the +0.50 ms investigation threshold. Moving medians were 14.98 and 16.42 ms, with two enabled trials above 16.67 ms. SSR ranged from 17.76 to 32.18 ms enabled. Five of its 48 controls also exceeded budget. Medians of differences can differ from differences of medians.
+
+| Experiment | Worst enabled GPU / host / callback p95 (ms) | Intervals over 25 ms off → on per 4,320 | Maximum enabled drain (ms) |
+| --- | ---: | ---: | ---: |
+| Mirror | 18.87 / 5.6 / 16.8 | 1 → 5 | 26.5 |
+| SSR, global at zero | 32.18 / 9.2 / 33.4 | 9 → 512 | 120.1 |
+| SSR, local probe | 30.34 / 8.7 / 33.4 | 4 → 527 | 119.2 |
+| SSR, no maps bound | 28.18 / 9.3 / 33.4 | 8 → 428 | 117.2 |
+
+All five late mirror intervals came from one hidden run (1.39%). Moving geometry exceeded the 5 ms host gate for both techniques. SSR regularly missed the callback and late-frame limits. End drains varied across runs and cannot establish sustained queue stability.
+
+The archive records GPU frame, pass and shadow times as median and p95 in ms. Metal pass intervals overlap. For example, the first enabled entrance trial recorded mirror geometry at 0.26 / 2.49, lighting at 0.20 / 2.88 and composite at 4.46 / 6.49. Global SSR recorded source at 3.54 / 6.82 and deferred lighting at 12.19 / 19.33. Use whole-frame elapsed time for budgeting. Host submission and callback intervals are measured separately during playback.
+
+#### Resources and first use
+
+- The stationary entrance had 251 batches, 253 draws and 755 buffer writes totaling 198,964 bytes. The mirror added 252 draws and one four-byte write when visible. SSR added one draw with unchanged uploads. Neither added texture writes. Moving the table rebuilt all three shadow sources per edit and increased control draws to 3,594. The same incremental costs held. Static samples rebuilt no shadows.
+- Mirror targets held 2,396,160 logical bytes at both viewport sizes. SSR used 2,940,000 bytes, then 736,400 at 700 × 525, then 2,940,000 again. The resident environment used 17,088,496 bytes even when unbound. Adding the local probe brought it to 21,282,816, leaving 943,008 bytes under 24 MiB with SSR. The harness drained work, checked stale passes were skipped, disposed and reinstalled the effect, verified exact restored entrance pixels and observed all tracked targets destroyed. These counts exclude driver overhead and do not measure physical reclamation or concurrent generations.
+- Preparation took 17.1–34 ms for the mirror and 31.4–45.2 ms for global SSR. First local and unbound SSR trials took **2,218 and 1,414.6 ms** to prepare and another 103.3 and 69.8 ms to submit and drain the first enabled draw. Subsequent preparations took 28.6–55.7 ms. Separate compilation and pipeline instrumentation in the visual review did not reproduce those spikes. Their cause remains open.
 
 ## R2.7.6 — Integration decision
 

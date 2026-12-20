@@ -145,7 +145,7 @@ export async function createMirror(renderer, insert, width = 192, height = 240) 
     }
     mirror = {
       target, positions, camera, dispose, captures: 0, reason: '',
-      geometry(view, encoder, directional) {
+      geometry(view, encoder, directional, timing) {
         active = undefined;
         this.reason = '';
         if (!current() || renderer.viewMode !== 'output') return;
@@ -162,17 +162,20 @@ export async function createMirror(renderer, insert, width = 192, height = 240) 
         renderer.uploadLights(camera, lights, frame.buffer[5], true);
         geometry.runPipelines = replay(renderer.deferredRenderPass, batch);
         decals.runPipelines = replay(renderer.decalPass, batch);
-        geometry.render(albedo, position, normal, depth, encoder, frame.bindGroup);
-        decals.render(decal, depth, encoder, frame.bindGroup);
+        geometry.render(albedo, position, normal, depth, encoder, frame.bindGroup,
+          timing?.recordPass('Mirror geometry'));
+        decals.render(decal, depth, encoder, frame.bindGroup, timing?.recordPass('Mirror decals'));
         active = batch;
       },
-      composite(encoder) {
+      composite(encoder, timing) {
         if (!active) return;
         const batch = active;
         active = undefined;
         // Main-view shadows are ready now. Never render another shadow pass.
-        combine.render(output, encoder, frame.bindGroup, false, false, undefined, true, renderer.environment?.binding);
+        combine.render(output, encoder, frame.bindGroup, false, false, timing?.recordPass('Mirror lighting'),
+          true, renderer.environment?.binding);
         const pass = encoder.beginRenderPass({ label: 'Planar composite',
+          timestampWrites: timing?.recordPass('Mirror composite'),
           colorAttachments: [{ view: renderer.screenTextureView, loadOp: 'load', storeOp: 'store' }],
           depthStencilAttachment: { view: renderer.depthTextureView, depthReadOnly: true },
         });

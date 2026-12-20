@@ -14,10 +14,10 @@ export const planarBuild = {
     if (id.endsWith('/Renderer/RenderPasses/RenderPass.ts')) return code + '\nexport { drawInstances };';
     if (id.endsWith('/Renderer/Renderer.ts')) {
       code = patch(code, 'const needsCoatDecoder = this.deferredRenderPass!', `
-        this.planar?.geometry(view, commandEncoder, shadowDirection);
+        this.planar?.geometry(view, commandEncoder, shadowDirection, timedFrame);
         const needsCoatDecoder = this.deferredRenderPass!`);
       return patch(code, 'const bloomView = this.bloomPass?', `
-        this.planar?.composite(commandEncoder);
+        this.planar?.composite(commandEncoder, timedFrame);
         const bloomView = this.bloomPass?`);
     }
     if (id.endsWith('/Renderer/shaders/deferredCombine.ts')) {

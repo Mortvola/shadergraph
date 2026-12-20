@@ -1,0 +1,1795 @@
+{
+  "projects": {
+    "12": {"name":"The Music Room","responses":89,"sha256":"9e7410581ce4fd7948f8a687a0b4b5e8b854d1bcd9cc6f8bc5c23a74cfeb28f2"},
+    "14": {"name":"The Music Room — Geometry Study","responses":310,"sha256":"29ef38d8ae4b8ba65c02ebd156d733138f820fe513d598d44ee59316160bf3cc"},
+    "17": {"name":"The Music Room — PBR Study","responses":346,"sha256":"0ab957933d13b106e0b5e1e7b80d3d1320489df9f257ec97ad33b0876751dfbf"},
+    "18": {"name":"The Music Room — Diffuse Environment Study","responses":348,"sha256":"bdd42257d37a6786eea75426cdbe7bfcbb2a117f92beed562fbf8e3d6cf7aeac"},
+    "19": {"name":"The Music Room — Interior Lighting Study","responses":348,"sha256":"93e525618af60ba67b88b735f1e2827e939ce931177a8097f075d7c6d69634ba"}
+  },
+  "trials": [
+    {
+      "mode": "mirror",
+      "frames": 180,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2396160,
+      "firstUse": {"prepareMs":17.1,"drawMs":16.1},
+      "views": {
+        "pianoOff": {
+          "gpu": [6.357,11.469],
+          "passes": {"Geometry":[1.704,5.112],"Decals":[0,0],"Deferred lighting":[5.177,9.241],"Unlit":[0,0],"Transparent":[5.112,10.551],"Final composite":[4.784,9.503]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.2,"p95Ms":2.8},"over25ms":0,"drainMs":8.7,"elapsedMs":3008.7}
+        },
+        "pianoOn": {
+          "gpu": [5.308,9.044],
+          "passes": {"Geometry":[1.573,3.801],"Decals":[0,0],"Deferred lighting":[4.522,7.078],"Unlit":[0,0],"Transparent":[4.522,7.078],"Final composite":[4.588,8.126]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.2,"p95Ms":2.8},"over25ms":0,"drainMs":11.9,"elapsedMs":3011.5}
+        },
+        "mapOff": {
+          "gpu": [5.046,10.551],
+          "passes": {"Geometry":[1.18,4.325],"Decals":[0,0],"Deferred lighting":[3.932,8.716],"Unlit":[0,0],"Transparent":[4.129,8.651],"Final composite":[3.932,8.978]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2,"p95Ms":2.4},"over25ms":0,"drainMs":7.6,"elapsedMs":3007.5}
+        },
+        "mapOn": {
+          "gpu": [6.816,12.648],
+          "passes": {"Geometry":[1.507,4.522],"Decals":[0,0],"Deferred lighting":[5.571,8.913],"Unlit":[0,0],"Transparent":[5.505,9.765],"Final composite":[4.391,10.289]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.1,"p95Ms":3.2},"over25ms":0,"drainMs":8.7,"elapsedMs":3008.8}
+        },
+        "entranceOff": {
+          "gpu": [5.505,8.454],
+          "passes": {"Geometry":[1.704,3.604],"Decals":[0,0],"Deferred lighting":[4.719,6.947],"Unlit":[0,0],"Transparent":[4.653,7.012],"Final composite":[4.26,7.209]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.1,"p95Ms":2.6},"over25ms":0,"drainMs":8.6,"elapsedMs":3008.8}
+        },
+        "entranceOn": {
+          "gpu": [6.16,8.913],
+          "passes": {
+            "Mirror geometry": [0.262,2.49],
+            "Mirror decals": [0,0],
+            "Geometry": [1.114,2.621],
+            "Decals": [0,0],
+            "Deferred lighting": [4.391,6.095],
+            "Mirror lighting": [0.197,2.884],
+            "Mirror composite": [4.456,6.488],
+            "Unlit": [0,0],
+            "Transparent": [4.522,6.488],
+            "Final composite": [4.784,7.406]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.5,"p95Ms":3.2},"over25ms":0,"drainMs":8.6,"elapsedMs":3008.3}
+        },
+        "movingOff": {
+          "gpu": [7.93,16.122],
+          "passes": {"Geometry":[1.114,5.964],"Decals":[0,0],"Deferred lighting":[4.063,9.83],"Unlit":[0,0],"Transparent":[4.915,9.83],"Final composite":[5.505,11.469]},
+          "shadowPasses": 63,
+          "shadows": [2.884,16.712],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.9,"p95Ms":3.4},"over25ms":0,"drainMs":10.5,"elapsedMs":3010.4}
+        },
+        "movingOn": {
+          "gpu": [8.454,18.874],
+          "passes": {
+            "Mirror geometry": [0.328,5.439],
+            "Mirror decals": [0,0],
+            "Geometry": [1.114,3.211],
+            "Decals": [0,0],
+            "Deferred lighting": [3.539,9.372],
+            "Mirror lighting": [3.604,10.289],
+            "Mirror composite": [3.867,11.796],
+            "Unlit": [0,0],
+            "Transparent": [4.522,11.796],
+            "Final composite": [4.784,12.648]
+          },
+          "shadowPasses": 63,
+          "shadows": [3.736,15.073],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":3.3,"p95Ms":4.4},"over25ms":0,"drainMs":11.5,"elapsedMs":3010.3}
+        }
+      }
+    },
+    {
+      "mode": "global",
+      "frames": 180,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":32.4,"drawMs":29.9},
+      "views": {
+        "pianoOff": {
+          "gpu": [6.029,13.763],
+          "passes": {"Geometry":[1.573,6.881],"Decals":[0,0],"Deferred lighting":[4.653,10.617],"Unlit":[0,0],"Transparent":[5.243,10.617],"Final composite":[5.243,12.648]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.7,"p95Ms":2.6},"over25ms":0,"drainMs":9.6,"elapsedMs":3011}
+        },
+        "pianoOn": {
+          "gpu": [15.466,19.137],
+          "passes": {
+            "Geometry": [1.573,6.488],
+            "Decals": [0,0],
+            "Deferred lighting": [13.697,18.088],
+            "SSR source": [3.08,7.078],
+            "Unlit": [0,0],
+            "Transparent": [14.615,18.022],
+            "Final composite": [13.435,17.891]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.8,"p95Ms":3},"over25ms":0,"drainMs":14.2,"elapsedMs":3014.7}
+        },
+        "mapOff": {
+          "gpu": [5.439,9.634],
+          "passes": {"Geometry":[1.507,4.522],"Decals":[0,0],"Deferred lighting":[4.391,8.126],"Unlit":[0,0],"Transparent":[4.522,8.061],"Final composite":[4.522,8.454]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.6,"p95Ms":2.2},"over25ms":0,"drainMs":6.2,"elapsedMs":3005.9}
+        },
+        "mapOn": {
+          "gpu": [13.697,18.547],
+          "passes": {
+            "Geometry": [1.704,5.112],
+            "Decals": [0,0],
+            "Deferred lighting": [11.207,16.056],
+            "SSR source": [2.49,5.636],
+            "Unlit": [0,0],
+            "Transparent": [12.059,17.564],
+            "Final composite": [12.517,17.039]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.6,"p95Ms":2.4},"over25ms":0,"drainMs":26.3,"elapsedMs":3025.5}
+        },
+        "entranceOff": {
+          "gpu": [5.636,9.83],
+          "passes": {"Geometry":[1.245,4.653],"Decals":[0,0],"Deferred lighting":[4.391,8.389],"Unlit":[0,0],"Transparent":[4.456,8.52],"Final composite":[4.522,6.75]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.6,"p95Ms":2.2},"over25ms":0,"drainMs":7.1,"elapsedMs":3007}
+        },
+        "entranceOn": {
+          "gpu": [14.287,23.265],
+          "passes": {
+            "Geometry": [1.638,5.636],
+            "Decals": [0,0],
+            "Deferred lighting": [12.19,19.333],
+            "SSR source": [3.539,6.816],
+            "Unlit": [0,0],
+            "Transparent": [12.386,22.086],
+            "Final composite": [13.369,20.709]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.5,"p95Ms":2.2},"over25ms":0,"drainMs":12.2,"elapsedMs":3013.1}
+        },
+        "movingOff": {
+          "gpu": [10.813,13.631],
+          "passes": {"Geometry":[1.245,7.733],"Decals":[0,0],"Deferred lighting":[3.998,8.258],"Unlit":[0,0],"Transparent":[4.325,8.258],"Final composite":[5.177,8.52]},
+          "shadowPasses": 63,
+          "shadows": [6.423,21.168],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.5,"p95Ms":3},"over25ms":0,"drainMs":12.1,"elapsedMs":3011.8}
+        },
+        "movingOn": {
+          "gpu": [15.532,24.183],
+          "passes": {
+            "Geometry": [4.26,7.406],
+            "Decals": [0,0],
+            "Deferred lighting": [9.11,16.45],
+            "SSR source": [1.573,3.473],
+            "Unlit": [0,0],
+            "Transparent": [11.01,17.957],
+            "Final composite": [11.665,18.743]
+          },
+          "shadowPasses": 63,
+          "shadows": [8.716,17.891],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":3.5,"p95Ms":7},"over25ms":6,"drainMs":68.3,"elapsedMs":3173.5}
+        }
+      }
+    },
+    {
+      "mode": "local",
+      "frames": 180,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 21282816,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":2218,"drawMs":103.3},
+      "views": {
+        "pianoOff": {
+          "gpu": [6.619,11.993],
+          "passes": {"Geometry":[1.573,5.636],"Decals":[0,0],"Deferred lighting":[4.981,8.126],"Unlit":[0,0],"Transparent":[5.243,9.765],"Final composite":[4.653,9.437]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.7,"p95Ms":4.9},"over25ms":1,"drainMs":10,"elapsedMs":3026.5}
+        },
+        "pianoOn": {
+          "gpu": [16.318,22.741],
+          "passes": {
+            "Geometry": [1.311,8.52],
+            "Decals": [0,0],
+            "Deferred lighting": [10.289,18.94],
+            "SSR source": [2.228,9.241],
+            "Unlit": [0,0],
+            "Transparent": [14.746,19.071],
+            "Final composite": [12.19,19.661]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":180,"medianMs":2.6,"p95Ms":4.2},"over25ms":16,"drainMs":73,"elapsedMs":3358.2}
+        },
+        "mapOff": {
+          "gpu": [6.095,16.318],
+          "passes": {"Geometry":[1.311,7.078],"Decals":[0,0],"Deferred lighting":[4.784,11.534],"Unlit":[0,0],"Transparent":[4.981,14.746],"Final composite":[3.932,13.107]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.85,"p95Ms":5.5},"over25ms":0,"drainMs":15.7,"elapsedMs":3015}
+        },
+        "mapOn": {
+          "gpu": [15.008,20.316],
+          "passes": {
+            "Geometry": [1.573,4.784],
+            "Decals": [0,0],
+            "Deferred lighting": [11.338,17.039],
+            "SSR source": [2.294,5.308],
+            "Unlit": [0,0],
+            "Transparent": [13.369,19.268],
+            "Final composite": [14.025,17.629]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.9,"p95Ms":4.6},"over25ms":4,"drainMs":43.7,"elapsedMs":3107.2}
+        },
+        "entranceOff": {
+          "gpu": [7.143,12.845],
+          "passes": {"Geometry":[1.966,7.012],"Decals":[0,0],"Deferred lighting":[5.112,8.913],"Unlit":[0,0],"Transparent":[6.029,9.961],"Final composite":[6.619,10.945]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.9,"p95Ms":5.3},"over25ms":0,"drainMs":15.5,"elapsedMs":3015.1}
+        },
+        "entranceOn": {
+          "gpu": [15.532,20.12],
+          "passes": {
+            "Geometry": [1.245,6.619],
+            "Decals": [0,0],
+            "Deferred lighting": [11.141,18.088],
+            "SSR source": [2.294,7.012],
+            "Unlit": [0,0],
+            "Transparent": [12.452,18.547],
+            "Final composite": [12.976,17.433]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":4.2,"p95Ms":5.5},"over25ms":0,"drainMs":29.5,"elapsedMs":3030}
+        },
+        "movingOff": {
+          "gpu": [8.52,13.566],
+          "passes": {"Geometry":[1.311,5.505],"Decals":[0,0],"Deferred lighting":[3.736,8.52],"Unlit":[0,0],"Transparent":[3.867,8.585],"Final composite":[3.539,8.847]},
+          "shadowPasses": 63,
+          "shadows": [5.964,15.073],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":6.2,"p95Ms":8.9},"over25ms":2,"drainMs":18.5,"elapsedMs":3065.4}
+        },
+        "movingOn": {
+          "gpu": [16.515,20.709],
+          "passes": {
+            "Geometry": [2.163,7.078],
+            "Decals": [0,0],
+            "Deferred lighting": [9.503,15.729],
+            "SSR source": [1.573,2.818],
+            "Unlit": [0,0],
+            "Transparent": [10.289,16.318],
+            "Final composite": [11.076,16.646]
+          },
+          "shadowPasses": 63,
+          "shadows": [6.226,18.678],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":6.25,"p95Ms":8.7},"over25ms":7,"drainMs":26.6,"elapsedMs":3155.9}
+        }
+      }
+    },
+    {
+      "mode": "none",
+      "frames": 180,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":1414.6,"drawMs":69.8},
+      "views": {
+        "pianoOff": {
+          "gpu": [5.898,9.634],
+          "passes": {"Geometry":[1.311,5.439],"Decals":[0,0],"Deferred lighting":[4.784,8.389],"Unlit":[0,0],"Transparent":[4.85,8.389],"Final composite":[4.85,8.258]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.3,"p95Ms":3.5},"over25ms":1,"drainMs":8,"elapsedMs":3024.8}
+        },
+        "pianoOn": {
+          "gpu": [14.877,20.054],
+          "passes": {
+            "Geometry": [1.507,4.522],
+            "Decals": [0,0],
+            "Deferred lighting": [9.83,17.039],
+            "SSR source": [2.49,5.308],
+            "Unlit": [0,0],
+            "Transparent": [13.107,18.874],
+            "Final composite": [13.959,16.253]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.55,"p95Ms":3.2},"over25ms":0,"drainMs":14.2,"elapsedMs":3014.4}
+        },
+        "mapOff": {
+          "gpu": [5.439,10.682],
+          "passes": {"Geometry":[1.18,2.294],"Decals":[0,0],"Deferred lighting":[4.391,5.964],"Unlit":[0,0],"Transparent":[4.653,7.209],"Final composite":[4.719,9.634]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.7,"p95Ms":3.6},"over25ms":0,"drainMs":8.2,"elapsedMs":3004.7}
+        },
+        "mapOn": {
+          "gpu": [15.139,20.513],
+          "passes": {
+            "Geometry": [1.638,5.374],
+            "Decals": [0,0],
+            "Deferred lighting": [10.617,18.153],
+            "SSR source": [2.49,5.571],
+            "Unlit": [0,0],
+            "Transparent": [13.5,18.743],
+            "Final composite": [13.631,19.923]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":3,"p95Ms":5.1},"over25ms":0,"drainMs":21.9,"elapsedMs":3020.3}
+        },
+        "entranceOff": {
+          "gpu": [5.767,11.076],
+          "passes": {"Geometry":[1.507,5.898],"Decals":[0,0],"Deferred lighting":[4.915,9.503],"Unlit":[0,0],"Transparent":[4.915,9.503],"Final composite":[3.932,9.503]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.6,"p95Ms":2},"over25ms":0,"drainMs":7.7,"elapsedMs":3007.3}
+        },
+        "entranceOn": {
+          "gpu": [15.008,19.071],
+          "passes": {
+            "Geometry": [1.507,4.653],
+            "Decals": [0,0],
+            "Deferred lighting": [9.044,16.253],
+            "SSR source": [2.097,6.75],
+            "Unlit": [0,0],
+            "Transparent": [13.763,17.105],
+            "Final composite": [13.042,17.564]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.9,"p95Ms":2.5},"over25ms":0,"drainMs":13.1,"elapsedMs":3013.5}
+        },
+        "movingOff": {
+          "gpu": [7.34,16.45],
+          "passes": {"Geometry":[1.442,5.767],"Decals":[0,0],"Deferred lighting":[3.604,8.847],"Unlit":[0,0],"Transparent":[3.801,10.289],"Final composite":[4.194,10.617]},
+          "shadowPasses": 63,
+          "shadows": [3.932,19.071],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.8,"p95Ms":3.7},"over25ms":0,"drainMs":11.9,"elapsedMs":3011.9}
+        },
+        "movingOn": {
+          "gpu": [15.663,25.494],
+          "passes": {
+            "Geometry": [2.359,7.012],
+            "Decals": [0,0],
+            "Deferred lighting": [9.568,17.695],
+            "SSR source": [2.032,6.029],
+            "Unlit": [0,0],
+            "Transparent": [9.699,22.741],
+            "Final composite": [9.961,23.069]
+          },
+          "shadowPasses": 63,
+          "shadows": [11.338,19.464],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":3.45,"p95Ms":4.9},"over25ms":0,"drainMs":18.9,"elapsedMs":3019.4}
+        }
+      }
+    },
+    {
+      "mode": "mirror",
+      "frames": 180,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2396160,
+      "firstUse": {"prepareMs":28.7,"drawMs":15.7},
+      "views": {
+        "movingOn": {
+          "gpu": [10.879,17.302],
+          "passes": {
+            "Mirror geometry": [0.328,7.274],
+            "Mirror decals": [0,0],
+            "Geometry": [1.507,6.095],
+            "Decals": [0,0],
+            "Deferred lighting": [3.801,7.274],
+            "Mirror lighting": [4.194,7.34],
+            "Mirror composite": [4.653,8.847],
+            "Unlit": [0,0],
+            "Transparent": [6.095,12.124],
+            "Final composite": [6.423,12.321]
+          },
+          "shadowPasses": 63,
+          "shadows": [4.26,17.891],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":4.3,"p95Ms":5.6},"over25ms":0,"drainMs":22.4,"elapsedMs":3021.9}
+        },
+        "movingOff": {
+          "gpu": [8.126,11.469],
+          "passes": {"Geometry":[3.146,6.685],"Decals":[0,0],"Deferred lighting":[4.063,7.078],"Unlit":[0,0],"Transparent":[4.063,7.602],"Final composite":[4.325,7.864]},
+          "shadowPasses": 63,
+          "shadows": [6.816,17.105],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":3.3,"p95Ms":4.5},"over25ms":0,"drainMs":13.3,"elapsedMs":3012.8}
+        },
+        "entranceOn": {
+          "gpu": [6.16,15.466],
+          "passes": {
+            "Mirror geometry": [0.262,5.636],
+            "Mirror decals": [0,0],
+            "Geometry": [1.507,5.898],
+            "Decals": [0,0],
+            "Deferred lighting": [4.588,9.044],
+            "Mirror lighting": [0.983,6.619],
+            "Mirror composite": [4.85,9.11],
+            "Unlit": [0,0],
+            "Transparent": [4.784,9.306],
+            "Final composite": [4.719,11.731]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.2,"p95Ms":4.4},"over25ms":0,"drainMs":9.4,"elapsedMs":3009.8}
+        },
+        "entranceOff": {
+          "gpu": [5.571,9.11],
+          "passes": {"Geometry":[1.376,4.391],"Decals":[0,0],"Deferred lighting":[4.653,7.406],"Unlit":[0,0],"Transparent":[4.588,7.34],"Final composite":[4.784,7.668]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.5},"over25ms":0,"drainMs":7,"elapsedMs":3006.6}
+        },
+        "mapOn": {
+          "gpu": [6.423,9.306],
+          "passes": {"Geometry":[1.573,4.325],"Decals":[0,0],"Deferred lighting":[4.915,7.143],"Unlit":[0,0],"Transparent":[4.915,7.406],"Final composite":[4.915,8.389]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.4},"over25ms":0,"drainMs":7.3,"elapsedMs":3007.1}
+        },
+        "mapOff": {
+          "gpu": [5.898,10.748],
+          "passes": {"Geometry":[1.376,6.816],"Decals":[0,0],"Deferred lighting":[4.456,8.913],"Unlit":[0,0],"Transparent":[4.915,8.913],"Final composite":[5.112,8.913]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.1},"over25ms":0,"drainMs":6.4,"elapsedMs":3006.1}
+        },
+        "pianoOn": {
+          "gpu": [5.636,10.42],
+          "passes": {"Geometry":[1.442,3.473],"Decals":[0,0],"Deferred lighting":[4.719,8.454],"Unlit":[0,0],"Transparent":[4.85,8.651],"Final composite":[4.981,8.52]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.3},"over25ms":0,"drainMs":8,"elapsedMs":3008.7}
+        },
+        "pianoOff": {
+          "gpu": [7.602,11.141],
+          "passes": {"Geometry":[1.704,5.374],"Decals":[0,0],"Deferred lighting":[6.291,10.093],"Unlit":[0,0],"Transparent":[6.488,9.961],"Final composite":[5.636,9.896]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.7,"p95Ms":2.1},"over25ms":0,"drainMs":13.5,"elapsedMs":3012.9}
+        }
+      }
+    },
+    {
+      "mode": "global",
+      "frames": 180,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":39.1,"drawMs":19.6},
+      "views": {
+        "movingOn": {
+          "gpu": [15.663,23.79],
+          "passes": {
+            "Geometry": [2.359,6.947],
+            "Decals": [0,0],
+            "Deferred lighting": [8.782,17.367],
+            "SSR source": [1.573,2.884],
+            "Unlit": [0,0],
+            "Transparent": [9.699,17.367],
+            "Final composite": [10.42,17.76]
+          },
+          "shadowPasses": 63,
+          "shadows": [5.505,16.515],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":180,"medianMs":7,"p95Ms":9.2},"over25ms":14,"drainMs":88.4,"elapsedMs":3373.6}
+        },
+        "movingOff": {
+          "gpu": [10.093,13.435],
+          "passes": {"Geometry":[1.442,6.881],"Decals":[0,0],"Deferred lighting":[3.932,7.602],"Unlit":[0,0],"Transparent":[4.129,7.602],"Final composite":[4.456,9.372]},
+          "shadowPasses": 63,
+          "shadows": [7.406,17.433],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":4.2,"p95Ms":7.6},"over25ms":2,"drainMs":13.2,"elapsedMs":3047.8}
+        },
+        "entranceOn": {
+          "gpu": [15.925,21.365],
+          "passes": {
+            "Geometry": [1.311,6.488],
+            "Decals": [0,0],
+            "Deferred lighting": [13.238,19.923],
+            "SSR source": [2.556,7.537],
+            "Unlit": [0,0],
+            "Transparent": [14.615,19.923],
+            "Final composite": [13.435,19.988]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":180,"medianMs":2.4,"p95Ms":3.7},"over25ms":13,"drainMs":109.9,"elapsedMs":3327.5}
+        },
+        "entranceOff": {
+          "gpu": [5.898,13.107],
+          "passes": {"Geometry":[1.18,3.736],"Decals":[0,0],"Deferred lighting":[4.85,7.602],"Unlit":[0,0],"Transparent":[5.112,11.338],"Final composite":[4.784,10.42]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.5,"p95Ms":1.8},"over25ms":0,"drainMs":7.5,"elapsedMs":3008.2}
+        },
+        "mapOn": {
+          "gpu": [15.073,22.282],
+          "passes": {
+            "Geometry": [1.114,4.653],
+            "Decals": [0,0],
+            "Deferred lighting": [12.386,20.12],
+            "SSR source": [2.425,5.243],
+            "Unlit": [0,0],
+            "Transparent": [13.5,21.299],
+            "Final composite": [13.959,21.692]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.9},"over25ms":14,"drainMs":77.4,"elapsedMs":3321.5}
+        },
+        "mapOff": {
+          "gpu": [6.095,13.435],
+          "passes": {"Geometry":[1.704,7.668],"Decals":[0,0],"Deferred lighting":[5.112,11.731],"Unlit":[0,0],"Transparent":[5.177,11.993],"Final composite":[5.374,12.321]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.7,"p95Ms":2.2},"over25ms":0,"drainMs":7.3,"elapsedMs":3007.2}
+        },
+        "pianoOn": {
+          "gpu": [14.942,22.675],
+          "passes": {
+            "Geometry": [1.704,5.112],
+            "Decals": [0,0],
+            "Deferred lighting": [12.255,19.333],
+            "SSR source": [2.621,9.175],
+            "Unlit": [0,0],
+            "Transparent": [12.255,21.365],
+            "Final composite": [14.156,21.627]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":180,"medianMs":1.9,"p95Ms":3.1},"over25ms":22,"drainMs":107.9,"elapsedMs":3483.8}
+        },
+        "pianoOff": {
+          "gpu": [6.291,12.386],
+          "passes": {"Geometry":[1.245,6.816],"Decals":[0,0],"Deferred lighting":[4.85,10.093],"Unlit":[0,0],"Transparent":[5.505,10.093],"Final composite":[5.112,11.403]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.7,"p95Ms":2.2},"over25ms":0,"drainMs":7.6,"elapsedMs":3006.5}
+        }
+      }
+    },
+    {
+      "mode": "local",
+      "frames": 180,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 21282816,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":36.5,"drawMs":15.1},
+      "views": {
+        "movingOn": {
+          "gpu": [15.27,21.365],
+          "passes": {
+            "Geometry": [1.507,4.719],
+            "Decals": [0,0],
+            "Deferred lighting": [8.978,16.056],
+            "SSR source": [1.573,5.308],
+            "Unlit": [0,0],
+            "Transparent": [10.486,16.318],
+            "Final composite": [11.796,16.908]
+          },
+          "shadowPasses": 63,
+          "shadows": [7.078,17.433],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":180,"medianMs":3.8,"p95Ms":5.8},"over25ms":28,"drainMs":112.4,"elapsedMs":3584.5}
+        },
+        "movingOff": {
+          "gpu": [10.879,16.974],
+          "passes": {"Geometry":[1.311,7.012],"Decals":[0,0],"Deferred lighting":[4.325,11.862],"Unlit":[0,0],"Transparent":[5.112,12.845],"Final composite":[5.505,13.238]},
+          "shadowPasses": 63,
+          "shadows": [11.6,17.826],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":3.7,"p95Ms":5.3},"over25ms":0,"drainMs":11.5,"elapsedMs":3010.9}
+        },
+        "entranceOn": {
+          "gpu": [16.384,24.576],
+          "passes": {
+            "Geometry": [1.245,5.112],
+            "Decals": [0,0],
+            "Deferred lighting": [11.141,23.003],
+            "SSR source": [2.228,6.226],
+            "Unlit": [0,0],
+            "Transparent": [14.025,23.134],
+            "Final composite": [14.287,23.396]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.2},"host":{"samples":180,"medianMs":2.1,"p95Ms":3.6},"over25ms":10,"drainMs":78.9,"elapsedMs":3248.8}
+        },
+        "entranceOff": {
+          "gpu": [7.012,13.959],
+          "passes": {"Geometry":[2.032,7.668],"Decals":[0,0],"Deferred lighting":[5.505,11.076],"Unlit":[0,0],"Transparent":[5.833,11.534],"Final composite":[4.915,9.896]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.3,"p95Ms":2.9},"over25ms":0,"drainMs":11.4,"elapsedMs":3011.5}
+        },
+        "mapOn": {
+          "gpu": [16.974,23.593],
+          "passes": {
+            "Geometry": [1.442,5.046],
+            "Decals": [0,0],
+            "Deferred lighting": [15.794,22.61],
+            "SSR source": [2.884,6.029],
+            "Unlit": [0,0],
+            "Transparent": [15.794,22.544],
+            "Final composite": [16.45,22.282]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.2},"host":{"samples":180,"medianMs":2.1,"p95Ms":2.9},"over25ms":10,"drainMs":91.1,"elapsedMs":3282.4}
+        },
+        "mapOff": {
+          "gpu": [5.964,13.828],
+          "passes": {"Geometry":[1.442,5.112],"Decals":[0,0],"Deferred lighting":[4.85,9.372],"Unlit":[0,0],"Transparent":[5.046,10.158],"Final composite":[4.784,10.617]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.6,"p95Ms":2.3},"over25ms":0,"drainMs":9.7,"elapsedMs":3009.9}
+        },
+        "pianoOn": {
+          "gpu": [17.891,23.331],
+          "passes": {
+            "Geometry": [1.18,6.423],
+            "Decals": [0,0],
+            "Deferred lighting": [16.187,18.678],
+            "SSR source": [2.163,8.192],
+            "Unlit": [0,0],
+            "Transparent": [16.253,20.316],
+            "Final composite": [17.17,22.413]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":180,"medianMs":2.2,"p95Ms":3.1},"over25ms":32,"drainMs":106,"elapsedMs":3696}
+        },
+        "pianoOff": {
+          "gpu": [6.75,14.877],
+          "passes": {"Geometry":[1.18,3.867],"Decals":[0,0],"Deferred lighting":[5.112,11.076],"Unlit":[0,0],"Transparent":[5.833,14.09],"Final composite":[5.964,13.959]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.6,"p95Ms":2.2},"over25ms":0,"drainMs":11.8,"elapsedMs":3012.6}
+        }
+      }
+    },
+    {
+      "mode": "none",
+      "frames": 180,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":44.9,"drawMs":21.8},
+      "views": {
+        "movingOn": {
+          "gpu": [16.253,19.53],
+          "passes": {
+            "Geometry": [2.294,7.012],
+            "Decals": [0,0],
+            "Deferred lighting": [9.175,14.942],
+            "SSR source": [1.704,6.095],
+            "Unlit": [0,0],
+            "Transparent": [9.503,15.27],
+            "Final composite": [9.961,15.663]
+          },
+          "shadowPasses": 63,
+          "shadows": [5.439,16.777],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":180,"medianMs":5.5,"p95Ms":7.9},"over25ms":55,"drainMs":103.4,"elapsedMs":4073.4}
+        },
+        "movingOff": {
+          "gpu": [9.961,14.68],
+          "passes": {"Geometry":[1.245,8.061],"Decals":[0,0],"Deferred lighting":[4.391,9.175],"Unlit":[0,0],"Transparent":[6.029,10.289],"Final composite":[6.619,10.682]},
+          "shadowPasses": 63,
+          "shadows": [5.505,21.168],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":3.5,"p95Ms":4.3},"over25ms":0,"drainMs":12.2,"elapsedMs":3012.6}
+        },
+        "entranceOn": {
+          "gpu": [12.583,18.743],
+          "passes": {
+            "Geometry": [1.966,5.702],
+            "Decals": [0,0],
+            "Deferred lighting": [10.158,16.974],
+            "SSR source": [2.163,5.898],
+            "Unlit": [0,0],
+            "Transparent": [11.403,17.17],
+            "Final composite": [11.01,17.957]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2.6,"p95Ms":4.3},"over25ms":1,"drainMs":47.4,"elapsedMs":3063.1}
+        },
+        "entranceOff": {
+          "gpu": [6.423,10.355],
+          "passes": {"Geometry":[1.442,5.243],"Decals":[0,0],"Deferred lighting":[4.85,8.651],"Unlit":[0,0],"Transparent":[4.85,8.913],"Final composite":[5.439,9.568]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":2,"p95Ms":3.7},"over25ms":0,"drainMs":13.3,"elapsedMs":3013.5}
+        },
+        "mapOn": {
+          "gpu": [14.09,24.773],
+          "passes": {
+            "Geometry": [1.442,6.357],
+            "Decals": [0,0],
+            "Deferred lighting": [10.42,21.299],
+            "SSR source": [2.228,6.226],
+            "Unlit": [0,0],
+            "Transparent": [12.78,22.938],
+            "Final composite": [13.566,23.331]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":180,"medianMs":2,"p95Ms":3},"over25ms":11,"drainMs":65,"elapsedMs":3247.6}
+        },
+        "mapOff": {
+          "gpu": [7.143,12.124],
+          "passes": {"Geometry":[2.884,4.653],"Decals":[0,0],"Deferred lighting":[5.767,7.274],"Unlit":[0,0],"Transparent":[5.767,7.209],"Final composite":[6.029,11.207]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.7,"p95Ms":2.2},"over25ms":0,"drainMs":7.2,"elapsedMs":3007.1}
+        },
+        "pianoOn": {
+          "gpu": [11.207,18.94],
+          "passes": {
+            "Geometry": [1.245,5.702],
+            "Decals": [0,0],
+            "Deferred lighting": [9.372,18.219],
+            "SSR source": [2.163,5.833],
+            "Unlit": [0,0],
+            "Transparent": [10.355,18.153],
+            "Final composite": [9.961,17.302]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":3.2,"p95Ms":4.7},"over25ms":8,"drainMs":84.9,"elapsedMs":3229.9}
+        },
+        "pianoOff": {
+          "gpu": [7.471,13.435],
+          "passes": {"Geometry":[1.376,7.406],"Decals":[0,0],"Deferred lighting":[5.898,10.682],"Unlit":[0,0],"Transparent":[6.488,10.748],"Final composite":[6.423,12.452]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.3},"over25ms":0,"drainMs":7.8,"elapsedMs":3007.4}
+        }
+      }
+    },
+    {
+      "mode": "mirror",
+      "frames": 360,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2396160,
+      "firstUse": {"prepareMs":18.6,"drawMs":12.5},
+      "views": {
+        "pianoOff": {
+          "gpu": [7.209,13.566],
+          "passes": {"Geometry":[1.311,5.308],"Decals":[0,0],"Deferred lighting":[5.636,11.207],"Unlit":[0,0],"Transparent":[5.636,11.993],"Final composite":[6.029,12.124]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":2.5,"p95Ms":3.5},"over25ms":0,"drainMs":17.4,"elapsedMs":6017.7}
+        },
+        "pianoOn": {
+          "gpu": [6.423,9.372],
+          "passes": {"Geometry":[1.573,3.604],"Decals":[0,0],"Deferred lighting":[5.243,7.012],"Unlit":[0,0],"Transparent":[5.308,7.209],"Final composite":[5.636,8.389]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.5},"over25ms":0,"drainMs":7.9,"elapsedMs":6008}
+        },
+        "mapOff": {
+          "gpu": [4.719,10.879],
+          "passes": {"Geometry":[1.311,5.898],"Decals":[0,0],"Deferred lighting":[4.063,8.585],"Unlit":[0,0],"Transparent":[4.063,8.716],"Final composite":[4.26,9.241]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.7},"over25ms":0,"drainMs":10.6,"elapsedMs":6010.4}
+        },
+        "mapOn": {
+          "gpu": [6.095,11.01],
+          "passes": {"Geometry":[1.311,4.194],"Decals":[0,0],"Deferred lighting":[4.588,9.044],"Unlit":[0,0],"Transparent":[5.374,9.765],"Final composite":[5.308,10.093]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.7,"p95Ms":2.5},"over25ms":0,"drainMs":12.1,"elapsedMs":6011.9}
+        },
+        "entranceOff": {
+          "gpu": [5.964,8.913],
+          "passes": {"Geometry":[1.835,4.981],"Decals":[0,0],"Deferred lighting":[4.719,7.537],"Unlit":[0,0],"Transparent":[4.784,7.602],"Final composite":[5.308,7.995]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.4},"over25ms":0,"drainMs":8.3,"elapsedMs":6008.5}
+        },
+        "entranceOn": {
+          "gpu": [6.488,12.19],
+          "passes": {
+            "Mirror geometry": [0.459,3.867],
+            "Mirror decals": [0,0],
+            "Geometry": [1.507,3.211],
+            "Decals": [0,0],
+            "Deferred lighting": [4.653,6.423],
+            "Mirror lighting": [0.328,6.488],
+            "Mirror composite": [4.719,6.881],
+            "Unlit": [0,0],
+            "Transparent": [4.85,7.012],
+            "Final composite": [5.112,10.42]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.5},"over25ms":0,"drainMs":12.8,"elapsedMs":6012.3}
+        },
+        "movingOff": {
+          "gpu": [7.537,14.287],
+          "passes": {"Geometry":[1.114,5.964],"Decals":[0,0],"Deferred lighting":[3.867,9.568],"Unlit":[0,0],"Transparent":[4.325,9.503],"Final composite":[4.719,10.027]},
+          "shadowPasses": 63,
+          "shadows": [3.277,16.908],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":4,"p95Ms":6.4},"over25ms":0,"drainMs":16.9,"elapsedMs":6017.7}
+        },
+        "movingOn": {
+          "gpu": [10.355,14.549],
+          "passes": {
+            "Mirror geometry": [0.262,5.833],
+            "Mirror decals": [0,0],
+            "Geometry": [1.18,3.801],
+            "Decals": [0,0],
+            "Deferred lighting": [4.063,8.782],
+            "Mirror lighting": [4.325,8.978],
+            "Mirror composite": [4.784,8.978],
+            "Unlit": [0,0],
+            "Transparent": [5.243,10.879],
+            "Final composite": [5.505,11.272]
+          },
+          "shadowPasses": 63,
+          "shadows": [4.391,15.663],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.9,"p95Ms":4.8},"over25ms":0,"drainMs":11.8,"elapsedMs":6012.7}
+        }
+      }
+    },
+    {
+      "mode": "global",
+      "frames": 360,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":31.4,"drawMs":19.7},
+      "views": {
+        "pianoOff": {
+          "gpu": [6.095,16.974],
+          "passes": {"Geometry":[1.311,5.112],"Decals":[0,0],"Deferred lighting":[4.456,13.5],"Unlit":[0,0],"Transparent":[5.243,13.435],"Final composite":[4.588,16.056]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.8,"p95Ms":4.2},"over25ms":3,"drainMs":20.1,"elapsedMs":6136.9}
+        },
+        "pianoOn": {
+          "gpu": [18.35,27.46],
+          "passes": {
+            "Geometry": [1.376,7.143],
+            "Decals": [0,0],
+            "Deferred lighting": [12.583,25.69],
+            "SSR source": [2.425,8.061],
+            "Unlit": [0,0],
+            "Transparent": [16.843,25.821],
+            "Final composite": [16.515,26.28]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":2.3,"p95Ms":3.9},"over25ms":32,"drainMs":83.6,"elapsedMs":6680.1}
+        },
+        "mapOff": {
+          "gpu": [8.389,17.498],
+          "passes": {"Geometry":[2.425,6.685],"Decals":[0,0],"Deferred lighting":[6.226,13.566],"Unlit":[0,0],"Transparent":[6.619,13.566],"Final composite":[7.34,16.515]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.3,"p95Ms":3.3},"over25ms":0,"drainMs":18.3,"elapsedMs":6018.3}
+        },
+        "mapOn": {
+          "gpu": [19.268,29.491],
+          "passes": {
+            "Geometry": [1.442,6.75],
+            "Decals": [0,0],
+            "Deferred lighting": [16.122,23.921],
+            "SSR source": [3.736,7.93],
+            "Unlit": [0,0],
+            "Transparent": [17.629,24.248],
+            "Final composite": [18.153,28.246]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":2.15,"p95Ms":3.2},"over25ms":34,"drainMs":102.1,"elapsedMs":6686.4}
+        },
+        "entranceOff": {
+          "gpu": [5.898,10.617],
+          "passes": {"Geometry":[2.032,5.046],"Decals":[0,0],"Deferred lighting":[4.588,9.11],"Unlit":[0,0],"Transparent":[4.588,9.044],"Final composite":[4.915,9.306]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.8,"p95Ms":3.9},"over25ms":0,"drainMs":12.3,"elapsedMs":6012.9}
+        },
+        "entranceOn": {
+          "gpu": [18.612,24.838],
+          "passes": {
+            "Geometry": [1.376,6.619],
+            "Decals": [0,0],
+            "Deferred lighting": [15.794,22.938],
+            "SSR source": [2.687,6.881],
+            "Unlit": [0,0],
+            "Transparent": [16.646,23.134],
+            "Final composite": [14.877,21.037]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":2.2,"p95Ms":3.1},"over25ms":43,"drainMs":74.6,"elapsedMs":6835}
+        },
+        "movingOff": {
+          "gpu": [10.355,13.959],
+          "passes": {"Geometry":[1.638,6.423],"Decals":[0,0],"Deferred lighting":[4.456,7.143],"Unlit":[0,0],"Transparent":[4.915,9.896],"Final composite":[5.308,10.355]},
+          "shadowPasses": 63,
+          "shadows": [6.029,16.777],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":4.2,"p95Ms":8.4},"over25ms":4,"drainMs":23.7,"elapsedMs":6103.8}
+        },
+        "movingOn": {
+          "gpu": [20.972,32.178],
+          "passes": {
+            "Geometry": [2.949,8.061],
+            "Decals": [0,0],
+            "Deferred lighting": [13.238,22.675],
+            "SSR source": [3.015,6.947],
+            "Unlit": [0,0],
+            "Transparent": [15.729,23.79],
+            "Final composite": [16.515,26.804]
+          },
+          "shadowPasses": 63,
+          "shadows": [13.042,20.775],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":3.5,"p95Ms":6.1},"over25ms":46,"drainMs":82.3,"elapsedMs":6896.7}
+        }
+      }
+    },
+    {
+      "mode": "local",
+      "frames": 360,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 21282816,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":28.6,"drawMs":15.5},
+      "views": {
+        "pianoOff": {
+          "gpu": [6.947,12.124],
+          "passes": {"Geometry":[1.573,6.554],"Decals":[0,0],"Deferred lighting":[5.767,9.961],"Unlit":[0,0],"Transparent":[5.702,10.355],"Final composite":[6.226,11.403]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":2.1,"p95Ms":2.9},"over25ms":0,"drainMs":16.9,"elapsedMs":6017.1}
+        },
+        "pianoOn": {
+          "gpu": [19.726,30.343],
+          "passes": {
+            "Geometry": [1.18,7.864],
+            "Decals": [0,0],
+            "Deferred lighting": [18.35,25.756],
+            "SSR source": [2.49,8.585],
+            "Unlit": [0,0],
+            "Transparent": [18.743,25.756],
+            "Final composite": [18.678,29.688]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.8},"over25ms":38,"drainMs":108,"elapsedMs":6762.3}
+        },
+        "mapOff": {
+          "gpu": [6.423,10.289],
+          "passes": {"Geometry":[1.245,5.112],"Decals":[0,0],"Deferred lighting":[4.915,8.323],"Unlit":[0,0],"Transparent":[5.636,8.585],"Final composite":[5.439,8.978]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.2,"p95Ms":3.8},"over25ms":0,"drainMs":10.5,"elapsedMs":6010.4}
+        },
+        "mapOn": {
+          "gpu": [17.564,25.494],
+          "passes": {
+            "Geometry": [2.097,6.16],
+            "Decals": [0,0],
+            "Deferred lighting": [13.763,23.79],
+            "SSR source": [3.801,8.258],
+            "Unlit": [0,0],
+            "Transparent": [15.139,23.986],
+            "Final composite": [16.318,24.314]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":2.1,"p95Ms":3},"over25ms":30,"drainMs":76.9,"elapsedMs":6597.2}
+        },
+        "entranceOff": {
+          "gpu": [6.226,12.386],
+          "passes": {"Geometry":[1.245,2.621],"Decals":[0,0],"Deferred lighting":[4.981,9.372],"Unlit":[0,0],"Transparent":[5.439,11.469],"Final composite":[5.702,11.731]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.7,"p95Ms":2.6},"over25ms":0,"drainMs":10.3,"elapsedMs":6012.6}
+        },
+        "entranceOn": {
+          "gpu": [18.35,21.627],
+          "passes": {
+            "Geometry": [1.245,6.816],
+            "Decals": [0,0],
+            "Deferred lighting": [14.418,19.005],
+            "SSR source": [2.294,7.274],
+            "Unlit": [0,0],
+            "Transparent": [16.318,19.988],
+            "Final composite": [17.629,20.316]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.8},"over25ms":29,"drainMs":109.9,"elapsedMs":6606.7}
+        },
+        "movingOff": {
+          "gpu": [11.534,15.401],
+          "passes": {"Geometry":[1.638,8.061],"Decals":[0,0],"Deferred lighting":[4.391,8.454],"Unlit":[0,0],"Transparent":[4.588,8.913],"Final composite":[5.243,11.141]},
+          "shadowPasses": 63,
+          "shadows": [7.602,22.675],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":3,"p95Ms":3.8},"over25ms":0,"drainMs":17.9,"elapsedMs":6017}
+        },
+        "movingOn": {
+          "gpu": [19.857,26.411],
+          "passes": {
+            "Geometry": [1.507,6.423],
+            "Decals": [0,0],
+            "Deferred lighting": [14.549,19.726],
+            "SSR source": [1.835,7.209],
+            "Unlit": [0,0],
+            "Transparent": [15.27,22.413],
+            "Final composite": [16.712,22.872]
+          },
+          "shadowPasses": 63,
+          "shadows": [4.784,19.923],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":3.4,"p95Ms":4.7},"over25ms":77,"drainMs":74.9,"elapsedMs":7379.3}
+        }
+      }
+    },
+    {
+      "mode": "none",
+      "frames": 360,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":44.9,"drawMs":19.8},
+      "views": {
+        "pianoOff": {
+          "gpu": [6.029,7.799],
+          "passes": {"Geometry":[1.442,2.818],"Decals":[0,0],"Deferred lighting":[4.784,6.75],"Unlit":[0,0],"Transparent":[4.915,6.685],"Final composite":[5.374,7.012]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":3.2,"p95Ms":4.2},"over25ms":2,"drainMs":29.7,"elapsedMs":6081.2}
+        },
+        "pianoOn": {
+          "gpu": [18.678,26.149],
+          "passes": {
+            "Geometry": [1.311,6.881],
+            "Decals": [0,0],
+            "Deferred lighting": [15.991,22.02],
+            "SSR source": [2.687,9.241],
+            "Unlit": [0,0],
+            "Transparent": [17.105,22.02],
+            "Final composite": [17.76,24.576]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":2.4,"p95Ms":3.3},"over25ms":45,"drainMs":109,"elapsedMs":6878.7}
+        },
+        "mapOff": {
+          "gpu": [5.898,13.5],
+          "passes": {"Geometry":[1.114,7.602],"Decals":[0,0],"Deferred lighting":[4.915,10.945],"Unlit":[0,0],"Transparent":[4.981,10.945],"Final composite":[5.177,12.452]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.4},"over25ms":3,"drainMs":10.7,"elapsedMs":6163.7}
+        },
+        "mapOn": {
+          "gpu": [16.253,19.923],
+          "passes": {
+            "Geometry": [1.573,5.767],
+            "Decals": [0,0],
+            "Deferred lighting": [13.959,16.45],
+            "SSR source": [3.211,6.816],
+            "Unlit": [0,0],
+            "Transparent": [15.335,18.678],
+            "Final composite": [11.207,17.105]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":2.15,"p95Ms":3.3},"over25ms":58,"drainMs":108.2,"elapsedMs":7138.6}
+        },
+        "entranceOff": {
+          "gpu": [6.226,8.126],
+          "passes": {"Geometry":[1.245,3.932],"Decals":[0,0],"Deferred lighting":[4.588,6.619],"Unlit":[0,0],"Transparent":[5.439,6.619],"Final composite":[5.439,6.16]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.3},"over25ms":0,"drainMs":10.4,"elapsedMs":6010.5}
+        },
+        "entranceOn": {
+          "gpu": [16.581,23.134],
+          "passes": {
+            "Geometry": [2.032,6.423],
+            "Decals": [0,0],
+            "Deferred lighting": [11.928,18.678],
+            "SSR source": [2.818,7.209],
+            "Unlit": [0,0],
+            "Transparent": [14.877,21.692],
+            "Final composite": [15.794,22.086]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.2},"host":{"samples":360,"medianMs":1.8,"p95Ms":2.6},"over25ms":19,"drainMs":78.6,"elapsedMs":6410.6}
+        },
+        "movingOff": {
+          "gpu": [10.682,14.483],
+          "passes": {"Geometry":[1.704,6.75],"Decals":[0,0],"Deferred lighting":[4.325,9.241],"Unlit":[0,0],"Transparent":[4.719,9.83],"Final composite":[6.291,10.42]},
+          "shadowPasses": 63,
+          "shadows": [8.323,19.333],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.9,"p95Ms":3.8},"over25ms":0,"drainMs":16.2,"elapsedMs":6015.7}
+        },
+        "movingOn": {
+          "gpu": [17.891,27.787],
+          "passes": {
+            "Geometry": [1.376,7.864],
+            "Decals": [0,0],
+            "Deferred lighting": [12.714,18.285],
+            "SSR source": [2.753,6.226],
+            "Unlit": [0,0],
+            "Transparent": [13.697,22.348],
+            "Final composite": [14.877,23.921]
+          },
+          "shadowPasses": 63,
+          "shadows": [10.42,21.365],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":3.35,"p95Ms":4.6},"over25ms":71,"drainMs":110.9,"elapsedMs":7324.4}
+        }
+      }
+    },
+    {
+      "mode": "mirror",
+      "frames": 360,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2396160,
+      "firstUse": {"prepareMs":34,"drawMs":33.4},
+      "views": {
+        "movingOn": {
+          "gpu": [10.748,15.532],
+          "passes": {
+            "Mirror geometry": [0.393,6.029],
+            "Mirror decals": [0,0],
+            "Geometry": [1.245,4.653],
+            "Decals": [0,0],
+            "Deferred lighting": [4.194,6.619],
+            "Mirror lighting": [4.391,6.619],
+            "Mirror composite": [4.522,9.765],
+            "Unlit": [0,0],
+            "Transparent": [6.291,10.355],
+            "Final composite": [6.619,11.272]
+          },
+          "shadowPasses": 63,
+          "shadows": [3.277,14.352],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":4.2,"p95Ms":5.5},"over25ms":0,"drainMs":26.5,"elapsedMs":6029.2}
+        },
+        "movingOff": {
+          "gpu": [11.6,15.663],
+          "passes": {"Geometry":[1.704,8.716],"Decals":[0,0],"Deferred lighting":[6.423,8.782],"Unlit":[0,0],"Transparent":[6.488,8.782],"Final composite":[7.078,9.372]},
+          "shadowPasses": 63,
+          "shadows": [5.636,24.248],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":3.75,"p95Ms":4.9},"over25ms":0,"drainMs":24.8,"elapsedMs":6018.7}
+        },
+        "entranceOn": {
+          "gpu": [8.782,15.204],
+          "passes": {
+            "Mirror geometry": [0.328,3.867],
+            "Mirror decals": [0,0],
+            "Geometry": [1.573,4.391],
+            "Decals": [0,0],
+            "Deferred lighting": [5.243,11.993],
+            "Mirror lighting": [0.328,8.323],
+            "Mirror composite": [5.439,13.566],
+            "Unlit": [0,0],
+            "Transparent": [6.095,13.631],
+            "Final composite": [7.012,14.09]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":505,"indexed":502,"bufferWrites":756,"bufferBytes":198968,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.4,"p95Ms":3.4},"over25ms":0,"drainMs":14.2,"elapsedMs":6013}
+        },
+        "entranceOff": {
+          "gpu": [5.571,8.782],
+          "passes": {"Geometry":[1.245,3.801],"Decals":[0,0],"Deferred lighting":[4.85,7.274],"Unlit":[0,0],"Transparent":[4.85,7.34],"Final composite":[4.915,7.668]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.2,"p95Ms":3},"over25ms":1,"drainMs":17.9,"elapsedMs":6049.6}
+        },
+        "mapOn": {
+          "gpu": [6.291,9.568],
+          "passes": {"Geometry":[1.376,4.522],"Decals":[0,0],"Deferred lighting":[5.243,8.389],"Unlit":[0,0],"Transparent":[5.243,8.389],"Final composite":[5.439,8.782]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":2,"p95Ms":2.5},"over25ms":0,"drainMs":7.5,"elapsedMs":6006.5}
+        },
+        "mapOff": {
+          "gpu": [5.505,9.634],
+          "passes": {"Geometry":[1.311,5.571],"Decals":[0,0],"Deferred lighting":[4.653,8.585],"Unlit":[0,0],"Transparent":[4.784,8.585],"Final composite":[3.998,7.995]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.8,"p95Ms":3.6},"over25ms":0,"drainMs":11.4,"elapsedMs":6010.6}
+        },
+        "pianoOn": {
+          "gpu": [6.685,12.911],
+          "passes": {"Geometry":[1.704,4.391],"Decals":[0,0],"Deferred lighting":[5.308,10.748],"Unlit":[0,0],"Transparent":[5.505,10.813],"Final composite":[6.029,11.469]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":2,"p95Ms":3.2},"over25ms":5,"drainMs":8,"elapsedMs":6157.3}
+        },
+        "pianoOff": {
+          "gpu": [5.964,14.942],
+          "passes": {"Geometry":[1.507,7.406],"Decals":[0,0],"Deferred lighting":[4.391,10.617],"Unlit":[0,0],"Transparent":[5.046,12.124],"Final composite":[4.26,12.255]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":2.2,"p95Ms":2.8},"over25ms":0,"drainMs":21.6,"elapsedMs":6021.2}
+        }
+      }
+    },
+    {
+      "mode": "global",
+      "frames": 360,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":45.2,"drawMs":17.9},
+      "views": {
+        "movingOn": {
+          "gpu": [17.105,27.525],
+          "passes": {
+            "Geometry": [2.294,6.947],
+            "Decals": [0,0],
+            "Deferred lighting": [8.52,18.219],
+            "SSR source": [1.376,5.571],
+            "Unlit": [0,0],
+            "Transparent": [9.044,18.153],
+            "Final composite": [9.503,18.416]
+          },
+          "shadowPasses": 63,
+          "shadows": [10.486,22.282],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":3.4,"p95Ms":4.4},"over25ms":122,"drainMs":120.1,"elapsedMs":8220}
+        },
+        "movingOff": {
+          "gpu": [8.258,17.891],
+          "passes": {"Geometry":[1.311,6.357],"Decals":[0,0],"Deferred lighting":[3.67,10.158],"Unlit":[0,0],"Transparent":[3.801,10.42],"Final composite":[4.129,12.321]},
+          "shadowPasses": 63,
+          "shadows": [3.211,16.384],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.7,"p95Ms":3.4},"over25ms":0,"drainMs":14.1,"elapsedMs":6015.4}
+        },
+        "entranceOn": {
+          "gpu": [16.974,20.054],
+          "passes": {
+            "Geometry": [1.245,3.67],
+            "Decals": [0,0],
+            "Deferred lighting": [13.107,16.712],
+            "SSR source": [2.032,7.733],
+            "Unlit": [0,0],
+            "Transparent": [14.68,18.809],
+            "Final composite": [15.073,19.268]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":2,"p95Ms":2.8},"over25ms":59,"drainMs":101.9,"elapsedMs":7079.4}
+        },
+        "entranceOff": {
+          "gpu": [6.357,11.731],
+          "passes": {"Geometry":[1.507,4.456],"Decals":[0,0],"Deferred lighting":[4.719,10.224],"Unlit":[0,0],"Transparent":[5.505,10.224],"Final composite":[5.767,10.551]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.9,"p95Ms":3.6},"over25ms":0,"drainMs":12.7,"elapsedMs":6015.3}
+        },
+        "mapOn": {
+          "gpu": [18.416,27.001],
+          "passes": {
+            "Geometry": [1.376,6.16],
+            "Decals": [0,0],
+            "Deferred lighting": [15.204,20.513],
+            "SSR source": [2.097,8.585],
+            "Unlit": [0,0],
+            "Transparent": [17.433,25.625],
+            "Final composite": [17.564,25.952]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":2.1,"p95Ms":3},"over25ms":50,"drainMs":99.1,"elapsedMs":6946.8}
+        },
+        "mapOff": {
+          "gpu": [6.357,9.568],
+          "passes": {"Geometry":[1.573,3.998],"Decals":[0,0],"Deferred lighting":[4.981,8.389],"Unlit":[0,0],"Transparent":[5.571,8.52],"Final composite":[5.636,8.716]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":1.8},"over25ms":0,"drainMs":8.4,"elapsedMs":6008.3}
+        },
+        "pianoOn": {
+          "gpu": [19.333,21.561],
+          "passes": {
+            "Geometry": [1.18,7.537],
+            "Decals": [0,0],
+            "Deferred lighting": [14.615,20.12],
+            "SSR source": [2.228,6.947],
+            "Unlit": [0,0],
+            "Transparent": [17.826,20.84],
+            "Final composite": [18.481,21.037]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":2.2,"p95Ms":3.3},"over25ms":57,"drainMs":91.5,"elapsedMs":7070.6}
+        },
+        "pianoOff": {
+          "gpu": [6.423,13.435],
+          "passes": {"Geometry":[1.442,6.488],"Decals":[0,0],"Deferred lighting":[5.243,11.862],"Unlit":[0,0],"Transparent":[5.505,11.862],"Final composite":[5.243,10.093]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.1,"p95Ms":4.1},"over25ms":0,"drainMs":12.4,"elapsedMs":6010.5}
+        }
+      }
+    },
+    {
+      "mode": "local",
+      "frames": 360,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 21282816,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":43.1,"drawMs":17.5},
+      "views": {
+        "movingOn": {
+          "gpu": [15.86,23.134],
+          "passes": {
+            "Geometry": [3.473,6.554],
+            "Decals": [0,0],
+            "Deferred lighting": [9.044,15.794],
+            "SSR source": [1.376,2.228],
+            "Unlit": [0,0],
+            "Transparent": [9.634,16.318],
+            "Final composite": [10.355,16.581]
+          },
+          "shadowPasses": 63,
+          "shadows": [12.19,20.513],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":3.5,"p95Ms":4.8},"over25ms":125,"drainMs":119.2,"elapsedMs":8265.2}
+        },
+        "movingOff": {
+          "gpu": [8.258,13.894],
+          "passes": {"Geometry":[1.245,6.619],"Decals":[0,0],"Deferred lighting":[4.522,7.93],"Unlit":[0,0],"Transparent":[4.85,8.978],"Final composite":[5.505,9.372]},
+          "shadowPasses": 63,
+          "shadows": [3.932,19.53],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":3.3,"p95Ms":5.3},"over25ms":1,"drainMs":23.9,"elapsedMs":6041.4}
+        },
+        "entranceOn": {
+          "gpu": [19.137,25.821],
+          "passes": {
+            "Geometry": [1.573,7.078],
+            "Decals": [0,0],
+            "Deferred lighting": [11.796,18.153],
+            "SSR source": [2.032,7.537],
+            "Unlit": [0,0],
+            "Transparent": [15.204,24.117],
+            "Final composite": [18.285,24.51]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.8},"over25ms":39,"drainMs":101.9,"elapsedMs":6809.1}
+        },
+        "entranceOff": {
+          "gpu": [5.964,15.466],
+          "passes": {"Geometry":[1.245,6.488],"Decals":[0,0],"Deferred lighting":[5.112,14.09],"Unlit":[0,0],"Transparent":[5.112,14.221],"Final composite":[5.308,13.697]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.7,"p95Ms":2.2},"over25ms":0,"drainMs":21.7,"elapsedMs":6021.6}
+        },
+        "mapOn": {
+          "gpu": [19.726,27.066],
+          "passes": {
+            "Geometry": [1.507,7.471],
+            "Decals": [0,0],
+            "Deferred lighting": [17.498,25.1],
+            "SSR source": [2.294,8.52],
+            "Unlit": [0,0],
+            "Transparent": [18.612,25.1],
+            "Final composite": [19.071,26.083]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.3},"host":{"samples":360,"medianMs":1.9,"p95Ms":2.9},"over25ms":36,"drainMs":101.6,"elapsedMs":6707.9}
+        },
+        "mapOff": {
+          "gpu": [6.357,12.976],
+          "passes": {"Geometry":[1.442,6.029],"Decals":[0,0],"Deferred lighting":[5.046,8.716],"Unlit":[0,0],"Transparent":[5.505,10.682],"Final composite":[5.374,11.141]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":2.1,"p95Ms":2.7},"over25ms":0,"drainMs":10.7,"elapsedMs":6010.3}
+        },
+        "pianoOn": {
+          "gpu": [16.777,21.627],
+          "passes": {
+            "Geometry": [1.245,5.177],
+            "Decals": [0,0],
+            "Deferred lighting": [14.746,20.185],
+            "SSR source": [2.228,5.505],
+            "Unlit": [0,0],
+            "Transparent": [14.746,20.251],
+            "Final composite": [15.86,20.316]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":2,"p95Ms":2.8},"over25ms":46,"drainMs":101.8,"elapsedMs":6917.3}
+        },
+        "pianoOff": {
+          "gpu": [7.209,13.959],
+          "passes": {"Geometry":[1.638,4.063],"Decals":[0,0],"Deferred lighting":[5.767,8.651],"Unlit":[0,0],"Transparent":[6.291,12.78],"Final composite":[6.291,11.993]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.7,"p95Ms":2.1},"over25ms":0,"drainMs":24.5,"elapsedMs":6023.4}
+        }
+      }
+    },
+    {
+      "mode": "none",
+      "frames": 360,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "resident": 17088496,
+      "bytes": 2940000,
+      "firstUse": {"prepareMs":55.7,"drawMs":19.3},
+      "views": {
+        "movingOn": {
+          "gpu": [17.105,21.365],
+          "passes": {
+            "Geometry": [1.901,9.175],
+            "Decals": [0,0],
+            "Deferred lighting": [9.503,14.942],
+            "SSR source": [2.228,6.75],
+            "Unlit": [0,0],
+            "Transparent": [9.699,17.367],
+            "Final composite": [10.224,17.76]
+          },
+          "shadowPasses": 63,
+          "shadows": [12.583,23.396],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":3.6,"p95Ms":9.3},"over25ms":75,"drainMs":65.1,"elapsedMs":7455.8}
+        },
+        "movingOff": {
+          "gpu": [8.585,13.435],
+          "passes": {"Geometry":[1.245,6.488],"Decals":[0,0],"Deferred lighting":[3.932,7.209],"Unlit":[0,0],"Transparent":[3.998,7.209],"Final composite":[4.456,9.634]},
+          "shadowPasses": 63,
+          "shadows": [5.964,16.908],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":3.9,"p95Ms":7.2},"over25ms":2,"drainMs":20.8,"elapsedMs":6072.5}
+        },
+        "entranceOn": {
+          "gpu": [11.469,17.76],
+          "passes": {
+            "Geometry": [1.18,7.209],
+            "Decals": [0,0],
+            "Deferred lighting": [9.896,14.877],
+            "SSR source": [2.294,7.209],
+            "Unlit": [0,0],
+            "Transparent": [10.682,16.646],
+            "Final composite": [10.617,15.794]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":33.4},"host":{"samples":360,"medianMs":2.2,"p95Ms":3.2},"over25ms":53,"drainMs":117.2,"elapsedMs":7026.9}
+        },
+        "entranceOff": {
+          "gpu": [6.685,17.433],
+          "passes": {"Geometry":[1.507,5.112],"Decals":[0,0],"Deferred lighting":[5.243,12.321],"Unlit":[0,0],"Transparent":[5.898,15.86],"Final composite":[5.898,16.122]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":2.3,"p95Ms":3.3},"over25ms":0,"drainMs":11.5,"elapsedMs":6010.4}
+        },
+        "mapOn": {
+          "gpu": [14.615,25.1],
+          "passes": {
+            "Geometry": [1.507,7.799],
+            "Decals": [0,0],
+            "Deferred lighting": [11.928,18.35],
+            "SSR source": [2.359,7.733],
+            "Unlit": [0,0],
+            "Transparent": [13.173,23.2],
+            "Final composite": [13.435,23.855]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.9,"p95Ms":3},"over25ms":14,"drainMs":86.6,"elapsedMs":6330.4}
+        },
+        "mapOff": {
+          "gpu": [5.636,7.143],
+          "passes": {"Geometry":[1.114,2.818],"Decals":[0,0],"Deferred lighting":[4.26,6.029],"Unlit":[0,0],"Transparent":[4.915,6.095],"Final composite":[4.719,6.423]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":1.8},"over25ms":0,"drainMs":9.9,"elapsedMs":6011.1}
+        },
+        "pianoOn": {
+          "gpu": [18.285,28.18],
+          "passes": {
+            "Geometry": [2.294,7.078],
+            "Decals": [0,0],
+            "Deferred lighting": [13.369,25.231],
+            "SSR source": [2.818,8.389],
+            "Unlit": [0,0],
+            "Transparent": [16.318,26.411],
+            "Final composite": [17.039,26.477]
+          },
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":254,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.8,"p95Ms":3},"over25ms":18,"drainMs":101.9,"elapsedMs":6405.6}
+        },
+        "pianoOff": {
+          "gpu": [6.029,12.78],
+          "passes": {"Geometry":[1.376,7.537],"Decals":[0,0],"Deferred lighting":[4.653,11.403],"Unlit":[0,0],"Transparent":[5.308,11.272],"Final composite":[5.177,11.665]},
+          "shadowPasses": 0,
+          "shadows": [0,0],
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.1},"over25ms":0,"drainMs":9.9,"elapsedMs":6010.5}
+        }
+      }
+    }
+  ]
+}

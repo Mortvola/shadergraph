@@ -1,40 +1,11 @@
-/* global window, document, performance, GPURenderPassEncoder */
+/* global window, document, performance */
 import { gpu } from '../../src/Renderer/Gpu';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { probeResidentBytes } from '../../src/Renderer/ProbeCapture';
 import { check } from '../inspector/input.mjs';
 import { captureRoomMotion, createViewport, drawable, names, room, waitForMeshes } from './room-fixture.mjs';
 import { gpuTimes, playbackTimes } from './frame-times.mjs';
-
-// Count a separate frame so the wrappers cannot perturb the timed samples.
-async function counters(queue, draw) {
-  const result = { draws: 0, indexed: 0, bufferWrites: 0, bufferBytes: 0, textureWrites: 0 };
-  const pass = GPURenderPassEncoder.prototype;
-  const restore = [];
-  function wrap(target, name, count) {
-    const original = target[name];
-    target[name] = function(...args) {
-      count(...args);
-      return original.apply(this, args);
-    };
-    restore.push(() => { target[name] = original; });
-  }
-  try {
-    wrap(pass, 'draw', () => result.draws++);
-    wrap(pass, 'drawIndexed', () => { result.draws++; result.indexed++; });
-    wrap(queue, 'writeTexture', () => result.textureWrites++);
-    wrap(queue, 'writeBuffer', (_buffer, _offset, data, start = 0, size) => {
-      const stride = data.BYTES_PER_ELEMENT ?? 1;
-      result.bufferWrites++;
-      result.bufferBytes += size === undefined ? data.byteLength - start * stride : size * stride;
-    });
-    await draw();
-    check(result.indexed > 0, 'Missing geometry counters');
-    return result;
-  } finally {
-    restore.forEach(f => f());
-  }
-}
+import { counters } from './render-counters.mjs';
 
 window.nightReview = async (frames, reverse) => {
   const { renderer, canvas } = await createViewport();
