@@ -1,0 +1,767 @@
+{
+  "base": {
+    "projects": {
+      "12": {"name":"The Music Room","responses":89,"sha256":"9e7410581ce4fd7948f8a687a0b4b5e8b854d1bcd9cc6f8bc5c23a74cfeb28f2"},
+      "14": {"name":"The Music Room — Geometry Study","responses":310,"sha256":"29ef38d8ae4b8ba65c02ebd156d733138f820fe513d598d44ee59316160bf3cc"},
+      "17": {"name":"The Music Room — PBR Study","responses":346,"sha256":"0ab957933d13b106e0b5e1e7b80d3d1320489df9f257ec97ad33b0876751dfbf"},
+      "18": {"name":"The Music Room — Diffuse Environment Study","responses":348,"sha256":"bdd42257d37a6786eea75426cdbe7bfcbb2a117f92beed562fbf8e3d6cf7aeac"},
+      "19": {"name":"The Music Room — Interior Lighting Study","responses":348,"sha256":"93e525618af60ba67b88b735f1e2827e939ce931177a8097f075d7c6d69634ba"},
+      "20": {"name":"The Music Room — Environment Review","responses":348,"sha256":"dd2fac95f67036799a909191766e2c4a4582fa1a21f2231cb347ba7dd014e6cd"},
+      "21": {"name":"The Music Room — Lighting Calibration","responses":348,"sha256":"3e368df5a7d16d78319a1878267a428ada4eb377f6095b5ed3fee61493f3ffa3"}
+    },
+    "audit": {
+      "source": {
+        "project": 20,
+        "scene": 259,
+        "folder": 1506,
+        "root": 353405512,
+        "camera": 1126844937,
+        "environment": {"assetId":6,"intensity":0,"rotation":0.7853981633974483,"backgroundMode":"Default","backgroundIntensity":1},
+        "revision": 1
+      },
+      "copy": {
+        "project": 21,
+        "scene": 260,
+        "folder": 1749,
+        "root": 751440015,
+        "camera": 403978098,
+        "environment": {"assetId":7,"intensity":0,"rotation":0.7853981633974483,"backgroundMode":"Default","backgroundIntensity":1},
+        "revision": 1
+      },
+      "counts": {"entry":243,"environment":1,"material":132,"shader":3,"texture":101,"scene":1,"node":1301,"object":1301},
+      "panorama": {"key":"Lebombo 2K.hdr","name":"Lebombo 2K.hdr","width":2048,"height":1024,"importerVersion":1},
+      "components": 2531
+    },
+    "runs": [
+      {"project":20,"scene":259,"reverse":false},
+      {"project":21,"scene":260,"reverse":false},
+      {"project":21,"scene":260,"reverse":true},
+      {"project":20,"scene":259,"reverse":true}
+    ],
+    "baseline": {
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "width": 1400,
+      "height": 1050,
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "lights": ["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"],
+      "placements": 1205,
+      "batches": 251,
+      "residentBytes": 17088496,
+      "writes": {
+        "global-1": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+        "direct-1": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+        "global-2": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+        "direct-2": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+        "global-3": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+        "direct-3": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0}
+      },
+      "captures": {
+        "global-1": "a5b55f929de4d78419356f088946bee9ca44daa163f5d043a24c1598daa8a594",
+        "direct-1": "a5b55f929de4d78419356f088946bee9ca44daa163f5d043a24c1598daa8a594",
+        "archive-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42",
+        "global-2": "cc64145c9b6572f6d27bf3cda4ecd849adb0f89f3ec61b95fd845dcb69f5aaa2",
+        "direct-2": "cc64145c9b6572f6d27bf3cda4ecd849adb0f89f3ec61b95fd845dcb69f5aaa2",
+        "archive-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+        "global-3": "75db484062d922188a9476f84594f37103ba23c48f7ce1ede8938d0e3c788fe8",
+        "direct-3": "75db484062d922188a9476f84594f37103ba23c48f7ce1ede8938d0e3c788fe8",
+        "archive-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc"
+      }
+    }
+  },
+  "lights": [
+    {
+      "name": "Ceiling bounce",
+      "props": {"color":[0.2904,0.3187,0.3164,1],"linear":0.1,"constant":1,"lightType":"directional","quadratic":1,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[-1.24,-0.76,0],"enabled":false,"translate":[0,2.3,0]}
+    },
+    {
+      "name": "Afternoon key",
+      "props": {"color":[0.2186,0.2141,0.2015,1],"linear":0.1,"constant":1,"lightType":"directional","quadratic":1,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[-0.813,0.73,0],"enabled":false,"translate":[2,3.3,2.8]}
+    },
+    {
+      "name": "Window fill",
+      "props": {"color":[0.3003,0.3143,0.3292,1],"linear":0.1,"constant":1,"lightType":"directional","quadratic":1,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[-0.419,-0.82,0],"enabled":false,"translate":[-2,2,3]}
+    },
+    {
+      "name": "Window bounce",
+      "props": {"color":[0.2825,0.2835,0.2824,1],"linear":0.1,"constant":1,"lightType":"directional","quadratic":1,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[-0.14,1.303,0],"enabled":false,"translate":[1.8,1.9,0.763]}
+    },
+    {
+      "name": "Ceiling reflection",
+      "props": {
+        "color": [0.842,0.745,0.665,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.05,
+        "spotRange": 4.35,
+        "castShadows": false,
+        "spotInnerAngle": 77,
+        "spotOuterAngle": 112,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[1.5707963267948966,0,0],"enabled":false,"translate":[-2.151,0.623,-1.799]}
+    },
+    {
+      "name": "Hall ceiling reflection",
+      "props": {
+        "color": [0.768,0.709,0.634,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.05,
+        "spotRange": 4.36,
+        "castShadows": false,
+        "spotInnerAngle": 78,
+        "spotOuterAngle": 115,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[1.5707963267948966,0,0],"enabled":false,"translate":[2.126,0.66,3.739]}
+    },
+    {
+      "name": "Music desk fill",
+      "props": {
+        "color": [0.462,0.456,0.451,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.22,
+        "spotRange": 1.78,
+        "castShadows": false,
+        "spotInnerAngle": 31,
+        "spotOuterAngle": 57,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[-1.5707963267948966,0,0],"enabled":false,"translate":[0.088,1.236,0.216]}
+    },
+    {
+      "name": "Reading pool",
+      "props": {
+        "color": [0.113,0.103,0.097,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.14,
+        "spotRange": 1.38,
+        "castShadows": false,
+        "spotInnerAngle": 32,
+        "spotOuterAngle": 56,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[-1.5707963267948966,0,0],"enabled":false,"translate":[0.138,1.077,0.989]}
+    },
+    {
+      "name": "Stand fill",
+      "props": {
+        "color": [0.469,0.453,0.424,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.12,
+        "spotRange": 1.74,
+        "castShadows": false,
+        "spotInnerAngle": 30,
+        "spotOuterAngle": 57,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[-0.365,1.432,0],"enabled":false,"translate":[-0.622,1.31,0.167]}
+    },
+    {
+      "name": "Gallery fill",
+      "props": {
+        "color": [0.156,0.176,0.2,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.13,
+        "spotRange": 1.87,
+        "castShadows": false,
+        "spotInnerAngle": 44,
+        "spotOuterAngle": 61,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[0.014,0,0],"enabled":false,"translate":[0,1.836,-0.32]}
+    },
+    {
+      "name": "West print fill",
+      "props": {
+        "color": [0.1226,0.1259,0.1267,1],
+        "linear": 0.035,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0.19,
+        "spotRange": 1.71,
+        "castShadows": false,
+        "spotInnerAngle": 53,
+        "spotOuterAngle": 79,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[-0.21,1.57,0],"enabled":false,"translate":[-1.146,0.89,0.52]}
+    },
+    {
+      "name": "Sofa glint",
+      "props": {"color":[0.0623,0.0589,0.0523,1],"linear":0.08,"constant":1,"lightType":"point","quadratic":5.6,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[0.759,1.056,-0.201]}
+    },
+    {
+      "name": "Console sheen",
+      "props": {"color":[0.187,0.193,0.189,1],"linear":0.08,"constant":1,"lightType":"point","quadratic":13,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[-0.492,1.051,-0.816]}
+    },
+    {
+      "name": "Apron bounce",
+      "props": {"color":[0.337,0.337,0.335,1],"linear":0.08,"constant":1,"lightType":"point","quadratic":12,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[-0.066,0.411,1.561]}
+    },
+    {
+      "name": "Glass reflection",
+      "props": {"color":[0.03,0.025,0.018,1],"linear":0.08,"constant":1,"lightType":"point","quadratic":2.4,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[0.42,1.757,0.612]}
+    },
+    {
+      "name": "Entrance fixture 3000 K",
+      "props": {
+        "color": [0.96,0.90816,0.84768,1],
+        "linear": 0.08,
+        "constant": 1,
+        "lightType": "point",
+        "quadratic": 0.084,
+        "castShadows": false,
+        "pointCastShadows": true,
+        "pointShadowDistance": 9
+      },
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"translate":[0.889,2.083,2.2905]}
+    },
+    {
+      "name": "Adjoining room above partition",
+      "props": {
+        "color": [0.69,0.6527399999999999,0.60927,1],
+        "linear": 0.08,
+        "constant": 1,
+        "lightType": "point",
+        "quadratic": 0.22,
+        "castShadows": false,
+        "pointCastShadows": true,
+        "pointShadowDistance": 9
+      },
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"translate":[-1.895,2.733,0.26]}
+    },
+    {
+      "name": "Adjoining room through passage",
+      "props": {
+        "color": [0.46,0.43516,0.40618000000000004,1],
+        "linear": 0.08,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 0,
+        "spotRange": 6,
+        "castShadows": false,
+        "spotInnerAngle": 65,
+        "spotOuterAngle": 115,
+        "spotCastShadows": true
+      },
+      "transform": {"scale":[1,1,1],"rotate":[-0.45,-1,0],"translate":[-2.145,1.593,2.49]}
+    },
+    {
+      "name": "Entrance fill",
+      "props": {"color":[0.2737,0.2539,0.2281,1],"linear":0.08,"constant":1,"lightType":"point","quadratic":1.28,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[0.876,2.274,2.877]}
+    },
+    {
+      "name": "Hall wall wash",
+      "props": {
+        "color": [0.7589,0.7125,0.6734,1],
+        "linear": 0.15,
+        "constant": 1,
+        "lightType": "spot",
+        "quadratic": 1.05,
+        "spotRange": 9,
+        "castShadows": false,
+        "spotInnerAngle": 65,
+        "spotOuterAngle": 96,
+        "spotCastShadows": false
+      },
+      "transform": {"scale":[1,1,1],"rotate":[0.116,3.141592653589793,0],"enabled":false,"translate":[0.625,1.65,0.072]}
+    },
+    {
+      "name": "Reading glow",
+      "props": {"color":[0.168,0.154,0.117,1],"linear":0.1,"constant":1,"lightType":"point","quadratic":3.5,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[0.084,1.021,-0.025]}
+    },
+    {
+      "name": "Score light",
+      "props": {"color":[0.1723,0.1603,0.1276,1],"linear":0.1,"constant":1,"lightType":"point","quadratic":12,"castShadows":false},
+      "transform": {"scale":[1,1,1],"rotate":[0,0,0],"enabled":false,"translate":[0,0.153,0.085]}
+    }
+  ],
+  "studies": {
+    "original": {
+      "product": "Chrome/159.0.8154.108",
+      "measures": {
+        "saved-1": {
+          "wall": {"count":9000,"mean":158.5,"deviation":4.62,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":59.94,"deviation":11.79,"clipped":0},
+          "score": {"count":11880,"mean":216.76,"deviation":37.06,"clipped":3325},
+          "standFeet": {"count":27888,"mean":54.84,"deviation":24.44,"clipped":0}
+        },
+        "saved-2": {"carpet":{"count":17280,"mean":89.93,"deviation":18.43,"clipped":0},"tableFoot":{"count":14280,"mean":46.16,"deviation":21.73,"clipped":0}},
+        "saved-3": {"mirrorWall":{"count":12350,"mean":222.06,"deviation":8.37,"clipped":10957},"underTable":{"count":5742,"mean":11.48,"deviation":4.41,"clipped":0}},
+        "saved-4": {"bowl":{"count":3190,"mean":153.64,"deviation":56.07,"clipped":474}},
+        "fixture-1": {
+          "wall": {"count":9000,"mean":103.08,"deviation":2.18,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":161.5,"deviation":27.58,"clipped":0},
+          "standFeet": {"count":27888,"mean":38.63,"deviation":18.95,"clipped":0}
+        },
+        "fixture-2": {"carpet":{"count":17280,"mean":68.54,"deviation":13.85,"clipped":0},"tableFoot":{"count":14280,"mean":32.76,"deviation":22.13,"clipped":0}},
+        "fixture-3": {"mirrorWall":{"count":12350,"mean":197.06,"deviation":14.24,"clipped":2458},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "fixture-4": {"bowl":{"count":3190,"mean":103.59,"deviation":62.58,"clipped":295}},
+        "upper-1": {
+          "wall": {"count":9000,"mean":153.34,"deviation":4.95,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":53.49,"deviation":9.48,"clipped":0},
+          "score": {"count":11880,"mean":194.34,"deviation":33.19,"clipped":0},
+          "standFeet": {"count":27888,"mean":54.68,"deviation":24.47,"clipped":0}
+        },
+        "upper-2": {"carpet":{"count":17280,"mean":83.58,"deviation":16.29,"clipped":0},"tableFoot":{"count":14280,"mean":39.31,"deviation":21,"clipped":0}},
+        "upper-3": {"mirrorWall":{"count":12350,"mean":217.9,"deviation":9.99,"clipped":9149},"underTable":{"count":5742,"mean":11.48,"deviation":4.41,"clipped":0}},
+        "upper-4": {"bowl":{"count":3190,"mean":127.35,"deviation":54.81,"clipped":340}},
+        "passage-1": {
+          "wall": {"count":9000,"mean":108.24,"deviation":3.63,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":37.86,"deviation":7.94,"clipped":0},
+          "score": {"count":11880,"mean":184.45,"deviation":31.58,"clipped":0},
+          "standFeet": {"count":27888,"mean":38.81,"deviation":19.04,"clipped":0}
+        },
+        "passage-2": {"carpet":{"count":17280,"mean":76.18,"deviation":17.32,"clipped":0},"tableFoot":{"count":14280,"mean":40.83,"deviation":22.27,"clipped":0}},
+        "passage-3": {"mirrorWall":{"count":12350,"mean":202.87,"deviation":12.78,"clipped":3881},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "passage-4": {"bowl":{"count":3190,"mean":130.27,"deviation":59.83,"clipped":394}},
+        "ambient-1": {
+          "wall": {"count":9000,"mean":42.67,"deviation":0.53,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":50.51,"deviation":8.37,"clipped":0},
+          "standFeet": {"count":27888,"mean":0,"deviation":0,"clipped":0}
+        },
+        "ambient-2": {"carpet":{"count":17280,"mean":0,"deviation":0,"clipped":0},"tableFoot":{"count":14280,"mean":0,"deviation":0,"clipped":0}},
+        "ambient-3": {"mirrorWall":{"count":12350,"mean":42.83,"deviation":0.24,"clipped":0},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "ambient-4": {"bowl":{"count":3190,"mean":59.13,"deviation":1.73,"clipped":0}},
+        "unshadowed-1": {
+          "wall": {"count":9000,"mean":159.52,"deviation":5.01,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":106.82,"deviation":18.04,"clipped":0},
+          "score": {"count":11880,"mean":217.2,"deviation":35.01,"clipped":3360},
+          "standFeet": {"count":27888,"mean":65.91,"deviation":27.24,"clipped":0}
+        },
+        "unshadowed-2": {"carpet":{"count":17280,"mean":95.85,"deviation":18.38,"clipped":0},"tableFoot":{"count":14280,"mean":53.14,"deviation":21.99,"clipped":0}},
+        "unshadowed-3": {"mirrorWall":{"count":12350,"mean":222.06,"deviation":8.37,"clipped":10957},"underTable":{"count":5742,"mean":29.51,"deviation":7.26,"clipped":0}},
+        "unshadowed-4": {"bowl":{"count":3190,"mean":153.64,"deviation":56.07,"clipped":474}},
+        "flux40-1": {
+          "wall": {"count":9000,"mean":52.45,"deviation":0.75,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":71.55,"deviation":11.89,"clipped":0},
+          "standFeet": {"count":27888,"mean":12.71,"deviation":7.4,"clipped":0}
+        },
+        "flux40-2": {"carpet":{"count":17280,"mean":30.33,"deviation":7.14,"clipped":0},"tableFoot":{"count":14280,"mean":16.05,"deviation":11.29,"clipped":0}},
+        "flux40-3": {"mirrorWall":{"count":12350,"mean":146.86,"deviation":9.19,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "flux40-4": {"bowl":{"count":3190,"mean":114.86,"deviation":54.77,"clipped":1577}},
+        "flux60-1": {
+          "wall": {"count":9000,"mean":57.3,"deviation":0.92,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":81.86,"deviation":13.65,"clipped":0},
+          "standFeet": {"count":27888,"mean":16.78,"deviation":9.35,"clipped":0}
+        },
+        "flux60-2": {"carpet":{"count":17280,"mean":38.36,"deviation":8.61,"clipped":0},"tableFoot":{"count":14280,"mean":20.5,"deviation":14.09,"clipped":0}},
+        "flux60-3": {"mirrorWall":{"count":12350,"mean":163.03,"deviation":8.29,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "flux60-4": {"bowl":{"count":3190,"mean":115.51,"deviation":54.98,"clipped":1601}},
+        "flux80-1": {
+          "wall": {"count":9000,"mean":62.08,"deviation":1.08,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":92.07,"deviation":15.4,"clipped":0},
+          "standFeet": {"count":27888,"mean":20.22,"deviation":10.94,"clipped":0}
+        },
+        "flux80-2": {"carpet":{"count":17280,"mean":45,"deviation":9.77,"clipped":0},"tableFoot":{"count":14280,"mean":24.21,"deviation":16.4,"clipped":0}},
+        "flux80-3": {"mirrorWall":{"count":12350,"mean":169.03,"deviation":2.85,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "flux80-4": {"bowl":{"count":3190,"mean":115.88,"deviation":55.09,"clipped":1612}},
+        "halfScale-1": {
+          "wall": {"count":9000,"mean":71.51,"deviation":1.38,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":112.24,"deviation":18.9,"clipped":0},
+          "standFeet": {"count":27888,"mean":25.99,"deviation":13.5,"clipped":0}
+        },
+        "halfScale-2": {"carpet":{"count":17280,"mean":55.85,"deviation":11.6,"clipped":0},"tableFoot":{"count":14280,"mean":30.35,"deviation":20.19,"clipped":1}},
+        "halfScale-3": {"mirrorWall":{"count":12350,"mean":170,"deviation":0,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "halfScale-4": {"bowl":{"count":3190,"mean":116.26,"deviation":55.22,"clipped":1636}},
+        "doubleScale-1": {
+          "wall": {"count":9000,"mean":50.03,"deviation":0.69,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":31.42,"deviation":5.37,"clipped":0},
+          "score": {"count":11880,"mean":66.34,"deviation":11.01,"clipped":0},
+          "standFeet": {"count":27888,"mean":10.31,"deviation":6.21,"clipped":0}
+        },
+        "doubleScale-2": {"carpet":{"count":17280,"mean":25.46,"deviation":6.21,"clipped":0},"tableFoot":{"count":14280,"mean":13.36,"deviation":9.57,"clipped":0}},
+        "doubleScale-3": {"mirrorWall":{"count":12350,"mean":138.22,"deviation":5.57,"clipped":10964},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "doubleScale-4": {"bowl":{"count":3190,"mean":114.25,"deviation":54.56,"clipped":1544}},
+        "fluxUpper-1": {
+          "wall": {"count":9000,"mean":107.56,"deviation":4.02,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":53.49,"deviation":9.48,"clipped":0},
+          "score": {"count":11880,"mean":114.81,"deviation":19.52,"clipped":0},
+          "standFeet": {"count":27888,"mean":41.33,"deviation":21.42,"clipped":0}
+        },
+        "fluxUpper-2": {"carpet":{"count":17280,"mean":63.3,"deviation":12.78,"clipped":0},"tableFoot":{"count":14280,"mean":28.65,"deviation":15.44,"clipped":0}},
+        "fluxUpper-3": {"mirrorWall":{"count":12350,"mean":167.82,"deviation":3.54,"clipped":12350},"underTable":{"count":5742,"mean":11.48,"deviation":4.41,"clipped":0}},
+        "fluxUpper-4": {"bowl":{"count":3190,"mean":131.87,"deviation":41.67,"clipped":1609}},
+        "fluxPassage-1": {
+          "wall": {"count":9000,"mean":62.46,"deviation":2.83,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":37.86,"deviation":7.94,"clipped":0},
+          "score": {"count":11880,"mean":104.89,"deviation":17.8,"clipped":0},
+          "standFeet": {"count":27888,"mean":17.13,"deviation":9.63,"clipped":0}
+        },
+        "fluxPassage-2": {"carpet":{"count":17280,"mean":51.02,"deviation":17.25,"clipped":0},"tableFoot":{"count":14280,"mean":30.77,"deviation":16.98,"clipped":0}},
+        "fluxPassage-3": {"mirrorWall":{"count":12350,"mean":164.38,"deviation":7.3,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "fluxPassage-4": {"bowl":{"count":3190,"mean":131.73,"deviation":44.79,"clipped":1611}},
+        "combined-1": {
+          "wall": {"count":9000,"mean":112.72,"deviation":3.43,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":59.94,"deviation":11.79,"clipped":0},
+          "score": {"count":11880,"mean":137.8,"deviation":23.98,"clipped":0},
+          "standFeet": {"count":27888,"mean":41.63,"deviation":21.23,"clipped":0}
+        },
+        "combined-2": {"carpet":{"count":17280,"mean":71.79,"deviation":16.23,"clipped":0},"tableFoot":{"count":14280,"mean":37.24,"deviation":17.5,"clipped":0}},
+        "combined-3": {"mirrorWall":{"count":12350,"mean":169.38,"deviation":1.37,"clipped":12350},"underTable":{"count":5742,"mean":11.48,"deviation":4.41,"clipped":0}},
+        "combined-4": {"bowl":{"count":3190,"mean":148.12,"deviation":38.06,"clipped":1620}}
+      },
+      "settings": {
+        "saved": {"sources":["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"]},
+        "fixture": {"sources":["Entrance fixture 3000 K"]},
+        "upper": {"sources":["Entrance fixture 3000 K","Adjoining room above partition"]},
+        "passage": {"sources":["Entrance fixture 3000 K","Adjoining room through passage"]},
+        "ambient": {"sources":[]},
+        "unshadowed": {"sources":["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"]},
+        "flux40": {"flux":1200,"cd":95.4929658551372,"reference":100,"transmission":0.4,"sources":["Entrance fixture 3000 K"]},
+        "flux60": {"flux":1800,"cd":143.2394487827058,"reference":100,"transmission":0.6,"sources":["Entrance fixture 3000 K"]},
+        "flux80": {"flux":2400,"cd":190.9859317102744,"reference":100,"transmission":0.8,"sources":["Entrance fixture 3000 K"]},
+        "halfScale": {"flux":1800,"cd":143.2394487827058,"reference":50,"transmission":0.6,"sources":["Entrance fixture 3000 K"]},
+        "doubleScale": {"flux":1800,"cd":143.2394487827058,"reference":200,"transmission":0.6,"sources":["Entrance fixture 3000 K"]},
+        "fluxUpper": {"flux":1800,"cd":143.2394487827058,"reference":100,"transmission":0.6,"sources":["Entrance fixture 3000 K","Adjoining room above partition"]},
+        "fluxPassage": {"flux":1800,"cd":143.2394487827058,"reference":100,"transmission":0.6,"sources":["Entrance fixture 3000 K","Adjoining room through passage"]},
+        "combined": {
+          "flux": 1800,
+          "cd": 143.2394487827058,
+          "reference": 100,
+          "transmission": 0.6,
+          "sources": ["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"]
+        }
+      },
+      "card": [
+        {"distance":1,"lux":100,"diffuse":0.055003948509693146,"specular":0.003183098742738366},
+        {"distance":2,"lux":24.999996185302734,"diffuse":0.013750985264778137,"specular":0.0007957745692692697},
+        {"distance":4,"lux":6.249999046325684,"diffuse":0.0034377463161945343,"specular":0.00019894364231731743},
+        {"distance":8,"lux":1.562499761581421,"diffuse":0.0008594365790486336,"specular":0.000049735910579329357}
+      ],
+      "regions": {
+        "1": {"wall":[210,215,90,100],"pianoShadow":[380,408,45,95],"score":[605,315,165,72],"standFeet":[149,775,168,166]},
+        "2": {"carpet":[300,851,144,120],"tableFoot":[473,822,105,136]},
+        "3": {"mirrorWall":[1260,40,95,130],"underTable":[956,847,99,58]}
+      },
+      "white": [1.76671640675565,0.8455148851507923,0.2726294468684501],
+      "replaced": [],
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "adapter": "metal-3",
+      "hashes": {
+        "saved-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42",
+        "saved-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+        "saved-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc",
+        "saved-4": "ed29dbfe24ef326bc93753d2f1bd70a17fb55bc57660c12a135cfbeb71e7d0c8",
+        "fixture-1": "7dc149710839a20d4979bf1c966beb5cf8b82dad6b843a64f6db4e50aa202ead",
+        "fixture-2": "c03527bcafc2138f8451b4a1a0dadc2cc06710f57c435aa8a2ffd5e6365e5d22",
+        "fixture-3": "b5c6054101e3e1616fa62bd56283f706bf6717afd42a9065f010b68908e2db42",
+        "fixture-4": "37ed717ba7a0d50d3a9c553f0967ca5bbade960de7b3bcf3c7fbac9b61817bf9",
+        "upper-1": "e8f9f518055f0a0398083d20759f8e1d42b2d004d208ba125554613e889f8cf0",
+        "upper-2": "65b16eb191c5c2f40684e02aa2fc7abe2e95b7cb907dbfed1732e0c9c780f22a",
+        "upper-3": "9798c3308ceaa1cf3aa1df5d9b73f1f70c24a6466308bc786c16b95fc1c0f100",
+        "upper-4": "06c9411323a25c400a9a891ab12045da013fb89e12980ca8a68ce99ad2f95e10",
+        "passage-1": "faa15d5d1ffebff9d21d990d6f686386ee9278672b546ea62b90f9845a7bb6c1",
+        "passage-2": "ad28f89784aa565097eee9ae9ebf1f21c154add51cdd7c122545c0e41fc51dbd",
+        "passage-3": "a677b62d61fe32580662a499c9a3dc80fb6e97dc6fbf98691c857152a1bec4c4",
+        "passage-4": "959ea83e01560f72cdd39a2a68a08f224d33185244a97816483c9fa574477e97",
+        "ambient-1": "c7d60ccde33ac15e6c995beeaf158c68095da985d5f283dc465f4df61cbfab82",
+        "ambient-2": "603a1abe67fdefd1ea910ddd535bd00742c16f00523d982958a7453df8e86052",
+        "ambient-3": "2781458ba3ea559000d733d73ab7ac032a5afe71a864d8cfb45b2cbdbf251662",
+        "ambient-4": "708d627ef9b488e4f3b1f9d476a46696ade225ea0f779faf9d6f6fb208b89694",
+        "unshadowed-1": "2865d55921f0ff1a2a439a254917768e0106bd7d6bbd8b27c5ab320e048c490e",
+        "unshadowed-2": "579dc47545ee3d54dd48906879dea8efa1149ca3a84c0d4da02cac90889b0a4d",
+        "unshadowed-3": "c9019b5e762127c723c2b10ef9f6c941b6cda1249b07dce99b989227a312d25a",
+        "unshadowed-4": "c1e0af99d883f4c4c6336752e7b168fdfd307b09e67daf164983f4d74e0ea514",
+        "flux40-1": "8ce9728ae61f0c17b6acb21215c89f765132f000464a8f34195005f74aee32a9",
+        "flux40-2": "c1f663299099f62a4d49e66a4fb35715d0cdb5a5d35ba7dfe7a8ac1b73b04eec",
+        "flux40-3": "27ff785f445319a7797fb97fe29bc5ba15cec37e0b25ee68bc72740842ea839f",
+        "flux40-4": "4c83b3ecaa9c75817cdcc114383921251111a27aa51b54500572c6d458a4ee82",
+        "flux60-1": "2bdd3cbccbf1d369ddddcd263fa3c48a89ec9853dd2060607261159df553bd7b",
+        "flux60-2": "aa4be52b3b29af0591b25bae45caf01b2862e837c4f156bf114a67b41a96a98b",
+        "flux60-3": "d8b62735dfc61fd60347112fc5b557e2d10bfa8299892f7df7e04b076a05ff8d",
+        "flux60-4": "af1cac3426aeacb5ae60ea06ff154e80f9881756cc86ef32c68c487ccd75b628",
+        "flux80-1": "fe8d1d431a0e48526b64853e95d35aa37e28134874451fce4626b2cd70322616",
+        "flux80-2": "519581458ebf4ca8ed5f467384352fed9a8e2644d45cd5dc75510b69a838de9a",
+        "flux80-3": "b4eb6dd8c27c13e9b35f1de362eb5d4de71ae608ca384d49f4207a74d17b53f0",
+        "flux80-4": "74e4b310a6ca3b836cb93d757ecfc826c7fb679866766690817a54a10f9e66ca",
+        "halfScale-1": "0b805ee2b226a2b9cab52cb345fc33f358a3b943b075f7f2320ca7f0b0634b37",
+        "halfScale-2": "c66fd00b4c1eeaf7787d6957c9655b8f51bb74b8fc2d4036cd4d8aaf777e78d7",
+        "halfScale-3": "65a3907717a0c4d503b0a09c33dfa2c8977613b3cb7448c7c72dfd9dc23c88ee",
+        "halfScale-4": "c49f27bc094f915bdb17414becc0419152e3278899b8ae72ae719f1c20188917",
+        "doubleScale-1": "64dec1b36d350dab3efd9b09639a0b04dbe96958e968c5f2b88908d36a4ba43c",
+        "doubleScale-2": "1eb42f5007e80df8f9c5610738e50e9991d72e4ec1fef7c85c82f4731d377fec",
+        "doubleScale-3": "25284ec10f7ab78f488ce369f4d04854f50e928dd3c830920a659f0d20e62f24",
+        "doubleScale-4": "ed7f680b78dd1c2a1f3226d43c2ba9aef07749129ad4045cc50e3616ae0d3e21",
+        "fluxUpper-1": "b34b8eccf210ca59d9692ced268daddc1a708d4e8018d58118886daf08d465bb",
+        "fluxUpper-2": "6d311be28680af2e725622836fd9f271d39ef77ba5a6180e3d93d9e0ade87e7a",
+        "fluxUpper-3": "cc1225992ed80e100c0e3544ba2b414059116b967cd2b4dc54cded7c0255862f",
+        "fluxUpper-4": "ca24ab6f3f78b5755b26e4f2688aadd99e6acb32e43efcab8bb3641944a6a8a6",
+        "fluxPassage-1": "a6aa54dd267d8c57f340164f6dade0e8d6b3be598ddbeea6d1af21410a3d3014",
+        "fluxPassage-2": "467101641b1c20c124ee16888b6f885bbced1e8d612bf96790747ceca95bc713",
+        "fluxPassage-3": "61ae1b8fdcb7383008ea7f3f01c5cbdc7796092d8f1b500cdbe2136240cf1f4f",
+        "fluxPassage-4": "835bb8cfe746757bdfda48fa5fe08f88dfb895a42b33d8425b976f9d5fffd1cf",
+        "combined-1": "90b34860e5406c624a4c5bf5899895139a416841830f4aafb2135045600a4016",
+        "combined-2": "ab94f3268e4e858508b3008eae6328ef2369e31df70d8c90016bb46224b6ea29",
+        "combined-3": "1098c0caa40d29e06f57bf3cebe725196fb5f73b5452828bc83383be8103331b",
+        "combined-4": "1ee94ea599ef1ac14dc5fa82953d43e1802c307edf26a8f30070a2aaa8813445"
+      }
+    },
+    "clean": {
+      "product": "Chrome/159.0.8154.108",
+      "measures": {
+        "saved-1": {
+          "wall": {"count":9000,"mean":118.45,"deviation":2.69,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":60.75,"deviation":4.07,"clipped":0},
+          "score": {"count":11880,"mean":216.76,"deviation":37.06,"clipped":3325},
+          "standFeet": {"count":27888,"mean":53.67,"deviation":17.88,"clipped":0}
+        },
+        "saved-2": {"carpet":{"count":17280,"mean":79.83,"deviation":6.19,"clipped":0},"tableFoot":{"count":14280,"mean":56.33,"deviation":18.23,"clipped":0}},
+        "saved-3": {"mirrorWall":{"count":12350,"mean":171.03,"deviation":10.24,"clipped":0},"underTable":{"count":5742,"mean":40.65,"deviation":0.93,"clipped":0}},
+        "saved-4": {"bowl":{"count":3190,"mean":153.64,"deviation":56.07,"clipped":474}},
+        "fixture-1": {
+          "wall": {"count":9000,"mean":77.06,"deviation":1.21,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":161.5,"deviation":27.58,"clipped":0},
+          "standFeet": {"count":27888,"mean":37.24,"deviation":13.29,"clipped":0}
+        },
+        "fixture-2": {"carpet":{"count":17280,"mean":60.5,"deviation":1.98,"clipped":0},"tableFoot":{"count":14280,"mean":36.66,"deviation":22.56,"clipped":0}},
+        "fixture-3": {"mirrorWall":{"count":12350,"mean":147.18,"deviation":11.06,"clipped":0},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "fixture-4": {"bowl":{"count":3190,"mean":103.59,"deviation":62.58,"clipped":295}},
+        "upper-1": {
+          "wall": {"count":9000,"mean":114.57,"deviation":2.56,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":54.34,"deviation":1.4,"clipped":0},
+          "score": {"count":11880,"mean":194.34,"deviation":33.19,"clipped":0},
+          "standFeet": {"count":27888,"mean":53.52,"deviation":17.96,"clipped":0}
+        },
+        "upper-2": {"carpet":{"count":17280,"mean":74.05,"deviation":0.94,"clipped":0},"tableFoot":{"count":14280,"mean":47.92,"deviation":17.74,"clipped":0}},
+        "upper-3": {"mirrorWall":{"count":12350,"mean":166.31,"deviation":10.84,"clipped":0},"underTable":{"count":5742,"mean":40.65,"deviation":0.93,"clipped":0}},
+        "upper-4": {"bowl":{"count":3190,"mean":127.35,"deviation":54.81,"clipped":340}},
+        "passage-1": {
+          "wall": {"count":9000,"mean":80.93,"deviation":2.81,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":38.42,"deviation":3.63,"clipped":0},
+          "score": {"count":11880,"mean":184.45,"deviation":31.58,"clipped":0},
+          "standFeet": {"count":27888,"mean":37.4,"deviation":13.35,"clipped":0}
+        },
+        "passage-2": {"carpet":{"count":17280,"mean":67.44,"deviation":8.2,"clipped":0},"tableFoot":{"count":14280,"mean":48.72,"deviation":18.79,"clipped":0}},
+        "passage-3": {"mirrorWall":{"count":12350,"mean":151.91,"deviation":10.49,"clipped":0},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "passage-4": {"bowl":{"count":3190,"mean":130.27,"deviation":59.83,"clipped":394}},
+        "ambient-1": {
+          "wall": {"count":9000,"mean":32,"deviation":0,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":50.51,"deviation":8.37,"clipped":0},
+          "standFeet": {"count":27888,"mean":0,"deviation":0,"clipped":0}
+        },
+        "ambient-2": {"carpet":{"count":17280,"mean":0,"deviation":0,"clipped":0},"tableFoot":{"count":14280,"mean":0,"deviation":0,"clipped":0}},
+        "ambient-3": {"mirrorWall":{"count":12350,"mean":32,"deviation":0,"clipped":0},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "ambient-4": {"bowl":{"count":3190,"mean":59.13,"deviation":1.73,"clipped":0}},
+        "unshadowed-1": {
+          "wall": {"count":9000,"mean":119.19,"deviation":2.74,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":108.54,"deviation":2.67,"clipped":0},
+          "score": {"count":11880,"mean":217.2,"deviation":35.01,"clipped":3360},
+          "standFeet": {"count":27888,"mean":64.58,"deviation":19.42,"clipped":0}
+        },
+        "unshadowed-2": {"carpet":{"count":17280,"mean":85.13,"deviation":0.78,"clipped":0},"tableFoot":{"count":14280,"mean":65.87,"deviation":20.23,"clipped":0}},
+        "unshadowed-3": {"mirrorWall":{"count":12350,"mean":171.03,"deviation":10.24,"clipped":0},"underTable":{"count":5742,"mean":78.02,"deviation":0.8,"clipped":0}},
+        "unshadowed-4": {"bowl":{"count":3190,"mean":153.64,"deviation":56.07,"clipped":474}},
+        "flux40-1": {
+          "wall": {"count":9000,"mean":38.79,"deviation":0.32,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":71.55,"deviation":11.89,"clipped":0},
+          "standFeet": {"count":27888,"mean":10.77,"deviation":4.55,"clipped":0}
+        },
+        "flux40-2": {"carpet":{"count":17280,"mean":24.61,"deviation":1.68,"clipped":0},"tableFoot":{"count":14280,"mean":17.52,"deviation":10.93,"clipped":0}},
+        "flux40-3": {"mirrorWall":{"count":12350,"mean":138.37,"deviation":11.74,"clipped":7828},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "flux40-4": {"bowl":{"count":3190,"mean":114.86,"deviation":54.77,"clipped":1577}},
+        "flux60-1": {
+          "wall": {"count":9000,"mean":42.29,"deviation":0.39,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":81.86,"deviation":13.65,"clipped":0},
+          "standFeet": {"count":27888,"mean":14.62,"deviation":5.95,"clipped":0}
+        },
+        "flux60-2": {"carpet":{"count":17280,"mean":31.71,"deviation":1.99,"clipped":0},"tableFoot":{"count":14280,"mean":22.38,"deviation":13.73,"clipped":0}},
+        "flux60-3": {"mirrorWall":{"count":12350,"mean":152.97,"deviation":6.48,"clipped":12294},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "flux60-4": {"bowl":{"count":3190,"mean":115.51,"deviation":54.98,"clipped":1601}},
+        "flux80-1": {
+          "wall": {"count":9000,"mean":45.71,"deviation":0.56,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":92.07,"deviation":15.4,"clipped":0},
+          "standFeet": {"count":27888,"mean":17.91,"deviation":7.09,"clipped":0}
+        },
+        "flux80-2": {"carpet":{"count":17280,"mean":37.54,"deviation":2.25,"clipped":0},"tableFoot":{"count":14280,"mean":26.41,"deviation":16.03,"clipped":0}},
+        "flux80-3": {"mirrorWall":{"count":12350,"mean":161.41,"deviation":7.34,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "flux80-4": {"bowl":{"count":3190,"mean":115.88,"deviation":55.09,"clipped":1612}},
+        "halfScale-1": {
+          "wall": {"count":9000,"mean":52.44,"deviation":0.7,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":112.24,"deviation":18.9,"clipped":0},
+          "standFeet": {"count":27888,"mean":23.47,"deviation":8.93,"clipped":0}
+        },
+        "halfScale-2": {"carpet":{"count":17280,"mean":47.03,"deviation":2.65,"clipped":0},"tableFoot":{"count":14280,"mean":33.05,"deviation":19.8,"clipped":1}},
+        "halfScale-3": {"mirrorWall":{"count":12350,"mean":169.3,"deviation":2.37,"clipped":12350},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "halfScale-4": {"bowl":{"count":3190,"mean":116.26,"deviation":55.22,"clipped":1636}},
+        "doubleScale-1": {
+          "wall": {"count":9000,"mean":37.1,"deviation":0.17,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":32,"deviation":0,"clipped":0},
+          "score": {"count":11880,"mean":66.34,"deviation":11.01,"clipped":0},
+          "standFeet": {"count":27888,"mean":8.5,"deviation":3.71,"clipped":0}
+        },
+        "doubleScale-2": {"carpet":{"count":17280,"mean":20.31,"deviation":1.45,"clipped":0},"tableFoot":{"count":14280,"mean":14.56,"deviation":9.21,"clipped":0}},
+        "doubleScale-3": {"mirrorWall":{"count":12350,"mean":120.63,"deviation":16.23,"clipped":2522},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "doubleScale-4": {"bowl":{"count":3190,"mean":114.25,"deviation":54.56,"clipped":1544}},
+        "fluxUpper-1": {
+          "wall": {"count":9000,"mean":79.79,"deviation":2.15,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":54.34,"deviation":1.4,"clipped":0},
+          "score": {"count":11880,"mean":114.81,"deviation":19.52,"clipped":0},
+          "standFeet": {"count":27888,"mean":40.24,"deviation":17.13,"clipped":0}
+        },
+        "fluxUpper-2": {"carpet":{"count":17280,"mean":54.89,"deviation":0.34,"clipped":0},"tableFoot":{"count":14280,"mean":36.07,"deviation":13.53,"clipped":0}},
+        "fluxUpper-3": {"mirrorWall":{"count":12350,"mean":170.25,"deviation":7.56,"clipped":12350},"underTable":{"count":5742,"mean":40.65,"deviation":0.93,"clipped":0}},
+        "fluxUpper-4": {"bowl":{"count":3190,"mean":131.87,"deviation":41.67,"clipped":1609}},
+        "fluxPassage-1": {
+          "wall": {"count":9000,"mean":46.15,"deviation":2.28,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":38.42,"deviation":3.63,"clipped":0},
+          "score": {"count":11880,"mean":104.89,"deviation":17.8,"clipped":0},
+          "standFeet": {"count":27888,"mean":14.96,"deviation":6.22,"clipped":0}
+        },
+        "fluxPassage-2": {"carpet":{"count":17280,"mean":43.58,"deviation":12.77,"clipped":0},"tableFoot":{"count":14280,"mean":37.31,"deviation":14.32,"clipped":0}},
+        "fluxPassage-3": {"mirrorWall":{"count":12350,"mean":157.28,"deviation":5.69,"clipped":12340},"underTable":{"count":5742,"mean":0,"deviation":0,"clipped":0}},
+        "fluxPassage-4": {"bowl":{"count":3190,"mean":131.73,"deviation":44.79,"clipped":1611}},
+        "combined-1": {
+          "wall": {"count":9000,"mean":83.66,"deviation":1.97,"clipped":0},
+          "pianoShadow": {"count":4275,"mean":60.75,"deviation":4.07,"clipped":0},
+          "score": {"count":11880,"mean":137.8,"deviation":23.98,"clipped":0},
+          "standFeet": {"count":27888,"mean":40.53,"deviation":16.83,"clipped":0}
+        },
+        "combined-2": {"carpet":{"count":17280,"mean":62.73,"deviation":7.53,"clipped":0},"tableFoot":{"count":14280,"mean":46.38,"deviation":15.79,"clipped":0}},
+        "combined-3": {"mirrorWall":{"count":12350,"mean":174.11,"deviation":7.5,"clipped":12350},"underTable":{"count":5742,"mean":40.65,"deviation":0.93,"clipped":0}},
+        "combined-4": {"bowl":{"count":3190,"mean":148.12,"deviation":38.06,"clipped":1620}}
+      },
+      "settings": {
+        "saved": {"sources":["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"]},
+        "fixture": {"sources":["Entrance fixture 3000 K"]},
+        "upper": {"sources":["Entrance fixture 3000 K","Adjoining room above partition"]},
+        "passage": {"sources":["Entrance fixture 3000 K","Adjoining room through passage"]},
+        "ambient": {"sources":[]},
+        "unshadowed": {"sources":["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"]},
+        "flux40": {"flux":1200,"cd":95.4929658551372,"reference":100,"transmission":0.4,"sources":["Entrance fixture 3000 K"]},
+        "flux60": {"flux":1800,"cd":143.2394487827058,"reference":100,"transmission":0.6,"sources":["Entrance fixture 3000 K"]},
+        "flux80": {"flux":2400,"cd":190.9859317102744,"reference":100,"transmission":0.8,"sources":["Entrance fixture 3000 K"]},
+        "halfScale": {"flux":1800,"cd":143.2394487827058,"reference":50,"transmission":0.6,"sources":["Entrance fixture 3000 K"]},
+        "doubleScale": {"flux":1800,"cd":143.2394487827058,"reference":200,"transmission":0.6,"sources":["Entrance fixture 3000 K"]},
+        "fluxUpper": {"flux":1800,"cd":143.2394487827058,"reference":100,"transmission":0.6,"sources":["Entrance fixture 3000 K","Adjoining room above partition"]},
+        "fluxPassage": {"flux":1800,"cd":143.2394487827058,"reference":100,"transmission":0.6,"sources":["Entrance fixture 3000 K","Adjoining room through passage"]},
+        "combined": {
+          "flux": 1800,
+          "cd": 143.2394487827058,
+          "reference": 100,
+          "transmission": 0.6,
+          "sources": ["Entrance fixture 3000 K","Adjoining room above partition","Adjoining room through passage"]
+        }
+      },
+      "card": [
+        {"distance":1,"lux":100,"diffuse":0.055003948509693146,"specular":0.003183098742738366},
+        {"distance":2,"lux":24.999996185302734,"diffuse":0.013750985264778137,"specular":0.0007957745692692697},
+        {"distance":4,"lux":6.249999046325684,"diffuse":0.0034377463161945343,"specular":0.00019894364231731743},
+        {"distance":8,"lux":1.562499761581421,"diffuse":0.0008594365790486336,"specular":0.000049735910579329357}
+      ],
+      "regions": {
+        "1": {"wall":[210,215,90,100],"pianoShadow":[380,408,45,95],"score":[605,315,165,72],"standFeet":[149,775,168,166]},
+        "2": {"carpet":[300,851,144,120],"tableFoot":[473,822,105,136]},
+        "3": {"mirrorWall":[1260,40,95,130],"underTable":[956,847,99,58]}
+      },
+      "white": [1.76671640675565,0.8455148851507923,0.2726294468684501],
+      "replaced": [657,658,659,711,712],
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "adapter": "metal-3",
+      "hashes": {
+        "saved-1": "feffb5e7fba4e388e3100bf58bf4e3e0566bdb1f0cc7ce3adbfac91c4174cd2a",
+        "saved-2": "83675072b2e2bce4dc026d8181f724b9e597d9de1c2d31767cc36d56bc24eb56",
+        "saved-3": "a11630ad980f9f250d38f52e33e91597a4c79e61f2923d99af53396c70154ee8",
+        "saved-4": "29d71e849cd5876d5e806c34f372bc6dbcb9180ab7dbdb89c446ac243c9122c9",
+        "fixture-1": "33b1c84e918e8d1586c08142dafb7fb60a6639ab99072f73060f2ac270900d47",
+        "fixture-2": "62023b25b0dd386d1e32ad29cbe884b2c5d6de06977eb995a405bffe057103b7",
+        "fixture-3": "929404bc86b31566cdfb6cc1b7accd9987c2af6530bc915722ccd6544a84a573",
+        "fixture-4": "b372ee3af8e4824960a1dff716e943c93fee7bd399f5097f8d89e6ccd6b950b2",
+        "upper-1": "eca886c50b4926b5ed33c6535b2a3569b24ab7bfd605948ade065f9ef300f2a2",
+        "upper-2": "80f8014770ce10101b88607a9ebbde7b4833b4a21d5aab5cad7fbee4080bb7fd",
+        "upper-3": "334d9e2b55e21c187490ac0d79226e028edda0c44766555ca9e992b628d4d0d8",
+        "upper-4": "6540a48234f94a60067b77f32df333719829764a5e57f9ac91c04ab6a18873b6",
+        "passage-1": "dc0484c6d66368fa501ab4069901c7c29b31b29cfde45c75fe846361610588e4",
+        "passage-2": "f03173f128075c7af480a2186078a92a58286d9353e1a99b278a5afdb1ba6d69",
+        "passage-3": "dac5666bcc6efd021d61630fc7b2b858a3dd0f75116f2f17710bdd4f5485b729",
+        "passage-4": "babeacf9e0f71b2710876c36a26b5e029a0fcb6b2e408fecffa86fe34182bfd2",
+        "ambient-1": "bc7784013255da8d255b7c6ef919f34b44b53606e646099315360823f9f3fb0e",
+        "ambient-2": "aff8b8fda90572a6ec2fbbecb0e0f4befb6c34e160c64fc132c991225db31d99",
+        "ambient-3": "1c3e78453145098b2a2f9ca8e02cd2343aca2af7e7599d50983b2121bde220cd",
+        "ambient-4": "1eb95f550d913cd20c57a7706edb5dc3db0741e00997e0bbfd044495f7f024f5",
+        "unshadowed-1": "dc269d42d4fd16d18b11a646eca90718d30ce9455b60dd67548f6d450818c7c6",
+        "unshadowed-2": "ec0d7b769f8de0221c4d8bb761495518cc207f2e04750cf966c17d8914e9d7e3",
+        "unshadowed-3": "bfc43965709d4775adc17e04e67bbaefb136dac013a4ab19325a7f500fca081d",
+        "unshadowed-4": "57cd8dd4dd620942905e40664ae76c2a229ee737641b7687bc052ea38e11bb25",
+        "flux40-1": "46314ff5a13ff24ea00ebdb0e9267ef05f91f67aa38618276dbb28231a7352a5",
+        "flux40-2": "5231cb99ee55909d40deea789f592a97317167ec61226a1ae0732f3abebe9a44",
+        "flux40-3": "da4dfe905d255805fb2f69f8c7ac67f11581f27d27916ef6641fe234da95abcc",
+        "flux40-4": "a9fe9902c432485d222df3499923fcc5ea7bce8f2d71727d5616a7fd83701b70",
+        "flux60-1": "6b65dbcbea15535d4c73e3a737ae1e40a4a07a147c43b2ae9076b112eca6eb9e",
+        "flux60-2": "48a4e81aca5e25944f7c107414b113e036c61cd498f6df509dcf0492c22e5961",
+        "flux60-3": "14f62c5620ad6d284747ab2fa74a085c3e82797c13f547f56032c4084af24bab",
+        "flux60-4": "fb55f077e57378c529ad88787f5e076b4075843b0f8908e5d1ba90e5da9099da",
+        "flux80-1": "6afa2b3d4ca7019e6f2b706eeeb48ff3381995b99a403d475d2bc0ba6f9257ad",
+        "flux80-2": "046b9513f86e2b6292625e77340d0898d2c0663b1ccafae4d1e7563ebb204fb3",
+        "flux80-3": "9f74b90b6c026c85adb0a096195c2ab306aa3d85a2aac4e0a56e77d5f176ea47",
+        "flux80-4": "fc081c0efe68209f367078a23a7634d7f666ea96f4aa29d53ae32e19bcd2a745",
+        "halfScale-1": "cb3242a27bc61be024b4d3644d1b531fade9a357689d84d83e0dda0a95f5698d",
+        "halfScale-2": "e4ad4218ea7bdd8b8c4c616801eed5b77395263cdacd2fc560f01a9f1ca7bfb0",
+        "halfScale-3": "7955fa3cdbf781e015018cbb7f631d72ec27d29a63a55626843e468014cdb5f7",
+        "halfScale-4": "d1bd177378fb0dabe2bb07689dc87d313fef421f2031b40cd0398107f306e744",
+        "doubleScale-1": "a1ef23c67179227a8ee42747b884920ee709c7c36200ecba1728f68eb54268ca",
+        "doubleScale-2": "b1001bb10525f28b3048b37b7118b47c1c8e156eef85ee7453ba264c2112acb8",
+        "doubleScale-3": "f5801b7e154cccda6bc9ac0dd901af89421df9653a1fd85b9930f4fb79d2c3c0",
+        "doubleScale-4": "fd7c7ec40e8741c87ce0d9358b84d809ccc46d10186412ba4a4e1a77b78a3dff",
+        "fluxUpper-1": "4033dbbd77ce10f798347c42dbcb1d9afe841a8eec3b41e50fc40fba4f664446",
+        "fluxUpper-2": "132c807750fde0b15d3906425d9fd71f0ac8a5fca5f30f36c9b8bd9957cb5e8f",
+        "fluxUpper-3": "bf1019dfb3559537f0abc467c6e6a98be5d254a6430bc14edb054c33a42f7981",
+        "fluxUpper-4": "7e1176f9095852379d813312ca00a74c8822bec2ef4b851cd2a15bb8d078203f",
+        "fluxPassage-1": "21c73472c58a8a05ddfc0e2312ba5dfaa3fefe9ac09c0bca14b1b4c8647b7d03",
+        "fluxPassage-2": "a55f607e58bc5d535d349e3c710889629c33d201cd97a67879bad239ed7026e9",
+        "fluxPassage-3": "67bd335493d2d5795d0c4fbc94371a85cd07a637c3b970994b021fd663cee0ae",
+        "fluxPassage-4": "5d621bc7f39785f92058418a636dfbaa350b12876b06d8094daa3730b9cce9a3",
+        "combined-1": "28f268deb80146d596b766fa2ced79fa541985a8407dd42ca0fd0d1da55440e5",
+        "combined-2": "1a2d3c74f56918514a60b587d89611eb513c5f7d52f74c94c0aef8b804a91d8a",
+        "combined-3": "7b0d85e8b426eb91ebd3c60771482dfa1569a1e79cc92e8288850f913d0c1fd0",
+        "combined-4": "ffe841d87c06e71451452a1c60de5ab4be7bb1920117d2c271fe3ff695c51159"
+      }
+    }
+  }
+}

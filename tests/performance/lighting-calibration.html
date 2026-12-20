@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Lighting calibration</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:20px;max-width:1300px;background:#18191b;color:#faf3e9;font:15px system-ui}
+h1{font:normal 28px Georgia;margin:0}
+header,footer,section,label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer{justify-content:space-between}
+section{justify-content:center;margin-top:16px}
+button,select{font:inherit;padding:7px;border:1px solid #58585b;background:#26272a;color:inherit;border-radius:6px}
+select{max-width:85vw}
+button{cursor:pointer}
+button:hover{border-color:#f3c580}
+figure{width:min(100%,max(380px,calc(115vh - 310px)));aspect-ratio:4/3;position:relative;margin:12px auto}
+img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;background:white;width:1px;top:0;bottom:0}
+input{flex:1;accent-color:#efbb76}
+p{color:#c7c2ba;text-align:center;font-size:14px;margin:10px auto}
+</style>
+<main>
+<header><h1>The Music Room · Lighting calibration</h1>
+<label>View <select id="view">
+<option value="1">Piano</option><option value="2">Map</option><option value="3">Entrance</option>
+<option value="4">Bowl · tilted entrance</option>
+</select></label></header>
+<section id="choices"></section>
+<figure><img id="right" alt="Right view"><img id="left" alt="Left view"><div id="bar"></div></figure>
+<footer><button id="a">Left only</button>
+<input id="split" type="range" aria-label="Comparison divider" value="50"><button id="b">Right only</button></footer>
+<p id="status"></p>
+<p>Drag to compare. Clean replaces five surface textures with flat gray. Flux tests use 3000 K and 100 lx per unit unless marked.
+The two spill lights retain their saved settings.</p>
+</main>
+<script>
+const get = id => document.getElementById(id)
+const view = get('view'), split = get('split')
+const lights = {saved:'Saved rig',fixture:'Fixture alone',upper:'Fixture + upper spill',passage:'Fixture + passage',
+  ambient:'Lights off',unshadowed:'Saved · shadows off',flux40:'1200 lm',flux60:'1800 lm',flux80:'2400 lm',
+  halfScale:'1800 lm · 50 lx/unit',doubleScale:'1800 lm · 200 lx/unit',fluxUpper:'1800 lm + upper spill',
+  fluxPassage:'1800 lm + passage',combined:'1800 lm + both spills'}
+function chooser(id, label, entries){
+  const select = document.createElement('select')
+  select.id = id
+  for(const [value, name] of Object.entries(entries)) select.add(new Option(name, value))
+  const container = document.createElement('label')
+  container.append(label,select)
+  get('choices').append(container)
+  select.onchange = show
+  return select
+}
+for(const side of ['Left','Right']){
+  chooser(side,side,{original:'Original',clean:'Clean',photo:'Photo'})
+  chooser(side+'Light','',lights).setAttribute('aria-label',side+' lighting')
+}
+get('Right').value = 'clean'
+function divide(){
+  get('left').style.clipPath = 'inset(0 '+(100-split.value)+'% 0 0)'
+  get('bar').style.left = split.value+'%'
+  get('bar').hidden = +split.value === 100 || +split.value === 0
+}
+function show(){
+  get('status').textContent = ''
+  for(const side of ['Left','Right']){
+    const material = get(side), light = get(side+'Light'), image = get(side.toLowerCase())
+    material.options[2].disabled = view.value === '4'
+    if(material.options[2].disabled && material.value === 'photo') material.value = 'original'
+    light.disabled = material.value === 'photo'
+    image.onerror = () => { get('status').textContent = 'Missing local file '+image.getAttribute('src') }
+    image.src = light.disabled ? 'photo-'+view.value+'.jpg' : material.value+'-'+light.value+'-'+view.value+'.webp'
+  }
+  divide()
+}
+view.onchange = show
+split.oninput = divide
+get('a').onclick = () => {split.value = 100; divide()}
+get('b').onclick = () => {split.value = 0; divide()}
+show()
+</script>
+</html>

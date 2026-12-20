@@ -16,10 +16,15 @@ const output = argv[2];
 assert(output, 'Supply an output directory');
 await mkdir(output, { recursive: true });
 const archive = JSON.parse(await readFile(new URL('./rendering-r2.6.8.4.json', import.meta.url), 'utf8'));
+const calibration = argv.includes('--calibration');
+const reference = calibration
+  ? JSON.parse(await readFile(new URL('./rendering-r2.8.0.json', import.meta.url), 'utf8')) : archive;
 const projects = await roomFingerprints();
-for (const [id, control] of Object.entries(archive.projects)) assert.deepEqual(projects[id], control);
+for (const [id, control] of Object.entries(reference.projects)) assert.deepEqual(projects[id], control);
 assert.equal(projects[20]?.name, 'The Music Room — Environment Review');
-const audit = JSON.parse(execFileSync(execPath, ['tests/performance/room-copy.mjs', '--review', '19', '20']));
+const ids = calibration ? ['20', '21'] : ['19', '20'];
+if (calibration) assert.equal(projects[21]?.name, 'The Music Room — Lighting Calibration');
+const audit = JSON.parse(execFileSync(execPath, ['tests/performance/room-copy.mjs', '--review', ...ids]));
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 const runs = [];
@@ -52,6 +57,7 @@ try {
       assert.equal(result.residentBytes, archive.trials[0].base);
       assert.deepEqual(result.lights.slice().sort(), ['Adjoining room above partition',
         'Adjoining room through passage', 'Entrance fixture 3000 K']);
+      if (calibration) assert.deepEqual(result.captures, reference.baseline.captures, 'Changed R2.8.0 captures');
       baseline ??= result;
       assert.deepEqual(result, baseline, 'Changed baseline for project ' + project);
       runs.push({ project, scene, reverse });
