@@ -197,4 +197,28 @@ The archive records GPU frame, pass and shadow times as median and p95 in ms. Me
 
 ## R2.7.6 — Integration decision
 
-Decide independently for each technique. Recommend opt-in integration only when a repeatable visual gain survives motion, fallback and lifetime checks within budget. If a useful feature misses a gate, record the failing view, measured cost and a narrower experiment. Defer features without a clear gain. Record the recommendation before R2.8. Any production adoption needs a separate plan for authoring, persistence, runtime control, diagnostics and migration.
+Completed December 19, 2026. **Revise the planar mirror prototype and defer screen-space reflections.** Both remain isolated experiments. Proceed to R2.8 without waiting for further reflection work. The [matched results](#matched-results) support separate decisions under the [original budgets](#resource-and-frame-budgets).
+
+### Planar mirror — revise
+
+The live mirror solves a visible problem. During the [entrance sweep](#entrance-results), the reflected door and blinds move relative to the frame even when the main camera cannot see them directly. Hidden views skip capture, and disabling the override restores the photographic insert. Keep 192 × 240 as the comparison size. Reducing it to 96 × 120 already lost casing and switch detail.
+
+The fixed entrance stayed under the GPU limit but added a median 4.82 ms to frame p95. With the table moving, two of four enabled runs exceeded 16.67 ms. The worst GPU and host p95 values reached 18.87 and 5.6 ms respectively. The visible mirror added 252 draws even though the image occupies about 2% of the frame. The moving control also rebuilt three shadows per edit. These measurements do not isolate how much time culling could save.
+
+**Next experiment if resumed.** Compare full replay with conservative batch culling against the reflected camera's clipped frustum. Keep the target size, lighting, shadow updates and composite fixed. Retain batches with uncertain bounds and include objects outside the main view. Measure culling time, submitted draws and whole-frame cost against both full replay and the disabled control. Require matching reflected pixels through the sweep, close view, moving object, cuts and screen exit. Check that bounds update when geometry moves. Stop if the savings do not justify the added CPU work.
+
+### Screen-space reflections — defer
+
+The tabletop gains recognizable sheet music and trim, but the wood looks too sharp. The bench and leather gain little. The fixture fades correctly as it leaves the frame, removing the very detail needed in the entrance view. Keep the existing global and local probe paths available for off-screen light.
+
+All 48 enabled GPU p95 measurements exceeded budget, from 17.76 to 32.18 ms. The moving global case added a median 10.45 ms and reached a 33.4 ms callback p95. A local probe still left a median 8.19 ms increase during motion. The unexplained 2,218 and 1,414.6 ms preparation delays also remain open.
+
+**Revisit only for a specific visible reflection that probes miss.** First measure the half-resolution source alone with tracing disabled. If it leaves enough frame time, test roughness-filtered tracing restricted to the projected tabletop against the same probe-only control. Require a visible improvement through motion and fixture exit, and profile cold preparation separately. Keep the current fixture for regression checks.
+
+### Conditions for integration
+
+Repeat the paired trials in both orders and durations before reconsidering either technique. Investigate paired GPU p95 increases above 0.50 ms. Require GPU p95 ≤ 16.67 ms, host p95 ≤ 5 ms, callback p95 ≤ 17 ms, at most 1% of intervals over 25 ms and stable queue depth. Investigate preparation over 100 ms. Verify unchanged disabled pixels and counters, memory limits during replacement, safe fallback under allocation pressure and recovery after device loss. The drained resize checks alone do not establish those guarantees.
+
+Any production proposal needs a separate plan covering opt-in authoring, persistence and migration of existing scenes, runtime controls, diagnostics and resource ownership. For the mirror, also resolve directional shadow coverage, projected decals and coexistence with probe capture.
+
+**R2.8 handoff.** Use a separate working copy of the corrected night scene with the saved photographic mirror, zero global intensity and no saved probe. Leave both prototypes out of the baseline. Label any probe comparison separately. Record the fixed mirror's lack of parallax and the off-screen fixture limitation when reviewing the three cameras.
