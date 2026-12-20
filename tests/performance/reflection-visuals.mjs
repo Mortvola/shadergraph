@@ -4,28 +4,7 @@ import { check } from '../inspector/input.mjs';
 import { counters } from './render-counters.mjs';
 import { names } from './room-fixture.mjs';
 import './reflection-review.mjs';
-
-// Original 1400x1050 Output pixels. These rectangles are inspection patches,
-// not semantic masks. Use the full-frame difference for other camera poses.
-const regions = {
-  0: { piano: [460, 357, 375, 62], bench: [608, 568, 199, 34], leather: [1170, 440, 102, 62] },
-  1: { tabletop: [600, 688, 80, 62] },
-  2: { tabletop: [878, 651, 149, 58], leather: [414, 395, 126, 53], bench: [612, 782, 82, 59] },
-};
-
-function difference(a, b, [x, y, width, height] = [0, 0, 1400, 1050]) {
-  let changed = 0, strong = 0, peak = 0, energy = 0;
-  for (let j = y; j < y + height; j++) {
-    for (let i = (j * 1400 + x) * 4, end = i + width * 4; i < end; i += 4) {
-      const delta = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
-      if (delta) changed++;
-      if (delta >= 8) strong++;
-      peak = Math.max(peak, delta);
-      energy += delta;
-    }
-  }
-  return { changed, strong, peak, mean: +(energy / (width * height)).toFixed(4) };
-}
+import { difference, regions } from './room-pixels.mjs';
 
 // Count only targets created by the experiment. The shared G-buffer belongs
 // to the renderer and is rebuilt independently on resize.

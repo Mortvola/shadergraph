@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Environment review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:18px;max-width:1250px;background:#171819;color:#f6f0e8;font:15px system-ui}
+h1{font:normal 28px Georgia;margin:4px 0 16px}
+header,footer{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+label{display:flex;align-items:center;gap:8px}
+button,select{font:inherit;padding:7px 11px;border:1px solid #555;background:#26272a;color:inherit;border-radius:6px}
+select{max-width:85vw}
+button{cursor:pointer}
+button:enabled:hover{border-color:#f3c580}
+button:disabled{opacity:.5}
+figure{width:min(100%,calc(95vh - 210px));min-width:min(380px,100%);aspect-ratio:4/3;position:relative;margin:14px auto}
+img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;background:white;width:1px;top:0;bottom:0}
+footer{justify-content:center}
+input{min-width:90px;accent-color:#efbb76}
+#split{flex:auto;max-width:430px}
+p{color:#c7c2ba;text-align:center;font-size:14px}
+</style>
+<main>
+<h1>The Music Room · Environment review</h1>
+<header>
+<label>Camera <select id="view"><option value="1">Piano</option><option value="2">Map</option><option value="3">Entrance</option></select></label>
+<label>Compare <select id="pair">
+<option value="photo global">Reference / Saved</option>
+<option value="photo local">Reference / Local probe</option>
+<option value="global local">Saved / Local probe</option>
+<option value="global hdr">Saved / HDR 45°</option>
+<option value="hdr rotated">HDR 45° / HDR 135°</option>
+<option value="global pbr-global">Legacy upholstery / PBR upholstery</option>
+<option value="pbr-global pbr-local">PBR upholstery / PBR with probe</option>
+<option value="pbr-hdr pbr-rotated">PBR HDR 45° / PBR HDR 135°</option>
+<option value="local hidden">Full probe / Fixture omitted from capture</option>
+</select></label>
+<label>Camera X <input id="step" type="range" min="-3" max="3" value="0"><output id="distance"></output></label>
+<button id="play">Play motion</button>
+</header>
+<figure><img id="right" alt="Right comparison"><img id="left" alt="Left comparison"><div id="bar"></div></figure>
+<footer><button id="a"></button><input id="split" type="range" aria-label="Comparison divider" value="50"><button id="b"></button></footer>
+<p>Drag the divider or click a label for the full frame. Motion uses seven rendered poses. Photographs and static controls use the saved pose. HDR intensity is 0.12 in rotation tests. The fixture test keeps the light on.</p>
+</main>
+<script>
+const get = id => document.getElementById(id)
+const view = get('view'), pair = get('pair'), step = get('step'), split = get('split'), play = get('play')
+let timer, direction = 1
+function divide(){
+  get('left').style.clipPath = 'inset(0 ' + (100 - split.value) + '% 0 0)'
+  get('bar').style.left = split.value + '%'
+}
+function show(){
+  const labels = pair.selectedOptions[0].text.split(' / ')
+  get('distance').textContent = (step.value * 6) + ' cm'
+  pair.value.split(' ').forEach((mode,i) => {
+    const image = get(i ? 'right' : 'left')
+    image.alt = get(i ? 'b' : 'a').textContent = labels[i]
+    image.src = mode + '-' + view.value + (Number(step.value) ? '_' + step.value : '') +
+      (mode === 'photo' ? '.jpg' : '.webp')
+  })
+  divide()
+}
+function stop(){
+  clearInterval(timer)
+  timer = undefined
+  play.textContent = 'Play motion'
+}
+function change(){
+  stop()
+  const fixture = pair.value.endsWith(' hidden')
+  if (fixture) view.value = '3'
+  view.disabled = fixture
+  step.disabled = play.disabled = fixture || pair.value.startsWith('photo ')
+  step.value = 0
+  show()
+}
+play.onclick = () => {
+  if(timer) return stop()
+  play.textContent = 'Pause'
+  timer = setInterval(() => {
+    if(Math.abs(Number(step.value)) === 3) direction = -Math.sign(Number(step.value))
+    step.value = Number(step.value) + direction
+    show()
+  }, 330)
+}
+step.oninput = () => { stop(); show() }
+view.onchange = pair.onchange = change
+get('a').onclick = () => { split.value = 100; divide() }
+get('b').onclick = () => { split.value = 0; divide() }
+split.oninput = divide
+const reference = new Image()
+reference.onerror = () => {
+  for (const option of pair.options) if (option.value.startsWith('photo ')) option.disabled = true
+  if (pair.selectedOptions[0].disabled) {
+    pair.value = 'global local'
+    change()
+  }
+}
+reference.src = 'photo-1.jpg'
+change()
+</script>
+</html>
