@@ -1,8 +1,8 @@
 # Rendering design and implementation plan
 
-**Status — [R2.8.2 performance review complete](rendering-r2.8.md#r282--performance-review), December 20, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R2 environment review complete with open visual and performance issues](rendering-r2.8.md#r283--final-assessment), December 20, 2026.** See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
-**Recommended sequence.** Complete the R2.8 Music Room review. Use the R2.6.8 findings to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. R4 retains its camera rendering scope.
+**Recommended sequence.** Use the [R2 findings](rendering-r2.8.md#r3-priorities) to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. R4 retains its camera rendering scope.
 
 ## Evidence from the Music Room
 
@@ -349,18 +349,21 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
   - [x] **R2.7.4 — Roughness, edge fading and fallback.** [Material and fallback checks](rendering-r2.7.md#reflection-blending-results).
   - [x] **R2.7.5 — Visual and performance comparisons.** [Matched Music Room results](rendering-r2.7.md#matched-results).
   - [x] **R2.7.6 — Findings and integration decisions.** [Revise the planar mirror prototype and defer SSR](rendering-r2.7.md#r276--integration-decision).
-- [ ] **R2.8 — [Music Room review](rendering-r2.8.md).** Use the separate Environment Review project.
+- [x] **R2.8 — [Music Room review](rendering-r2.8.md).** Preserve the Environment Review project as the nighttime control.
   - [x] **R2.8.0 — [Working copy and baseline](rendering-r2.8.md#r280--working-copy-and-baseline).** Verify independent assets and reproduce the three saved views.
   - [x] **R2.8.1 — [Visual review](rendering-r2.8.md#r281--visual-review).** All three cameras compared. Bench highlight motion remains inconclusive.
   - [x] **R2.8.2 — [Performance review](rendering-r2.8.md#r282--performance-review).** Memory and release checks passed. Piano lighting costs and HDR startup delays remain open.
-  - [ ] **R2.8.3 — Final assessment.** Record regressions, defaults, remaining technical debt and R3 priorities.
+  - [x] **R2.8.3 — [Final assessment](rendering-r2.8.md#r283--final-assessment).** Retain current defaults and track [outstanding work](rendering-r2.8.md#outstanding-work).
 
 **Acceptance.** Moving the camera changes highlights from indoor lighting on the bench and leather. Rotating the environment moves the highlights. Off-screen geometry has a predictable fallback. Record probe update costs separately from steady playback.
+
+**Outcome.** Partial visual acceptance. Bench highlight motion remains inconclusive and the piano view still has GPU budget misses. See the [acceptance review](rendering-r2.8.md#acceptance-and-regressions).
 
 ### R3 — Lighting and shadows
 
 - [ ] Use the [interior audit](rendering-r2.6.8.md) to evaluate photometric units, color temperature, distance attenuation and area emitters. Compare direct light and ceiling bounce separately.
 
+- [ ] Measure moving-caster shadow invalidation and uploads against the [15 cm table test](rendering-r2.6.8.md#performance-and-integrity) before increasing shadow quality.
 - [ ] Evaluate the position, size and brightness of indoor light sources. Reserve window illumination for the separate daylight study. Evaluate source radius, shadow filtering and contact-hardening shadows for applicable light types.
 - [ ] Compare screen-space ambient occlusion (SSAO) and ground-truth ambient occlusion (GTAO). Evaluate contact shadows separately. Provide quality and cost controls.
 
@@ -418,4 +421,4 @@ Follow the [environment architecture and playback baseline](rendering-r2.0.md). 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Complete the [R2.8.3 final assessment](rendering-r2.8.md#remaining-review) and record defaults, outstanding issues and R3 priorities.
+**Next step.** Begin [R3 direct-light calibration](rendering-r2.8.md#r3-priorities) on a separate copy of the nighttime control.

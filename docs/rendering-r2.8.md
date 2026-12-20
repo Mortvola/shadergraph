@@ -1,6 +1,6 @@
 # R2.8 — Music Room environment review
 
-December 19, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Nighttime study](rendering-r2.6.8.md) · [Reflection decisions](rendering-r2.7.md#r276--integration-decision)
+December 19–20, 2026 · [Rendering plan](rendering-system.md#r2--environment-rendering) · [Nighttime study](rendering-r2.6.8.md) · [Reflection decisions](rendering-r2.7.md#r276--integration-decision)
 
 ## R2.8.0 — Working copy and baseline
 
@@ -171,8 +171,41 @@ The separate counter run used the entrance view with 180 measured intervals per 
 - The room peaked at 34,062,320 logical bytes. With a probe, resident usage was 21,282,816 bytes and total allocation was 24,175,000 bytes immediately after capture, including retiring resources. Both the 24 MiB steady and 64 MiB peak limits held. Clearing the probe returned allocation to 17,088,496 bytes.
 - A preview lease held the same cube through scene closure. All three scene uniforms were destroyed. Releasing the last lease left the device-owned 262,144-byte BRDF table. The separate Inspector-only run peaked at 33,800,176 bytes, submitted zero idle frames, destroyed all 60 tracked buffers and textures, and ended at zero bytes. These are logical resource counts. Driver overhead and physical memory reclamation are outside this measurement.
 
-All six room fingerprints matched before and after each study. No saved settings changed. R2.8.3 should carry forward the piano lighting cost, the sporadic map and entrance misses, HDR startup delay and probe refresh cost alongside the [visual limitations](#bench-and-leather).
+All six room fingerprints matched before and after each study. No saved settings changed.
 
-## Remaining review
+## R2.8.3 — Final assessment
 
-- **R2.8.3 — Final assessment.** Record regressions, recommended defaults, remaining technical debt and priorities for R3. Verify the original rooms again.
+**Complete the R2 review and proceed to R3 with the current defaults.** The environment system preserves the unassigned rendering path and supports optional indoor reflections. Visual acceptance is partial, and the piano view still misses the 60 Hz GPU target. Keep the review projects unchanged so later lighting experiments have a stable reference.
+
+### Acceptance and regressions
+
+| Check | Finding | Decision |
+| --- | --- | --- |
+| Existing scenes | All three unassigned PNGs matched the direct controls. The 42 saved and probe captures matched the earlier night study. Batches and steady uploads were unchanged. | No rendering or submission regression detected in these controls. |
+| Camera movement and rotation | The temporary PBR leather showed a moving band. Bench motion remained inconclusive. Positive HDR rotation moved highlights on the piano and changed both PBR patches. The saved Lit seat and leather patches showed no response. | [Partial acceptance](#bench-and-leather). Keep the original finishes. Require visible motion on the bench before closing this item. |
+| Off-screen reflections | The [probe response persisted](#fixture-exit-and-fallback) when the fixture left the screen. Disabling the probe restored all three saved views. | Retain [box fade and global fallback](rendering-r2.6.md#r264--box-projection-influence-and-fallback). The fixed mirror still lacks parallax. |
+| Steady playback | The probe added a median 4.69 ms to piano GPU frame p95. Three of four runs exceeded 16.67 ms. Positive HDR exceeded the target twice at the piano and once at the entrance. | The [frame budget](#playback-results) remains open. Callback cadence alone cannot establish smooth presentation. |
+| Preparation and lifetime | The first probe refresh took 94.1 ms and repeats took 40.3–49.3 ms with a diagnostic fence. Static playback did no environment preparation. Allocation and release checks passed. | Keep refresh manual. The extra fence and different sampling controls prevent a direct regression claim against R2.6.8.4. |
+
+On December 20 the [read-only fingerprint check](../tests/performance/room-fingerprints.mjs) matched projects 12, 14, 17, 18, 19 and 20 individually against the [R2.8.0 archive](../tests/performance/rendering-r2.8.0.json), including their asset files and scene trees. The offline visual, playback, lifetime and R2.7 reflection checks also passed. This assessment uses the recorded trials on one Metal 3 device.
+
+### Recommended defaults
+
+- **New scenes.** Keep the [schema defaults](../src/Properties/SceneEnvironment.ts) of no HDR asset, intensity 1, yaw 0°, Default background and background intensity 1. Leave local probes unassigned until explicitly added. An unassigned scene avoids the 17,088,496 resident bytes observed with the study panorama at zero intensity.
+- **Night reference.** Preserve the assigned Lebombo map at zero intensity and 45° yaw, Default background, no active probe, original materials and photographic mirror. Keep the 3000 K fixture and both adjoining-room contributions. The window and hallway remain dark. Treat positive HDR and PBR upholstery as diagnostics.
+- **Optional reflections.** Use one manually refreshed box probe where the visual benefit warrants its cost. Keep the [R2.7 decisions](rendering-r2.7.md#r276--integration-decision) in force. Revise planar capture in isolation if resumed and defer screen-space reflections.
+
+### Outstanding work
+
+1. **Frame cost.** Isolate deferred lighting at the piano with the same camera and warmed resources. Repeat both orders and durations, including the saved map and HDR entrance outliers. Check a visible editor session as well. Retain the [R2.0 thresholds](rendering-r2.0.md#proposed-performance-checks-for-r28) and report misses per view.
+2. **Startup and refresh.** Profile decode scheduling and pipeline preparation independently. First assignment took 285.8 ms to become ready and the first preview took 325.4 ms. Check UI responsiveness during loading and manual capture. Preserve shared ownership and the [release checks](#edits-and-lifetime).
+3. **Materials and coverage.** Test leather normals and spatial roughness, then inspect the bench under a calibrated finite light. Hold exposure and camera motion fixed. Extend the probe sweep through the partition opening before making claims about coverage beyond the room.
+
+### R3 priorities
+
+Start with the [interior lighting audit](rendering-r2.6.8.md#r3-experiments-in-priority-order) on a separate copy. Keep the three reference cameras fixed and remove baked lighting from test surface colors.
+
+1. Calibrate the direct fixture at 3000 K with recorded white balance and exposure. Treat the two bulbs’ combined 3,000 lm rating as input before fixture losses. Compare the bowl, mirror wall, score and piano with adjoining-room spill isolated.
+2. Bound shadow update cost before increasing sample counts. The [moving-table study](rendering-r2.6.8.md#performance-and-integrity) raised draws from 253 to 3,594. Count invalidated shadow faces and uploads during the same 15 cm move. Verify the old shadow disappears and the new one follows the table.
+3. Compare a point source and finite emitter at equal total power using the 13-inch bowl as a size reference. Check the piano shadow, stand and stool contacts, thin edges and blinds during motion.
+4. Compare contact shading with AO off, SSAO and GTAO. Evaluate ceiling bounce and adjoining-room spill independently. Leave authored exposure and tone mapping to R4 and residual indirect lighting to the R6 bake study.
