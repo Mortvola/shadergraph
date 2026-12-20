@@ -13,7 +13,7 @@ const read = (name, suffix) => JSON.parse(readFileSync(argv[2] ? join(argv[2], n
 const { projects, trials } = read('report', '');
 const visuals = read('visuals', '-visuals');
 assert.deepEqual(visuals.projects, projects);
-assert.equal(Object.keys(projects).length, 5);
+for (const id of [12, 14, 17, 18, 19]) assert(projects[id], 'Missing control project ' + id);
 assert.equal(trials.length, 16);
 for (const mode of ['mirror', 'global', 'local', 'none', 'hdr']) {
   const { hashes, measurements, released, resize, peakBytes } = visuals.reviews[mode];

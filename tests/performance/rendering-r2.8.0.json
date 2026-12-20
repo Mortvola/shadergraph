@@ -1,0 +1,219 @@
+{
+  "projects": {
+    "12": {
+      "name": "The Music Room",
+      "responses": 89,
+      "sha256": "9e7410581ce4fd7948f8a687a0b4b5e8b854d1bcd9cc6f8bc5c23a74cfeb28f2"
+    },
+    "14": {
+      "name": "The Music Room — Geometry Study",
+      "responses": 310,
+      "sha256": "29ef38d8ae4b8ba65c02ebd156d733138f820fe513d598d44ee59316160bf3cc"
+    },
+    "17": {
+      "name": "The Music Room — PBR Study",
+      "responses": 346,
+      "sha256": "0ab957933d13b106e0b5e1e7b80d3d1320489df9f257ec97ad33b0876751dfbf"
+    },
+    "18": {
+      "name": "The Music Room — Diffuse Environment Study",
+      "responses": 348,
+      "sha256": "bdd42257d37a6786eea75426cdbe7bfcbb2a117f92beed562fbf8e3d6cf7aeac"
+    },
+    "19": {
+      "name": "The Music Room — Interior Lighting Study",
+      "responses": 348,
+      "sha256": "93e525618af60ba67b88b735f1e2827e939ce931177a8097f075d7c6d69634ba"
+    },
+    "20": {
+      "name": "The Music Room — Environment Review",
+      "responses": 348,
+      "sha256": "dd2fac95f67036799a909191766e2c4a4582fa1a21f2231cb347ba7dd014e6cd"
+    }
+  },
+  "audit": {
+    "source": {
+      "project": 19,
+      "scene": 258,
+      "folder": 1263,
+      "root": 1276922264,
+      "camera": 217350773,
+      "environment": {
+        "assetId": 5,
+        "intensity": 0,
+        "rotation": 0.7853981633974483,
+        "backgroundMode": "Default",
+        "backgroundIntensity": 1
+      },
+      "revision": 2
+    },
+    "copy": {
+      "project": 20,
+      "scene": 259,
+      "folder": 1506,
+      "root": 353405512,
+      "camera": 1126844937,
+      "environment": {
+        "assetId": 6,
+        "intensity": 0,
+        "rotation": 0.7853981633974483,
+        "backgroundMode": "Default",
+        "backgroundIntensity": 1
+      },
+      "revision": 1
+    },
+    "counts": {
+      "entry": 243,
+      "environment": 1,
+      "material": 132,
+      "shader": 3,
+      "texture": 101,
+      "scene": 1,
+      "node": 1301,
+      "object": 1301
+    },
+    "panorama": {
+      "key": "Lebombo 2K.hdr",
+      "name": "Lebombo 2K.hdr",
+      "width": 2048,
+      "height": 1024,
+      "importerVersion": 1
+    },
+    "components": 2531
+  },
+  "runs": [
+    {
+      "project": 19,
+      "scene": 258,
+      "reverse": false
+    },
+    {
+      "project": 20,
+      "scene": 259,
+      "reverse": false
+    },
+    {
+      "project": 20,
+      "scene": 259,
+      "reverse": true
+    },
+    {
+      "project": 19,
+      "scene": 258,
+      "reverse": true
+    }
+  ],
+  "baseline": {
+    "product": "Chrome/159.0.8154.108",
+    "adapter": "metal-3",
+    "width": 1400,
+    "height": 1050,
+    "cameras": [
+      {
+        "name": "Reference Photo",
+        "fieldOfView": 52.3,
+        "translate": [
+          -0.83,
+          1.46,
+          2.45
+        ],
+        "rotate": [
+          -0.286,
+          -0.244,
+          -0.079
+        ]
+      },
+      {
+        "name": "Reference Photo 2",
+        "fieldOfView": 52.2,
+        "translate": [
+          1.158,
+          1.425,
+          2.53
+        ],
+        "rotate": [
+          -0.278,
+          0.584,
+          0.155
+        ]
+      },
+      {
+        "name": "Reference Photo 3",
+        "fieldOfView": 54,
+        "translate": [
+          -1.385,
+          1.48,
+          -1.293
+        ],
+        "rotate": [
+          0.496,
+          -2.321,
+          0.367
+        ]
+      }
+    ],
+    "lights": [
+      "Entrance fixture 3000 K",
+      "Adjoining room above partition",
+      "Adjoining room through passage"
+    ],
+    "placements": 1205,
+    "batches": 251,
+    "residentBytes": 17088496,
+    "writes": {
+      "global-1": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "direct-1": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "global-2": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "direct-2": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "global-3": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "direct-3": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      }
+    },
+    "captures": {
+      "global-1": "a5b55f929de4d78419356f088946bee9ca44daa163f5d043a24c1598daa8a594",
+      "direct-1": "a5b55f929de4d78419356f088946bee9ca44daa163f5d043a24c1598daa8a594",
+      "archive-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42",
+      "global-2": "cc64145c9b6572f6d27bf3cda4ecd849adb0f89f3ec61b95fd845dcb69f5aaa2",
+      "direct-2": "cc64145c9b6572f6d27bf3cda4ecd849adb0f89f3ec61b95fd845dcb69f5aaa2",
+      "archive-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+      "global-3": "75db484062d922188a9476f84594f37103ba23c48f7ce1ede8938d0e3c788fe8",
+      "direct-3": "75db484062d922188a9476f84594f37103ba23c48f7ce1ede8938d0e3c788fe8",
+      "archive-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc"
+    }
+  }
+}

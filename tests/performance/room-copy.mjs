@@ -84,7 +84,10 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
   assert.equal(scene.id, sceneId);
   if (diffuse) {
     assert.equal(scene.environment.assetId, items.find(i => i.type === 'environment').itemId);
-    assert.ok(scene.environment.intensity > 0);
+    if (review) {
+      assert.equal(scene.environment.intensity, 0);
+      assert.equal(scene.environment.rotation, Math.PI / 4);
+    } else assert.ok(scene.environment.intensity > 0);
     assert.equal(scene.environment.backgroundMode, 'Default');
     assert.equal(scene.environment.backgroundIntensity, 1);
   }
@@ -114,9 +117,9 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
   assert.deepEqual(counts, { ...(diffuse && { environment: 1 }),
     entry: diffuse ? 243 : surfaces ? 242 : wood ? 226 : 206, scene: 1, texture: 101,
     material: surfaces ? 132 : wood ? 118 : 100,
-    shader: surfaces ? 3 : wood ? 2 : 1, node: 1244, object: 1244 });
-  assert.equal(tree.components.length, 2425);
-  if (lighting) {
+    shader: surfaces ? 3 : wood ? 2 : 1, node: review ? 1301 : 1244, object: review ? 1301 : 1244 });
+  assert.equal(tree.components.length, review ? 2531 : 2425);
+  if (lighting || review) {
     assert.deepEqual(tree.environment, scene.environment);
     assert.equal(tree.activeProbe, null);
     assert.equal(scene.activeProbe, null);
@@ -130,21 +133,22 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
 
 const { values, positionals } = parseArgs({
   options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' }, diffuse: { type: 'boolean' },
-    lighting: { type: 'boolean' } },
+    review: { type: 'boolean' }, lighting: { type: 'boolean' } },
   allowPositionals: true,
 });
-const { lighting } = values;
-const diffuse = values.diffuse || lighting;
+const { lighting, review } = values;
+if (review) assert(Object.keys(values).length === 1 && positionals.length === 2, 'Use --review SOURCE COPY');
+const diffuse = values.diffuse || lighting || review;
 const surfaces = values.surfaces || diffuse;
 const wood = values.wood || surfaces;
 assert(!(values.wood && surfaces), 'Choose a single room variant');
 const [original, copy, benchmark, copyReport] = positionals;
 assert([original, copy].every(v => Number.isSafeInteger(Number(v)) && Number(v) > 0),
-  'Usage: node tests/performance/room-copy.mjs [--wood | --surfaces | --diffuse | --lighting] SOURCE COPY [REPORTS]');
+  'Usage: room-copy.mjs [--wood|--surfaces|--diffuse|--lighting|--review] SOURCE COPY [REPORTS]');
 if (lighting) assert(!values.diffuse && !values.surfaces && positionals.length === 4,
   'Use --lighting SOURCE COPY SOURCE_REPORT COPY_REPORT');
 else if (diffuse) assert(!benchmark && !values.surfaces, 'Use --diffuse with just the PBR and environment project IDs');
-const source = await snapshot(Number(original), diffuse, diffuse, lighting);
+const source = await snapshot(Number(original), diffuse, diffuse, lighting || review);
 const target = await snapshot(Number(copy), wood, surfaces, diffuse);
 for (const [type, table] of source.ids) {
   for (const id of table.keys()) assert(!target.ids.get(type).has(id), 'Shared ' + type + ' ' + id);
@@ -154,7 +158,14 @@ if (!diffuse) {
   if (surfaces) assert.deepEqual(applySurfaces(source.content), { Metal: 33, Fabric: 27, Paint: 18, Floor: 3 });
 }
 assert.deepEqual(target.content, source.content);
-if (lighting) {
+if (review) {
+  assert.deepEqual(target.panorama, source.panorama);
+  const describe = s => ({ project: s.projectId, scene: s.sceneId, folder: s.rootFolder, root: s.rootNode,
+    camera: s.defaultCamera, environment: s.environment, revision: s.environmentRevision });
+  console.log(JSON.stringify({ source: describe(source), copy: describe(target), counts: target.counts,
+    panorama: target.panorama, components: target.content.nodes.reduce((n, node) =>
+      n + Object.keys(node.components).length, 0) }, null, 2));
+} else if (lighting) {
   const { lightingAudit } = await import('./room-lighting-audit.mjs');
   console.log(JSON.stringify(await lightingAudit(source, target, benchmark, copyReport), null, 2));
 } else if (benchmark) {
@@ -174,4 +185,4 @@ if (lighting) {
     assert.deepEqual(room[key], reference[key], 'Changed ' + key);
   }
 }
-if (!lighting) console.log('Matched independent Music Room projects', target.counts);
+if (!lighting && !review) console.log('Matched independent Music Room projects', target.counts);
