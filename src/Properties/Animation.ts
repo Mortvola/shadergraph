@@ -39,6 +39,15 @@ export const transformAnimation = Object.freeze({
   enabled: transform('enabled', 'Object active', t => [Number(t.enabled.get())], toggle),
 });
 
+export const physicalDomains = {
+  luminousFlux: { min: 0, max: 1e8, base: 800 },
+  illuminance: { min: 0, max: 1e8, base: 100 },
+  sourceRadius: { min: 0, max: 1e6, base: 0.05 },
+  temperatureK: { min: 1000, max: 40000, base: 6500 },
+} as const;
+
+const legacyPoint = (l: LightPropsInterface) => l.lightingMode !== 'Physical' && l.lightType === 'point';
+const local = (l: LightPropsInterface) => l.lightingMode === 'Physical' && l.lightType !== 'directional';
 export const lightAnimation = Object.freeze({
   color: light('color', 'Color', l => l.color.slice(0, 3), { labels: ['R', 'G', 'B'], min: 0, base: 1 }),
   spotRange: light('spotRange', 'Spot range', l => l.lightType === 'spot' ? [l.spotRange] : undefined,
@@ -47,9 +56,19 @@ export const lightAnimation = Object.freeze({
     { min: 0, max: 179, base: 30 }),
   spotOuterAngle: light('spotOuterAngle', 'Outer angle', l => l.lightType === 'spot' ? [l.spotOuterAngle] : undefined,
     { min: 1, max: 179, base: 60 }),
-  constant: light('constant', 'Constant', l => l.lightType === 'point' ? [l.constant] : undefined, { min: 0, base: 1 }),
-  linear: light('linear', 'Linear', l => l.lightType === 'point' ? [l.linear] : undefined, nonnegative),
-  quadratic: light('quadratic', 'Quadratic', l => l.lightType === 'point' ? [l.quadratic] : undefined, nonnegative),
+  constant: light('constant', 'Constant', l => legacyPoint(l) ? [l.constant] : undefined, { min: 0, base: 1 }),
+  linear: light('linear', 'Linear', l => legacyPoint(l) ? [l.linear] : undefined, nonnegative),
+  quadratic: light('quadratic', 'Quadratic', l => legacyPoint(l) ? [l.quadratic] : undefined, nonnegative),
+  luminousFlux: light('luminousFlux', 'Luminous flux (lm)', l => local(l) ? [l.luminousFlux] : undefined,
+    physicalDomains.luminousFlux),
+  illuminance: light('illuminance', 'Illuminance (lx)',
+    l => l.lightingMode === 'Physical' && l.lightType === 'directional' ? [l.illuminance] : undefined,
+    physicalDomains.illuminance),
+  sourceRadius: light('sourceRadius', 'Source radius (m)', l => local(l) ? [l.sourceRadius] : undefined,
+    physicalDomains.sourceRadius),
+  temperatureK: light('temperatureK', 'Temperature (K)',
+    l => l.lightingMode === 'Physical' && l.useTemperature ? [l.temperatureK] : undefined,
+    physicalDomains.temperatureK),
 });
 
 // Reading a distribution must never sample a random value or replace a curve.

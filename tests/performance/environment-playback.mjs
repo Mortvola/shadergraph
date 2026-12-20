@@ -7,24 +7,33 @@ import { counters } from './render-counters.mjs';
 import { gpuSamples, playbackTimes, stats } from './frame-times.mjs';
 
 window.environmentPlayback = async (group, frames, reverse) => {
-  const { renderer, device, study, env, draw, close } = await openRoom();
-  const modes = group === 'global' ? ['direct', 'hdr'] : ['saved', 'local'];
+  const physical = group === 'physical';
+  const { renderer, device, study, env, draw, close } = await openRoom(physical);
+  const modes = physical ? ['saved', 'physical', 'physicalProbe']
+    : group === 'global' ? ['direct', 'hdr'] : ['saved', 'local'];
   const views = {}, images = {};
   const pair = values => {
     const { medianMs, p95Ms } = stats(values);
     return [medianMs, p95Ms];
   };
   try {
-    check(env.assetId === 6 && !env.intensity && !renderer.probeBinding, 'Expected night');
+    const lamp = physical && study.scene.root.children.find(n => n.sceneObject.name.get() === 'Entrance fixture 3000 K')
+      .sceneObject.components.Light;
+    const saved = lamp && lamp.toDescriptor();
+    check(env.assetId === (physical ? 7 : 6) && !env.intensity && !renderer.probeBinding, 'Expected night');
     await draw();
     for (const i of reverse ? [2, 1, 0] : [0, 1, 2]) {
       study.select(names[i]);
       for (const mode of reverse ? [...modes].reverse() : modes) {
         const key = mode + '-' + (i + 1);
+        if (physical) lamp.applyModifications(mode === 'saved' ? saved : {
+          ...saved, lightingMode: 'Physical', luminousFlux: 1800, useTemperature: true, temperatureK: 3000,
+          color: [1, 1, 1, 1],
+        }, true);
         renderer.environment = mode === 'direct' ? undefined : env;
         env.intensity = mode === 'hdr' ? 0.12 : 0;
         await draw();
-        if (mode === 'local') {
+        if (mode === 'local' || mode === 'physicalProbe') {
           await renderer.refreshProbe(origin, () => true, box);
           check(renderer.probeBinding, 'Missing probe');
         }

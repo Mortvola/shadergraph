@@ -1,4 +1,5 @@
 import type { LightPropsInterface, LightType } from './Types';
+import { maxPhysicalTint } from './Photometry';
 import { lightProperties } from '../Properties/Components';
 
 // Resolve the scalar checks once. Reads and sampling only touch live storage.
@@ -15,14 +16,19 @@ function channel(value: number) {
   return value;
 }
 
+function tint(value: number, physical: boolean) {
+  if (physical && Math.abs(value) > maxPhysicalTint) throw new RangeError('Physical light tint out of range');
+  return channel(value);
+}
+
 // Keep indexed writes compatible without putting accessor arrays in the renderer.
-function colorView(rgba: number[]) {
+function colorView(rgba: number[], light: LightRuntime) {
   const view = new Array<number>(4);
   for (let i = 0; i < 4; i++) {
     Object.defineProperty(view, i, {
       enumerable: true,
       get: () => rgba[i],
-      set: (value: number) => { rgba[i] = channel(value); },
+      set: (value: number) => { rgba[i] = tint(value, i < 3 && light.lightingMode === 'Physical'); },
     });
   }
   Object.defineProperty(view, 'length', { writable: false });
@@ -31,6 +37,30 @@ function colorView(rgba: number[]) {
 
 // One per placement. Rendering consumes these values directly each frame.
 export default class LightRuntime implements LightPropsInterface {
+  private mode!: LightPropsInterface['lightingMode'];
+  get lightingMode() { return this.mode; }
+  syncMode(value: LightPropsInterface['lightingMode']) { this.mode = fields.lightingMode.codec.decode(value); }
+
+  private _luminousFlux!: number;
+  get luminousFlux() { return this._luminousFlux; }
+  set luminousFlux(value: number) { this._luminousFlux = fields.luminousFlux.codec.decode(value); }
+
+  private _illuminance!: number;
+  get illuminance() { return this._illuminance; }
+  set illuminance(value: number) { this._illuminance = fields.illuminance.codec.decode(value); }
+
+  private _sourceRadius!: number;
+  get sourceRadius() { return this._sourceRadius; }
+  set sourceRadius(value: number) { this._sourceRadius = fields.sourceRadius.codec.decode(value); }
+
+  private _useTemperature!: boolean;
+  get useTemperature() { return this._useTemperature; }
+  set useTemperature(value: boolean) { this._useTemperature = fields.useTemperature.codec.decode(value); }
+
+  private _temperatureK!: number;
+  get temperatureK() { return this._temperatureK; }
+  set temperatureK(value: number) { this._temperatureK = fields.temperatureK.codec.decode(value); }
+
   private type!: LightType;
   private shadows!: boolean;
   private pointShadows!: boolean;
@@ -84,15 +114,16 @@ export default class LightRuntime implements LightPropsInterface {
 
   get colorChannels(): readonly number[] { return this.rgba; }
 
-  get color() { return this.view ??= colorView(this.rgba); }
+  get color() { return this.view ??= colorView(this.rgba, this); }
 
   set color(value: number[]) {
     if (!Array.isArray(value) || (value.length !== 3 && value.length !== 4)) {
       throw new TypeError('Expected RGB or RGBA');
     }
-    const red = channel(value[0]);
-    const green = channel(value[1]);
-    const blue = channel(value[2]);
+    const physical = this.mode === 'Physical';
+    const red = tint(value[0], physical);
+    const green = tint(value[1], physical);
+    const blue = tint(value[2], physical);
     const alpha = value.length === 3 ? 1 : channel(value[3]);
     this.rgba[0] = red;
     this.rgba[1] = green;
@@ -101,6 +132,12 @@ export default class LightRuntime implements LightPropsInterface {
   }
 
   reset(source: LightPropsInterface) {
+    this.syncMode(source.lightingMode);
+    this.luminousFlux = source.luminousFlux;
+    this.illuminance = source.illuminance;
+    this.sourceRadius = source.sourceRadius;
+    this.useTemperature = source.useTemperature;
+    this.temperatureK = source.temperatureK;
     this.lightType = source.lightType;
     this.castShadows = source.castShadows;
     this.pointCastShadows = source.pointCastShadows;

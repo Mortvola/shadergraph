@@ -25,7 +25,18 @@ export function isSpotLightSetting(property: SpotLightSetting, value: unknown): 
   return fields[property].codec.accepts(value);
 }
 
+const physicalKeys = [
+  'lightingMode', 'luminousFlux', 'illuminance', 'sourceRadius', 'useTemperature', 'temperatureK',
+] as const;
+
 class LightProps extends PropsBase implements LightPropsInterface {
+  lightingMode: LightPropsInterface['lightingMode'] = fields.lightingMode.defaultValue;
+  luminousFlux: LightPropsInterface['luminousFlux'] = fields.luminousFlux.defaultValue;
+  illuminance: LightPropsInterface['illuminance'] = fields.illuminance.defaultValue;
+  sourceRadius: LightPropsInterface['sourceRadius'] = fields.sourceRadius.defaultValue;
+  useTemperature: LightPropsInterface['useTemperature'] = fields.useTemperature.defaultValue;
+  temperatureK: LightPropsInterface['temperatureK'] = fields.temperatureK.defaultValue;
+
   lightType: LightType = fields.lightType.defaultValue;
 
   castShadows = fields.castShadows.defaultValue;
@@ -55,6 +66,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
   constructor(descriptor?: LightPropsDescriptor) {
     super()
 
+    this.applyPhysical(descriptor, false);
     this.lightType = descriptor?.lightType ?? this.lightType;
     this.castShadows = descriptor?.castShadows ?? this.castShadows;
     this.pointCastShadows = descriptor?.pointCastShadows ?? this.pointCastShadows;
@@ -70,6 +82,12 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
     this.runtime = new LightRuntime(this);
     makeObservable(this, {
+      lightingMode: observable,
+      luminousFlux: observable,
+      illuminance: observable,
+      sourceRadius: observable,
+      useTemperature: observable,
+      temperatureK: observable,
       lightType: observable,
       castShadows: observable,
       pointCastShadows: observable,
@@ -85,6 +103,20 @@ class LightProps extends PropsBase implements LightPropsInterface {
     })
   }
 
+  private applyPhysical(descriptor: Partial<LightPropsDescriptor> | undefined, reset: boolean) {
+    if (!descriptor && !reset) return;
+    const patch: Partial<LightPropsDescriptor> = {};
+    for (const key of physicalKeys) {
+      const value = descriptor?.[key];
+      if (value !== undefined || reset) {
+        Object.assign(patch, {
+          [key]: value === undefined ? fields[key].defaultValue : fields[key].codec.decode(value),
+        });
+      }
+    }
+    Object.assign(this, patch);
+  }
+
   private applySpotSettings(descriptor: Partial<LightPropsDescriptor> | undefined, reset: boolean) {
     for (const property of ['spotRange', 'spotInnerAngle', 'spotOuterAngle'] as const) {
       const value = descriptor?.[property];
@@ -97,17 +129,22 @@ class LightProps extends PropsBase implements LightPropsInterface {
   }
 
   replace<K extends keyof LightPropsInterface>(key: K, value: LightPropsInterface[K]) {
+    this.syncField(key, value);
     (this as LightPropsInterface)[key] = value;
-    this.syncField(key);
   }
 
-  private syncField<K extends keyof LightPropsInterface>(key: K) {
+  private syncField<K extends keyof LightPropsInterface>(key: K, value: LightPropsInterface[K] = this[key]) {
+    if (key === 'lightingMode') {
+      this.runtime.syncMode(value as LightPropsInterface['lightingMode']);
+      return;
+    }
     const live: LightPropsInterface = this.runtime;
-    live[key] = this[key];
+    live[key] = value;
   }
 
   applyModifications(descriptor: Partial<LightPropsDescriptor>, reset: boolean) {
     runInAction(() => {
+      this.applyPhysical(descriptor, reset);
       this.lightType = descriptor.lightType ?? (reset ? fields.lightType.defaultValue : this.lightType);
       this.castShadows = descriptor.castShadows ?? (reset ? fields.castShadows.defaultValue : this.castShadows);
       this.pointCastShadows = descriptor.pointCastShadows
@@ -133,6 +170,7 @@ class LightProps extends PropsBase implements LightPropsInterface {
 
   toDescriptor(): LightPropsDescriptor {
     return ({
+      ...Object.fromEntries(physicalKeys.filter(k => this[k] !== fields[k].defaultValue).map(k => [k, this[k]])),
       lightType: this.lightType,
       castShadows: this.castShadows,
       pointCastShadows: this.pointCastShadows,

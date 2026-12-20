@@ -1,6 +1,7 @@
 import type { Authored } from '../../Animation/Bindings';
 import type { Vec4 } from 'wgpu-matrix';
 import { vec4 } from 'wgpu-matrix';
+import { Photometry } from '../Photometry';
 import Component from './Component';
 import type LightRuntime from '../LightRuntime';
 import type { LightInterface, LightPropsInterface } from '../Types';
@@ -14,6 +15,12 @@ class LightSample implements LightPropsInterface {
 
   constructor(private readonly live: LightRuntime, public values: Authored) {}
 
+  get lightingMode() { return this.live.lightingMode; }
+  get luminousFlux() { return this.values.luminousFlux?.[0] ?? this.live.luminousFlux; }
+  get illuminance() { return this.values.illuminance?.[0] ?? this.live.illuminance; }
+  get sourceRadius() { return this.values.sourceRadius?.[0] ?? this.live.sourceRadius; }
+  get useTemperature() { return this.live.useTemperature; }
+  get temperatureK() { return this.values.temperatureK?.[0] ?? this.live.temperatureK; }
   get lightType() { return this.live.lightType; }
   get castShadows() { return this.live.castShadows; }
   get pointCastShadows() { return this.live.pointCastShadows; }
@@ -63,8 +70,13 @@ class Light extends Component implements LightInterface {
     this.props = runtime;
   }
 
-  get renderColor() {
-    return this.props === this.runtime ? this.runtime.colorChannels : this.props.color;
+  private readonly photometry = new Photometry();
+
+  get renderColor() { return this.lighting.color; }
+
+  get lighting() {
+    const rgba = this.props === this.runtime ? this.runtime.colorChannels : this.props.color;
+    return this.photometry.update(this.props, rgba);
   }
 
   get worldPosition(): Vec4 {

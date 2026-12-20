@@ -1,4 +1,4 @@
-import { animated, lightAnimation, transformAnimation } from './Animation';
+import { animated, lightAnimation, physicalDomains, transformAnimation } from './Animation';
 import {
   assetReference, collection, color, defineComponent, enumeration, field, flag, nullable,
   numeric, optional, PropertyRegistry, record, text, vector3,
@@ -10,7 +10,19 @@ import type { Machine } from '../Animation/Machine';
 
 const live = { scriptReadable: true, scriptWritable: true } as const;
 const maxFloat = 3.4028234663852886e38;
+
+function physicalField<K extends keyof typeof physicalDomains>(key: K) {
+  const { min, max, base } = physicalDomains[key];
+  return field(numeric(min, max), base, animated(lightAnimation[key]));
+}
+
 export const lightProperties = defineComponent('Light', {
+  lightingMode: field(enumeration('Legacy', 'Physical'), 'Legacy'),
+  luminousFlux: physicalField('luminousFlux'),
+  illuminance: physicalField('illuminance'),
+  sourceRadius: physicalField('sourceRadius'),
+  useTemperature: field(flag, false, live),
+  temperatureK: physicalField('temperatureK'),
   lightType: field(enumeration('point', 'directional', 'spot'), 'point', live),
   castShadows: field(flag, true, live),
   pointCastShadows: field(flag, false, live),

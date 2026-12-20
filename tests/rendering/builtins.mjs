@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { verifyPhysicalLights } from './physical-lights.mjs';
 import { verifyCoatLayout } from './coat-layout.mjs';
 import { verifyTextureInterpretation } from './texture-interpretation.mjs';
 import { installTintMaterial } from './tint-material.mjs';
@@ -30,6 +31,7 @@ window.verifyBuiltins = async () => {
   verifyCamera(check);
   check(await gpu.ready(), 'WebGPU adapter unavailable. Run with a WebGPU-enabled Chrome.');
   const device = gpu.device;
+  await verifyPhysicalLights(device);
   const errors = [];
   device.addEventListener('uncapturederror', event => errors.push(event.error.message));
   device.pushErrorScope('validation');

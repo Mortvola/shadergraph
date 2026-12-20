@@ -38,7 +38,7 @@
     "serve": "vite preview",
     "test:environments": "node tests/scene-history/run.mjs --environments",
     "test:scene-history": "node tests/scene-history/run.mjs",
-    "test:hdr": "node --test tests/rendering/radiance.test.mjs tests/rendering/environment-manager.test.mjs tests/rendering/diffuse-reference.test.mjs tests/rendering/specular-reference.test.mjs tests/rendering/background-reference.test.mjs tests/rendering/reflection-probe-reference.test.mjs",
+    "test:hdr": "node --test tests/rendering/photometry.test.mjs tests/rendering/radiance.test.mjs tests/rendering/environment-manager.test.mjs tests/rendering/diffuse-reference.test.mjs tests/rendering/specular-reference.test.mjs tests/rendering/background-reference.test.mjs tests/rendering/reflection-probe-reference.test.mjs",
     "test:entrance": "node tests/rendering/run-entrance.mjs",
     "test:planar": "node --test tests/rendering/planar-view.test.mjs && node tests/rendering/run-planar.mjs",
     "test:ssr": "node tests/rendering/run-ssr.mjs",

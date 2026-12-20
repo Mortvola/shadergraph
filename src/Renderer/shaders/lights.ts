@@ -16,6 +16,7 @@ struct PointLight {
   attQuadratic: f32,
   shadowSlot: i32,
   shadowDistance: f32,
+  radiusSquared: f32, // zero for legacy falloff
 }
 
 struct SpotLight {
@@ -25,6 +26,7 @@ struct SpotLight {
   range: f32,
   innerCosine: f32,
   outerCosine: f32,
+  radiusSquared: f32, // zero for legacy falloff
 }
 
 struct Lights {

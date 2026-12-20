@@ -1,0 +1,501 @@
+{
+  "projects": {
+    "12": {"name":"The Music Room","responses":89,"sha256":"9e7410581ce4fd7948f8a687a0b4b5e8b854d1bcd9cc6f8bc5c23a74cfeb28f2"},
+    "14": {"name":"The Music Room — Geometry Study","responses":310,"sha256":"29ef38d8ae4b8ba65c02ebd156d733138f820fe513d598d44ee59316160bf3cc"},
+    "17": {"name":"The Music Room — PBR Study","responses":346,"sha256":"0ab957933d13b106e0b5e1e7b80d3d1320489df9f257ec97ad33b0876751dfbf"},
+    "18": {"name":"The Music Room — Diffuse Environment Study","responses":348,"sha256":"bdd42257d37a6786eea75426cdbe7bfcbb2a117f92beed562fbf8e3d6cf7aeac"},
+    "19": {"name":"The Music Room — Interior Lighting Study","responses":348,"sha256":"93e525618af60ba67b88b735f1e2827e939ce931177a8097f075d7c6d69634ba"},
+    "20": {"name":"The Music Room — Environment Review","responses":348,"sha256":"dd2fac95f67036799a909191766e2c4a4582fa1a21f2231cb347ba7dd014e6cd"},
+    "21": {"name":"The Music Room — Lighting Calibration","responses":348,"sha256":"3e368df5a7d16d78319a1878267a428ada4eb377f6095b5ed3fee61493f3ffa3"}
+  },
+  "trials": [
+    {
+      "group": "physical",
+      "frames": 180,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "views": {
+        "saved-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [12.583,15.598],
+          "passes": {"Geometry":[1.442,2.556],"Decals":[0,0],"Deferred lighting":[10.486,14.68],"Unlit":[0,0],"Transparent":[11.403,14.615],"Final composite":[11.796,14.877]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.7,"p95Ms":3},"over25ms":0,"drainMs":11.5,"elapsedMs":3008.5},
+          "resident": 17088496
+        },
+        "physical-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.42,15.073],
+          "passes": {"Geometry":[1.442,2.884],"Decals":[0,0],"Deferred lighting":[9.241,13.369],"Unlit":[0,0],"Transparent":[9.175,14.221],"Final composite":[9.765,14.418]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.35,"p95Ms":4.9},"over25ms":0,"drainMs":8.9,"elapsedMs":3009},
+          "resident": 17088496
+        },
+        "physicalProbe-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [12.976,15.86],
+          "passes": {"Geometry":[1.573,2.49],"Decals":[0,0],"Deferred lighting":[10.289,14.483],"Unlit":[0,0],"Transparent":[11.272,14.942],"Final composite":[11.534,15.204]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.8,"p95Ms":2.4},"over25ms":0,"drainMs":8.8,"elapsedMs":3007.9},
+          "resident": 21282816
+        },
+        "saved-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.551,14.811],
+          "passes": {"Geometry":[1.442,2.425],"Decals":[0,0],"Deferred lighting":[9.306,13.566],"Unlit":[0,0],"Transparent":[9.503,13.5],"Final composite":[9.83,13.763]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.6,"p95Ms":1.9},"over25ms":0,"drainMs":8.9,"elapsedMs":3010},
+          "resident": 17088496
+        },
+        "physical-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.141,13.304],
+          "passes": {"Geometry":[1.376,2.949],"Decals":[0,0],"Deferred lighting":[9.437,11.6],"Unlit":[0,0],"Transparent":[10.158,11.731],"Final composite":[10.486,12.648]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.5,"p95Ms":1.7},"over25ms":0,"drainMs":8.4,"elapsedMs":3008},
+          "resident": 17088496
+        },
+        "physicalProbe-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [12.19,14.09],
+          "passes": {"Geometry":[1.376,3.146],"Decals":[0,0],"Deferred lighting":[10.813,12.19],"Unlit":[0,0],"Transparent":[11.207,12.911],"Final composite":[11.469,13.435]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.5,"p95Ms":1.8},"over25ms":0,"drainMs":11.7,"elapsedMs":3011.5},
+          "resident": 21282816
+        },
+        "saved-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.551,14.811],
+          "passes": {"Geometry":[1.376,3.015],"Decals":[0,0],"Deferred lighting":[9.437,12.976],"Unlit":[0,0],"Transparent":[9.568,13.697],"Final composite":[9.83,14.156]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.2,"p95Ms":4.7},"over25ms":0,"drainMs":9.1,"elapsedMs":3009.6},
+          "resident": 17088496
+        },
+        "physical-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [9.568,13.631],
+          "passes": {"Geometry":[1.442,2.687],"Decals":[0,0],"Deferred lighting":[8.389,11.403],"Unlit":[0,0],"Transparent":[8.389,12.517],"Final composite":[8.52,12.517]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.6,"p95Ms":1.8},"over25ms":0,"drainMs":9.8,"elapsedMs":3009.8},
+          "resident": 17088496
+        },
+        "physicalProbe-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.534,15.335],
+          "passes": {"Geometry":[1.442,3.015],"Decals":[0,0],"Deferred lighting":[9.83,12.452],"Unlit":[0,0],"Transparent":[10.158,14.156],"Final composite":[10.486,14.615]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.5,"p95Ms":1.7},"over25ms":0,"drainMs":12.8,"elapsedMs":3012.8},
+          "resident": 21282816
+        }
+      },
+      "hashes": {
+        "saved-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42",
+        "physical-1": "69691db7057f4fa0606d65a7406f7e3d25921f0651be4d88ea15a1ce37358b05",
+        "physicalProbe-1": "a25176e1e10071e40c818d30d07b74f8adbf14bf6b345c87bdf2ca29d5914f78",
+        "saved-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+        "physical-2": "327cb2cd3b4b66100875a647b8da01e54db5ad2b58719abd0dcb3f39ba7fe1d4",
+        "physicalProbe-2": "4b9aa28673a89dfd0c6e75fe27261ebeb43cde6d53503ab5f2bec69f4ebb8e2e",
+        "saved-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc",
+        "physical-3": "40b12c9bb4678383717c7654c0f7f95938f1ab06d3586d162c3987f5bc744e43",
+        "physicalProbe-3": "001cdc935f31ffa8d5345fc8f2fc586a69cc6d37fd26a111fe1ce6f9b9e0fe7d"
+      }
+    },
+    {
+      "group": "physical",
+      "frames": 180,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "views": {
+        "physicalProbe-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.076,14.287],
+          "passes": {"Geometry":[1.376,2.884],"Decals":[0,0],"Deferred lighting":[9.896,13.304],"Unlit":[0,0],"Transparent":[9.896,13.107],"Final composite":[9.503,13.369]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.4,"p95Ms":1.7},"over25ms":0,"drainMs":9.1,"elapsedMs":3009.1},
+          "resident": 21282816
+        },
+        "physical-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [9.568,13.5],
+          "passes": {"Geometry":[1.376,2.949],"Decals":[0,0],"Deferred lighting":[8.651,11.796],"Unlit":[0,0],"Transparent":[8.651,12.517],"Final composite":[8.913,12.78]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.3,"p95Ms":1.6},"over25ms":0,"drainMs":7.9,"elapsedMs":3008},
+          "resident": 17088496
+        },
+        "saved-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.224,13.828],
+          "passes": {"Geometry":[1.442,2.753],"Decals":[0,0],"Deferred lighting":[9.044,11.928],"Unlit":[0,0],"Transparent":[9.044,12.648],"Final composite":[9.372,13.107]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.4,"p95Ms":1.8},"over25ms":0,"drainMs":8.4,"elapsedMs":3008.2},
+          "resident": 17088496
+        },
+        "physicalProbe-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.141,13.894],
+          "passes": {"Geometry":[1.442,2.884],"Decals":[0,0],"Deferred lighting":[9.83,12.452],"Unlit":[0,0],"Transparent":[10.093,12.845],"Final composite":[10.486,13.238]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.3,"p95Ms":1.8},"over25ms":0,"drainMs":10.4,"elapsedMs":3010.4},
+          "resident": 21282816
+        },
+        "physical-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [9.372,13.828],
+          "passes": {"Geometry":[1.376,2.687],"Decals":[0,0],"Deferred lighting":[8.061,12.321],"Unlit":[0,0],"Transparent":[8.061,12.976],"Final composite":[8.323,13.173]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.3,"p95Ms":1.4},"over25ms":0,"drainMs":7.5,"elapsedMs":3006.7},
+          "resident": 17088496
+        },
+        "saved-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.469,14.483],
+          "passes": {"Geometry":[1.376,2.556],"Decals":[0,0],"Deferred lighting":[9.699,13.566],"Unlit":[0,0],"Transparent":[10.42,13.566],"Final composite":[10.682,13.828]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.3,"p95Ms":1.6},"over25ms":0,"drainMs":15.1,"elapsedMs":3014.9},
+          "resident": 17088496
+        },
+        "physicalProbe-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.076,15.27],
+          "passes": {"Geometry":[1.376,1.835],"Decals":[0,0],"Deferred lighting":[9.83,14.221],"Unlit":[0,0],"Transparent":[10.224,14.287],"Final composite":[10.42,14.615]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.4,"p95Ms":2},"over25ms":0,"drainMs":9.4,"elapsedMs":3009.4},
+          "resident": 21282816
+        },
+        "physical-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.945,15.073],
+          "passes": {"Geometry":[1.376,3.015],"Decals":[0,0],"Deferred lighting":[9.568,13.828],"Unlit":[0,0],"Transparent":[9.961,14.221],"Final composite":[10.289,14.418]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.3,"p95Ms":1.5},"over25ms":0,"drainMs":8.8,"elapsedMs":3008.6},
+          "resident": 17088496
+        },
+        "saved-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.6,15.008],
+          "passes": {"Geometry":[1.507,3.146],"Decals":[0,0],"Deferred lighting":[10.42,14.09],"Unlit":[0,0],"Transparent":[10.355,14.09],"Final composite":[10.617,14.352]},
+          "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":180,"medianMs":1.3,"p95Ms":1.5},"over25ms":0,"drainMs":9.2,"elapsedMs":3009.1},
+          "resident": 17088496
+        }
+      },
+      "hashes": {
+        "physicalProbe-3": "001cdc935f31ffa8d5345fc8f2fc586a69cc6d37fd26a111fe1ce6f9b9e0fe7d",
+        "physical-3": "40b12c9bb4678383717c7654c0f7f95938f1ab06d3586d162c3987f5bc744e43",
+        "saved-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc",
+        "physicalProbe-2": "4b9aa28673a89dfd0c6e75fe27261ebeb43cde6d53503ab5f2bec69f4ebb8e2e",
+        "physical-2": "327cb2cd3b4b66100875a647b8da01e54db5ad2b58719abd0dcb3f39ba7fe1d4",
+        "saved-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+        "physicalProbe-1": "a25176e1e10071e40c818d30d07b74f8adbf14bf6b345c87bdf2ca29d5914f78",
+        "physical-1": "69691db7057f4fa0606d65a7406f7e3d25921f0651be4d88ea15a1ce37358b05",
+        "saved-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42"
+      }
+    },
+    {
+      "group": "physical",
+      "frames": 360,
+      "reverse": false,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "views": {
+        "saved-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.272,14.221],
+          "passes": {"Geometry":[1.507,3.146],"Decals":[0,0],"Deferred lighting":[9.961,12.78],"Unlit":[0,0],"Transparent":[9.961,12.976],"Final composite":[10.617,13.5]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.7,"p95Ms":2},"over25ms":0,"drainMs":8.3,"elapsedMs":6009.1},
+          "resident": 17088496
+        },
+        "physical-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.862,13.959],
+          "passes": {"Geometry":[1.376,3.408],"Decals":[0,0],"Deferred lighting":[10.289,12.845],"Unlit":[0,0],"Transparent":[10.945,12.78],"Final composite":[11.272,13.107]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.8,"p95Ms":2.3},"over25ms":0,"drainMs":9.6,"elapsedMs":6009.5},
+          "resident": 17088496
+        },
+        "physicalProbe-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [12.19,15.532],
+          "passes": {"Geometry":[1.376,2.228],"Decals":[0,0],"Deferred lighting":[11.01,14.287],"Unlit":[0,0],"Transparent":[11.207,14.287],"Final composite":[11.534,14.549]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.8,"p95Ms":2.1},"over25ms":0,"drainMs":8.5,"elapsedMs":6008.6},
+          "resident": 21282816
+        },
+        "saved-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.355,14.156],
+          "passes": {"Geometry":[1.442,2.687],"Decals":[0,0],"Deferred lighting":[8.978,11.403],"Unlit":[0,0],"Transparent":[8.978,12.124],"Final composite":[9.765,13.566]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.7,"p95Ms":2.1},"over25ms":0,"drainMs":9.8,"elapsedMs":6010.8},
+          "resident": 17088496
+        },
+        "physical-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.338,14.746],
+          "passes": {"Geometry":[1.376,2.884],"Decals":[0,0],"Deferred lighting":[9.437,13.894],"Unlit":[0,0],"Transparent":[10.027,13.828],"Final composite":[10.355,14.09]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.7,"p95Ms":2},"over25ms":0,"drainMs":8.2,"elapsedMs":6007.9},
+          "resident": 17088496
+        },
+        "physicalProbe-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.076,14.877],
+          "passes": {"Geometry":[1.442,2.753],"Decals":[0,0],"Deferred lighting":[9.961,14.025],"Unlit":[0,0],"Transparent":[10.027,13.959],"Final composite":[10.355,14.156]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.7,"p95Ms":2},"over25ms":0,"drainMs":9.7,"elapsedMs":6009.2},
+          "resident": 21282816
+        },
+        "saved-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.748,14.025],
+          "passes": {"Geometry":[1.442,1.835],"Decals":[0,0],"Deferred lighting":[9.765,12.583],"Unlit":[0,0],"Transparent":[9.699,12.714],"Final composite":[10.027,13.107]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.7,"p95Ms":2.3},"over25ms":0,"drainMs":8.9,"elapsedMs":6008.7},
+          "resident": 17088496
+        },
+        "physical-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.469,15.073],
+          "passes": {"Geometry":[1.638,2.687],"Decals":[0,0],"Deferred lighting":[9.699,13.959],"Unlit":[0,0],"Transparent":[10.093,13.894],"Final composite":[9.11,12.845]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.8,"p95Ms":2.1},"over25ms":0,"drainMs":10.2,"elapsedMs":6009.6},
+          "resident": 17088496
+        },
+        "physicalProbe-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.682,13.894],
+          "passes": {"Geometry":[1.638,2.097],"Decals":[0,0],"Deferred lighting":[9.372,12.517],"Unlit":[0,0],"Transparent":[9.634,12.517],"Final composite":[8.323,11.928]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.8,"p95Ms":2.5},"over25ms":0,"drainMs":9.3,"elapsedMs":6009.3},
+          "resident": 21282816
+        }
+      },
+      "hashes": {
+        "saved-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42",
+        "physical-1": "69691db7057f4fa0606d65a7406f7e3d25921f0651be4d88ea15a1ce37358b05",
+        "physicalProbe-1": "a25176e1e10071e40c818d30d07b74f8adbf14bf6b345c87bdf2ca29d5914f78",
+        "saved-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+        "physical-2": "327cb2cd3b4b66100875a647b8da01e54db5ad2b58719abd0dcb3f39ba7fe1d4",
+        "physicalProbe-2": "4b9aa28673a89dfd0c6e75fe27261ebeb43cde6d53503ab5f2bec69f4ebb8e2e",
+        "saved-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc",
+        "physical-3": "40b12c9bb4678383717c7654c0f7f95938f1ab06d3586d162c3987f5bc744e43",
+        "physicalProbe-3": "001cdc935f31ffa8d5345fc8f2fc586a69cc6d37fd26a111fe1ce6f9b9e0fe7d"
+      }
+    },
+    {
+      "group": "physical",
+      "frames": 360,
+      "reverse": true,
+      "product": "Chrome/159.0.8154.108",
+      "adapter": "metal-3",
+      "cameras": [
+        {"name":"Reference Photo","fieldOfView":52.3,"translate":[-0.83,1.46,2.45],"rotate":[-0.286,-0.244,-0.079]},
+        {"name":"Reference Photo 2","fieldOfView":52.2,"translate":[1.158,1.425,2.53],"rotate":[-0.278,0.584,0.155]},
+        {"name":"Reference Photo 3","fieldOfView":54,"translate":[-1.385,1.48,-1.293],"rotate":[0.496,-2.321,0.367]}
+      ],
+      "batches": 251,
+      "views": {
+        "physicalProbe-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.731,15.27],
+          "passes": {"Geometry":[1.442,2.818],"Decals":[0,0],"Deferred lighting":[10.093,14.221],"Unlit":[0,0],"Transparent":[10.748,14.221],"Final composite":[11.076,14.483]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.8,"p95Ms":2.3},"over25ms":0,"drainMs":10.9,"elapsedMs":6010.9},
+          "resident": 21282816
+        },
+        "physical-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.813,13.631],
+          "passes": {"Geometry":[1.442,2.949],"Decals":[0,0],"Deferred lighting":[9.175,11.665],"Unlit":[0,0],"Transparent":[9.765,12.059],"Final composite":[10.093,12.911]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":360,"medianMs":1.9,"p95Ms":3.7},"over25ms":0,"drainMs":18.4,"elapsedMs":6019.9},
+          "resident": 17088496
+        },
+        "saved-3": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.486,14.287],
+          "passes": {"Geometry":[1.573,2.884],"Decals":[0,0],"Deferred lighting":[9.503,10.879],"Unlit":[0,0],"Transparent":[9.503,12.976],"Final composite":[9.306,11.338]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.1},"over25ms":0,"drainMs":8.9,"elapsedMs":6007.5},
+          "resident": 17088496
+        },
+        "physicalProbe-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.682,14.287],
+          "passes": {"Geometry":[1.376,3.08],"Decals":[0,0],"Deferred lighting":[9.503,13.238],"Unlit":[0,0],"Transparent":[9.634,13.238],"Final composite":[9.896,13.631]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.2},"over25ms":0,"drainMs":9.5,"elapsedMs":6010.6},
+          "resident": 21282816
+        },
+        "physical-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.355,14.615],
+          "passes": {"Geometry":[1.376,3.146],"Decals":[0,0],"Deferred lighting":[9.437,11.338],"Unlit":[0,0],"Transparent":[9.437,13.631],"Final composite":[9.241,13.828]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.5,"p95Ms":1.8},"over25ms":0,"drainMs":9,"elapsedMs":6009.8},
+          "resident": 17088496
+        },
+        "saved-2": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.207,14.418],
+          "passes": {"Geometry":[1.376,2.425],"Decals":[0,0],"Deferred lighting":[9.896,13.173],"Unlit":[0,0],"Transparent":[10.158,13.566],"Final composite":[9.241,13.828]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.8,"p95Ms":4.2},"over25ms":0,"drainMs":9.3,"elapsedMs":6007.4},
+          "resident": 17088496
+        },
+        "physicalProbe-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [12.517,15.27],
+          "passes": {"Geometry":[1.376,2.818],"Decals":[0,0],"Deferred lighting":[11.272,12.648],"Unlit":[0,0],"Transparent":[11.469,13.894],"Final composite":[11.731,14.09]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":2.1},"over25ms":0,"drainMs":9.8,"elapsedMs":6008.3},
+          "resident": 21282816
+        },
+        "physical-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [10.289,15.532],
+          "passes": {"Geometry":[1.376,1.966],"Decals":[0,0],"Deferred lighting":[9.241,14.156],"Unlit":[0,0],"Transparent":[9.175,14.221],"Final composite":[9.634,14.615]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.5,"p95Ms":1.8},"over25ms":0,"drainMs":8.7,"elapsedMs":6008.3},
+          "resident": 17088496
+        },
+        "saved-1": {
+          "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+          "gpu": [11.207,15.073],
+          "passes": {"Geometry":[1.573,3.473],"Decals":[0,0],"Deferred lighting":[10.093,13.304],"Unlit":[0,0],"Transparent":[10.093,14.156],"Final composite":[9.634,13.435]},
+          "playback": {"interval":{"samples":360,"medianMs":16.7,"p95Ms":16.7},"host":{"samples":360,"medianMs":1.6,"p95Ms":1.8},"over25ms":0,"drainMs":10.5,"elapsedMs":6010.3},
+          "resident": 17088496
+        }
+      },
+      "hashes": {
+        "physicalProbe-3": "001cdc935f31ffa8d5345fc8f2fc586a69cc6d37fd26a111fe1ce6f9b9e0fe7d",
+        "physical-3": "40b12c9bb4678383717c7654c0f7f95938f1ab06d3586d162c3987f5bc744e43",
+        "saved-3": "4814337f265b549b5979a27a4409eff171883a55267b04418ae8bcadb7fe72bc",
+        "physicalProbe-2": "4b9aa28673a89dfd0c6e75fe27261ebeb43cde6d53503ab5f2bec69f4ebb8e2e",
+        "physical-2": "327cb2cd3b4b66100875a647b8da01e54db5ad2b58719abd0dcb3f39ba7fe1d4",
+        "saved-2": "7deedf8555ddc1e9a7beae0674578e50e63e7f2b7df273b7987166cc128297f1",
+        "physicalProbe-1": "a25176e1e10071e40c818d30d07b74f8adbf14bf6b345c87bdf2ca29d5914f78",
+        "physical-1": "69691db7057f4fa0606d65a7406f7e3d25921f0651be4d88ea15a1ce37358b05",
+        "saved-1": "0185209a84baf84c6a45cdb4f5b48db7e8302a49d24beea675233530e75b6c42"
+      }
+    }
+  ],
+  "edits": {
+    "branch": [
+      {
+        "name": "Reference Photo",
+        "reverse": false,
+        "control": {
+          "samples": 21,
+          "medianMs": 11.993,
+          "p95Ms": 15.204,
+          "geometry": {"samples":21,"medianMs":1.573,"p95Ms":2.425},
+          "lighting": {"samples":21,"medianMs":10.158,"p95Ms":14.025}
+        },
+        "current": {
+          "samples": 21,
+          "medianMs": 10.813,
+          "p95Ms": 13.435,
+          "geometry": {"samples":21,"medianMs":1.507,"p95Ms":2.49},
+          "lighting": {"samples":21,"medianMs":9.503,"p95Ms":11.534}
+        }
+      },
+      {
+        "name": "Reference Photo 2",
+        "reverse": false,
+        "control": {
+          "samples": 21,
+          "medianMs": 9.896,
+          "p95Ms": 13.369,
+          "geometry": {"samples":21,"medianMs":1.442,"p95Ms":2.556},
+          "lighting": {"samples":21,"medianMs":8.782,"p95Ms":11.731}
+        },
+        "current": {
+          "samples": 21,
+          "medianMs": 10.813,
+          "p95Ms": 14.352,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":2.556},
+          "lighting": {"samples":21,"medianMs":9.437,"p95Ms":11.6}
+        }
+      },
+      {
+        "name": "Reference Photo 3",
+        "reverse": false,
+        "control": {
+          "samples": 21,
+          "medianMs": 10.289,
+          "p95Ms": 14.287,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":2.425},
+          "lighting": {"samples":21,"medianMs":8.978,"p95Ms":13.238}
+        },
+        "current": {
+          "samples": 21,
+          "medianMs": 10.486,
+          "p95Ms": 14.09,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":1.835},
+          "lighting": {"samples":21,"medianMs":9.437,"p95Ms":11.993}
+        }
+      },
+      {
+        "name": "Reference Photo 3",
+        "reverse": true,
+        "control": {
+          "samples": 21,
+          "medianMs": 8.585,
+          "p95Ms": 13.828,
+          "geometry": {"samples":21,"medianMs":1.442,"p95Ms":1.835},
+          "lighting": {"samples":21,"medianMs":7.668,"p95Ms":12.386}
+        },
+        "current": {
+          "samples": 21,
+          "medianMs": 10.355,
+          "p95Ms": 14.615,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":3.277},
+          "lighting": {"samples":21,"medianMs":9.175,"p95Ms":10.42}
+        }
+      },
+      {
+        "name": "Reference Photo 2",
+        "reverse": true,
+        "control": {
+          "samples": 21,
+          "medianMs": 9.699,
+          "p95Ms": 14.221,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":2.556},
+          "lighting": {"samples":21,"medianMs":8.782,"p95Ms":12.78}
+        },
+        "current": {
+          "samples": 21,
+          "medianMs": 9.634,
+          "p95Ms": 13.304,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":2.294},
+          "lighting": {"samples":21,"medianMs":8.585,"p95Ms":11.338}
+        }
+      },
+      {
+        "name": "Reference Photo",
+        "reverse": true,
+        "control": {
+          "samples": 21,
+          "medianMs": 10.42,
+          "p95Ms": 15.073,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":1.901},
+          "lighting": {"samples":21,"medianMs":9.372,"p95Ms":14.221}
+        },
+        "current": {
+          "samples": 21,
+          "medianMs": 11.796,
+          "p95Ms": 14.615,
+          "geometry": {"samples":21,"medianMs":1.376,"p95Ms":2.884},
+          "lighting": {"samples":21,"medianMs":10.289,"p95Ms":13.173}
+        }
+      }
+    ],
+    "stationary": {
+      "timing": {
+        "samples": 21,
+        "medianMs": 10.617,
+        "p95Ms": 14.549,
+        "geometry": {"samples":21,"medianMs":1.442,"p95Ms":2.294},
+        "lighting": {"samples":21,"medianMs":9.175,"p95Ms":13.631}
+      },
+      "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":1.7,"p95Ms":2.1},"over25ms":0,"drainMs":6.8,"elapsedMs":3007.2},
+      "writes": {"draws":253,"indexed":251,"bufferWrites":755,"bufferBytes":198964,"textureWrites":0},
+      "pointShadows": [{"name":"Point light 1"},{"name":"Point light 2"}],
+      "spotShadow": {"name":"Spot light"}
+    },
+    "moving": {
+      "timing": {"samples":21,"medianMs":13.173,"p95Ms":16.45,"geometry":{"samples":21,"medianMs":1.442,"p95Ms":2.556},"lighting":{"samples":21,"medianMs":7.471,"p95Ms":11.6}},
+      "playback": {"interval":{"samples":180,"medianMs":16.7,"p95Ms":16.8},"host":{"samples":180,"medianMs":2.5,"p95Ms":2.8},"over25ms":0,"drainMs":10.8,"elapsedMs":3011.2},
+      "writes": {"draws":3594,"indexed":3592,"bufferWrites":768,"bufferBytes":199796,"textureWrites":0},
+      "pointShadows": [{"name":"Point light 1","rebuildMs":3.407872},{"name":"Point light 2","rebuildMs":3.407872}],
+      "spotShadow": {"name":"Spot light","rebuildMs":0.458752}
+    }
+  }
+}

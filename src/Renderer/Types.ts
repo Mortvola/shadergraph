@@ -249,6 +249,12 @@ export type ModificationDescriptor = {
 export type LightType = 'point' | 'directional' | 'spot';
 
 export type LightPropsDescriptor = {
+  lightingMode?: 'Legacy' | 'Physical',
+  luminousFlux?: number,
+  illuminance?: number,
+  sourceRadius?: number,
+  useTemperature?: boolean,
+  temperatureK?: number,
   lightType?: LightType,
   castShadows?: boolean,
   pointCastShadows?: boolean,
@@ -264,6 +270,12 @@ export type LightPropsDescriptor = {
 }
 
 export interface LightPropsInterface {
+  lightingMode: 'Legacy' | 'Physical',
+  luminousFlux: number,
+  illuminance: number,
+  sourceRadius: number,
+  useTemperature: boolean,
+  temperatureK: number,
   lightType: LightType,
   castShadows: boolean,
   pointCastShadows: boolean,
@@ -282,8 +294,8 @@ export interface LightInterface extends ComponentInterface {
   props: LightPropsInterface;
 }
 
-export type SceneObjectComponent = ReflectionProbeProps | CameraProps | AnimationPlayer | TransformProps | ParticleSystemProps
-  | LightProps | CubeProps | MeshProps
+export type SceneObjectComponent = ReflectionProbeProps | CameraProps | AnimationPlayer | TransformProps
+  | ParticleSystemProps | LightProps | CubeProps | MeshProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
   enabled: AuthoredProperty<boolean>;

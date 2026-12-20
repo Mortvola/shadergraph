@@ -53,7 +53,9 @@ const rendererTypes = {
   ComponentType: { Self: 'name', Transform: 'Transform', ParticleSystem: 'ParticleSystem', Light: 'Light', Cube: 'Cube',
     Mesh: 'Mesh', AnimationPlayer: 'AnimationPlayer', Camera: 'Camera', ReflectionProbe: 'ReflectionProbe' },
 };
+const photometry = load('src/Renderer/Photometry.ts');
 const Light = load('src/Renderer/Drawables/Light.ts', {
+  '../Photometry': photometry,
   './Component': { default: class { constructor(type) { this.type = type; } } },
   '../Types': rendererTypes,
   'wgpu-matrix': require('wgpu-matrix'),
@@ -201,7 +203,9 @@ const componentDefinitions = load('src/Properties/Components.ts', {
   './Schema': load('src/Properties/Schema.ts'),
   '../Renderer/PointShadowSettings': load('src/Renderer/PointShadowSettings.ts'),
 });
-const lightRuntime = load('src/Renderer/LightRuntime.ts', { '../Properties/Components': componentDefinitions });
+const lightRuntime = load('src/Renderer/LightRuntime.ts', {
+  '../Properties/Components': componentDefinitions, './Photometry': photometry,
+});
 const lightModule = load('src/Renderer/Properties/LightProps.ts', {
   '../LightRuntime': lightRuntime,
   '../../Properties/Components': componentDefinitions,
@@ -454,6 +458,7 @@ const cameraModule = load('src/Renderer/Properties/CameraProps.ts', {
   './Property': properties, './PropsBase': propsBase, './Types': propertyTypes,
 });
 const editing = load('src/Properties/Editing.ts', {
+  '../Renderer/Photometry': photometry,
   '../Renderer/Drawables/Shapes/ShapeRegistry': shapeRegistry,
   '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
 });
@@ -1230,11 +1235,55 @@ test('light numeric edits group and an attenuation preset replays atomically', {
   }
 });
 
+test('physical lights preserve legacy defaults and reject invalid live writes before mutation', () => {
+  const owner = new LightProps();
+  assert.equal(owner.lightingMode, 'Legacy');
+  assert.ok(!Object.hasOwn(owner.toDescriptor(), 'lightingMode'));
+  owner.replace('lightingMode', 'Physical');
+  const live = owner.runtime;
+  for (const [key, invalid] of Object.entries({ luminousFlux: -1, illuminance: 1e9, sourceRadius: 1e7,
+    temperatureK: 40001, useTemperature: 1 })) {
+    const previous = live[key];
+    for (const value of [invalid, NaN, Infinity]) {
+      assert.throws(() => { live[key] = value; });
+      assert.equal(live[key], previous);
+    }
+  }
+  assert.throws(() => { live.color[1] = 1e30; });
+  assert.throws(() => { live.color = [0.5, 1e30, 1]; });
+  assert.deepEqual([...live.color], [1, 1, 1, 1]);
+  const light = new Light.default(live);
+  const values = { luminousFlux: [400 * Math.PI], intensity: [2], color: [0.5, 1, 1], sourceRadius: [0.2] };
+  light.setPreview(values);
+  const rgb = light.renderColor;
+  assert.deepEqual([...rgb], [1, 2, 2, 1]);
+  assert.equal(light.lighting.radiusSquared, 0.2 ** 2);
+  values.luminousFlux[0] *= 2;
+  assert.equal(light.renderColor, rgb);
+  assert.equal(rgb[0], 2);
+  values.intensity[0] = 1e35;
+  assert.equal(light.renderColor[0], 2);
+  values.luminousFlux[0] = 0;
+  assert.equal(light.renderColor[0], 0);
+  values.intensity[0] = 2;
+  live.lightType = 'directional';
+  values.illuminance = [200];
+  assert.equal(light.renderColor[0], 2);
+  live.useTemperature = true;
+  values.temperatureK = [3000];
+  assert.ok(Math.abs(light.renderColor[0] - 3.5334) < 0.001);
+  light.setPreview();
+  assert.equal(live.luminousFlux, 800);
+  assert.equal(live.temperatureK, 6500);
+  assert.equal(new LightProps(owner.toDescriptor()).lightingMode, 'Physical');
+});
+
 test('registered light definitions read production descriptors and preserve sparse settings', () => {
   const { lightProperties: light, createPropertyRegistry } = componentDefinitions;
   const registry = createPropertyRegistry();
   assert.equal(registry.find('Light'), light);
-  assert.ok(light.entries.every(entry => entry.scriptReadable && entry.scriptWritable));
+  assert.ok(light.entries.every(entry => entry.id === 'Light.lightingMode'
+    ? !entry.scriptReadable && !entry.scriptWritable : entry.scriptReadable && entry.scriptWritable));
   assert.ok(Object.isFrozen(light.fields.lightType.codec.options));
   const plain = value => JSON.parse(JSON.stringify(value));
   for (const lightType of ['point', 'directional', 'spot']) {
@@ -2375,6 +2424,14 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     runtime.lightType = 'spot';
     runtime.spotCastShadows = true;
     runtime.spotRange = 42;
+    runtime.luminousFlux = 123;
+    runtime.sourceRadius = 0.4;
+    runtime.illuminance = 50;
+    runtime.useTemperature = true;
+    runtime.temperatureK = 3200;
+    assert.throws(() => { runtime.temperatureK = 999; });
+    assert.equal(runtime.temperatureK, 3200);
+    assert.equal(other.lightRuntime.luminousFlux, 800);
     playback.pause();
     playback.play();
     const drawable = [...first.renderNode.components].find(component => component.type === 'Light');
@@ -2391,6 +2448,8 @@ test('inherited Light Inspector edits persist sparse fields and replay independe
     assert.equal(runtime.lightType, 'point');
     assert.equal(runtime.spotCastShadows, false);
     assert.equal(runtime.spotRange, SPOT_LIGHT_DEFAULTS.spotRange);
+    assert.deepEqual([runtime.luminousFlux, runtime.sourceRadius, runtime.illuminance, runtime.useTemperature,
+      runtime.temperatureK], [800, 0.05, 100, false, 6500]);
     await scene.pendingSaves;
     scene.saves.enqueue = enqueue;
     assert.equal(writes, 0);
@@ -2501,7 +2560,10 @@ test('spot light prefab overrides merge and replay without changing the source l
     await scene.instantiatePrefab(prefab.id, scene.root);
     const instance = scene.root.children.find((node) => node.sceneId === prefab.id);
     assert.ok(instance);
-    const edits = [{ lightType: 'spot' }, { spotRange: 17 }, { spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true }];
+    const physical = { lightingMode: 'Physical', luminousFlux: 1800, useTemperature: true, temperatureK: 3000,
+      sourceRadius: 0.16, illuminance: 55 };
+    const edits = [{ lightType: 'spot' }, { spotRange: 17 },
+      { spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true, ...physical }];
     const light = instance.sceneObject.components.Light;
     const history = scene.sceneUndo.length;
     for (const patch of edits) {
@@ -2515,7 +2577,7 @@ test('spot light prefab overrides merge and replay without changing the source l
       'select scene_object from node_modifications where scene_id = $1 and node_id = $2',
       [main.id, instance.actualNodeId],
     )).rows[0]?.scene_object.Light;
-    const merged = { lightType: 'spot', spotRange: 17, spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true };
+    const merged = { ...physical, lightType: 'spot', spotRange: 17, spotInnerAngle: 35, spotOuterAngle: 65, spotCastShadows: true };
     assert.deepEqual(await readOverride(), merged);
     assert.deepEqual((await db.query(
       "select props from components where scene_object_id = $1 and type = 'Light'", [prefab.objectId],
@@ -2524,11 +2586,21 @@ test('spot light prefab overrides merge and replay without changing the source l
     assert.deepEqual(await readOverride(), { lightType: 'spot', spotRange: 17 });
     assert.equal(instance.sceneObject.components.Light.spotOuterAngle, SPOT_LIGHT_DEFAULTS.spotOuterAngle);
     assert.equal(instance.sceneObject.components.Light.spotCastShadows, false);
+    assert.equal(light.runtime.lightingMode, 'Legacy');
+    assert.equal(light.runtime.luminousFlux, 800);
     await scene.stepSceneHistory('redo');
     assert.deepEqual(await readOverride(), merged);
     const reopened = await Scene.fromDescriptor(main);
     const saved = reopened.root.children.find((node) => node.sceneId === prefab.id).sceneObject.components.Light;
     for (const [key, value] of Object.entries(merged)) assert.equal(saved[key], value);
+    assert.equal(saved.runtime.lightingMode, 'Physical');
+    await scene.revertOverride(instance, instance.getTopLevelModifierNode().modifierNode, 'Light', 'temperatureK');
+    assert.equal(light.runtime.temperatureK, 6500);
+    scene.getApplyTargets(instance, 'Light', 'luminousFlux')[0].action();
+    await scene.pendingSaves;
+    await delay(0);
+    assert.equal((await db.query("select props from components where scene_object_id = $1 and type = 'Light'",
+      [prefab.objectId])).rows[0].props.luminousFlux, 1800);
     assert.equal(scene.saveErrors.size, 0);
   } finally {
     await db.end();
@@ -5470,7 +5542,7 @@ test('component schemas cover every persisted animation field exactly once', () 
       ids.add(id);
     }
   }
-  assert.equal(ids.size, 15);
+  assert.equal(ids.size, 19);
   assert.deepEqual(Object.keys(registry).filter(id => !ids.has(id)),
     ['cubeEnabled', 'lightEnabled', 'intensity', 'particleEnabled']);
   assert.equal(componentDefinitions.emissionRate.defaultValue, 2);
@@ -6331,7 +6403,7 @@ test('sparse fades read current live scalars, release masks and never sample par
   const object = sceneObjectModule.default.fromDescriptor({
     id: 1, name: 'Emitter', components: ['Transform', 'Light', 'ParticleSystem', 'AnimationPlayer'],
   }, new Map([
-    ['Transform', {}], ['Light', { lightType: 'spot', spotRange: 10 }],
+    ['Transform', {}], ['Light', { lightType: 'spot', spotRange: 10, lightingMode: 'Physical', useTemperature: true }],
     ['ParticleSystem', { emissions: { rate: 10 }, lifetime: { value: [5, 5] } }],
     ['AnimationPlayer', { autoplay: null, speed: 1, machine }],
   ]));
@@ -6340,6 +6412,7 @@ test('sparse fades read current live scalars, release masks and never sample par
     channels: { x: [{ time: 0, value, interpolation: 'step' }] } });
   const clips = [
     { duration: 2, tracks: [track('enabled', 1), track('spotRange', 20), track('spotInnerAngle', 10),
+      track('luminousFlux', 400), track('sourceRadius', 0.5), track('temperatureK', 3000),
       track('spotOuterAngle', 40), track('emissionRate', 0), track('startSpeed', 6), track('lifetime', 4),
       track('gravityModifier', 2)] },
     { duration: 2, tracks: [] },
@@ -6350,7 +6423,8 @@ test('sparse fades read current live scalars, release masks and never sample par
   const light = node.lightRuntime;
   const particles = node.particleRuntime;
   node.transformRuntime.enabled = false;
-  Object.assign(light, { spotRange: 40, spotInnerAngle: 20, spotOuterAngle: 80 });
+  Object.assign(light, { spotRange: 40, spotInnerAngle: 20, spotOuterAngle: 80,
+    luminousFlux: 1600, sourceRadius: 0.25, temperatureK: 5000 });
   particles.emissionRate = 8;
   particles.update({ startSpeed: { value: [2, 2] }, lifetime: { value: [8, 8] }, gravityModifier: { value: [6, 6] } });
   const pose = () => {
@@ -6364,6 +6438,8 @@ test('sparse fades read current live scalars, release masks and never sample par
   assert.equal(particles.emissionRate, 8);
   assert.equal(light.spotRange, 40);
   assert.equal(node.light.props.spotRange, 25);
+  assert.deepEqual([node.light.props.luminousFlux, node.light.props.sourceRadius, node.light.props.temperatureK],
+    [700, 0.4375, 3500]);
   playback.seek(2.5);
   assert.equal(node.renderNode.enabled, false);
   node.transformRuntime.enabled = true;
@@ -6380,9 +6456,11 @@ test('sparse fades read current live scalars, release masks and never sample par
   const snapshot = t.mock.getter(particles, 'settings');
   particles.emissionRate = 12;
   light.spotRange = 60;
+  light.luminousFlux = 1800;
   await playback.frame(100, { particleSystems: [], updateTransforms() {} }, async () => {});
   assert.deepEqual(pose(), [6, 6, 4, 2]);
   assert.equal(node.light.props.spotRange, 40);
+  assert.equal(node.light.props.luminousFlux, 1100);
   assert.equal(playback.targets, targets);
   playback.seek(3);
   assert.equal(node.particleSystem.preview, undefined);
@@ -6398,6 +6476,7 @@ test('sparse fades read current live scalars, release masks and never sample par
   assert.equal(node.light.props.spotRange, 60);
   playback.stop();
   assert.equal(light.spotRange, 10);
+  assert.equal(light.luminousFlux, 800);
   assert.equal(particles.emissionRate, 10);
   assert.equal(particles.settings.lifetime.value[0], 5);
 });

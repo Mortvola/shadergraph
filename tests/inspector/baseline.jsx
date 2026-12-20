@@ -152,6 +152,21 @@ async function verifyLight(scene, writes, field) {
   check(![...document.querySelectorAll('option')].some(el => el.textContent === 'RGB 0-255'), 'Locked picker opened');
   check(!scene.canUndoScene && light.linear === 23 && light.quadratic === 0.032, 'Preset undo was not atomic');
 
+  const mode = field('Lighting Mode').control;
+  mode.value = 'Physical';
+  mode.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+  check(!field('Linear') && field('Luminous Flux (lm)').control.value === '800'
+    && field('Source Radius (m)') && !field('Illuminance (lx)') && !field('Temperature (K)'), 'Point units');
+  field('Use Temperature').control.click();
+  await settle();
+  check(field('Temperature (K)').control.value === '6500', 'Temperature control missing');
+  await scene.pendingSaves;
+  await scene.stepSceneHistory('undo');
+  await scene.stepSceneHistory('undo');
+  await settle();
+  check(field('Linear').control.value === '23' && !field('Luminous Flux (lm)'), 'Legacy restoration');
+
   store.mainView = { hasPointShadowSlot: () => false, hasSpotShadowSlot: () => false };
   field('Cast Shadows').control.click();
   await settle();

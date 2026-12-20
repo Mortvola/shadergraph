@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R3.1 lighting calibration baseline complete](rendering-r3.md#r31--room-copy-and-calibration-baseline), December 20, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R3.2 physical direct lights complete](rendering-r3.md#r32--physical-direct-lights), December 20, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the [R2 findings](rendering-r2.8.md#r3-priorities) to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. R4 retains its camera rendering scope.
 
@@ -365,7 +365,7 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 
 - [x] **R3.0 — [Architecture and calibration contract](rendering-r3.md#r30--architecture-and-calibration-contract).** Units, compatibility, exposure boundary and performance targets.
 - [x] **R3.1 — [Room copy and calibration baseline](rendering-r3.md#r31--room-copy-and-calibration-baseline).** Verify independent assets and camera matches. Isolate fixture, spill and baked shading.
-- [ ] **R3.2 — Physical direct lights.** Implement photometric intensity, temperature and falloff with legacy compatibility.
+- [x] **R3.2 — [Physical direct lights](rendering-r3.md#r32--physical-direct-lights).** Opt-in photometric output, temperature and falloff with Legacy compatibility.
 - [ ] **R3.3 — Shadow update cost.** Measure and reduce moving-caster invalidation and uploads against the [15 cm table test](rendering-r2.6.8.md#performance-and-integrity).
 - [ ] **R3.4 — Finite emitters.** Compare finite and area sources at equal flux.
 - [ ] **R3.5 — Soft shadows.** Evaluate source radius, filtering and contact hardening.
@@ -426,4 +426,4 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** R3.2 begins with isolated physical light tests against the [calibration baseline](rendering-r3.md#r31--room-copy-and-calibration-baseline).
+**Next step.** R3.3 measures shadow update cost and reduces redundant work when a caster moves. Use the [R3.2 room measurements](rendering-r3.md#r32-room-measurements) as the control.

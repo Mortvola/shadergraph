@@ -7,9 +7,22 @@ import { outsideShadowRangeColor, shadowCascadeColors, shadowCascadeCount } from
 import { pointShadowMapBindings, pointShadowNear, pointShadowResolution } from '../PointShadowSettings';
 import { blinnPhongFunction } from './functions/blinnPhongFunction';
 
+export const physicalFalloff = /*wgsl*/`
+fn inverseSquare(distance: f32, radiusSquared: f32) -> f32 {
+  return 1.0 / max(distance * distance, radiusSquared);
+}
+
+fn spotFalloff(distance: f32, range: f32, radiusSquared: f32) -> f32 {
+  if (radiusSquared > 0.0) {
+    return inverseSquare(distance, radiusSquared) * (1.0 - smoothstep(0.9 * range, range, distance));
+  }
+  return 1.0 - smoothstep(0.0, range, distance);
+}
+`;
+
 // Select the model once per pixel. Generate both loops from one source so
 // attenuation, cone tests and shadow sampling stay in sync.
-function lightLoops(pbr: boolean) {
+export function lightLoops(pbr: boolean) {
   const evaluate = (color: string, weight: string) => {
     const args = `viewDir, normal, lightDirection, ${color}, ${weight}`;
     return pbr ? `directLight(surface, ${args})` : `blinnPhong(${args})`;
@@ -38,7 +51,7 @@ function lightLoops(pbr: boolean) {
   for (var i: u32 = 0; i < lights.numPointLights; i++) {
     let pointLight = lights.pointLights[i];
     let offset = position - pointLight.position.xyz;
-    ${pbr ? 'if (all(offset == vec3f(0))) { continue; }' : ''}
+    if (all(offset == vec3f(0))) { continue; }
     let lightDirection = normalize(-offset);
     // Both models contribute zero behind the horizon.
     if (dot(normal, lightDirection) <= 0.0) {
@@ -49,7 +62,12 @@ function lightLoops(pbr: boolean) {
     let distance = length(offset);
     let falloff = pointLight.attConstant + pointLight.attLinear * distance
       + pointLight.attQuadratic * distance * distance;
-    let attenuation = 1.0 / ${pbr ? 'max(falloff, 1e-8)' : 'falloff'};
+    var attenuation: f32;
+    if (pointLight.radiusSquared > 0.0) {
+      attenuation = inverseSquare(distance, pointLight.radiusSquared);
+    } else {
+      attenuation = 1.0 / ${pbr ? 'max(falloff, 1e-8)' : 'falloff'};
+    }
 
     var shadow = 1.0;
     if (pointLight.shadowSlot >= 0) {
@@ -79,7 +97,7 @@ function lightLoops(pbr: boolean) {
     if (spotLight.innerCosine > spotLight.outerCosine) {
       cone = smoothstep(spotLight.outerCosine, spotLight.innerCosine, coneCosine);
     }
-    let distanceFade = 1.0 - smoothstep(0.0, spotLight.range, distance);
+    let distanceFade = spotFalloff(distance, spotLight.range, spotLight.radiusSquared);
     var visibility = 1.0;
     if (i32(i) == lights.shadowSpotIndex) {
       visibility = spotVisibility(position);
@@ -125,6 +143,7 @@ ${blinnPhongFunction}
 ${octFold}
 ${decodeCoat}
 ${pbrLighting}
+${physicalFalloff}
 ${capture ? captureFunctions : ''}
 ${probe ? probeLighting(environment) : environment ? environmentResources + environmentLighting : ''}
 

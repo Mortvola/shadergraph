@@ -52,6 +52,12 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
   return (
     <div>
       <EnumField {...row} spec={fields.lightType} />
+      <EnumField {...row} spec={fields.lightingMode} />
+      <NumberField {...row} spec={fields.luminousFlux} />
+      <NumberField {...row} spec={fields.illuminance} />
+      <NumberField {...row} spec={fields.sourceRadius} />
+      <CheckboxField {...row} spec={fields.useTemperature} />
+      <NumberField {...row} spec={fields.temperatureK} />
       <ColorField {...row} spec={fields.color} />
       <CheckboxField {...row} spec={shadows} />
       {spot && lightProps.spotCastShadows && sceneNode.active
@@ -67,7 +73,7 @@ const LightComponent: React.FC<PropsType> = observer(({ lightProps, sceneNode })
         && !mainView.hasPointShadowSlot(lightProps.runtime) && (
           <small role="status">Waiting for a point shadow slot</small>
         )}
-      {point && <Attenuation lightProps={lightProps} sceneNode={sceneNode} />}
+      {point && lightProps.lightingMode === 'Legacy' && <Attenuation lightProps={lightProps} sceneNode={sceneNode} />}
     </div>
   );
 });

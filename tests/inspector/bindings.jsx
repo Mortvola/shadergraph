@@ -37,6 +37,17 @@ export async function verifyBindings() {
   type.cancel();
   check(!range.visible && type.value === 'point', 'Cancel did not restore visibility');
 
+  const mode = bind(lightFields.lightingMode);
+  const flux = bind(lightFields.luminousFlux);
+  const lux = bind(lightFields.illuminance);
+  const radius = bind(lightFields.sourceRadius);
+  check(!flux.visible && !lux.visible && !radius.visible, 'Legacy shows physical controls');
+  check(mode.begin() && mode.preview('Physical') && flux.visible && radius.visible && !lux.visible
+    && !bind(lightFields.linear).visible,
+    'Point photometry inactive');
+  mode.cancel();
+  check(!flux.visible && light.runtime.lightingMode === 'Legacy', 'Mode preview leaked');
+
   const color = bind(lightFields.color);
   const original = [...color.value];
   const rgba = [0.25, 0.5, 0.75, 1];

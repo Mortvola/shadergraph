@@ -4,7 +4,7 @@ December 20, 2026 · [Rendering plan](rendering-system.md#r3--lighting-and-shado
 
 ## R3.0 — Architecture and calibration contract
 
-**Decision.** Add an opt-in Physical mode to each Light. Keep Legacy as the default for missing fields and newly added lights. A single scene can contain both modes. Start with calibrated point, spot and directional lighting. Measure shadow update cost before adding softer shadows. This milestone defines the design and tests. The editor still uses its existing lighting model.
+**Decision.** Add an opt-in Physical mode to each Light. Keep Legacy as the default for missing fields and newly added lights. A single scene can contain both modes. Start with calibrated point, spot and directional lighting. Measure shadow update cost before adding softer shadows. R3.0 defined the design and tests. [R3.2](#r32--physical-direct-lights) implements the opt-in model.
 
 ### Engine review
 
@@ -21,9 +21,9 @@ December 20, 2026 · [Rendering plan](rendering-system.md#r3--lighting-and-shado
 - [Intensity](../src/Properties/Animation.ts) already scales sampled RGB in [LightSample](../src/Renderer/Drawables/Light.ts). Keep its ID and unitless default of 1. Preserve partial-channel masks, HDR color values, the active channel and every existing attenuation track. Do not infer lumens from RGB or polynomial coefficients. No single conversion can match arbitrary old falloff at all distances.
 - Switching mode changes one property. Preserve inactive fields, curves and inherited values across changes of mode or type. Hide irrelevant controls and identify inactive tracks without deleting them. Switching back restores the original equation at the current sample. Use normal prefab labels, apply/revert, grouped edits, undo and redo. An explicit conversion assistant, if ever needed, requires a separate design.
 
-### Proposed Light schema
+### Light schema
 
-Use the shared schema, serialization and component bindings. The following names and starting values are R3.2 design choices. Validate defaults against the R3.1 fixture before shipping.
+Use the shared schema, serialization and component bindings. The following names and starting values apply to R3.2. See the [implemented limits and measurements](#r32--physical-direct-lights).
 
 | Field | Default and domain | Behavior |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ The [R2 piano probe](rendering-r2.8.md#playback-results) already exceeded GPU bu
 
 - [x] **R3.0 — Architecture and calibration contract.** Document current behavior, alternatives, unit conventions, exposure boundary and budgets.
 - [x] **R3.1 — Room copy and calibration baseline.** Create a separate working project from Environment Review 20/259. Audit independent IDs, files and all three Output views before edits. Preserve the six existing projects. Add clean albedo controls without baked shadows and a neutral reference fixture. Record the existing rig before testing the proposed scale.
-- [ ] **R3.2 — Physical direct lights.** Verify the equations in isolated fixtures. Then implement schema, runtime, GPU packing, shared lighting, Inspector, animation and script access. Require the compatibility and numerical checks above.
+- [x] **R3.2 — Physical direct lights.** Verify the equations in isolated fixtures. Then implement schema, runtime, GPU packing, shared lighting, Inspector, animation and script access. Require the compatibility and numerical checks above.
 - [ ] **R3.3 — Shadow update cost.** Profile and reduce redundant caster submission and invalidation. Test motion, removal and unchanged lights before increasing quality.
 - [ ] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
 - [ ] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
@@ -142,3 +142,58 @@ node tests/performance/lighting-calibration-results.mjs /tmp/r31-review
 ```
 
 Open the generated index.html to compare 14 settings across two texture sets and four views. The optional Photo selection reads local photo-1.jpg, photo-2.jpg and photo-3.jpg in camera order. Private photos and captures stay outside Git. All trials are temporary and the harness verifies that restoring the rig reproduces all four saved frames. Run `node tests/performance/lighting-calibration-results.mjs` without arguments to check the archived metrics offline.
+
+## R3.2 — Physical direct lights
+
+### Authoring and compatibility
+
+Select a Light in the Inspector and set **Lighting Mode** to **Physical**. Point and spot lights use **Luminous Flux (lm)** and **Source Radius (m)**. Directional lights use **Illuminance (lx)**. Enable **Use Temperature** for the Kelvin field. Start with white Color for a calibrated light. Tint and the existing Intensity animation each multiply the output once. Alpha is preserved.
+
+New and older lights default to Legacy. Default physical fields are omitted from Light descriptors. Switching modes retains attenuation coefficients, cone settings and physical values. The mode is authoring-only. Inactive tracks retain their keys. Switching back to Legacy restores the attenuation controls and their animation channels. The temperature checkbox is a discrete live boolean. The four numeric fields have separate animation tracks and live placement values. The companion game-server clip validator must include these channels before saving new clips. No database migration is needed.
+
+The [field domains](../src/Properties/Animation.ts) cap lumens and lux at 100 million, radius at one million metres, and temperature at 1000–40000 K. These are numerical limits. The maximum absolute physical RGB tint after animation is 10¹². Larger legacy animation products retain the last valid output. Zero flux always gives zero direct light. Even at the 1° minimum outer angle and 1 cm minimum effective radius, peak incident channels stay below 4 × 10²⁶ in renderer units. This leaves float32 headroom for material response. Probe storage retains its existing half-float clamp.
+
+### Rendering and tests
+
+[Photometry](../src/Renderer/Photometry.ts) caches the cone, normalized linear RGB and scaled output on each placement. Temperature uses the [Kang fit](https://colour.readthedocs.io/en/latest/_modules/colour/temperature/kang2002.html) from 1667 to 25000 K with approximate reciprocal-temperature interpolation to the endpoint chromaticities. The scale remains **100 lx per linear incident unit**. The R3.1 card and room sweep support retaining a stable reference while R4 addresses exposure. This does not compensate for the single-point fixture's entrance hotspot.
+
+The 2,224-byte light buffer keeps 64-byte local light records. One former padding word at point byte 52 or spot byte 60 stores the squared effective radius. Zero selects Legacy. Active records overwrite this word on reuse. Directional color is scaled on the CPU. Scene, Output and linear probe capture share the same shader code. The change adds no targets, bindings, shadow textures or material variants. Source radius limits close-range brightness only. It does not soften shadows.
+
+[CPU tests](../tests/rendering/photometry.test.mjs) integrate spot flux and check temperature luminance. [WebGPU tests](../tests/rendering/physical-lights.mjs) feed packed records through both production lighting loops, with controlled visibility and float32 readback. They check 20 cases per model including distance, the near limit, zero, grazing, visibility, tapered range, hard and soft cones, a high-output narrow cone and directional invariance. The tolerance is 0.1% relative or 0.0001 lx absolute. The room copy retains its saved Legacy rig. Physical trials use a temporary white 1,800 lm entrance point at 3000 K plus the two saved spill lights.
+
+### R3.2 room measurements
+
+The [archived results](../tests/performance/rendering-r3.2.json) cover Chrome 159 on Metal 3 at 1400 × 1050. Each camera and lighting condition has 21 GPU samples, 30 playback warmups and 180 or 360 overlapping frame intervals in both orders. One reverse 360 run exceeded the browser harness timeout. Only the completed isolated retry is included. The table gives ranges across the 12 camera runs per condition. Timings are in milliseconds.
+
+| Condition | GPU p95 | Host p95 | Callback p95 | End drain |
+| --- | ---: | ---: | ---: | ---: |
+| Saved | 13.83–15.60 | 1.5–4.7 | 16.7–16.8 | 8.3–15.1 |
+| Physical | 13.30–15.53 | 1.4–4.9 | 16.7–16.8 | 7.5–18.4 |
+| Physical with prepared piano probe | 13.89–15.86 | 1.7–2.5 | 16.7–16.8 | 8.5–12.8 |
+
+No steady interval exceeded 25 ms. One physical run drained in 18.4 ms without a consistent increase in the longer runs. The probe met the budget here, though prior R2 runs missed it. The physical versus saved GPU p95 increase exceeded 0.50 ms once each at the map and entrance in the forward 360 run. Neither increase repeated in reverse order.
+
+All nine image hashes repeated across orders. The three saved views matched R3.1. All seven projects retained their fingerprints. Each steady frame had 251 batches, 253 draws and 755 buffer writes totaling 198,964 bytes. No steady shadow rebuilds were recorded. Resident environment memory stayed at 17,088,496 bytes without the probe and 21,282,816 bytes with it.
+
+**Mode branch.** The first alternating comparison showed increases above 0.50 ms at the piano and entrance. The archived repeat reverses both camera and pipeline order. It compares the production shader to the same shader with both physical falloff branches removed, using 21 samples per pipeline per view. All saved pixels matched. Forward GPU frame p95 differences were −1.77, +0.98 and −0.20 ms in camera order. Reverse differences in the same camera order were −0.46, −0.92 and +0.79 ms. No increase above 0.50 ms held across both orders. Retain the shared pipeline and monitor the spread.
+
+**Shadow cost.** Changing flux, tint, temperature and radius together left cached depths intact. The 15 cm table test rebuilt both six-face point shadows and the spot shadow. The 3,594 draws include 3,341 additional draws, consistent with 257 caster runs across 13 views. The move required 768 buffer writes totaling 199,796 bytes, matching R2.6.8. GPU p95 was 16.45 ms versus the earlier 16.06 ms, host p95 was 2.8 ms and queue drain was 10.8 ms. This leaves little margin for R3.3. The counter measures the return from the full excursion to the starting pose. The image returned to its original hash after release.
+
+### Reproduce R3.2
+
+Use Node 24 and the sibling game-server checkout with the four Light clip rules. The saved-project comparisons require Chrome WebGPU, the calibration database and the local API on port 3000. The history suite creates a separate disposable test database. Run timing checks without other browser tests competing for the GPU.
+
+```sh
+node --test tests/animation*.test.mjs
+npm run test:hdr
+npm run test:properties
+npm run test:scene-history
+npm run test:inspector
+node tests/rendering/run.mjs
+node tests/performance/run-environment-baseline.mjs /tmp/r32-review/base --calibration
+node tests/performance/run-environment-playback.mjs /tmp/r32-review --physical
+node tests/performance/run-night-edits.mjs /tmp/r32-review --physical
+node tests/performance/physical-light-results.mjs /tmp/r32-review
+```
+
+For the offline archive check, run `node tests/performance/physical-light-results.mjs` without a directory.

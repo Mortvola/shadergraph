@@ -6,9 +6,12 @@ import type MeshProps from '../Renderer/Properties/MeshProps';
 import type { GeometryFields, MeshGeometry } from './Mesh';
 import { resolveGeometry, shapeDefinition } from '../Renderer/Drawables/Shapes/ShapeRegistry';
 import type CubeProps from '../Renderer/Properties/CubeProps';
+import { maxPhysicalTint } from '../Renderer/Photometry';
 import type LightProps from '../Renderer/Properties/LightProps';
 import { ComponentType, type LightPropsInterface } from '../Renderer/Types';
-import { cameraProperties, createPropertyRegistry, cubeProperties, lightProperties, probeProperties } from './Components';
+import {
+  cameraProperties, createPropertyRegistry, cubeProperties, lightProperties, probeProperties,
+} from './Components';
 import type { ComponentPropertyTarget, ComponentPropertyValue } from '../Scene/Types/Types';
 
 const definitions = createPropertyRegistry();
@@ -146,6 +149,12 @@ export function lightTarget<K extends keyof LightPropsInterface>(
       replace: value => props.replace(key, value),
     },
     validate: value => {
+      if (key === 'color' || key === 'lightingMode') {
+        const physical = (key === 'lightingMode' ? value : props.lightingMode) === 'Physical';
+        const rgba = key === 'color' ? value as number[] : props.color;
+        return rgba.every((v, i) => Number.isFinite(Math.fround(v))
+          && (!physical || i === 3 || Math.abs(v) <= maxPhysicalTint));
+      }
       if (key === 'spotInnerAngle') return Number(value) <= props.spotOuterAngle;
       if (key === 'spotOuterAngle') return Number(value) >= Math.min(props.spotInnerAngle, props.spotOuterAngle);
       return true;

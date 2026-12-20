@@ -75,10 +75,29 @@ test('property availability follows light type and preserves random and curve pa
   assert.deepEqual(point.quadratic, [0.4]);
 });
 
+test('physical channels follow the authored mode, light type and temperature toggle', () => {
+  const light = { lightType: 'point', lightingMode: 'Physical', color: [1, 1, 1, 1],
+    luminousFlux: 800, illuminance: 100, temperatureK: 3000, sourceRadius: 0.25 };
+  const values = readProperties({ Light: light });
+  assert.equal(values.constant, undefined);
+  assert.equal(values.linear, undefined);
+  assert.equal(values.quadratic, undefined);
+  assert.deepEqual(values.luminousFlux, [800]);
+  assert.deepEqual(values.sourceRadius, [0.25]);
+  assert.equal(values.illuminance, undefined);
+  assert.equal(values.temperatureK, undefined);
+  const sun = readProperties({ Light: { ...light, lightType: 'directional', useTemperature: true } });
+  assert.deepEqual(sun.illuminance, [100]);
+  assert.deepEqual(sun.temperatureK, [3000]);
+  assert.equal(sun.sourceRadius, undefined);
+  assert.equal(sun.luminousFlux, undefined);
+});
+
 test('built-in clip IDs, channel order and virtual controls remain stable', () => {
   assert.deepEqual(properties, [
     'translate', 'rotate', 'scale', 'enabled', 'cubeEnabled', 'lightEnabled', 'intensity', 'color',
     'spotRange', 'spotInnerAngle', 'spotOuterAngle', 'constant', 'linear', 'quadratic',
+    'luminousFlux', 'illuminance', 'sourceRadius', 'temperatureK',
     'particleEnabled', 'emissionRate', 'startSpeed', 'lifetime', 'gravityModifier',
   ]);
   assert.deepEqual(registry.color.labels, ['R', 'G', 'B']);

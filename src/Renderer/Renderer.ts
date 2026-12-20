@@ -626,26 +626,33 @@ class Renderer implements RendererInterface {
         color: light.renderColor,
       })),
       numPointLights: pointLights.length,
-      pointLights: pointLights.map((light) => ({
-        position: vec4.transformMat4(light.worldPosition, worldToCamera),
-        color: light.renderColor,
-        attConstant: light.props.constant,
-        attLinear: light.props.linear,
-        attQuadratic: light.props.quadratic,
-        shadowSlot: pointOwners.indexOf(light),
-        shadowDistance: Math.fround(light.props.pointShadowDistance),
-      })),
+      pointLights: pointLights.map((light) => {
+        const lighting = light.lighting;
+        return {
+          position: vec4.transformMat4(light.worldPosition, worldToCamera),
+          color: lighting.color,
+          radiusSquared: lighting.radiusSquared,
+          attConstant: light.props.constant,
+          attLinear: light.props.linear,
+          attQuadratic: light.props.quadratic,
+          shadowSlot: pointOwners.indexOf(light),
+          shadowDistance: Math.fround(light.props.pointShadowDistance),
+        };
+      }),
       numSpotLights: spotLights.length,
       shadowSpotIndex: spotOwner ? spotLights.indexOf(spotOwner) : -1,
-      spotLights: spotLights.map((light) => ({
-        position: vec4.transformMat4(light.worldPosition, worldToCamera),
-        directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, worldToCamera)),
-        color: light.renderColor,
-        range: light.props.spotRange,
-        // A prefab can inherit an outer angle smaller than its authored inner angle.
-        innerCosine: Math.cos(degToRad(Math.min(light.props.spotInnerAngle, light.props.spotOuterAngle) * 0.5)),
-        outerCosine: Math.cos(degToRad(light.props.spotOuterAngle * 0.5)),
-      })),
+      spotLights: spotLights.map((light) => {
+        const lighting = light.lighting;
+        return {
+          position: vec4.transformMat4(light.worldPosition, worldToCamera),
+          directionToLight: vec4.normalize(vec4.transformMat4(light.directionToLight, worldToCamera)),
+          color: lighting.color,
+          range: light.props.spotRange,
+          radiusSquared: lighting.radiusSquared,
+          innerCosine: lighting.innerCosine,
+          outerCosine: lighting.outerCosine,
+        };
+      }),
     });
 
     buffer.upload(gpu.device.queue, target);

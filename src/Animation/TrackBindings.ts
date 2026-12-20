@@ -37,6 +37,7 @@ function scalarReader(node: SceneNode, property: Property) {
       return () => Number(transform.enabled);
     }
     case 'spotRange': case 'spotInnerAngle': case 'spotOuterAngle':
+    case 'luminousFlux': case 'illuminance': case 'sourceRadius': case 'temperatureK':
     case 'constant': case 'linear': case 'quadratic': {
       const light = node.lightRuntime!;
       return () => light[property];
