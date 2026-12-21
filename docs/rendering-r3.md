@@ -238,7 +238,7 @@ Several 360-frame GPU p95 samples exceeded the matching R3.2 result by more than
 
 ### Future work — Static scene objects
 
-Investigate an opt-in **Static** setting for objects such as walls that are expected to stay fixed in world space during playback. Keep existing objects movable by default. Evaluate two savings independently.
+Tracked in [R6.1 and R6.2](rendering-r6.md#r61--static-scene-objects). Investigate an opt-in **Static** setting for objects such as walls that are expected to stay fixed in world space during playback. Keep existing objects movable by default. Evaluate two savings independently.
 
 - **CPU checks.** Track changes when they occur so fixed casters can skip repeated transform comparisons for unchanged lights.
 - **GPU draws.** R3.3 still redraws every caster in each affected layer. For a fixed local light, test caching static depth per layer. When the table moves, restore that depth in the affected layers and draw all movable casters there. This should remove the previous table shadow while retaining the walls.

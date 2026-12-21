@@ -7,7 +7,7 @@ import { counters } from './render-counters.mjs';
 import { recordLayers, verifyShadows } from './shadow-updates.mjs';
 import { names } from './room-fixture.mjs';
 
-async function review(room, node, top) {
+export async function measureMotion(room, node, includeSubmissions = false) {
   const { study, renderer, device, draw, copy } = room;
   const table = node.transformRuntime;
   const [x, y, z] = table.position;
@@ -41,14 +41,19 @@ async function review(room, node, top) {
         edit(0);
         layers = await recordLayers(renderer, draw);
       });
-      motion.push({ timing: summarize(samples, true), playback, writes, layers: layers.length });
+      motion.push({ timing: summarize(samples, true), playback, writes, layers: layers.length,
+        ...(includeSubmissions && { submissions: layers }) });
     } finally {
       pose.release();
       renderer.playback.stop();
     }
   }
   check(original === await draw(true), 'Playback failed to restore table');
-  return { controls: controls.length, motion, editing: await editTable(room, node, top, bounds) };
+  return { controls: controls.length, motion };
+}
+
+async function review(room, node, top) {
+  return { ...await measureMotion(room, node), editing: await editTable(room, node, top, bounds) };
 }
 
 window.tableReview = (candidate, timed) => measureTable(candidate ? 1191 : 1205, timed ? review : undefined, true);

@@ -1,0 +1,343 @@
+{
+  "product": "Chrome/159.0.8154.108",
+  "jsVersion": "15.9.128.73",
+  "room": {
+    "placements": 1205,
+    "shapes": {
+      "Cube": 351,
+      "cylinder": 181,
+      "sphere": 401,
+      "box": 196,
+      "lathe": 76
+    },
+    "batches": 251,
+    "surfaces": 95,
+    "triangles": 177560,
+    "uniqueTriangles": 33920,
+    "bufferBytes": 1354440
+  },
+  "controls": 16,
+  "motion": [
+    {
+      "timing": {
+        "samples": 21,
+        "medianMs": 10.355,
+        "p95Ms": 12.517,
+        "geometry": {
+          "samples": 21,
+          "medianMs": 1.376,
+          "p95Ms": 1.442
+        },
+        "lighting": {
+          "samples": 21,
+          "medianMs": 9.306,
+          "p95Ms": 11.6
+        }
+      },
+      "playback": {
+        "interval": {
+          "samples": 180,
+          "medianMs": 16.7,
+          "p95Ms": 16.7
+        },
+        "host": {
+          "samples": 180,
+          "medianMs": 1.5,
+          "p95Ms": 1.9
+        },
+        "over25ms": 0,
+        "drainMs": 10.1,
+        "elapsedMs": 3009.3
+      },
+      "writes": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "layers": 0,
+      "submissions": []
+    },
+    {
+      "timing": {
+        "samples": 21,
+        "medianMs": 11.338,
+        "p95Ms": 12.911,
+        "geometry": {
+          "samples": 21,
+          "medianMs": 1.442,
+          "p95Ms": 2.687
+        },
+        "lighting": {
+          "samples": 21,
+          "medianMs": 9.044,
+          "p95Ms": 10.551
+        }
+      },
+      "playback": {
+        "interval": {
+          "samples": 180,
+          "medianMs": 16.7,
+          "p95Ms": 16.7
+        },
+        "host": {
+          "samples": 180,
+          "medianMs": 2,
+          "p95Ms": 2.6
+        },
+        "over25ms": 0,
+        "drainMs": 8.5,
+        "elapsedMs": 3007.3
+      },
+      "writes": {
+        "draws": 1166,
+        "indexed": 1164,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "layers": 5,
+      "submissions": [
+        {
+          "point": 0,
+          "label": "Point light shadow face 4",
+          "runs": 90,
+          "instances": 177
+        },
+        {
+          "point": 0,
+          "label": "Point light shadow face 6",
+          "runs": 236,
+          "instances": 654
+        },
+        {
+          "point": 1,
+          "label": "Point light shadow face 1",
+          "runs": 183,
+          "instances": 471
+        },
+        {
+          "point": 1,
+          "label": "Point light shadow face 4",
+          "runs": 143,
+          "instances": 404
+        },
+        {
+          "point": -1,
+          "label": "Spot light shadow",
+          "runs": 261,
+          "instances": 856
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "Reference Photo",
+      "rects": {
+        "piano": [
+          320,
+          260,
+          124,
+          300
+        ],
+        "stand": [
+          108,
+          780,
+          228,
+          210
+        ],
+        "score": [
+          605,
+          315,
+          165,
+          72
+        ]
+      },
+      "on": {
+        "piano": {
+          "linear": [
+            0.15218,
+            0.08389,
+            0.04247
+          ],
+          "display": 85.99
+        },
+        "stand": {
+          "linear": [
+            0.05379,
+            0.0323,
+            0.01663
+          ],
+          "display": 49.717
+        },
+        "score": {
+          "linear": [
+            0.45517,
+            0.2402,
+            0.1456
+          ],
+          "display": 150.919
+        }
+      },
+      "off": {
+        "piano": {
+          "linear": [
+            0.10871,
+            0.07283,
+            0.04171
+          ],
+          "display": 79.627
+        },
+        "stand": {
+          "linear": [
+            0.03437,
+            0.02516,
+            0.01517
+          ],
+          "display": 40.906
+        },
+        "score": {
+          "linear": [
+            0.17189,
+            0.15119,
+            0.13048
+          ],
+          "display": 116.261
+        }
+      },
+      "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+    },
+    {
+      "name": "Reference Photo 2",
+      "rects": {
+        "stool": [
+          675,
+          529,
+          85,
+          90
+        ],
+        "foot": [
+          473,
+          822,
+          105,
+          136
+        ]
+      },
+      "on": {
+        "stool": {
+          "linear": [
+            0.02193,
+            0.01245,
+            0.00695
+          ],
+          "display": 23.303
+        },
+        "foot": {
+          "linear": [
+            0.05708,
+            0.0194,
+            0.00712
+          ],
+          "display": 41.316
+        }
+      },
+      "off": {
+        "stool": {
+          "linear": [
+            0.01226,
+            0.00941,
+            0.00648
+          ],
+          "display": 17.24
+        },
+        "foot": {
+          "linear": [
+            0.02485,
+            0.01265,
+            0.00621
+          ],
+          "display": 28.678
+        }
+      },
+      "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+    },
+    {
+      "name": "Reference Photo 3",
+      "rects": {
+        "blinds": [
+          0,
+          40,
+          370,
+          250
+        ],
+        "table": [
+          956,
+          847,
+          99,
+          58
+        ],
+        "mirrorWall": [
+          1260,
+          40,
+          95,
+          130
+        ]
+      },
+      "on": {
+        "blinds": {
+          "linear": [
+            0.24585,
+            0.15315,
+            0.10153
+          ],
+          "display": 121.933
+        },
+        "table": {
+          "linear": [
+            0.00604,
+            0.00351,
+            0.00193
+          ],
+          "display": 13.496
+        },
+        "mirrorWall": {
+          "linear": [
+            9.22959,
+            1.34426,
+            -0.06627
+          ],
+          "display": 154.37
+        }
+      },
+      "off": {
+        "blinds": {
+          "linear": [
+            0.14274,
+            0.11994,
+            0.09616
+          ],
+          "display": 105.508
+        },
+        "table": {
+          "linear": [
+            0.00604,
+            0.00351,
+            0.00193
+          ],
+          "display": 13.496
+        },
+        "mirrorWall": {
+          "linear": [
+            0.09755,
+            0.0755,
+            0.04381
+          ],
+          "display": 81.858
+        }
+      },
+      "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+    }
+  ]
+}
