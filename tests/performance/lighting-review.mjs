@@ -11,7 +11,7 @@ import { difference } from './room-pixels.mjs';
 import { recordLayers } from './shadow-updates.mjs';
 import { counters } from './render-counters.mjs';
 
-const patches = [
+export const patches = [
   { piano: [320, 260, 124, 300], stand: [108, 780, 228, 210], score: [605, 315, 165, 72] },
   { stool: [675, 529, 85, 90], foot: [473, 822, 105, 136] },
   { blinds: [0, 40, 370, 250], table: [956, 847, 99, 58], mirrorWall: [1260, 40, 95, 130] },
@@ -19,7 +19,7 @@ const patches = [
 const memory = () => environmentCubes.usage;
 const round = value => +value.toFixed(3);
 
-function measure(data, [x, y, w, h]) {
+export function measure(data, [x, y, w, h]) {
   let sum = 0, square = 0, clipped = 0;
   for (let j = y; j < y + h; j++) {
     for (let i = 4 * (1400*j + x); i < 4 * (1400*j + x + w); i += 4) {
@@ -33,7 +33,7 @@ function measure(data, [x, y, w, h]) {
   return { rgb: round(rgb), deviation: round(Math.sqrt(Math.max(0, square / (w*h) - rgb*rgb))), clipped, pixels: w*h };
 }
 
-async function retired(bytes) {
+export async function retired(bytes) {
   const start = performance.now();
   while (memory().allocatedBytes !== bytes) {
     check(performance.now() - start < 5000, 'Retained allocations ' + JSON.stringify(memory()));
@@ -154,21 +154,7 @@ async function shadowPool({ renderer, study, draw }, control) {
 
 window.reviewLighting = async clean => {
   const { replaced, expected, restore } = await cleanSurfaces(clean);
-  // SpotShadowPass keeps only the view. Record the actual allocation at creation.
-  check(await gpu.ready(), 'GPU unavailable');
-  const create = gpu.device.createTexture;
-  let spot, room;
-  gpu.device.createTexture = function(descriptor) {
-    const texture = create.call(this, descriptor);
-    if (texture.label === 'Spot light shadow map' && texture.width > 1) spot = texture;
-    return texture;
-  };
-  try {
-    room = await openRoom(true);
-  } finally {
-    gpu.device.createTexture = create;
-  }
-  check(spot, 'No spot depth allocation');
+  const { room, spot } = await openLightingRoom();
   const spotView = room.renderer.spotShadows.bindings.view;
   const { renderer, study, device, env, draw, close, copy } = room;
   const images = window.reviewImages = {};
@@ -249,3 +235,22 @@ window.reviewLighting = async clean => {
   return { keys: Object.keys(images), views, resources, textures: [...replaced].sort(),
     cameras: study.cameras, adapter: device.adapterInfo.architecture };
 };
+
+export async function openLightingRoom() {
+  // SpotShadowPass keeps only the view. Record the actual allocation at creation.
+  check(await gpu.ready(), 'GPU unavailable');
+  const create = gpu.device.createTexture;
+  let spot, room;
+  gpu.device.createTexture = function(descriptor) {
+    const texture = create.call(this, descriptor);
+    if (texture.label === 'Spot light shadow map' && texture.width > 1) spot = texture;
+    return texture;
+  };
+  try {
+    room = await openRoom(true);
+  } finally {
+    gpu.device.createTexture = create;
+  }
+  check(spot, 'No spot depth allocation');
+  return { room, spot };
+}

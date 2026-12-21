@@ -19,10 +19,11 @@ export async function capture(renderer, position, current = () => true) {
     device.queue.submit([encoder.finish()]);
     await read.mapAsync(GPUMapMode.READ);
     const pixels = new Float16Array(read.getMappedRange().slice(0));
-    return (face, x = 128, y = 128) => {
+    const sample = (face, x = 128, y = 128) => {
       const index = ((face * size + y) * size + x) * 4;
       return [...pixels.slice(index, index + 4)];
     };
+    return Object.assign(sample, { bytes: new Uint8Array(pixels.buffer) });
   } finally {
     read?.destroy();
     scope.release();

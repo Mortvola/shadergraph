@@ -321,6 +321,14 @@ export async function verifyComposition(binding, set, fill) {
     const balancedGlow = await draw(4);
     check(pixel(balancedGlow, 246, 36)[2] > pixel(balancedGlow, 246, 36)[0], 'Bloom missed white balance');
     const hdrProbe = await capture(renderer, [0, 1.25, 2]);
+    camera.exposureMode = 'Automatic';
+    const automatic = await draw(4);
+    check(!same(automatic, balancedGlow), 'Automatic exposure bypassed the bloom composite');
+    const meteredProbe = await capture(renderer, [0, 1.25, 2]);
+    check(same(hdrProbe.bytes, meteredProbe.bytes), 'Metering affected probe texels');
+    check(same(automatic, await draw(4)), 'Probe capture changed exposure history');
+    camera.exposureMode = 'Manual';
+    check(same(balancedGlow, await draw(4)), 'Manual exposure did not restore the bloom composite');
     camera.colorPipeline = 'Legacy';
     const baseline = await draw(1);
     const paths = guide();

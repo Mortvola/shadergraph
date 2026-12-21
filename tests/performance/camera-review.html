@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Camera review</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:1440px;margin:auto;padding:20px;color:#f6efe6;background:#18191b;font:15px/1.55 system-ui}
+header,nav,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,nav{justify-content:space-between;margin-bottom:12px}
+h1{margin:0;font:normal 28px Georgia}
+label,small{color:#cac5be}
+select{font:inherit;border:1px solid #55585e;border-radius:5px;background:#26282c;color:#fff;padding:6px}
+figure{position:relative;width:min(100%,max(360px,calc(120vh - 340px)));margin:0 auto}
+img{display:block;width:100%;aspect-ratio:4/3}
+#left{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+input[type=range]{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:2px solid #f5cd8c}
+#bar{position:absolute;top:0;bottom:0;left:var(--split);border-left:2px solid white;pointer-events:none}
+#bar:before{content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);background:#191a1cbc;
+border:1px solid white;border-radius:100%;padding:3px 8px;font-size:20px}
+.pair{width:100%;display:flex;gap:6px}
+.pair img{position:static!important;clip-path:none!important;width:calc(50% - 3px)}
+.pair input,.pair #bar{display:none}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
+th,td{padding:5px;border-bottom:1px solid #393c40}
+th:first-child,td:first-child{text-align:left}
+th{color:#e8bf87;font-weight:500}
+section{overflow:auto;margin:14px auto;max-width:950px}
+</style>
+<header><h1>Music Room · Camera review</h1>
+<label>View <select id="view"><option value="1">Piano</option><option value="2">Map</option>
+<option value="3" selected>Entrance</option></select></label></header>
+<nav>
+<label>Left <select id="a"></select></label>
+<label><input type="checkbox" id="pair"> Side by side</label>
+<label>Right <select id="b"></select></label>
+</nav>
+<figure style="--split:50%">
+<img id="left" alt=""><img id="right" alt="">
+<input type="range" aria-label="Comparison divider" value="50"><div id="bar"></div>
+</figure>
+<section>
+<small>1,800 lm · 3000 K fixture · No probe · No hall or window light.
+Linear HDR views use 3000 K white balance and Reinhard Shoulder.</small>
+<table>
+<thead><tr><th>Region</th><th>Mean L / R</th><th>Deviation L / R</th><th>Clipped pixels L / R</th></tr></thead>
+<tbody></tbody>
+</table>
+<small>Each value compares the left and right images. Mean and standard deviation use the average of the
+three 8-bit sRGB channels. A pixel counts as clipped if any channel reaches 255 before image compression.</small>
+</section>
+<script>
+const { images, views } = /*REPORT*/ {};
+const get = selector => document.querySelector(selector);
+const modes = {legacy:'Legacy', manual:'Manual · 0 EV', automatic:'Automatic · 0 EV', compensated:'Automatic · −1 EV'};
+const labels = {piano:'Piano cabinet',score:'Sheet music',stand:'Music stand',mirrorWall:'Mirror wall',
+  cabinet:'Shaded cabinet',foot:'Table foot'};
+for (const id of ['#a','#b']) {
+  for (const [key,label] of Object.entries(modes)) get(id).add(new Option(label,key));
+}
+get('#b').value = 'manual';
+function show() {
+  const camera = get('#view').value;
+  const keys = ['#a','#b'].map(id => get(id).value + '-' + camera);
+  for (const [i,id] of ['#left','#right'].entries()) {
+    get(id).src = images[keys[i]];
+    get(id).alt = get('#view').selectedOptions[0].text + ' · ' + modes[keys[i].split('-')[0]];
+  }
+  const body = get('tbody');
+  body.replaceChildren();
+  for (const name of Object.keys(views[keys[0]])) {
+    const row = body.insertRow();
+    row.insertCell().textContent = labels[name] || name[0].toUpperCase() + name.slice(1);
+    for (const field of ['rgb','deviation','clipped']) {
+      row.insertCell().textContent = keys.map(k => views[k][name][field].toFixed(field === 'clipped' ? 0 : 2)).join(' / ');
+    }
+  }
+}
+for (const select of document.querySelectorAll('select')) select.onchange = show;
+get('#pair').onchange = e => get('figure').classList.toggle('pair',e.target.checked);
+get('input[type=range]').oninput = e => get('figure').style.setProperty('--split',e.target.value+'%');
+show();
+</script>
+</html>

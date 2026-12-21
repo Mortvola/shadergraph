@@ -23,9 +23,9 @@ export async function openRoom(calibration = false) {
   copy.width = canvas.width;
   copy.height = canvas.height;
   const ctx = copy.getContext('2d', { willReadFrequently: true });
-  async function draw(image = false) {
+  async function draw(image = false, timestamp = 0) {
     renderer.scene.updateTransforms();
-    await renderer.drawScene(0);
+    await renderer.drawScene(timestamp);
     if (image) ctx.drawImage(canvas, 0, 0);
     await device.queue.onSubmittedWorkDone();
     if (image) return copy.toDataURL('image/webp', 0.97);

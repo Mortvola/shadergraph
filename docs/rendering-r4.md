@@ -73,7 +73,7 @@ Use the [R3.7 measurements](../tests/performance/rendering-r3.7.json) and [repro
 - [x] **R4.3 — [Tone mapping](#r43--tone-mapping).** Compared highlight curves and added Reinhard Shoulder.
 - [x] **R4.4 — [White balance](#r44--white-balance).** Added animated temperature and tint with a neutral bypass and calibrated reference patches.
 - [x] **R4.5 — [Automatic exposure](#r45--automatic-exposure).** Added metering, temporal adaptation, compensation and cut handling.
-- [ ] **R4.6 — Room review.** Repeat the visual, compatibility, performance and lifetime checks.
+- [x] **R4.6 — [Room review](#r46--room-review).** Completed the visual, compatibility, performance and lifetime checks. Timing targets remain open.
 - [ ] **R4.7 — Optional effects assessment.** Evaluate depth of field and grading independently after exposure is repeatable.
 
 ## R4.1 — Linear HDR pipeline
@@ -364,3 +364,95 @@ The same regions as the [white balance review](#white-balance-in-the-music-room)
 | Mirror wall | 154.37 | 156.59 | 155.40 |
 
 Automatic at 0 EV reveals detail in the sofa and piano but makes the room look brighter than the nighttime reference. For this scene, try −1 EV compensation or keep Manual for matching a fixed photograph. None of the sampled regions clipped. These settings were temporary.
+
+## R4.6 — Room review
+
+### Reproduce R4.6
+
+Run `node tests/performance/camera-review-results.mjs` for the [archived review](../tests/performance/rendering-r4.6.json). It checks the captured image hashes against earlier milestones, shadow and buffer counts, camera transitions, memory and timing samples. It reports timing misses separately from correctness failures.
+
+For a fresh run, use the R3.7 local API and Lighting Calibration scene. Run the [compatibility checks](#reproduce), `npm run test:properties` and `node --test tests/rendering/white-balance.test.mjs`. Run the following commands sequentially on an idle machine. Use new directories to keep earlier results.
+
+```sh
+node tests/performance/run-environment-playback.mjs /tmp/r46-balance --balance
+node tests/performance/run-night-edits.mjs /tmp/r46-balance --linear
+node tests/performance/run-environment-playback.mjs /tmp/r46-automatic --automatic
+node tests/performance/run-night-edits.mjs /tmp/r46-automatic --linear
+node tests/performance/run-camera-review.mjs /tmp/r46-visual /tmp/r46-balance
+node tests/performance/run-camera-pairs.mjs /tmp/r46-visual /tmp/r46-balance /tmp/r46-automatic
+node tests/performance/camera-review-results.mjs /tmp/r46-visual /tmp/r46-balance /tmp/r46-automatic
+```
+
+Open `/tmp/r46-visual/index.html` for the standalone comparison. Choose the view and two modes, then drag the divider or choose **Side by side**. The [capture fixture](../tests/performance/camera-review.mjs) uses the physical 1,800 lm, 3000 K entrance fixture, no local probe and no light from the window or hall. The fixed and automatic Linear HDR cameras use Reinhard Shoulder, 3000 K white balance and zero tint. The three references are IMG_6756, IMG_6757 and IMG_6763.
+
+The [paired runner](../tests/performance/run-camera-pairs.mjs) selects views that miss any playback target or show an Automatic GPU p95 increase over 0.50 ms in at least two matched runs. It alternates 21 GPU samples per mode in each order. Mode changes reset adaptation, so these samples test the first frame of a cut. Views with CPU or cadence misses also repeat continuous playback for 180 intervals per mode in each order. A motion miss triggers a separate repeat of the table test.
+
+### Photo comparison
+
+**Use Manual for fixed photo comparisons.** For an interactive walkthrough, Automatic at −1 EV strikes a useful balance across the three viewpoints. Keep both choices opt-in. All measurements below use the same lighting. The sRGB inspection copy is sampled before WebP compression. Each pair is the mean and standard deviation of the average eight-bit RGB code per pixel. The archive also contains channel ranges from the linear scene texture before camera processing.
+
+| Region | Legacy | Manual 0 EV | Automatic 0 EV | Automatic −1 EV |
+| --- | ---: | ---: | ---: | ---: |
+| Piano cabinet | 78.2 / 25.1 | 86.0 / 27.2 | 163.1 / 41.3 | 126.8 / 38.3 |
+| Sheet music | 137.8 / 24.0 | 150.9 / 25.8 | 199.5 / 22.5 | 186.0 / 24.9 |
+| Carpet | 71.8 / 16.2 | 78.9 / 17.4 | 160.3 / 26.8 | 120.8 / 25.0 |
+| Blinds | 110.7 / 11.8 | 121.9 / 12.9 | 175.1 / 10.3 | 142.9 / 14.4 |
+| Shaded cabinet at entrance | 28.7 / 7.5 | 32.4 / 8.4 | 57.6 / 13.3 | 39.7 / 9.8 |
+| Mirror wall | 169.4 / 1.4 | 154.4 / 4.1 | 156.6 / 5.2 | 155.4 / 4.6 |
+
+- **Piano, IMG_6756.** The score remains readable. Automatic lifts the carpet and wood but at 0 EV the wall and book are brighter and cooler than the reference. Compensation brings back contrast in the sheet music.
+- **Map, IMG_6757.** The music stand, map and case separate more clearly with Automatic. The left wall still looks gray and the base of the instrument case remains dark. The photograph has warmer, more even illumination.
+- **Entrance, IMG_6763.** The mirror wall spans R 2.990–23.641, G 0.573–2.965 and B −0.312–0.031 before display processing. Legacy clipped all 12,350 red samples and 8,847 green samples. The three HDR settings clipped zero channels in the measured regions, restored a gradient near the mirror and retained the slats and shaded wood grain. The signed blue values and strong orange highlight warrant a color and lighting review. The doorway remains too orange and shadows on the blinds and sofa too blue. Keep the hall and window dark. Revisit room bounce in R6.
+- **Transitions.** The first image on returning to each camera matched its original automatic image after removing compensation. In the entrance shot, reducing the fixture from 1,800 to 450 lm yielded mirror-wall means of 189.03, 193.37 and 196.28 at 0, 1 and 4 seconds. Restoring the fixture yielded 157.03, 156.84 and 156.63 at 0, 0.25 and 1 second. The last value is within 0.04 of the initial 156.59. These display codes track adaptation within each step. They are sensitive to the wall's hue and highlight compression and do not measure incident light.
+
+### Compatibility and resource use
+
+The Lighting Calibration fingerprint differed from R4.5 before capture. All seven room projects stayed unchanged during the review. Both orders and both run lengths reproduced every archived control, including all nine R3.7 Legacy views. All earlier camera settings remained opt-in. The scene-history, inspector, HDR, animation, white balance, property, shadow, environment and WebGPU checks passed.
+
+- Camera edits retained the shadow owners and prepared probe without shadow redraws. The WebGPU fixture compared all six probe faces byte for byte across exposure modes with bloom active. Manual restored the original image. Resize and device replacement repeated the meter checks, including release of its 12 bytes of buffer storage.
+- The Legacy and steady HDR checks retained 251 batches, 253 draws and 755 buffer writes totaling 198,964 bytes. Changing the Automatic time step adds one four-byte write. Both modes matched 16 full redraw comparisons and retained five updated layers and 1,166 draws during the 15 cm table move.
+- Local shadow depth occupied 16 MiB. Environment memory rose from 16.30 MiB to 20.30 MiB with a prepared probe and peaked at 32.48 MiB. Clearing the probe returned to the initial allocation. Releasing the room left only the 256 KiB shared BRDF table.
+
+### Playback results
+
+**The timing targets remain open.** Chrome 159 on Metal at 1400 × 1050 met all targets in 27 of 36 cases for each mode. The ranges below span nine camera and lighting combinations per row. Each case used 21 GPU samples, then 30 playback warmups and the indicated number of overlapping frame intervals. A miss means at least one target failed for that case.
+
+| Mode | Intervals | Order | GPU p95 (ms) | Host p95 (ms) | Misses |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Manual | 180 | Forward | 7.60–10.68 | 2.5–5.3 | 1 |
+| Manual | 180 | Reverse | 7.80–10.95 | 2.8–5.5 | 2 |
+| Manual | 360 | Forward | 7.86–19.73 | 2.8–4.9 | 2 |
+| Manual | 360 | Reverse | 15.14–18.29 | 2.7–3.4 | 4 |
+| Automatic | 180 | Forward | 16.19–24.38 | 2.6–3.6 | 8 |
+| Automatic | 180 | Reverse | 12.32–15.14 | 1.7–2.7 | 0 |
+| Automatic | 360 | Forward | 8.19–14.48 | 3.0–4.7 | 0 |
+| Automatic | 360 | Reverse | 10.29–13.63 | 2.4–5.6 | 1 |
+
+- Callback p95 stayed at 16.7–16.8 ms. Two of 19,440 intervals exceeded 25 ms, both in Automatic. The final queue drain ranged from 8.2 to 21.2 ms for Manual and 7.2 to 26.9 ms for Automatic. The longer trials showed no sustained increase in drain time.
+- Six Manual and eight Automatic cases exceeded 16.67 ms GPU p95. Three Manual and one Automatic case exceeded 5 ms host p95. The meter alone measured 0.066–0.262 ms median and 0.131–2.097 ms p95. GPU pass timings can overlap.
+- Automatic was slower by more than 0.50 ms in every view in both short runs. It was faster in every view in the reverse 360-frame run. Run order and workload variability limit what we can infer about the incremental cost from those groups.
+
+### Timing investigation and remaining work
+
+Alternating the modes in both orders reduced the number of repeated GPU p95 increases above 0.50 ms from nine views to three. The table shows Automatic minus Manual in milliseconds.
+
+| View | Frame, forward | Frame, reverse | Composite, forward | Composite, reverse |
+| --- | ---: | ---: | ---: | ---: |
+| Piano, saved | +3.74 | +1.90 | +2.95 | +2.36 |
+| Piano, physical | +3.41 | +0.98 | +4.59 | −0.13 |
+| Entrance, physical | +2.36 | +0.85 | +3.93 | +1.38 |
+
+The composite timing moved in the same direction in five of the six comparisons. Profile the dependency between the scene texture, meter and final pass on Metal. Compare an unchanged camera with repeated cuts before deciding whether to change the renderer. These timings alone cannot distinguish scheduling stalls from shader cost. In the separate continuous repeats, 11 of 12 host measurements met the target. Automatic in the physical entrance view still reached 5.3 ms in reverse order.
+
+| Table test | Initial GPU / host p95 (ms) | Isolated repeat GPU / host p95 (ms) |
+| --- | ---: | ---: |
+| Manual, stationary | 13.70 / 3.1 | 13.11 / 3.4 |
+| Manual, moving | 21.50 / 6.9 | 17.37 / 3.7 |
+| Automatic, stationary | 15.34 / 6.9 | 10.09 / 3.5 |
+| Automatic, moving | 21.17 / 8.7 | 18.02 / 6.4 |
+
+The first motion measurements overlapped other checks. Both isolated stationary repeats passed. Both moving GPU repeats exceeded 16.67 ms and Automatic exceeded the host budget. Keep the moving table in the shadow performance work. Check static caster reuse and measure the cost of submitting the five changing layers independently of camera processing.
+
+### First use
+
+The initial visual capture overlapped environment and motion tests. The first Manual and Automatic draws took 50.4 and 633.4 ms, and the first probe refresh took 6,368.4 ms. A fresh isolated Chrome session reproduced all 12 image hashes and the same patch measurements. Manual took 17.1 ms, Automatic 44.7 ms and the probe refresh 137.4 ms. These are single wall-clock observations through queue completion, including lazy setup. The room and Legacy pipeline were already warm. Keep the first Automatic frame and probe refresh separate from steady playback measurements. Investigate pipeline preparation before adding more camera effects.
