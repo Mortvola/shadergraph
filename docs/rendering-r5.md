@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.1.0 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.1.1 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -89,7 +89,7 @@ Resolve and freeze inputs when the effective definition changes. Supply an expli
 ## R5.1 — Editable outlines
 
 - [x] **R5.1.0** Defined the outline contract, units, handle convention, limits and fixtures below.
-- [ ] **R5.1.1** Implement validation and deterministic flattening. Check extrema, seam placement, distances and work limits without a GPU.
+- [x] **R5.1.1** [Validated and sampled outlines](#r511--validation-and-deterministic-sampling) in local metres without a GPU.
 - [ ] **R5.1.2** Implement the reusable outline editor and test add, split, delete, straight/curve conversion, handles, numeric entry and cancellation in isolation.
 - [ ] **R5.1.3** Verify editing and sampling together on a table-shaped fixture. Connect the production Inspector and persistence when R5.2 provides the first renderable consumer.
 
@@ -109,7 +109,7 @@ Resolve and freeze inputs when the effective definition changes. Supply an expli
 | Subdivision depth | Adaptive | At most 12 binary splits along a branch |
 | Sampled segments | Adaptive | At most 4,096 across the loop, including closure |
 
-The decoder checks structure, handle pairs and scalar ranges. Edge conversion checks the scaled controls for float32 overflow. R5.1.1 must reject degenerate geometry and intersections, enforce both subdivision limits and report a limit error if the tolerance cannot be met. Do not publish a truncated perimeter.
+The decoder checks structure, handle pairs and scalar ranges. Edge conversion checks the scaled controls for float32 overflow. R5.1.1 rejects degenerate geometry and intersections, enforces both subdivision limits and reports a limit error if the tolerance cannot be met. Do not publish a truncated perimeter.
 
 Run `npm run test:outlines` without a GPU. The [contract tests](../tests/rendering/outline.test.mjs) also run under `npm run test:rendering`. The [shared JSON fixtures](../tests/rendering/outline-fixtures.json) supply these checks for subsequent stages.
 
@@ -121,3 +121,13 @@ Run `npm run test:outlines` without a GPU. The [contract tests](../tests/renderi
 | Unpaired closure | Structural decoding rejects edge 4. |
 | Crossing | The closing edge intersects edge 2. Reject during R5.1.1 topology checks. |
 | Float32 collapse | With unit dimensions, the endpoints of edge 2 become identical at GPU precision. Reject during R5.1.1. |
+
+### R5.1.1 — Validation and deterministic sampling
+
+**December 21, 2026.** [sampleOutline](../src/Renderer/Drawables/Shapes/sampleOutline.ts) takes a complete definition and returns an immutable loop in local metres. It runs on the CPU when geometry changes. The editor and renderable Mesh remain future consumers.
+
+- **Samples.** Each point stores float32 XZ coordinates, its zero-based outgoing source edge, the cubic or line parameter `t` in [0, 1) and cumulative chord distance in metres. Each authored knot occurs once at `t = 0`. Knot zero starts at distance zero. The perimeter includes the return to the seam. Boundaries use the sampled coordinates. Signed area is positive for counterclockwise traversal when plotting X right and Z up. Both windings retain authored order.
+- **Error bound.** After scaling, solve the cubic derivative on both axes and split at distinct interior extrema. Skip redundant extrema that coincide with a neighboring extremum or endpoint at GPU precision. Recursively halve the remaining spans with de Casteljau subdivision until all four controls lie within the tolerance of the finite rounded chord. Convexity bounds the entire span. Both kinds of splits count toward the depth limit. Stop with an error if rounding or the work limits prevent meeting tolerance.
+- **Topology.** Validate the actual float32 loop, including the closing edge. Reject collapsed segments, backtracking, zero area, nonadjacent crossings, touches and overlaps. A separate list sorted by minimum X prunes disjoint segment pairs without reordering samples. Diagnostics identify authored edges with one-based labels. The test covers the sampled polygon. Features smaller than the tolerance can disappear between samples, so tighten tolerance for fine features.
+
+Run `npm run test:outlines`. The [sampling tests](../tests/rendering/outline-sampling.test.mjs) check the original fixtures, off-center extrema, metre scaling, JSON repeatability, chord error against independent Bernstein evaluation, tangencies, both work limits and a 256-knot scalloped ring.
