@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Room · Finite emitters</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1260px;padding:24px;background:#16191c;color:#f3f0e7;font:15px/1.5 system-ui}
+h1,h2{font:normal 28px Georgia;margin:0}
+h2{font-size:22px}
+header,footer,nav,label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer,nav{justify-content:space-between}
+p{color:#b7bec5}
+select,button{padding:7px;color:inherit;background:#262c32;border:1px solid #47525b;border-radius:6px;font:inherit}
+input{accent-color:#f1b875;flex:1}
+figure{width:min(100%,86vh);aspect-ratio:4/3;position:relative;margin:14px auto}
+img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;top:0;bottom:0;width:1px;background:white}
+section{margin:32px auto;max-width:850px}
+svg{width:100%;font:14px system-ui;fill:#c5cace}
+#legend{display:flex;flex-wrap:wrap;gap:18px}
+</style>
+<header><h1>The Music Room · Finite emitters</h1>
+<label>View <select id="camera"><option value="1">Piano</option><option value="2">Map</option>
+<option value="3">Entrance</option></select></label></header>
+<p>1,800 lm at 3,000 K · 13-inch fixture · fixed center shadows. Drag the divider to compare.</p>
+<nav><label>Left <select id="a"></select></label><label>Right <select id="b"></select></label></nav>
+<figure><img id="right" alt="Right lighting"><img id="left" alt="Left lighting"><div id="bar"></div></figure>
+<footer><button id="first">Left only</button><input id="split" type="range" aria-label="Image divider">
+<button id="last">Right only</button></footer>
+<section>
+<header><h2>Reflected highlight at one metre</h2>
+<label>Metal roughness <select id="finish"><option value="smooth">0.12</option><option value="rough">0.40</option></select></label></header>
+<p>Linear specular response on a logarithmic scale. The horizontal axis shows viewing angle from the normal.
+The white curve uses a dense integration of a horizontal disk.</p>
+<div id="legend"></div>
+<svg id="plot" viewBox="0 0 800 310" role="img" aria-label="Specular response by viewing angle"></svg>
+</section>
+<script>
+const data = /*PROFILES*/ {}
+const get = id => document.getElementById(id)
+const labels = {point:'Point', sphere:'Sphere approximation', disk8:'Disk · 8 samples', disk32:'Disk · 32 samples',
+  vertical:'Vertical disk · 32 samples', reference:'Disk reference'}
+const colors = {point:'#efae68', sphere:'#59d4cb', disk8:'#f28593', disk32:'#98aaff', reference:'#fff'}
+for(const key in labels) {
+  if(key !== 'reference') for(const side of ['a','b']) get(side).add(new Option(labels[key],key))
+  if(colors[key]) get('legend').innerHTML += '<span style="color:'+colors[key]+'">'+labels[key]+'</span>'
+}
+get('b').value = 'disk32'
+function show(){
+  for(const [id,side] of [['a','left'],['b','right']])
+    get(side).src = get(id).value+'-'+get('camera').value+'.webp'
+}
+function divide(){
+  const value = +get('split').value
+  get('left').style.clipPath = 'inset(0 '+(100-value)+'% 0 0)'
+  get('bar').style.left = value+'%'
+  get('bar').hidden = value === 0 || value === 100
+}
+function plot(){
+  let svg = ''
+  const y = v => 275 - (Math.log10(v)+2)*50
+  for(const v of [0.01,0.1,1,10,100,1000]){
+    svg += `<path d="M60 ${y(v)}h720" stroke="#38414b"/><text x="8" y="${y(v)+4}">${v}</text>`
+  }
+  for(let i=-20;i<=20;i+=5) svg += `<text x="${420+i*18}" y="300" text-anchor="middle">${i}°</text>`
+  for(const [key,values] of Object.entries(data[get('finish').value])) {
+    const points = values.map((v,i) => (60+i*4.5)+','+y(v)).join(' ')
+    svg += `<polyline points="${points}" fill="none" stroke="${colors[key]}" stroke-width="2"/>`
+  }
+  get('plot').innerHTML = svg
+}
+for(const id of ['a','b','camera']) get(id).onchange = show
+get('split').oninput = divide
+get('first').onclick = () => { get('split').value = 100; divide() }
+get('last').onclick = () => { get('split').value = 0; divide() }
+get('finish').onchange = plot
+show()
+divide()
+plot()
+</script>
+</html>

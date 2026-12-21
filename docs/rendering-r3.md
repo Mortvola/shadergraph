@@ -31,7 +31,7 @@ Use the shared schema, serialization and component bindings. The following names
 | `luminousFlux` | 800 lm, finite and nonnegative | Point and spot share total emitted flux. |
 | `illuminance` | 100 lx, finite and nonnegative | Directional illuminance on a perpendicular surface. Independent of distance. |
 | `useTemperature`, `temperatureK` | false, 6500 K, range 1000–40000 K | Optional color temperature multiplied by existing RGB tint. With temperature off use a neutral multiplier. |
-| `sourceRadius` | 0.05 m, finite and nonnegative | Local near-field regularization. R3.4 will evaluate finite shapes separately. |
+| `sourceRadius` | 0.05 m, finite and nonnegative | Local near-field regularization. R3.4 evaluates finite shapes separately. |
 | Existing fields | Keep current defaults | Spot range and full cone angles remain meaningful. Point shadow distance limits shadow coverage only. Legacy point coefficients stay stored. |
 
 Expose the new continuous values as distinct numeric animation and live script channels. Keep the temperature toggle discrete. Validate finite float32 values at authoring and runtime boundaries, including derived products, narrow cones and inverse-square peaks. Reject invalid writes before replacing the last valid sample. Define and test representable upper bounds in R3.2 before enabling the fields. Preserve zero flux as exact darkness. Script and playback changes must never enqueue persistence, notifications to the authoring UI, or undo operations.
@@ -77,7 +77,7 @@ The [R2 piano probe](rendering-r2.8.md#playback-results) already exceeded GPU bu
 - [x] **R3.1 — Room copy and calibration baseline.** Create a separate working project from Environment Review 20/259. Audit independent IDs, files and all three Output views before edits. Preserve the six existing projects. Add clean albedo controls without baked shadows and a neutral reference fixture. Record the existing rig before testing the proposed scale.
 - [x] **R3.2 — Physical direct lights.** Verify the equations in isolated fixtures. Then implement schema, runtime, GPU packing, shared lighting, Inspector, animation and script access. Require the compatibility and numerical checks above.
 - [x] **R3.3 — Shadow update cost.** Profile and reduce redundant caster submission and invalidation. Test motion, removal and unchanged lights before increasing quality.
-- [ ] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
+- [x] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
 - [ ] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
 - [ ] **R3.6 — Contact and occlusion.** Compare no AO, SSAO and GTAO on clean surfaces. Isolate contact shadows. Inspect thin edges, halos, double darkening and temporal stability. Keep ceiling bounce and adjoining-room spill separate.
 - [ ] **R3.7 — Room review.** Repeat three views, camera sweeps, moving table, runtime edits and resource checks. Record quality defaults, regressions, deferred decisions and remaining R4 and R6 work.
@@ -249,3 +249,75 @@ node tests/performance/physical-light-results.mjs /tmp/r33-review
 ```
 
 Verify the archive offline with `node tests/performance/physical-light-results.mjs --shadows`.
+
+## R3.4 — Finite emitters
+
+### Comparison design
+
+The [comparison shaders](../tests/performance/finite-emitter.mjs) run only in the isolated benchmark. The shipping point path is the control. Both trial shapes use a 0.1651 m radius from the measured 13-inch bowl. This is a size assumption. The diffuser's effective luminous area and angular distribution are unknown.
+
+| Model | Distribution and distance | Material response |
+| --- | --- | --- |
+| Physical point | Isotropic Φ/(4π), inverse square with the existing 5 cm floor | Current Lit and PBR |
+| Sphere approximation | Same intensity, center cosine, inverse square limited at the bowl radius | Add min(1, R²/d²)/4 to each GGX squared width, capped at one. Retain the broad Lit lobe. |
+| Two-sided disk | Uniform Lambertian emission, half the flux per face. Each sample has intensity Φ × abs(cos θ)/(2πN) towards the receiver. | Evaluate the existing Lit or PBR response separately for each direction, including the receiver cosine. |
+
+The sphere broadening is a heuristic. It cannot illuminate a receiver whose horizon hides the center but exposes the rim. The disk uses paired opposite offsets in equal-area rings with a fixed world orientation. Evaluate 8 and 32 samples with the disk horizontal. Rotate the 32-sample disk 90° as an orientation control. All models share one center shadow lookup and the existing point map. This isolates source shape from the R3.5 visibility comparison.
+
+### Linear checks
+
+The [GPU scan](../tests/performance/emitter-scan.mjs) uses a neutral 4π lm source. Summing the measured far-field intensity over 160 equal solid angles at 100 m recovered 12.5664 lm for all four models. For an axial receiver normal to the disk, integrating the two cosine factors gives 2/(d² + R²) lux. The following values are before display conversion.
+
+| Distance | Point | Sphere approximation | Disk 8 | Disk 32 | Analytic disk |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 cm | 400 | 36.69 | 4.79 | 17.36 | 73.10 |
+| 5 cm | 400 | 36.69 | 48.62 | 64.72 | 67.21 |
+| 16.51 cm | 36.69 | 36.69 | 36.36 | 36.67 | 36.69 |
+| 1 m | 1 | 1 | 1.947 | 1.947 | 1.947 |
+
+At close range even the innermost samples miss the bright area directly over the receiver. At 1 m the disk is nearly twice as bright on axis and dark edge-on. The sphere is orientation independent. Matching flux does not match wall or floor illuminance.
+
+The [independent reference](../tests/performance/emitter-results.mjs) integrates a white metallic GGX receiver with 1,024 radial strata and 128 azimuths. Halving the rings and using 96 azimuths changed each sample by less than 0.1%. The scan sweeps ±20° in 0.25° steps at 1 m. Values below are linear specular response.
+
+| Model | Peak at roughness 0.12 | Absolute peak angle | Peak at roughness 0.40 |
+| --- | ---: | ---: | ---: |
+| Point | 383.75 | 0° | 3.11 |
+| Sphere approximation | 11.33 | 0° | 2.46 |
+| Disk 8 | 98.14 | 3.25° | 4.85 |
+| Disk 32 | 33.58 | 1.75° | 4.86 |
+| Integrated disk | 22.65 | 0° | 4.86 |
+
+The smooth disk develops separate peaks. Its 32-sample center falls to 18.38 while its brightest sample overshoots the reference peak by 48%. The rough disk is much more forgiving. At 32 samples its summed absolute error divided by the summed reference is 0.51%, compared with 26.06% on the smooth receiver. The point and sphere have different directional distributions, so the disk curve is a shape comparison for them.
+
+### R3.4 room measurements
+
+The [room run](../tests/performance/emitter-room.mjs) used the calibration copy at 1400 × 1050 with the same 1,800 lm, 3000 K fixture, both spill lights, dark hall and window, zero HDR intensity and no probe. All three point images matched R3.3. All seven project fingerprints were unchanged. The [archive](../tests/performance/rendering-r3.4.json) includes image hashes, patch differences, timing samples summarized by pass and the linear scans.
+
+The horizontal disk concentrated light on the floor and darkened the wall behind the piano. Turning the disk vertical brightened the wall and music dramatically. Compared with the point, the mean absolute difference in the largest RGB channel in the score patch was 26.63 levels for the horizontal disk and 52.86 for the vertical one on a 0–255 scale. The piano shadow patch stayed unchanged. The horizontal 8- and 32-sample disks differed by only 0.02, 0.04 and 0.17 levels on average across the three frames. Those averages hide the smooth-metal failure. The sphere changed just 60, 7 and 339 pixels respectively by at least eight levels.
+
+Each view used 32 warmup frames followed by 21 interleaved GPU samples per variant. Both camera and pipeline order reversed on the second pass. No local shadow map rebuilt during timing. These are comparative GPU frame measurements on Chrome 159, Metal 3. They do not measure overlapping playback, motion or queue drain.
+
+| GPU frame p95 in ms | Piano | Map | Entrance | Runs over 16.67 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Point | 12.32 / 15.01 | 13.37 / 16.58 | 13.44 / 15.20 | 0 of 6 |
+| Sphere approximation | 13.04 / 15.53 | 14.81 / 14.75 | 14.03 / 14.62 | 0 of 6 |
+| Disk 8 | 19.14 / 18.68 | 19.60 / 16.71 | 18.22 / 18.09 | 6 of 6 |
+| Disk 32 | 27.53 / 27.39 | 27.26 / 26.87 | 27.33 / 27.00 | 6 of 6 |
+
+### Representation decision
+
+**Keep the existing physical point for R3.5.** Both sampled disks exceeded the frame budget in every trial before adding soft visibility. The sphere fit the budget but added 0.72 and 0.52 ms at the piano across orders for little visible gain. The comparison includes the extra shader branch and visibility work at the horizon. The prototypes add no production shader variants, bindings, textures or serialized fields.
+
+For future finite fixtures, keep emitter geometry separate from the existing near-field clamp. Use an explicit shape, physical dimensions, transform orientation and a documented front/back flux split. The measured bowl does not establish a 50/50 split. Revisit analytic disk integration or a precomputed approximation against the same smooth-metal and close-range controls before exposing an area light. R3.5 should vary shadow softness independently while holding direct light fixed. Check moving contacts, thin edges and the blinds there.
+
+### Reproduce R3.4
+
+Run the [offline checks](../tests/performance/emitter-results.mjs) with `node tests/performance/emitter-results.mjs`. For fresh measurements use the [R3.2 setup](#reproduce-r32) and run the following sequentially.
+
+```sh
+node tests/performance/run-emitter-scan.mjs /tmp/r34-review
+node tests/performance/run-emitters.mjs /tmp/r34-review
+node tests/performance/emitter-results.mjs /tmp/r34-review
+```
+
+Open `/tmp/r34-review/index.html` to compare the fifteen local captures with a split slider and inspect the two highlight curves. The review page uses local files and needs no running server.
