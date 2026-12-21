@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.4 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.5 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -15,7 +15,7 @@ R5.0 records the original assembly. R5.2 and R5.3 add Extrusion and Sweep as Mes
 | [x] | [R5.2 · Extrusion](#r52--extrusion) | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
 | [x] | [R5.3 · Profile sweeps](#r53--profile-sweeps) | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
 | [x] | [R5.4 · UVs and finishes](#r54--uvs-and-finishes) | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
-| [ ] | R5.5 · Shaping | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
+| [x] | [R5.5 · Shaping](#r55--shaping) | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
 | [ ] | R5.6 · Organic surfaces | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
 | [ ] | R5.7 · Room review | Rebuild the table in a separate study, reopen it and repeat the measurements below. Record remaining differences and which techniques earned their cost. |
 
@@ -247,3 +247,35 @@ A uniform grid at this spacing would require 640 × 160 × 2 = 204,800 triangles
 - `npm run bench:geometry` checks rotated tangents, cap coordinates, picking and shared geometry.
 - `npm run test:inspector` and `npm run test:inspector-saved` cover editing, seam undo, reload, a maple and walnut pixel comparison, shadow flags, open trim and batch release.
 - `npm run test:scene-history` checks nested prefab patches, invalid references and validator parity. Deploy the companion API with the editor. Regenerate the API validator with `node tests/scene-history/extrusion-validator.mjs --write` after changing the shared planners.
+
+## R5.5 — Shaping
+
+**Decision.** Use a loft of horizontal circular sections with a sideways offset at each height for the cabriole leg. A bend puts the knee in the right place but leaves the ankle too thick and the knee too narrow. The loft gives independent control over the foot, ankle, knee and shoulder. One local plane suffices for this profile. A placement transform sets the direction of the bend on each corner.
+
+### Reproduce the study
+
+Run `npm start` and open the [cabriole comparison](http://localhost:3000/tests/rendering/cabriole.html). Increase **Knee radius** and watch the loft widen while its foot stays planted. Change **Knee offset** to move the centreline. Rotate **View angle** to 90° to see where twisting moves the knee. **Reset study** restores the initial dimensions. The [preview](../tests/rendering/cabriole-view.mjs) projects the generated triangles and shades their vertex normals under fixed light.
+
+The [fixture](../tests/rendering/cabriole.mjs) places the sole at Y = 0 and the upper attachment at the R5.0 tabletop underside, Y = 416.48 mm. The leg proportions and attachment inset are illustrative. The 50 × 28 × 18 inch measurements constrain the furniture envelope, but give no individual leg dimensions. The study edits stay in the browser. It adds no persisted Mesh type, migration or room edits.
+
+### Comparison
+
+The eight target sections each specify height, outward centre offset and radius in millimetres. The knee is 323 mm above the floor. Taper linearly interpolates the endpoint centres and radii. Bend adds the curved centreline. Twist turns that bent taper through a quarter turn about the vertical axis. Loft retains the planar bend and varies the radius independently.
+
+| Method | Knee centre X, Z (mm) | Knee radius (mm) | Worst section error (mm) |
+| --- | ---: | ---: | ---: |
+| Taper | 3.14, 0 | 25.65 | 39.89 |
+| Bend | 26, 0 | 25.65 | 11.58 |
+| Twist | 8.98, 24.40 | 25.65 | 39.10 |
+| Loft | 26, 0 | 35 | 0 |
+
+At each target height the check adds centre distance and absolute radius error. This measures the largest difference between ideal circular outlines over horizontal viewing directions. The check uses the sampled centre and radius, excluding angular tessellation error. It measures agreement with the eight design targets, not accuracy against the photographs or between stations.
+
+Keeping both ends fixed, the best of all 63 proper subsets of the six interior stations missed by 3.13 mm. Keep all eight stations for the 1 mm study tolerance. This establishes the smallest passing subset of this fixture. Other station positions, noncircular sections or measured profiles could change the choice.
+
+### Geometry and sharing
+
+- Interpolate offset and radius with monotone cubic segments. Flat slopes at reversals preserve the knee and ankle. Use six intervals per span, 24 sides per ring, a duplicated side seam and separate flat cap vertices. The normal derives from the centreline and radius slopes. The sole stays horizontal throughout.
+- The loft costs 1,125 vertices, 2,064 triangles and 57,384 base buffer bytes. Four placements would submit 8,256 triangles and share the same base buffers with a common finish. Tangents and instance buffers are additional.
+- Run `npm run bench:geometry` and inspect `cabriole`. The [checks](../tests/rendering/cabriole-checks.mjs) exercise the editor’s GeometryBuilder, tangent generation, closed topology, face winding, seam continuity and picking. Four reflected placements with attachment axes 70 mm inside the reference rectangle keep every sole on the floor and stay inside the table envelope.
+- The WebGPU check reserves 100 copies in one MeshBatchPool, moves one to an edited resource, releases it and rejoins the original batch. This tests resource sharing directly. Scene cache identity, saved editing, shadows and room timing still require a production shape if the study is adopted. Recheck against the scalloped perimeter and apron in R5.7 before placing the legs.

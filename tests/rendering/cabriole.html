@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R5.5 · Cabriole leg study</title>
+<style>
+  body { margin: 3vh auto; max-width: 880px; padding: 0 18px; font: 15px/1.4 system-ui; color: #302b26; background: #faf8f4; }
+  h1 { margin: 0; font: 34px Georgia, serif; }
+  p { margin: 6px 0 16px; color: #635b51; }
+  form, section { display: grid; gap: 10px; grid-template-columns: repeat(4,1fr); }
+  label { display: grid; grid-template-columns: auto 1fr; align-items: center; font-size: 13px; }
+  output { text-align: right; font-variant-numeric: tabular-nums; }
+  input { grid-column: span 2; width: 95%; accent-color: #87512c; }
+  button { justify-self: end; align-self: center; background: #fff; color: inherit; border: 1px solid #beb6ac;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+  section { margin: 16px 0 10px; }
+  article { background: #eee9e0; border-radius: 8px; text-align: center; padding: 12px 0; }
+  article:last-child { background: #e1eae5; }
+  h2 { margin: 0; font-size: 17px; }
+  canvas { width: 100%; display: block; margin: 8px 0; border-block: 1px solid #bcb4a8; }
+  small { font-size: 13px; }
+  @media(max-width:640px) { form, section { grid-template-columns: repeat(2,1fr); } }
+</style>
+<main>
+  <h1>Cabriole leg study</h1>
+  <p>Compare four ways to shape the same 416.48 mm leg. The dashed line marks the knee.</p>
+  <form>
+    <label>View angle <output for="view"></output><input id="view" type="range" min="-90" max="90" value="0"></label>
+    <label>Knee offset <output for="offset"></output><input id="offset" type="range" min="0" max="40" value="26"></label>
+    <label>Knee radius <output for="radius"></output><input id="radius" type="range" min="20" max="42" value="35"></label>
+    <button type="reset">Reset study</button>
+  </form>
+  <section aria-label="Shaping methods"></section>
+  <p>Each caption gives the projected knee width. Bend follows the offset, twist turns the bent leg through 90°, and loft also varies the radius. Rotate the view to see the twist move out of plane.</p>
+  <small>Illustrative profile • Floor at 0 mm • Fixed attachment and sole • Edits stay on this page</small>
+</main>
+<script type="module" src="./cabriole-view.mjs"></script>
+</html>
