@@ -1,0 +1,625 @@
+{
+  "before": {
+    "controls": 16,
+    "motion": [
+      {
+        "timing": {
+          "samples": 21,
+          "medianMs": 11.01,
+          "p95Ms": 15.729,
+          "geometry": {
+            "samples": 21,
+            "medianMs": 1.442,
+            "p95Ms": 3.211
+          },
+          "lighting": {
+            "samples": 21,
+            "medianMs": 8.913,
+            "p95Ms": 12.911
+          }
+        },
+        "playback": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.8,
+            "p95Ms": 2.1
+          },
+          "over25ms": 0,
+          "drainMs": 9.9,
+          "elapsedMs": 3010.1
+        },
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "layers": 0
+      },
+      {
+        "timing": {
+          "samples": 21,
+          "medianMs": 11.6,
+          "p95Ms": 15.466,
+          "geometry": {
+            "samples": 21,
+            "medianMs": 1.442,
+            "p95Ms": 2.556
+          },
+          "lighting": {
+            "samples": 21,
+            "medianMs": 9.241,
+            "p95Ms": 12.911
+          }
+        },
+        "playback": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2.3,
+            "p95Ms": 2.8
+          },
+          "over25ms": 0,
+          "drainMs": 10.9,
+          "elapsedMs": 3010.7
+        },
+        "writes": {
+          "draws": 1166,
+          "indexed": 1164,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "layers": 5
+      }
+    ],
+    "editing": {
+      "widthEdits": 15,
+      "widthMs": 8.2,
+      "builds": 8,
+      "bytes": 267328,
+      "peak": {
+        "geometryBytes": 133664,
+        "instanceBytes": 640000
+      }
+    },
+    "background": [
+      "774be47ac295f4f1dd77307ff54f3781d7cf881098b29211a872ad3879bc9be8",
+      "643dba25f408f01077bcb7140f7ba240c1cc69d393443630ede2ebc9de1e589d",
+      "d65b0cd8829594bb91015a001be68c5773222da68ea9f0bbda1cdafb93c34495"
+    ],
+    "views": [
+      {
+        "name": "Reference Photo",
+        "present": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "withoutTop": {
+          "draws": 250,
+          "indexed": 248,
+          "bufferWrites": 746,
+          "bufferBytes": 196404,
+          "textureWrites": 0
+        },
+        "withoutFurniture": {
+          "draws": 235,
+          "indexed": 233,
+          "bufferWrites": 701,
+          "bufferBytes": 181524,
+          "textureWrites": 0
+        },
+        "hidden": {
+          "draws": 232,
+          "indexed": 230,
+          "bufferWrites": 692,
+          "bufferBytes": 179444,
+          "textureWrites": 0
+        },
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "name": "Reference Photo 2",
+        "present": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "withoutTop": {
+          "draws": 250,
+          "indexed": 248,
+          "bufferWrites": 746,
+          "bufferBytes": 196404,
+          "textureWrites": 0
+        },
+        "withoutFurniture": {
+          "draws": 235,
+          "indexed": 233,
+          "bufferWrites": 701,
+          "bufferBytes": 181524,
+          "textureWrites": 0
+        },
+        "hidden": {
+          "draws": 232,
+          "indexed": 230,
+          "bufferWrites": 692,
+          "bufferBytes": 179444,
+          "textureWrites": 0
+        },
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "name": "Reference Photo 3",
+        "present": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "withoutTop": {
+          "draws": 250,
+          "indexed": 248,
+          "bufferWrites": 746,
+          "bufferBytes": 196404,
+          "textureWrites": 0
+        },
+        "withoutFurniture": {
+          "draws": 235,
+          "indexed": 233,
+          "bufferWrites": 701,
+          "bufferBytes": 181524,
+          "textureWrites": 0
+        },
+        "hidden": {
+          "draws": 232,
+          "indexed": 230,
+          "bufferWrites": 692,
+          "bufferBytes": 179444,
+          "textureWrites": 0
+        },
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ],
+    "room": {
+      "placements": 1205,
+      "shapes": {
+        "Cube": 351,
+        "cylinder": 181,
+        "sphere": 401,
+        "box": 196,
+        "lathe": 76
+      },
+      "batches": 251,
+      "surfaces": 95,
+      "triangles": 177560,
+      "uniqueTriangles": 33920,
+      "bufferBytes": 1354440
+    },
+    "assembly": {
+      "placements": 122,
+      "shapes": {
+        "box": 34,
+        "Cube": 16,
+        "lathe": 24,
+        "sphere": 14,
+        "cylinder": 34
+      },
+      "batches": 25,
+      "surfaces": 13,
+      "triangles": 35176,
+      "uniqueTriangles": 6728,
+      "bufferBytes": 241528,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.54644,
+          0.635
+        ]
+      }
+    },
+    "furniture": {
+      "placements": 109,
+      "shapes": {
+        "box": 34,
+        "lathe": 24,
+        "sphere": 14,
+        "Cube": 3,
+        "cylinder": 34
+      },
+      "batches": 18,
+      "surfaces": 13,
+      "triangles": 35020,
+      "uniqueTriangles": 6728,
+      "bufferBytes": 241528,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "top": {
+      "placements": 16,
+      "shapes": {
+        "box": 4,
+        "cylinder": 12
+      },
+      "batches": 5,
+      "surfaces": 3,
+      "triangles": 3552,
+      "uniqueTriangles": 1096,
+      "bufferBytes": 45456,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0.41648,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "feet": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "topParts": {
+      "Inlaid top": 1,
+      "Bullnose edge": 1,
+      "Bead": 1,
+      "Marquetry panel": 1,
+      "Shaped corner lip": 4,
+      "Shaped corner veneer": 4,
+      "Polished end lip": 2,
+      "Polished side lip": 2
+    }
+  },
+  "after": {
+    "controls": 16,
+    "motion": [
+      {
+        "timing": {
+          "samples": 21,
+          "medianMs": 11.731,
+          "p95Ms": 14.68,
+          "geometry": {
+            "samples": 21,
+            "medianMs": 1.376,
+            "p95Ms": 2.884
+          },
+          "lighting": {
+            "samples": 21,
+            "medianMs": 9.896,
+            "p95Ms": 13.763
+          }
+        },
+        "playback": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.5,
+            "p95Ms": 1.8
+          },
+          "over25ms": 0,
+          "drainMs": 9.5,
+          "elapsedMs": 3011.4
+        },
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 196884,
+          "textureWrites": 0
+        },
+        "layers": 0
+      },
+      {
+        "timing": {
+          "samples": 21,
+          "medianMs": 12.321,
+          "p95Ms": 15.532,
+          "geometry": {
+            "samples": 21,
+            "medianMs": 1.442,
+            "p95Ms": 3.277
+          },
+          "lighting": {
+            "samples": 21,
+            "medianMs": 9.306,
+            "p95Ms": 11.731
+          }
+        },
+        "playback": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2.1,
+            "p95Ms": 2.6
+          },
+          "over25ms": 0,
+          "drainMs": 8.2,
+          "elapsedMs": 3009.1
+        },
+        "writes": {
+          "draws": 1155,
+          "indexed": 1153,
+          "bufferWrites": 755,
+          "bufferBytes": 196884,
+          "textureWrites": 0
+        },
+        "layers": 5
+      }
+    ],
+    "editing": {
+      "widthEdits": 1,
+      "widthMs": 15.9,
+      "scallopMs": 3.1,
+      "builds": 10,
+      "bytes": 344504,
+      "peak": {
+        "geometryBytes": 69256,
+        "instanceBytes": 640000
+      }
+    },
+    "background": [
+      "774be47ac295f4f1dd77307ff54f3781d7cf881098b29211a872ad3879bc9be8",
+      "643dba25f408f01077bcb7140f7ba240c1cc69d393443630ede2ebc9de1e589d",
+      "d65b0cd8829594bb91015a001be68c5773222da68ea9f0bbda1cdafb93c34495"
+    ],
+    "views": [
+      {
+        "name": "Reference Photo",
+        "present": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 196884,
+          "textureWrites": 0
+        },
+        "withoutTop": {
+          "draws": 250,
+          "indexed": 248,
+          "bufferWrites": 746,
+          "bufferBytes": 196404,
+          "textureWrites": 0
+        },
+        "withoutFurniture": {
+          "draws": 235,
+          "indexed": 233,
+          "bufferWrites": 701,
+          "bufferBytes": 181524,
+          "textureWrites": 0
+        },
+        "hidden": {
+          "draws": 232,
+          "indexed": 230,
+          "bufferWrites": 692,
+          "bufferBytes": 179444,
+          "textureWrites": 0
+        },
+        "hash": "9f9e04145f571bca39bf3ee04907012067c359fbd10391ba3345bb97f3ef17e4"
+      },
+      {
+        "name": "Reference Photo 2",
+        "present": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 196884,
+          "textureWrites": 0
+        },
+        "withoutTop": {
+          "draws": 250,
+          "indexed": 248,
+          "bufferWrites": 746,
+          "bufferBytes": 196404,
+          "textureWrites": 0
+        },
+        "withoutFurniture": {
+          "draws": 235,
+          "indexed": 233,
+          "bufferWrites": 701,
+          "bufferBytes": 181524,
+          "textureWrites": 0
+        },
+        "hidden": {
+          "draws": 232,
+          "indexed": 230,
+          "bufferWrites": 692,
+          "bufferBytes": 179444,
+          "textureWrites": 0
+        },
+        "hash": "466c1c2726d8d1da2bb88d536f30e349aaf1c31bb46af20b7c9f65daf987fe1f"
+      },
+      {
+        "name": "Reference Photo 3",
+        "present": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 196884,
+          "textureWrites": 0
+        },
+        "withoutTop": {
+          "draws": 250,
+          "indexed": 248,
+          "bufferWrites": 746,
+          "bufferBytes": 196404,
+          "textureWrites": 0
+        },
+        "withoutFurniture": {
+          "draws": 235,
+          "indexed": 233,
+          "bufferWrites": 701,
+          "bufferBytes": 181524,
+          "textureWrites": 0
+        },
+        "hidden": {
+          "draws": 232,
+          "indexed": 230,
+          "bufferWrites": 692,
+          "bufferBytes": 179444,
+          "textureWrites": 0
+        },
+        "hash": "d59d2ef68fe436ea626f0bc0847da0a77f2caa69deb911c1f08aac6a3eb97956"
+      }
+    ],
+    "room": {
+      "placements": 1191,
+      "shapes": {
+        "Cube": 351,
+        "cylinder": 169,
+        "sphere": 401,
+        "box": 193,
+        "lathe": 76,
+        "sweep": 1
+      },
+      "batches": 251,
+      "surfaces": 95,
+      "triangles": 175168,
+      "uniqueTriangles": 34048,
+      "bufferBytes": 1355208
+    },
+    "assembly": {
+      "placements": 108,
+      "shapes": {
+        "sweep": 1,
+        "box": 31,
+        "Cube": 16,
+        "lathe": 24,
+        "sphere": 14,
+        "cylinder": 22
+      },
+      "batches": 25,
+      "surfaces": 13,
+      "triangles": 32784,
+      "uniqueTriangles": 6856,
+      "bufferBytes": 242296,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.54644,
+          0.635
+        ]
+      }
+    },
+    "furniture": {
+      "placements": 95,
+      "shapes": {
+        "sweep": 1,
+        "box": 31,
+        "lathe": 24,
+        "sphere": 14,
+        "Cube": 3,
+        "cylinder": 22
+      },
+      "batches": 18,
+      "surfaces": 13,
+      "triangles": 32628,
+      "uniqueTriangles": 6856,
+      "bufferBytes": 242296,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "top": {
+      "placements": 2,
+      "shapes": {
+        "sweep": 1,
+        "box": 1
+      },
+      "batches": 3,
+      "surfaces": 2,
+      "triangles": 1160,
+      "uniqueTriangles": 1160,
+      "bufferBytes": 43120,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0.41648,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "feet": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "topParts": {
+      "Inlaid top": 1,
+      "Bullnose edge": 0,
+      "Bead": 0,
+      "Marquetry panel": 1,
+      "Shaped corner lip": 0,
+      "Shaped corner veneer": 0,
+      "Polished end lip": 0,
+      "Polished side lip": 0
+    }
+  },
+  "reopened": [
+    "9f9e04145f571bca39bf3ee04907012067c359fbd10391ba3345bb97f3ef17e4",
+    "466c1c2726d8d1da2bb88d536f30e349aaf1c31bb46af20b7c9f65daf987fe1f",
+    "d59d2ef68fe436ea626f0bc0847da0a77f2caa69deb911c1f08aac6a3eb97956"
+  ]
+}

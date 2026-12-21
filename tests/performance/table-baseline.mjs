@@ -6,7 +6,10 @@ import { counters } from './render-counters.mjs';
 import { drawable, names } from './room-fixture.mjs';
 
 function inventory(nodes) {
-  const batches = nodes.map(node => drawable(node).drawable);
+  const batches = nodes.flatMap(node => {
+    const edge = node.probeSurface?.edgeDrawable;
+    return edge ? [drawable(node).drawable, edge.drawable] : [drawable(node).drawable];
+  });
   const unique = [...new Set(batches.map(batch => batch.resource))];
   const shapes = {};
   for (const node of nodes) {
@@ -15,7 +18,7 @@ function inventory(nodes) {
   }
   return {
     placements: nodes.length, shapes, batches: new Set(batches).size, surfaces: unique.length,
-    triangles: batches.reduce((n, batch) => n + batch.mesh.indexCount / 3, 0),
+    triangles: batches.reduce((n, batch) => n + batch.indexCount / 3, 0),
     uniqueTriangles: unique.reduce((n, r) => n + r.data.indexCount / 3, 0),
     bufferBytes: unique.reduce((n, r) => n + r.vertexBuffer.size + r.normalBuffer.size
       + r.texcoordBuffer.size + r.indexBuffer.size, 0),
@@ -23,7 +26,7 @@ function inventory(nodes) {
 }
 
 // Project actual vertices onto the table's local axes, retaining world scale.
-function bounds(root, nodes) {
+export function bounds(root, nodes) {
   const base = root.renderNode.transform;
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   const inverse = mat4.inverse(base);
@@ -46,8 +49,9 @@ function bounds(root, nodes) {
   return { min: min.map(x => +x.toFixed(5)), max: max.map(x => +x.toFixed(5)) };
 }
 
-window.tableBaseline = async () => {
-  const { study, draw, close, device } = await openRoom(true);
+export async function measureTable(placements = 1205, review, compare = false) {
+  const room = await openRoom(true, placements);
+  const { study, draw, close, device } = room;
   try {
     const table = study.scene.root.children.find(n => n.sceneObject.name.get() === 'Coffee table');
     const lamp = study.scene.root.children.find(n => n.sceneObject.name.get() === 'Entrance fixture 3000 K');
@@ -71,11 +75,14 @@ window.tableBaseline = async () => {
     const top = furniture.filter(n => topParts.has(nameOf(n)));
     const feet = furniture.filter(n => nameOf(n) === 'Foot');
     check(feet.length === 4 && nodes.every(n => n.renderNode.active), 'Unexpected table assembly');
+    const background = [];
     async function without(group) {
       try {
         for (const n of group) n.renderNode.enabled = false;
         check(nodes.every(n => n.renderNode.active !== group.includes(n)), 'Hidden ancestor changed the sample');
-        await draw(); // Let shadow invalidations settle before counting.
+        // Restore identical pixels with both assemblies hidden, including shadows.
+        if (compare && group === top) background.push(await draw(true));
+        else await draw();
         return await counters(device.queue, draw);
       } finally {
         for (const n of group) n.renderNode.enabled = true;
@@ -95,10 +102,14 @@ window.tableBaseline = async () => {
       views.push({ name, image, present, withoutTop, withoutFurniture, hidden });
     }
     const describe = group => ({ ...inventory(group), bounds: bounds(table, group) });
-    return { views, room: inventory(study.nodes), assembly: describe(nodes), furniture: describe(furniture),
+    const extra = await review?.(room, table, top);
+    return { ...extra, ...(compare && { background }), views, room: inventory(study.nodes),
+      assembly: describe(nodes), furniture: describe(furniture),
       top: describe(top), feet: feet.map(n => bounds(table, [n]).min[1]),
       topParts: Object.fromEntries([...topParts].map(name => [name, top.filter(n => nameOf(n) === name).length])) };
   } finally {
     await close();
   }
-};
+}
+
+window.tableBaseline = () => measureTable();

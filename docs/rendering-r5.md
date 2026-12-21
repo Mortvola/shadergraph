@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.6 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.7 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -17,7 +17,7 @@ R5.0 records the original assembly. R5.2 and R5.3 add Extrusion and Sweep as Mes
 | [x] | [R5.4 · UVs and finishes](#r54--uvs-and-finishes) | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
 | [x] | [R5.5 · Shaping](#r55--shaping) | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
 | [x] | [R5.6 · Organic surfaces](#r56--organic-surfaces) | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
-| [ ] | R5.7 · Room review | Rebuild the table in a separate study, reopen it and repeat the measurements below. Record remaining differences and which techniques earned their cost. |
+| [x] | [R5.7 · Room review](#r57--room-review) | Rebuild the table in a separate study, reopen it and repeat the measurements below. Record remaining differences and which techniques earned their cost. |
 
 R5.1–R5.4 form the tabletop sequence. Validate each against a small fixture before using the room. R5.5 and R5.6 are separate decisions. Neither is a prerequisite for evaluating a replacement top.
 
@@ -319,3 +319,71 @@ Base bytes count positions, normals, UVs and indices once per unique surface. Th
 These are operation and input counts. No human modelling times were measured. The FBX comparison uses mesh-local geometry, so it does not cover project persistence, scene unit conversion or reimport. The installed ASCII parser treats tokens without a decimal point as integers and rejected `-5e-9`. The fixture writes decimal fractions explicitly. Keep this compatibility issue open for external assets.
 
 All candidates passed a central hit and an outside miss and wrote shadow depth at all three angles. The matched import check allows up to four pixels of mask variation per angle. Each leaf variant also produced twelve separate shadows using one mesh, twelve transforms and one indexed draw. These checks establish geometry support. Room lighting, material appearance and frame time require a separate scene comparison.
+
+## R5.7 — Room review
+
+**Decision.** Use a single Sweep for the scalloped body and keep the marquetry as a separate panel. Open the [three-camera comparison](rendering-comparisons/table/index.html), choose a camera and move the divider. The original is on the left. Turn off **Table detail** for the full 1400 × 1050 Output frame. The comparison also works offline with the six WebP files beside the page.
+
+### What changed
+
+The [candidate](../tests/performance/table-candidate.mjs) replaces the top, bullnose, bead and twelve cylindrical patches in a disposable copy of Lighting Calibration. It retains the existing wood material on the caps and the bullnose material on the edge. The edge wraps eight times. The inverse of the table's nonuniform scale lets the sweep use metres directly. The body runs from Y = 416.48 mm to the previous support plane at 456.87 mm, leaving the top of the original inlay at 457.20 mm.
+
+- **Piano view.** The near end curves inward between continuous rounded shoulders. The scallop is visible below the album. The rectangular inlay stays centred as the width of the wooden border varies.
+- **Map view.** The long edge and near corner now meet without the raised edges of the overlapping corner veneers. The smooth rim has a softer highlight than the original. The eight repeats approximate moulded wood. They do not resolve individual strands of the photographed braid.
+- **Entrance view.** The reflection crosses the panel while the long side curves above the apron. The shaded end still loses detail. The warm doorway and cool sofa remain lighting issues for R6.
+
+The inlay, apron, drawers, legs, feet, music and album keep their original transforms. The R5.5 leg and R5.6 organic surfaces remain studies. The measured dimensions constrain the envelope. Scallop depth, moulding and corner radii remain estimates.
+
+### Geometry and rendering
+
+The first candidate reused all ten section points, five sharp joins and the 0.25 mm outline tolerance from R5.3. Including the panel it needed 122,512 base bytes and 2,872 triangles. The selected version uses seven smooth section points and 0.95 mm chord tolerance. This retains the lower bead, recess and rolled lip within the original top's buffer budget.
+
+| Measurement | Original | Sweep and panel |
+| --- | ---: | ---: |
+| Top placements / batches | 16 / 5 | 2 / 3 |
+| Top placed / unique triangles | 3,552 / 1,096 | 1,160 / 1,160 |
+| Top base bytes | 45,456 | 43,120 |
+| Top marginal draws | 3 | 3 |
+| Furniture placements / triangles | 109 / 35,020 | 95 / 32,628 |
+| Room placements / triangles | 1,205 / 177,560 | 1,191 / 175,168 |
+| Room unique triangles / base bytes | 33,920 / 1,354,440 | 34,048 / 1,355,208 |
+| Steady draws / bytes written | 253 / 198,964 | 253 / 196,884 |
+
+The original cylinders shared resources elsewhere in the room. The new sweep saves 2,336 bytes when counting the top alone and adds 768 bytes across the whole room. Both assemblies measure 711.2 × 1,270 × 457.2 mm and all four feet contact the floor. The original matched the full R5.0 archive. With the top hidden, the three images matched between assemblies. A fresh browser reopened the serialized candidate and reproduced all three candidate hashes, bounds and counts.
+
+### Editing and sharing
+
+The [editing exercise](../tests/performance/table-editing.mjs) widens the top to 30 inches while keeping the inlay size and edge section fixed. It uses the editor’s property commands and history with a browser-local property store. Times measure scripted work through mesh publication, excluding human input, network and database latency.
+
+- The original needed 15 edits on 15 objects. Three boxes widened, ten corner or side pieces moved and two end lips lengthened. It has no independently adjustable scallop.
+- The candidate needed one width edit on one object and no realignment. A second edit set the first outgoing X handle to −60 mm. Cancel restored the widened image. Undo, redo and final undo reproduced the expected renders. Width and scallop changes rebuild the swept surface.
+- Across three paired runs the width commands took 9.8, 8.2 and 13.8 ms on the assembly and 7.5, 15.9 and 7.2 ms on the sweep. Scallop edits took 2.3, 3.1 and 2.2 ms. The sweep reduces the number of commands reliably. It still rebuilds geometry and did not finish first in every trial.
+- The [saved prefab test](../tests/rendering/sweep-study.mjs) exercises 100 inherited copies against temporary PostgreSQL. Three trials each produced three builds and 103,884 uploaded geometry bytes across preview cancellation, commit, undo, redo and restoration. The other 99 copies retained the original resource. The peak was two surfaces, one original and one replacement. Preview publication took 2.4, 2.4 and 1.7 ms including readiness polling. Closing each scene released all tracked buffers.
+
+### Playback
+
+The [archived run](../tests/performance/rendering-r5.7.json) uses the R5.0 lighting and cameras. The entrance camera follows the R4.6 test procedure with a 15 cm table excursion over a 60-frame cycle. GPU p95 uses 21 timestamp samples. Host and interval p95 use 180 frames after 30 warmup frames. Queue drain is the wait after the last submission. All times are milliseconds.
+
+| Assembly | Motion | Draws | GPU p95 | Host p95 | Interval p95 | Drain |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Original | Still | 253 | 15.73 | 2.1 | 16.8 | 9.9 |
+| Sweep | Still | 253 | 14.68 | 1.8 | 16.8 | 9.5 |
+| Original | Moving | 1,166 | 15.47 | 2.8 | 16.8 | 10.9 |
+| Sweep | Moving | 1,155 | 15.53 | 2.6 | 16.8 | 8.2 |
+
+Each version passed 16 comparisons against forced redraws of all 13 shadow layers. Normal playback rebuilt zero layers when stationary and five on the measured return movement. The moving GPU times are too close to claim a speedup. The main gains are fewer edits and a continuous silhouette. Keep the earlier R4.6 timing investigation open.
+
+The archived pair was the middle of three trials. Moving GPU p95 ranged from 14.94 to 15.47 ms for the original and 15.07 to 15.53 ms for the sweep. In the last trial moving host p95 rose from 2.7 to 3.4 ms, crossing the 25% investigation threshold. The host median fell from 2.2 to 2.1 ms, neither case had a frame interval over 25 ms, and draw and upload counts matched the earlier trials. The other two host p95 comparisons favoured the sweep. The cause of that isolated tail increase remains unresolved.
+
+### Reproduction
+
+Run the archive check offline. For a fresh comparison, start the editor and local API with the original project 21, scene 260. Choose a new output directory. The [runner](../tests/performance/run-table-review.mjs) reads the tree once, saves a separate candidate JSON and serves it through the GET-only proxy. The snapshot references existing project assets and is local to the runner. It does not create a database project or change the source scene.
+
+```sh
+node tests/performance/table-review-results.mjs
+node tests/performance/run-table-review.mjs /tmp/table-review
+node tests/performance/table-review-results.mjs /tmp/table-review
+npm run test:inspector-saved
+```
+
+The [checker](../tests/performance/table-review-results.mjs) requires exact R5.0 hashes on the reference system. Other GPU or browser versions may need visual review. Compare timings on an idle machine.

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Table review</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.4 system-ui; color: #f6efe2; background: #171715; }
+  body { margin: 2vh auto; max-width: min(1400px, 110vh); padding: 0 14px; }
+  header, aside, label { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header, aside { justify-content: space-between; }
+  h1 { font: 29px Georgia, serif; margin: 10px 0; }
+  select, button { font: inherit; padding: 5px 10px; border: 1px solid #665d50; border-radius: 5px; background: #302d29; }
+  input { accent-color: #f3c57e; }
+  figure { position: relative; aspect-ratio: 4/3; margin: 12px 0; overflow: hidden; background: #242423; }
+  img, figure div { position: absolute; inset: 0; width: 100%; }
+  .detail img { transform: scale(2); transform-origin: var(--focus); }
+  #left { clip-path: inset(0 calc(100% - var(--cut)) 0 0); }
+  figure::after { content: ''; position: absolute; left: var(--cut); inset-block: 0; border-left: 2px solid #fff9; }
+  #slider { flex: 1; min-width: 80px; }
+  p { color: #c5bcad; }
+  button { cursor: pointer; }
+</style>
+<header>
+  <h1>Music Room · Coffee table</h1>
+  <label>Camera
+    <select id="camera">
+      <option>Piano</option>
+      <option selected>Map</option>
+      <option>Entrance</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="zoom" checked> Table detail</label>
+</header>
+<figure>
+  <div><img alt="Swept tabletop"></div>
+  <div id="left"><img alt="Original tabletop assembly"></div>
+</figure>
+<aside>
+  <button id="original">Original</button>
+  <input type="range" id="slider" aria-label="Original image coverage" value="50">
+  <button id="sweep">Sweep</button>
+</aside>
+<p>Move the divider or select a version to see it in full. Both renders use the same camera, lighting and exposure.</p>
+<p>16 pieces → 2 pieces · 3,552 → 1,160 triangles · 253 room draws in both versions</p>
+<script>
+  const camera = document.querySelector('#camera');
+  const figure = document.querySelector('figure');
+  const slider = document.querySelector('#slider');
+  const zoom = document.querySelector('#zoom');
+  function split(value) {
+    slider.value = value;
+    figure.style.setProperty('--cut', slider.value + '%');
+  }
+  function show() {
+    const i = camera.selectedIndex;
+    figure.style.setProperty('--focus', ['77% 100%', '55% 100%', '82% 85%'][i]);
+    figure.classList.toggle('detail', zoom.checked);
+    figure.querySelectorAll('img').forEach((img, k) => {
+      img.src = (k ? 'original-' : 'sweep-') + (i + 1) + '.webp';
+    });
+  }
+  camera.onchange = zoom.onchange = show;
+  slider.oninput = () => split(slider.value);
+  document.querySelector('#original').onclick = () => split(100);
+  document.querySelector('#sweep').onclick = () => split(0);
+  split(slider.value);
+  show();
+</script>
+</html>

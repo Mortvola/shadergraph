@@ -5,6 +5,7 @@ import process from 'node:process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { omitFont, runBrowser } from '../browser.mjs';
+import { tabletop } from '../performance/table-candidate.mjs';
 import { lifecycleCycles } from '../rendering/mesh-lifecycle.mjs';
 import { lathes, rotations } from '../rendering/showcase/studio.mjs';
 import createScene from '../scene-history/create-scene.cjs';
@@ -38,6 +39,8 @@ try {
   const panel = await createScene(db, 'Panel');
   const rack = await createScene(db, 'Rack');
   const workshop = await createScene(db, 'Workshop');
+  const sweepStage = await createScene(db, 'Sweep study');
+  const sweep = await createScene(db, 'Swept tabletop');
   const bank = await createScene(db, 'Panel bank');
   const overflowStage = await createScene(db, 'Overflow stage');
   const gallery = await createScene(db, 'Gallery');
@@ -58,10 +61,11 @@ try {
   });
   const assets = [
     world, stage, rig, box, emitter, ...lifetimes, meshStage, panel, rack, workshop, bank, overflowStage, gallery,
-    display, table, leg, frame, room, latheStage, ...turnings, ...models,
+    sweepStage, sweep, display, table, leg, frame, room, latheStage, ...turnings, ...models,
   ];
   for (const asset of assets) {
-    const type = [world, stage, ...lifetimes, meshStage, workshop, overflowStage, gallery, table, room, latheStage]
+    const type = [world, stage, ...lifetimes, meshStage, workshop, overflowStage, gallery,
+      table, room, latheStage, sweepStage]
       .includes(asset)
       ? 'scene' : 'tree-node';
     await db.query('insert into folder_items(name,type,item_id,parent_id) values ($1,$2,$3,$4)',
@@ -70,6 +74,7 @@ try {
     if (asset === stage || asset === meshStage) {
       components.Light = { lightType: 'directional', castShadows: true };
     }
+    if (asset === sweep) components.Mesh = { geometry: tabletop(0.040386815361173056) };
     if (asset === panel) {
       components.Transform.translate = [0, 1, 0];
       components.Mesh = { geometry: { type: 'box', bevelRadius: 0.25 } };
@@ -141,6 +146,7 @@ try {
   await place(meshStage, panel);
   await place(meshStage, panel);
   await place(rack, panel);
+  for (let i = 0; i < 100; i++) await place(sweepStage, sweep);
   for (let i = 0; i < 100; i++) await place(workshop, rack);
   for (let i = 0; i < 32; i++) await place(bank, panel);
   for (let i = 0; i < 32; i++) await place(overflowStage, bank);
@@ -149,7 +155,7 @@ try {
   )).rows;
   const original = await cubeProps();
   const fixtures = JSON.stringify({ world, stage, lifetimes, meshStage, workshop, gallery, shapes, table,
-    overflowStage, latheStage, projectId: project.id });
+    sweepStage, overflowStage, latheStage, projectId: project.id });
   const geometry = await runBrowser('tests/rendering/saved-geometry.mjs', ({ evaluate }) =>
     evaluate(`window.verifySavedGeometry(${fixtures})`),
   [omitFont], 'es', origin);
