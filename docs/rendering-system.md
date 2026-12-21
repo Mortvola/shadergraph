@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R4 assessment complete](rendering-r4.md#r47--optional-effects-assessment), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R5.0 geometry baseline complete](rendering-r5.md#r50-baseline), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the [R4.6 room review](rendering-r4.md#r46--room-review) as the control for R5 geometry comparisons. Evaluate indirect illumination separately under R6, including static baking and runtime alternatives.
 
@@ -391,9 +391,16 @@ The [R4 contract and verification plan](rendering-r4.md) defines a per-camera op
 
 ### R5 — Advanced geometry
 
-- [ ] Prioritize editable outline extrusion and profile sweeps for the table top, moulding and braided trim.
-- [ ] Evaluate lofts, bending, tapering, twisting, subdivision and mesh deformation for cabriole legs, pillows, the instrument case and foliage. Compare imported meshes for organic shapes.
-- [ ] Add UV editing where generated coordinates limit material placement. Evaluate displacement separately from normal mapping when relief needs to change the silhouette.
+The [R5 project plan](rendering-r5.md) defines the geometry contracts, measured table baseline and acceptance checks.
+
+- [x] **R5.0 — [Architecture and baseline](rendering-r5.md#r50-baseline).** Measured the room, furniture and tabletop against the three R4.6 Manual controls.
+- [ ] **R5.1 — [Editable outlines](rendering-r5.md#next-step--r51).** Define and edit closed paths with straight and curved segments.
+- [ ] **R5.2 — Extrusion.** Build concave caps, side walls and bevels.
+- [ ] **R5.3 — Profile sweeps.** Form continuous moulding and evaluate braided trim.
+- [ ] **R5.4 — UVs and finishes.** Control material placement and compare displacement with normal mapping.
+- [ ] **R5.5 — Shaping.** Evaluate lofts, bending, tapering and twisting for cabriole legs.
+- [ ] **R5.6 — Organic surfaces.** Compare subdivision, deformation and imports for cushions, the instrument case and foliage.
+- [ ] **R5.7 — Room review.** Rebuild and compare the table in a separate study.
 
 **Acceptance.** Preserve the table's measured 50 × 28 × 18 inch dimensions and a continuous edge profile. Compare object count, triangles, draw calls and editing effort with the assembled version. Preserve [geometry sharing and caching](mesh-and-geometry.md#m5).
 
@@ -435,4 +442,4 @@ The [R4 contract and verification plan](rendering-r4.md) defines a per-camera op
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Scope R5 around the measured coffee table. Compare outline extrusion and profile sweeps against the assembled table using the fixed R4.6 Manual views. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Use the orange doorway and cool shaded surfaces as lighting references for R6.
+**Next step.** Start [R5.1.0](rendering-r5.md#next-step--r51) with the outline data contract and test fixtures. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Use the orange doorway and cool shaded surfaces as lighting references for R6.

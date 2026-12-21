@@ -4,6 +4,8 @@
 
 **Goal.** Model a coffee table with a rounded top and turned legs in the editor. Change its dimensions without distorting the edge radius, reuse the legs across several tables, then save and reopen the scene with the same appearance. Once the geometry is ready, rendering an unchanged scene should incur no mesh generation or geometry upload work.
 
+[R5 — Advanced geometry](rendering-r5.md) continues this work with editable outlines, extrusion and profile sweeps. Its [baseline](rendering-r5.md#r50-baseline) measures the later Lighting Calibration assembly separately from M6.
+
 ## Progress
 
 Check off a milestone when its acceptance checks pass. Record the date, decisions, tests, measurements and remaining issues under that milestone. Keep each stage independently reviewable.

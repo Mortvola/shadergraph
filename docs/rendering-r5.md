@@ -1,0 +1,94 @@
+# R5 — Advanced geometry
+
+**R5.0 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+
+**Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
+
+R5.0 establishes the design and records the original assembly. The contracts below guide future implementation. This milestone introduces no new editor controls, persisted fields or runtime work.
+
+## Delivery plan
+
+| Status | Milestone | Deliverable and evidence |
+| --- | --- | --- |
+| [x] | R5.0 · Architecture and baseline | Define ownership, coordinates, validation and budgets. Measure the original assembly against all three R4.6 Manual views. |
+| [ ] | R5.1 · Editable outlines | Implement a closed planar outline, deterministic sampling and a reusable 2D editor. Test straight, curved, concave and invalid paths. |
+| [ ] | R5.2 · Extrusion | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
+| [ ] | R5.3 · Profile sweeps | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
+| [ ] | R5.4 · UVs and finishes | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
+| [ ] | R5.5 · Shaping | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
+| [ ] | R5.6 · Organic surfaces | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
+| [ ] | R5.7 · Room review | Rebuild the table in a separate study, reopen it and repeat the measurements below. Record remaining differences and which techniques earned their cost. |
+
+R5.1–R5.4 form the tabletop sequence. Validate each against a small fixture before using the room. R5.5 and R5.6 are separate decisions. Neither is a prerequisite for evaluating a replacement top.
+
+## R5.0 baseline
+
+### Reference scene
+
+Use Lighting Calibration, project 21, scene 260. The [read-only fixture](../tests/performance/table-baseline.mjs) selects the three Reference Photo cameras in an isolated browser. It uses 1400 × 1050 Output, the 1,800 lm physical fixture at 3000 K, no window or hall light, no local probe, Linear HDR, Manual 0 EV, 3000 K white balance, zero tint and Reinhard Shoulder. All three WebP hashes matched R4.6. Use IMG_6756 for the piano view, IMG_6757 for the map view and IMG_6763 for the entrance view.
+
+The furniture extends from −0.3556 to +0.3556 m on local X and −0.635 to +0.635 m on local Z. All four feet reach Y = 0 and the marquetry reaches Y = 0.4572 m. This is **50 × 28 × 18 inches**. The tabletop including its bead starts at Y = 0.41648 m. The 40.72 mm assembly depth comes from the current model. The physical board thickness remains unknown. The book and music raise the subtree to 0.54644 m. Exclude those 13 placements when measuring furniture.
+
+### Geometry and submission cost
+
+| Scope | Placements | Surfaces | Batches | Placed triangles | Unique triangles | Base GPU bytes | Draws removed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full room | 1,205 | 95 | 251 | 177,560 | 33,920 | 1,354,440 | — |
+| Coffee table with props | 122 | 13 | 25 | 35,176 | 6,728 | 241,528 | 21 |
+| Furniture alone | 109 | 13 | 18 | 35,020 | 6,728 | 241,528 | 18 |
+| Top and edge | 16 | 3 | 5 | 3,552 | 1,096 | 45,456 | 3 |
+
+- Placements count Mesh and Cube instances. Placed triangles sum each placement's index count divided by three. Unique triangles and bytes count each geometry resource once within that row. Bytes include position, normal, UV and index buffers. Tangents, instances, textures and render targets are excluded. These scopes overlap.
+- Each restored frame used 253 draws, 251 indexed, and 755 buffer writes totaling 198,964 bytes. In each view the fixture hid one group at a time, let shadow updates settle, counted another frame and restored the original image. Removing the top left 250 draws. Its five batches include shared work, so replacing 16 placements with one Mesh cannot be assumed to save 15 draws.
+- The top uses four boxes and twelve cylinders. The eight part names cover the inlaid top, bullnose, bead, marquetry, four corner lips, four corner veneers, two end lips and two side lips. Use these parts to track editing effort. No operator time was recorded in R5.0.
+- Use the [R4.6 timing runs](rendering-r4.md#playback-results) as historical context. The isolated Manual moving-table test took 17.37 ms GPU p95 and 3.7 ms host p95 with five changing shadow layers and 1,166 draws. The GPU result already exceeds 16.67 ms. Repeat the original and candidate together before attributing a timing difference to R5.
+
+### Reproduction
+
+Run the first command alone to check the [archive](../tests/performance/rendering-r5.0.json) offline. With the original projects available on the local API at port 3000, run the following two commands to capture and compare a fresh baseline.
+
+```sh
+node tests/performance/table-baseline-results.mjs
+node tests/performance/run-table-baseline.mjs /tmp/r50.json
+node tests/performance/table-baseline-results.mjs /tmp/r50.json
+```
+
+The [runner](../tests/performance/run-table-baseline.mjs) uses the GET-only editor proxy. Exact hashes protect the original scene on the reference setup. A different browser or GPU can require a separate visual comparison. Keep the baseline immutable. For R5.7, use a separate candidate fixture with the revised part list and placement count. Compare unchanged regions, dimensions and cost while allowing the intended silhouette to change.
+
+## Geometry contracts
+
+### Ownership and persistence
+
+- Extend the existing Mesh component with proposed `extrusion` and `sweep` variants in [ShapeDefinitions](../src/Renderer/Drawables/Shapes/ShapeDefinitions.ts). Use [ShapeRegistry](../src/Renderer/Drawables/Shapes/ShapeRegistry.ts) for resolution and building. Preserve existing shape defaults, legacy Cube data, scene identities and the single material and shadow settings on each Mesh.
+- Begin with inline outline data following the [Lathe profile precedent](../src/Properties/Mesh.ts). An outline is one immutable, deeply copied property for inheritance, overrides, apply/revert and undo. Keep scalar dimensions and tessellation settings independently editable. Store authored knots and handles only. Keep selection, viewport zoom, sampled points, triangles, bounds and GPU resources out of project data.
+- Share the path specification and sampling code across extrusion and sweep. Equal inputs share geometry through the existing cache. Independent inline copies do not propagate edits. Before authoring a separate rim, test whether one cross-section on the extruded body can form it. If multiple finishes require coordinated objects, evaluate shared path ownership against a single Mesh with surface ranges in R5.3. Require one contour edit to update the continuous edge before claiming the workflow complete.
+- Register each persisted variant in the editor schema and companion server's `app/services/MeshShapes.ts` and `Meshes.ts` together. Validate sparse overrides against the effective inherited shape. Reject unknown fields, invalid coordinates, incompatible variants and excessive counts before allocating geometry. Test old projects, nested prefabs and invalid requests with the same fixtures on both sides. No migration or automatic resave of existing scenes.
+
+### Coordinates, sampling and topology
+
+1. Define the first footprint as a simple closed loop in local XZ, extruded along +Y. One unit is one metre. Use a stable local origin at the base plane and keep the origin fixed on edits. Preserve Transform scale separately. Express outline coordinates relative to a width and depth reference rectangle so resizing can preserve a bevel radius specified in metres. Evaluate actual curve bounds, including extrema between anchors, when checking finished dimensions.
+2. Start with ordered knots, straight edges and optional cubic Bézier segments. Use outgoing and incoming offsets relative to the respective anchors. Close the final segment implicitly. Preserve the authored first knot as the side UV seam. Accept either winding, orient emitted faces outward and keep authored order stable. Defer holes, multiple loops and arbitrary 3D rails.
+3. Subdivide deterministically in local metres after applying dimensions. Bound work by knot count, recursion depth, emitted segments and final vertex and index counts. Check finite float32 output, collapsed edges, crossings, tangencies between nonadjacent edges, overlaps and zero area. Report the offending segment or limit. Validate the actual polyline used to build the mesh. Include the closing edge. Do not silently substitute a convex hull or fill a self-intersection.
+4. Triangulate concave caps with consistent winding. Check cap area against the sampled polygon and ensure boundary edges agree with the side strip. Build bevels inward from the intended outer perimeter. Detect offset collisions at tight concavities. Reject invalid combinations with an actionable message and retain the last valid preview.
+5. For a planar sweep, use the tangent, horizontal outward normal and +Y to place the cross-section. Define corner joins and miter limits, handle the seam explicitly and test for flipped faces and self-intersections. A closed perimeter must join in position and shading except at intentional creases. Map cap UVs in planar coordinates and side UVs by accumulated physical distance along the contour and section. Duplicate vertices at UV seams and hard edges.
+6. Emit indexed triangle lists through [GeometryBuilder](../src/Renderer/Drawables/Geometry.ts). Enforce its limits of 4,194,304 vertices and 12,582,912 indices before allocation, including seam duplication. Cover the 16-bit to 32-bit index transition. Verify finite normalized normals, outward winding, bounds, mirrored transforms, picking through cutaways and tangent generation on normal-mapped surfaces.
+
+### Editing and runtime cost
+
+Follow the [Lathe editor](../src/Inspector/LatheProfileEditor.ts) for draft validation and gesture handling. Support numerical coordinates as well as dragging. A valid drag previews without a database write and commits once. Cancel, invalid input or a stale selection must leave the prior mesh and history intact. Keep label overrides, keyboard focus and undo consistent with the other Mesh fields.
+
+Resolve and freeze inputs when the effective definition changes. Supply an explicit identity for structured data. Include all geometry-affecting values, seam choices and active sampling settings. Exclude editor state, materials, transforms and inactive values. Keep lookup through [GeometryManager](../src/Renderer/GeometryManager.ts), replacement through [MeshBinding](../src/Renderer/MeshBinding.ts) and batching through [MeshBatchPool](../src/Renderer/MeshBatchPool.ts). Publish a complete replacement together so rendering, bounds, shadows and picking agree. Discard stale builds and release superseded resources on cancellation, scene closure or device loss.
+
+### Acceptance and performance gates
+
+- **Unchanged scenes.** Follow the [M5 budgets](mesh-and-geometry.md#m50--performance-baseline-and-budgets). Require zero path sampling, triangulation, geometry cache lookups, geometry allocations or geometry uploads during steady rendering and navigation. Keep four base GPU buffers per unique surface and optional tangent data lazy. No per-frame inheritance, change notifications or database work for static geometry.
+- **Sharing and editing.** Test 100 inherited copies. Change one outline, return to its original state, undo, redo and cancel. Verify unaffected placements retain their shared surface, the edited placement rejoins it and discarded previews release their leases. Record rebuilds, publication latency, bytes uploaded and peak live resources. Compare three like-for-like runs and investigate median or p95 regressions above the M5 25% threshold.
+- **Table.** Preserve the measured exterior to within 1 mm per axis and all four foot contacts to within 1 mm. This proposed modelling tolerance allows sampling error. Aim to reduce the 16 top placements while keeping the room at or below 253 steady draws. Report any increase over the original 3,552 placed top triangles, 45,456 base bytes or three marginal draws alongside the visual improvement. Compare the moving table with full shadow redraws and report GPU, host, cadence and queue drain separately.
+- **Editing effort.** On disposable copies of each version, widen the top from 28 to 30 inches while preserving the edge section, then adjust one scallop and restore the original. Count distinct objects touched, committed operations, manual realignments and elapsed editing time. Record unsupported tasks explicitly. Check the edge after undo, redo, save and reload. Keep the measured 28-inch version for final image comparisons.
+
+## Next step — R5.1
+
+1. **R5.1.0** Define the path data type, units, handle convention, numeric limits and valid/invalid fixtures. Include a rectangle, a concave scallop, a curved closing edge, reversed winding, a crossing and a float32 collapse.
+2. **R5.1.1** Implement validation and deterministic flattening. Check extrema, seam placement, distances and work limits without a GPU.
+3. **R5.1.2** Implement the reusable outline editor and test add, split, delete, straight/curve conversion, handles, numeric entry and cancellation in isolation.
+4. **R5.1.3** Verify editing and sampling together on a table-shaped fixture. Connect the production Inspector and persistence when R5.2 provides the first renderable consumer.

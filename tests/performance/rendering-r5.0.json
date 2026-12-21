@@ -1,0 +1,209 @@
+{
+  "views": [
+    {
+      "name": "Reference Photo",
+      "present": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "withoutTop": {
+        "draws": 250,
+        "indexed": 248,
+        "bufferWrites": 746,
+        "bufferBytes": 196404,
+        "textureWrites": 0
+      },
+      "withoutFurniture": {
+        "draws": 235,
+        "indexed": 233,
+        "bufferWrites": 701,
+        "bufferBytes": 181524,
+        "textureWrites": 0
+      },
+      "hidden": {
+        "draws": 232,
+        "indexed": 230,
+        "bufferWrites": 692,
+        "bufferBytes": 179444,
+        "textureWrites": 0
+      },
+      "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+    },
+    {
+      "name": "Reference Photo 2",
+      "present": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "withoutTop": {
+        "draws": 250,
+        "indexed": 248,
+        "bufferWrites": 746,
+        "bufferBytes": 196404,
+        "textureWrites": 0
+      },
+      "withoutFurniture": {
+        "draws": 235,
+        "indexed": 233,
+        "bufferWrites": 701,
+        "bufferBytes": 181524,
+        "textureWrites": 0
+      },
+      "hidden": {
+        "draws": 232,
+        "indexed": 230,
+        "bufferWrites": 692,
+        "bufferBytes": 179444,
+        "textureWrites": 0
+      },
+      "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+    },
+    {
+      "name": "Reference Photo 3",
+      "present": {
+        "draws": 253,
+        "indexed": 251,
+        "bufferWrites": 755,
+        "bufferBytes": 198964,
+        "textureWrites": 0
+      },
+      "withoutTop": {
+        "draws": 250,
+        "indexed": 248,
+        "bufferWrites": 746,
+        "bufferBytes": 196404,
+        "textureWrites": 0
+      },
+      "withoutFurniture": {
+        "draws": 235,
+        "indexed": 233,
+        "bufferWrites": 701,
+        "bufferBytes": 181524,
+        "textureWrites": 0
+      },
+      "hidden": {
+        "draws": 232,
+        "indexed": 230,
+        "bufferWrites": 692,
+        "bufferBytes": 179444,
+        "textureWrites": 0
+      },
+      "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+    }
+  ],
+  "room": {
+    "placements": 1205,
+    "shapes": {
+      "Cube": 351,
+      "cylinder": 181,
+      "sphere": 401,
+      "box": 196,
+      "lathe": 76
+    },
+    "batches": 251,
+    "surfaces": 95,
+    "triangles": 177560,
+    "uniqueTriangles": 33920,
+    "bufferBytes": 1354440
+  },
+  "assembly": {
+    "placements": 122,
+    "shapes": {
+      "box": 34,
+      "Cube": 16,
+      "lathe": 24,
+      "sphere": 14,
+      "cylinder": 34
+    },
+    "batches": 25,
+    "surfaces": 13,
+    "triangles": 35176,
+    "uniqueTriangles": 6728,
+    "bufferBytes": 241528,
+    "bounds": {
+      "min": [
+        -0.3556,
+        0,
+        -0.635
+      ],
+      "max": [
+        0.3556,
+        0.54644,
+        0.635
+      ]
+    }
+  },
+  "furniture": {
+    "placements": 109,
+    "shapes": {
+      "box": 34,
+      "lathe": 24,
+      "sphere": 14,
+      "Cube": 3,
+      "cylinder": 34
+    },
+    "batches": 18,
+    "surfaces": 13,
+    "triangles": 35020,
+    "uniqueTriangles": 6728,
+    "bufferBytes": 241528,
+    "bounds": {
+      "min": [
+        -0.3556,
+        0,
+        -0.635
+      ],
+      "max": [
+        0.3556,
+        0.4572,
+        0.635
+      ]
+    }
+  },
+  "top": {
+    "placements": 16,
+    "shapes": {
+      "box": 4,
+      "cylinder": 12
+    },
+    "batches": 5,
+    "surfaces": 3,
+    "triangles": 3552,
+    "uniqueTriangles": 1096,
+    "bufferBytes": 45456,
+    "bounds": {
+      "min": [
+        -0.3556,
+        0.41648,
+        -0.635
+      ],
+      "max": [
+        0.3556,
+        0.4572,
+        0.635
+      ]
+    }
+  },
+  "feet": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "topParts": {
+    "Inlaid top": 1,
+    "Bullnose edge": 1,
+    "Bead": 1,
+    "Marquetry panel": 1,
+    "Shaped corner lip": 4,
+    "Shaped corner veneer": 4,
+    "Polished end lip": 2,
+    "Polished side lip": 2
+  }
+}
