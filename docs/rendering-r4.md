@@ -74,7 +74,7 @@ Use the [R3.7 measurements](../tests/performance/rendering-r3.7.json) and [repro
 - [x] **R4.4 — [White balance](#r44--white-balance).** Added animated temperature and tint with a neutral bypass and calibrated reference patches.
 - [x] **R4.5 — [Automatic exposure](#r45--automatic-exposure).** Added metering, temporal adaptation, compensation and cut handling.
 - [x] **R4.6 — [Room review](#r46--room-review).** Completed the visual, compatibility, performance and lifetime checks. Timing targets remain open.
-- [ ] **R4.7 — Optional effects assessment.** Evaluate depth of field and grading independently after exposure is repeatable.
+- [x] **R4.7 — [Optional effects assessment](#r47--optional-effects-assessment).** Defer depth of field to close-up work and revisit grading after the lighting review.
 
 ## R4.1 — Linear HDR pipeline
 
@@ -456,3 +456,43 @@ The first motion measurements overlapped other checks. Both isolated stationary 
 ### First use
 
 The initial visual capture overlapped environment and motion tests. The first Manual and Automatic draws took 50.4 and 633.4 ms, and the first probe refresh took 6,368.4 ms. A fresh isolated Chrome session reproduced all 12 image hashes and the same patch measurements. Manual took 17.1 ms, Automatic 44.7 ms and the probe refresh 137.4 ms. These are single wall-clock observations through queue completion, including lazy setup. The room and Legacy pipeline were already warm. Keep the first Automatic frame and probe refresh separate from steady playback measurements. Investigate pipeline preparation before adding more camera effects.
+
+## R4.7 — Optional effects assessment
+
+**Decision.** Keep the R4.6 camera controls unchanged. The three room references benefit from readable detail across the frame. The remaining differences are concentrated around the entrance and shaded surfaces. Neither effect is required to begin R5. This assessment adds no camera fields, shaders, assets or project migrations.
+
+| Effect | Where it would help | When to reconsider |
+| --- | --- | --- |
+| Depth of field | Direct attention to the score or keys during a focus pull | The [C10 shot sequence](camera-system.md#c10--sequence-shots-and-add-advanced-controls) includes a close-up that needs selective focus |
+| Color grading | Match a deliberate look across shots after neutral calibration | The [R6 lighting comparison](rendering-system.md#r6--baked-lighting) leaves a consistent color adjustment across all three views, or a production calls for a creative look |
+
+### Depth of field
+
+Keep the piano, map and entrance references in deep focus. Blurring the foreground cabinet or the distant blinds would remove evidence used to judge geometry, shading and lighting. For a close-up, compare a focus pull from the keys to the score with a sharp control at identical framing.
+
+The [current lens](../src/Renderer/RenderView.ts) specifies a vertical field of view for perspective. That alone leaves the blur diameter ambiguous. For example, consider a 1050-pixel-high image at the piano camera's 52.3° vertical field of view and a hypothetical f/2.8 aperture.
+
+| Assumed sensor height | Equivalent lens focal length for this framing | Focus 2.5 m, object 1 m | Focus 0.6 m, object 3 m |
+| --- | ---: | ---: | ---: |
+| 4.8 mm | 4.89 mm | 1.12 px | 2.51 px |
+| 24 mm | 24.44 mm | 5.66 px | 12.97 px |
+
+These are illustrative thin-lens estimates. The photographs supply no lens calibration for this calculation. For sensor height H, vertical angle θ, focus distance s, positive camera-axis depth z and f-number N, use consistent length units. Focal length is `f = H / (2 tan(θ / 2))`. Blur diameter in pixels is `1050 f² |s − z| / (H N z (s − f))` for s greater than f. If physical controls are needed, preserve vertical framing and derive focal length from a declared sensor height. Keep focus separate from the orbit pivot and aperture independent of the existing EV control.
+
+- Start with an opt-in perspective-only prototype. Keep orthographic views sharp. Meter the unblurred scene, then resolve near and far blur in linear HDR before exposure and tone mapping. Test emissive objects with bloom so their halos remain aligned.
+- The [renderer](../src/Renderer/Renderer.ts) creates a render-only depth attachment. A prototype needs sampleable depth or a separate depth source. Deferred positions miss later forward draws, and [forward shaders](../src/Renderer/Pipelines/PipelineManager.ts) can disable depth writes. Test glass, particles, thin music stands, foreground silhouettes and sky explicitly. One depth value cannot describe every layer of a blended pixel.
+- At 1400 × 1050, two half-resolution RGBA16F blur targets and a full-resolution R16F signed blur mask would consume about 8.41 MiB before any extra depth or scratch storage. This is an allocation estimate. Measure the actual pass cost and release behavior before accepting a design.
+
+### Color grading
+
+The [R4.6 comparison](#photo-comparison) recovered the mirror-wall gradient while the doorway remained orange and the blinds and sofa looked too blue. A global temperature shift that warms those shadows also warms the doorway. The wall already spans signed blue values before display conversion. Check the fixture, material inputs, gamut conversion and indirect light before using a grade to match the photographs. Preserve the night setup with the hall and window dark.
+
+If grading becomes useful, start with a neutral-by-default saturation control. Apply it in linear sRGB after exposure and white balance, before the shoulder and Display P3 conversion. Blend from luminance gray to the balanced RGB value and preserve signed values through that step. Test gray ramps, primaries, skin-tone swatches, warm highlights and the room patches. Compare all three views with Manual exposure locked, then repeat with Automatic to check that grading cannot influence the meter.
+
+The [final composite](../src/Renderer/shaders/bloom.ts) can apply this operation without another image or full-screen pass. The [balanced automatic variant](../src/Renderer/RenderPasses/BloomPass.ts) already uses four bind groups. Reuse per-view parameters and bypass neutral settings exactly. Defer lookup-table assets until a specific workflow justifies import, color-space metadata, interpolation, HDR range handling and GPU lifetime management.
+
+### Conditions for adding an effect
+
+1. Demonstrate a visible benefit in the relevant comparison above. Preserve all nine Legacy controls and the archived neutral HDR results with the effect off. Require zero additional passes, uploads and persistent targets when disabled.
+2. Follow the existing Camera property and runtime rules. Verify inheritance, undo, animation, temporary Play edits, Stop, cuts, seek and reopening. Keep free Scene navigation, picking, overlays, asset previews and probe capture independent.
+3. Resolve the [timing issues](#timing-investigation-and-remaining-work) or establish a measured budget for the intended use. Only 27 of 36 playback cases per mode met all targets. Repeat cold starts, paired playback, table motion, resize, release and device replacement. Report any repeated increase above 0.50 ms separately from the 16.67 ms frame target.

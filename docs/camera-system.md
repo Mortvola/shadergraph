@@ -554,7 +554,7 @@ Explore a dedicated camera track for cuts followed by blends. Verify determinist
 
 [R4 camera rendering](rendering-r4.md#camera-properties-and-ownership) owns exposure, tone mapping and white balance on the Camera component. Coordinate numeric tracks with C7 and per-view settings with C8. Keep the Scene navigation camera independent.
 
-Consider follow and look-at controls, priority-based temporary cameras, aperture, focus distance and depth of field. Coordinate depth of field with R4.7. Expose appropriate live controls to future scripts without requiring a scripting language decision for the earlier milestones.
+Consider follow and look-at controls and priority-based temporary cameras. Revisit [depth of field](rendering-r4.md#depth-of-field) with the piano close-up. Decide how sensor size and aperture relate to the existing vertical field of view before exposing lens controls. Expose appropriate live controls to future scripts without requiring a scripting language decision for the earlier milestones.
 
 ## Decisions to revisit
 
