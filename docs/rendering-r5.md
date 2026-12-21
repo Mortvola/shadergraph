@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.0 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.1.0 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -86,9 +86,38 @@ Resolve and freeze inputs when the effective definition changes. Supply an expli
 - **Table.** Preserve the measured exterior to within 1 mm per axis and all four foot contacts to within 1 mm. This proposed modelling tolerance allows sampling error. Aim to reduce the 16 top placements while keeping the room at or below 253 steady draws. Report any increase over the original 3,552 placed top triangles, 45,456 base bytes or three marginal draws alongside the visual improvement. Compare the moving table with full shadow redraws and report GPU, host, cadence and queue drain separately.
 - **Editing effort.** On disposable copies of each version, widen the top from 28 to 30 inches while preserving the edge section, then adjust one scallop and restore the original. Count distinct objects touched, committed operations, manual realignments and elapsed editing time. Record unsupported tasks explicitly. Check the edge after undo, redo, save and reload. Keep the measured 28-inch version for final image comparisons.
 
-## Next step — R5.1
+## R5.1 — Editable outlines
 
-1. **R5.1.0** Define the path data type, units, handle convention, numeric limits and valid/invalid fixtures. Include a rectangle, a concave scallop, a curved closing edge, reversed winding, a crossing and a float32 collapse.
-2. **R5.1.1** Implement validation and deterministic flattening. Check extrema, seam placement, distances and work limits without a GPU.
-3. **R5.1.2** Implement the reusable outline editor and test add, split, delete, straight/curve conversion, handles, numeric entry and cancellation in isolation.
-4. **R5.1.3** Verify editing and sampling together on a table-shaped fixture. Connect the production Inspector and persistence when R5.2 provides the first renderable consumer.
+- [x] **R5.1.0** Defined the outline contract, units, handle convention, limits and fixtures below.
+- [ ] **R5.1.1** Implement validation and deterministic flattening. Check extrema, seam placement, distances and work limits without a GPU.
+- [ ] **R5.1.2** Implement the reusable outline editor and test add, split, delete, straight/curve conversion, handles, numeric entry and cancellation in isolation.
+- [ ] **R5.1.3** Verify editing and sampling together on a table-shaped fixture. Connect the production Inspector and persistence when R5.2 provides the first renderable consumer.
+
+### R5.1.0 — Outline contract
+
+**December 21, 2026.** [OutlineDefinition](../src/Renderer/Drawables/Shapes/OutlineDefinition.ts) defines a renderer-independent closed loop. The authored `outline` field is an ordered array of knots. Width, depth and tolerance remain separate scalar fields. This is an internal contract for the next stages. Mesh registration, Inspector controls and storage start with the first renderable consumer in R5.2.
+
+- **Coordinates.** Each anchor has finite `x` and `z` values. Multiply X by width and Z by depth to obtain local metres. The unit reference rectangle spans −0.5 to +0.5 on both axes. The reference rectangle sets scale. Curves can extend outside it. Resizing keeps the origin and knot order fixed.
+- **Edges.** Edge i starts at knot i and ends at the next knot, wrapping back to knot zero. Omit both handles for a line. For a cubic, supply `outgoing` on the start and `incoming` on the end. Both are relative XZ vectors in the same units as the anchors. Add each offset to its own anchor before scaling. A zero offset places a control at the anchor. An unpaired handle is invalid. The incoming and outgoing directions at a knot are independent.
+- **Ownership.** Decode a fresh frozen snapshot of every knot and handle. Preserve authored precision through JSON round trips. Keep knot zero as the side UV seam for either winding. Do not repeat it at the end. Public edge indices start at zero and diagnostic labels start at one.
+
+| Parameter | Default | Limit |
+| --- | --- | --- |
+| Width and depth | 1 m each | Positive and finite after float32 conversion |
+| Maximum chord error | 0.25 mm | Positive and finite after float32 conversion. The default leaves room within the 1 mm table tolerance. |
+| Knots | Four rectangle corners | 3–256 per loop |
+| Subdivision depth | Adaptive | At most 12 binary splits along a branch |
+| Sampled segments | Adaptive | At most 4,096 across the loop, including closure |
+
+The decoder checks structure, handle pairs and scalar ranges. Edge conversion checks the scaled controls for float32 overflow. R5.1.1 must reject degenerate geometry and intersections, enforce both subdivision limits and report a limit error if the tolerance cannot be met. Do not publish a truncated perimeter.
+
+Run `npm run test:outlines` without a GPU. The [contract tests](../tests/rendering/outline.test.mjs) also run under `npm run test:rendering`. The [shared JSON fixtures](../tests/rendering/outline-fixtures.json) supply these checks for subsequent stages.
+
+| Fixture | Expected result |
+| --- | --- |
+| Rectangle and reversed rectangle | The 0.7112 × 1.27 m footprint has the same seam and edges in opposite order. |
+| Scallop | At 2 × 4 m, the inward cubic reaches Z = −1.25 m halfway along the edge. |
+| Curved closure | At 2 × 4 m, the final cubic reaches X = −1.375 m between anchors at X = −1 m. |
+| Unpaired closure | Structural decoding rejects edge 4. |
+| Crossing | The closing edge intersects edge 2. Reject during R5.1.1 topology checks. |
+| Float32 collapse | With unit dimensions, the endpoints of edge 2 become identical at GPU precision. Reject during R5.1.1. |
