@@ -50,7 +50,7 @@ async function compareFalloff(renderer, study, device, draw, images) {
   return results;
 }
 
-window.nightEdits = async (physical = false, shadows = false, linear = false, exposureEV = 0) => {
+window.nightEdits = async (physical = false, shadows = false, linear = false, exposureEV = 0, tone = false) => {
   const { renderer, canvas } = await createViewport();
   document.body.append(canvas);
   const start = performance.now();
@@ -81,7 +81,8 @@ window.nightEdits = async (physical = false, shadows = false, linear = false, ex
       for (const name of names) {
         study.select(name);
         study.scene.defaultCameraNode.sceneObject.components.Camera
-          .applyModifications({ colorPipeline: 'Linear HDR', exposureEV }, true);
+          .applyModifications({ colorPipeline: 'Linear HDR', exposureEV,
+            toneMapping: tone ? 'Reinhard Shoulder' : 'None' }, true);
       }
     }
     study.select(names[2]);

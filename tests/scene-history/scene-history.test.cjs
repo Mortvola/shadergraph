@@ -10302,7 +10302,7 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.ok(base.cameraPlacements.has(base.root));
     assert.equal(binding.status, 'resolved');
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Camera';
-    for (const patch of [{ exposureEV: -17 }, { colorPipeline: 'Unknown' }, { nearClip: -1 }, { nearClip: 5, farClip: 5 },
+    for (const patch of [{ toneMapping: 'Unknown' }, { exposureEV: -17 }, { colorPipeline: 'Unknown' }, { nearClip: -1 }, { nearClip: 5, farClip: 5 },
       { projection: 'Invalid' }, { fieldOfView: 180 }, { orthographicSize: 0 }, { nearClip: null }, { extra: true }]) {
       assert.equal((await request('PATCH', url, { ...settings, ...patch })).status, 422);
     }
@@ -10347,7 +10347,7 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(scene.sceneUndo.length, historySize);
     assert.equal(live.farClip, 100);
     const modifier = first.getTopLevelModifierNode().modifierNode;
-    for (const value of [{ exposureEV: 16.1 }, { colorPipeline: 1 }, { nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
+    for (const value of [{ toneMapping: 1 }, { exposureEV: 16.1 }, { colorPipeline: 1 }, { nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
       const result = await request('PUT', '/api/node-modifications', {
         sceneId: world.id, modifierNodeId: modifier.id, pathId: first.getPathId(modifier),
         change: { key: 'Camera', previous: null, value, target: { nodeId: first.id, sceneId: first.sceneId } },
@@ -10360,15 +10360,22 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(sibling.cameraRuntime.colorPipeline, 'Legacy');
     assert.deepEqual(structuredClone(first.sceneObject.components.Camera.toDescriptor(true)),
       { colorPipeline: 'Linear HDR' });
+    await edit(first, 'toneMapping', 'Reinhard Shoulder');
+    assert.equal(live.toneMapping, 'Reinhard Shoulder');
+    assert.equal(sibling.cameraRuntime.toneMapping, 'None');
     await edit(first, 'exposureEV', -1.5);
     assert.equal(live.exposureEV, -1.5);
     assert.equal(sibling.cameraRuntime.exposureEV, 0);
     const restored = await PropertyScene.fromDescriptor(world);
-    assert.equal(restored.root.children.find(n => n.children[0].cameraRuntime.colorPipeline === 'Linear HDR')
-      .children[0].cameraRuntime.exposureEV, -1.5);
+    const restoredCamera = restored.root.children.find(n => n.children[0].cameraRuntime.colorPipeline === 'Linear HDR')
+      .children[0].cameraRuntime;
+    assert.equal(restoredCamera.exposureEV, -1.5);
+    assert.equal(restoredCamera.toneMapping, 'Reinhard Shoulder');
     const pipelines = restored.root.children.map(n => n.children[0].cameraRuntime.colorPipeline);
     assert.deepEqual(pipelines.sort(), ['Legacy', 'Linear HDR']);
     const undoCount = scene.sceneUndo.length;
+    live.toneMapping = 'None';
+    assert.throws(() => { live.toneMapping = 'Unknown'; });
     live.exposureEV = 2;
     for (const invalid of [-17, 16.1, NaN, Infinity]) assert.throws(() => { live.exposureEV = invalid; });
     const sample = [-2];
@@ -10389,6 +10396,12 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(live.exposureEV, -1.5);
     await scene.stepSceneHistory('undo');
     assert.equal(live.exposureEV, 0);
+    assert.equal(live.toneMapping, 'Reinhard Shoulder');
+    await scene.stepSceneHistory('undo');
+    assert.equal(live.toneMapping, 'None');
+    await scene.stepSceneHistory('redo');
+    assert.equal(live.toneMapping, 'Reinhard Shoulder');
+    await scene.stepSceneHistory('undo');
     assert.equal(live.colorPipeline, 'Linear HDR');
     await scene.stepSceneHistory('undo');
     assert.equal(live.colorPipeline, 'Legacy');

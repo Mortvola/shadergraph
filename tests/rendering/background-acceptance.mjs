@@ -73,7 +73,7 @@ window.verifyBackgroundAcceptance = async () => {
       }
     });
     fill(Array(6).fill([1, 1, 1]));
-    await verifyComposition(binding, set);
+    await verifyComposition(binding, set, fill);
   } finally {
     uniform.destroy();
     cube.destroy();

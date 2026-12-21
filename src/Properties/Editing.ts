@@ -184,8 +184,7 @@ export function cameraTarget<K extends keyof CameraSettings>(owner: CameraProps,
       get override() { return field.override; },
       replace: (value: CameraSettings[K], override: boolean) => owner.applyModifications({ [key]: value }, override),
     },
-    validate: (value: CameraSettings[K]) => key === 'colorPipeline' || key === 'exposureEV'
-      || key === 'fieldOfView' || key === 'orthographicSize'
+    validate: (value: CameraSettings[K]) => (key !== 'projection' && key !== 'nearClip' && key !== 'farClip')
       || validClipRange({ ...owner.settings, [key]: value }),
   };
 }

@@ -47,6 +47,7 @@ export const transformProperties = defineComponent('Transform', {
 // Leave headroom for reciprocals, aspect scaling and float32 projection coefficients.
 export const cameraProperties = defineComponent('Camera', {
   exposureEV: field(numeric(exposureAnimation.min, exposureAnimation.max), 0, animated(exposureAnimation)),
+  toneMapping: field(enumeration('None', 'Reinhard Shoulder'), 'None', live),
   colorPipeline: field(enumeration('Legacy', 'Linear HDR'), 'Legacy', live),
   projection: field(enumeration('Perspective', 'Orthographic'), 'Perspective', live),
   fieldOfView: field(numeric(1, 179), 45, live),

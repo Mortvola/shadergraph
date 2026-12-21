@@ -15,7 +15,10 @@ const output = argv[2];
 assert(output, 'Supply an output directory');
 await mkdir(output, { recursive: true });
 const archive = JSON.parse(await readFile(new URL('./rendering-r2.8.1.json', import.meta.url), 'utf8'));
-const exposure = argv.includes('--exposure');
+const tone = argv.includes('--tone');
+const exposure = tone || argv.includes('--exposure');
+const exposed = tone && JSON.parse(await readFile(new URL('./rendering-r4.2.json', import.meta.url), 'utf8'))
+  .trials[0];
 const camera = exposure || argv.includes('--camera');
 const physical = camera || argv.includes('--physical');
 const control = camera && JSON.parse(await readFile(new URL('./rendering-r3.7.json', import.meta.url), 'utf8'));
@@ -28,7 +31,7 @@ await once(server, 'listening');
 const trials = [];
 try {
   for (const frames of [180, 360]) for (const reverse of [false, true]) {
-    const groups = exposure ? ['exposure'] : camera ? ['physical', 'linear']
+    const groups = tone ? ['tone'] : exposure ? ['exposure'] : camera ? ['physical', 'linear']
       : physical ? ['physical'] : ['global', 'probe'];
     for (const group of reverse && camera ? groups.reverse() : groups) {
       const path = join(output, [group, frames, reverse].join('-') + '.json');
@@ -59,9 +62,13 @@ try {
                 assert.equal(hashes[key], neutral.hashes[key.slice(8)], key);
                 continue;
               }
+              if (tone && key.startsWith('exposure-')) {
+                assert.equal(hashes[key], exposed.hashes[key.slice(9)], key);
+                continue;
+              }
               assert.notEqual(hashes[key], neutral.hashes[key]);
               const w = prior.views[key].writes;
-              assert.deepEqual(result.views[key].edit, { ...w, bufferWrites: w.bufferWrites + 1,
+              assert.deepEqual(result.views[key].edit, tone ? w : { ...w, bufferWrites: w.bufferWrites + 1,
                 bufferBytes: w.bufferBytes + 16 });
             }
             if (group === 'physical') assert.equal(hashes[key], prior.hashes[key], key);

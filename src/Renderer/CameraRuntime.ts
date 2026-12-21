@@ -63,6 +63,11 @@ export default class CameraRuntime implements CameraPose {
     this.values.colorPipeline = fields.colorPipeline.codec.decode(value);
   }
 
+  get toneMapping() { return this.values.toneMapping; }
+  set toneMapping(value: CameraSettings['toneMapping']) {
+    this.values.toneMapping = fields.toneMapping.codec.decode(value);
+  }
+
   get exposureEV() { return this.values.exposureEV; }
   set exposureEV(value: number) { this.values.exposureEV = fields.exposureEV.codec.decode(value); }
 
@@ -143,7 +148,7 @@ export default class CameraRuntime implements CameraPose {
       this.cameraToWorld[14] = world[14];
       this.revision = revision;
     }
-    view.setPose(this, this.exposureGain());
+    view.setPose(this, this.exposureGain(), this.toneMapping);
     view.lens.mode = this.projection;
     view.lens.verticalFov = this.fieldOfView;
     view.lens.orthographicSize = this.orthographicSize;

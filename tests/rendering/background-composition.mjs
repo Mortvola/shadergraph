@@ -59,7 +59,7 @@ function material(id, rgb, alpha, blendMode = 'Alpha') {
     properties: [] }));
 }
 
-export async function verifyComposition(binding, set) {
+export async function verifyComposition(binding, set, fill) {
   const renderer = store.mainView = await Renderer.create(false);
   await verifyCapture(renderer, binding, set);
   const canvas = document.createElement('canvas');
@@ -190,6 +190,32 @@ export async function verifyComposition(binding, set) {
       const code = Math.round(255 * display(Array(3).fill(sky * 2 ** ev))[0]);
       check(actual.every(c => Math.abs(c - code) <= 1), 'Exposure ' + ev + ' expected ' + code + ', got ' + actual);
     }
+    camera.toneMapping = 'Reinhard Shoulder';
+    // Independent reference using a translated and rescaled Reinhard curve.
+    for (const rgb of [0, 0.0031308, 0.18, 0.499, 0.5, 0.501, 1, 4, 16, 65504].map(x => [x, x, x])
+      .concat([[4, 0, 0], [0, 4, 0], [0, 0, 4], [4, 1, 0.25]])) {
+      fill(Array(6).fill(rgb));
+      for (const ev of [-2, 0, 2, 16]) {
+        camera.exposureEV = ev;
+        const data = await draw(1);
+        const peak = Math.max(...rgb) * 2 ** ev;
+        const above = Math.max(0, peak - 0.5);
+        const mapped = Math.min(peak, 0.5) + above / (1 + 2 * above);
+        const reference = display(rgb.map(x => peak ? x * 2 ** ev * mapped / peak : 0));
+        check(data[3] === 255 && reference.every((c, i) => Math.abs(Math.round(255 * c) - data[i]) <= 1),
+          'Tone mapping ' + rgb + ' at ' + ev + ' EV, got ' + pixel(data, 0, 0));
+      }
+    }
+    fill(Array(6).fill([1, 1, 1]));
+    camera.exposureEV = 0;
+    const mapped = await draw(1);
+    renderer.viewMode = 'camera';
+    check(same(mapped, await draw(1)), 'Preview ignored tone mapping');
+    renderer.viewMode = 'scene';
+    check(same(legacy, await draw(1)), 'Tone mapping leaked into Scene');
+    renderer.viewMode = 'output';
+    camera.toneMapping = 'None';
+    check(same(hdr, await draw(1)), 'Disabling tone mapping changed the HDR image');
     camera.exposureEV = -2;
     const dim = await draw(1);
     check(!same(dim, hdr), 'Missing exposure change');
@@ -245,6 +271,10 @@ export async function verifyComposition(binding, set) {
       samples++;
     }
     check(samples > 0, 'Missing unsaturated linear bloom');
+    camera.toneMapping = 'Reinhard Shoulder';
+    const mappedGlow = await draw(4);
+    check(Math.abs(pixel(mappedGlow, 0, 0)[0] - 225) <= 1 && pixel(mappedGlow, 246, 36)[0] > 225,
+      'Tone mapping with bloom');
     const hdrProbe = await capture(renderer, [0, 1.25, 2]);
     camera.colorPipeline = 'Legacy';
     const baseline = await draw(1);

@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import { argv } from 'node:process';
 import { URL } from 'node:url';
 
-const dir = argv[2];
+const tone = argv.includes('--tone');
+const dir = argv.slice(2).find(arg => arg !== '--tone');
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const baseline = read(new URL('./rendering-r4.1.json', import.meta.url));
+const exposed = tone && read(new URL('./rendering-r4.2.json', import.meta.url)).trials[0];
 const { projects, trials, linearEdits } = dir ? {
   ...read(join(dir, 'playback.json')), linearEdits: read(join(dir, 'linear-edits.json')),
-} : read(new URL('./rendering-r4.2.json', import.meta.url));
+} : read(new URL(tone ? './rendering-r4.3.json' : './rendering-r4.2.json', import.meta.url));
 assert.deepEqual(projects, baseline.projects);
 const controls = baseline.trials.filter(t => t.group === 'linear');
 const legacy = baseline.trials.find(t => t.group === 'physical');
@@ -18,17 +20,20 @@ assert.equal(trials.length, controls.length);
 const rows = [];
 for (const [i, trial] of trials.entries()) {
   const previous = controls[i];
-  assert.equal(trial.group, 'exposure');
+  assert.equal(trial.group, tone ? 'tone' : 'exposure');
   for (const field of ['frames', 'reverse', 'cameras', 'batches']) assert.deepEqual(trial[field], previous[field]);
   const { frames, reverse, hashes } = trial;
   assert.deepEqual(hashes, trials[0].hashes);
   for (const [key, control] of Object.entries(previous.views)) {
     assert.equal(hashes['legacy-' + key], legacy.hashes[key]);
     assert.equal(hashes['neutral-' + key], previous.hashes[key]);
+    if (tone) assert.equal(hashes['exposure-' + key], exposed.hashes[key]);
     assert(hashes[key] && hashes[key] !== previous.hashes[key]);
     const { edit, writes, playback, resident, gpu } = trial.views[key];
     assert.deepEqual(writes, control.writes);
-    assert.deepEqual(edit, { ...writes, bufferWrites: writes.bufferWrites + 1, bufferBytes: writes.bufferBytes + 16 });
+    assert.deepEqual(edit, tone ? writes : {
+      ...writes, bufferWrites: writes.bufferWrites + 1, bufferBytes: writes.bufferBytes + 16,
+    });
     assert.equal(resident, control.resident);
     assert.equal(playback.host.samples, frames);
     assert.equal(playback.interval.samples, frames);

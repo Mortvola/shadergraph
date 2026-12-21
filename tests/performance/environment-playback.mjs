@@ -8,7 +8,8 @@ import { counters } from './render-counters.mjs';
 import { gpuSamples, playbackTimes, stats } from './frame-times.mjs';
 
 window.environmentPlayback = async (group, frames, reverse) => {
-  const exposure = group === 'exposure';
+  const tone = group === 'tone';
+  const exposure = tone || group === 'exposure';
   const linear = exposure || group === 'linear';
   const physical = linear || group === 'physical';
   const { renderer, device, study, env, draw, close } = await openRoom(physical);
@@ -28,7 +29,8 @@ window.environmentPlayback = async (group, frames, reverse) => {
     for (const i of reverse ? [2, 1, 0] : [0, 1, 2]) {
       study.select(names[i]);
       if (linear) study.scene.defaultCameraNode.sceneObject.components.Camera
-        .applyModifications({ colorPipeline: 'Linear HDR', exposureEV: exposure ? -2 : 0 }, true);
+        .applyModifications({ colorPipeline: 'Linear HDR', exposureEV: exposure && !tone ? -2 : 0,
+          toneMapping: tone ? 'Reinhard Shoulder' : 'None' }, true);
       for (const mode of reverse ? [...modes].reverse() : modes) {
         const key = mode + '-' + (i + 1);
         if (physical) lamp.applyModifications(mode === 'saved' ? saved : {
@@ -51,9 +53,16 @@ window.environmentPlayback = async (group, frames, reverse) => {
             camera.colorPipeline = 'Legacy';
             images['legacy-' + key] = await draw(true);
             camera.colorPipeline = 'Linear HDR';
+            camera.toneMapping = 'None';
             camera.exposureEV = 0;
             images['neutral-' + key] = await draw(true);
             camera.exposureEV = -2;
+            if (tone) {
+              images['exposure-' + key] = await draw(true);
+              camera.exposureEV = 0;
+              await draw();
+              camera.toneMapping = 'Reinhard Shoulder';
+            }
             edit = await counters(device.queue, draw);
           });
           check(!layers.length && probe === renderer.probeBinding, 'Camera edit rebuilt lighting');

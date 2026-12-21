@@ -121,6 +121,10 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await choose(field('Color Pipeline').control, 'Linear HDR');
     check(blue('Color Pipeline') && camera.colorPipeline === 'Linear HDR'
       && sibling.cameraRuntime.colorPipeline === 'Legacy', 'Camera color override leaked');
+    check(field('Tone Mapping').control.value === 'None', 'Camera tone mapping default');
+    await choose(field('Tone Mapping').control, 'Reinhard Shoulder');
+    check(blue('Tone Mapping') && camera.toneMapping === 'Reinhard Shoulder'
+      && sibling.cameraRuntime.toneMapping === 'None', 'Camera tone mapping override leaked');
     const exposure = field('Exposure (EV)').control;
     type(exposure, '-1.5');
     await finish(exposure);
@@ -128,8 +132,11 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     check(blue('Exposure (EV)') && camera.exposureEV === -1.5 && sibling.cameraRuntime.exposureEV === 0,
       'Camera exposure override leaked');
     await choose(field('Color Pipeline').control, 'Legacy');
+    check(!field('Tone Mapping') && camera.toneMapping === 'Reinhard Shoulder', 'Legacy discarded tone mapping');
     check(!field('Exposure (EV)') && camera.exposureEV === -1.5, 'Legacy discarded exposure');
     await choose(field('Color Pipeline').control, 'Linear HDR');
+    await revert('Tone Mapping');
+    check(!blue('Tone Mapping') && camera.toneMapping === 'None', 'Tone mapping revert');
     await revert('Exposure (EV)');
     check(camera.exposureEV === 0 && !blue('Exposure (EV)'), 'Exposure revert');
     await revert('Color Pipeline');

@@ -21,6 +21,11 @@ export const cameraFields = {
     tooltip: 'Adjust from −16 to +16 stops. Each added stop doubles brightness before display conversion.',
     visible: owner => owner.colorPipeline.get() === 'Linear HDR',
   }, cameraTarget),
+  toneMapping: inspectorField(camera, 'toneMapping', {
+    label: 'Tone Mapping',
+    tooltip: 'Reinhard Shoulder compresses bright highlights after exposure while preserving darker colors.',
+    visible: owner => owner.colorPipeline.get() === 'Linear HDR',
+  }, cameraTarget),
   projection: inspectorField(camera, 'projection', { label: 'Projection' }, cameraTarget),
   fieldOfView: inspectorField(camera, 'fieldOfView', {
     label: 'Field of View (°)', tooltip: 'Vertical angle from 1° to 179°',
@@ -60,6 +65,7 @@ export default observer(function Camera({ owner, node }: { owner: CameraProps; n
     <NumberField {...row} spec={cameraFields.farClip} />
     <EnumField {...row} spec={cameraFields.colorPipeline} />
     <NumberField {...row} spec={cameraFields.exposureEV} />
+    <EnumField {...row} spec={cameraFields.toneMapping} />
     {!validClipRange(settings)
       ? <small role="alert">Conflicting clip planes. Rendering from {clips.nearClip} to {clips.farClip}.</small>
       : settings.nearClip <= 0 && <small role="status">Set Near Clip above zero to use Perspective.</small>}

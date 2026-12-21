@@ -1,4 +1,5 @@
 import { bindGroups } from '../BindGroups';
+import type { CameraSettings } from '../CameraRuntime';
 import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import { bloomShader } from '../shaders/bloom';
@@ -17,11 +18,13 @@ export const createTexture = (context: GPUCanvasContext, format: GPUTextureForma
 
 const label = 'post process';
 
+type CompositeMode = 'Legacy' | CameraSettings['toneMapping'];
 type Composites = { module?: GPUShaderModule; bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
 
 class BloomPass {
-  private readonly legacy: Composites = {};
-  private readonly linear: Composites = {};
+  private readonly composites: Record<CompositeMode, Composites> = {
+    Legacy: {}, None: {}, 'Reinhard Shoulder': {},
+  };
   private readonly bindGroupLayout: GPUBindGroupLayout;
 
   screenBindGroup: GPUBindGroup
@@ -87,14 +90,16 @@ class BloomPass {
     });
 
     this.bindGroupLayout = bindGroupLayout;
-    this.legacy.bloom = this.createPipeline(true, false);
+    this.composites.Legacy.bloom = this.createPipeline(true, 'Legacy');
   }
 
-  private createPipeline(applyBloom: boolean, linearHDR: boolean) {
-    const variants = linearHDR ? this.linear : this.legacy;
-    const module = variants.module ??= gpu.device.createShaderModule({ label, code: bloomShader(linearHDR) });
+  private createPipeline(applyBloom: boolean, mode: CompositeMode) {
+    const variants = this.composites[mode];
+    const module = variants.module ??= gpu.device.createShaderModule({
+      label, code: bloomShader(mode),
+    });
     const layouts = [this.bindGroupLayout, this.bindGroupLayout];
-    if (linearHDR) layouts.push(bindGroups.getBindGroupLayout0());
+    if (mode !== 'Legacy') layouts.push(bindGroups.getBindGroupLayout0());
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
       label,
       vertex: {
@@ -132,6 +137,7 @@ class BloomPass {
     blurTiming?: GpuPassTimestampRange,
     timestampWrites?: GPURenderPassTimestampWrites,
     exposureFrame?: GPUBindGroup,
+    toneMapping: CameraSettings['toneMapping'] = 'None',
   ) {
     if (hasBloomContributors) {
       const iterations = 5;
@@ -157,9 +163,10 @@ class BloomPass {
       ],
     });
 
-    const variants = exposureFrame ? this.linear : this.legacy;
+    const mode = exposureFrame ? toneMapping : 'Legacy';
+    const variants = this.composites[mode];
     const key = hasBloomContributors ? 'bloom' : 'plain';
-    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, !!exposureFrame));
+    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, mode));
     passEncoder.setBindGroup(0, this.screenBindGroup);
     passEncoder.setBindGroup(1, this.bloomBindGroup);
     if (exposureFrame) passEncoder.setBindGroup(2, exposureFrame);

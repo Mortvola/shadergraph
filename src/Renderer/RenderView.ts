@@ -1,4 +1,5 @@
 import { mat4, vec4, type Mat4 } from 'wgpu-matrix';
+import type { CameraSettings } from './CameraRuntime';
 import { degToRad } from './Math';
 
 export interface CameraPose {
@@ -90,6 +91,7 @@ export class RenderView {
   readonly viewProjection = mat4.identity();
   // Zero selects Legacy. Every valid Linear HDR gain is strictly positive.
   private gain = 0;
+  toneMapping: CameraSettings['toneMapping'] = 'None';
   get exposureGain() { return this.gain; }
   get linearHDR() { return this.gain > 0; }
   poseRevision = 0;
@@ -120,7 +122,8 @@ export class RenderView {
     };
   }
 
-  setPose(source: CameraPose, exposureGain = 0) {
+  setPose(source: CameraPose, exposureGain = 0, toneMapping: CameraSettings['toneMapping'] = 'None') {
+    this.toneMapping = exposureGain ? toneMapping : 'None';
     if (this.gain !== exposureGain) {
       this.gain = exposureGain;
       this.cameraFrameRevision++;
@@ -140,6 +143,7 @@ export class RenderView {
 
   releasePose() {
     if (this.gain) this.cameraFrameRevision++;
+    this.toneMapping = 'None';
     this.gain = 0;
     this.source = undefined;
   }

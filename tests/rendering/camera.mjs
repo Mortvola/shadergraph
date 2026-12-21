@@ -313,9 +313,16 @@ export function verifyCamera(check) {
   }
   check(writes.length === 1 && writes[0][0] === 3 && writes[0][4] === 0.25
     && props.exposureEV.get() === 0 && target.revision === revision, 'Exposure dirty tracking');
+  writes.length = 0;
+  live.toneMapping = 'Reinhard Shoulder';
+  live.prepareView(target);
+  target.update(800, 400);
+  uniforms.upload(queue, buffers, target);
+  check(target.toneMapping === 'Reinhard Shoulder' && !writes.length && target.revision === revision,
+    'Tone mapping should only switch the composite');
   check(target.linearHDR && props.colorPipeline.get() === 'Legacy' && !props.hasOverrides, 'Runtime changed authoring');
   target.setPose(live);
-  check(!target.linearHDR, 'A pose alone should not transfer camera processing');
+  check(!target.linearHDR && target.toneMapping === 'None', 'A pose alone should not transfer camera processing');
   live.colorPipeline = 'Legacy';
   rig.enabled = false;
   rig.setPosition(2, 2, 3);

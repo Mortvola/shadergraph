@@ -42,7 +42,7 @@ Use the shared [Camera schema](../src/Properties/Components.ts), [CameraRuntime]
 | --- | --- | --- | --- |
 | R4.1 | `colorPipeline` | Legacy | Legacy or Linear HDR. Independent of each light's mode and each material's shading model. |
 | R4.2 | `exposureEV` | 0 | Finite −16 to +16 stops. Manual gain or compensation for automatic exposure. |
-| R4.3 | `toneMapping` | None | None or a named, tested highlight compression curve. |
+| R4.3 | `toneMapping` | None | None or Reinhard Shoulder. |
 | R4.4 | `whiteBalanceK` | 6500 | Finite 2000–12000 K, calibrated to D65 at the default. |
 | R4.4 | `tint` | 0 | Finite −100 to +100. Positive moves the image toward magenta, negative toward green. |
 | R4.5 | `exposureMode` | Manual | Manual or Automatic. Define metering limits and adaptation times with the R4.5 measurements. |
@@ -70,7 +70,7 @@ Use the [R3.7 measurements](../tests/performance/rendering-r3.7.json) and [repro
 - [x] **R4.0 — Camera processing contract.** Establish ownership, compatibility, color order, reference images and budgets.
 - [x] **R4.1 — [Linear HDR pipeline](#r41--linear-hdr-pipeline).** Preserve scene-linear color through deferred, background, forward, transparency and bloom paths.
 - [x] **R4.2 — [Manual exposure](#r42--manual-exposure).** Added relative stops, live controls, animation and calibration tests.
-- [ ] **R4.3 — Tone mapping.** Compare highlight compression curves and ship a named opt-in choice.
+- [x] **R4.3 — [Tone mapping](#r43--tone-mapping).** Compared highlight curves and added Reinhard Shoulder.
 - [ ] **R4.4 — White balance.** Add temperature, tint and neutral reference tests.
 - [ ] **R4.5 — Automatic exposure.** Measure GPU metering and adaptation across motion and camera cuts.
 - [ ] **R4.6 — Room review.** Repeat the visual, compatibility, performance and lifetime checks.
@@ -175,3 +175,66 @@ On Metal at 1400 × 1050, all nine Legacy and all nine neutral Linear HDR center
 - **Timing investigation.** Two views exceeded the 0.50 ms increase threshold twice against archived R4.1 measurements. The archive's `investigation` alternates 21 samples each of −2 EV and a shader with the gain fixed at unity in the same browser session, then reverses the starting order. Both variants use the same bindings. GPU frame p95 differences were −1.38 and −0.85 ms for the physical map view and −0.26 and +0.07 ms for the piano with a prepared probe. The increases did not repeat in this comparison. These measurements cover steady rendering and exclude first-use compilation and probe generation.
 
 **Environment test follow-up.** One separate asset-swap run peaked at 38,305,760 bytes against the exact 34,062,320-byte expectation. The difference equals a 256-pixel radiance cube plus its diffuse map, consistent with deferred release while the GPU queue drains. Only the shared BRDF table remained after release. All 19 environment tests passed on an unchanged rerun. Check completion timing if this recurs. The exact assertion and 64 MiB budget remain unchanged.
+
+## R4.3 — Tone mapping
+
+### Using tone mapping
+
+Select a Camera and choose **Color Pipeline → Linear HDR**. Start with **Exposure (EV) → 0**. In Output or camera preview, switch **Tone Mapping** between **None** and **Reinhard Shoulder**. Compare the bright wall beside the mirror with the shaded piano and carpet. Adjust exposure to place the midtones. The curve acts on highlights after exposure, so high positive EV settings can push most of the picture into the compressed range.
+
+**None** preserves the R4.2 conversion. Missing settings default to None. Legacy ignores and hides the choice while retaining it. The camera field follows prefab inheritance, overrides and history. A live write to `node.cameraRuntime.toneMapping` lasts until the runtime resets. The discrete choice has no animation track. Exposure remains animatable. Deploy the corresponding Camera validator in the companion server with the editor.
+
+### Curve selection
+
+The following neutral inputs show the 8-bit code after display encoding at 0 EV.
+
+| Linear gray | None | Reinhard | Reinhard Shoulder |
+| ---: | ---: | ---: | ---: |
+| 0.0031308 | 10 | 10 | 10 |
+| 0.18 | 118 | 109 | 118 |
+| 0.5 | 188 | 156 | 188 |
+| 1 | 255 | 188 | 225 |
+| 2 | 255 | 213 | 240 |
+| 4 | 255 | 231 | 248 |
+| 16 | 255 | 248 | 253 |
+
+Ordinary Reinhard maps a peak of `x` to `x / (1 + x)`. It offers more highlight separation but darkens midtones. The selected curve leaves peaks up to 0.5 alone. Above 0.5 it applies Reinhard to the excess scaled to the remaining half of the range. This gives `1 − 0.25 / x`, with matching value and slope at 0.5. It approaches white gradually. Very bright values can still round to the same 8-bit code.
+
+The [shader](../src/Renderer/shaders/bloom.ts) uses the largest linear RGB channel as the peak. It scales all three channels together to preserve hue before gamut conversion. For example, a warm highlight of (4, 1, 0.25) becomes (0.9375, 0.234375, 0.058594). Applying the same shoulder independently to each channel would give (0.9375, 0.75, 0.25), shifting the hue. A saturated peak can compress less intense channels in the same pixel, and bright colors stay saturated as they approach the display limit.
+
+The [final composite](../src/Renderer/RenderPasses/BloomPass.ts) adds bloom, bounds nonfinite values, applies exposure, maps the result in linear sRGB, then converts to Display P3 and encodes once. None keeps the R4.2 order for compatibility. The pass caches a plain and a bloom pipeline per mode on demand. Switching modes does not change the camera uniform, add a pass or allocate a render target. First use can compile a new shader. Reflection captures remain scene-linear.
+
+### Reproduce R4.3
+
+Run the [R4.1 checks](#reproduce) plus `npm run test:properties`. The [WebGPU fixture](../tests/rendering/background-composition.mjs) compares neutral, primary and warm patches to an independent reference with a one-code tolerance, including fractional values around the join, the maximum half-float value and +16 EV. It also verifies preview, Scene, bloom and probe isolation.
+
+Validate the [archive](../tests/performance/rendering-r4.3.json) with `node tests/performance/exposure-results.mjs --tone`. For a fresh measurement with the R3.7 local projects, use the following commands.
+
+```sh
+node tests/performance/run-environment-playback.mjs /tmp/r43-review --tone
+node tests/performance/run-night-edits.mjs /tmp/r43-review --linear
+node tests/performance/exposure-results.mjs /tmp/r43-review --tone
+```
+
+### R4.3 results
+
+At 1400 × 1050 on Metal, all nine Legacy images and all nine Linear HDR images at both 0 and −2 EV matched the archived controls with tone mapping disabled. Enabling Reinhard Shoulder at 0 EV changed all nine views. The images remained stable through playback. The seven room project fingerprints were unchanged.
+
+- **Playback.** All 36 cases met the targets. GPU frame p95 ranged from 12.98 to 16.65 ms, host p95 from 1.5 to 3.8 ms and callback p95 from 16.7 to 16.8 ms. No interval exceeded 25 ms across 9,720 intervals. Queue drains ranged from 6.8 to 15.1 ms. The slowest GPU measurement leaves little margin at 60 Hz.
+- **Work.** Switching the curve at fixed exposure retained 253 draws and 755 buffer writes totaling 198,964 bytes. The probe binding, environment memory and local shadow maps were unchanged. All 16 shadow comparisons matched. Moving the table 15 cm updated five layers with 1,166 draws. Stationary and moving GPU frame p95 were 15.07 and 15.40 ms.
+
+**Timing investigation.** Five views exceeded the archived R4.1 neutral GPU frame p95 by more than 0.50 ms at least twice. These were the saved map and entrance, physical entrance, and piano and entrance with a prepared probe. The archive's `investigation` alternates None and Reinhard Shoulder at 0 EV with 21 samples per mode and repeats in reverse order. Probe cases ran in a separate browser session. The differences ranged from −0.065 to +0.131 ms for the whole frame and 0 to +0.131 ms for the final composite. The larger differences did not repeat in the direct comparisons.
+
+### Room comparison at 0 EV
+
+The archive's `patches` section compares the three Output cameras with the 1,800 lm, 3000 K physical fixture, no window or hall light and no local probe. For the comparison only, a test shader replaced the shoulder with ordinary peak Reinhard, dividing the RGB vector by one plus its maximum channel. Each number below is the mean of the three eight-bit channels in the [R3.7 inspection regions](../tests/performance/lighting-review.mjs) and the [calibration carpet patch](../tests/performance/lighting-calibration.mjs), read from the sRGB copy before WebP compression.
+
+| Region | None | Reinhard | Reinhard Shoulder |
+| --- | ---: | ---: | ---: |
+| Piano cabinet | 78.19 | 72.29 | 78.19 |
+| Sheet music | 137.77 | 115.32 | 137.53 |
+| Carpet | 71.78 | 67.64 | 71.78 |
+| Blinds | 110.73 | 99.68 | 110.73 |
+| Mirror wall | 200.51 | 115.01 | 119.74 |
+
+With None, every one of the 12,350 mirror-wall pixels had at least one channel at 255. Both curves eliminated clipping there. The shoulder retained more variation across the wall than ordinary Reinhard (standard deviation 1.84 versus 0.82 codes) and preserved the contrast of the darker inspection regions. The wall still looks strongly orange. Preserving RGB ratios retains the warm light, and compressing a large red peak lowers green and blue along with it. Recheck this area after R4.4 white balance, including whether it needs more highlight separation.
