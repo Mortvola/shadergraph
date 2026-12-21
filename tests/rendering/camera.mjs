@@ -321,14 +321,18 @@ export function verifyCamera(check) {
   check(target.toneMapping === 'Reinhard Shoulder' && !writes.length && target.revision === revision,
     'Tone mapping should only switch the composite');
   check(target.linearHDR && props.colorPipeline.get() === 'Legacy' && !props.hasOverrides, 'Runtime changed authoring');
+  const revisionBeforeMeter = target.exposureRevision;
+  live.exposureMode = 'Automatic';
   live.whiteBalanceK = 3000;
   live.tint = 5;
   live.prepareView(target);
   target.update(800, 400);
   uniforms.upload(queue, buffers, target);
+  check(target.automaticExposure && target.exposureRevision !== revisionBeforeMeter, 'Automatic exposure switch');
   check(target.whiteBalanceK === 3000 && target.tint === 5 && !writes.length && target.revision === revision,
     'White balance dirtied scene uniforms or projection');
   target.setPose(live);
+  check(!target.automaticExposure, 'A pose alone should not enable automatic exposure');
   check(target.whiteBalanceK === 6500 && target.tint === 0, 'Pose inherited white balance');
   check(!target.linearHDR && target.toneMapping === 'None', 'A pose alone should not transfer camera processing');
   live.colorPipeline = 'Legacy';

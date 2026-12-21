@@ -190,6 +190,8 @@ const ignoreDrag = () => ({ move() {}, finish() {} });
 // Resolve the expanded tree once per binding change. No scene fields or
 // component descriptors are used as playback state.
 export default class Playback {
+  // Temporal effects must also reset on a forward seek or a restart at the same time.
+  timelineRevision = 0;
   active = false;
   playing = false;
   time = 0;
@@ -442,6 +444,7 @@ export default class Playback {
     if (previous === solo) return;
     if (!previous && solo) this.root.scene.cancelCameraPilot?.();
     const changed = previous?.node !== solo?.node || previous?.clip !== solo?.clip;
+    if (changed || !!previous !== !!solo) this.timelineRevision++;
     if (previous && changed) this.releasePinned();
     else if (previous && solo) {
       // Scrubbing replaces the overlays every frame, usually in the same order.
@@ -543,6 +546,7 @@ export default class Playback {
     const starting = !this.active;
     if (starting) this.root.scene.cancelCameraPilot?.();
     if (starting || this.finished) {
+      this.timelineRevision++;
       this.root.resetRuntime();
       const scene = this.root.scene;
       if (scene.root === this.root) scene.environmentRuntime?.reset();
@@ -573,6 +577,7 @@ export default class Playback {
 
   seek(time: number) {
     if (!Number.isFinite(time)) return;
+    this.timelineRevision++;
     this.finished = false;
     if (!this.active) this.play();
     this.initial = false;
@@ -583,6 +588,7 @@ export default class Playback {
   }
 
   stop() {
+    this.timelineRevision++;
     this.replaceShot();
     this.finished = false;
     this.dispose?.();

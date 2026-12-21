@@ -16,6 +16,11 @@ export const cameraFields = {
     label: 'Color Pipeline',
     tooltip: 'Linear HDR preserves bright values through blending and bloom before display conversion.',
   }, cameraTarget),
+  exposureMode: inspectorField(camera, 'exposureMode', {
+    label: 'Exposure Mode',
+    tooltip: 'Automatic adjusts to scene brightness. Exposure (EV) then offsets the metered result.',
+    visible: owner => owner.colorPipeline.get() === 'Linear HDR',
+  }, cameraTarget),
   exposureEV: inspectorField(camera, 'exposureEV', {
     label: 'Exposure (EV)',
     tooltip: 'Adjust from −16 to +16 stops. Each added stop doubles brightness before display conversion.',
@@ -74,6 +79,7 @@ export default observer(function Camera({ owner, node }: { owner: CameraProps; n
     <NumberField {...row} spec={cameraFields.nearClip} />
     <NumberField {...row} spec={cameraFields.farClip} />
     <EnumField {...row} spec={cameraFields.colorPipeline} />
+    <EnumField {...row} spec={cameraFields.exposureMode} />
     <NumberField {...row} spec={cameraFields.exposureEV} />
     <NumberField {...row} spec={cameraFields.whiteBalanceK} />
     <NumberField {...row} spec={cameraFields.tint} />

@@ -45,7 +45,7 @@ Use the shared [Camera schema](../src/Properties/Components.ts), [CameraRuntime]
 | R4.3 | `toneMapping` | None | None or Reinhard Shoulder. |
 | R4.4 | `whiteBalanceK` | 6500 | Finite 2000–12000 K, calibrated to D65 at the default. |
 | R4.4 | `tint` | 0 | Finite −100 to +100. Positive moves the image toward magenta, negative toward green. |
-| R4.5 | `exposureMode` | Manual | Manual or Automatic. Define metering limits and adaptation times with the R4.5 measurements. |
+| R4.5 | `exposureMode` | Manual | Manual or Automatic. Meter from −6 to +6 EV before compensation. |
 
 - **Output** uses the resolved camera placement, including runtime camera changes. Camera preview and piloting use the viewed camera. Keep existing differences in scene content such as probe availability. Free Scene navigation and standalone material, shader and environment previews retain independent settings. Clearing a camera or entering a fallback must never reuse the previous camera's gain.
 - **Persistence** follows existing property defaults, sparse prefab overrides, blue labels, apply/revert, grouped undo and redo. Missing fields produce defaults without a migration or write. Reject invalid explicit values through normal validation. Switching pipelines preserves inactive values and tracks. Reopening the scene restores each camera's choices.
@@ -72,7 +72,7 @@ Use the [R3.7 measurements](../tests/performance/rendering-r3.7.json) and [repro
 - [x] **R4.2 — [Manual exposure](#r42--manual-exposure).** Added relative stops, live controls, animation and calibration tests.
 - [x] **R4.3 — [Tone mapping](#r43--tone-mapping).** Compared highlight curves and added Reinhard Shoulder.
 - [x] **R4.4 — [White balance](#r44--white-balance).** Added animated temperature and tint with a neutral bypass and calibrated reference patches.
-- [ ] **R4.5 — Automatic exposure.** Measure GPU metering and adaptation across motion and camera cuts.
+- [x] **R4.5 — [Automatic exposure](#r45--automatic-exposure).** Added metering, temporal adaptation, compensation and cut handling.
 - [ ] **R4.6 — Room review.** Repeat the visual, compatibility, performance and lifetime checks.
 - [ ] **R4.7 — Optional effects assessment.** Evaluate depth of field and grading independently after exposure is repeatable.
 
@@ -303,3 +303,64 @@ For the physical 1,800 lm, 3000 K fixture with the probe off, compare the same r
 The archive labels these settings Warm, Intermediate and Balanced. Neutral records the 3000 K comparison with tone mapping off. With the shoulder, no sampled mirror-wall pixel clipped at any of the three temperatures. Variation across the patch increased from 1.84 codes at 6500 K to 4.39 at 4000 K and 4.13 at 3000 K. With tone mapping off all 12,350 pixels still clipped a channel at 3000 K.
 
 **Review recommendation.** Start at 4000 K for this study. The blinds, carpet and sheet music appear less blue than at 3000 K. The mirror wall and door remain orange even when the calibration gray appears neutral. Review their materials, direct illumination and ambient fill together before adjusting the global curve. Keep the window and hall dark. No authored project settings changed during this comparison.
+
+## R4.5 — Automatic exposure
+
+### Using automatic exposure
+
+Select a Camera and choose **Color Pipeline → Linear HDR → Exposure Mode → Automatic**. Start at 0 EV. Look at the camera preview or Output, then pilot the camera between brighter and darker parts of the room. The image adapts gradually. **Exposure (EV)** offsets the metered value, including while a clip animates that field. Setting −1 EV halves the metered gain. Switch back to Manual for a fixed exposure across shots.
+
+Manual remains the default. Legacy hides the mode and preserves the selection. The discrete choice follows normal prefab, undo and persistence behavior. Use `node.cameraRuntime.exposureMode = 'Automatic'` during Play for a temporary override. Stop restores the authored mode. Only the mode and existing EV setting belong to the project. The metered result never enters scene history, animation keys or saved camera data. Deploy the matching Camera validator in the companion server.
+
+### Metering and adaptation
+
+The [GPU meter](../src/Renderer/shaders/exposure.ts) samples linear sRGB after opaque, transparent, additive and unlit draws. It measures the background and visible emission before bloom blur, exposure, white balance, tone mapping and selection outlines. Free Scene navigation, reflection capture and standalone asset previews remain independent. Material brightness is measured as rendered, including any limitations of legacy shading.
+
+- One 256-thread compute workgroup samples the centers of a 64 × 64 grid. This fixes the work at 4,096 samples across viewport sizes. Small bright features may fall between samples. The meter uses the whole frame with no center weighting or face detection.
+- Luminance uses linear RGB weights (0.2126, 0.7152, 0.0722). Exclude nonpositive samples and limit positive values to [1/1024, 64] before averaging their logarithms. This limits the influence of extreme pixels. The target in stops is `log2(0.18) − mean(log2(luminance))`, clamped to [−6, +6]. Entirely black frames hold the previous gain, starting at unity on a black cut.
+- Adapt in stops. Each frame closes a fraction `1 − 2 ** (−elapsed / halfLife)` of the gap. A brighter scene reduces gain with a 0.25 s half-life. A darker scene raises gain with a 1 s half-life. These are fixed starting values for testing. The [composite](../src/Renderer/shaders/bloom.ts) multiplies this gain by the existing EV compensation and bounds the combined gain to ±16 stops. Compensation takes effect immediately and never feeds back into the meter.
+
+### History and resources
+
+A [meter](../src/Renderer/RenderPasses/ExposureMeter.ts) belongs to one renderer's active camera view. Independent renderers have separate resources. A cut initializes from the destination image immediately, including returning to a previously viewed placement. Changing transforms within a shot keeps the history. Entering Automatic, switching views, replacing the camera, resizing, reattaching the canvas and rebuilding the renderer after device loss each start a fresh measurement.
+
+Playback uses timeline seconds, including playback speed. Pause skips metering while retaining the last gain. A cut or explicit seek still initializes a new sample. Play, restart, Stop and seek advance a [timeline revision](../src/Animation/Playback.ts) so even a forward seek or a restart at the same instant resets reliably. Pinned clip previews meter each sampled pose independently for reproducible scrubbing. Outside playback the editor uses frame timestamps.
+
+The first automatic frame allocates one four-byte time uniform and an eight-byte GPU buffer containing gain and stops. The reduction uses 2 KiB of workgroup memory. The frame writes the four-byte interval only when its float32 value changes. The final pass reads the gain directly. No histogram image, extra full-screen draw or CPU luminance readback is required. Manual frames skip the compute dispatch. Returning to Manual keeps the small buffers and pipelines available until resize or canvas release. The next automatic shot ignores the previous contents.
+
+### Reproduce R4.5
+
+Use the [R4.1 checks](#reproduce) plus `npm run test:properties`. The [automatic exposure fixture](../tests/rendering/automatic-exposure.mjs) compares uniform sky output against known gray values. It checks both half-lives, subdivided time steps, black frames, compensation while paused, bounds, cuts, preview, resize and release. The [background suite](../tests/rendering/background-acceptance.mjs) repeats the checks after replacing the GPU device.
+
+Run `node tests/performance/exposure-results.mjs --automatic` to check the [archived measurements](../tests/performance/rendering-r4.5.json). For fresh measurements with the local room projects, use the following commands.
+
+```sh
+node tests/performance/run-environment-playback.mjs /tmp/r45-review --automatic
+node tests/performance/run-night-edits.mjs /tmp/r45-review --linear
+node tests/performance/exposure-results.mjs /tmp/r45-review --automatic
+```
+
+The benchmark starts with the R4.4 physical, saved and prepared-probe settings, 3000 K white balance, zero tint, Reinhard Shoulder and 0 EV. It first checks manual images from all four preceding milestones, then measures Automatic. The **Exposure meter** timing entry includes the GPU compute pass. GPU samples and submission intervals are collected separately.
+
+### R4.5 results
+
+At 1400 × 1050 on Metal, all nine views reproduced the five sets of earlier control images. Automatic changed each view and remained stable through playback. All seven room fingerprints stayed unchanged during the runs. Before testing, Lighting Calibration (project 21) already differed from the R4.1–R4.4 fingerprint. The checker accepts both recorded snapshots and requires the same rendered controls for both.
+
+- **Playback.** 33 of 36 runs met every target. GPU frame p95 ranged from 14.09 to 16.32 ms. The meter median was 0.066 ms in every run. Callback interval p95 was 16.7–16.8 ms with four of 9,720 intervals above 25 ms. Host p95 ranged from 2.3 to 5.6 ms. Only the forward 360-frame run exceeded 5 ms, on physicalProbe-1 (5.3), physicalProbe-2 (5.6) and saved-3 (5.2).
+- **GPU comparison.** For seven views with repeated increases above 0.50 ms or a missed target, we alternated 21 samples per mode and reversed the order. No view exceeded a 0.50 ms increase in both orders. These switches measure the first frame after a mode change. The playback trials measure continuous adaptation.
+- **Host comparison.** We repeated the three misses in isolation for 180 intervals per mode in both orders. Automatic measured 1.9–2.4 ms host p95 and Manual measured 1.9–2.6 ms. No interval exceeded 25 ms. The misses did not recur in these shorter trials. Keep the 360-frame runs in R4.6.
+- **Motion.** The moving table matched all 16 full redraw controls. The stationary and moving cases used 253 and 1,166 draws, refreshed zero and five shadow layers and measured 15.14 and 15.73 ms GPU p95 respectively. Host p95 was 3.6 and 4.5 ms.
+
+### Automatic exposure in the Music Room
+
+The same regions as the [white balance review](#white-balance-in-the-music-room) show how much the meter lifts darker surfaces. These are mean eight-bit RGB codes with the physical fixture, no probe, 3000 K white balance and Reinhard Shoulder.
+
+| Region | Manual 0 EV | Automatic 0 EV | Automatic −1 EV |
+| --- | ---: | ---: | ---: |
+| Piano cabinet | 85.99 | 163.14 | 126.78 |
+| Sheet music | 150.92 | 199.51 | 185.99 |
+| Carpet | 78.92 | 160.27 | 120.83 |
+| Blinds | 121.93 | 175.08 | 142.93 |
+| Mirror wall | 154.37 | 156.59 | 155.40 |
+
+Automatic at 0 EV reveals detail in the sofa and piano but makes the room look brighter than the nighttime reference. For this scene, try −1 EV compensation or keep Manual for matching a fixed photograph. None of the sampled regions clipped. These settings were temporary.

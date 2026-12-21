@@ -821,9 +821,10 @@ class Renderer implements RendererInterface {
       try {
         const outline = this.scene.addInstanceInfo(this, this.mode === 'scene' ? undefined : this.floor,
           this.mode === 'output' ? null : this.outlineNode);
-        this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight, outline);
+        this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight, outline, timestamp);
       } catch (error) {
-        // An abandoned encoder did not publish the depths recorded in the CPU caches.
+        // An abandoned encoder did not publish exposure history or cached depths.
+        if (view.automaticExposure) view.exposureRevision++;
         for (const pass of this.pointShadows) pass.invalidate();
         this.spotShadows?.invalidate();
         throw error;
@@ -852,6 +853,7 @@ class Renderer implements RendererInterface {
     pointShadowLights: readonly ({ name: string | undefined; position: Vec4; distance: number } | undefined)[],
     spotShadowLight: SpotShadowLight | undefined,
     outlineComponent: ReturnType<SceneGraph['addInstanceInfo']>,
+    timestamp: number,
   ) {
     if (this.context && this.frameBindGroup) {
       this.environment?.flush();
@@ -951,8 +953,7 @@ class Renderer implements RendererInterface {
         const hasBloomContributors = unlitBloom || transparentBloom;
         this.bloomPass?.render(
           canvasView, commandEncoder, hasBloomContributors, view, this.frameBindGroup.bindGroup,
-          hasBloomContributors ? timedFrame?.recordPassRange('Bloom blur') : undefined,
-          timedFrame?.recordPass('Final composite'),
+          timestamp, this.playback, timedFrame,
         );
         if (outlineComponent) {
           this.outlinePass ??= new OutlinePass(createTexture(this.context));

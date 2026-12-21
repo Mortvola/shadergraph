@@ -8,7 +8,8 @@ import { counters } from './render-counters.mjs';
 import { gpuSamples, playbackTimes, stats } from './frame-times.mjs';
 
 window.environmentPlayback = async (group, frames, reverse) => {
-  const balance = group === 'balance';
+  const automatic = group === 'automatic';
+  const balance = automatic || group === 'balance';
   const tone = balance || group === 'tone';
   const exposure = tone || group === 'exposure';
   const linear = exposure || group === 'linear';
@@ -31,6 +32,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
       study.select(names[i]);
       if (linear) study.scene.defaultCameraNode.sceneObject.components.Camera
         .applyModifications({ colorPipeline: 'Linear HDR', exposureEV: exposure && !tone ? -2 : 0,
+          exposureMode: automatic ? 'Automatic' : 'Manual',
           whiteBalanceK: balance ? 3000 : 6500, toneMapping: tone ? 'Reinhard Shoulder' : 'None' }, true);
       for (const mode of reverse ? [...modes].reverse() : modes) {
         const key = mode + '-' + (i + 1);
@@ -51,6 +53,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
         if (exposure) {
           const camera = study.scene.defaultCameraRuntime;
           const layers = await recordLayers(renderer, async () => {
+            camera.exposureMode = 'Manual';
             camera.colorPipeline = 'Legacy';
             images['legacy-' + key] = await draw(true);
             camera.colorPipeline = 'Linear HDR';
@@ -72,6 +75,11 @@ window.environmentPlayback = async (group, frames, reverse) => {
               }
             }
             edit = await counters(device.queue, draw);
+            if (automatic) {
+              images['balance-' + key] = await draw(true);
+              camera.exposureMode = 'Automatic';
+              await draw();
+            }
           });
           check(!layers.length && probe === renderer.probeBinding, 'Camera edit rebuilt lighting');
         }

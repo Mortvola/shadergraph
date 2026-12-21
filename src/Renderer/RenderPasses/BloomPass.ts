@@ -6,7 +6,9 @@ import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import { bloomShader } from '../shaders/bloom';
 import BlurPass from './BlurPass';
-import type { GpuPassTimestampRange } from '../GpuTiming';
+import type { GpuTimingFrame } from '../GpuTiming';
+import type Playback from '../../Animation/Playback';
+import { ExposureMeter } from './ExposureMeter';
 
 export const createTexture = (context: GPUCanvasContext, format: GPUTextureFormat = outputFormat) => {
   return gpu.device.createTexture({
@@ -21,7 +23,8 @@ export const createTexture = (context: GPUCanvasContext, format: GPUTextureForma
 const label = 'post process';
 
 type CompositeMode = 'Legacy' | CameraSettings['toneMapping'];
-type Composites = { module?: GPUShaderModule; bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
+type Variants = { module?: GPUShaderModule; bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
+type Composites = Variants & { automatic?: Variants };
 
 class BalanceBinding {
   readonly transform = new WhiteBalance();
@@ -40,9 +43,11 @@ class BalanceBinding {
 
 class BloomPass {
   private balance?: BalanceBinding;
+  private meter?: ExposureMeter;
 
   destroy() {
     this.balance?.buffer.destroy();
+    this.meter?.destroy();
   }
 
   private readonly composites: Record<CompositeMode, Composites> = {
@@ -116,11 +121,12 @@ class BloomPass {
     this.composites.Legacy.bloom = this.createPipeline(true, 'Legacy', this.composites.Legacy);
   }
 
-  private createPipeline(applyBloom: boolean, mode: CompositeMode, variants: Composites, balance?: BalanceBinding) {
+  private createPipeline(applyBloom: boolean, mode: CompositeMode, variants: Variants,
+    balance?: BalanceBinding, meter?: ExposureMeter) {
     const module = variants.module ??= gpu.device.createShaderModule({
-      label, code: bloomShader(mode, !!balance),
+      label, code: bloomShader(mode, !!balance, !!meter),
     });
-    const layouts = [this.bindGroupLayout, this.bindGroupLayout];
+    const layouts = [meter?.layout ?? this.bindGroupLayout, this.bindGroupLayout];
     if (mode !== 'Legacy') layouts.push(bindGroups.getBindGroupLayout0());
     if (balance) layouts.push(balance.layout);
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
@@ -159,10 +165,14 @@ class BloomPass {
     hasBloomContributors: boolean,
     camera: RenderView,
     frame: GPUBindGroup,
-    blurTiming?: GpuPassTimestampRange,
-    timestampWrites?: GPURenderPassTimestampWrites,
+    timestamp: number,
+    playback?: Playback,
+    timing?: GpuTimingFrame,
   ) {
+    const meter = camera.automaticExposure ? this.meter ??= new ExposureMeter(this.screenTextureView) : undefined;
+    meter?.encode(commandEncoder, camera, timestamp, playback, timing);
     if (hasBloomContributors) {
+      const blurTiming = timing?.recordPassRange('Bloom blur');
       const iterations = 5;
       for (let iteration = 0; iteration < iterations; iteration++) {
         this.blurPass.render(
@@ -174,7 +184,7 @@ class BloomPass {
     }
 
     const passEncoder = commandEncoder.beginRenderPass({
-      timestampWrites,
+      timestampWrites: timing?.recordPass('Final composite'),
       label: 'bloom render pass',
       colorAttachments: [
         {
@@ -189,10 +199,12 @@ class BloomPass {
     const mode = camera.linearHDR ? camera.toneMapping : 'Legacy';
     const balance = camera.linearHDR && (camera.whiteBalanceK !== 6500 || camera.tint !== 0)
       ? this.balance ??= new BalanceBinding() : undefined;
-    const variants = balance ? balance.composites[camera.toneMapping] : this.composites[mode];
+    const base = balance ? balance.composites[camera.toneMapping] : this.composites[mode];
+    const variants = meter ? base.automatic ??= {} : base;
     const key = hasBloomContributors ? 'bloom' : 'plain';
-    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, mode, variants, balance));
-    passEncoder.setBindGroup(0, this.screenBindGroup);
+    variants[key] ??= this.createPipeline(hasBloomContributors, mode, variants, balance, meter);
+    passEncoder.setPipeline(variants[key]);
+    passEncoder.setBindGroup(0, meter?.group ?? this.screenBindGroup);
     passEncoder.setBindGroup(1, this.bloomBindGroup);
     if (camera.linearHDR) passEncoder.setBindGroup(2, frame);
     if (balance) {

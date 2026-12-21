@@ -15,7 +15,10 @@ const output = argv[2];
 assert(output, 'Supply an output directory');
 await mkdir(output, { recursive: true });
 const archive = JSON.parse(await readFile(new URL('./rendering-r2.8.1.json', import.meta.url), 'utf8'));
-const balance = argv.includes('--balance');
+const automatic = argv.includes('--automatic');
+const balance = automatic || argv.includes('--balance');
+const balanced = automatic && JSON.parse(await readFile(new URL('./rendering-r4.4.json', import.meta.url), 'utf8'))
+  .trials[0];
 const tone = balance || argv.includes('--tone');
 const mapped = balance && JSON.parse(await readFile(new URL('./rendering-r4.3.json', import.meta.url), 'utf8'))
   .trials[0];
@@ -34,7 +37,8 @@ await once(server, 'listening');
 const trials = [];
 try {
   for (const frames of [180, 360]) for (const reverse of [false, true]) {
-    const groups = balance ? ['balance'] : tone ? ['tone'] : exposure ? ['exposure'] : camera ? ['physical', 'linear']
+    const groups = automatic ? ['automatic'] : balance ? ['balance'] : tone ? ['tone']
+      : exposure ? ['exposure'] : camera ? ['physical', 'linear']
       : physical ? ['physical'] : ['global', 'probe'];
     for (const group of reverse && camera ? groups.reverse() : groups) {
       const path = join(output, [group, frames, reverse].join('-') + '.json');
@@ -73,7 +77,12 @@ try {
                 assert.equal(hashes[key], mapped.hashes[key.slice(5)], key);
                 continue;
               }
-              assert.notEqual(hashes[key], balance ? mapped.hashes[key] : neutral.hashes[key]);
+              if (automatic && key.startsWith('balance-')) {
+                assert.equal(hashes[key], balanced.hashes[key.slice(8)], key);
+                continue;
+              }
+              assert.notEqual(hashes[key], automatic ? balanced.hashes[key] : balance ? mapped.hashes[key]
+                : neutral.hashes[key]);
               const w = prior.views[key].writes;
               const bytes = balance ? 48 : tone ? 0 : 16;
               assert.deepEqual(result.views[key].edit, bytes ? { ...w, bufferWrites: w.bufferWrites + 1,

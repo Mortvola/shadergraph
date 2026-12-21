@@ -121,6 +121,10 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await choose(field('Color Pipeline').control, 'Linear HDR');
     check(blue('Color Pipeline') && camera.colorPipeline === 'Linear HDR'
       && sibling.cameraRuntime.colorPipeline === 'Legacy', 'Camera color override leaked');
+    check(field('Exposure Mode').control.value === 'Manual', 'Camera exposure mode default');
+    await choose(field('Exposure Mode').control, 'Automatic');
+    check(blue('Exposure Mode') && camera.exposureMode === 'Automatic'
+      && sibling.cameraRuntime.exposureMode === 'Manual', 'Camera exposure mode override leaked');
     check(field('Tone Mapping').control.value === 'None', 'Camera tone mapping default');
     await choose(field('Tone Mapping').control, 'Reinhard Shoulder');
     check(blue('Tone Mapping') && camera.toneMapping === 'Reinhard Shoulder'
@@ -143,9 +147,12 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await choose(field('Color Pipeline').control, 'Legacy');
     check(!field('White Balance (K)') && !field('Tint') && camera.whiteBalanceK === 3000 && camera.tint === -7.5,
       'Legacy must preserve inactive white balance');
+    check(!field('Exposure Mode') && camera.exposureMode === 'Automatic', 'Legacy discarded automatic exposure');
     check(!field('Tone Mapping') && camera.toneMapping === 'Reinhard Shoulder', 'Legacy discarded tone mapping');
     check(!field('Exposure (EV)') && camera.exposureEV === -1.5, 'Legacy discarded exposure');
     await choose(field('Color Pipeline').control, 'Linear HDR');
+    await revert('Exposure Mode');
+    check(!blue('Exposure Mode') && camera.exposureMode === 'Manual', 'Exposure mode revert');
     await revert('Tint');
     await revert('White Balance (K)');
     check(camera.whiteBalanceK === 6500 && camera.tint === 0, 'White balance revert');

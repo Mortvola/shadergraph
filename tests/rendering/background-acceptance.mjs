@@ -1,4 +1,5 @@
 /* global window, GPUBufferUsage, GPUTextureUsage */
+import { verifyAutomaticExposure } from './automatic-exposure.mjs';
 import { check } from '../inspector/input.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
 import { brdfTable } from '../../src/Environment/BrdfTable';
@@ -6,7 +7,7 @@ import { close, withDiffusePass } from './diffuse-pass.mjs';
 import { display } from './diffuse-reference.mjs';
 import { verifyComposition } from './background-composition.mjs';
 
-window.verifyBackgroundAcceptance = async () => {
+async function checkDevice(recovered) {
   check(await gpu.ready(), 'WebGPU unavailable');
   const device = gpu.device;
   device.pushErrorScope('validation');
@@ -24,7 +25,7 @@ window.verifyBackgroundAcceptance = async () => {
     device.queue.writeBuffer(uniform, 0, new Float32Array([lighting, Math.cos(yaw), Math.sin(yaw), background]));
   }
   try {
-    await withDiffusePass(async pixel => {
+    if (!recovered) await withDiffusePass(async pixel => {
       const sky = { empty: true };
       set(1);
       for (const value of [0, 0.0031308, 0.18, 1, 4, 16]) {
@@ -73,12 +74,22 @@ window.verifyBackgroundAcceptance = async () => {
       }
     });
     fill(Array(6).fill([1, 1, 1]));
-    await verifyComposition(binding, set, fill);
+    await verifyAutomaticExposure(binding, set);
+    if (!recovered) await verifyComposition(binding, set, fill);
   } finally {
     uniform.destroy();
     cube.destroy();
     const error = await device.popErrorScope();
     check(!error, error?.message);
   }
-  return 'Environment background composition and camera alignment passed';
+}
+
+window.verifyBackgroundAcceptance = async () => {
+  await checkDevice(false);
+  const previous = gpu.device;
+  previous.destroy();
+  await previous.lost;
+  await checkDevice(true);
+  check(previous !== gpu.device, 'Reused a lost exposure device');
+  return 'Environment composition, camera alignment and automatic exposure recovery passed';
 };

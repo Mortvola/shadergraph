@@ -12,6 +12,7 @@ export default class CameraProps extends PropsBase {
   readonly exposureEV: AuthoredProperty<number>;
   readonly whiteBalanceK: AuthoredProperty<number>;
   readonly tint: AuthoredProperty<number>;
+  readonly exposureMode: AuthoredProperty<CameraSettings['exposureMode']>;
   readonly toneMapping: AuthoredProperty<CameraSettings['toneMapping']>;
   readonly colorPipeline: AuthoredProperty<CameraSettings['colorPipeline']>;
   readonly projection: AuthoredProperty<CameraSettings['projection']>;
@@ -28,6 +29,7 @@ export default class CameraProps extends PropsBase {
     this.exposureEV = new AuthoredProperty(data.exposureEV, fields.exposureEV.defaultValue);
     this.whiteBalanceK = new AuthoredProperty(data.whiteBalanceK, fields.whiteBalanceK.defaultValue);
     this.tint = new AuthoredProperty(data.tint, fields.tint.defaultValue);
+    this.exposureMode = new AuthoredProperty(data.exposureMode, fields.exposureMode.defaultValue);
     this.toneMapping = new AuthoredProperty(data.toneMapping, fields.toneMapping.defaultValue);
     this.colorPipeline = new AuthoredProperty(data.colorPipeline, fields.colorPipeline.defaultValue);
     this.projection = new AuthoredProperty(data.projection, fields.projection.defaultValue);
@@ -46,6 +48,7 @@ export default class CameraProps extends PropsBase {
       exposureEV: this.exposureEV.get(),
       whiteBalanceK: this.whiteBalanceK.get(),
       tint: this.tint.get(),
+      exposureMode: this.exposureMode.get(),
       toneMapping: this.toneMapping.get(),
       colorPipeline: this.colorPipeline.get(),
       projection: this.projection.get(), fieldOfView: this.fieldOfView.get(),
@@ -58,6 +61,7 @@ export default class CameraProps extends PropsBase {
     this.exposureEV.applyModifications(data.exposureEV, override);
     this.whiteBalanceK.applyModifications(data.whiteBalanceK, override);
     this.tint.applyModifications(data.tint, override);
+    this.exposureMode.applyModifications(data.exposureMode, override);
     this.toneMapping.applyModifications(data.toneMapping, override);
     this.colorPipeline.applyModifications(data.colorPipeline, override);
     this.projection.applyModifications(data.projection, override);
@@ -74,6 +78,7 @@ export default class CameraProps extends PropsBase {
       exposureEV: this.exposureEV.toDescriptor(true),
       whiteBalanceK: this.whiteBalanceK.toDescriptor(true),
       tint: this.tint.toDescriptor(true),
+      exposureMode: this.exposureMode.toDescriptor(true),
       toneMapping: this.toneMapping.toDescriptor(true),
       colorPipeline: this.colorPipeline.toDescriptor(true),
       projection: this.projection.toDescriptor(true), fieldOfView: this.fieldOfView.toDescriptor(true),

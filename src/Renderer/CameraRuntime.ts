@@ -65,6 +65,11 @@ export default class CameraRuntime implements CameraPose {
     this.values.colorPipeline = fields.colorPipeline.codec.decode(value);
   }
 
+  get exposureMode() { return this.values.exposureMode; }
+  set exposureMode(value: CameraSettings['exposureMode']) {
+    this.values.exposureMode = fields.exposureMode.codec.decode(value);
+  }
+
   get toneMapping() { return this.values.toneMapping; }
   set toneMapping(value: CameraSettings['toneMapping']) {
     this.values.toneMapping = fields.toneMapping.codec.decode(value);
@@ -161,7 +166,7 @@ export default class CameraRuntime implements CameraPose {
     }
     if (this.colorPipeline === 'Linear HDR') {
       view.setPose(this, this.exposureGain(), this.toneMapping,
-        this.effective('whiteBalanceK'), this.effective('tint'));
+        this.effective('whiteBalanceK'), this.effective('tint'), this.exposureMode === 'Automatic');
     } else view.setPose(this, 0);
     view.lens.mode = this.projection;
     view.lens.verticalFov = this.fieldOfView;

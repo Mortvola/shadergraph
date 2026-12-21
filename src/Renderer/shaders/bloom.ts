@@ -15,17 +15,19 @@ fn reinhardShoulder(rgb: vec3f) -> vec3f {
 
 type Mode = 'Legacy' | CameraSettings['toneMapping'];
 
-function present(mode: Mode, balance: boolean) {
+function present(mode: Mode, balance: boolean, automatic: boolean) {
   if (mode === 'Legacy') return '';
   // Preserve R4.2 rounding when the whole color transform is neutral.
-  if (!balance && mode === 'None') return 'color = exposedDisplayP3(finiteColor(color), camera.exposureGain);';
-  let rgb = 'finiteColor(color) * camera.exposureGain';
+  const gain = automatic ? 'clamp(camera.exposureGain * meteredGain, 1.0 / 65536.0, 65536.0)'
+    : 'camera.exposureGain';
+  if (!balance && mode === 'None') return `color = exposedDisplayP3(finiteColor(color), ${gain});`;
+  let rgb = `finiteColor(color) * ${gain}`;
   if (balance) rgb = `whiteBalance * (${rgb})`;
   if (mode === 'Reinhard Shoulder') rgb = `reinhardShoulder(${rgb})`;
   return `color = displayP3(${rgb});`;
 }
 
-export const bloomShader = (mode: Mode, balance = false) => /*wgsl*/`
+export const bloomShader = (mode: Mode, balance = false, automatic = false) => /*wgsl*/`
 ${fullscreen}
 ${mode !== 'Legacy' ? /*wgsl*/`
 ${displayP3}
@@ -36,6 +38,7 @@ ${balance ? '@group(3) @binding(0) var<uniform> whiteBalance: mat3x3f;' : ''}
 @group(2) @binding(3) var<uniform> camera: CameraFrame;
 ` : ''}
 
+${automatic ? '@group(0) @binding(2) var<uniform> meteredGain: f32;' : ''}
 @group(0) @binding(0) var ourSampler: sampler;
 @group(0) @binding(1) var screenTexture: texture_2d<f32>;
 
@@ -51,7 +54,7 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
   if (applyBloom) {
     color += textureSample(bloomTexture, bloomSampler, vertexOut.texcoord).rgb;
   }
-  ${present(mode, balance)}
+  ${present(mode, balance, automatic)}
   return vec4f(color, 1.0);
 }
 `

@@ -1,5 +1,6 @@
 const viewportPasses = [
-  'Geometry', 'Decals', 'Deferred lighting', 'Unlit', 'Transparent', 'Bloom blur', 'Final composite', 'Selection outline',
+  'Geometry', 'Decals', 'Deferred lighting', 'Unlit', 'Transparent', 'Exposure meter',
+  'Bloom blur', 'Final composite', 'Selection outline',
 ] as const;
 type ViewportPass = (typeof viewportPasses)[number];
 
@@ -28,7 +29,7 @@ type TimestampRange = readonly [begin: number, end: number];
 const sampleIntervalMs = 150;
 const cadenceWindowMs = 1_000;
 
-class GpuTimingFrame {
+export class GpuTimingFrame {
   queryCount = 0;
   private readonly passes: { name: ViewportPass; range: TimestampRange }[] = [];
   readonly pointShadows: { name: string; range?: TimestampRange }[] = [];
@@ -139,7 +140,8 @@ export default class GpuTiming {
 
   resolve(encoder: GPUCommandEncoder, frame: GpuTimingFrame) {
     encoder.resolveQuerySet(this.queries, 0, frame.queryCount, this.resolveBuffer, 0);
-    encoder.copyBufferToBuffer(this.resolveBuffer, 0, this.readback, 0, frame.queryCount * BigUint64Array.BYTES_PER_ELEMENT);
+    const bytes = frame.queryCount * BigUint64Array.BYTES_PER_ELEMENT;
+    encoder.copyBufferToBuffer(this.resolveBuffer, 0, this.readback, 0, bytes);
   }
 
   recordSubmission() {

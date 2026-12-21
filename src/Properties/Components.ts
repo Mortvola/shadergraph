@@ -51,6 +51,7 @@ function cameraField<K extends keyof typeof cameraAnimation>(key: K) {
 
 // Leave headroom for reciprocals, aspect scaling and float32 projection coefficients.
 export const cameraProperties = defineComponent('Camera', {
+  exposureMode: field(enumeration('Manual', 'Automatic'), 'Manual', live),
   exposureEV: cameraField('exposureEV'),
   whiteBalanceK: cameraField('whiteBalanceK'),
   tint: cameraField('tint'),
