@@ -1,3 +1,4 @@
+import { bindGroups } from '../BindGroups';
 import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import { bloomShader } from '../shaders/bloom';
@@ -16,12 +17,11 @@ export const createTexture = (context: GPUCanvasContext, format: GPUTextureForma
 
 const label = 'post process';
 
-type Composites = { bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
+type Composites = { module?: GPUShaderModule; bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
 
 class BloomPass {
   private readonly legacy: Composites = {};
   private readonly linear: Composites = {};
-  private readonly shaderModule: GPUShaderModule;
   private readonly bindGroupLayout: GPUBindGroupLayout;
 
   screenBindGroup: GPUBindGroup
@@ -87,25 +87,24 @@ class BloomPass {
     });
 
     this.bindGroupLayout = bindGroupLayout;
-    this.shaderModule = gpu.device.createShaderModule({
-      label,
-      code: bloomShader,
-    })
-
     this.legacy.bloom = this.createPipeline(true, false);
   }
 
   private createPipeline(applyBloom: boolean, linearHDR: boolean) {
+    const variants = linearHDR ? this.linear : this.legacy;
+    const module = variants.module ??= gpu.device.createShaderModule({ label, code: bloomShader(linearHDR) });
+    const layouts = [this.bindGroupLayout, this.bindGroupLayout];
+    if (linearHDR) layouts.push(bindGroups.getBindGroupLayout0());
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
       label,
       vertex: {
-        module: this.shaderModule,
+        module,
         entryPoint: 'vs',
       },
       fragment: {
-        module: this.shaderModule,
+        module,
         entryPoint: 'fs',
-        constants: { applyBloom: Number(applyBloom), linearHDR: Number(linearHDR) },
+        constants: { applyBloom: Number(applyBloom) },
         targets: [
           {
             format: outputFormat,
@@ -119,10 +118,7 @@ class BloomPass {
       },
       layout: gpu.device.createPipelineLayout({
         label,
-        bindGroupLayouts: [
-          this.bindGroupLayout,
-          this.bindGroupLayout,
-        ],
+        bindGroupLayouts: layouts,
       }),
     };
 
@@ -135,7 +131,7 @@ class BloomPass {
     hasBloomContributors: boolean,
     blurTiming?: GpuPassTimestampRange,
     timestampWrites?: GPURenderPassTimestampWrites,
-    linearHDR = false,
+    exposureFrame?: GPUBindGroup,
   ) {
     if (hasBloomContributors) {
       const iterations = 5;
@@ -161,11 +157,12 @@ class BloomPass {
       ],
     });
 
-    const variants = linearHDR ? this.linear : this.legacy;
+    const variants = exposureFrame ? this.linear : this.legacy;
     const key = hasBloomContributors ? 'bloom' : 'plain';
-    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, linearHDR));
+    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, !!exposureFrame));
     passEncoder.setBindGroup(0, this.screenBindGroup);
     passEncoder.setBindGroup(1, this.bloomBindGroup);
+    if (exposureFrame) passEncoder.setBindGroup(2, exposureFrame);
     passEncoder.draw(3, 1);
 
     passEncoder.end();

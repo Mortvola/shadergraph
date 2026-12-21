@@ -93,12 +93,24 @@ test('physical channels follow the authored mode, light type and temperature tog
   assert.equal(sun.luminousFlux, undefined);
 });
 
+test('exposure tracks use stops and stay inactive on Legacy cameras', () => {
+  const values = mode => readProperties({ Camera: {
+    colorPipeline: { get: () => mode }, exposureEV: { get: () => -1.5 },
+  } });
+  assert.deepEqual(values('Legacy'), {});
+  assert.deepEqual(values('Linear HDR'), { exposureEV: [-1.5] });
+  const target = bind(address, 'exposureEV');
+  const clip = createClip();
+  assert.equal(insertKey(clip, 'x', 0, 16.01, target), clip);
+  assert.equal(insertKey(clip, 'x', 0, -17, target), clip);
+});
+
 test('built-in clip IDs, channel order and virtual controls remain stable', () => {
   assert.deepEqual(properties, [
     'translate', 'rotate', 'scale', 'enabled', 'cubeEnabled', 'lightEnabled', 'intensity', 'color',
     'spotRange', 'spotInnerAngle', 'spotOuterAngle', 'constant', 'linear', 'quadratic',
     'luminousFlux', 'illuminance', 'sourceRadius', 'temperatureK',
-    'particleEnabled', 'emissionRate', 'startSpeed', 'lifetime', 'gravityModifier',
+    'particleEnabled', 'emissionRate', 'startSpeed', 'lifetime', 'gravityModifier', 'exposureEV',
   ]);
   assert.deepEqual(registry.color.labels, ['R', 'G', 'B']);
   for (const id of ['translate', 'rotate', 'scale']) assert.deepEqual(registry[id].labels, ['X', 'Y', 'Z']);

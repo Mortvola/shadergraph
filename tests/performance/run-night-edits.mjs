@@ -12,12 +12,14 @@ const output = argv[2];
 const linear = argv.includes('--linear');
 const shadows = linear || argv.includes('--shadows');
 const physical = shadows || argv.includes('--physical');
-const { projects } = JSON.parse(await readFile(join(output, physical ? 'playback.json' : 'report.json'), 'utf8'));
+const report = join(output, physical ? 'playback.json' : 'report.json');
+const { projects, trials } = JSON.parse(await readFile(report, 'utf8'));
+const ev = linear && trials?.[0]?.group === 'exposure' ? -2 : 0;
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const { images, results } = await runBrowser('tests/performance/night-edits.mjs',
-    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows}, ${linear})`), [omitFont], 'es',
+    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows}, ${linear}, ${ev})`), [omitFont], 'es',
     'http://127.0.0.1:' + server.address().port);
   const bytes = url => Buffer.from(url.split(',')[1], 'base64');
   if (!physical) assert.deepEqual(bytes(images.original), await readFile(join(output, 'global-3.webp')));

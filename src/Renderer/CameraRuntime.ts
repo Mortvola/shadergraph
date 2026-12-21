@@ -42,6 +42,9 @@ export default class CameraRuntime implements CameraPose {
   readonly cameraToWorld = mat4.identity();
   private readonly rotation = quat.identity();
   private revision = -1;
+  private exposurePreview?: readonly number[];
+  private lastExposure = 0;
+  private gain = 1;
   private readonly values: CameraSettings;
   private clips: ReturnType<typeof effectiveClips>;
 
@@ -59,6 +62,26 @@ export default class CameraRuntime implements CameraPose {
   set colorPipeline(value: CameraSettings['colorPipeline']) {
     this.values.colorPipeline = fields.colorPipeline.codec.decode(value);
   }
+
+  get exposureEV() { return this.values.exposureEV; }
+  set exposureEV(value: number) { this.values.exposureEV = fields.exposureEV.codec.decode(value); }
+
+  setExposurePreview(sample?: readonly number[]) {
+    this.exposurePreview = sample;
+  }
+
+  private exposureGain() {
+    if (this.colorPipeline !== 'Linear HDR') return 0;
+    const sample = this.exposurePreview?.[0];
+    const ev = sample === undefined || !Number.isFinite(sample) ? this.exposureEV
+      : Math.max(fields.exposureEV.codec.min, Math.min(fields.exposureEV.codec.max, sample));
+    if (ev !== this.lastExposure) {
+      this.lastExposure = ev;
+      this.gain = Math.fround(2 ** ev);
+    }
+    return this.gain;
+  }
+
   get projection() { return this.values.projection; }
   get fieldOfView() { return this.values.fieldOfView; }
   get orthographicSize() { return this.values.orthographicSize; }
@@ -87,7 +110,7 @@ export default class CameraRuntime implements CameraPose {
   setLens({
     projection = this.projection, nearClip = this.values.nearClip, farClip = this.values.farClip,
     fieldOfView = this.fieldOfView, orthographicSize = this.orthographicSize,
-  }: Partial<Omit<CameraSettings, 'colorPipeline'>>) {
+  }: Partial<ClipSettings & Pick<CameraSettings, 'fieldOfView' | 'orthographicSize'>>) {
     fields.fieldOfView.codec.decode(fieldOfView);
     fields.orthographicSize.codec.decode(orthographicSize);
     this.setPlanes(projection, nearClip, farClip);
@@ -120,7 +143,7 @@ export default class CameraRuntime implements CameraPose {
       this.cameraToWorld[14] = world[14];
       this.revision = revision;
     }
-    view.setPose(this, this.colorPipeline === 'Linear HDR');
+    view.setPose(this, this.exposureGain());
     view.lens.mode = this.projection;
     view.lens.verticalFov = this.fieldOfView;
     view.lens.orthographicSize = this.orthographicSize;

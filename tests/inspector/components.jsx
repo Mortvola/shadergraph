@@ -121,6 +121,17 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await choose(field('Color Pipeline').control, 'Linear HDR');
     check(blue('Color Pipeline') && camera.colorPipeline === 'Linear HDR'
       && sibling.cameraRuntime.colorPipeline === 'Legacy', 'Camera color override leaked');
+    const exposure = field('Exposure (EV)').control;
+    type(exposure, '-1.5');
+    await finish(exposure);
+    await save();
+    check(blue('Exposure (EV)') && camera.exposureEV === -1.5 && sibling.cameraRuntime.exposureEV === 0,
+      'Camera exposure override leaked');
+    await choose(field('Color Pipeline').control, 'Legacy');
+    check(!field('Exposure (EV)') && camera.exposureEV === -1.5, 'Legacy discarded exposure');
+    await choose(field('Color Pipeline').control, 'Linear HDR');
+    await revert('Exposure (EV)');
+    check(camera.exposureEV === 0 && !blue('Exposure (EV)'), 'Exposure revert');
     await revert('Color Pipeline');
     check(camera.colorPipeline === 'Legacy' && !blue('Color Pipeline'), 'Color pipeline revert');
     check(camera.fieldOfView === 45 && !field('Orthographic Size'), 'Perspective lens fields');

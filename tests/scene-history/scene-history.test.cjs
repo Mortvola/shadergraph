@@ -5530,7 +5530,7 @@ test('component schemas cover every persisted animation field exactly once', () 
   const { registry } = clipModule;
   const components = componentDefinitions.createPropertyRegistry();
   const ids = new Set();
-  for (const component of ['Transform', 'Light', 'Cube', 'ParticleSystem', 'AnimationPlayer']) {
+  for (const component of ['Transform', 'Light', 'Cube', 'Camera', 'ParticleSystem', 'AnimationPlayer']) {
     for (const entry of components.find(component).entries) {
       assert.equal(entry.animatable, !!entry.animation, entry.id);
       if (!entry.animation) continue;
@@ -5542,13 +5542,36 @@ test('component schemas cover every persisted animation field exactly once', () 
       ids.add(id);
     }
   }
-  assert.equal(ids.size, 19);
+  assert.equal(ids.size, 20);
   assert.deepEqual(Object.keys(registry).filter(id => !ids.has(id)),
     ['cubeEnabled', 'lightEnabled', 'intensity', 'particleEnabled']);
   assert.equal(componentDefinitions.emissionRate.defaultValue, 2);
   assert.equal(registry.emissionRate.base, 0);
   assert.equal(componentDefinitions.lightProperties.fields.linear.defaultValue, 0.09);
   assert.equal(registry.linear.base, 0);
+});
+
+test('camera exposure tracks affect presentation and release the sampled pose on Stop', async () => {
+  const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Camera' }, new Map([
+    ['Transform', {}], ['AnimationPlayer', { autoplay: 1, speed: 1 }],
+  ]));
+  object.components.Camera = new cameraModule.default({ colorPipeline: 'Linear HDR', exposureEV: -1 });
+  const node = new SceneNode.default(1, 1, object, {});
+  const target = clipModule.bind({ instancePath: [], nodeId: null }, 'exposureEV');
+  const clip = { duration: 2, loop: false, tracks: [
+    { target, channels: { x: [{ time: 0, value: 2, interpolation: 'linear' }] } },
+  ] };
+  const playback = new playbackModule.default(node, { find: () => ({ clip }) });
+  const view = { lens: {}, setPose(_, gain) { this.gain = gain; } };
+  playback.play();
+  await playback.frame(0, { particleSystems: new Set(), updateTransforms() {} }, async () => {});
+  node.cameraRuntime.prepareView(view);
+  assert.equal(view.gain, 4);
+  assert.equal(node.cameraRuntime.exposureEV, -1);
+  playback.stop();
+  node.cameraRuntime.prepareView(view);
+  assert.equal(view.gain, 0.5);
+  assert.equal(object.components.Camera.exposureEV.override, false);
 });
 
 test('steady playback reuses sparse bindings and reads live vectors without resolving descriptors', async t => {
@@ -10279,7 +10302,7 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.ok(base.cameraPlacements.has(base.root));
     assert.equal(binding.status, 'resolved');
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Camera';
-    for (const patch of [{ colorPipeline: 'Unknown' }, { nearClip: -1 }, { nearClip: 5, farClip: 5 },
+    for (const patch of [{ exposureEV: -17 }, { colorPipeline: 'Unknown' }, { nearClip: -1 }, { nearClip: 5, farClip: 5 },
       { projection: 'Invalid' }, { fieldOfView: 180 }, { orthographicSize: 0 }, { nearClip: null }, { extra: true }]) {
       assert.equal((await request('PATCH', url, { ...settings, ...patch })).status, 422);
     }
@@ -10324,7 +10347,7 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(scene.sceneUndo.length, historySize);
     assert.equal(live.farClip, 100);
     const modifier = first.getTopLevelModifierNode().modifierNode;
-    for (const value of [{ colorPipeline: 1 }, { nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
+    for (const value of [{ exposureEV: 16.1 }, { colorPipeline: 1 }, { nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
       const result = await request('PUT', '/api/node-modifications', {
         sceneId: world.id, modifierNodeId: modifier.id, pathId: first.getPathId(modifier),
         change: { key: 'Camera', previous: null, value, target: { nodeId: first.id, sceneId: first.sceneId } },
@@ -10337,12 +10360,35 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(sibling.cameraRuntime.colorPipeline, 'Legacy');
     assert.deepEqual(structuredClone(first.sceneObject.components.Camera.toDescriptor(true)),
       { colorPipeline: 'Linear HDR' });
+    await edit(first, 'exposureEV', -1.5);
+    assert.equal(live.exposureEV, -1.5);
+    assert.equal(sibling.cameraRuntime.exposureEV, 0);
     const restored = await PropertyScene.fromDescriptor(world);
+    assert.equal(restored.root.children.find(n => n.children[0].cameraRuntime.colorPipeline === 'Linear HDR')
+      .children[0].cameraRuntime.exposureEV, -1.5);
     const pipelines = restored.root.children.map(n => n.children[0].cameraRuntime.colorPipeline);
     assert.deepEqual(pipelines.sort(), ['Legacy', 'Linear HDR']);
+    const undoCount = scene.sceneUndo.length;
+    live.exposureEV = 2;
+    for (const invalid of [-17, 16.1, NaN, Infinity]) assert.throws(() => { live.exposureEV = invalid; });
+    const sample = [-2];
+    first.setPositionPreview({ position: [0, 0, 0], components: { exposureEV: sample } });
+    const output = { lens: {}, setPose(_, gain) { this.gain = gain; } };
+    live.prepareView(output);
+    assert.equal(output.gain, 0.25);
+    sample[0] = 1;
+    live.prepareView(output);
+    assert.equal(output.gain, 2);
+    first.setPositionPreview();
+    live.prepareView(output);
+    assert.equal(output.gain, 4);
+    assert.equal(scene.sceneUndo.length, undoCount);
     live.colorPipeline = 'Legacy';
     assert.throws(() => { live.colorPipeline = 'Unknown'; });
     scene.root.resetRuntime();
+    assert.equal(live.exposureEV, -1.5);
+    await scene.stepSceneHistory('undo');
+    assert.equal(live.exposureEV, 0);
     assert.equal(live.colorPipeline, 'Linear HDR');
     await scene.stepSceneHistory('undo');
     assert.equal(live.colorPipeline, 'Legacy');

@@ -6,6 +6,7 @@ import Renderer from '../../src/Renderer/Renderer';
 import { store } from '../../src/State/store';
 import { CameraGuide } from '../../src/Scene/cameraGuide';
 import { capture, verifyCapture } from './probe-capture.mjs';
+import { display } from './diffuse-reference.mjs';
 import { close } from './diffuse-pass.mjs';
 import { materialLab } from './material-lab.mjs';
 import { litDescriptor } from '../../src/Renderer/shaders/descriptors/LitDescriptor';
@@ -183,13 +184,26 @@ export async function verifyComposition(binding, set) {
     const added = pixel(gray, 83, 36);
     check(added.every(c => Math.abs(c - expected) <= 1), 'Additive linear blend ' + added);
     check(pixel(gray, 0, 0).every(c => Math.abs(c - 118) <= 1), 'Single display transfer');
+    for (const [ev, sky] of [[-2, 1], [-2, 4], [2, 0.18], [-0.5, 0.18], [-16, 16], [16, 1 / 65536]]) {
+      camera.exposureEV = ev;
+      const actual = pixel(await draw(sky), 0, 0);
+      const code = Math.round(255 * display(Array(3).fill(sky * 2 ** ev))[0]);
+      check(actual.every(c => Math.abs(c - code) <= 1), 'Exposure ' + ev + ' expected ' + code + ', got ' + actual);
+    }
+    camera.exposureEV = -2;
+    const dim = await draw(1);
+    check(!same(dim, hdr), 'Missing exposure change');
     renderer.viewMode = 'camera';
+    check(same(dim, await draw(1)), 'Preview ignored exposure');
+    camera.exposureEV = 0;
     check(same(hdr, await draw(1)), 'Camera preview missed the selected pipeline');
     renderer.viewMode = 'scene';
     check(same(legacy, await draw(1)), 'Output pipeline leaked into Scene');
     renderer.viewMode = 'output';
     camera.colorPipeline = 'Legacy';
-    check(same(legacy, await draw(1)), 'Failed to restore Legacy');
+    camera.exposureEV = 2;
+    check(same(legacy, await draw(1)), 'Legacy applied exposure');
+    camera.exposureEV = 0;
     material(31, [6, 6, 6], 1);
     const glow = lab.add('Glow', { Transform: { translate: [1.5, 1.25, 0], scale: [0.2, 0.2, 0.2] },
       Cube: { materialId: 31, castShadows: false } });
@@ -218,6 +232,19 @@ export async function verifyComposition(binding, set) {
     const linearGlow = await draw(0.18);
     check(Math.abs(pixel(linearGlow, 0, 0)[0] - 118) <= 1, 'Missing display transfer with bloom');
     check(pixel(linearGlow, 246, 36)[0] > 118, 'Missing linear bloom halo');
+    camera.exposureEV = -2;
+    const dimGlow = await draw(0.18);
+    // Only use the unsaturated halo. Clipped white loses the original radiance.
+    let samples = 0;
+    for (let x = 246; x < width; x++) {
+      const code = pixel(linearGlow, x, 36)[0];
+      if (code < 130 || code >= 254) continue;
+      const linear = ((code / 255 + 0.055) / 1.055) ** 2.4;
+      const expected = 255 * display(Array(3).fill(linear / 4))[0];
+      check(Math.abs(pixel(dimGlow, x, 36)[0] - expected) <= 2, 'Exposure after bloom at ' + x);
+      samples++;
+    }
+    check(samples > 0, 'Missing unsaturated linear bloom');
     const hdrProbe = await capture(renderer, [0, 1.25, 2]);
     camera.colorPipeline = 'Legacy';
     const baseline = await draw(1);

@@ -3,11 +3,13 @@ import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { check } from '../inspector/input.mjs';
 import { drawable, names } from './room-fixture.mjs';
 import { box, openRoom, origin } from './environment-room.mjs';
+import { recordLayers } from './shadow-updates.mjs';
 import { counters } from './render-counters.mjs';
 import { gpuSamples, playbackTimes, stats } from './frame-times.mjs';
 
 window.environmentPlayback = async (group, frames, reverse) => {
-  const linear = group === 'linear';
+  const exposure = group === 'exposure';
+  const linear = exposure || group === 'linear';
   const physical = linear || group === 'physical';
   const { renderer, device, study, env, draw, close } = await openRoom(physical);
   const modes = physical ? ['saved', 'physical', 'physicalProbe']
@@ -26,7 +28,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
     for (const i of reverse ? [2, 1, 0] : [0, 1, 2]) {
       study.select(names[i]);
       if (linear) study.scene.defaultCameraNode.sceneObject.components.Camera
-        .applyModifications({ colorPipeline: 'Linear HDR' }, true);
+        .applyModifications({ colorPipeline: 'Linear HDR', exposureEV: exposure ? -2 : 0 }, true);
       for (const mode of reverse ? [...modes].reverse() : modes) {
         const key = mode + '-' + (i + 1);
         if (physical) lamp.applyModifications(mode === 'saved' ? saved : {
@@ -42,6 +44,20 @@ window.environmentPlayback = async (group, frames, reverse) => {
         }
         const probe = renderer.probeBinding;
         await draw();
+        let edit;
+        if (exposure) {
+          const camera = study.scene.defaultCameraRuntime;
+          const layers = await recordLayers(renderer, async () => {
+            camera.colorPipeline = 'Legacy';
+            images['legacy-' + key] = await draw(true);
+            camera.colorPipeline = 'Linear HDR';
+            camera.exposureEV = 0;
+            images['neutral-' + key] = await draw(true);
+            camera.exposureEV = -2;
+            edit = await counters(device.queue, draw);
+          });
+          check(!layers.length && probe === renderer.probeBinding, 'Camera edit rebuilt lighting');
+        }
         images[key] = await draw(true);
         const writes = await counters(device.queue, draw);
         const samples = await gpuSamples(renderer, () => draw(), 21);
@@ -60,7 +76,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
         } finally {
           renderer.playback.stop();
         }
-        views[key] = { writes, gpu: pair(samples.map(s => s.frameMs)), passes, playback,
+        views[key] = { writes, edit, gpu: pair(samples.map(s => s.frameMs)), passes, playback,
           resident: environmentCubes.usage.residentBytes };
         renderer.clearProbe();
         await device.queue.onSubmittedWorkDone();

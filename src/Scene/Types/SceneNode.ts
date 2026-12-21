@@ -100,7 +100,7 @@ class SceneNode {
 
   private liveCamera?: CameraRuntime;
 
-  get cameraRuntime(): Omit<CameraRuntime, 'syncAuthored' | 'release'> | undefined {
+  get cameraRuntime(): Omit<CameraRuntime, 'syncAuthored' | 'release' | 'setExposurePreview'> | undefined {
     return this.liveCamera;
   }
 
@@ -416,6 +416,7 @@ class SceneNode {
       const next = props?.bind(this.renderNode);
       if (next !== this.liveCamera) this.liveCamera?.release();
       this.liveCamera = next;
+      next?.setExposurePreview(this.positionPreview?.components?.exposureEV);
       return;
     }
     if (type === ComponentType.Light) {
@@ -553,6 +554,7 @@ class SceneNode {
     this.positionPreview = preview;
     const values = preview?.components;
     this.liveTransform.setPreview(preview);
+    this.liveCamera?.setExposurePreview(values?.exposureEV);
     this.light?.setPreview(values, preview?.colorMask);
     if (this.particleSystem) {
       this.particleSystem.preview = values;

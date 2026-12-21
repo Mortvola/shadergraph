@@ -948,7 +948,8 @@ class Renderer implements RendererInterface {
         this.bloomPass?.render(
           canvasView, commandEncoder, hasBloomContributors,
           hasBloomContributors ? timedFrame?.recordPassRange('Bloom blur') : undefined,
-          timedFrame?.recordPass('Final composite'), view.linearHDR,
+          timedFrame?.recordPass('Final composite'),
+          view.linearHDR ? this.frameBindGroup.bindGroup : undefined,
         );
         if (outlineComponent) {
           this.outlinePass ??= new OutlinePass(createTexture(this.context));

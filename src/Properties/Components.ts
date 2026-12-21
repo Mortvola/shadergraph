@@ -1,4 +1,4 @@
-import { animated, lightAnimation, physicalDomains, transformAnimation } from './Animation';
+import { animated, exposureAnimation, lightAnimation, physicalDomains, transformAnimation } from './Animation';
 import {
   assetReference, collection, color, defineComponent, enumeration, field, flag, nullable,
   numeric, optional, PropertyRegistry, record, text, vector3,
@@ -46,6 +46,7 @@ export const transformProperties = defineComponent('Transform', {
 
 // Leave headroom for reciprocals, aspect scaling and float32 projection coefficients.
 export const cameraProperties = defineComponent('Camera', {
+  exposureEV: field(numeric(exposureAnimation.min, exposureAnimation.max), 0, animated(exposureAnimation)),
   colorPipeline: field(enumeration('Legacy', 'Linear HDR'), 'Legacy', live),
   projection: field(enumeration('Perspective', 'Orthographic'), 'Perspective', live),
   fieldOfView: field(numeric(1, 179), 45, live),

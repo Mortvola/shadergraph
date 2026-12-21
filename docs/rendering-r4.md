@@ -69,7 +69,7 @@ Use the [R3.7 measurements](../tests/performance/rendering-r3.7.json) and [repro
 
 - [x] **R4.0 — Camera processing contract.** Establish ownership, compatibility, color order, reference images and budgets.
 - [x] **R4.1 — [Linear HDR pipeline](#r41--linear-hdr-pipeline).** Preserve scene-linear color through deferred, background, forward, transparency and bloom paths.
-- [ ] **R4.2 — Manual exposure.** Add relative stops, live controls and calibration tests.
+- [x] **R4.2 — [Manual exposure](#r42--manual-exposure).** Added relative stops, live controls, animation and calibration tests.
 - [ ] **R4.3 — Tone mapping.** Compare highlight compression curves and ship a named opt-in choice.
 - [ ] **R4.4 — White balance.** Add temperature, tint and neutral reference tests.
 - [ ] **R4.5 — Automatic exposure.** Measure GPU metering and adaptation across motion and camera cuts.
@@ -132,3 +132,46 @@ The largest paired Linear HDR increase was 2.56 ms in the physical piano view. I
 Keep the shared shader for now. The complete frame met budget in both modes, and the saved piano Legacy timings were below the R3.7 archive in three of four runs. The controlled comparison still indicates a potential cost. Before adding more deferred processing, compare a specialized Legacy pipeline on a second device and measure first-use compilation and pipeline retention. Keep manual exposure in the final composite.
 
 **Moving table.** Both pipelines matched all 16 full redraw controls and the R3.7 five-layer, 1,166-draw update. Stationary and moving GPU p95 were 15.14 and 15.01 ms for Legacy, 13.70 and 15.73 ms for Linear HDR. Neither motion trial had a callback interval over 25 ms. The read-only checks confirmed unchanged fingerprints for all seven room projects.
+
+## R4.2 — Manual exposure
+
+### Using exposure
+
+Choose **Camera → Color Pipeline → Linear HDR** and adjust **Exposure (EV)** in the camera preview or Output view. Zero preserves the R4.1 image. A value of +1 doubles linear brightness. A value of −2 reduces it to a quarter. Fractional stops are supported from −16 to +16. In the entrance view, try −2 to inspect the bright wall beside the mirror, then check the carpet and cabinet. Exposure scales the whole frame. R4.3 will address highlight compression.
+
+Each camera stores its own setting. The Scene navigation camera stays independent. Switching to Legacy hides exposure and suspends its effect while preserving the value and clip keys. Camera alignment and lens edits leave exposure alone. Existing data defaults to zero without migration. Deploy the matching camera and clip validators in the companion server together with the editor.
+
+### Runtime and animation
+
+- The shared [Camera schema](../src/Properties/Components.ts) validates authored settings and supplies the standard Inspector field, prefab overrides, apply/revert and history behavior. The [exposure channel](../src/Properties/Animation.ts) uses the same limits. Key values interpolate in stops. A transition from −2 to +2 EV reaches unity gain halfway through a linear segment.
+- A live write such as `node.cameraRuntime.exposureEV = -1` affects that placement during playback. An active animation supplies a temporary value over the live setting. Releasing the track reveals the live value, and Stop restores the authored value. Runtime changes do not save, create overrides or add undo entries.
+- [CameraRuntime](../src/Renderer/CameraRuntime.ts) recomputes the float32 gain only when the effective EV changes. [RenderView](../src/Renderer/RenderView.ts) packs that gain in the existing camera position binding. Zero remains the Legacy flag. All valid HDR gains are positive, including at −16 EV. A stationary change invalidates only that binding.
+- The Linear HDR [final composite](../src/Renderer/RenderPasses/BloomPass.ts) reuses the frame bind group. Exposure follows linear bloom addition and precedes clipping and transfer encoding. No EV value enters a pipeline cache key. No extra render pass, texture or buffer is needed. Legacy keeps its two original texture groups. Lighting, reflection capture and shadow maps are independent of exposure.
+
+### Calibration
+
+The [WebGPU tests](../tests/rendering/background-composition.mjs) compare Display P3 readbacks against an independent CPU reference. At −2 EV the neutral 1 and 4 patches become 0.25 and 1 before encoding, approximately 137 and 255 in eight-bit output. The tests also cover +2, a fractional negative stop, both limits, the unsaturated bloom halo, camera preview, Legacy isolation and probe capture.
+
+**Zero-EV compatibility.** On Metal, multiplying by the gain before the linear primary conversion changed two archived entrance images at zero EV. Even an explicit unity check reproduced this difference. A scalar gain commutes with the linear matrix, so [the shader](../src/Renderer/shaders/functions/color.ts) applies it to linear P3 before clipping. Preserve the neutral control when introducing tone mapping. A nonlinear curve cannot be reordered the same way.
+
+### Reproduce R4.2
+
+Use the R4.1 test commands above plus `node --test tests/animation-components.test.mjs` and `npm run test:properties`. Validate the [archived results](../tests/performance/rendering-r4.2.json) with `node tests/performance/exposure-results.mjs`. To collect fresh measurements with the local R3.7 project, run the following commands from the editor repository.
+
+```sh
+node tests/performance/run-environment-playback.mjs /tmp/r42-review --exposure
+node tests/performance/run-night-edits.mjs /tmp/r42-review --linear
+node tests/performance/exposure-results.mjs /tmp/r42-review
+```
+
+The playback fixture checks Legacy and 0 EV against the R4.1 image hashes, counts the writes for a change to −2 EV, and times steady playback at −2 EV. The motion fixture reads the trial group to use the same exposure.
+
+### R4.2 results
+
+On Metal at 1400 × 1050, all nine Legacy and all nine neutral Linear HDR center images matched R4.1 in both orders and both run lengths. All nine changed at −2 EV and stayed consistent through playback. The persisted room project fingerprints were unchanged.
+
+- **Playback at −2 EV.** All 36 cases met the targets. GPU frame p95 ranged from 13.30 to 16.32 ms, host p95 from 1.5 to 2.7 ms and callback p95 from 16.7 to 16.8 ms. One of 9,720 intervals exceeded 25 ms. Final queue drains took 6.6–13.4 ms.
+- **Work.** A stationary exposure edit added one 16-byte upload and kept the probe binding and local shadow maps intact. Unchanged frames retained 251 batches, 253 draws and 755 buffer writes totaling 198,964 bytes. Resident environment bytes matched R4.1. The 15 cm table move required five layers and 1,166 draws. All 16 shadow comparisons matched the control.
+- **Timing investigation.** Two views exceeded the 0.50 ms increase threshold twice against archived R4.1 measurements. The archive's `investigation` alternates 21 samples each of −2 EV and a shader with the gain fixed at unity in the same browser session, then reverses the starting order. Both variants use the same bindings. GPU frame p95 differences were −1.38 and −0.85 ms for the physical map view and −0.26 and +0.07 ms for the piano with a prepared probe. The increases did not repeat in this comparison. These measurements cover steady rendering and exclude first-use compilation and probe generation.
+
+**Environment test follow-up.** One separate asset-swap run peaked at 38,305,760 bytes against the exact 34,062,320-byte expectation. The difference equals a 256-pixel radiance cube plus its diffuse map, consistent with deferred release while the GPU queue drains. Only the shared BRDF table remained after release. All 19 environment tests passed on an unchanged rerun. Check completion timing if this recurs. The exact assertion and 64 MiB budget remain unchanged.

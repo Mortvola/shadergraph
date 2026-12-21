@@ -1,10 +1,16 @@
 // Scene-linear RGB uses sRGB primaries. Only the presentation step clips to display white.
 export const displayP3 = /*wgsl*/`
 fn displayP3(linear: vec3f) -> vec3f {
+  return exposedDisplayP3(linear, 1.0);
+}
+
+// A uniform gain commutes with the linear primary conversion. Applying it
+// after the matrix preserves the original zero-EV rounding on Metal.
+fn exposedDisplayP3(linear: vec3f, gain: f32) -> vec3f {
   let p3 = mat3x3f(vec3f(0.822462, 0.033194, 0.017083),
                    vec3f(0.177538, 0.966806, 0.072397),
                    vec3f(0.0, 0.0, 0.910520)) * linear;
-  let c = saturate(p3);
+  let c = saturate(p3 * gain);
   return select(12.92 * c, 1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c > vec3f(0.0031308));
 }
 `;
@@ -34,7 +40,7 @@ export const forwardColor = /*wgsl*/`
 ${finiteColor}
 ${legacyColor}
 fn forwardColor(color: vec4f) -> vec4f {
-  if (cameraFrame.linearHDR == 0.0) { return color; }
+  if (cameraFrame.exposureGain == 0.0) { return color; }
   return vec4f(finiteColor(legacyRadiance(color.rgb)), color.a);
 }
 `;

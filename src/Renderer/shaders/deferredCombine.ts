@@ -138,7 +138,7 @@ ${legacyColor}
 ${capture ? captureFunctions : ''}
 ${finiteColor}
 fn sceneColor(radiance: vec3f) -> vec3f {
-  if (cameraFrame.linearHDR != 0.0) { return finiteColor(radiance); }
+  if (cameraFrame.exposureGain != 0.0) { return finiteColor(radiance); }
   return displayP3(radiance);
 }
 ${probe ? probeLighting(environment) : environment ? environmentResources + environmentLighting : ''}
@@ -393,7 +393,7 @@ fn fs(${capture ? 'input' : 'vertexOut'}: VertexOut) -> @location(0) vec4f
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));
     ${capture ? 'albedo = legacyRadiance(albedo);'
-    : 'if (cameraFrame.linearHDR != 0.0) { albedo = finiteColor(legacyRadiance(albedo)); }'}
+    : 'if (cameraFrame.exposureGain != 0.0) { albedo = finiteColor(legacyRadiance(albedo)); }'}
   }
 
   ${capture ? 'return probeRadiance(albedo);' : `if (id == 0.0) {

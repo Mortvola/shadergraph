@@ -88,9 +88,12 @@ export class RenderView {
   readonly lens = new CameraProjection();
   readonly aspect = new Float32Array(1);
   readonly viewProjection = mat4.identity();
-  linearHDR = false;
+  // Zero selects Legacy. Every valid Linear HDR gain is strictly positive.
+  private gain = 0;
+  get exposureGain() { return this.gain; }
+  get linearHDR() { return this.gain > 0; }
   poseRevision = 0;
-  positionRevision = 0;
+  cameraFrameRevision = 0;
   viewportRevision = 0;
   revision = 0;
   width = 0;
@@ -117,9 +120,11 @@ export class RenderView {
     };
   }
 
-  setPose(source: CameraPose, linearHDR = false) {
-    // The camera can change color pipeline without moving.
-    this.linearHDR = linearHDR;
+  setPose(source: CameraPose, exposureGain = 0) {
+    if (this.gain !== exposureGain) {
+      this.gain = exposureGain;
+      this.cameraFrameRevision++;
+    }
     if (source === this.source && source.poseRevision === this.sourceRevision) return;
     this.source = source;
     this.sourceRevision = source.poseRevision;
@@ -129,12 +134,13 @@ export class RenderView {
     this.poseRevision++;
     if (pose[12] !== this.position[0] || pose[13] !== this.position[1] || pose[14] !== this.position[2]) {
       vec4.set(pose[12], pose[13], pose[14], 1, this.position);
-      this.positionRevision++;
+      this.cameraFrameRevision++;
     }
   }
 
   releasePose() {
-    this.linearHDR = false;
+    if (this.gain) this.cameraFrameRevision++;
+    this.gain = 0;
     this.source = undefined;
   }
 
@@ -216,9 +222,7 @@ export class CameraUniforms {
     this.write(queue, buffers, view, 0, view.lens.revision, view.lens.matrix);
     this.write(queue, buffers, view, 1, view.poseRevision, view.worldToCamera);
     this.write(queue, buffers, view, 2, view.poseRevision, view.cameraToWorld);
-    // Pack the flag into the existing 16-byte position binding. Keep the CPU point homogeneous.
-    const revision = 2 * view.positionRevision + Number(view.linearHDR);
-    this.write(queue, buffers, view, 3, revision, view.position);
+    this.write(queue, buffers, view, 3, view.cameraFrameRevision, view.position);
     this.write(queue, buffers, view, 4, view.aspect[0], view.aspect);
   }
 
@@ -228,7 +232,7 @@ export class CameraUniforms {
       && this.revisions[slot] === revision) return;
     if (slot === 3) {
       this.cameraFrame.set(data);
-      this.cameraFrame[3] = Number(view.linearHDR);
+      this.cameraFrame[3] = view.exposureGain;
       data = this.cameraFrame;
     }
     queue.writeBuffer(buffers[slot], 0, data);

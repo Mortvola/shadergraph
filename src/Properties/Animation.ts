@@ -8,6 +8,7 @@ type Owners = {
   Cube: SceneObjectComponents['Cube'],
   Mesh: SceneObjectComponents['Mesh'],
   Light: LightPropsInterface,
+  Camera: { colorPipeline: { get(): string }, exposureEV: { get(): number } },
   ParticleSystem: ParticleSystemPropsInterface,
 };
 export type Component = keyof Owners;
@@ -28,6 +29,9 @@ function channels<C extends Component>(component: C) {
 
 const transform = channels('Transform');
 const cube = channels('Cube');
+export const exposureAnimation = channels('Camera')('exposureEV', 'Exposure (EV)',
+  camera => camera.colorPipeline.get() === 'Linear HDR' ? [camera.exposureEV.get()] : undefined,
+  { min: -16, max: 16 });
 const light = channels('Light');
 const particle = channels('ParticleSystem');
 
@@ -92,7 +96,8 @@ const particleEnabled = particle('particleEnabled', 'Particles active', () => [1
 const transforms = Object.values(transformAnimation);
 const lights = [lightEnabled, intensity, ...Object.values(lightAnimation)];
 const particles = [particleEnabled, ...Object.values(particleAnimation)];
-const definitions = [...transforms, ...cubes, ...lights, ...particles];
+const cameras = [exposureAnimation];
+const definitions = [...transforms, ...cubes, ...lights, ...particles, ...cameras];
 type Definition = typeof definitions[number];
 type Registry = { [D in Definition as D['id']]: D };
 export const registry = Object.freeze(Object.fromEntries(definitions.map(d => [d.id, d])) as Registry);
@@ -114,6 +119,7 @@ function readGroup<T>(owner: T | undefined, fields: readonly {
 export function readChannels(components: SceneObjectComponents, values: Values) {
   readGroup(components.Transform as TransformPropsInterface, transforms, values);
   readGroup(components.Cube, cubes, values);
+  readGroup(components.Camera as Owners['Camera'], cameras, values);
   readGroup(components.Light as LightPropsInterface, lights, values);
   readGroup(components.ParticleSystem as ParticleSystemPropsInterface, particles, values);
 }

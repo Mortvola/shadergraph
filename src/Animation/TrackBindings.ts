@@ -32,6 +32,10 @@ type Slot<S> = {
 // Resolve runtime owners once. Material channels use stable arrays. Virtual controls keep their defaults.
 function scalarReader(node: SceneNode, property: Property) {
   switch (property) {
+    case 'exposureEV': {
+      const camera = node.cameraRuntime!;
+      return () => camera.exposureEV;
+    }
     case 'enabled': {
       const transform = node.transformRuntime;
       return () => Number(transform.enabled);

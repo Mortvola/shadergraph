@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R4.1 linear HDR pipeline complete](rendering-r4.md#r41--linear-hdr-pipeline), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R4.2 manual exposure complete](rendering-r4.md#r42--manual-exposure), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the [R3.7 room review](rendering-r3.md#r37--room-review) as the control for R4 camera processing. Evaluate indirect illumination separately under R6, including static baking and runtime alternatives.
 
@@ -380,7 +380,7 @@ The [R4 contract and verification plan](rendering-r4.md) defines a per-camera op
 
 - [x] **R4.0 — Camera processing contract.** Define color order, property ownership, compatibility and performance budgets.
 - [x] **R4.1 — [Linear HDR pipeline](rendering-r4.md#r41--linear-hdr-pipeline).** Added opt-in per-camera processing and preserved the Legacy default.
-- [ ] **R4.2 — Manual exposure.** Add relative exposure in stops.
+- [x] **R4.2 — [Manual exposure](rendering-r4.md#r42--manual-exposure).** Added per-camera exposure in stops, animation and live runtime control.
 - [ ] **R4.3 — Tone mapping.** Compare curves and preserve highlight detail.
 - [ ] **R4.4 — White balance.** Add temperature and tint.
 - [ ] **R4.5 — Automatic exposure.** Evaluate metering and adaptation per view.
@@ -435,4 +435,4 @@ The [R4 contract and verification plan](rendering-r4.md) defines a per-camera op
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Add R4.2 manual exposure to the Linear HDR composite. Verify relative stops against the [R4 reference patches](rendering-r4.md#verification-and-budgets) and leave Legacy unchanged.
+**Next step.** Compare R4.3 tone mapping curves at fixed exposure. Check the mirror wall, score and shaded cabinet together, and retain the current output when tone mapping is off.

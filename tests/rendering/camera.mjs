@@ -305,6 +305,14 @@ export function verifyCamera(check) {
   }
   check(writes.length === 1 && writes[0][0] === 3 && writes[0][4] === 1 && target.revision === revision,
     'Stationary color change should only upload the camera frame once');
+  writes.length = 0;
+  live.exposureEV = -2;
+  for (let i = 0; i < 3; i++) {
+    live.prepareView(target);
+    uniforms.upload(queue, buffers, target);
+  }
+  check(writes.length === 1 && writes[0][0] === 3 && writes[0][4] === 0.25
+    && props.exposureEV.get() === 0 && target.revision === revision, 'Exposure dirty tracking');
   check(target.linearHDR && props.colorPipeline.get() === 'Legacy' && !props.hasOverrides, 'Runtime changed authoring');
   target.setPose(live);
   check(!target.linearHDR, 'A pose alone should not transfer camera processing');
