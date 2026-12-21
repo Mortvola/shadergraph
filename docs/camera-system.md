@@ -552,7 +552,9 @@ Add fixed-resolution presets, texture outputs, normalized viewport X/Y/width/hei
 
 Explore a dedicated camera track for cuts followed by blends. Verify deterministic seeking across shot boundaries and restoration of the prior active camera after playback. Use a wide room shot, a piano closeup and a return to the wide shot as the first sequence.
 
-Consider follow and look-at controls, priority-based temporary cameras, exposure, aperture, focus distance and depth of field. Expose appropriate live controls to future scripts without requiring a scripting language decision for the earlier milestones.
+[R4 camera rendering](rendering-r4.md#camera-properties-and-ownership) owns exposure, tone mapping and white balance on the Camera component. Coordinate numeric tracks with C7 and per-view settings with C8. Keep the Scene navigation camera independent.
+
+Consider follow and look-at controls, priority-based temporary cameras, aperture, focus distance and depth of field. Coordinate depth of field with R4.7. Expose appropriate live controls to future scripts without requiring a scripting language decision for the earlier milestones.
 
 ## Decisions to revisit
 

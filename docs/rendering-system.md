@@ -1,8 +1,8 @@
 # Rendering design and implementation plan
 
-**Status — [R3.7 lighting and shadow review complete](rendering-r3.md#r37--room-review), December 20, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R4.0 camera processing contract complete](rendering-r4.md#r40--camera-processing-contract), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
-**Recommended sequence.** Use the [R2 findings](rendering-r2.8.md#r3-priorities) to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. R4 retains its camera rendering scope.
+**Recommended sequence.** Use the [R3.7 room review](rendering-r3.md#r37--room-review) as the control for R4 camera processing. Evaluate indirect illumination separately under R6, including static baking and runtime alternatives.
 
 ## Evidence from the Music Room
 
@@ -376,8 +376,16 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 
 ### R4 — Camera rendering
 
-- [ ] Define the HDR color pipeline, exposure, tone mapping and white balance with the [camera system](camera-system.md). Decide which settings belong to a camera and which belong to the scene.
-- [ ] Evaluate optional depth of field and color grading after exposure is repeatable.
+The [R4 contract and verification plan](rendering-r4.md) defines a per-camera opt-in pipeline. Preserve existing output by default and keep reflection capture independent of camera processing.
+
+- [x] **R4.0 — Camera processing contract.** Define color order, property ownership, compatibility and performance budgets.
+- [ ] **R4.1 — Linear HDR pipeline.** Preserve scene color through the final composite and encode Display P3 once.
+- [ ] **R4.2 — Manual exposure.** Add relative exposure in stops.
+- [ ] **R4.3 — Tone mapping.** Compare curves and preserve highlight detail.
+- [ ] **R4.4 — White balance.** Add temperature and tint.
+- [ ] **R4.5 — Automatic exposure.** Evaluate metering and adaptation per view.
+- [ ] **R4.6 — Room review.** Repeat the three-camera visual and performance checks.
+- [ ] **R4.7 — Optional effects assessment.** Evaluate depth of field and color grading.
 
 **Acceptance.** Retain detail in the bright blinds and shaded cabinet in the third view. Switching Output cameras and reopening the project restores authored settings. Keep the editor navigation camera independent.
 
@@ -427,4 +435,4 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Define the R4 HDR camera pipeline and a compatible path for existing scenes. Use the [R3.7 room comparisons](rendering-r3.md#r37--room-review) to check highlight retention and white balance. Track missing indirect light separately under R6.
+**Next step.** Start R4.1 with [linear reference patches and compatibility checks](rendering-r4.md#verification-and-budgets) before changing the lighting and composite shaders.
