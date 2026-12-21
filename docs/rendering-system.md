@@ -391,6 +391,7 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 
 ### R6 — Baked lighting
 
+- [ ] Evaluate a shared [Static scene object setting](rendering-r3.md#future-work--static-scene-objects) for shadow caching, spatial indexing, batching and bake eligibility. This investigation can proceed independently of R4.
 - [ ] After R3, compare options for indirect illumination through the openings and off the vaulted ceiling. Assess static baking, runtime alternatives and their costs before selecting a technique.
 
 - [ ] Provide an editor bake for static geometry covering indirect light, color bleeding, soft shadows and occlusion. Store lightmaps separately from reusable surface textures.

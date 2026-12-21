@@ -236,6 +236,17 @@ Across forward and reverse 180- and 360-frame runs, all nine image hashes matche
 
 Several 360-frame GPU p95 samples exceeded the matching R3.2 result by more than 0.50 ms. None repeated for the same camera and mode in the other order. Both 180-frame runs were faster throughout. With unchanged steady draw counts and no local shadow redraws, these results support the motion optimization but do not establish a steady playback speedup.
 
+### Future work — Static scene objects
+
+Investigate an opt-in **Static** setting for objects such as walls that are expected to stay fixed in world space during playback. Keep existing objects movable by default. Evaluate two savings independently.
+
+- **CPU checks.** Track changes when they occur so fixed casters can skip repeated transform comparisons for unchanged lights.
+- **GPU draws.** R3.3 still redraws every caster in each affected layer. For a fixed local light, test caching static depth per layer. When the table moves, restore that depth in the affected layers and draw all movable casters there. This should remove the previous table shadow while retaining the walls.
+
+Invalidate affected data on edits, ancestor motion, reparenting, geometry or casting changes and light projection changes. If animation or a script moves a static object, fall back to movable handling and clear stale coverage. Compare CPU time, shadow draws, GPU time, extra memory and depth copy cost against the R3.7 moving-table and stationary controls. Require first-frame agreement with full redraws.
+
+Consider reusing the mobility information for spatial indexing, batching and R6 bake eligibility. Keep bake participation independently selectable.
+
 ### Reproduce R3.3
 
 Use the [R3.2 setup](#reproduce-r32) and a fresh output directory. Run the browser tests sequentially.
