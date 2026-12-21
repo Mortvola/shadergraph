@@ -20,7 +20,7 @@ function interpolate(a: OutlinePoint, b: OutlinePoint, t: number): OutlinePoint 
   return { x: (1 - t) * a.x + t * b.x, z: (1 - t) * a.z + t * b.z };
 }
 
-function split([a, b, c, d]: Cubic, t: number): [Cubic, Cubic] {
+export function splitOutlineCubic([a, b, c, d]: Cubic, t: number): [Cubic, Cubic] {
   const ab = interpolate(a, b, t), bc = interpolate(b, c, t), cd = interpolate(c, d, t);
   const left = interpolate(ab, bc, t), right = interpolate(bc, cd, t);
   const middle = interpolate(left, right, t);
@@ -59,7 +59,7 @@ function extrema(curve: Cubic) {
   let previous = rounded(curve[0]);
   const end = rounded(curve[3]);
   return [...roots].sort((a, b) => a - b).filter(t => {
-    const point = rounded(split(curve, t)[0][3]);
+    const point = rounded(splitOutlineCubic(curve, t)[0][3]);
     if ((point.x === previous.x && point.z === previous.z) || (point.x === end.x && point.z === end.z)) {
       return false;
     }
@@ -155,7 +155,7 @@ export function sampleOutline(input: unknown): SampledOutline {
       throw new RangeError(`Outline edge ${edge + 1} exceeds subdivision depth ${maxSubdivisionDepth}`);
     }
     const middle = inside.length ? inside[Math.floor(inside.length / 2)] : (from + to) / 2;
-    const [left, right] = split(curve, inside.length ? (middle - from) / (to - from) : 0.5);
+    const [left, right] = splitOutlineCubic(curve, inside.length ? (middle - from) / (to - from) : 0.5);
     flatten(left, edge, from, middle, depth + 1, inside);
     flatten(right, edge, middle, to, depth + 1, inside);
   }

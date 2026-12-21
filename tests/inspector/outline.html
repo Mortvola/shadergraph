@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outline editor · R5</title>
+<style>
+  body { margin: 0; padding: 28px 14px; background: #eef1f5; color: #21364b; font: 14px/1.5 system-ui; }
+  main { margin: auto; max-width: 420px; background: white; padding: 18px; border-radius: 12px; }
+  h1 { margin: 0; font-size: 19px; }
+  p { color: #496079; }
+  footer { border-top: 1px solid #dbe1e8; margin-top: 16px; padding-top: 12px; }
+  footer button { margin-right: 6px; }
+</style>
+<main>
+  <h1>Outline editor</h1>
+  <p>Drag a knot or use the arrows to select one. The gold edge follows the selected knot.
+    Choose Curve and drag the green handle. Escape cancels an edit.</p>
+  <div id="editor"></div>
+  <footer>
+    <button id="undo">Undo</button><button id="redo">Redo</button>
+    <button id="reset">Reset</button>
+    <p>Isolated preview. Changes last until you reload this page.</p>
+  </footer>
+</main>
+<script type="module">
+  import { mountOutline } from './outline.jsx';
+  const editor = mountOutline(document.querySelector('#editor'), (index, length) => {
+    document.querySelector('#undo').disabled = !index;
+    document.querySelector('#redo').disabled = index === length - 1;
+  });
+  for (const action of ['undo', 'redo', 'reset']) document.querySelector('#' + action).onclick = editor[action];
+</script>
+</html>

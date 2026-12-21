@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.1.1 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.1.2 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -90,7 +90,7 @@ Resolve and freeze inputs when the effective definition changes. Supply an expli
 
 - [x] **R5.1.0** Defined the outline contract, units, handle convention, limits and fixtures below.
 - [x] **R5.1.1** [Validated and sampled outlines](#r511--validation-and-deterministic-sampling) in local metres without a GPU.
-- [ ] **R5.1.2** Implement the reusable outline editor and test add, split, delete, straight/curve conversion, handles, numeric entry and cancellation in isolation.
+- [x] **R5.1.2** Built and tested the [reusable outline editor](#r512--outline-editor) in isolation.
 - [ ] **R5.1.3** Verify editing and sampling together on a table-shaped fixture. Connect the production Inspector and persistence when R5.2 provides the first renderable consumer.
 
 ### R5.1.0 — Outline contract
@@ -124,10 +124,20 @@ Run `npm run test:outlines` without a GPU. The [contract tests](../tests/renderi
 
 ### R5.1.1 — Validation and deterministic sampling
 
-**December 21, 2026.** [sampleOutline](../src/Renderer/Drawables/Shapes/sampleOutline.ts) takes a complete definition and returns an immutable loop in local metres. It runs on the CPU when geometry changes. The editor and renderable Mesh remain future consumers.
+**December 21, 2026.** [sampleOutline](../src/Renderer/Drawables/Shapes/sampleOutline.ts) takes a complete definition and returns an immutable loop in local metres. It runs on the CPU when geometry changes. The outline editor uses this loop for its preview. Mesh integration follows in R5.2.
 
 - **Samples.** Each point stores float32 XZ coordinates, its zero-based outgoing source edge, the cubic or line parameter `t` in [0, 1) and cumulative chord distance in metres. Each authored knot occurs once at `t = 0`. Knot zero starts at distance zero. The perimeter includes the return to the seam. Boundaries use the sampled coordinates. Signed area is positive for counterclockwise traversal when plotting X right and Z up. Both windings retain authored order.
 - **Error bound.** After scaling, solve the cubic derivative on both axes and split at distinct interior extrema. Skip redundant extrema that coincide with a neighboring extremum or endpoint at GPU precision. Recursively halve the remaining spans with de Casteljau subdivision until all four controls lie within the tolerance of the finite rounded chord. Convexity bounds the entire span. Both kinds of splits count toward the depth limit. Stop with an error if rounding or the work limits prevent meeting tolerance.
 - **Topology.** Validate the actual float32 loop, including the closing edge. Reject collapsed segments, backtracking, zero area, nonadjacent crossings, touches and overlaps. A separate list sorted by minimum X prunes disjoint segment pairs without reordering samples. Diagnostics identify authored edges with one-based labels. The test covers the sampled polygon. Features smaller than the tolerance can disappear between samples, so tighten tolerance for fine features.
 
 Run `npm run test:outlines`. The [sampling tests](../tests/rendering/outline-sampling.test.mjs) check the original fixtures, off-center extrema, metre scaling, JSON repeatability, chord error against independent Bernstein evaluation, tangencies, both work limits and a 256-knot scalloped ring.
+
+### R5.1.2 — Outline editor
+
+Run `npm start` and open the [standalone editor](http://localhost:3000/tests/inspector/outline.html). Undo, Redo and Reset affect only this page. Reloading restores the starting square.
+
+- Select a knot by clicking it or using the arrows. The gold edge runs from that knot to the next, wrapping back to the first. Drag knots and green handles or enter local X and Z values in metres. Handles are offsets from the selected knot.
+- **Curve** adds handles at thirds along the edge. **Straighten** removes that pair. **Split** inserts a midpoint while preserving the curve. **Add** lets you place that new knot with a click. **Delete** joins the two neighbors with a straight edge.
+- The [editor](../src/Inspector/OutlineEditor.tsx) previews the validated sample and perimeter against a stable committed definition. Release the pointer, press Enter or leave a field to commit a valid change once. Escape cancels. Invalid geometry clears the preview and reports the problem. Changing the owner, replacing the definition or switching to read-only drops a pending edit.
+
+Run `npm run test:outlines` for the geometry checks, including cubic preservation across the seam. Run `npm run test:outline-editor` for the isolated browser checks, also included in `npm run test:inspector`. Production Inspector history and persistence follow with the first renderable consumer in R5.2.
