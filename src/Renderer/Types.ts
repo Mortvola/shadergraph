@@ -31,6 +31,9 @@ export interface RenderNodeInterface {
   parentNode: RenderNodeInterface | null;
 
   readonly active: boolean;
+  readonly isStatic: boolean;
+  readonly hasWorldMotion: boolean;
+  refreshMobility(): void;
 
   components: Set<ComponentInterface>;
 
@@ -298,6 +301,7 @@ export type SceneObjectComponent = ReflectionProbeProps | CameraProps | Animatio
   | ParticleSystemProps | LightProps | CubeProps | MeshProps
 
 export interface TransformPropsInterface extends PropsBaseInterface {
+  static: AuthoredProperty<boolean>;
   enabled: AuthoredProperty<boolean>;
   translate: PSVec3Type;
   rotate: PSVec3Type;

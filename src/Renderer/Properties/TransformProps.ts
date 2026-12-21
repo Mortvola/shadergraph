@@ -8,6 +8,7 @@ import { AuthoredProperty, PSVec3Type } from './Property';
 const fields = transformProperties.fields;
 
 class TransformProps extends PropsBase implements TransformPropsInterface {
+  readonly static: AuthoredProperty<boolean>;
   readonly enabled: AuthoredProperty<boolean>;
   readonly translate: PSVec3Type;
   readonly rotate: PSVec3Type;
@@ -15,6 +16,9 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
 
   constructor(descriptor?: Partial<TransformPropsDescriptor>) {
     super();
+    const fixed = descriptor?.static;
+    this.static = new AuthoredProperty(fixed === undefined ? undefined : fields.static.codec.decode(fixed),
+      fields.static.defaultValue);
     this.enabled = new AuthoredProperty(descriptor?.enabled, fields.enabled.defaultValue);
     const channel = (name: TransformChannel) => {
       const field = fields[name];
@@ -27,6 +31,9 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
   }
 
   applyModifications(descriptor: TransformPropsDescriptor, override: boolean) {
+    if (descriptor.static !== undefined) {
+      this.static.applyModifications(fields.static.codec.decode(descriptor.static), override);
+    }
     this.enabled.applyModifications(descriptor.enabled, override);
 
     if (descriptor.translate) {
@@ -48,6 +55,7 @@ class TransformProps extends PropsBase implements TransformPropsInterface {
     const scaleDescriptor = this.scale.toDescriptor(overridesOnly);
 
     const descriptor = {
+      static: this.static.toDescriptor(overridesOnly),
       enabled: this.enabled.toDescriptor(overridesOnly),
       translate: translateDescriptor ? [...translateDescriptor] : undefined,
       rotate: rotateDescriptor ? [...rotateDescriptor] : undefined,

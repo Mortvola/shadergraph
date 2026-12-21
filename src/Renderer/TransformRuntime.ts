@@ -1,4 +1,6 @@
 import type { Position, PositionPreview } from '../Animation/AnimationPlayer';
+import type { TransformPropsDescriptor } from '../Scene/Types/Types';
+import type { TransformPropsInterface } from './Types';
 import type RenderNode from './Drawables/SceneNodes/RenderNode';
 
 // Local transforms feed float32 render matrices. Validate the complete vector
@@ -35,6 +37,51 @@ export default class TransformRuntime {
   private readonly factors = [1, 1, 1];
   private localEnabled = true;
   private preview?: TransformPreview;
+  private moved = false;
+  private syncing = false;
+
+  get isStatic() { return this.node.isStatic; }
+
+  private refreshMobility() {
+    const pose = this.preview;
+    const bound = pose && ((pose.position && pose.positionMask !== 0) || (pose.rotation && pose.rotationMask !== 0)
+      || (pose.scale && pose.scaleMask !== 0));
+    this.node.setTransformMoving(this.moved || !!bound);
+  }
+
+  // Runtime writes remain movable until a complete authored restore, even if
+  // a script moves back or a sparse editor edit arrives in the same session.
+  private movedAtRuntime() {
+    if (this.syncing || this.moved) return;
+    this.moved = true;
+    this.node.setTransformMoving(true);
+  }
+
+  syncAuthored(props?: TransformPropsInterface, patch?: TransformPropsDescriptor) {
+    this.syncing = true;
+    try {
+      if (!patch || patch.enabled !== undefined) this.enabled = props?.enabled.get() ?? true;
+      if (!patch || patch.translate) {
+        const v = props?.translate.get();
+        this.setPosition(v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0);
+      }
+      if (!patch || patch.rotate) {
+        const v = props?.rotate.get();
+        this.setRotation(v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0);
+      }
+      if (!patch || patch.scale) {
+        const v = props?.scale.get();
+        this.setScale(v?.[0] ?? 1, v?.[1] ?? 1, v?.[2] ?? 1);
+      }
+      if (!patch || patch.static !== undefined) this.node.setStatic(props?.static.get() ?? false);
+      if (!patch && this.moved) {
+        this.moved = false;
+        this.refreshMobility();
+      }
+    } finally {
+      this.syncing = false;
+    }
+  }
 
   constructor(private readonly node: RenderNode) {
     node.bindPosition(this.offset, this);
@@ -58,6 +105,7 @@ export default class TransformRuntime {
   setPosition(x: number, y: number, z: number) {
     checkVector(x, y, z);
     if (this.offset[0] === x && this.offset[1] === y && this.offset[2] === z) return;
+    this.movedAtRuntime();
     this.offset[0] = x;
     this.offset[1] = y;
     this.offset[2] = z;
@@ -70,6 +118,7 @@ export default class TransformRuntime {
     const nextX = x === 0 ? offset[0] : translated(offset[0], x);
     const nextY = y === 0 ? offset[1] : translated(offset[1], y);
     const nextZ = z === 0 ? offset[2] : translated(offset[2], z);
+    this.movedAtRuntime();
     if (x !== 0) offset[0] = nextX;
     if (y !== 0) offset[1] = nextY;
     if (z !== 0) offset[2] = nextZ;
@@ -78,6 +127,8 @@ export default class TransformRuntime {
 
   setRotation(x: number, y: number, z: number) {
     checkVector(x, y, z);
+    if (this.angles[0] === x && this.angles[1] === y && this.angles[2] === z) return;
+    this.movedAtRuntime();
     this.angles[0] = x;
     this.angles[1] = y;
     this.angles[2] = z;
@@ -86,6 +137,8 @@ export default class TransformRuntime {
 
   setScale(x: number, y: number, z: number) {
     checkVector(x, y, z);
+    if (this.factors[0] === x && this.factors[1] === y && this.factors[2] === z) return;
+    this.movedAtRuntime();
     this.factors[0] = x;
     this.factors[1] = y;
     this.factors[2] = z;
@@ -135,6 +188,7 @@ export default class TransformRuntime {
     if (preview?.rotation || previous?.rotation) this.applyRotation();
     if (preview?.scale || previous?.scale) this.applyScale();
     if (preview?.components?.enabled || previous?.components?.enabled) this.applyEnabled();
+    if (previous !== preview) this.refreshMobility();
   }
 
   private applyEnabled() {

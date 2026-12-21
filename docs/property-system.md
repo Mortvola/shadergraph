@@ -232,9 +232,9 @@ Changing `castShadows` updates the bound drawable directly. A material switch st
 
 ## Milestone 6.3 — Transform runtime
 
-Transform retains the stored fields `translate`, `rotate`, `scale` and `enabled`. Existing scenes need no migration. The Inspector displays degrees and stores radians. Each vector has one prefab override, so applying or reverting Translate affects all three axes. Enabled has its own blue label and menu. Axis edits retain their existing history grouping and a viewport drag commits once on release. Editing a field synchronizes only that field to live state.
+Transform stores `translate`, `rotate`, `scale`, `enabled` and the optional [Static setting](rendering-r6.md#r61--static-scene-objects). Existing scenes need no migration. The Inspector displays degrees and stores radians. Each vector has one prefab override, so applying or reverting Translate affects all three axes. Enabled and Static each have their own blue override label and menu. Axis edits retain their existing history grouping and a viewport drag commits once on release. Editing a field synchronizes only that field to live state.
 
-Each placement exposes a [live transform](../src/Renderer/TransformRuntime.ts) through `node.transformRuntime`. Read the local XYZ vectors through `position`, `rotation` (radians) and `scale`. Treat these views as read-only. Use `setPosition(x, y, z)`, `translateBy(dx, dy, dz)`, `setRotation(x, y, z)` and `setScale(x, y, z)` to trigger invalidation. Set `enabled` locally and read `active` for effective activation through the hierarchy.
+Each placement exposes a [live transform](../src/Renderer/TransformRuntime.ts) through `node.transformRuntime`. Read the local XYZ vectors through `position`, `rotation` (radians) and `scale`. Treat these views as read-only. Use `setPosition(x, y, z)`, `translateBy(dx, dy, dz)`, `setRotation(x, y, z)` and `setScale(x, y, z)` to trigger invalidation. Set `enabled` locally and read `active` for effective activation through the hierarchy. Read `isStatic` for effective world-space mobility. The stored `static` flag defaults to false and is authoring-only. Ancestor motion suspends eligibility even through unchecked groups. Ancestor flags have no effect on their own.
 
 Live writes bypass prefab resolution, saves and undo history. Animation masks only keyed axes. Removing a track exposes the latest live values. Pause and resume preserve live changes. Starting and stopping scene playback restore authored values.
 
@@ -719,7 +719,7 @@ The [persistence and runtime audit](property-cleanup.md) traces component callba
 
 ## Milestone 10.1 — Transform persistence cleanup
 
-[TransformProps](../src/Renderer/Properties/TransformProps.ts) uses [AuthoredProperty](../src/Renderer/Properties/Property.ts) for Enabled and the three vectors. Values and override flags remain observable to the Inspector. Construction and replacement register **zero Transform autosave reactions**, down from four per component. Fields that still depend on change callbacks, including particle modules that attach them after construction, retain the existing `Property` behavior.
+[TransformProps](../src/Renderer/Properties/TransformProps.ts) uses [AuthoredProperty](../src/Renderer/Properties/Property.ts) for Enabled, Static and the three vectors. Values and override flags remain observable to the Inspector. Construction and replacement register **zero Transform autosave reactions**, down from four per component. Fields that still depend on change callbacks, including particle modules that attach them after construction, retain the existing `Property` behavior.
 
 [SceneObject.updateComponent](../src/Scene/Types/SceneObject.ts) explicitly synchronizes the changed channels through `transformChanged`. For example, applying a Scale patch leaves a script's live position intact. Rebuilding the component restores all channels. Applying a patch alone does not queue a save.
 
@@ -803,7 +803,7 @@ Each save reads the confirmed name when its turn arrives. A rejected rename repo
 
 [Scene](../src/Scene/Types/Scene.ts) now persists component edits through explicit field batches and transform commands. Placement edits start from the last confirmed local override and update only the requested fields. The editor no longer accepts arbitrary whole-component saves. Names, component presence, Apply, Revert and history keep their dedicated operations and existing storage formats.
 
-A failed field write restores the confirmed value or rebases an active preview. Transform recovery rebuilds the affected placement and reapplies pending Enabled edits, previews and axis changes. The [save queue](../src/State/SaveQueue.ts) serializes requests and reports errors by key. Scene and project navigation still wait for pending writes. Scene edits no longer leave failed drafts that require a discard prompt. Material saves retain per-material errors and retry behavior.
+A failed field write restores the confirmed value or rebases an active preview. Transform recovery rebuilds the affected placement and reapplies pending Enabled and Static edits, previews and axis changes. The [save queue](../src/State/SaveQueue.ts) serializes requests and reports errors by key. Scene and project navigation still wait for pending writes. Scene edits no longer leave failed drafts that require a discard prompt. Material saves retain per-material errors and retry behavior.
 
 The [integration tests](scene-history-testing.md#scene-save-recovery) cover the affected write paths. Historical particle fixtures go directly into the temporary database so the current editor never needs to write obsolete data.
 

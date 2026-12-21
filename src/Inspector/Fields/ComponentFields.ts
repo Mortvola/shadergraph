@@ -7,15 +7,19 @@ export const cubeFields = {
   castShadows: inspectorField(ComponentType.Cube, 'castShadows', { label: 'Cast Shadows' }, cubeTarget),
 };
 
-export const enabledField = inspectorField(ComponentType.Transform, 'enabled', { label: 'Enabled' },
-  ({ enabled }, _path, node) => ({
+function transformFlag(key: 'enabled' | 'static', label: string) {
+  return inspectorField(ComponentType.Transform, key, { label }, (owner, path, node) => ({
     field: {
-      get: () => enabled.get(),
-      get override() { return enabled.override; },
+      get: () => owner[path].get(),
+      get override() { return owner[path].override; },
       replace: (value, override) =>
-        node.sceneObject.updateComponent(ComponentType.Transform, { enabled: value }, override),
+        node.sceneObject.updateComponent(ComponentType.Transform, { [path]: value }, override),
     },
   }));
+}
+
+export const enabledField = transformFlag('enabled', 'Enabled');
+export const staticField = transformFlag('static', 'Static');
 
 const player = ComponentType.AnimationPlayer;
 export const playerFields = {

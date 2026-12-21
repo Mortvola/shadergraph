@@ -6,6 +6,7 @@ import type ReflectionProbeProps from '../Renderer/Properties/ReflectionProbePro
 import type { ProbeSettings } from '../Renderer/Properties/ReflectionProbeProps';
 import type MeshProps from '../Renderer/Properties/MeshProps';
 import type CubeProps from '../Renderer/Properties/CubeProps';
+import type TransformProps from '../Renderer/Properties/TransformProps';
 import type SceneNode from './Types/SceneNode';
 import type { SceneInterface } from './Types/Types';
 
@@ -21,6 +22,12 @@ export function probeSettings(props: ReflectionProbeProps): ProbeSettings {
     enabled: props.enabled.get(), sizeX: props.sizeX.get(), sizeY: props.sizeY.get(), sizeZ: props.sizeZ.get(),
     fadeDistance: props.fadeDistance.get(), intensity: props.intensity.get(),
   };
+}
+
+// Mobility is an optimization hint. Changing it cannot change a captured pixel.
+function capturePose(node: SceneNode) {
+  const props = node.sceneObject.components.Transform as TransformProps | undefined;
+  return props && [[...props.translate.get()], [...props.rotate.get()], [...props.scale.get()]];
 }
 
 // Only authored values are observed. A camera, particle or empty branch contributes
@@ -61,7 +68,7 @@ function dependencies(root: SceneNode) {
     }
     for (const child of node.children) visit(child);
     if (items.length !== start) {
-      items.push([node.sceneId, node.id, c.Transform?.toDescriptor(false), items.length - start]);
+      items.push([node.sceneId, node.id, capturePose(node), items.length - start]);
     }
   }
   visit(root);
@@ -143,7 +150,7 @@ export default class SceneProbeRuntime {
 
   private observePlacement(node: SceneNode) {
     for (let n: SceneNode | undefined = node; n; n = n.parent) {
-      n.sceneObject.components.Transform?.toDescriptor(false);
+      capturePose(n);
     }
   }
 

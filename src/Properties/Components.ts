@@ -39,6 +39,7 @@ export const lightProperties = defineComponent('Light', {
 
 export const transformProperties = defineComponent('Transform', {
   enabled: field(flag, true, animated(transformAnimation.enabled)),
+  static: field(flag, false),
   translate: field(vector3, [0, 0, 0], animated(transformAnimation.translate)),
   rotate: field(vector3, [0, 0, 0], animated(transformAnimation.rotate)),
   scale: field(vector3, [1, 1, 1], animated(transformAnimation.scale)),

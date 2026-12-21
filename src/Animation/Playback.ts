@@ -348,6 +348,19 @@ export default class Playback {
     return { sources, groups, clips, invalid, ambiguous, missing };
   }
 
+  // Hold transform targets movable between keys and while paused, even
+  // before the first sampled pose. Only binding changes visit this list.
+  private replaceTargets(next = new Map<SceneNode, Destination<Source>>()) {
+    for (const node of this.targets.keys()) {
+      if (!next.has(node)) node.renderNode.setTransformBound(false);
+    }
+    for (const [node, dest] of next) {
+      node.renderNode.setTransformBound(!!(dest.translate || dest.rotate || dest.scale));
+    }
+    this.targets = next;
+    this.destinations = [...next.values()];
+  }
+
   private rebuild(layout: ReturnType<Playback['layout']>, bindings: Map<SceneNode, Binding>, solo: boolean) {
     const old = this.sources;
     const { sources, groups } = layout;
@@ -391,8 +404,7 @@ export default class Playback {
         if (node.positionPreview === overlay) node.setPositionPreview();
         this.overlays.delete(node);
       }
-      this.targets = targets;
-      this.destinations = [...targets.values()];
+      this.replaceTargets(targets);
       this.sources = sources;
       this.notify();
       if (resetSimulation) this.simulation.invalidate();
@@ -467,8 +479,7 @@ export default class Playback {
         this.warning = '';
         this.catchingUp = false;
         this.sources.clear();
-        this.targets.clear();
-        this.destinations = [];
+        this.replaceTargets();
         this.spanChanged.reportChanged();
       });
     }
@@ -602,8 +613,7 @@ export default class Playback {
     }
     this.emitters = [];
     this.sources.clear();
-    this.targets.clear();
-    this.destinations = [];
+    this.replaceTargets();
     this.savedSources = undefined;
     this.previous = undefined;
     this.simulation.invalidate();

@@ -94,7 +94,7 @@ class SceneNode {
   private readonly liveTransform = new TransformRuntime(this.renderNode);
   private activation?: ReturnType<typeof createAtom>;
 
-  get transformRuntime(): Omit<TransformRuntime, 'setPreview' | 'beginPosePreview' | 'positionDirty'> {
+  get transformRuntime(): Omit<TransformRuntime, 'setPreview' | 'beginPosePreview' | 'positionDirty' | 'syncAuthored'> {
     return this.liveTransform;
   }
 
@@ -569,20 +569,7 @@ class SceneNode {
   // Editor synchronization is sparse so an unrelated edit never resets a live channel.
   transformChanged(patch?: TransformPropsDescriptor) {
     const props = this.sceneObject.components[ComponentType.Transform] as TransformPropsInterface | undefined;
-    const live = this.liveTransform;
-    if (!patch || patch.enabled !== undefined) live.enabled = props?.enabled.get() ?? true;
-    if (!patch || patch.translate) {
-      const v = props?.translate.get();
-      live.setPosition(v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0);
-    }
-    if (!patch || patch.rotate) {
-      const v = props?.rotate.get();
-      live.setRotation(v?.[0] ?? 0, v?.[1] ?? 0, v?.[2] ?? 0);
-    }
-    if (!patch || patch.scale) {
-      const v = props?.scale.get();
-      live.setScale(v?.[0] ?? 1, v?.[1] ?? 1, v?.[2] ?? 1);
-    }
+    this.liveTransform.syncAuthored(props, patch);
   }
 
   changeName(name: string) {

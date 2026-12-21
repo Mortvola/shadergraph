@@ -69,4 +69,40 @@ export async function verifyTransform({ select, check, settle, field, type, fini
   check(server.writes.length === prior + 1, 'Changing selection did not finish the original edit');
   await scene.pendingSaves;
   check(vector(first, 'rotate')[1] === Math.PI && vector(second, 'rotate')[1] === 0, 'Selection redirected an edit');
+
+  const fixed = () => axis('Static');
+  async function toggle() {
+    fixed().click();
+    await scene.pendingSaves;
+    await settle();
+  }
+  await select(scene.root);
+  check(!fixed().checked, 'Older scenes must load movable');
+  await toggle();
+  check(scene.root.renderNode.isStatic && !first.parent.renderNode.isStatic, 'Implicit descendant edit');
+  await select(first);
+  await toggle();
+  check(blue('Static') && first.renderNode.isStatic && !second.sceneObject.components.Transform.static.get(),
+    'Expected an independent static placement under an unchecked parent');
+  await menu('Static', 'Revert Override');
+  check(!fixed().checked && !blue('Static'), 'Static override did not revert');
+  await history('undo');
+  check(fixed().checked && blue('Static'), 'Static override undo');
+  await menu('Static', 'Apply to Lamp');
+  check(!blue('Static') && second.sceneObject.components.Transform.static.get(), 'Static apply did not propagate');
+  await history('undo');
+  check(blue('Static') && !second.sceneObject.components.Transform.static.get(), 'Undo static apply');
+  await select(first.parent);
+  const button = [...document.querySelectorAll('button')].find(el => el.textContent === 'Apply to descendants');
+  check(button, 'Missing explicit descendant action');
+  button.click();
+  await scene.pendingSaves;
+  await settle();
+  check(!first.sceneObject.components.Transform.static.get(), 'Descendant did not inherit requested setting');
+  await history('undo');
+  check(first.sceneObject.components.Transform.static.get(), 'Undo descendant edit');
+  const saved = await server.load();
+  check(saved.root.renderNode.isStatic
+    && saved.root.children[0].children[0].transformRuntime.isStatic,
+    'Static placement lost on reload');
 }

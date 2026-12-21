@@ -1,6 +1,6 @@
 # R6 — Static objects and indirect lighting
 
-**R6.0 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Measurements](../tests/performance/rendering-r6.0.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.1.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Measurements](../tests/performance/rendering-r6.0.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
 R6.0 establishes a control and a design for evaluating changes. It leaves the renderer, scene data and editor unchanged. Start with mobility and measure shadow reuse independently. Choose an indirect lighting technique at R6.3. The later baking steps describe the candidate workflow if lightmaps justify their cost.
 
@@ -72,9 +72,29 @@ Two additional isolated runs reproduced the hashes, samples and submission count
 
 ### R6.1 — Static scene objects
 
-Add opt-in Static through the normal property, serialization, prefab override and undo paths. Missing values mean movable. Keep the flag per placement. Offer explicit descendant edits separately. World-space stability depends on ancestors. Track effective mobility at load and on change, including reparenting and animation binding. Keep casting, receiving and future bake participation independent. Defer spatial indexing and batching changes until measured.
+**Implemented.** In the Inspector, select **Transform → Static** for an object expected to stay fixed in world space during playback. Existing objects default to movable. The scene root and grouping nodes can remain unchecked. A movable child such as the coffee table can still move independently beneath a static parent.
 
-If a script, animation or preview moves a fixed parent, invalidate affected descendants before drawing and treat them as movable for that session. Use runtime dirty tracking with no persistent writes, notifications to authoring tools or undo entries. Restore eligibility only after validating the original state. Test nested prefabs, duplicate placements, stop and reload.
+The checkbox changes one placement. **Apply to descendants** copies its current value to editable descendants, including nested prefab placements. Unchanged values are skipped. Each changed placement uses its own save and undo entry. A failed save rolls back that placement independently. The usual blue label menu applies or reverts a prefab override. An explicit false override can keep a movable instance of a static prefab.
+
+[TransformRuntime](../src/Renderer/TransformRuntime.ts) exposes read-only `isStatic`. [RenderNode](../src/Renderer/Drawables/SceneNodes/RenderNode.ts) caches world-space motion and propagates changes through affected descendants until that motion state stops changing. Reparenting checks the new parent immediately. No scene scan or authoring property lookup runs on unchanged frames.
+
+- Live position, rotation or scale changes demote that subtree until a full authored restore, including Stop. Moving back or pausing cannot clear the demotion. Runtime changes leave the checkbox, saves and undo history alone.
+- [Playback](../src/Animation/Playback.ts) excludes bound transform targets between samples and while paused. A temporary pose also excludes its subtree until release restores the live transform. Independent runtime movement still prevents eligibility. Color and activation tracks alone leave mobility unchanged.
+- Authored poses can change while Static stays checked. Consumers must check world revisions as well as mobility. Static does not change casting, light reception, reflection capture inputs or bake participation. Shadow reuse begins in R6.2.
+
+Run `npm run test:scene-history` for persistence, transforms, runtime isolation and playback. Run `npm run test:inspector` for nested prefab controls, override actions and descendant edits. For a manual check, mark an ancestor static, apply to descendants, then clear Static on one child. Reload and check that its siblings still have their authored flags. Animate the parent and stop playback. The authored settings should remain unchanged.
+
+The R6.1 Music Room rerun matched all three R6.0 image hashes, lighting samples, uploads, draw counts and 16 shadow comparisons. Stationary and moving GPU p95 measured 12.911 and 13.173 ms. Host p95 measured 1.7 and 2.1 ms. No interval exceeded 25 ms. This is a compatibility check on the unchanged scene.
+
+### R6.1.1 — Independent static object eligibility
+
+**Implemented.** The Static checkbox belongs to one placement. A checked wall under an unchecked room qualifies as static while the room is stationary. Changing a parent's checkbox alone leaves child eligibility unchanged. **Apply to descendants** remains an explicit edit.
+
+Runtime movement, a transform animation binding or an active pose preview suspends static eligibility throughout the affected subtree, including through unchecked intermediate nodes. Releasing one source of motion cannot restore eligibility while another remains. Reparenting checks the new branch immediately. A script moving an object back to its starting position still requires an authored reset. These checks run on changes and introduce no per-frame hierarchy traversal.
+
+To verify, leave the scene and room unchecked, mark one wall Static, save and reopen. Check that only the wall is marked and that no ancestor warning appears. The history tests verify effective eligibility during parent movement, reparenting, overlapping previews and reset. Shadow caching remains R6.2 work.
+
+Two compatibility runs matched the R6.0 hashes, lighting samples, uploads, submissions and shadow controls. Stationary GPU p95 was 15.401 and 14.418 ms. Moving GPU p95 was 15.073 and 14.156 ms. Both trials stayed below 16.67 ms with zero intervals above 25 ms, but exceeded the archived GPU p95 by more than 0.50 ms. The cause is unconfirmed. Include paired unchanged controls when measuring R6.2.
 
 ### R6.2 — Static shadow caching
 

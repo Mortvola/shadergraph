@@ -21,6 +21,39 @@ class RenderNode implements RenderNodeInterface {
 
   parentNode: RenderNodeInterface | null = null;
 
+  // Static is a placement choice. Only actual or bound motion crosses an
+  // unchecked grouping node. Authored pose edits still use worldRevision.
+  private fixedLocal = false;
+  private movingLocal = false;
+  private movingWorld = false;
+  private transformBound = false;
+
+  get isStatic() { return this.fixedLocal && !this.movingWorld; }
+  get hasWorldMotion() { return this.movingWorld; }
+
+  setStatic(value: boolean) {
+    this.fixedLocal = value;
+  }
+
+  setTransformMoving(moving: boolean) {
+    if (this.movingLocal === moving) return;
+    this.movingLocal = moving;
+    this.refreshMobility();
+  }
+
+  setTransformBound(bound: boolean) {
+    if (this.transformBound === bound) return;
+    this.transformBound = bound;
+    this.refreshMobility();
+  }
+
+  refreshMobility() {
+    const moving = this.movingLocal || this.transformBound || (this.parentNode?.hasWorldMotion ?? false);
+    if (moving === this.movingWorld) return;
+    this.movingWorld = moving;
+    for (const child of this.nodes) child.refreshMobility();
+  }
+
   private localEnabled = true;
   onEnabledChange?: () => void;
 
@@ -226,6 +259,7 @@ class RenderNode implements RenderNodeInterface {
     }
     this.nodes.push(node);
     node.parentNode = this;
+    node.refreshMobility();
     node.invalidateWorld();
     this.markBranch();
 
@@ -238,6 +272,7 @@ class RenderNode implements RenderNodeInterface {
     this.nodes.splice(index, 1);
 
     node.parentNode = null;
+    node.refreshMobility();
     node.invalidateWorld();
 
     node.sceneGraph?.nodeRemoved(node, keepBatches)

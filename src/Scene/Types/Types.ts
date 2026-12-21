@@ -320,6 +320,7 @@ export type TransformPatch = Partial<Record<TransformChannel, readonly [number, 
 export type InitialTransform = Required<Pick<TransformPatch, 'translate' | 'rotate'>>;
 
 export type TransformPropsDescriptor = {
+  static?: boolean;
   enabled?: boolean;
   translate?: number[];
   rotate?: number[];

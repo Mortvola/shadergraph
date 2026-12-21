@@ -330,7 +330,7 @@ const lifetimeModules = {
 
 class HeadlessSceneObject {
   static fromDescriptor({ id, name }, components) {
-    const defaults = { enabled: true, translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
+    const defaults = { enabled: true, static: false, translate: [0, 0, 0], rotate: [0, 0, 0], scale: [1, 1, 1] };
     const values = { ...defaults, ...components.get('Transform') };
     const transform = Object.fromEntries(Object.keys(values).map((channel) => [
       channel, { get: () => values[channel], override: false },
@@ -1541,8 +1541,13 @@ test('descriptor snapshots stay independent of live property, light, particle an
 
 test('Transform schema preserves atomic channels, zero scale and explicit disablement', () => {
   const schema = componentDefinitions.createPropertyRegistry().find('Transform');
-  assert.ok(schema.entries.every(field => field.animatable && field.scriptReadable && field.scriptWritable));
-  const patch = { scale: [0, 1, -2], enabled: false };
+  const fixed = schema.entries.find(field => field.path[0] === 'static');
+  assert.ok(fixed.serializable && fixed.overridable && !fixed.animatable && !fixed.scriptWritable);
+  assert.ok(schema.entries.every(field => field === fixed
+    || (field.animatable && field.scriptReadable && field.scriptWritable)));
+  assert.equal(schema.decode().static, false);
+  assert.throws(() => schema.decode({ static: 1 }), /Transform.static/);
+  const patch = { scale: [0, 1, -2], enabled: false, static: false };
   const sparse = schema.encodeOverrides(schema.decodeOverrides(patch));
   assert.deepEqual(JSON.parse(JSON.stringify(sparse)), patch);
   assert.throws(() => schema.decode({ translate: [1, 2] }), /Transform.translate/);
@@ -1557,6 +1562,61 @@ function transformNode(id, transform = {}, extra = {}) {
   );
   return new SceneNode.default(id, 1, object, { meshErrors: new Map() });
 }
+
+test('static membership and world revisions invalidate independently in the render graph', () => {
+  const graph = new SceneGraph();
+  const parent = transformNode(1, { static: true });
+  const child = transformNode(2, { static: true });
+  const other = transformNode(3);
+  parent.addNode(child);
+  graph.addNode(parent.renderNode);
+  graph.addNode(other.renderNode);
+  graph.updateTransforms();
+  const rev = child.renderNode.worldRevision;
+  assert.equal(child.renderNode.isStatic, true);
+  parent.sceneObject.updateComponent('Transform', { static: false }, false);
+  assert.equal(parent.renderNode.isStatic, false);
+  assert.equal(child.renderNode.isStatic, true);
+  parent.sceneObject.updateComponent('Transform', { static: true }, false);
+  assert.equal(child.renderNode.worldRevision, rev);
+  parent.sceneObject.updateComponent('Transform', { translate: [3, 0, 0] }, false);
+  assert.equal(child.renderNode.isStatic, true);
+  assert.equal(child.renderNode.worldRevision, rev + 1);
+  assert.equal(child.transformRuntime.worldMatrix[12], 3);
+  other.addNode(child);
+  assert.equal(child.renderNode.isStatic, true);
+  assert.equal(child.transformRuntime.worldMatrix[12], 0);
+});
+
+test('unchecked groups propagate motion independently of their own static flags', () => {
+  const root = transformNode(1);
+  const group = transformNode(2);
+  const wall = transformNode(3, { static: true });
+  const sibling = transformNode(4, { static: true });
+  root.addNode(group);
+  group.addNode(wall);
+  root.addNode(sibling);
+  assert.equal(wall.transformRuntime.isStatic, true);
+  const pose = group.beginPosePreview();
+  assert.equal(wall.transformRuntime.isStatic, false);
+  assert.equal(sibling.transformRuntime.isStatic, true);
+  root.transformRuntime.translateBy(1, 0, 0);
+  pose.release();
+  assert.equal(wall.transformRuntime.isStatic, false);
+  assert.equal(sibling.transformRuntime.isStatic, false);
+  group.transformRuntime.setScale(2, 1, 1);
+  root.transformChanged();
+  assert.equal(sibling.transformRuntime.isStatic, true);
+  assert.equal(wall.transformRuntime.isStatic, false);
+  group.resetRuntime();
+  assert.equal(wall.transformRuntime.isStatic, true);
+  root.renderNode.setTransformBound(true);
+  assert.equal(wall.transformRuntime.isStatic, false);
+  group.sceneObject.updateComponent('Transform', { static: true }, false);
+  assert.equal(wall.transformRuntime.isStatic, false);
+  root.renderNode.setTransformBound(false);
+  assert.equal(wall.transformRuntime.isStatic, true);
+});
 
 test('world queries coalesce writes, skip unchanged branches and refresh cube bounds after a move', () => {
   const graph = new SceneGraph();
@@ -1657,7 +1717,7 @@ test('manual particle matrices retain billboard rotation and size across scene u
 });
 
 test('sparse transform tracks mask only keyed axes while paused and reset live state on stop', async () => {
-  const node = transformNode(1, { translate: [3, 4, 5] }, {
+  const node = transformNode(1, { static: true, translate: [3, 4, 5] }, {
     AnimationPlayer: { autoplay: 1 },
   });
   const track = (property, axis, value) => ({
@@ -1667,8 +1727,10 @@ test('sparse transform tracks mask only keyed axes while paused and reset live s
   const clip = { duration: 2, tracks: [track('translate', 'x', 7), track('rotate', 'z', 2), track('scale', 'y', 3)] };
   const playback = new playbackModule.default(node, { find: () => ({ clip }) });
   const live = node.transformRuntime;
+  assert.equal(live.isStatic, true);
   live.setPosition(100, 0, 0);
   playback.seek(0);
+  assert.equal(live.isStatic, false);
   assert.deepEqual([...live.position], [3, 4, 5]);
   live.setPosition(9, 10, 11);
   live.setRotation(1, 2, 3);
@@ -1687,6 +1749,7 @@ test('sparse transform tracks mask only keyed axes while paused and reset live s
   assert.deepEqual([...node.renderNode.angles], [1, 2, 3]);
   assert.deepEqual([...node.renderNode.scale], [4, 5, 6]);
   playback.stop();
+  assert.equal(live.isStatic, true);
   assert.deepEqual([...live.position], [3, 4, 5]);
   assert.deepEqual([...node.renderNode.scale], [1, 1, 1]);
   assert.deepEqual([...node.renderNode.angles], [0, 0, 0]);
@@ -5319,6 +5382,88 @@ test('a dragged position saves as one edit after release and can be cancelled', 
   }
 });
 
+test('static placements follow hierarchy changes, runtime poses and authored restores', async t => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  t.after(() => db.end());
+  const main = await createScene(db, 'Static room');
+  const prefab = await createScene(db, 'Static wall');
+  for (const object of [main, prefab]) {
+    await db.query("insert into components(scene_object_id,type,props) values ($1,'Transform','{}')", [object.objectId]);
+  }
+  const scene = await PropertyScene.fromDescriptor(main);
+  const root = scene.root;
+  await scene.instantiatePrefab(prefab.id, root);
+  await scene.instantiatePrefab(prefab.id, root);
+  const [wall, copy] = root.children;
+  const set = (node, value) => scene.setComponentProperty(node, {
+    componentType: 'Transform', path: ['static'], grouping: 'discrete', defaultValue: false,
+    field: {
+      get: () => node.sceneObject.components.Transform.static.get(),
+      replace: (fixed, override) => node.sceneObject.updateComponent('Transform', { static: fixed }, override),
+    },
+  }, value);
+  assert.equal(root.transformRuntime.isStatic, false);
+  set(wall, true);
+  await scene.pendingSaves;
+  assert.equal(wall.sceneObject.components.Transform.static.override, true);
+  assert.equal(wall.renderNode.isStatic, true);
+  set(root, true);
+  await scene.pendingSaves;
+  assert.equal(wall.renderNode.isStatic, true);
+  assert.equal(copy.renderNode.isStatic, false);
+  await scene.stepSceneHistory('undo');
+  assert.equal(root.renderNode.isStatic, false);
+  assert.equal(wall.renderNode.isStatic, true);
+  await scene.stepSceneHistory('redo');
+  const reopened = await PropertyScene.fromDescriptor(main);
+  assert.deepEqual(reopened.root.children.map(n => n.transformRuntime.isStatic), [true, false]);
+  const saves = t.mock.method(scene.saves, 'enqueue');
+  const player = new playbackModule.default(root, {});
+  player.play();
+  const live = root.transformRuntime;
+  live.setPosition(...live.position);
+  live.setScale(...live.scale);
+  live.setRotation(...live.rotation);
+  assert.equal(wall.renderNode.isStatic, true);
+  live.translateBy(1, 0, 0);
+  assert.equal(wall.renderNode.isStatic, false);
+  live.translateBy(-1, 0, 0);
+  player.pause();
+  player.play();
+  assert.equal(wall.renderNode.isStatic, false);
+  player.stop();
+  assert.equal(wall.renderNode.isStatic, true);
+  for (const move of ['setScale', 'setRotation', 'setPosition']) {
+    live[move](2, 1, 1);
+    assert.equal(wall.transformRuntime.isStatic, false);
+    root.resetRuntime();
+    assert.equal(wall.transformRuntime.isStatic, true);
+  }
+  root.setPositionPreview({ position: [0, 0, 0], positionMask: 0, components: { enabled: [1] } });
+  assert.equal(wall.renderNode.isStatic, true);
+  root.setPositionPreview({ position: [0, 0, 0], positionMask: 0, rotation: [0, 0, 0], rotationMask: 1 });
+  assert.equal(wall.renderNode.isStatic, false);
+  root.setPositionPreview();
+  const pose = root.beginPosePreview();
+  assert.equal(wall.renderNode.isStatic, false);
+  live.setPosition(2, 0, 0);
+  pose.release();
+  assert.equal(wall.renderNode.isStatic, false);
+  root.resetRuntime();
+  copy.addNode(wall);
+  assert.equal(wall.renderNode.isStatic, true);
+  copy.transformRuntime.translateBy(1, 0, 0);
+  assert.equal(wall.renderNode.isStatic, false);
+  root.addNode(wall);
+  assert.equal(wall.renderNode.isStatic, true);
+  assert.equal(saves.mock.callCount(), 0);
+  assert.equal(root.sceneObject.components.Transform.static.get(), true);
+});
+
 test('Transform runtime is isolated across placements, field propagation, playback and history', async () => {
   const db = new Client({
     host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
@@ -5672,7 +5817,7 @@ test('component schemas cover every persisted animation field exactly once', () 
 
 test('camera color tracks affect presentation and release the sampled pose on Stop', async () => {
   const object = HeadlessSceneObject.fromDescriptor({ id: 1, name: 'Camera' }, new Map([
-    ['Transform', {}], ['AnimationPlayer', { autoplay: 1, speed: 1 }],
+    ['Transform', { static: true }], ['AnimationPlayer', { autoplay: 1, speed: 1 }],
   ]));
   object.components.Camera = new cameraModule.default({ colorPipeline: 'Linear HDR', exposureEV: -1 });
   const node = new SceneNode.default(1, 1, object, {});
@@ -5688,6 +5833,7 @@ test('camera color tracks affect presentation and release the sampled pose on St
   const shot = playback.timelineRevision;
   assert.ok(shot > initial);
   await playback.frame(0, { particleSystems: new Set(), updateTransforms() {} }, async () => {});
+  assert.equal(node.transformRuntime.isStatic, true);
   node.cameraRuntime.prepareView(view);
   assert.deepEqual(view.color, [4, 3100, -20]);
   assert.equal(node.cameraRuntime.whiteBalanceK, 6500);
