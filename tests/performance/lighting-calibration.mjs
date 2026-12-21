@@ -1,13 +1,11 @@
-/* global document, window, performance, Response, setTimeout */
+/* global document, window, performance, setTimeout */
+import { cleanSurfaces } from './clean-surfaces.mjs';
 import { gpu } from '../../src/Renderer/Gpu';
 import { check } from '../inspector/input.mjs';
 import { lightingReference } from '../rendering/lighting-reference.mjs';
 import { names, room, createViewport, waitForMeshes } from './room-fixture.mjs';
 
 const sources = ['Entrance fixture 3000 K', 'Adjoining room above partition', 'Adjoining room through passage'];
-// World geometry and texture bindings are unchanged. Replace the payloads of
-// the piano/window walls, hall plaster and both carpets only in the clean run.
-const textures = [658, 659, 711, 657, 712];
 const regions = {
   1: { wall: [210, 215, 90, 100], pianoShadow: [380, 408, 45, 95], score: [605, 315, 165, 72],
     standFeet: [149, 775, 168, 166] },
@@ -48,22 +46,7 @@ window.lightingCalibration = async clean => {
   const { device } = gpu;
   device.pushErrorScope('validation');
   const start = performance.now();
-  const fetch = window.fetch;
-  const replaced = new Set();
-  if (clean) {
-    const tile = document.createElement('canvas');
-    tile.width = tile.height = 16;
-    const ctx = tile.getContext('2d');
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, 16, 16);
-    const gray = await new Promise(resolve => tile.toBlob(resolve));
-    window.fetch = (url, options) => {
-      const id = Number(/^\/api\/textures\/(\d+)\/file$/.exec(url)?.[1]);
-      if (!textures.includes(id)) return fetch(url, options);
-      replaced.add(id);
-      return Promise.resolve(new Response(gray, { headers: { 'Content-Type': 'image/png' } }));
-    };
-  }
+  const { replaced, expected, restore } = await cleanSurfaces(clean);
   const study = await room(renderer, 21, 260, 1205);
   const images = window.calibrationImages = {};
   const measures = {}, settings = {};
@@ -85,7 +68,7 @@ window.lightingCalibration = async clean => {
       await new Promise(resolve => setTimeout(resolve, 10));
     }
     check(renderer.environment.intensity === 0 && !renderer.probeBinding, 'Expected nighttime control');
-    check(replaced.size === (clean ? textures.length : 0), 'Unexpected textures ' + [...replaced]);
+    check(replaced.size === expected, 'Unexpected textures ' + [...replaced]);
     const lights = study.scene.root.children.filter(n => n.lightRuntime && n.active);
     const nodes = sources.map(name => lights.find(n => n.sceneObject.name.get() === name));
     check(lights.length === 3 && nodes.every(Boolean), 'Unexpected active sources');
@@ -166,7 +149,7 @@ window.lightingCalibration = async clean => {
     return { keys: Object.keys(images), measures, settings, card, regions, white: warmWhite(),
       replaced: [...replaced].sort(), cameras: study.cameras, adapter: device.adapterInfo.architecture };
   } finally {
-    window.fetch = fetch;
+    restore();
     study.dispose();
     renderer.clearCanvas(canvas);
   }

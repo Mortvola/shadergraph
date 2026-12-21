@@ -79,7 +79,7 @@ The [R2 piano probe](rendering-r2.8.md#playback-results) already exceeded GPU bu
 - [x] **R3.3 — Shadow update cost.** Profile and reduce redundant caster submission and invalidation. Test motion, removal and unchanged lights before increasing quality.
 - [x] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
 - [x] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
-- [ ] **R3.6 — Contact and occlusion.** Compare no AO, SSAO and GTAO on clean surfaces. Isolate contact shadows. Inspect thin edges, halos, double darkening and temporal stability. Keep ceiling bounce and adjoining-room spill separate.
+- [x] **R3.6 — Contact and occlusion.** Compare no AO, SSAO and GTAO on clean surfaces. Isolate contact shadows. Inspect thin edges, halos, double darkening and temporal stability. Keep ceiling bounce and adjoining-room spill separate.
 - [ ] **R3.7 — Room review.** Repeat three views, camera sweeps, moving table, runtime edits and resource checks. Record quality defaults, regressions, deferred decisions and remaining R4 and R6 work.
 
 ### R3.1 room controls
@@ -390,3 +390,66 @@ node tests/performance/soft-shadow-results.mjs /tmp/r35-review
 ```
 
 Open `/tmp/r35-review/index.html` to compare the filters, step through the blinds crops and inspect the visibility profiles for each light and blocker gap. The room captures are local review files. The numerical profiles use linear GPU readback before display conversion.
+
+## R3.6 — Contact and occlusion
+
+### Lighting controls
+
+The [room trials](../tests/performance/occlusion-room.mjs) use the same physical entrance point at 1,800 lm and 3000 K, existing shadow filters and both adjoining-room lights. The window and hall stay dark. The trials add no ceiling bounce or probe. The saved HDR stays at zero in the night control. A separate 0.12 HDR diagnostic supplies measurable indirect light to PBR surfaces. This environment is a test input and does not model ceiling bounce.
+
+Use the [R3.1 texture substitutions](../tests/performance/clean-surfaces.mjs) for both carpets, the piano and window walls and hall plaster. Compare against the unchanged textures in a separate browser. Each comparison uses its own control. Replacing albedo changes reflectance, so cross-surface differences cannot isolate baked occlusion.
+
+The [test shaders](../tests/performance/occlusion-shader.mjs) read existing view-space positions at full resolution. They add no history buffers, blur or random jitter. They are experimental variants of the deferred combine pass.
+
+- **Control** retains material AO and shadow maps, with no additional screen-space effect.
+- **SSAO** samples a 12-tap spiral and estimates obscurance from the receiver cosine, weighted by distance.
+- **GTAO** integrates visible cosine-weighted arcs on three view-aligned slices, searching both sides twice. The 24-tap version uses four slices and three steps per side. Both normalize by the unobstructed arcs.
+- **AO composition** uses a 16 cm reach, a 64-pixel radius limit and 3 mm bias. Missing and off-screen samples leave visibility open. The lower of material and screen visibility affects diffuse environment light. Legacy Lit uses the estimate on its constant ambient term. Direct light, specular and spill gains stay unchanged.
+- **Contact only** takes eight steps over at most 12 cm toward the physical point. A hit must sit above the receiver plane and 3–25 mm in front of the ray in view depth. Fade the last 40% of the ray. Take the lower of map and ray visibility to avoid multiplying two estimates of the same shadow. Neither spill light receives this extra shadow. No trial stacks contact shadows with screen AO.
+
+### R3.6 results
+
+The [archive](../tests/performance/rendering-r3.6.json) contains the image hashes, patch measurements, camera sweep, edge profiles and timings. The three original night controls matched R3.3. Both timing orders reproduced all 15 clean HDR images. All seven project fingerprints remained unchanged.
+
+**Grounding and double darkening.** In the map camera's table-foot patch, every AO variant left the night image identical to its control. PBR had no environment light to occlude. Legacy Lit surfaces elsewhere still responded through their ambient term. With the diagnostic HDR, the table-foot patch averaged 66.01 on clean surfaces and 54.63 on original surfaces before adding screen effects. The table gives decreases in mean display RGB on a 0–255 scale, relative to each variant's own control.
+
+| Technique | Clean foot | Original foot | Clean stool | Clean stand, piano view |
+| --- | ---: | ---: | ---: | ---: |
+| SSAO 12 | 0.446 | 0.392 | 0.636 | 0.338 |
+| GTAO 12 | 0.206 | 0.174 | 0.370 | 0.319 |
+| GTAO 24 | 0.324 | 0.267 | 0.563 | 0.400 |
+| Contact 8 | 0.072 | 0.072 | 0.003 | 0.046 |
+
+The AO variants darken already shaded photographic surfaces as well as clean ones. Taking the lower visibility prevents compounding the material AO channel but cannot remove shadows in albedo. The clean piano-view wall control stayed unchanged. The contact pass made little difference at the feet, yet produced a dark border along the entrance mirror frame. Its largest channel difference in the clean night entrance view reached 208 levels. The wall patch beside the mirror stayed unchanged. Treat the border as a risk of excessive darkening around depth discontinuities.
+
+**Thin edges and halos.** The [synthetic WebGPU scan](../tests/performance/occlusion-edge.mjs) used the same shader functions on a plane at 1 m with 256 pixels per metre. Flat, missing and 50 cm nearer samples caused no darkening. A 2 cm step reduced visibility to a minimum of 0.759 for SSAO, 0.957 for GTAO 12 and 0.862 for GTAO 24. SSAO spread darkening out to 26 pixels from the edge, compared with 9 and 17 pixels for the two GTAO variants. These widths describe the measured footprint at a visibility threshold of 0.999. They do not establish a physically correct halo width.
+
+A two-pixel strip exposed gaps. GTAO 12 missed the first three adjacent pixels and GTAO 24 missed the first. The eight-step contact ray alternated between open and fully shadowed samples as the ray stepped over the strip. This predicts aliasing on thin geometry even though repeated frames are deterministic.
+
+**Motion.** Under the clean HDR control, shift the piano camera horizontally from −6 to +6 mm in 2 mm steps, then return to center. All 40 full-frame repeats were identical and all five center crops returned exactly. Mean darkening at the stand ranged from 0.319 to 0.355 for SSAO, 0.309 to 0.327 for GTAO 12, 0.387 to 0.410 for GTAO 24 and 0.045 to 0.046 for contact. Contact left the blinds patch unchanged. The changing crop includes different surface points, so these averages do not rule out shimmer in motion.
+
+### GPU cost and decision
+
+Chrome 159 on Metal 3, clean surfaces, 1400 × 1050, HDR intensity 0.12. Each view used 30 warmups and 21 interleaved GPU samples per variant. Reverse camera and pipeline order for the second run. No static local shadow maps rebuilt. These are isolated GPU frame timings with a matched control. They do not measure overlapping playback or the zero-HDR fast path.
+
+| Technique | GPU frame p95 across all views | Over 16.67 ms |
+| --- | ---: | ---: |
+| Control | 13.89–14.94 ms | 0 of 6 |
+| SSAO 12 | 16.58–17.89 ms | 5 of 6 |
+| GTAO 12 | 17.89–19.79 ms | 6 of 6 |
+| GTAO 24 | 20.71–22.22 ms | 6 of 6 |
+| Contact 8 | 15.07–18.29 ms | 5 of 6 |
+
+**Keep the existing renderer for R3.7.** The gains at the feet were small, all four prototypes repeatedly exceeded budget and the contact pass broke up at thin edges. No production shader, Inspector setting or saved project changed. Before reconsidering screen AO, establish the indirect lighting it should affect. Evaluate reduced resolution with depth-aware reconstruction, denser near-field sampling and motion tests at disocclusions. Revisit ray thickness and missed thin blockers before combining contact shadows with any AO solution.
+
+### Reproduce R3.6
+
+Run `node tests/performance/occlusion-results.mjs` for offline verification. For new measurements use the [R3.2 setup](#reproduce-r32) and run sequentially.
+
+```sh
+node tests/performance/run-occlusion-edge.mjs /tmp/r36-review
+node tests/performance/run-occlusion.mjs /tmp/r36-review
+node tests/performance/occlusion-results.mjs /tmp/r36-review
+```
+
+Open `/tmp/r36-review/index.html` to compare the 60 local captures, step through the stand crops and inspect linear visibility near the synthetic edges.

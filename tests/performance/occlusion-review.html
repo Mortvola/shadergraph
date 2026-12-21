@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Room · Contact and occlusion</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1240px;padding:22px;background:#17191c;color:#f3eee7;font:15px/1.5 system-ui}
+h1,h2{font:normal 28px Georgia;margin:0}
+h2{font-size:22px}
+header,footer,nav,label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer,nav{justify-content:space-between}
+p{color:#c2c7cb}
+select,button{padding:7px;color:inherit;background:#262c32;border:1px solid #47525b;border-radius:6px;font:inherit}
+input{accent-color:#ecb97e;flex:1}
+figure{width:min(100%,90vh);aspect-ratio:4/3;position:relative;margin:14px auto;overflow:hidden}
+figure img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;top:0;bottom:0;width:1px;background:white}
+section{margin:32px auto}
+svg{width:100%;font:14px system-ui;fill:#c5cace}
+#legend,#crops{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+#crops div{text-align:center}
+#crops img{display:block;width:100%;margin-top:8px}
+#move{flex:1;max-width:480px}
+#stats{color:#efc194;text-align:center;font-variant-numeric:tabular-nums}
+</style>
+<header><h1>The Music Room · Contact and occlusion</h1>
+<label>Camera <select id="camera"><option value="1">Piano</option><option value="2">Map</option>
+<option value="3">Entrance</option></select></label></header>
+<p>Drag to compare the unchanged lighting shader on the left with the selected technique on the right.
+Try the table foot in Map view or the mirror frame in Entrance view.</p>
+<nav>
+<label>Surfaces <select id="surface"><option value="clean">Clean</option><option value="original">Original</option></select></label>
+<label>Environment <select id="rig"><option value="hdr">HDR diagnostic · 0.12</option>
+<option value="night">Night · 0</option></select></label>
+<label>Technique <select id="filter"></select></label>
+</nav>
+<figure><img id="right" alt="Candidate"><img id="left" alt="Control"><div id="bar"></div></figure>
+<footer><button id="first">Control only</button><input id="split" type="range" aria-label="Image divider">
+<button id="last">Candidate only</button></footer>
+<p id="stats"></p>
+<section>
+<header><h2>Stand feet · clean surfaces with HDR</h2>
+<label id="move">Camera offset <input id="offset" type="range" min="-6" max="6" step="2" value="0">
+<output id="mm"></output></label></header>
+<p>Step through the 12 mm camera sweep. The light and the stand remain fixed.</p>
+<div id="crops"></div>
+</section>
+<section>
+<header><h2>Visibility near an edge</h2>
+<label>Geometry <select id="edge"><option value="step">2 cm step</option><option value="thin">2 pixel strip</option>
+<option value="remote">50 cm step</option><option value="flat">Flat</option><option value="missing">Missing depth</option>
+</select></label></header>
+<p>Each sample is one pixel farther from the edge. AO measures ambient visibility.
+Contact measures visibility along one light ray. A value of 1 leaves the light unchanged.</p>
+<div id="legend"></div>
+<svg id="plot" viewBox="0 0 800 225" role="img" aria-label="Visibility against distance in pixels"></svg>
+</section>
+<script>
+const {edges,metrics} = /*DATA*/ {}
+const get=id=>document.getElementById(id)
+const labels={control:'Control',ssao:'SSAO · 12',gtao:'GTAO · 12',dense:'GTAO · 24',contact:'Contact · 8'}
+const colors={ssao:'#efae68',gtao:'#59d4cb',dense:'#adb9ff',contact:'#f28593'}
+for(const [key,title] of Object.entries(labels)){
+  if(key!=='control'){
+    get('filter').add(new Option(title,key))
+    get('legend').innerHTML+=`<span style="color:${colors[key]}">${title}</span>`
+  }
+  const card=document.createElement('div')
+  card.textContent=title
+  const img=new Image()
+  img.alt=title
+  img.dataset.key=key
+  card.append(img)
+  get('crops').append(card)
+}
+function show(){
+  const surface=get('surface').value, camera=get('camera').value, rig=get('rig').value
+  const key=rig+'-'+get('filter').value+'-'+camera
+  get('left').src=surface+'/'+rig+'-control-'+camera+'.webp'
+  get('right').src=surface+'/'+key+'.webp'
+  const {strong,peak}=metrics[surface][key].frame
+  get('stats').textContent=strong.toLocaleString()+' pixels changed by at least 8 levels · Peak channel difference '+peak+' of 255'
+}
+function move(){
+  const x=get('offset').value
+  get('mm').value=x+' mm'
+  for(const img of get('crops').querySelectorAll('img')) img.src='clean/'+img.dataset.key+'-motion-'+x+'.png'
+}
+function divide(){
+  const value=+get('split').value
+  get('left').style.clipPath='inset(0 '+(100-value)+'% 0 0)'
+  get('bar').style.left=value+'%'
+  get('bar').hidden=value===0 || value===100
+}
+function plot(){
+  let svg=''
+  for(const v of [0,0.25,0.5,0.75,1]){
+    const y=190-170*v
+    svg+=`<path d="M60 ${y}h693" stroke="#38414b"/><text x="12" y="${y+4}">${v}</text>`
+  }
+  for(let i=0;i<=63;i+=7) svg+=`<text x="${60+11*i}" y="216" text-anchor="middle">${i}</text>`
+  for(const key in colors){
+    const values=edges[key][get('edge').value]
+    const points=values.map((v,i)=>(60+i*11)+','+(190-170*v)).join(' ')
+    svg+=`<polyline points="${points}" fill="none" stroke="${colors[key]}" stroke-width="2"/>`
+  }
+  get('plot').innerHTML=svg
+}
+get('rig').onchange=get('surface').onchange=get('camera').onchange=get('filter').onchange=show
+get('split').oninput=divide
+get('offset').oninput=move
+get('first').onclick=()=>{get('split').value=100;divide()}
+get('last').onclick=()=>{get('split').value=0;divide()}
+get('edge').onchange=plot
+show()
+move()
+divide()
+plot()
+</script>
+</html>
