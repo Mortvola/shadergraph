@@ -9,6 +9,7 @@ import { removeUndefinedKeys } from './Types';
 export type CameraDescriptor = OverrideDescriptorOf<typeof cameraProperties>;
 
 export default class CameraProps extends PropsBase {
+  readonly colorPipeline: AuthoredProperty<CameraSettings['colorPipeline']>;
   readonly projection: AuthoredProperty<CameraSettings['projection']>;
   readonly fieldOfView: AuthoredProperty<number>;
   readonly orthographicSize: AuthoredProperty<number>;
@@ -20,6 +21,7 @@ export default class CameraProps extends PropsBase {
     super();
     const data = cameraProperties.decode(descriptor);
     const fields = cameraProperties.fields;
+    this.colorPipeline = new AuthoredProperty(data.colorPipeline, fields.colorPipeline.defaultValue);
     this.projection = new AuthoredProperty(data.projection, fields.projection.defaultValue);
     this.fieldOfView = new AuthoredProperty(data.fieldOfView, fields.fieldOfView.defaultValue);
     this.orthographicSize = new AuthoredProperty(data.orthographicSize, fields.orthographicSize.defaultValue);
@@ -33,6 +35,7 @@ export default class CameraProps extends PropsBase {
 
   get settings(): CameraSettings {
     return {
+      colorPipeline: this.colorPipeline.get(),
       projection: this.projection.get(), fieldOfView: this.fieldOfView.get(),
       orthographicSize: this.orthographicSize.get(), nearClip: this.nearClip.get(), farClip: this.farClip.get(),
     };
@@ -40,6 +43,7 @@ export default class CameraProps extends PropsBase {
 
   applyModifications(descriptor: CameraDescriptor, override: boolean, reset = false) {
     const data = reset ? cameraProperties.decode(descriptor) : cameraProperties.decodeOverrides(descriptor);
+    this.colorPipeline.applyModifications(data.colorPipeline, override);
     this.projection.applyModifications(data.projection, override);
     this.fieldOfView.applyModifications(data.fieldOfView, override);
     this.orthographicSize.applyModifications(data.orthographicSize, override);
@@ -51,6 +55,7 @@ export default class CameraProps extends PropsBase {
   toDescriptor(overridesOnly: boolean) {
     if (!overridesOnly) return this.settings;
     return removeUndefinedKeys({
+      colorPipeline: this.colorPipeline.toDescriptor(true),
       projection: this.projection.toDescriptor(true), fieldOfView: this.fieldOfView.toDescriptor(true),
       orthographicSize: this.orthographicSize.toDescriptor(true), nearClip: this.nearClip.toDescriptor(true),
       farClip: this.farClip.toDescriptor(true),

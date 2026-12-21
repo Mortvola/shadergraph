@@ -7,7 +7,8 @@ import { counters } from './render-counters.mjs';
 import { gpuSamples, playbackTimes, stats } from './frame-times.mjs';
 
 window.environmentPlayback = async (group, frames, reverse) => {
-  const physical = group === 'physical';
+  const linear = group === 'linear';
+  const physical = linear || group === 'physical';
   const { renderer, device, study, env, draw, close } = await openRoom(physical);
   const modes = physical ? ['saved', 'physical', 'physicalProbe']
     : group === 'global' ? ['direct', 'hdr'] : ['saved', 'local'];
@@ -24,6 +25,8 @@ window.environmentPlayback = async (group, frames, reverse) => {
     await draw();
     for (const i of reverse ? [2, 1, 0] : [0, 1, 2]) {
       study.select(names[i]);
+      if (linear) study.scene.defaultCameraNode.sceneObject.components.Camera
+        .applyModifications({ colorPipeline: 'Linear HDR' }, true);
       for (const mode of reverse ? [...modes].reverse() : modes) {
         const key = mode + '-' + (i + 1);
         if (physical) lamp.applyModifications(mode === 'saved' ? saved : {
@@ -51,6 +54,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
         if (mode === 'hdr') env.intensity = 0.12;
         let playback;
         try {
+          if (linear) check(renderer.playback.outputCameraRuntime.colorPipeline === 'Linear HDR', 'Lost HDR at Play');
           playback = await playbackTimes(renderer, device, 30, frames);
           check(probe === renderer.probeBinding && images[key] === await draw(true), 'Playback changed ' + key);
         } finally {

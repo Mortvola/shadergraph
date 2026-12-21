@@ -1,3 +1,4 @@
+import { forwardColor } from './functions/color';
 import { common } from './common';
 import { meshInstances } from './meshInstances';
 
@@ -13,6 +14,7 @@ struct VertexOut {
 }
 
 ${common}
+${forwardColor}
 
 ${meshInstances}
 
@@ -36,7 +38,7 @@ fn fragment_line(fragData: VertexOut) -> FragmentOut
 {
   var out: FragmentOut;
 
-  out.color = fragData.color;
+  out.color = forwardColor(fragData.color);
   out.bright = vec4(0.0, 0.0, 0.0, 1.0);
 
   return out;

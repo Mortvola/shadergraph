@@ -9,14 +9,15 @@ import { editorReads } from './editor-reads.mjs';
 import { roomFingerprints } from './room-fingerprints.mjs';
 
 const output = argv[2];
-const shadows = argv.includes('--shadows');
+const linear = argv.includes('--linear');
+const shadows = linear || argv.includes('--shadows');
 const physical = shadows || argv.includes('--physical');
 const { projects } = JSON.parse(await readFile(join(output, physical ? 'playback.json' : 'report.json'), 'utf8'));
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const { images, results } = await runBrowser('tests/performance/night-edits.mjs',
-    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows})`), [omitFont], 'es',
+    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows}, ${linear})`), [omitFont], 'es',
     'http://127.0.0.1:' + server.address().port);
   const bytes = url => Buffer.from(url.split(',')[1], 'base64');
   if (!physical) assert.deepEqual(bytes(images.original), await readFile(join(output, 'global-3.webp')));
@@ -33,8 +34,8 @@ try {
     }
     assert.equal(results.moving.spotShadow.rebuildMs !== undefined, results.moving.layers.some(l => l.point < 0));
   }
-  await writeFile(join(output, 'moving-3.webp'), bytes(images.moving));
-  await writeFile(join(output, 'edits.json'), JSON.stringify(results, null, 2) + '\n');
+  await writeFile(join(output, linear ? 'linear-moving-3.webp' : 'moving-3.webp'), bytes(images.moving));
+  await writeFile(join(output, linear ? 'linear-edits.json' : 'edits.json'), JSON.stringify(results, null, 2) + '\n');
 } finally {
   server.close();
   assert.deepEqual(await roomFingerprints(), projects, 'Room projects changed');

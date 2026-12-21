@@ -458,17 +458,7 @@ test('scene environment playback has bounded uploads and releases resources acro
 });
 
 test('linear diffuse and specular match material, camera and shadow references', async () => {
-  const linear = {
-    name: 'linear-deferred-readback',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!id.endsWith('/shaders/deferredCombine.ts')) return;
-      const conversion = 'capture ? \'\' : \'displayP3\'';
-      assert.ok(code.includes(conversion));
-      return code.replace(conversion, '\'\'');
-    },
-  };
   const report = await runBrowser('tests/rendering/diffuse-linear.mjs', ({ evaluate }) =>
-    evaluate('window.verifyLinearDiffuse()'), [omitFont, linear], 'es', origin);
+    evaluate('window.verifyLinearDiffuse()'), [omitFont], 'es', origin);
   if (env.LIGHTING_REPORT) await writeFile(env.LIGHTING_REPORT, JSON.stringify(report, null, 2) + '\n');
 });

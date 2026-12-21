@@ -50,7 +50,7 @@ async function compareFalloff(renderer, study, device, draw, images) {
   return results;
 }
 
-window.nightEdits = async (physical = false, shadows = false) => {
+window.nightEdits = async (physical = false, shadows = false, linear = false) => {
   const { renderer, canvas } = await createViewport();
   document.body.append(canvas);
   const start = performance.now();
@@ -76,6 +76,13 @@ window.nightEdits = async (physical = false, shadows = false) => {
     while (!renderer.environment.binding) {
       check(performance.now() - start < 30000, 'Missing panorama');
       await new Promise(resolve => window.setTimeout(resolve, 10));
+    }
+    if (linear) {
+      for (const name of names) {
+        study.select(name);
+        study.scene.defaultCameraNode.sceneObject.components.Camera
+          .applyModifications({ colorPipeline: 'Linear HDR' }, true);
+      }
     }
     study.select(names[2]);
     const results = {};

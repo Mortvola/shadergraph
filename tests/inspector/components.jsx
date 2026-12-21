@@ -117,6 +117,12 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     check(material().value === '10' && !blue('Material'), 'Material did not revert to Brass');
 
     const camera = first.cameraRuntime;
+    check(field('Color Pipeline').control.value === 'Legacy', 'Missing camera compatibility default');
+    await choose(field('Color Pipeline').control, 'Linear HDR');
+    check(blue('Color Pipeline') && camera.colorPipeline === 'Linear HDR'
+      && sibling.cameraRuntime.colorPipeline === 'Legacy', 'Camera color override leaked');
+    await revert('Color Pipeline');
+    check(camera.colorPipeline === 'Legacy' && !blue('Color Pipeline'), 'Color pipeline revert');
     check(camera.fieldOfView === 45 && !field('Orthographic Size'), 'Perspective lens fields');
     await choose(field('Projection').control, 'Orthographic');
     check(blue('Projection') && !field('Field of View (°)') && field('Orthographic Size').control.value === '5',

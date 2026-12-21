@@ -16,9 +16,11 @@ export const createTexture = (context: GPUCanvasContext, format: GPUTextureForma
 
 const label = 'post process';
 
+type Composites = { bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
+
 class BloomPass {
-  private readonly pipeline: GPURenderPipeline;
-  private compositeWithoutBloom?: GPURenderPipeline;
+  private readonly legacy: Composites = {};
+  private readonly linear: Composites = {};
   private readonly shaderModule: GPUShaderModule;
   private readonly bindGroupLayout: GPUBindGroupLayout;
 
@@ -90,10 +92,10 @@ class BloomPass {
       code: bloomShader,
     })
 
-    this.pipeline = this.createPipeline(true);
+    this.legacy.bloom = this.createPipeline(true, false);
   }
 
-  private createPipeline(applyBloom: boolean) {
+  private createPipeline(applyBloom: boolean, linearHDR: boolean) {
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
       label,
       vertex: {
@@ -103,7 +105,7 @@ class BloomPass {
       fragment: {
         module: this.shaderModule,
         entryPoint: 'fs',
-        constants: { applyBloom: applyBloom ? 1 : 0 },
+        constants: { applyBloom: Number(applyBloom), linearHDR: Number(linearHDR) },
         targets: [
           {
             format: outputFormat,
@@ -133,6 +135,7 @@ class BloomPass {
     hasBloomContributors: boolean,
     blurTiming?: GpuPassTimestampRange,
     timestampWrites?: GPURenderPassTimestampWrites,
+    linearHDR = false,
   ) {
     if (hasBloomContributors) {
       const iterations = 5;
@@ -158,7 +161,9 @@ class BloomPass {
       ],
     });
 
-    passEncoder.setPipeline(hasBloomContributors ? this.pipeline : this.compositeWithoutBloom ??= this.createPipeline(false));
+    const variants = linearHDR ? this.linear : this.legacy;
+    const key = hasBloomContributors ? 'bloom' : 'plain';
+    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, linearHDR));
     passEncoder.setBindGroup(0, this.screenBindGroup);
     passEncoder.setBindGroup(1, this.bloomBindGroup);
     passEncoder.draw(3, 1);

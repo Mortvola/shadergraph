@@ -1,3 +1,5 @@
+import { displayP3 } from './color';
+
 // Fold the lower hemisphere using a nonzero sign at the poles and seams.
 export const octFold = /*wgsl*/`
 fn octFold(p: vec2f) -> vec2f {
@@ -89,12 +91,5 @@ fn directLight(surface: Surface, v: vec3f, n: vec3f, l: vec3f, color: vec3f, wei
   return Lighting(diffuse, specular);
 }
 
-// The existing composite expects display-encoded P3. Convert only PBR pixels.
-fn displayP3(linear: vec3f) -> vec3f {
-  let p3 = mat3x3f(vec3f(0.822462, 0.033194, 0.017083),
-                   vec3f(0.177538, 0.966806, 0.072397),
-                   vec3f(0.0, 0.0, 0.910520)) * linear;
-  let c = saturate(p3);
-  return select(12.92 * c, 1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c > vec3f(0.0031308));
-}
+${displayP3}
 `;

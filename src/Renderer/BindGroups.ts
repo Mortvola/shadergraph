@@ -42,12 +42,12 @@ class BindGroups {
           visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
           buffer: {},
         },
-        { // Camera position
+        { // Camera position and color pipeline
           binding: 3,
-          visibility: GPUShaderStage.VERTEX,
+          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
           buffer: {},
         },
-        { // Camera position
+        { // Aspect ratio
           binding: 4,
           visibility: GPUShaderStage.VERTEX,
           buffer: {},

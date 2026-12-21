@@ -26,6 +26,16 @@ window.verifyBackgroundAcceptance = async () => {
   try {
     await withDiffusePass(async pixel => {
       const sky = { empty: true };
+      set(1);
+      for (const value of [0, 0.0031308, 0.18, 1, 4, 16]) {
+        const patch = [value, value, value];
+        fill(Array(6).fill(patch));
+        const linear = await pixel(binding, { ...sky, linearHDR: true });
+        check(linear.every(c => Math.abs(c - value) <= Math.max(0.0001, 0.002 * value)), 'HDR patch ' + value);
+        close(await pixel(binding, sky), display(patch), 'Legacy patch ' + value);
+      }
+      const legacy = await pixel(undefined, { legacy: true, linearHDR: true });
+      close(legacy, Array(3).fill(((0.25 + 0.055) / 1.055) ** 2.4), 'Legacy Lit transfer');
       const color = [4, 0.5, 0];
       fill(Array(6).fill(color));
       const fallback = await pixel(undefined, sky);
@@ -39,6 +49,7 @@ window.verifyBackgroundAcceptance = async () => {
       }
       fill(Array(6).fill([0, 0, 65504]));
       set(3.4028234663852886e38);
+      close(await pixel(binding, { ...sky, linearHDR: true }), [0, 0, 65504], 'Bound HDR stores');
       close(await pixel(binding, sky), [0, 0, 1], 'Maximum radiance preserves black channels');
       fill(Array(6).fill(color));
       for (const options of [

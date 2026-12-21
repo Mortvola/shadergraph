@@ -88,6 +88,7 @@ export class RenderView {
   readonly lens = new CameraProjection();
   readonly aspect = new Float32Array(1);
   readonly viewProjection = mat4.identity();
+  linearHDR = false;
   poseRevision = 0;
   positionRevision = 0;
   viewportRevision = 0;
@@ -116,7 +117,9 @@ export class RenderView {
     };
   }
 
-  setPose(source: CameraPose) {
+  setPose(source: CameraPose, linearHDR = false) {
+    // The camera can change color pipeline without moving.
+    this.linearHDR = linearHDR;
     if (source === this.source && source.poseRevision === this.sourceRevision) return;
     this.source = source;
     this.sourceRevision = source.poseRevision;
@@ -131,6 +134,7 @@ export class RenderView {
   }
 
   releasePose() {
+    this.linearHDR = false;
     this.source = undefined;
   }
 
@@ -203,6 +207,7 @@ export class SubmittedView {
 // Each slot remembers its own successful write. Replacing a binding or retrying
 // a partial upload must not leave a camera uniform uninitialized.
 export class CameraUniforms {
+  private readonly cameraFrame = new Float32Array(4);
   private readonly destinations: GPUBuffer[] = [];
   private readonly sources: RenderView[] = [];
   private readonly revisions: number[] = [];
@@ -211,7 +216,9 @@ export class CameraUniforms {
     this.write(queue, buffers, view, 0, view.lens.revision, view.lens.matrix);
     this.write(queue, buffers, view, 1, view.poseRevision, view.worldToCamera);
     this.write(queue, buffers, view, 2, view.poseRevision, view.cameraToWorld);
-    this.write(queue, buffers, view, 3, view.positionRevision, view.position);
+    // Pack the flag into the existing 16-byte position binding. Keep the CPU point homogeneous.
+    const revision = 2 * view.positionRevision + Number(view.linearHDR);
+    this.write(queue, buffers, view, 3, revision, view.position);
     this.write(queue, buffers, view, 4, view.aspect[0], view.aspect);
   }
 
@@ -219,6 +226,11 @@ export class CameraUniforms {
     revision: number, data: Float32Array) {
     if (this.destinations[slot] === buffers[slot] && this.sources[slot] === view
       && this.revisions[slot] === revision) return;
+    if (slot === 3) {
+      this.cameraFrame.set(data);
+      this.cameraFrame[3] = Number(view.linearHDR);
+      data = this.cameraFrame;
+    }
     queue.writeBuffer(buffers[slot], 0, data);
     this.destinations[slot] = buffers[slot];
     this.sources[slot] = view;

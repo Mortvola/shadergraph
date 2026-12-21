@@ -15,7 +15,9 @@ const output = argv[2];
 assert(output, 'Supply an output directory');
 await mkdir(output, { recursive: true });
 const archive = JSON.parse(await readFile(new URL('./rendering-r2.8.1.json', import.meta.url), 'utf8'));
-const physical = argv.includes('--physical');
+const camera = argv.includes('--camera');
+const physical = camera || argv.includes('--physical');
+const control = camera && JSON.parse(await readFile(new URL('./rendering-r3.7.json', import.meta.url), 'utf8'));
 const projects = await roomFingerprints();
 for (const [id, control] of Object.entries(archive.projects)) assert.deepEqual(projects[id], control);
 const server = editorReads().listen(0, '127.0.0.1');
@@ -23,7 +25,8 @@ await once(server, 'listening');
 const trials = [];
 try {
   for (const frames of [180, 360]) for (const reverse of [false, true]) {
-    for (const group of physical ? ['physical'] : ['global', 'probe']) {
+    const groups = camera ? ['physical', 'linear'] : physical ? ['physical'] : ['global', 'probe'];
+    for (const group of reverse && camera ? groups.reverse() : groups) {
       const path = join(output, [group, frames, reverse].join('-') + '.json');
       console.log(new Date().toISOString(), path);
       if (argv.includes('--resume')) {
@@ -41,6 +44,13 @@ try {
         const hashes = {};
         for (const [key, url] of Object.entries(images)) {
           hashes[key] = createHash('sha256').update(Buffer.from(url.split(',')[1], 'base64')).digest('hex');
+          if (camera) {
+            const prior = control.trials[0];
+            if (group === 'physical') assert.equal(hashes[key], prior.hashes[key], key);
+            assert.deepEqual(result.views[key].writes, prior.views[key].writes);
+            assert.equal(result.views[key].resident, prior.views[key].resident);
+            continue;
+          }
           if (key.startsWith('physical')) {
             assert.notEqual(hashes[key], archive.reviews.saved.hashes['global-' + key.at(-1)]);
             continue;

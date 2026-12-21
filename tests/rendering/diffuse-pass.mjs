@@ -54,9 +54,10 @@ export async function withDiffusePass(verify, shadows = false, [width, height] =
     const pass = new CombinePass(...views, directional, [], spot, capture);
     if (capture) await pass.prepareCapture(false);
     async function pixel(binding, { metal = 0, ao = 1, coverage = 0, roughness, coatRoughness,
-      empty = false, probe, pose, x = 0, ortho = false, rotation = 0, timer,
+      empty = false, probe, pose, x = 0, ortho = false, rotation = 0, timer, linearHDR = false,
       base = [1, 1, 1], decal = [0, 0, 0, 0], spotOccluded,
       translation = [0, 0, 0], lights = 0, occluded = false, debug = false, checker = false, legacy = false } = {}) {
+      write(uniforms[3], [...translation, Number(linearHDR)]);
       write(uniforms[0], ortho ? mat4.ortho(-1, 1, -1, 1, 0.1, 100) : mat4.perspective(1, 1, 0.1, 100));
       write(uniforms[2], pose ?? mat4.setTranslation(mat4.rotationY(rotation), translation));
       const data = new Float32Array([0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1]);

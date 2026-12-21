@@ -7,7 +7,7 @@ import CameraProps from '../../src/Renderer/Properties/CameraProps';
 import RenderNode from '../../src/Renderer/Drawables/SceneNodes/RenderNode';
 import { CameraPoseConversion } from '../../src/Renderer/CameraPoseConversion';
 import EditorCamera from '../../src/Renderer/Camera';
-import { RenderView, SubmittedView } from '../../src/Renderer/RenderView';
+import { CameraUniforms, RenderView, SubmittedView } from '../../src/Renderer/RenderView';
 
 function verifyCameraGuide(check) {
   const parent = new RenderNode();
@@ -290,6 +290,25 @@ export function verifyCamera(check) {
     target.update(800, 400);
   }
   check(target.revision === revision, 'Unchanged scene camera updated matrices');
+  const uniforms = new CameraUniforms();
+  const writes = [];
+  const queue = { writeBuffer(slot, offset, values) { writes.push([slot, ...values]); } };
+  const buffers = [0, 1, 2, 3, 4];
+  uniforms.upload(queue, buffers, target);
+  check(!target.linearHDR && writes[3][4] === 0, 'Old camera must use Legacy');
+  writes.length = 0;
+  live.colorPipeline = 'Linear HDR';
+  for (let i = 0; i < 3; i++) {
+    live.prepareView(target);
+    target.update(800, 400);
+    uniforms.upload(queue, buffers, target);
+  }
+  check(writes.length === 1 && writes[0][0] === 3 && writes[0][4] === 1 && target.revision === revision,
+    'Stationary color change should only upload the camera frame once');
+  check(target.linearHDR && props.colorPipeline.get() === 'Legacy' && !props.hasOverrides, 'Runtime changed authoring');
+  target.setPose(live);
+  check(!target.linearHDR, 'A pose alone should not transfer camera processing');
+  live.colorPipeline = 'Legacy';
   rig.enabled = false;
   rig.setPosition(2, 2, 3);
   check(!live.prepareView(target) && target.poseRevision === 1, 'Disabled camera evaluated a pose');

@@ -1,3 +1,4 @@
+import { forwardColor } from './functions/color';
 import type { ShaderModuleSettings } from '../ShaderBuilder/Types';
 import { encodeCoat } from './functions/coat';
 import { decodeNormalMap, mappedNormal } from './functions/tangent';
@@ -56,7 +57,7 @@ const store = (settings: ShaderModuleSettings, bloom: boolean, emitBloom: boolea
       /*wgsl*/`
       var out: FragmentOut;
 
-      out.color = fragOut;
+      out.color = forwardColor(fragOut);
 
       // Compute relative luminance (coefficients from https://www.w3.org/TR/AERT/#color-contrast
       // Take into account the alpha channel to support the fading out of the material.
@@ -72,7 +73,7 @@ const store = (settings: ShaderModuleSettings, bloom: boolean, emitBloom: boolea
       return out;          
       `
     )
-    : 'return fragOut;'
+    : 'return forwardColor(fragOut);'
 }
 
 export const getFragmentStage = (
@@ -85,6 +86,7 @@ export const getFragmentStage = (
     ${pbr && settings.coat ? encodeCoat : ''}
     ${settings.decodeNormals ? decodeNormalMap : ''}
     ${settings.tangents ? mappedNormal : ''}
+    ${lit ? '' : forwardColor}
     ${fragmentOut(lit, bloom)}
 
     @fragment

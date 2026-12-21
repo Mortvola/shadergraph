@@ -1,3 +1,4 @@
+import { finiteColor, legacyColor } from './functions/color';
 import { environmentLighting, environmentResources, probeLighting } from './functions/environmentLighting';
 import { decodeCoat } from './functions/coat';
 import { octFold, pbrLighting } from './functions/pbr';
@@ -109,18 +110,7 @@ export function lightLoops(pbr: boolean) {
 `;
 }
 
-// Legacy lighting produces display-encoded P3. Undo its transfer function and
-// the linear sRGB-to-P3 matrix used by displayP3 before storing probe radiance.
 const captureFunctions = /*wgsl*/`
-fn legacyRadiance(rgb: vec3f) -> vec3f {
-  // Extend the Display P3 transfer above white for bright legacy lights.
-  let c = clamp(rgb, vec3f(0), vec3f(65504));
-  let linear = select(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
-  return mat3x3f(vec3f(1.22494, -0.042057, -0.019638),
-                vec3f(-0.22494, 1.042057, -0.078636),
-                vec3f(0, 0, 1.098274)) * linear;
-}
-
 fn probeRadiance(rgb: vec3f) -> vec4f {
   // Exclude NaNs before filtering can spread a bad texel across the cube.
   let valid = (bitcast<vec3u>(rgb) & vec3u(0x7fffffffu)) <= vec3u(0x7f800000u);
@@ -144,7 +134,13 @@ ${octFold}
 ${decodeCoat}
 ${pbrLighting}
 ${physicalFalloff}
+${legacyColor}
 ${capture ? captureFunctions : ''}
+${finiteColor}
+fn sceneColor(radiance: vec3f) -> vec3f {
+  if (cameraFrame.linearHDR != 0.0) { return finiteColor(radiance); }
+  return displayP3(radiance);
+}
 ${probe ? probeLighting(environment) : environment ? environmentResources + environmentLighting : ''}
 
 @group(1) @binding(0) var textureSampler: sampler;
@@ -316,7 +312,7 @@ fn shadePbr(surface: Surface, position: vec3f, normal: vec3f${environmentInputs}
   let viewDir = select(normalize(-position), vec3f(0, 0, 1), projectionMatrix[3][3] == 1.0);
   ${lightLoops(true)}
   let direct = lighting.diffuse + lighting.specular;
-  return ${capture ? '' : 'displayP3'}(direct${indirect});
+  return ${capture ? '' : 'sceneColor'}(direct${indirect});
 }
 
 fn rangeCircles(wp: vec4f, albedo: vec3f) -> vec3f {
@@ -396,7 +392,8 @@ fn fs(${capture ? 'input' : 'vertexOut'}: VertexOut) -> @location(0) vec4f
     albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy)${indirectEnabled ? ', ao, roughness' : ''});
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));
-    ${capture ? 'albedo = legacyRadiance(albedo);' : ''}
+    ${capture ? 'albedo = legacyRadiance(albedo);'
+    : 'if (cameraFrame.linearHDR != 0.0) { albedo = finiteColor(legacyRadiance(albedo)); }'}
   }
 
   ${capture ? 'return probeRadiance(albedo);' : `if (id == 0.0) {

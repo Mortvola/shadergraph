@@ -55,6 +55,10 @@ export default class CameraRuntime implements CameraPose {
   release() { this.released = true; }
   get active() { return !this.released && this.node.active; }
   get poseRevision() { return this.revision; }
+  get colorPipeline() { return this.values.colorPipeline; }
+  set colorPipeline(value: CameraSettings['colorPipeline']) {
+    this.values.colorPipeline = fields.colorPipeline.codec.decode(value);
+  }
   get projection() { return this.values.projection; }
   get fieldOfView() { return this.values.fieldOfView; }
   get orthographicSize() { return this.values.orthographicSize; }
@@ -83,7 +87,7 @@ export default class CameraRuntime implements CameraPose {
   setLens({
     projection = this.projection, nearClip = this.values.nearClip, farClip = this.values.farClip,
     fieldOfView = this.fieldOfView, orthographicSize = this.orthographicSize,
-  }: Partial<CameraSettings>) {
+  }: Partial<Omit<CameraSettings, 'colorPipeline'>>) {
     fields.fieldOfView.codec.decode(fieldOfView);
     fields.orthographicSize.codec.decode(orthographicSize);
     this.setPlanes(projection, nearClip, farClip);
@@ -116,7 +120,7 @@ export default class CameraRuntime implements CameraPose {
       this.cameraToWorld[14] = world[14];
       this.revision = revision;
     }
-    view.setPose(this);
+    view.setPose(this, this.colorPipeline === 'Linear HDR');
     view.lens.mode = this.projection;
     view.lens.verticalFov = this.fieldOfView;
     view.lens.orthographicSize = this.orthographicSize;

@@ -10279,8 +10279,8 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.ok(base.cameraPlacements.has(base.root));
     assert.equal(binding.status, 'resolved');
     const url = '/api/scene-objects/' + leaf.objectId + '/components/Camera';
-    for (const patch of [{ nearClip: -1 }, { nearClip: 5, farClip: 5 }, { projection: 'Invalid' },
-      { fieldOfView: 180 }, { orthographicSize: 0 }, { nearClip: null }, { extra: true }]) {
+    for (const patch of [{ colorPipeline: 'Unknown' }, { nearClip: -1 }, { nearClip: 5, farClip: 5 },
+      { projection: 'Invalid' }, { fieldOfView: 180 }, { orthographicSize: 0 }, { nearClip: null }, { extra: true }]) {
       assert.equal((await request('PATCH', url, { ...settings, ...patch })).status, 422);
     }
     const edit = async (node, key, value) => {
@@ -10324,13 +10324,28 @@ test('camera presence, nested clip inheritance, validation, history and runtime 
     assert.equal(scene.sceneUndo.length, historySize);
     assert.equal(live.farClip, 100);
     const modifier = first.getTopLevelModifierNode().modifierNode;
-    for (const value of [{ nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
+    for (const value of [{ colorPipeline: 1 }, { nearClip: 150 }, { projection: 'Bad' }, { fieldOfView: -2 }]) {
       const result = await request('PUT', '/api/node-modifications', {
         sceneId: world.id, modifierNodeId: modifier.id, pathId: first.getPathId(modifier),
         change: { key: 'Camera', previous: null, value, target: { nodeId: first.id, sceneId: first.sceneId } },
       });
       assert.equal(result.status, 422);
     }
+    assert.equal(live.colorPipeline, 'Legacy');
+    await edit(first, 'colorPipeline', 'Linear HDR');
+    assert.equal(live.colorPipeline, 'Linear HDR');
+    assert.equal(sibling.cameraRuntime.colorPipeline, 'Legacy');
+    assert.deepEqual(structuredClone(first.sceneObject.components.Camera.toDescriptor(true)),
+      { colorPipeline: 'Linear HDR' });
+    const restored = await PropertyScene.fromDescriptor(world);
+    const pipelines = restored.root.children.map(n => n.children[0].cameraRuntime.colorPipeline);
+    assert.deepEqual(pipelines.sort(), ['Legacy', 'Linear HDR']);
+    live.colorPipeline = 'Legacy';
+    assert.throws(() => { live.colorPipeline = 'Unknown'; });
+    scene.root.resetRuntime();
+    assert.equal(live.colorPipeline, 'Linear HDR');
+    await scene.stepSceneHistory('undo');
+    assert.equal(live.colorPipeline, 'Legacy');
     await edit(first, 'nearClip', 50);
     assert.equal(live.nearClip, 50);
     assert.equal(sibling.cameraRuntime.nearClip, 0.1);

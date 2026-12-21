@@ -8,7 +8,7 @@ import { verifyProbeLighting } from './probe-lighting.mjs';
 import { verifyCombined } from './specular-acceptance.mjs';
 import { diffuseLighting } from './diffuse-reference.mjs';
 
-// The linear test bundle bypasses only the final Display P3 conversion.
+// Read production scene-linear output before the camera composite.
 window.verifyLinearDiffuse = async () => {
   check(await gpu.ready(), 'GPU unavailable');
   const device = gpu.device;
@@ -38,7 +38,8 @@ window.verifyLinearDiffuse = async () => {
   const black = [0, 0, 0];
   let results;
   try {
-    await withDiffusePass(async (pixel, pass) => {
+    await withDiffusePass(async (draw, pass) => {
+      const pixel = (binding, options) => draw(binding, { ...options, linearHDR: true });
       faces(Array(6).fill(white));
       settings(1);
       for (const options of [{}, { ao: 0.5 }, { metal: 0.5 }, { metal: 1 }, { x: 40 }, { x: 40, ortho: true },

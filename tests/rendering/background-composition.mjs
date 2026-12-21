@@ -45,10 +45,12 @@ async function frameWork(renderer) {
   }
 }
 
-function material(id, rgb, alpha) {
+function material(id, rgb, alpha, blendMode = 'Alpha') {
   const descriptor = structuredClone(litDescriptor);
   const display = descriptor.graphDescriptor.fragment.nodes[0];
-  Object.assign(display.settings, { lit: false, transparent: alpha < 1, depthWriteEnabled: alpha === 1 });
+  Object.assign(display.settings, { lit: false, blendMode, transparent: alpha < 1, depthWriteEnabled: alpha === 1 });
+  // The additive patch should cover the sample once, even on a closed mesh.
+  if (blendMode === 'Additive') display.settings.cullMode = 'back';
   display.portValues[0].value = [...rgb, alpha];
   display.portValues[1].value = alpha;
   shaderManager.shaders.set(id, { id, descriptor });
@@ -63,7 +65,7 @@ export async function verifyComposition(binding, set) {
   const copy = document.createElement('canvas');
   const width = canvas.width = copy.width = 320;
   const height = canvas.height = copy.height = 200;
-  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  const ctx = copy.getContext('2d', { willReadFrequently: true, colorSpace: 'display-p3' });
   renderer.setCanvas(canvas);
   renderer.setViewportPixelSize(width, height);
   renderer.environment = { binding, flush() {} };
@@ -78,7 +80,7 @@ export async function verifyComposition(binding, set) {
     renderer.scene.updateTransforms();
     await renderer.drawScene(0);
     ctx.drawImage(canvas, 0, 0);
-    return ctx.getImageData(0, 0, width, height).data;
+    return ctx.getImageData(0, 0, width, height, { colorSpace: 'display-p3' }).data;
   }
   const pixel = (data, x, y) => {
     const i = (width * y + x) * 4;
@@ -161,6 +163,33 @@ export async function verifyComposition(binding, set) {
         'Particle blend in ' + mode + ' ' + dark + ' / ' + bright);
     }
 
+    // A half-gray additive shader over 18% gray adds decoded radiance, independent of alpha.
+    material(32, [0.5, 0.5, 0.5], 0.5, 'Additive');
+    const additive = lab.add('Additive', { Transform: { translate: [-1.5, 1.25, 0], scale: [0.2, 0.2, 0.2] },
+      Cube: { materialId: 32, castShadows: false } });
+    while (additive.meshLoading || !additive.cubeDrawable) {
+      check(performance.now() < deadline, 'Additive fixture timeout');
+      await settle();
+    }
+    const legacy = await draw(1);
+    camera.colorPipeline = 'Linear HDR';
+    const hdr = await draw(1);
+    // The red particle leaves half the white sky in green and blue. Half linear white encodes to 188.
+    const blended = pixel(hdr, 160, 36);
+    check(Math.abs(blended[1] - 188) <= 2 && Math.abs(blended[2] - 188) <= 2, 'Linear alpha blend ' + blended);
+    const gray = await draw(0.18);
+    const sum = 0.18 + ((0.5 + 0.055) / 1.055) ** 2.4;
+    const expected = Math.round(255 * (1.055 * sum ** (1 / 2.4) - 0.055));
+    const added = pixel(gray, 83, 36);
+    check(added.every(c => Math.abs(c - expected) <= 1), 'Additive linear blend ' + added);
+    check(pixel(gray, 0, 0).every(c => Math.abs(c - 118) <= 1), 'Single display transfer');
+    renderer.viewMode = 'camera';
+    check(same(hdr, await draw(1)), 'Camera preview missed the selected pipeline');
+    renderer.viewMode = 'scene';
+    check(same(legacy, await draw(1)), 'Output pipeline leaked into Scene');
+    renderer.viewMode = 'output';
+    camera.colorPipeline = 'Legacy';
+    check(same(legacy, await draw(1)), 'Failed to restore Legacy');
     material(31, [6, 6, 6], 1);
     const glow = lab.add('Glow', { Transform: { translate: [1.5, 1.25, 0], scale: [0.2, 0.2, 0.2] },
       Cube: { materialId: 31, castShadows: false } });
@@ -185,11 +214,18 @@ export async function verifyComposition(binding, set) {
       }
       check(halo && background > 0 && background < 50, 'Missing bloom falloff in ' + mode);
     }
+    camera.colorPipeline = 'Linear HDR';
+    const linearGlow = await draw(0.18);
+    check(Math.abs(pixel(linearGlow, 0, 0)[0] - 118) <= 1, 'Missing display transfer with bloom');
+    check(pixel(linearGlow, 246, 36)[0] > 118, 'Missing linear bloom halo');
+    const hdrProbe = await capture(renderer, [0, 1.25, 2]);
+    camera.colorPipeline = 'Legacy';
     const baseline = await draw(1);
     const paths = guide();
     const previous = submitted;
     const time = renderer.timeBuffer[0];
     const probe = await capture(renderer, [0, 1.25, 2]);
+    for (let face = 0; face < 6; face++) check(same(hdrProbe(face), probe(face)), 'Camera altered probe ' + face);
     close(probe(5), [0.0625, 0.0625, 0.0625, 1], 'Excluded particle');
     close(probe(5, 32, 128), [0.0625, 0.0625, 0.0625, 1], 'Excluded forward glow');
     check(previous === submitted && paths === guide() && renderer.timeBuffer[0] === time &&

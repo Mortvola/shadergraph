@@ -12,6 +12,10 @@ import styles from './Inspector.module.scss';
 
 const camera = ComponentType.Camera;
 export const cameraFields = {
+  colorPipeline: inspectorField(camera, 'colorPipeline', {
+    label: 'Color Pipeline',
+    tooltip: 'Linear HDR preserves bright values through blending and bloom before display conversion.',
+  }, cameraTarget),
   projection: inspectorField(camera, 'projection', { label: 'Projection' }, cameraTarget),
   fieldOfView: inspectorField(camera, 'fieldOfView', {
     label: 'Field of View (°)', tooltip: 'Vertical angle from 1° to 179°',
@@ -49,6 +53,7 @@ export default observer(function Camera({ owner, node }: { owner: CameraProps; n
     <NumberField {...row} spec={cameraFields.orthographicSize} />
     <NumberField {...row} spec={cameraFields.nearClip} />
     <NumberField {...row} spec={cameraFields.farClip} />
+    <EnumField {...row} spec={cameraFields.colorPipeline} />
     {!validClipRange(settings)
       ? <small role="alert">Conflicting clip planes. Rendering from {clips.nearClip} to {clips.farClip}.</small>
       : settings.nearClip <= 0 && <small role="status">Set Near Clip above zero to use Perspective.</small>}

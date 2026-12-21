@@ -23,7 +23,7 @@ fn environmentBackground(uv: vec2f) -> vec4f {
   let direction = environmentDirection(ray);
   let radiance = textureSampleLevel(specularCube, environmentSampler, direction, 0.0).rgb;
   // Keep even 65504 * intensity finite before conversion to display space.
-  return vec4f(displayP3(radiance * min(environmentSettings.w, 5.0e33)), 1);
+  return vec4f(sceneColor(radiance * min(environmentSettings.w, 5.0e33)), 1);
 }
 `;
 
