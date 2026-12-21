@@ -5,6 +5,7 @@ export default abstract class MeshPlacementRuntime {
   readonly material: MaterialRuntime;
   private id: number | undefined;
   private shadows: boolean;
+  private edge?: { castShadows: boolean };
   private target?: { castShadows: boolean };
   onMaterialChange?: () => void;
 
@@ -39,9 +40,12 @@ export default abstract class MeshPlacementRuntime {
     if (this.shadows === value) return;
     this.shadows = value;
     if (this.target) this.target.castShadows = value;
+    if (this.edge) this.edge.castShadows = value;
   }
 
-  bindDrawable(target?: { castShadows: boolean }) {
+  bindDrawable(target?: { castShadows: boolean }, edge?: { castShadows: boolean }) {
+    this.edge = edge;
+    if (edge) edge.castShadows = this.shadows;
     this.target = target;
     if (target) target.castShadows = this.shadows;
   }

@@ -46,6 +46,7 @@ function geometryProps(data: MeshGeometry, override = false) {
 
 export default class MeshProps extends PropsBase {
   @observable.ref accessor geometry: ReturnType<typeof geometryProps>;
+  readonly edgeMaterialId: AuthoredProperty<number | undefined>;
   readonly materialId: AuthoredProperty<number | undefined>;
   readonly castShadows: AuthoredProperty<boolean>;
   readonly runtime: MeshRuntime;
@@ -55,13 +56,15 @@ export default class MeshProps extends PropsBase {
     super();
     const data = meshProperties.decode(descriptor);
     this.geometry = geometryProps(data.geometry);
+    this.edgeMaterialId = new AuthoredProperty(data.edgeMaterialId, fields.edgeMaterialId.defaultValue);
     this.materialId = new AuthoredProperty(data.materialId, fields.materialId.defaultValue);
     this.castShadows = new AuthoredProperty(data.castShadows, fields.castShadows.defaultValue);
     this.runtime = new MeshRuntime(data);
   }
 
   override get hasOverrides() {
-    return this.geometry.hasOverrides || this.materialId.override || this.castShadows.override;
+    return this.geometry.hasOverrides || this.edgeMaterialId.override
+      || this.materialId.override || this.castShadows.override;
   }
 
   applyModifications(descriptor: MeshPropsDescriptor, override: boolean, reset = false, fromStorage = false) {
@@ -87,6 +90,10 @@ export default class MeshProps extends PropsBase {
         this.materialId.replace(data.materialId, override);
         this.runtime.materialId = data.materialId;
       }
+      if (reset || Object.hasOwn(descriptor, 'edgeMaterialId')) {
+        this.edgeMaterialId.replace(data.edgeMaterialId, override);
+        this.runtime.edgeMaterialId = data.edgeMaterialId;
+      }
       if (data.castShadows !== undefined) {
         this.castShadows.replace(data.castShadows, override);
         this.runtime.castShadows = data.castShadows;
@@ -97,6 +104,7 @@ export default class MeshProps extends PropsBase {
   resetRuntime() {
     if (!this.geometryError) this.runtime.setGeometry(this.geometry.settings);
     this.runtime.materialId = this.materialId.get();
+    this.runtime.edgeMaterialId = this.edgeMaterialId.get();
     this.runtime.castShadows = this.castShadows.get();
     this.runtime.material.reset();
   }
@@ -104,12 +112,14 @@ export default class MeshProps extends PropsBase {
   toDescriptor(overridesOnly: boolean): MeshPropsDescriptor | undefined {
     if (!overridesOnly) {
       return meshProperties.encode({
+        edgeMaterialId: this.edgeMaterialId.get(),
         geometry: this.geometry.settings, materialId: this.materialId.get(), castShadows: this.castShadows.get(),
       });
     }
     return removeUndefinedKeys(meshProperties.encodeOverrides({
       geometry: this.geometry.toDescriptor(true),
       materialId: this.materialId.toDescriptor(true),
+      edgeMaterialId: this.edgeMaterialId.toDescriptor(true),
       castShadows: this.castShadows.toDescriptor(true),
     }));
   }

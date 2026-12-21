@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.3 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.4 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -14,7 +14,7 @@ R5.0 records the original assembly. R5.2 and R5.3 add Extrusion and Sweep as Mes
 | [x] | R5.1 · Editable outlines | Implement a closed planar outline, deterministic sampling and a reusable 2D editor. Test straight, curved, concave and invalid paths. |
 | [x] | [R5.2 · Extrusion](#r52--extrusion) | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
 | [x] | [R5.3 · Profile sweeps](#r53--profile-sweeps) | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
-| [ ] | R5.4 · UVs and finishes | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
+| [x] | [R5.4 · UVs and finishes](#r54--uvs-and-finishes) | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
 | [ ] | R5.5 · Shaping | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
 | [ ] | R5.6 · Organic surfaces | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
 | [ ] | R5.7 · Room review | Rebuild the table in a separate study, reopen it and repeat the measurements below. Record remaining differences and which techniques earned their cost. |
@@ -197,7 +197,7 @@ The [section](../src/Renderer/Drawables/Shapes/SweepDefinition.ts) is one immuta
 
 The [shared builder](../src/Renderer/Drawables/Shapes/extrusion.ts) offsets along the XZ miter at each sample. The maximum inset must pass the same four-to-one miter limit, intersection and fold checks as the extrusion rim. Each cap uses its own endpoint inset. Smooth outline joins share normals across the UV seam. Corners and sharp section rows split normals. U follows accumulated outer distance, V follows physical distance along the section, and caps use planar XZ coordinates.
 
-**One contour per Mesh.** The table study uses one swept body for the bead, central band, upper lip and caps. A single outline edit moves them together and keeps one material and shadow setting. For distinct finishes in R5.4, evaluate material ranges on that body first. Ranges would share vertices, history, picking and contour edits, with additional submissions for distinct materials. Separate Mesh objects would need a shared path asset, dependency tracking and coordinated rebuilds. Defer that ownership model until independently placed trim requires it.
+**One contour per Mesh.** The table study uses one swept body for the bead, central band, upper lip and caps. A single outline edit moves them together. R5.4 adds a second finish while keeping one shadow setting. Separate Mesh objects would need a shared path asset, dependency tracking and coordinated rebuilds. Defer that ownership model until independently placed trim requires it.
 
 ### Table fixture and braid comparison
 
@@ -218,3 +218,32 @@ Use a texture on the formed band for the first room study. Consider geometric st
 - `npm run bench:geometry` checks winding, closed topology, seam normals, UVs, tangent frames, cache identity and picking.
 - `npm run test:inspector-saved` exercises drag, Escape, sharp points, numeric edits, history, persistence, prefab Apply and Revert, mirrored picking, shadow replacement and returning to a shared surface.
 - `npm run test:scene-history` checks the companion validator against the editor and tests nested overrides and invalid API requests. Deploy both repositories together. The R5.2 validator synchronization command includes Sweep.
+
+## R5.4 — UVs and finishes
+
+### Placing a pattern
+
+Select an **Extrusion** or **Sweep** Mesh and expand **Texture mapping**. Each surface has an angle in degrees, positive U and V scales and signed offsets in texture repeats. The builder rotates the axes first, then scales the coordinates and adds the offsets. Increasing a scale makes a repeating feature smaller. Defaults preserve the previous mapping.
+
+- **Caps** share a planar projection in local XZ metres. At 0° the U axis follows +X. At 90° it follows +Z and V follows −X. Both offsets at 0.5 put the centre of a single inlay tile at the local origin. A change to the perimeter clips the texture in place. For one tile over the measured 28 × 50 inch footprint at 0°, use scales of 1/0.7112 and 1/1.27. Transform scaling still stretches the finished object.
+- **Edge** includes the bevel or the entire swept section. U starts at knot 1 and follows the outer perimeter. V follows distance up the profile. Sweep **Trim Repeats** replaces metre-based U with the chosen whole repeat count before the UV transform. At zero angle, an integer product of repeats and U scale closes a repeating pattern. An arbitrary rotation or fractional scale can expose a seam.
+- Select an existing outline knot and click **Set seam** to make it knot 1. This cyclic reorder preserves the handles, winding and cap projection. It is one undoable outline edit. Use the edge offsets to shift the pattern without renumbering knots.
+
+### Two finishes on one Mesh
+
+**Material** covers the whole shape by default. Select **Edge Material** to change the finish on the side. Choose **Use Mesh material** to rejoin it, including on a prefab with an inherited edge assignment. Both caps share the primary material. Only the primary slot has live script and animation parameters. Switching away from the outline shapes retains the inactive assignment so it can be cleared or reused.
+
+The [builder](../src/Renderer/Drawables/Shapes/extrusion.ts) writes edge triangles before cap triangles. A split uses two index ranges with independent instance batches, sharing vertex, index and tangent buffers. The table fixture has 2,448 edge triangles and 268 cap triangles. A split costs one extra draw per visible batch in passes that include both finishes. An open strip uses a single draw. Both ranges pick the same node and obey **Cast Shadows**. Capture dependencies include both visible finishes. No additional contour, scene object or per-frame UV calculation is required.
+
+### Carving study
+
+Open the [interactive comparison](http://localhost:3000/tests/rendering/carving.html) with the development server running. The [CPU study](../tests/rendering/carving.mjs) samples a 160 × 40 mm strip every 0.25 mm. A common height field supplies normals for both views. Only the displaced surface projects the 3 mm relief into the silhouette. At 0° the images agree. At 70° the raised petals hide portions of the grooves, and at 90° the flat surface disappears. This isolates parallax and occlusion under fixed light, excluding cast shadows and reflections.
+
+A uniform grid at this spacing would require 640 × 160 × 2 = 204,800 triangles for this strip. A repeating 160 × 160 RGBA8 normal tile would use 100 KiB before mipmaps. Use normal maps for shallow interior carving and keep the existing section for the rim silhouette. Reserve extra geometry for relief that visibly breaks the outline in the target view. The study adds no displacement shader or room changes.
+
+### Verification
+
+- `npm run test:outlines` checks the directional checker coordinates, centred inlay, trim phase, inactive mappings and invalid values.
+- `npm run bench:geometry` checks rotated tangents, cap coordinates, picking and shared geometry.
+- `npm run test:inspector` and `npm run test:inspector-saved` cover editing, seam undo, reload, a maple and walnut pixel comparison, shadow flags, open trim and batch release.
+- `npm run test:scene-history` checks nested prefab patches, invalid references and validator parity. Deploy the companion API with the editor. Regenerate the API validator with `node tests/scene-history/extrusion-validator.mjs --write` after changing the shared planners.

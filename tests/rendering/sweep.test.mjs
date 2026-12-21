@@ -71,3 +71,27 @@ test('Section and offset limits reject collapsed, folded and excessively sharp j
     [3, 1], [2, 1], [2, 0.505], [1, 0.505], [1, 1], [0, 1]].map(([x, z]) => ({ x, z }));
   assert.throws(() => planSweep({ ...rim, outline: neck, depth: 1, capTop: false, capBottom: false }), /offset|inset/i);
 });
+
+test('Directional checker and centered inlay stay registered across size, profile and seam edits', () => {
+  const mapping = { capRotation: 90, capScaleU: 2, capScaleV: 4, capOffsetU: 0.5, capOffsetV: 0.5 };
+  const extrusion = { ...defaultExtrusionDefinition, ...mapping };
+  for (const plan of [planExtrusion(extrusion), planSweep(sweepFromExtrusion(extrusion)),
+    planSweep({ ...rim, ...mapping }), planSweep({ ...rim, ...mapping, width: 1,
+      outline: [...rim.outline.slice(1), rim.outline[0]] })]) {
+    assert.deepEqual(plan.capUV(0, 0), [0.5, 0.5]);
+    assert.deepEqual(plan.capUV(0, 0.25), [1, 0.5]);
+    assert.deepEqual(plan.capUV(0.125, 0), [0.5, 0]);
+    assert.deepEqual(plan.edgeUV(1, 0.25), [1, 0.25]);
+  }
+});
+
+test('Trim phase and direction follow the unfolded strip independently of the caps', () => {
+  const plan = planSweep({ ...rim, edgeScaleV: 2, edgeRotation: 90, edgeOffsetU: 0.125, edgeOffsetV: -0.25 });
+  assert.deepEqual(plan.edgeUV(0, 0.25), [0.375, -0.25]);
+  assert.deepEqual(plan.edgeUV(plan.u(plan.perimeter), 0.25), [0.375, -192.25]);
+  assert.deepEqual(plan.capUV(0.25, -0.125), [0.25, -0.125]);
+  const open = { ...rim, capBottom: false, capTop: false };
+  assert.deepEqual(planSweep({ ...open, capScaleU: 3, edgeRotation: 360 }).definition, planSweep(open).definition);
+  for (const bad of [{ capScaleU: 0 }, { edgeScaleU: -1 }, { edgeOffsetV: Infinity },
+    { edgeScaleU: 1e38 }, { capRotation: NaN }]) assert.throws(() => planSweep({ ...rim, ...bad }), RangeError);
+});

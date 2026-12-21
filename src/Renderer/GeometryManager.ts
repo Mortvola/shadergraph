@@ -7,6 +7,7 @@ import { buildGeometry, resolveGeometry, shapes, type MeshGeometry } from './Dra
 
 export interface GeometryLease {
   readonly batch: Mesh;
+  readonly edge?: GeometryLease;
   selectBatch(shared?: MaterialInterface): Mesh;
   release(): void;
 }
@@ -15,6 +16,8 @@ type Entry = {
   key: string;
   resource: GeometryResource;
   batches: MeshBatchPool;
+  caps?: MeshBatchPool;
+  edge?: MeshBatchPool;
   users: Set<() => void>;
 };
 
@@ -34,17 +37,40 @@ class GeometryManager {
   }
 
   acquireMesh(
-    geometry: Readonly<MeshGeometry>, materialId: number | undefined, onInvalidate: () => void,
+    geometry: Readonly<MeshGeometry>, materialId: number | undefined, onInvalidate: () => void, edgeMaterialId?: number,
   ): GeometryLease {
     const resolved = resolveGeometry(geometry);
-    return this.acquire(resolved.key, resolved.geometry, materialId, onInvalidate);
+    const { key, geometry: shape } = resolved;
+    if (!edgeMaterialId || !('capTop' in shape)) return this.acquire(key, shape, materialId, onInvalidate);
+    if (!shape.capTop && !shape.capBottom) return this.acquire(key, shape, edgeMaterialId, onInvalidate);
+    let invalidated = false;
+    const invalidate = () => {
+      if (invalidated) return;
+      invalidated = true;
+      onInvalidate();
+    };
+    // One geometry entry and independent instance pools per index range.
+    const caps = this.acquire(key, shape, materialId, invalidate, 'caps');
+    try {
+      const edge = this.acquire(key, shape, edgeMaterialId, invalidate, 'edge');
+      return {
+        get batch() { return caps.batch; },
+        selectBatch: shared => caps.selectBatch(shared),
+        edge,
+        release() { caps.release(); edge.release(); },
+      };
+    } catch (error) {
+      caps.release();
+      throw error;
+    }
   }
 
   private acquire(
     key: string, geometry: Readonly<MeshGeometry>, materialId: number | undefined, onInvalidate: () => void,
+    part?: 'caps' | 'edge',
   ): GeometryLease {
     const entry = this.entries.get(key) ?? this.createEntry(key, geometry);
-    const pool = entry.batches;
+    const pool = part ? entry[part] ??= new MeshBatchPool(entry.resource, part) : entry.batches;
     let batch: MeshBatch;
     try {
       batch = pool.reserve(materialId ?? 0);

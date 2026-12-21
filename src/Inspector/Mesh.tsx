@@ -182,11 +182,26 @@ const OutlineFields = observer(function OutlineFields({ owner, node }: Props) {
     <MeshNumber {...row} name="depth" />
     <MeshNumber {...row} name="height" />
     <MeshNumber {...row} name="tolerance" />
+    <details>
+      <summary>Texture mapping</summary>
+      <small>Angles rotate the grain. Scale sets repeats and offsets shift the pattern in UV units.</small>
+      <MeshNumber {...row} name="capRotation" />
+      <MeshNumber {...row} name="capScaleU" />
+      <MeshNumber {...row} name="capScaleV" />
+      <MeshNumber {...row} name="capOffsetU" />
+      <MeshNumber {...row} name="capOffsetV" />
+      <MeshNumber {...row} name="edgeRotation" />
+      <MeshNumber {...row} name="edgeScaleU" />
+      <MeshNumber {...row} name="edgeScaleV" />
+      <MeshNumber {...row} name="edgeOffsetU" />
+      <MeshNumber {...row} name="edgeOffsetV" />
+      <small>Knot 1 starts the edge texture. Select another knot and choose Set seam to move it.</small>
+    </details>
     <CheckboxField {...row} labelFirst spec={meshFields.capTop} />
     <CheckboxField {...row} labelFirst spec={meshFields.capBottom} />
     {sweep ? <>
       <MeshNumber {...row} name="trimRepeats" />
-      <small>0 uses metres. A whole repeat count wraps the trim at the first knot.</small>
+      <small>0 uses metres. Whole repeats close at knot 1 with default edge mapping.</small>
       <Section owner={owner} node={node} />
     </> : <>
       {capError && <small role="alert">Adjust the bevel before changing caps. {capError}</small>}
@@ -235,6 +250,9 @@ export default observer(function Mesh({ owner, node }: Props) {
   const row = { owner, node, className: styles.meshRow };
   const type = owner.geometry.type.get();
   const { Fields } = inspectors[type];
+  const outline = type === 'extrusion' || type === 'sweep';
+  const showEdge = outline || !!owner.edgeMaterialId.get() || owner.edgeMaterialId.override;
+  const edgeError = showEdge && materialManager.getRenderError(owner.edgeMaterialId.get());
   const id = React.useId();
   return <div>
     <div className={styles.meshRow}>
@@ -254,6 +272,10 @@ export default observer(function Mesh({ owner, node }: Props) {
     <ChoiceField {...row} spec={meshFields.materialId} choices={materials}
       empty={{ label: 'Default lit', value: undefined, override: 0 }} />
     {error && <small role="alert">{error}</small>}
+    {showEdge && !outline && <small>Edge Material applies only to Extrusion and Sweep.</small>}
+    {showEdge && <ChoiceField {...row} spec={meshFields.edgeMaterialId} choices={materials}
+      empty={{ label: 'Use Mesh material', value: undefined, override: 0 }} />}
+    {edgeError && <small role="alert">{edgeError}</small>}
     <CheckboxField {...row} labelFirst spec={meshFields.castShadows} />
   </div>;
 });

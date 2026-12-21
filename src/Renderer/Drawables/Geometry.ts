@@ -103,16 +103,20 @@ export class GeometryBuilder {
     }
   }
 
-  finish(): GeometryData {
+  finish(edgeIndexCount = 0): GeometryData {
     const buffers = this.#buffers;
     if (this.#vertexCount * 4 !== buffers.vertices.length || this.#indexCount !== buffers.indices.length) {
       throw new RangeError('Incomplete geometry');
+    }
+    if (!Number.isInteger(edgeIndexCount) || edgeIndexCount < 0
+      || edgeIndexCount > this.#indexCount || edgeIndexCount % 3) {
+      throw new RangeError('Invalid edge index range');
     }
     if (this.#maxIndex <= 65535 && buffers.indices instanceof Uint32Array) {
       buffers.indices = new Uint16Array(buffers.indices);
     }
     // Both buffers are full, so subsequent writes through the builder are rejected.
-    return new GeometryData(buffers, this.#min, this.#max, this.#missingUVs);
+    return new GeometryData(buffers, this.#min, this.#max, this.#missingUVs, edgeIndexCount);
   }
 }
 
@@ -126,7 +130,8 @@ class GeometryData {
   readonly vertexCount: number;
   readonly indexFormat: GPUIndexFormat;
 
-  constructor(buffers: GeometryArrays, min: number[], max: number[], missingUVs?: Uint8Array) {
+  constructor(buffers: GeometryArrays, min: number[], max: number[], missingUVs?: Uint8Array,
+    readonly edgeIndexCount = 0) {
     this.#missingUVs = missingUVs;
     this.#buffers = buffers;
     this.bounds = Object.freeze({ min: Object.freeze(min), max: Object.freeze(max) });
@@ -161,7 +166,7 @@ class GeometryData {
     return vec4.create(x / this.vertexCount, y / this.vertexCount, z / this.vertexCount, 1);
   }
 
-  hitTest(origin: Vec3, ray: Vec3) {
+  hitTest(origin: Vec3, ray: Vec3, first = 0, count = this.indexCount) {
     const { vertices, indices } = this.#buffers;
     const a = vec3.create(), b = vec3.create(), c = vec3.create();
     function read(position: Vec3, index: number) {
@@ -171,7 +176,7 @@ class GeometryData {
       position[2] = vertices[offset + 2];
     }
     let nearest = Infinity;
-    for (let i = 0; i < indices.length; i += 3) {
+    for (let i = first; i < first + count; i += 3) {
       read(a, indices[i]);
       read(b, indices[i + 1]);
       read(c, indices[i + 2]);

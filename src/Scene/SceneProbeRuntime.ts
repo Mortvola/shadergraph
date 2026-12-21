@@ -36,21 +36,27 @@ function dependencies(root: SceneNode) {
     const surface = (c.Mesh ?? c.Cube) as MeshProps | CubeProps | undefined;
     if (surface) {
       const binding = node.probeSurface;
-      const material = binding?.drawable?.authoredMaterial;
-      const id = surface.materialId.get();
-      const asset = id && materialManager.captureState(id);
-      if (!material || binding?.loading || (asset && (asset.pending || asset.editing))) {
-        blocked = 'Waiting for geometry and materials.';
-      }
-      if (material && (material.decal || (material.pipeline.settings.lit && !material.pipeline.settings.transparent))) {
-        if (material.hasMissingTextures || materialManager.getRenderError(id)) {
-          blocked = 'Resolve missing material or texture assets first.';
+      const edgeId = 'edgeMaterialId' in surface ? surface.edgeMaterialId.get() : undefined;
+      const edgeOnly = binding && 'edgeOnly' in binding.runtime && binding.runtime.edgeOnly;
+      const primary = edgeOnly ? edgeId : surface.materialId.get();
+      const finishes = [{ material: binding?.drawable?.authoredMaterial, id: primary }];
+      if (binding?.edgeDrawable) finishes.push({ material: binding.edgeDrawable.authoredMaterial, id: edgeId });
+      for (const { material, id } of finishes) {
+        const asset = id && materialManager.captureState(id);
+        if (!material || binding?.loading || (asset && (asset.pending || asset.editing))) {
+          blocked = 'Waiting for geometry and materials.';
         }
-        const textures = material.captureTextures.map(texture => {
-          if (texture?.updatingFlipY) blocked = 'Waiting for texture updates.';
-          return texture && [texture.id, texture.flipY];
-        });
-        items.push([c.Mesh ? 'Mesh' : 'Cube', surface.toDescriptor(false), asset && asset.revision, textures]);
+        const settings = material?.pipeline.settings;
+        if (material && (material.decal || (settings?.lit && !settings.transparent))) {
+          if (material.hasMissingTextures || materialManager.getRenderError(id)) {
+            blocked = 'Resolve missing material or texture assets first.';
+          }
+          const textures = material.captureTextures.map(texture => {
+            if (texture?.updatingFlipY) blocked = 'Waiting for texture updates.';
+            return texture && [texture.id, texture.flipY];
+          });
+          items.push([c.Mesh ? 'Mesh' : 'Cube', surface.toDescriptor(false), asset && asset.revision, textures]);
+        }
       }
     }
     for (const child of node.children) visit(child);

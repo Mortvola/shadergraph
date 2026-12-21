@@ -88,6 +88,11 @@ export function trackGeometry(device, include = () => true, { meshInstancesOnly 
   };
   // For isolated manager-owned fixtures only. The retention experiment must
   // identify each deliberately idle entry. Production allows none.
+  function batchGroups({ batches, caps, edge }) {
+    return new Set([batches, caps, edge].filter(Boolean).flatMap(pool =>
+      [...pool.reservations.values(), ...pool.resolved.values()]));
+  }
+
   function checkBuffers(geometries, batches, stage, idle) {
     const entries = geometryManager.entries;
     if (entries.size !== geometries || live.size !== 4 * geometries || instances.size !== 3 * batches ||
@@ -98,8 +103,7 @@ export function trackGeometry(device, include = () => true, { meshInstancesOnly 
     let expectedBytes = 0;
     for (const [key, entry] of entries) {
       const r = entry.resource;
-      const pool = entry.batches;
-      const groups = new Set([...pool.reservations.values(), ...pool.resolved.values()]);
+      const groups = batchGroups(entry);
       let users = 0;
       for (const group of groups) {
         if (!group.users || group.mesh.vertexBuffer !== r.vertexBuffer ||
@@ -136,13 +140,14 @@ export function trackGeometry(device, include = () => true, { meshInstancesOnly 
         buffers.add(buffer);
       }
     }
-    for (const { resource, users, batches } of entries.values()) {
+    for (const entry of entries.values()) {
+      const { resource, users } = entry;
       result.leases += users.size;
       for (const key of ['vertices', 'normals', 'texcoords', 'indices']) {
         result.cpuGeometryBytes += resource.data.byteLength(key);
       }
       // A resolved batch may still serve as the reservation for its material.
-      const groups = new Set([...batches.reservations.values(), ...batches.resolved.values()]);
+      const groups = batchGroups(entry);
       let references = 1;
       for (const { mesh, key, asset } of groups) {
         if (key === undefined) result.reserved++;
@@ -166,8 +171,8 @@ export function trackGeometry(device, include = () => true, { meshInstancesOnly 
       // observed until their superseded asynchronous preparations settle.
       let displayed = 0, pending = 0, queued = 0, waiting = 0, preparing = 0;
       for (const binding of bindings) {
-        if (binding.current) displayed++;
-        if (binding.pending) pending++;
+        if (binding.current) displayed += binding.current.edge ? 2 : 1;
+        if (binding.pending) pending += binding.pending.edge ? 2 : 1;
         if (binding.queued === 'microtask') queued++;
         if (binding.queued === 'waiting') waiting++;
         if (binding.firstMaterial !== undefined) preparing++;

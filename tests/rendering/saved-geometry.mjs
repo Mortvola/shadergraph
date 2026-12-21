@@ -166,7 +166,16 @@ window.verifySavedGeometry = async ({
     const closed = ownership('Project close', bindings);
     check(Object.values(closed).every(value => value === 0), 'Project retained mesh resources');
     bindings.length = 0;
-    installTintMaterial();
+    const { exposed } = installTintMaterial();
+    function wood(id, name, rgb) {
+      const properties = [{ name: 'Tint', propertyId: 'tint', builtin: false,
+        value: { dataType: 'color', value: [...rgb, 1] } }];
+      const item = new MaterialItem(materialManager, { id, name, shaderId: 2, properties });
+      item.syncShader(exposed);
+      materialManager.materialItems.set(id, item);
+    }
+    wood(21, 'Maple', [0.9, 0.58, 0.24]);
+    wood(22, 'Walnut', [0.18, 0.06, 0.025]);
     const panels = await Scene.fromDescriptor(meshStage);
     const shadows = renderer.directionalShadows;
     const render = shadows.render;
@@ -331,6 +340,38 @@ window.verifySavedGeometry = async ({
       await ready(panels, [front]);
       check(front.meshDrawable.drawable === sharedRim, 'Sweep failed to rejoin shared geometry');
       checkBuffers(1, 1, 'Shared sweeps');
+      frontProps.applyModifications({ materialId: 21 }, true);
+      await ready(panels, [front]);
+      const maple = await draw(2, 2, true);
+      const capMaterial = front.meshDrawable.authoredMaterial;
+      frontProps.applyModifications({ edgeMaterialId: 22 }, true);
+      await ready(panels, [front]);
+      const walnut = await draw(3, 3, true);
+      check(walnut.some((value, i) => value < maple[i]), 'Darker edge finish did not change pixels');
+      const edge = front.probeSurface.edgeDrawable.drawable;
+      const caps = front.meshDrawable.drawable;
+      const edgeMaterial = front.probeSurface.edgeDrawable.authoredMaterial;
+      check(front.meshDrawable.authoredMaterial === capMaterial && edgeMaterial !== capMaterial,
+        'Edge assignment replaced the maple caps');
+      check(edge.resource === sharedRim.resource && caps.resource === edge.resource
+        && edge.indexCount === caps.firstIndex && caps.indexCount + edge.indexCount === sharedRim.indexCount
+        && above(0) === front.renderNode, 'Sweep finish split');
+      checkBuffers(1, 3, 'Separate edge finish');
+      front.meshRuntime.castShadows = false;
+      check(!front.probeSurface.edgeDrawable.castShadows && !front.meshDrawable.castShadows, 'Split shadow setting');
+      front.meshRuntime.castShadows = true;
+      frontProps.applyModifications({ geometry: { capTop: false, capBottom: false } }, true);
+      await ready(panels, [front]);
+      await draw(2, 2);
+      check(!front.probeSurface.edgeDrawable && front.meshDrawable.drawable.indexCount === edge.indexCount
+        && front.meshDrawable.authoredMaterial === edgeMaterial && !front.meshDrawable.materialRuntime,
+        'Uncapped trim should draw only its edge finish');
+      frontProps.applyModifications({
+        geometry: { capTop: true, capBottom: true }, materialId: 0, edgeMaterialId: 0,
+      }, true);
+      await ready(panels, [front]);
+      await draw(2);
+      checkBuffers(1, 1, 'Rejoined sweep finish');
 
       const removed = await delayReplacement(async () => {
         front.sceneObject.components.Mesh.applyModifications({ geometry: { height: 3 } }, true);

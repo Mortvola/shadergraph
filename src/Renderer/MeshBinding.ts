@@ -16,11 +16,12 @@ export default class MeshBinding {
   private queued?: 'microtask' | 'waiting';
   // One slow material must not block switching to another. Bound the number
   // of outstanding continuations even when the underlying load is shared.
-  private firstMaterial?: number;
-  private secondMaterial?: number;
+  private firstMaterial?: number | string;
+  private secondMaterial?: number | string;
   private current?: GeometryLease;
   private pending?: GeometryLease;
   drawable?: DrawableComponent;
+  edgeDrawable?: DrawableComponent;
   private bounds?: { revision: number; local?: GeometryData['bounds']; min: number[]; max: number[] };
 
   constructor(
@@ -100,8 +101,10 @@ export default class MeshBinding {
   private async refresh() {
     const revision = this.deviceRevision;
     const runtime = this.runtime;
-    const id = runtime.materialId;
-    const key = id ?? 0;
+    const edgeId = 'geometry' in runtime ? runtime.edgeMaterialId : undefined;
+    const edgeOnly = 'edgeOnly' in runtime && runtime.edgeOnly;
+    const id = edgeOnly ? edgeId : runtime.materialId;
+    const key = edgeId && !edgeOnly ? (id ?? 0) + ':' + edgeId : id ?? 0;
     const busy = this.firstMaterial === key || this.secondMaterial === key ||
       (this.firstMaterial !== undefined && this.secondMaterial !== undefined);
     // Keep the initial reservation across a material swap if there is no
@@ -126,23 +129,30 @@ export default class MeshBinding {
     };
     try {
       lease = 'geometry' in runtime
-        ? geometryManager.acquireMesh(runtime.geometry, id, invalidate)
+        ? geometryManager.acquireMesh(runtime.geometry, id, invalidate, edgeOnly ? undefined : edgeId)
         : geometryManager.acquireCube(id, invalidate);
       this.pending = lease;
       this.onCaptureChange?.();
       previous?.release();
-      const drawable = await DrawableComponent.create(lease.batch, id ?? { shaderDescriptor: litDescriptor });
+      const main = DrawableComponent.create(lease.batch, id ?? { shaderDescriptor: litDescriptor });
+      const [drawable, edge] = lease.edge
+        ? await Promise.all([main, DrawableComponent.create(lease.edge.batch, edgeId)])
+        : [await main, undefined];
       if (lease !== this.pending) return;
       drawable.geometryLease = lease;
-      drawable.materialRuntime = runtime.material;
+      if (edge) edge.geometryLease = lease.edge;
+      if (!edgeOnly) drawable.materialRuntime = runtime.material;
       this.prepare(drawable);
       const old = this.current;
       if (this.drawable) this.node.removeComponent(this.drawable);
+      if (this.edgeDrawable) this.node.removeComponent(this.edgeDrawable);
       this.current = lease;
       this.pending = undefined;
       this.drawable = drawable;
-      runtime.bindDrawable(drawable);
+      this.edgeDrawable = edge;
+      runtime.bindDrawable(drawable, edge);
       this.node.addComponent(drawable);
+      if (edge) this.node.addComponent(edge);
       old?.release();
       this.setFailure(false);
     } catch {
@@ -172,6 +182,8 @@ export default class MeshBinding {
     this.queued = undefined;
     this.runtime.bindDrawable(undefined);
     if (this.drawable) this.node.removeComponent(this.drawable);
+    if (this.edgeDrawable) this.node.removeComponent(this.edgeDrawable);
+    this.edgeDrawable = undefined;
     this.drawable = undefined;
     this.current?.release();
     this.current = undefined;

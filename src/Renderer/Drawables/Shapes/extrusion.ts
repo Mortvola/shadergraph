@@ -14,7 +14,7 @@ export function sweep(input: SweepDefinition) {
   return buildSurface(planSweep(input));
 }
 
-type SurfacePlan = ReturnType<typeof planPerimeter> & {
+type SurfacePlan = ReturnType<typeof planPerimeter> & Pick<ReturnType<typeof planSweep>, 'capUV' | 'edgeUV'> & {
   rows: (ReturnType<typeof planExtrusion>['rows'][number] & { split?: boolean })[];
   smooth: boolean[];
   u: (distance: number) => number;
@@ -23,7 +23,7 @@ type SurfacePlan = ReturnType<typeof planPerimeter> & {
 };
 
 function buildSurface({ rows, points, position, normals, miters, sign, perimeter, smooth, u,
-  bottomFaces, topFaces }: SurfacePlan) {
+  bottomFaces, topFaces, capUV, edgeUV }: SurfacePlan) {
   const n = points.length;
   // Split the seam even when its normals match. Hard section rows share
   // position and UV but start a new strip with a different normal.
@@ -41,7 +41,7 @@ function buildSurface({ rows, points, position, normals, miters, sign, perimeter
       const p = position(index, row.inset);
       const scale = row.horizontal / length;
       last = builder.addVertex(p.x, row.y, p.z, [normal.x * scale, row.vertical, normal.z * scale],
-        [u(distance), row.v]);
+        edgeUV(u(distance), row.v));
     }
     return last + 1 - rows.length;
   }
@@ -63,7 +63,7 @@ function buildSurface({ rows, points, position, normals, miters, sign, perimeter
     const row = rows[top ? rows.length - 1 : 0];
     const ids = points.map((_, i) => {
       const { x, z } = position(i, row.inset);
-      return builder.addVertex(x, row.y, z, [0, top ? 1 : -1, 0], [x, z]);
+      return builder.addVertex(x, row.y, z, [0, top ? 1 : -1, 0], capUV(x, z));
     });
     for (const [a, b, c] of top ? topFaces : bottomFaces) {
       builder.addFace(top ? [ids[a], ids[c], ids[b]] : [ids[a], ids[b], ids[c]]);
@@ -71,5 +71,5 @@ function buildSurface({ rows, points, position, normals, miters, sign, perimeter
   }
   if (bottomFaces.length) cap(false);
   if (topFaces.length) cap(true);
-  return builder.finish();
+  return builder.finish(n * 6 * strips);
 }

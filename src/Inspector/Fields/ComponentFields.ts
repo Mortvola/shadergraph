@@ -31,6 +31,16 @@ export const playerFields = {
 
 const mesh = ComponentType.Mesh;
 export const meshFields = {
+  capRotation: inspectorField(mesh, 'geometry.capRotation', { label: 'Cap Angle (°)' }, meshTarget('capRotation')),
+  capScaleU: inspectorField(mesh, 'geometry.capScaleU', { label: 'Cap Scale U' }, meshTarget('capScaleU')),
+  capScaleV: inspectorField(mesh, 'geometry.capScaleV', { label: 'Cap Scale V' }, meshTarget('capScaleV')),
+  capOffsetU: inspectorField(mesh, 'geometry.capOffsetU', { label: 'Cap Offset U' }, meshTarget('capOffsetU')),
+  capOffsetV: inspectorField(mesh, 'geometry.capOffsetV', { label: 'Cap Offset V' }, meshTarget('capOffsetV')),
+  edgeRotation: inspectorField(mesh, 'geometry.edgeRotation', { label: 'Edge Angle (°)' }, meshTarget('edgeRotation')),
+  edgeScaleU: inspectorField(mesh, 'geometry.edgeScaleU', { label: 'Edge Scale U' }, meshTarget('edgeScaleU')),
+  edgeScaleV: inspectorField(mesh, 'geometry.edgeScaleV', { label: 'Edge Scale V' }, meshTarget('edgeScaleV')),
+  edgeOffsetU: inspectorField(mesh, 'geometry.edgeOffsetU', { label: 'Edge Offset U' }, meshTarget('edgeOffsetU')),
+  edgeOffsetV: inspectorField(mesh, 'geometry.edgeOffsetV', { label: 'Edge Offset V' }, meshTarget('edgeOffsetV')),
   section: inspectorField(mesh, 'geometry.section', { label: 'Section', control: 'custom' }, meshTarget('section')),
   trimRepeats: inspectorField(mesh, 'geometry.trimRepeats', { label: 'Trim Repeats' }, meshTarget('trimRepeats')),
   outline: inspectorField(mesh, 'geometry.outline', { label: 'Outline' }, meshTarget('outline')),
@@ -57,6 +67,13 @@ export const meshFields = {
   bevelSegments: inspectorField(mesh, 'geometry.bevelSegments', {
     label: 'Bevel Segments',
   }, meshTarget('bevelSegments')),
+  edgeMaterialId: inspectorField(mesh, 'edgeMaterialId', { label: 'Edge Material', control: 'select' }, owner => ({
+    field: {
+      get: () => owner.edgeMaterialId.get(),
+      get override() { return owner.edgeMaterialId.override; },
+      replace: (edgeMaterialId, override) => owner.applyModifications({ edgeMaterialId }, override),
+    },
+  })),
   materialId: inspectorField(mesh, 'materialId', { label: 'Material', control: 'select' }, owner => ({
     field: {
       get: () => owner.materialId.get(),

@@ -71,6 +71,15 @@ export async function verifyExtrusion({ check, snapshot, rejects }) {
         'Tangent-continuous join split at UV seam');
     }
   }
+  const rotated = buildGeometry({ ...rim, capRotation: 90, capScaleU: 2, capOffsetU: 0.5, edgeOffsetU: 0.25 });
+  const mapped = snapshot(rotated);
+  const frames = await rotated.prepareTangents();
+  check(mapped.texcoords[0] === 0.25 && mapped.texcoords.includes(96.25), 'Trim phase');
+  for (const i of mapped.indices.subarray(rotated.edgeIndexCount)) {
+    check(Math.abs(mapped.texcoords[2 * i] - (2 * mapped.vertices[4 * i + 2] + 0.5)) < 1e-6 &&
+      Math.abs(mapped.texcoords[2 * i + 1] + mapped.vertices[4 * i]) < 1e-6, 'Cap inlay projection');
+    check(frames.tangents[4 * i + 2] > 0.999, 'Cap tangent did not follow rotated grain');
+  }
   const open = buildGeometry({ ...rounded, capTop: false, capBottom: false });
   check(!open.hitTest([0, 1, 0, 1], [0, -1, 0, 0]), 'Unexpected cap');
   const wide = buildGeometry({ ...rounded, bevelSegments: 64, tolerance: 0.00001 });
@@ -89,6 +98,15 @@ export function verifyExtrusionSharing(check) {
   }
   try {
     const moulding = acquire(rim);
+    check(moulding === acquire({ ...rim, capRotation: 360 }), 'Equivalent grain split geometry');
+    check(moulding !== acquire({ ...rim, edgeScaleV: 2 }), 'Edge scale missing from key');
+    const split = geometryManager.acquireMesh(rim, 0, () => {}, 1);
+    leases.push(split);
+    const above = [0, 1, 0, 1], down = [0, -1, 0, 0];
+    check(split.batch.resource === moulding.resource && split.edge.batch.resource === moulding.resource
+      && split.batch.hitTest(above, down) && !split.edge.batch.hitTest(above, down), 'Cap picking range');
+    const side = [1, 0.02, 0, 1], across = [-1, 0, 0, 0];
+    check(split.edge.batch.hitTest(side, across) && !split.batch.hitTest(side, across), 'Edge picking range');
     check(moulding === acquire(JSON.parse(JSON.stringify(rim))), 'Identical sweeps did not share');
     check(moulding !== acquire({ ...rim, trimRepeats: 48 }), 'Repeat count omitted from key');
     const edited = section.map((p, i) => i === 2 ? { ...p, sharp: false } : p);

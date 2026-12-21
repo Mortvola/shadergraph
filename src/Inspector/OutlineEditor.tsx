@@ -269,6 +269,8 @@ function Session({ definition, validate, onInvalidPreview, onCommit, onPreview, 
         onClick={() => update(insertKnot(outline, active), active + 1)}>Split</button>
       <button type="button" disabled={readOnly || adding}
         onClick={() => update(toggleCurve(outline, active), active)}>{knot.outgoing ? 'Straighten' : 'Curve'}</button>
+      <button type="button" disabled={readOnly || adding || active === 0}
+        onClick={() => update([...outline.slice(active), ...outline.slice(0, active)], 0)}>Set seam</button>
       <button type="button" disabled={readOnly || minimum || adding} onClick={remove}>Delete</button>
     </div>
     <small>{adding ? 'Click to insert after the selected knot.' : 'Position and handle offsets in metres'}</small>

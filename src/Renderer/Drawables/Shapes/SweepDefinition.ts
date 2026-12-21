@@ -1,10 +1,11 @@
 import { decodeOutlineDefinition, defaultOutlineDefinition } from './OutlineDefinition.ts';
 import type { OutlineDefinition } from './OutlineDefinition.ts';
+import { defaultSurfaceUV, surfaceUV, surfaceMapping, type SurfaceUV } from './ExtrusionDefinition.ts';
 import { planExtrusion, planPerimeter, type ExtrusionDefinition } from './ExtrusionDefinition.ts';
 
 export type SectionPoint = Readonly<{ level: number; inset: number; sharp: boolean }>;
 export type SweepSection = readonly SectionPoint[];
-export type SweepDefinition = OutlineDefinition & Readonly<{
+export type SweepDefinition = OutlineDefinition & SurfaceUV & Readonly<{
   height: number;
   section: SweepSection;
   capBottom: boolean;
@@ -43,7 +44,7 @@ export function validateTrimRepeats(input: unknown) {
 }
 
 export const defaultSweepDefinition: SweepDefinition = Object.freeze({
-  ...defaultOutlineDefinition, height: 0.1, capBottom: true, capTop: true, trimRepeats: 0,
+  ...defaultOutlineDefinition, ...defaultSurfaceUV, height: 0.1, capBottom: true, capTop: true, trimRepeats: 0,
   section: decodeSection([
     { level: 0, inset: 0.012, sharp: false },
     { level: 0.15, inset: 0, sharp: false },
@@ -60,7 +61,7 @@ export function sweepFromExtrusion(input: ExtrusionDefinition): SweepDefinition 
   const section = decodeSection(rows.map(row => ({
     level: row.y / Math.fround(height), inset: row.inset, sharp: false,
   })));
-  return { width, depth, height, tolerance, outline, capBottom, capTop, section, trimRepeats: 0 };
+  return { ...surfaceUV(input), width, depth, height, tolerance, outline, capBottom, capTop, section, trimRepeats: 0 };
 }
 
 export function planSweep(input: SweepDefinition) {
@@ -72,7 +73,9 @@ export function planSweep(input: SweepDefinition) {
     throw new RangeError('Expected a positive sweep height.');
   }
   if (typeof capBottom !== 'boolean' || typeof capTop !== 'boolean') throw new RangeError('Expected boolean caps.');
-  const definition = Object.freeze({ ...base, height, section, capBottom, capTop, trimRepeats });
+  const definition = Object.freeze({
+    ...base, ...surfaceUV(input, capBottom || capTop), height, section, capBottom, capTop, trimRepeats,
+  });
   const path = planPerimeter(base, Math.max(...section.map(p => p.inset)));
   const { points, perimeter } = path;
   const u = (distance: number) => trimRepeats ? distance / perimeter * trimRepeats : distance;
@@ -124,7 +127,8 @@ export function planSweep(input: SweepDefinition) {
   const top = section[section.length - 1].inset;
   const bottomFaces = capBottom ? path.capTriangles(bottom) : [];
   const topFaces = capTop ? (capBottom && bottom === top ? bottomFaces : path.capTriangles(top)) : [];
-  return { ...path, definition, rows, smooth, u, bottomFaces, topFaces };
+  const mapping = surfaceMapping(definition, points, u(perimeter), Math.fround(distance));
+  return { ...path, ...mapping, definition, rows, smooth, u, bottomFaces, topFaces };
 }
 
 export function resolveSweepDefinition(input: SweepDefinition) {

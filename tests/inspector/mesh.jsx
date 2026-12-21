@@ -326,6 +326,17 @@ export async function verifyMeshInspector({
   check(firstX() === -0.4 && sweep().section.length === 8 && sweep().height === 0.04 && !control('Bevel Radius'),
     'Sweep conversion lost the edited perimeter or bevel');
   await edit('Trim Repeats', '24');
+  control('Cap Scale U').closest('details').open = true;
+  await edit('Cap Scale U', '2');
+  await edit('Cap Angle (°)', '90');
+  await edit('Edge Offset V', '0.25');
+  await click('Next knot');
+  await click('Set seam');
+  await saved();
+  check(firstX() !== -0.4, 'Moving seam did not reorder the outline');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(firstX() === -0.4, 'Undo seam');
   const beforeDrag = scene.sceneUndo.length;
   const dragSection = async escape => {
     const point = document.querySelector('circle[aria-label="Section point 1"]');
@@ -367,6 +378,7 @@ export async function verifyMeshInspector({
   const swept = await Scene.fromDescriptor(world);
   const moulding = swept.root.children.find(child => child.id === box.id).meshRuntime.geometry;
   check(moulding.type === 'sweep' && moulding.section[0].inset === 0.008 && moulding.section[1].sharp
+    && moulding.capScaleU === 2 && moulding.capRotation === 90 && moulding.edgeOffsetV === 0.25
     && moulding.trimRepeats === 24 && moulding.outline[0].x === -0.4, 'Sweep reload');
   swept.dispose();
   await selectShape('extrusion');

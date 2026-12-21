@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R5.4 · Carving comparison</title>
+<style>
+  body { max-width: 780px; margin: 5vh auto; padding: 0 18px; background: #edf1f4; color: #243647; font: 15px/1.5 system-ui; }
+  main { background: white; padding: 24px; border-radius: 12px; }
+  h1 { margin: 0; font-size: 24px; }
+  h2 { font-size: 16px; margin: 20px 0 6px; }
+  p { color: #465d72; }
+  canvas { display: block; width: 100%; border-radius: 6px; background: #241914; }
+  label { display: flex; align-items: center; gap: 14px; }
+  input { flex: 1; }
+  output { font-variant-numeric: tabular-nums; }
+</style>
+<main>
+  <h1>Carved walnut · surface relief</h1>
+  <p>Four rosettes on a 160 × 40 mm strip. Both use the same 3 mm relief and side light. Tilt toward the edge to check the outline and the gaps between petals.</p>
+  <label>View angle <input id="tilt" type="range" min="0" max="90" value="70"><output></output></label>
+  <h2>Normal map · flat surface</h2>
+  <canvas id="flat" width="1280" height="344"></canvas>
+  <h2>Displacement · raised surface</h2>
+  <canvas id="solid" width="1280" height="344"></canvas>
+  <p>At 0° the patterns align. At 90° only the raised relief remains visible.</p>
+  <small>Orthographic study with fixed lighting. Both omit backing thickness, shadows and reflections.</small>
+</main>
+<script type="module" src="./carving.mjs"></script>
+</html>

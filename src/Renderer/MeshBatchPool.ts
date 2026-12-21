@@ -1,5 +1,5 @@
 import type { GeometryResource } from './Drawables/GeometryResource';
-import Mesh from './Drawables/Mesh';
+import Mesh, { type MeshRange } from './Drawables/Mesh';
 
 export type MeshBatch = {
   mesh: Mesh;
@@ -8,18 +8,18 @@ export type MeshBatch = {
   key?: object;
 };
 
-// One pool per live geometry resource. An asset ID only reserves storage
+// One pool per index range of a live geometry resource. An asset ID only reserves storage
 // during async loading. Submission always checks the resolved binding.
 export default class MeshBatchPool {
   private readonly reservations = new Map<number, MeshBatch>();
   private readonly resolved = new Map<object, MeshBatch>();
 
-  constructor(private readonly resource: GeometryResource) {}
+  constructor(private readonly resource: GeometryResource, private readonly range: MeshRange = 'full') {}
 
   reserve(asset: number): MeshBatch {
     let batch = this.reservations.get(asset);
     if (!batch) {
-      batch = { mesh: Mesh.fromResource(this.resource, 0), users: 0, asset };
+      batch = { mesh: Mesh.fromResource(this.resource, 0, this.range), users: 0, asset };
       this.reservations.set(asset, batch);
     }
     batch.users++;
@@ -43,7 +43,7 @@ export default class MeshBatchPool {
       this.forget(batch);
     } else {
       // Allocate before releasing so a failed split can retry next frame.
-      const mesh = Mesh.fromResource(this.resource, 0);
+      const mesh = Mesh.fromResource(this.resource, 0, this.range);
       this.release(batch);
       batch = { mesh, users: 1 };
     }

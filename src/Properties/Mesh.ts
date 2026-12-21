@@ -1,3 +1,4 @@
+import { defaultSurfaceUV, surfaceUV } from '../Renderer/Drawables/Shapes/ExtrusionDefinition';
 import {
   decodeSection, defaultSweepDefinition, sweepFromExtrusion, validateTrimRepeats,
 } from '../Renderer/Drawables/Shapes/SweepDefinition';
@@ -43,6 +44,16 @@ const live = { scriptReadable: true, scriptWritable: true } as const;
 const schema = defineComponent('Mesh', {
   geometry: group({
     type: field(enumeration(...meshShapeTypes), box.type),
+    capRotation: field(numeric(), defaultSurfaceUV.capRotation),
+    capScaleU: field(dimension, defaultSurfaceUV.capScaleU),
+    capScaleV: field(dimension, defaultSurfaceUV.capScaleV),
+    capOffsetU: field(numeric(), defaultSurfaceUV.capOffsetU),
+    capOffsetV: field(numeric(), defaultSurfaceUV.capOffsetV),
+    edgeRotation: field(numeric(), defaultSurfaceUV.edgeRotation),
+    edgeScaleU: field(dimension, defaultSurfaceUV.edgeScaleU),
+    edgeScaleV: field(dimension, defaultSurfaceUV.edgeScaleV),
+    edgeOffsetU: field(numeric(), defaultSurfaceUV.edgeOffsetU),
+    edgeOffsetV: field(numeric(), defaultSurfaceUV.edgeOffsetV),
     section: field(codec('collection', decodeSection, decodeSection), defaultSweepDefinition.section),
     trimRepeats: field(codec('integer', validateTrimRepeats, validateTrimRepeats), 0),
     outline: field(codec('collection', decodeOutline, decodeOutline), defaultOutlineDefinition.outline),
@@ -62,6 +73,7 @@ const schema = defineComponent('Mesh', {
     bevelRadius: field(numeric(0), box.bevelRadius),
     bevelSegments: field(segments, box.bevelSegments),
   }),
+  edgeMaterialId: field(optional(assetReference('Material', { allowZero: true })), undefined),
   materialId: field(optional(assetReference('Material', { allowZero: true })), undefined, live),
   castShadows: field(flag, true, live),
 });
@@ -98,7 +110,8 @@ export function replacementGeometry(current: MeshGeometry, type: MeshShape): Mes
   }
   if (current.type === 'sweep' && type === 'extrusion') {
     const { width, depth, height, tolerance, outline, capBottom, capTop } = current;
-    return { ...shapes.extrusion.defaults, width, depth, height, tolerance, outline, capBottom, capTop };
+    return { ...shapes.extrusion.defaults, ...surfaceUV(current),
+      width, depth, height, tolerance, outline, capBottom, capTop };
   }
   return meshProperties.decode({ geometry: { type } }).geometry;
 }

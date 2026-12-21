@@ -2,7 +2,56 @@ import { decodeOutlineDefinition, defaultOutlineDefinition } from './OutlineDefi
 import type { OutlineDefinition, OutlinePoint } from './OutlineDefinition.ts';
 import { checkIntersections, sampleOutline } from './sampleOutline.ts';
 
-export type ExtrusionDefinition = OutlineDefinition & Readonly<{
+// Texture axes are expressed in the local XZ plane for caps and in the
+// unfolded perimeter/section plane for edges. Offsets are in texture cycles.
+export const defaultSurfaceUV = Object.freeze({
+  capRotation: 0, capScaleU: 1, capScaleV: 1, capOffsetU: 0, capOffsetV: 0,
+  edgeRotation: 0, edgeScaleU: 1, edgeScaleV: 1, edgeOffsetU: 0, edgeOffsetV: 0,
+});
+export type SurfaceUV = Readonly<Record<keyof typeof defaultSurfaceUV, number>>;
+
+export function surfaceUV(input: SurfaceUV, caps = true): SurfaceUV {
+  const result = { ...defaultSurfaceUV } as Record<keyof SurfaceUV, number>;
+  for (const key of Object.keys(result) as (keyof SurfaceUV)[]) {
+    const value = input[key];
+    if (!Number.isFinite(value) || !Number.isFinite(Math.fround(value))
+      || (key.includes('Scale') && Math.fround(value) <= 0)) {
+      throw new RangeError('Invalid ' + key + '. Use finite UV values and positive scales.');
+    }
+    if (caps || key.startsWith('edge')) result[key] = key.endsWith('Rotation') ? value % 360 : value;
+  }
+  return result;
+}
+
+export function uvTransform(input: SurfaceUV, part: 'cap' | 'edge') {
+  const degrees = input[`${part}Rotation`];
+  const radians = degrees * Math.PI / 180;
+  const c = degrees % 90 ? Math.cos(radians) : Math.round(Math.cos(radians));
+  const s = degrees % 90 ? Math.sin(radians) : Math.round(Math.sin(radians));
+  const su = input[`${part}ScaleU`];
+  const sv = input[`${part}ScaleV`];
+  const ou = input[`${part}OffsetU`];
+  const ov = input[`${part}OffsetV`];
+  return (x: number, y: number): [number, number] => {
+    const u = (c * x + s * y) * su + ou;
+    const v = (c * y - s * x) * sv + ov;
+    if (!Number.isFinite(Math.fround(u)) || !Number.isFinite(Math.fround(v))) {
+      throw new RangeError('UVs exceed float32 range. Reduce scale or offset.');
+    }
+    return [u, v];
+  };
+}
+
+// The extrema of an affine UV transform over a rectangle are at its corners.
+export function surfaceMapping(input: SurfaceUV, points: readonly OutlinePoint[], length: number, span: number) {
+  const capUV = uvTransform(input, 'cap');
+  const edgeUV = uvTransform(input, 'edge');
+  for (const p of points) capUV(p.x, p.z);
+  for (const x of [0, length]) for (const y of [0, span]) edgeUV(x, y);
+  return { capUV, edgeUV };
+}
+
+export type ExtrusionDefinition = OutlineDefinition & SurfaceUV & Readonly<{
   height: number;
   capTop: boolean;
   capBottom: boolean;
@@ -11,7 +60,8 @@ export type ExtrusionDefinition = OutlineDefinition & Readonly<{
 }>;
 
 export const defaultExtrusionDefinition: ExtrusionDefinition = Object.freeze({
-  ...defaultOutlineDefinition, height: 1, capTop: true, capBottom: true, bevelRadius: 0, bevelSegments: 3,
+  ...defaultOutlineDefinition, ...defaultSurfaceUV, height: 1,
+  capTop: true, capBottom: true, bevelRadius: 0, bevelSegments: 3,
 });
 
 function turn(a: OutlinePoint, b: OutlinePoint, c: OutlinePoint) {
@@ -70,7 +120,7 @@ export function planExtrusion(input: ExtrusionDefinition) {
   const radius = ends ? bevelRadius : 0;
   const steps = radius ? bevelSegments : 0;
   const definition = Object.freeze({
-    ...base, height, capBottom, capTop, bevelRadius: radius, bevelSegments: steps || 1,
+    ...base, ...surfaceUV(input, !!ends), height, capBottom, capTop, bevelRadius: radius, bevelSegments: steps || 1,
   });
   // Quarter-circle section, from bottom to top. V measures distance along
   // the section. Keep a positive straight wall between enabled rims.
@@ -101,7 +151,8 @@ export function planExtrusion(input: ExtrusionDefinition) {
 
   const path = planPerimeter(base, radius);
   const triangles = ends ? path.capTriangles(radius) : [];
-  return { ...path, definition, rows, triangles, ends };
+  const mapping = surfaceMapping(definition, path.points, path.perimeter, rows[rows.length - 1].v);
+  return { ...path, ...mapping, definition, rows, triangles, ends };
 }
 
 export function resolveExtrusionDefinition(input: ExtrusionDefinition) {

@@ -17,7 +17,11 @@ export function reflected(m: Mat4, i = 0) {
     + m[a + 8] * (m[a + 1] * m[a + 6] - m[a + 2] * m[a + 5]) < 0;
 }
 
+export type MeshRange = 'full' | 'caps' | 'edge';
+
 class Mesh extends Drawable {
+  readonly firstIndex: number;
+  readonly indexCount: number;
   // Undefined keeps order-sensitive and unmanaged batches on the run scanner.
   firstMirrored?: boolean;
   windingSplit = 0;
@@ -75,10 +79,13 @@ class Mesh extends Drawable {
   readonly indexFormat: GPUIndexFormat;
   private disposed = false;
 
-  private constructor(readonly resource: GeometryResource, id: number) {
+  private constructor(readonly resource: GeometryResource, id: number, readonly range: MeshRange) {
     super(DrawableType.Mesh, id);
     this.name = 'Mesh';
     this.mesh = resource.data;
+    this.firstIndex = range === 'caps' ? this.mesh.edgeIndexCount : 0;
+    this.indexCount = range === 'edge' ? this.mesh.edgeIndexCount : this.mesh.indexCount - this.firstIndex;
+    if (!this.indexCount) throw new RangeError('Empty Mesh index range');
     this.indexFormat = this.mesh.indexFormat;
     this.vertexBuffer = resource.vertexBuffer;
     this.normalBuffer = resource.normalBuffer;
@@ -86,11 +93,11 @@ class Mesh extends Drawable {
     this.indexBuffer = resource.indexBuffer;
   }
 
-  static fromResource(resource: GeometryResource, id: number) {
+  static fromResource(resource: GeometryResource, id: number, range: MeshRange = 'full') {
     if (resource.device !== gpu.device) throw new Error('Geometry belongs to a different GPU device');
     resource.retain();
     try {
-      return new Mesh(resource, id);
+      return new Mesh(resource, id, range);
     } catch (error) {
       resource.release();
       throw error;
@@ -104,7 +111,7 @@ class Mesh extends Drawable {
 
   separateBatch() {
     if (this.disposed) throw new Error('Cannot copy a disposed mesh batch');
-    return Mesh.fromResource(this.resource, this.id);
+    return Mesh.fromResource(this.resource, this.id, this.range);
   }
 
   static async create(mesh: GeometryData, id: number): Promise<Mesh> {
@@ -124,7 +131,7 @@ class Mesh extends Drawable {
   }
 
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null {
-    const result = this.mesh.hitTest(origin, vector);
+    const result = this.mesh.hitTest(origin, vector, this.firstIndex, this.indexCount);
 
     if (result) {
       return { point: result.point, t: result.t, drawable: this };
@@ -143,7 +150,7 @@ class Mesh extends Drawable {
     if (mapped) passEncoder.setVertexBuffer(3, mapped.tangentBuffer);
     passEncoder.setIndexBuffer(streams.indexBuffer, streams.indexFormat);
 
-    passEncoder.drawIndexed(this.mesh.indexCount, count, 0, 0, firstInstance);
+    passEncoder.drawIndexed(this.indexCount, count, this.firstIndex, 0, firstInstance);
   }
 
   computeCentroid(): Vec4 {

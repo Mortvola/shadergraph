@@ -162,6 +162,7 @@ const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
 const meshSchema = load('src/Properties/Mesh.ts', {
   '../Renderer/Drawables/Shapes/OutlineDefinition': outlineModule,
   '../Renderer/Drawables/Shapes/SweepDefinition': sweepModule,
+  '../Renderer/Drawables/Shapes/ExtrusionDefinition': extrusionModule,
   '../Renderer/Drawables/Shapes/LatheDefinition': lathe,
   '../Renderer/Drawables/Shapes/revolve': revolution,
   '../Renderer/Drawables/Shapes/sphere': sphereModule,
@@ -4762,7 +4763,7 @@ test('Sweep validates sections against each inherited outline and rejects incomp
     const base = { type: 'sweep', width: 1, height: 0.1 };
     const section = [{ level: 0, inset: 0, sharp: false }, { level: 1, inset: 0.15, sharp: false }];
     const put = geometry => request('PUT', url + '/presence', { previous: null, value: { geometry } });
-    for (const bad of [{ section: [] }, { section: [...section, section[1]] }, { section: Array(257).fill(section[0]) },
+    for (const bad of [{ capScaleU: 0 }, { edgeOffsetV: 'bad' }, { section: [] }, { section: [...section, section[1]] }, { section: Array(257).fill(section[0]) },
       { section: [section[0], { ...section[1], extra: 1 }] }, { trimRepeats: 1.5 }, { bevelRadius: 0.1 },
       { section, width: 0.2 }, { outline: require('../rendering/outline-fixtures.json').crossing }]) {
       const geometry = { ...base, ...bad };
@@ -4776,7 +4777,8 @@ test('Sweep validates sections against each inherited outline and rejects incomp
       sceneId: room.id, modifierNodeId: outer, pathId: inner ^ leaf.rootNodeId,
       change: { key: 'Mesh', target: { sceneId: leaf.id, nodeId: leaf.rootNodeId }, previous, value },
     });
-    const local = { geometry: { section, trimRepeats: 12 } };
+    assert.equal((await edit(null, { edgeMaterialId: 2147483647 })).status, 409);
+    const local = { geometry: { section, trimRepeats: 12, capRotation: 90, edgeOffsetU: 0.5 }, edgeMaterialId: 0 };
     await expectSuccess(edit(null, local));
     const restored = (await PropertyScene.fromDescriptor(room)).root.children[0].children[0].sceneObject.components.Mesh;
     assert.deepEqual(structuredClone(restored.toDescriptor(true)), local);

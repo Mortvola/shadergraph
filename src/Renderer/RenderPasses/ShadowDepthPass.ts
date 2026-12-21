@@ -78,7 +78,7 @@ export default class ShadowDepthPass {
       pass.setVertexBuffer(0, mesh.vertexBuffer);
       pass.setIndexBuffer(mesh.indexBuffer, mesh.indexFormat);
       for (const { firstInstance, count } of ranges) {
-        pass.drawIndexed(mesh.mesh.indexCount, count, 0, 0, firstInstance);
+        pass.drawIndexed(mesh.indexCount, count, mesh.firstIndex, 0, firstInstance);
       }
     }
     pass.end();
