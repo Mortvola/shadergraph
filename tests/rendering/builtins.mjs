@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import { verifyShadowLayers } from './shadow-layers.mjs';
 import { verifyPhysicalLights } from './physical-lights.mjs';
 import { verifyCoatLayout } from './coat-layout.mjs';
 import { verifyTextureInterpretation } from './texture-interpretation.mjs';
@@ -139,6 +140,7 @@ window.verifyBuiltins = async () => {
   const unsubscribe = renderer.addFrameListener(view => { submitted = view; });
   const white = await draw(1, true);
   const repeat = await draw(0, true);
+  verifyShadowLayers(renderer, writes);
   cameraWrites([1, 1, 1, 1, 1]);
   check(submitted && submitted.viewProjection !== renderer.view.viewProjection, 'Missing submitted snapshot');
   const originalLights = renderer.frameBindGroup.buffer[5];

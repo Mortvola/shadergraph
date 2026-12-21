@@ -42,7 +42,7 @@
     "test:entrance": "node tests/rendering/run-entrance.mjs",
     "test:planar": "node --test tests/rendering/planar-view.test.mjs && node tests/rendering/run-planar.mjs",
     "test:ssr": "node tests/rendering/run-ssr.mjs",
-    "test:rendering": "npm run test:hdr && node tests/rendering/run.mjs && npm run bench:rendering -- --frames 3 && npm run bench:rendering -- --maps --frames 3 && npm run bench:rendering -- --coat --frames 3 && npm run bench:geometry && npm run bench:mesh && npm run test:bevels && npm run test:finishes",
+    "test:rendering": "node --test tests/rendering/shadow-cache.test.mjs && npm run test:hdr && node tests/rendering/run.mjs && npm run bench:rendering -- --frames 3 && npm run bench:rendering -- --maps --frames 3 && npm run bench:rendering -- --coat --frames 3 && npm run bench:geometry && npm run bench:mesh && npm run test:bevels && npm run test:finishes",
     "test:finishes": "node tests/rendering/finishes/run.mjs",
     "test:bevels": "node tests/rendering/showcase/run.mjs",
     "test:viewport": "node tests/rendering/run-viewport.mjs",

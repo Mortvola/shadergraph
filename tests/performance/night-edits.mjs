@@ -3,6 +3,7 @@ import { deferredCombineShader } from '../../src/Renderer/shaders/deferredCombin
 import { gpu } from '../../src/Renderer/Gpu';
 import { check } from '../inspector/input.mjs';
 import { createViewport, names, room, waitForMeshes } from './room-fixture.mjs';
+import { recordLayers, verifyShadows } from './shadow-updates.mjs';
 import { counters } from './render-counters.mjs';
 import { gpuSamples, summarize, playbackTimes } from './frame-times.mjs';
 
@@ -49,7 +50,7 @@ async function compareFalloff(renderer, study, device, draw, images) {
   return results;
 }
 
-window.nightEdits = async (physical = false) => {
+window.nightEdits = async (physical = false, shadows = false) => {
   const { renderer, canvas } = await createViewport();
   document.body.append(canvas);
   const start = performance.now();
@@ -79,7 +80,7 @@ window.nightEdits = async (physical = false) => {
     study.select(names[2]);
     const results = {};
     if (physical) {
-      results.branch = await compareFalloff(renderer, study, device, draw, images);
+      if (!shadows) results.branch = await compareFalloff(renderer, study, device, draw, images);
       const lamp = study.scene.root.children.find(n => n.sceneObject.name.get() === 'Entrance fixture 3000 K');
       lamp.sceneObject.components.Light.applyModifications({
         lightingMode: 'Physical', luminousFlux: 1800, useTemperature: true, temperatureK: 3000,
@@ -122,9 +123,13 @@ window.nightEdits = async (physical = false) => {
         if (physical) {
           // Playback finishes at frame 210, the same pose as frame 30.
           // Measure a full return to the starting position on the next draw.
-          const writes = await counters(device.queue, () => { edit(0); return draw(); });
+          let layers;
+          const writes = await counters(device.queue, async () => {
+            edit(0);
+            layers = await recordLayers(renderer, draw);
+          });
           const { pointShadows, spotShadow } = samples[1];
-          results[mode] = { timing, playback, writes, pointShadows, spotShadow };
+          results[mode] = { timing, playback, writes, pointShadows, spotShadow, layers };
         }
       } finally {
         pose.release();
@@ -133,6 +138,10 @@ window.nightEdits = async (physical = false) => {
     }
     await draw('restored');
     check(images.original === images.restored && images.moving !== images.original, 'Table restoration failed');
+    if (shadows) {
+      results.comparisons = await verifyShadows(renderer, study, table, draw, copy);
+      delete images.check;
+    }
     const error = await device.popErrorScope();
     check(!error, error?.message);
     return { images, results };

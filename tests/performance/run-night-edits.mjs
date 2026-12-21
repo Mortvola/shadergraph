@@ -9,21 +9,29 @@ import { editorReads } from './editor-reads.mjs';
 import { roomFingerprints } from './room-fingerprints.mjs';
 
 const output = argv[2];
-const physical = argv.includes('--physical');
+const shadows = argv.includes('--shadows');
+const physical = shadows || argv.includes('--physical');
 const { projects } = JSON.parse(await readFile(join(output, physical ? 'playback.json' : 'report.json'), 'utf8'));
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const { images, results } = await runBrowser('tests/performance/night-edits.mjs',
-    ({ evaluate }) => evaluate(`window.nightEdits(${physical})`), [omitFont], 'es',
+    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows})`), [omitFont], 'es',
     'http://127.0.0.1:' + server.address().port);
   const bytes = url => Buffer.from(url.split(',')[1], 'base64');
   if (!physical) assert.deepEqual(bytes(images.original), await readFile(join(output, 'global-3.webp')));
   if (physical) {
     assert.equal(results.stationary.writes.draws, 253);
-    assert.equal(results.moving.writes.draws, 3594);
+    assert(results.moving.writes.draws < 3594);
+    assert.equal(results.moving.writes.bufferBytes, results.stationary.writes.bufferBytes);
+    assert.equal(results.stationary.layers.length, 0);
+    assert(results.moving.layers.length > 0 && results.moving.layers.length < 13);
+    assert.equal(results.moving.layers.reduce((n, l) => n + l.runs, 253), results.moving.writes.draws);
     assert.equal(results.moving.pointShadows.length, 2);
-    assert([...results.moving.pointShadows, results.moving.spotShadow].every(p => p.rebuildMs !== undefined));
+    for (const [i, point] of results.moving.pointShadows.entries()) {
+      assert.equal(point.rebuildMs !== undefined, results.moving.layers.some(l => l.point === i));
+    }
+    assert.equal(results.moving.spotShadow.rebuildMs !== undefined, results.moving.layers.some(l => l.point < 0));
   }
   await writeFile(join(output, 'moving-3.webp'), bytes(images.moving));
   await writeFile(join(output, 'edits.json'), JSON.stringify(results, null, 2) + '\n');

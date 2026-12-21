@@ -22,13 +22,13 @@ export async function verifyBatchSelection({ left, box, right, parent, motion, r
   const shadows = renderer.directionalShadows;
   const render = shadows.render;
   const probe = trackGeometry(device);
-  // Feed the real submitted ranges to a fixed spot light. Its matrix is
-  // uploaded only when the cached shadow map must be redrawn.
+  // Caster edits redraw the spot depth without rewriting its fixed projection.
   const spot = renderer.spotShadows;
   const light = { position: [0, 1, 4, 1], directionToLight: [0, 0, 1, 0], range: 10, outerAngle: 75 };
   const uploads = () => writes.get(spot.bindings.matrixBuffer) ?? 0;
+  const initialUploads = uploads();
   spot.invalidate();
-  let casters;
+  let casters, redraws = 0;
   shadows.render = function(encoder, ranges, ...args) {
     // Read the submitted matrices, including overflow batches, to identify
     // actual casters independently of the component's cached instance index.
@@ -41,7 +41,7 @@ export async function verifyBatchSelection({ left, box, right, parent, motion, r
         }
       }
     }
-    spot.render(encoder, ranges, light);
+    spot.render(encoder, ranges, light, () => { redraws++; });
     return render.call(this, encoder, ranges, ...args);
   };
 
@@ -65,14 +65,15 @@ export async function verifyBatchSelection({ left, box, right, parent, motion, r
 
   const nodes = [left, box, right];
   async function verify(label, selected, extraBatches, expectedCasters, { absent, redraw } = {}) {
-    const previous = uploads();
+    const previous = redraws;
     // Check the first frame after each change, before rendering the reference.
     const outlined = await image(selected.renderNode, label, extraBatches, expectedCasters);
-    const submitted = uploads();
+    const submitted = redraws;
+    check(uploads() === initialUploads + 1, label + ' unexpected projection upload');
     if (redraw !== undefined) check(submitted - previous === Number(redraw), label + ' stale or redundant shadow');
     const buffers = [...probe.instances];
     const plain = await image(null, label, extraBatches, expectedCasters);
-    check(uploads() === submitted, label + ' unchanged shadow rendered again');
+    check(redraws === submitted, label + ' unchanged shadow rendered again');
     check(buffers.every(buffer => probe.instances.has(buffer)), label + ' replaced steady instance buffers');
     // Project all eight world-space corners, including any rotated ancestors.
     const { width, height } = capture.canvas;

@@ -8,16 +8,20 @@ import { URL } from 'node:url';
 
 const read = path => JSON.parse(readFileSync(path, 'utf8'));
 const { base } = read(new URL('./rendering-r3.1.json', import.meta.url));
-const { projects, trials, edits } = argv[2] ? {
-  ...read(join(argv[2], 'playback.json')), edits: read(join(argv[2], 'edits.json')),
-} : read(new URL('./rendering-r3.2.json', import.meta.url));
+const previous = read(new URL('./rendering-r3.2.json', import.meta.url));
+function results(source) {
+  if (!source) return previous;
+  if (source === '--shadows') return read(new URL('./rendering-r3.3.json', import.meta.url));
+  return { ...read(join(source, 'playback.json')), edits: read(join(source, 'edits.json')) };
+}
+const { projects, trials, edits } = results(argv[2]);
 assert.deepEqual(projects, base.projects);
 assert.deepEqual(trials.map(t => [t.frames, t.reverse]), [[180, false], [180, true], [360, false], [360, true]]);
 const rows = [];
 for (const trial of trials) {
   assert.deepEqual(trial.cameras, base.baseline.cameras);
   assert.equal(trial.batches, 251);
-  assert.deepEqual(trial.hashes, trials[0].hashes);
+  assert.deepEqual(trial.hashes, previous.trials[0].hashes);
   for (const i of [1, 2, 3]) {
     const key = 'saved-' + i;
     assert.equal(trial.hashes[key], base.baseline.captures['archive-' + i]);
@@ -33,14 +37,33 @@ for (const trial of trials) {
     }
   }
 }
-assert.deepEqual(edits.branch.map(v => v.reverse), [false, false, false, true, true, true]);
+if (argv[2] === '--shadows') assert.ok(edits.moving.layers && edits.stationary.layers);
+if (!edits.comparisons) assert.deepEqual(edits.branch.map(v => v.reverse), [false, false, false, true, true, true]);
 for (const key of ['moving', 'stationary']) {
-  const { pointShadows, spotShadow } = edits[key];
+  const { pointShadows, spotShadow, layers, writes } = edits[key];
   assert.equal(pointShadows.length, 2);
-  for (const owner of [...pointShadows, spotShadow]) assert.equal(owner.rebuildMs !== undefined, key === 'moving');
+  if (layers) {
+    assert.equal(writes.draws, layers.reduce((n, l) => n + l.runs, 253));
+    assert.equal(writes.bufferBytes, 198964);
+    assert.equal(writes.bufferWrites, 755);
+    assert.equal(layers.length > 0, key === 'moving');
+    assert(layers.length < 13);
+    assert(writes.draws < previous.edits.moving.writes.draws);
+    for (const [index, owner] of [...pointShadows, spotShadow].entries()) {
+      assert.equal(owner.rebuildMs !== undefined, layers.some(l => l.point === (index === 2 ? -1 : index)));
+    }
+  } else {
+    for (const owner of [...pointShadows, spotShadow]) assert.equal(owner.rebuildMs !== undefined, key === 'moving');
+  }
 }
-assert.equal(edits.moving.writes.draws, 3594);
+if (!edits.moving.layers) assert.equal(edits.moving.writes.draws, 3594);
+if (edits.comparisons || argv[2] === '--shadows') {
+  assert.equal(edits.comparisons.length, 16);
+  assert.equal(edits.comparisons.at(-1).layers, 13);
+  assert(edits.comparisons.every(c => c.layers > 0 && c.runs > 0));
+  console.table(edits.moving.layers);
+}
 assert.equal(edits.stationary.writes.draws, 253);
 console.table(rows);
-console.table(edits.branch.map(({ name, reverse, control, current }) =>
+if (edits.branch) console.table(edits.branch.map(({ name, reverse, control, current }) =>
   ({ name, reverse, control: control.p95Ms, current: current.p95Ms })));

@@ -2,7 +2,7 @@ import { mat4, vec3 } from 'wgpu-matrix';
 import type { Vec4 } from 'wgpu-matrix';
 import { gpu } from '../Gpu';
 import { degToRad } from '../Math';
-import ShadowCasterCache, { type ShadowCasters } from './ShadowCasterCache';
+import ShadowCasterCache, { shadowPlanes, type ShadowCasters } from './ShadowCasterCache';
 import type ShadowDepthPass from './ShadowDepthPass';
 
 export type SpotShadowBindings = { view: GPUTextureView; matrixBuffer: GPUBuffer };
@@ -38,6 +38,7 @@ export default class SpotShadowPass {
   readonly bindings: SpotShadowBindings;
   private readonly layer: ReturnType<ShadowDepthPass['createLayer']>;
   private readonly casters = new ShadowCasterCache();
+  private readonly views: Float64Array[] = [];
   private cachedProjection?: Float32Array;
 
   constructor(private readonly depthPass: ShadowDepthPass) {
@@ -61,18 +62,20 @@ export default class SpotShadowPass {
     const key = new Float32Array([
       position[0], position[1], position[2], forward[0], forward[1], forward[2], range, outerAngle,
     ]);
-    if (this.cachedProjection && key.every((value, index) => value === this.cachedProjection?.[index])
-      && this.casters.matches(casters)) return;
-
-    const up = Math.abs(forward[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0];
-    // Build the view at the origin first so a large world position cannot round away the direction.
-    const view = mat4.lookAt([0, 0, 0], forward, up);
-    mat4.translate(view, vec3.negate(position), view);
-    const projection = mat4.perspective(degToRad(outerAngle), 1, Math.min(0.05, range * 0.01), range);
-    const viewProjection = mat4.multiply(projection, view, new Float32Array(16));
-    gpu.device.queue.writeBuffer(this.layer.matrixBuffer, 0, viewProjection);
-    this.depthPass.renderLayer(encoder, this.layer, casters, 'Spot light shadow', recordTiming?.());
+    const reset = !this.cachedProjection || key.some((value, index) => value !== this.cachedProjection![index]);
+    if (reset) {
+      const up = Math.abs(forward[1]) > 0.99 ? [0, 0, 1] : [0, 1, 0];
+      // Build at the origin so a large world position cannot round away the direction.
+      const view = mat4.lookAt([0, 0, 0], forward, up);
+      mat4.translate(view, vec3.negate(position), view);
+      const projection = mat4.perspective(degToRad(outerAngle), 1, Math.min(0.05, range * 0.01), range);
+      const viewProjection = mat4.multiply(projection, view, new Float32Array(16));
+      this.views[0] = shadowPlanes(viewProjection);
+      gpu.device.queue.writeBuffer(this.layer.matrixBuffer, 0, viewProjection);
+    }
+    if (!this.casters.update(casters, this.views, reset)) return;
+    const visible = this.casters.forLayer(casters, 0);
+    this.depthPass.renderLayer(encoder, this.layer, visible, 'Spot light shadow', recordTiming?.());
     this.cachedProjection = key;
-    this.casters.remember(casters);
   }
 }

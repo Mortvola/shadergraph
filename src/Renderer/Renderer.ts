@@ -694,11 +694,11 @@ class Renderer implements RendererInterface {
     return (await this.encodeProbeFaces(build, origin, this.probeGuard(isCurrent))).cube;
   }
 
-  private encodeProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
+  private async encodeProbeFaces(build: EnvironmentBuild, origin: readonly number[], isCurrent: () => boolean) {
     const environment = this.environment;
     const shadows = this.pointShadows.slice();
     const lights = new LightBuffer();
-    return captureFaces(build, origin, {
+    const capture = captureFaces(build, origin, {
       scene: this.scene, floor: this.floor, binding: environment?.binding,
       time: this.playback?.shaderTime ?? this.timeBuffer[0],
       isCurrent,
@@ -721,6 +721,14 @@ class Renderer implements RendererInterface {
         if (spotShadowLight) this.spotShadows?.render(encoder, casters, spotShadowLight);
       },
     });
+    try {
+      return await capture;
+    } catch (error) {
+      // A failed face can abandon encoded depth commands before submission.
+      for (const pass of shadows) pass.invalidate();
+      this.spotShadows?.invalidate();
+      throw error;
+    }
   }
 
   async drawScene(timestamp: number, view = this.resolveView()) {
@@ -810,6 +818,11 @@ class Renderer implements RendererInterface {
         const outline = this.scene.addInstanceInfo(this, this.mode === 'scene' ? undefined : this.floor,
           this.mode === 'output' ? null : this.outlineNode);
         this.submitRenderPasses(view, shadowDirection, pointShadowLights, spotShadowLight, outline);
+      } catch (error) {
+        // An abandoned encoder did not publish the depths recorded in the CPU caches.
+        for (const pass of this.pointShadows) pass.invalidate();
+        this.spotShadows?.invalidate();
+        throw error;
       } finally {
         this.deferredRenderPass?.discardPending();
         this.decalPass?.discardPending();

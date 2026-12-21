@@ -76,7 +76,7 @@ The [R2 piano probe](rendering-r2.8.md#playback-results) already exceeded GPU bu
 - [x] **R3.0 — Architecture and calibration contract.** Document current behavior, alternatives, unit conventions, exposure boundary and budgets.
 - [x] **R3.1 — Room copy and calibration baseline.** Create a separate working project from Environment Review 20/259. Audit independent IDs, files and all three Output views before edits. Preserve the six existing projects. Add clean albedo controls without baked shadows and a neutral reference fixture. Record the existing rig before testing the proposed scale.
 - [x] **R3.2 — Physical direct lights.** Verify the equations in isolated fixtures. Then implement schema, runtime, GPU packing, shared lighting, Inspector, animation and script access. Require the compatibility and numerical checks above.
-- [ ] **R3.3 — Shadow update cost.** Profile and reduce redundant caster submission and invalidation. Test motion, removal and unchanged lights before increasing quality.
+- [x] **R3.3 — Shadow update cost.** Profile and reduce redundant caster submission and invalidation. Test motion, removal and unchanged lights before increasing quality.
 - [ ] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
 - [ ] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
 - [ ] **R3.6 — Contact and occlusion.** Compare no AO, SSAO and GTAO on clean surfaces. Isolate contact shadows. Inspect thin edges, halos, double darkening and temporal stability. Keep ceiling bounce and adjoining-room spill separate.
@@ -197,3 +197,55 @@ node tests/performance/physical-light-results.mjs /tmp/r32-review
 ```
 
 For the offline archive check, run `node tests/performance/physical-light-results.mjs` without a directory.
+
+## R3.3 — Shadow update cost
+
+### Local shadow changes
+
+Point shadows used to redraw all six faces whenever any caster changed. The spot map also redrew for changes outside its cone. Both passes rewrote the projection matrices on these redraws. In the R3.2 room, one moving table produced 13 depth passes of 257 caster runs each.
+
+The [caster cache](../src/Renderer/RenderPasses/ShadowCasterCache.ts) tracks a visibility mask per casting instance per local light. It extracts six inward planes from each uploaded projection using WebGPU clip depth 0 to w. Testing against the local mesh bounds after transforming each plane handles rotated, mirrored and sheared placements. The guard band uses the magnitude of the matrix terms before cancellation. Uncertain geometry stays eligible. The spot test uses the shadow map's square frustum, which conservatively contains the cone.
+
+- When a matrix changes, invalidate the union of the old and new masks. A vacated face gets a depth clear even if it has no remaining casters. Removal uses the saved mask. Replacing geometry or changing a batch's caster count conservatively invalidates the old and new coverage of that batch.
+- Rebuild each affected layer with all its current casters. Preserve GPU instance indices and split runs at holes. The filtered runs survive motion within the same faces. If a non-caster shifts the GPU indices, rebuild the range list before its next use without invalidating unchanged depth.
+- Projection or owner changes rebuild the complete local map. Caster edits reuse the matrix buffers. A failed submission invalidates cached local depths so the retry cannot reuse work that never reached the GPU. Probe capture retains the viewport's slot assignments.
+- Directional cascades keep their per-view GPU receiver fitting. Their projections depend on visible depth. The local cache adds no GPU targets or bindings. The room still allocates 16 MiB of local depth. CPU storage includes one mask byte per caster per local light, filtered ranges and 384 bytes of planes per shadow view in addition to the existing float32 matrix snapshots.
+
+[Cache tests](../tests/rendering/shadow-cache.test.mjs) cover boundary crossings, empty layers, geometry replacement, sparse instance ranges and conservative fallback. [Layer checks](../tests/rendering/shadow-layers.mjs) exercise ownership, projection changes and both timestamp endpoints when only one cube face changes.
+
+### R3.3 room measurements
+
+The [recorded trials](../tests/performance/rendering-r3.3.json) use the same Music Room, physical lamp and 15 cm table excursion as [R3.2](#r32-room-measurements). The draw and upload counts measure the return to the starting pose. The timing samples cover motion.
+
+| Moving table | R3.2 | R3.3 |
+| --- | ---: | ---: |
+| Local shadow layers redrawn | 13 | 5 |
+| Shadow draws | 3,341 | 913 |
+| Total draws | 3,594 | 1,166 |
+| Buffer writes | 768 | 755 |
+| Bytes uploaded | 199,796 | 198,964 |
+| GPU frame p95 | 16.45 ms | 15.27 ms |
+| Host p95 | 2.8 ms | 3.0 ms |
+| Queue drain | 10.8 ms | 10.6 ms |
+
+Point light 1 redrew −Y and −Z (90 and 236 runs). Point light 2 redrew +X and −Y (183 and 143 runs). The spot map used 261 runs because filtering can split a batch. Total shadow draws fell 73%. Reusing all 13 projection matrices saved 832 bytes per move. The moving callback p95 was 16.7 ms with no interval above 25 ms. The GPU improvement is a single comparison. Host p95 rose by 0.2 ms and remained below 5 ms.
+
+All 16 first-frame PNG comparisons matched forced, unculled redraws. Each camera covered three offsets, hiding the table and restoring it. Hiding and restoring affected 11 layers because batch counts changed. An interrupted frame forced all 13 layers to rebuild on retry. Unchanged repeats submitted no local shadow draws.
+
+Across forward and reverse 180- and 360-frame runs, all nine image hashes matched R3.2 and all seven project fingerprints stayed unchanged. Steady frames retained 253 draws and 755 writes totaling 198,964 bytes. GPU p95 ranged from 11.27 to 15.99 ms for saved lighting, 10.62 to 15.47 ms for physical lighting and 12.98 to 15.79 ms with the probe. Host p95 peaked at 2.7 ms. Callback p95 was 16.7–16.8 ms with no intervals over 25 ms. Queue drain ranged from 6.7 to 13.6 ms.
+
+Several 360-frame GPU p95 samples exceeded the matching R3.2 result by more than 0.50 ms. None repeated for the same camera and mode in the other order. Both 180-frame runs were faster throughout. With unchanged steady draw counts and no local shadow redraws, these results support the motion optimization but do not establish a steady playback speedup.
+
+### Reproduce R3.3
+
+Use the [R3.2 setup](#reproduce-r32) and a fresh output directory. Run the browser tests sequentially.
+
+```sh
+node --test tests/rendering/shadow-cache.test.mjs
+node tests/rendering/run.mjs
+node tests/performance/run-environment-playback.mjs /tmp/r33-review --physical
+node tests/performance/run-night-edits.mjs /tmp/r33-review --shadows
+node tests/performance/physical-light-results.mjs /tmp/r33-review
+```
+
+Verify the archive offline with `node tests/performance/physical-light-results.mjs --shadows`.
