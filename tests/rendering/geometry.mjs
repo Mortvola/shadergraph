@@ -1,5 +1,6 @@
 /* global window, document, performance, setTimeout, Response, fetch */
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
+import { verifyOrganic } from './organic-checks.mjs';
 import { verifyCabriole } from './cabriole-checks.mjs';
 import { verifyTangents } from './tangents.mjs';
 import { verifyExtrusion, verifyExtrusionSharing } from './extrusion.mjs';
@@ -649,6 +650,7 @@ window.verifyGeometry = async () => {
   result.capacity = await verifyInstanceCapacity(check, renderer, device);
   verifyCylinderCache();
   verifyExtrusionSharing(check);
+  result.organic = await verifyOrganic(check, device);
   result.cabriole = await verifyCabriole(check, snapshot, rejects, device);
   result.managed = await verifyManagedGeometry(renderer, device);
   await verifyImport();

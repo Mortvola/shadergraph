@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.5 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.6 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -16,7 +16,7 @@ R5.0 records the original assembly. R5.2 and R5.3 add Extrusion and Sweep as Mes
 | [x] | [R5.3 · Profile sweeps](#r53--profile-sweeps) | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
 | [x] | [R5.4 · UVs and finishes](#r54--uvs-and-finishes) | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
 | [x] | [R5.5 · Shaping](#r55--shaping) | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
-| [ ] | R5.6 · Organic surfaces | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
+| [x] | [R5.6 · Organic surfaces](#r56--organic-surfaces) | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
 | [ ] | R5.7 · Room review | Rebuild the table in a separate study, reopen it and repeat the measurements below. Record remaining differences and which techniques earned their cost. |
 
 R5.1–R5.4 form the tabletop sequence. Validate each against a small fixture before using the room. R5.5 and R5.6 are separate decisions. Neither is a prerequisite for evaluating a replacement top.
@@ -279,3 +279,43 @@ Keeping both ends fixed, the best of all 63 proper subsets of the six interior s
 - The loft costs 1,125 vertices, 2,064 triangles and 57,384 base buffer bytes. Four placements would submit 8,256 triangles and share the same base buffers with a common finish. Tangents and instance buffers are additional.
 - Run `npm run bench:geometry` and inspect `cabriole`. The [checks](../tests/rendering/cabriole-checks.mjs) exercise the editor’s GeometryBuilder, tangent generation, closed topology, face winding, seam continuity and picking. Four reflected placements with attachment axes 70 mm inside the reference rectangle keep every sole on the floor and stay inside the table envelope.
 - The WebGPU check reserves 100 copies in one MeshBatchPool, moves one to an edited resource, releases it and rejoins the original batch. This tests resource sharing directly. Scene cache identity, saved editing, shadows and room timing still require a production shape if the study is adopted. Recheck against the scalloped perimeter and apron in R5.7 before placing the legs.
+
+## R5.6 — Organic surfaces
+
+### Workflow decision
+
+- **Cushions.** Use a deformed grid for the shell. Width, depth, thickness and seat depression are natural controls. The simple version kept the depression but lost the projecting welt in the overhead view. Add a seam with a normal map or a fitted edge strip where it affects the outline.
+- **Instrument case.** Start with a fitted mesh from an external modeller for a single distinctive case. Check its waist and shoulders in an oblique view. The simplified deformation filled the waist. If many case sizes need editing, retain a fitted indexed profile in the editor. The matched source test below shows that this can preserve the same silhouette.
+- **Foliage.** Use a small set of shared, bent leaf meshes. Bake curl, fold and taper into the vertices once per variant. Vary placement and orientation with instance transforms. The thin, closed leaf casts a solid shadow from either side. Transparent cutout cards, stems, wind and whole plants were outside this test.
+- **Subdivision.** Defer a general cage editor. Two refinement levels smoothed away the case waist and reduced the leaf curl. Support loops or a fitted cage could improve these results at an additional authoring cost.
+
+### Reproduce and inspect
+
+Run `npm start` and open the [interactive comparison](http://localhost:3000/tests/rendering/organic.html). Rotate the view from 0° to 90°. Enable **Show silhouette differences** to see missing coverage in blue and excess coverage in orange. Toggle **Use indexed source instead of FBX** to compare the same triangles before and after importing. The [preview](../tests/rendering/organic-view.mjs) projects the actual mesh buffers on the CPU. The quantitative test uses WebGPU.
+
+Run `npm run bench:geometry` and inspect `organic`. Each line reports the subject, method, vertex count, triangle count, base bytes, overlap at 0°, 45° and 90°, and the mean. The [fixtures](../tests/rendering/organic.mjs) are illustrative closed surfaces with fixed dimensions and a common frame per subject. The study adds no project assets, saved Mesh variants or runtime deformation work.
+
+### Silhouette and cost
+
+The [geometry checks](../tests/rendering/organic-checks.mjs) render each mesh with the editor’s ShadowDepthPass into a 512 × 512 depth texture. The score is the area of the intersection of the two projected masks divided by their union, averaged equally across three angles. Each reference samples the detailed surface with 96 longitudinal spans and 64 sides. Scores measure agreement with this synthetic target. The photographs provide no ground truth for hidden surfaces.
+
+| Method | Cushion | Instrument case | Leaf | Vertices | Triangles | Base bytes per subject |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Subdivision | 90.14% | 87.44% | 83.05% | 1,155 | 2,112 | 58,872 |
+| Deformation | 97.64% | 95.56% | 97.40% | 247 | 408 | 12,328 |
+| Detailed indexed source | 99.54% | 99.35% | 99.45% | 595 | 1,056 | 30,136 |
+| Same detail through FBX | 99.54% | 99.35% | 99.45% | 2,144 | 1,056 | 92,096 |
+
+Base bytes count positions, normals, UVs and indices once per unique surface. They exclude textures, instance storage, tangents, file size and temporary parser allocations. The detailed surface includes the cushion welt, case waist and leaf edge ripples. Its higher scores reflect those extra features. The [FBX converter](../src/Fbx/Geometry.ts) expands polygon corners, costing 3.06 times the indexed storage here. Any future vertex sharing must preserve UV seams and hard normals.
+
+### Authoring and dependencies
+
+| Approach | Authoring work in this study | Dependencies and limits |
+| --- | --- | --- |
+| Subdivision | Start with nine rings of eight control points. Apply two cubic B-spline subdivision passes along and around the cage. | Regular grids with clamped ends. A production tool would need cage selection, support loops and validation. |
+| Deformation | Shape a 16-span, 12-sided grid with subject-specific functions for the seat depression, body taper or leaf fold. | Small indexed output through GeometryBuilder. Each new shape family needs its own controls and bounds checks. |
+| Fitted mesh | Bake 32 spans and 16 sides, cap both ends and export normals and indexed UVs. Rerun the export after changing the source. | The fixture writes ASCII FBX in memory and loads it through the existing reader. Real assets need an external source file and export workflow. |
+
+These are operation and input counts. No human modelling times were measured. The FBX comparison uses mesh-local geometry, so it does not cover project persistence, scene unit conversion or reimport. The installed ASCII parser treats tokens without a decimal point as integers and rejected `-5e-9`. The fixture writes decimal fractions explicitly. Keep this compatibility issue open for external assets.
+
+All candidates passed a central hit and an outside miss and wrote shadow depth at all three angles. The matched import check allows up to four pixels of mask variation per angle. Each leaf variant also produced twelve separate shadows using one mesh, twelve transforms and one indexed draw. These checks establish geometry support. Room lighting, material appearance and frame time require a separate scene comparison.

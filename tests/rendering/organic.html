@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R5.6 · Organic surfaces</title>
+<style>
+  body { margin: 3vh auto; max-width: 950px; padding: 0 16px; background: #faf8f4; color: #322e29; font: 15px/1.45 system-ui; }
+  h1 { font: 34px Georgia, serif; margin: 0; }
+  p { margin: 6px 0 14px; color: #605950; }
+  nav, label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  nav { justify-content: space-between; padding: 12px 0; border-block: 1px solid #ddd6cc; }
+  input { accent-color: #346656; }
+  output { min-width: 42px; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 16px; margin: 12px 0 4px; }
+  section { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  article { background: #ebe7df; text-align: center; border-radius: 8px; padding: 8px 0; }
+  canvas { width: 100%; display: block; }
+  small { display: block; color: #504d47; font-size: 12px; font-variant-numeric: tabular-nums; }
+  footer { margin: 14px 0; }
+  @media(max-width:580px) { section { gap: 4px; } article, small { font-size: 11px; } }
+</style>
+<main>
+  <h1>Organic surfaces</h1>
+  <p>Rotate the three studies together. Compare each silhouette with a densely sampled reference.</p>
+  <nav>
+    <label>View angle <input id="view" type="range" min="0" max="90" value="25"><output></output></label>
+    <label><input id="indexed" type="checkbox"> Use indexed source instead of FBX</label>
+    <label><input id="diff" type="checkbox"> Show silhouette differences</label>
+  </nav>
+  <div id="grid"></div>
+  <footer><small>Blue marks missing coverage. Orange marks excess coverage. Sizes include vertex and index buffers only.
+    The leaf represents one repeated foliage mesh. Dimensions are illustrative.</small></footer>
+</main>
+<script type="module" src="./organic-view.mjs"></script>
+</html>

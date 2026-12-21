@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R5.5 shaping study complete](rendering-r5.md#r55--shaping), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R5.6 organic surface study complete](rendering-r5.md#r56--organic-surfaces), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the [R4.6 room review](rendering-r4.md#r46--room-review) as the control for R5 geometry comparisons. Evaluate indirect illumination separately under R6, including static baking and runtime alternatives.
 
@@ -399,7 +399,7 @@ The [R5 project plan](rendering-r5.md) defines the geometry contracts, measured 
 - [x] **R5.3 — [Profile sweeps](rendering-r5.md#r53--profile-sweeps).** Added continuous moulding, section editing and a braid comparison.
 - [x] **R5.4 — [UVs and finishes](rendering-r5.md#r54--uvs-and-finishes).** Added independent cap and edge mapping, seam placement, a second finish and a carving study.
 - [x] **R5.5 — [Shaping](rendering-r5.md#r55--shaping).** Selected a circular loft with a curved centreline for the cabriole leg study.
-- [ ] **R5.6 — Organic surfaces.** Compare subdivision, deformation and imports for cushions, the instrument case and foliage.
+- [x] **R5.6 — [Organic surfaces](rendering-r5.md#r56--organic-surfaces).** Compared silhouettes, buffer sizes, picking and shadows for cushions, the instrument case and foliage.
 - [ ] **R5.7 — Room review.** Rebuild and compare the table in a separate study.
 
 **Acceptance.** Preserve the table's measured 50 × 28 × 18 inch dimensions and a continuous edge profile. Compare object count, triangles, draw calls and editing effort with the assembled version. Preserve [geometry sharing and caching](mesh-and-geometry.md#m5).
@@ -442,4 +442,4 @@ The [R5 project plan](rendering-r5.md) defines the geometry contracts, measured 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Compare subdivision, deformation and imported geometry for [R5.6 organic surfaces](rendering-r5.md). Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Use the orange doorway and cool shaded surfaces as lighting references for R6.
+**Next step.** Build a separate table candidate for [R5.7 room review](rendering-r5.md#r50-baseline) and compare it with the original three camera views. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Use the orange doorway and cool shaded surfaces as lighting references for R6.
