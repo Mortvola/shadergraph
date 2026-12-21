@@ -355,6 +355,9 @@ class Renderer implements RendererInterface {
       this.resizeViewport = undefined;
       this.outputAspect = undefined;
       this.view.clearViewportPixelSize();
+      this.bloomPass?.destroy();
+      this.renderedDimensions = [0, 0];
+      this.bloomPass = null;
       this.outlinePass?.destroy();
       this.outlinePass = null;
     }
@@ -773,6 +776,7 @@ class Renderer implements RendererInterface {
 
       this.screenTextureView = createTexture(context).createView();
 
+      this.bloomPass?.destroy();
       this.bloomPass = new BloomPass(context, this.screenTextureView, this.scratchTextureView);
 
       this.outlinePass?.destroy();
@@ -946,10 +950,9 @@ class Renderer implements RendererInterface {
 
         const hasBloomContributors = unlitBloom || transparentBloom;
         this.bloomPass?.render(
-          canvasView, commandEncoder, hasBloomContributors,
+          canvasView, commandEncoder, hasBloomContributors, view, this.frameBindGroup.bindGroup,
           hasBloomContributors ? timedFrame?.recordPassRange('Bloom blur') : undefined,
           timedFrame?.recordPass('Final composite'),
-          view.linearHDR ? this.frameBindGroup.bindGroup : undefined, view.toneMapping,
         );
         if (outlineComponent) {
           this.outlinePass ??= new OutlinePass(createTexture(this.context));

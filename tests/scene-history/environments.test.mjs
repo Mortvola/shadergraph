@@ -1,5 +1,5 @@
 /* global fetch, FormData, Blob */
-import { brdfBytes, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
+import { brdfBytes, environmentLimits, radianceBytes } from '../../src/Environment/EnvironmentMemory.ts';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
@@ -418,7 +418,7 @@ test('pre-probe hashes ignore only a null selection at revision zero', () => {
   }
 });
 
-test('scene environment playback has bounded uploads and releases resources across projects', async () => {
+test('scene environment playback has bounded uploads and releases resources across projects', async t => {
   const source = env.HDR_FILE ? await readFile(env.HDR_FILE) : constantPanorama(2048);
   const fixtures = [];
   const defaults = readSceneEnvironment({}).environment;
@@ -445,9 +445,23 @@ test('scene environment playback has bounded uploads and releases resources acro
   assert.equal(result.usage.allocatedBytes, brdfBytes);
   assert.equal(result.usage.residentBytes, brdfBytes);
   const { width, height } = validateRadiance(source);
-  assert.equal(result.usage.peakBytes, Math.max(4 * 1024 ** 2 + radianceBytes(256),
-    width * height * 8 + radianceBytes(Math.ceil(width / 4))) + brdfBytes +
-    32 ** 2 * 6 * (8 + 32));
+  const sourceCube = radianceBytes(Math.ceil(width / 4));
+  const alternateCube = radianceBytes(256);
+  const diffuse = 32 ** 2 * 6 * 8;
+  const scratch = 32 ** 2 * 6 * 32;
+  // Initial load, three swaps out and back, then four fully drained reopens.
+  assert.equal(result.retiring.length, 11);
+  t.diagnostic('Retiring bytes before each cube build ' + result.retiring.join(', '));
+  const peaks = result.retiring.map((bytes, i) => {
+    const swapping = i >= 1 && i <= 6;
+    const alternate = swapping && i % 2 === 1;
+    const previous = alternate ? sourceCube : alternateCube;
+    assert.ok(bytes === 0 || (swapping && bytes === previous + diffuse), 'Unexpected retiring bytes ' + bytes);
+    const build = alternate ? 4 * 1024 ** 2 + alternateCube : width * height * 8 + sourceCube;
+    return brdfBytes + bytes + build + diffuse + scratch;
+  });
+  assert.equal(result.usage.peakBytes, Math.max(...peaks));
+  assert.ok(result.usage.peakBytes <= environmentLimits.peakBytes);
   if (env.SCENE_HDR_REPORT) {
     const { captures, ...report } = result;
     for (const [name, url] of Object.entries(captures)) {

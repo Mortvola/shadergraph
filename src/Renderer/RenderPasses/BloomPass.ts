@@ -1,5 +1,7 @@
 import { bindGroups } from '../BindGroups';
 import type { CameraSettings } from '../CameraRuntime';
+import type { RenderView } from '../RenderView';
+import { WhiteBalance } from '../WhiteBalance';
 import { gpu } from '../Gpu';
 import { outputFormat } from '../RenderSettings';
 import { bloomShader } from '../shaders/bloom';
@@ -21,7 +23,28 @@ const label = 'post process';
 type CompositeMode = 'Legacy' | CameraSettings['toneMapping'];
 type Composites = { module?: GPUShaderModule; bloom?: GPURenderPipeline; plain?: GPURenderPipeline };
 
+class BalanceBinding {
+  readonly transform = new WhiteBalance();
+  readonly composites: Record<CameraSettings['toneMapping'], Composites> = { None: {}, 'Reinhard Shoulder': {} };
+  readonly buffer = gpu.device.createBuffer({
+    label: 'Camera white balance', size: this.transform.matrix.byteLength,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  readonly layout = gpu.device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} }],
+  });
+  readonly group = gpu.device.createBindGroup({
+    layout: this.layout, entries: [{ binding: 0, resource: { buffer: this.buffer } }],
+  });
+}
+
 class BloomPass {
+  private balance?: BalanceBinding;
+
+  destroy() {
+    this.balance?.buffer.destroy();
+  }
+
   private readonly composites: Record<CompositeMode, Composites> = {
     Legacy: {}, None: {}, 'Reinhard Shoulder': {},
   };
@@ -90,16 +113,16 @@ class BloomPass {
     });
 
     this.bindGroupLayout = bindGroupLayout;
-    this.composites.Legacy.bloom = this.createPipeline(true, 'Legacy');
+    this.composites.Legacy.bloom = this.createPipeline(true, 'Legacy', this.composites.Legacy);
   }
 
-  private createPipeline(applyBloom: boolean, mode: CompositeMode) {
-    const variants = this.composites[mode];
+  private createPipeline(applyBloom: boolean, mode: CompositeMode, variants: Composites, balance?: BalanceBinding) {
     const module = variants.module ??= gpu.device.createShaderModule({
-      label, code: bloomShader(mode),
+      label, code: bloomShader(mode, !!balance),
     });
     const layouts = [this.bindGroupLayout, this.bindGroupLayout];
     if (mode !== 'Legacy') layouts.push(bindGroups.getBindGroupLayout0());
+    if (balance) layouts.push(balance.layout);
     const pipelineDescriptor: GPURenderPipelineDescriptor = {
       label,
       vertex: {
@@ -134,10 +157,10 @@ class BloomPass {
     view: GPUTextureView,
     commandEncoder: GPUCommandEncoder,
     hasBloomContributors: boolean,
+    camera: RenderView,
+    frame: GPUBindGroup,
     blurTiming?: GpuPassTimestampRange,
     timestampWrites?: GPURenderPassTimestampWrites,
-    exposureFrame?: GPUBindGroup,
-    toneMapping: CameraSettings['toneMapping'] = 'None',
   ) {
     if (hasBloomContributors) {
       const iterations = 5;
@@ -163,13 +186,21 @@ class BloomPass {
       ],
     });
 
-    const mode = exposureFrame ? toneMapping : 'Legacy';
-    const variants = this.composites[mode];
+    const mode = camera.linearHDR ? camera.toneMapping : 'Legacy';
+    const balance = camera.linearHDR && (camera.whiteBalanceK !== 6500 || camera.tint !== 0)
+      ? this.balance ??= new BalanceBinding() : undefined;
+    const variants = balance ? balance.composites[camera.toneMapping] : this.composites[mode];
     const key = hasBloomContributors ? 'bloom' : 'plain';
-    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, mode));
+    passEncoder.setPipeline(variants[key] ??= this.createPipeline(hasBloomContributors, mode, variants, balance));
     passEncoder.setBindGroup(0, this.screenBindGroup);
     passEncoder.setBindGroup(1, this.bloomBindGroup);
-    if (exposureFrame) passEncoder.setBindGroup(2, exposureFrame);
+    if (camera.linearHDR) passEncoder.setBindGroup(2, frame);
+    if (balance) {
+      if (balance.transform.update(camera.whiteBalanceK, camera.tint)) {
+        gpu.device.queue.writeBuffer(balance.buffer, 0, balance.transform.matrix);
+      }
+      passEncoder.setBindGroup(3, balance.group);
+    }
     passEncoder.draw(3, 1);
 
     passEncoder.end();

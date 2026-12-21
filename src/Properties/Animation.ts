@@ -8,7 +8,7 @@ type Owners = {
   Cube: SceneObjectComponents['Cube'],
   Mesh: SceneObjectComponents['Mesh'],
   Light: LightPropsInterface,
-  Camera: { colorPipeline: { get(): string }, exposureEV: { get(): number } },
+  Camera: { colorPipeline: { get(): string } } & Record<'exposureEV' | 'whiteBalanceK' | 'tint', { get(): number }>,
   ParticleSystem: ParticleSystemPropsInterface,
 };
 export type Component = keyof Owners;
@@ -29,9 +29,16 @@ function channels<C extends Component>(component: C) {
 
 const transform = channels('Transform');
 const cube = channels('Cube');
-export const exposureAnimation = channels('Camera')('exposureEV', 'Exposure (EV)',
-  camera => camera.colorPipeline.get() === 'Linear HDR' ? [camera.exposureEV.get()] : undefined,
-  { min: -16, max: 16 });
+const camera = channels('Camera');
+export const cameraAnimation = Object.freeze({
+  exposureEV: camera('exposureEV', 'Exposure (EV)',
+    c => c.colorPipeline.get() === 'Linear HDR' ? [c.exposureEV.get()] : undefined, { min: -16, max: 16 }),
+  whiteBalanceK: camera('whiteBalanceK', 'White Balance (K)',
+    c => c.colorPipeline.get() === 'Linear HDR' ? [c.whiteBalanceK.get()] : undefined,
+    { min: 2000, max: 12000, base: 6500 }),
+  tint: camera('tint', 'Tint',
+    c => c.colorPipeline.get() === 'Linear HDR' ? [c.tint.get()] : undefined, { min: -100, max: 100 }),
+});
 const light = channels('Light');
 const particle = channels('ParticleSystem');
 
@@ -96,7 +103,7 @@ const particleEnabled = particle('particleEnabled', 'Particles active', () => [1
 const transforms = Object.values(transformAnimation);
 const lights = [lightEnabled, intensity, ...Object.values(lightAnimation)];
 const particles = [particleEnabled, ...Object.values(particleAnimation)];
-const cameras = [exposureAnimation];
+const cameras = Object.values(cameraAnimation);
 const definitions = [...transforms, ...cubes, ...lights, ...particles, ...cameras];
 type Definition = typeof definitions[number];
 type Registry = { [D in Definition as D['id']]: D };

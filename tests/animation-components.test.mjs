@@ -93,16 +93,23 @@ test('physical channels follow the authored mode, light type and temperature tog
   assert.equal(sun.luminousFlux, undefined);
 });
 
-test('exposure tracks use stops and stay inactive on Legacy cameras', () => {
+test('camera color tracks enforce limits and stay inactive on Legacy cameras', () => {
   const values = mode => readProperties({ Camera: {
     colorPipeline: { get: () => mode }, exposureEV: { get: () => -1.5 },
+    whiteBalanceK: { get: () => 3000 }, tint: { get: () => -7.5 },
   } });
   assert.deepEqual(values('Legacy'), {});
-  assert.deepEqual(values('Linear HDR'), { exposureEV: [-1.5] });
+  assert.deepEqual(values('Linear HDR'), { exposureEV: [-1.5], whiteBalanceK: [3000], tint: [-7.5] });
   const target = bind(address, 'exposureEV');
   const clip = createClip();
   assert.equal(insertKey(clip, 'x', 0, 16.01, target), clip);
   assert.equal(insertKey(clip, 'x', 0, -17, target), clip);
+  for (const [key, min, max] of [['whiteBalanceK', 2000, 12000], ['tint', -100, 100]]) {
+    const channel = bind(address, key);
+    assert.equal(insertKey(clip, 'x', 0, min - 1, channel), clip);
+    assert.equal(insertKey(clip, 'x', 0, max + 1, channel), clip);
+    assert.notEqual(insertKey(clip, 'x', 0, min, channel), clip);
+  }
 });
 
 test('built-in clip IDs, channel order and virtual controls remain stable', () => {
@@ -111,6 +118,7 @@ test('built-in clip IDs, channel order and virtual controls remain stable', () =
     'spotRange', 'spotInnerAngle', 'spotOuterAngle', 'constant', 'linear', 'quadratic',
     'luminousFlux', 'illuminance', 'sourceRadius', 'temperatureK',
     'particleEnabled', 'emissionRate', 'startSpeed', 'lifetime', 'gravityModifier', 'exposureEV',
+    'whiteBalanceK', 'tint',
   ]);
   assert.deepEqual(registry.color.labels, ['R', 'G', 'B']);
   for (const id of ['translate', 'rotate', 'scale']) assert.deepEqual(registry[id].labels, ['X', 'Y', 'Z']);

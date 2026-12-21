@@ -125,6 +125,15 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     await choose(field('Tone Mapping').control, 'Reinhard Shoulder');
     check(blue('Tone Mapping') && camera.toneMapping === 'Reinhard Shoulder'
       && sibling.cameraRuntime.toneMapping === 'None', 'Camera tone mapping override leaked');
+    for (const [label, value] of [['White Balance (K)', '3000'], ['Tint', '-7.5']]) {
+      const input = field(label).control;
+      type(input, value);
+      await finish(input);
+      await save();
+      check(blue(label), 'Missing override for ' + label);
+    }
+    check(camera.whiteBalanceK === 3000 && camera.tint === -7.5
+      && sibling.cameraRuntime.whiteBalanceK === 6500 && sibling.cameraRuntime.tint === 0, 'Camera white balance leaked');
     const exposure = field('Exposure (EV)').control;
     type(exposure, '-1.5');
     await finish(exposure);
@@ -132,9 +141,14 @@ export async function verifyComponents({ clips, check, settle, field, type, fini
     check(blue('Exposure (EV)') && camera.exposureEV === -1.5 && sibling.cameraRuntime.exposureEV === 0,
       'Camera exposure override leaked');
     await choose(field('Color Pipeline').control, 'Legacy');
+    check(!field('White Balance (K)') && !field('Tint') && camera.whiteBalanceK === 3000 && camera.tint === -7.5,
+      'Legacy must preserve inactive white balance');
     check(!field('Tone Mapping') && camera.toneMapping === 'Reinhard Shoulder', 'Legacy discarded tone mapping');
     check(!field('Exposure (EV)') && camera.exposureEV === -1.5, 'Legacy discarded exposure');
     await choose(field('Color Pipeline').control, 'Linear HDR');
+    await revert('Tint');
+    await revert('White Balance (K)');
+    check(camera.whiteBalanceK === 6500 && camera.tint === 0, 'White balance revert');
     await revert('Tone Mapping');
     check(!blue('Tone Mapping') && camera.toneMapping === 'None', 'Tone mapping revert');
     await revert('Exposure (EV)');

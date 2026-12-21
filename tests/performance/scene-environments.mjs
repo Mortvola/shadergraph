@@ -81,7 +81,13 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
   renderer.setCanvas(canvas);
   renderer.setViewportPixelSize(canvas.width, canvas.height, 16 / 9);
   const warmup = Math.min(frames, 30);
-  const { counts, drawCount, restore } = instrument(device);
+  // prepareCube allocates all resources synchronously. A released cube can
+  // still count toward the peak while its last submission is retiring.
+  const retiring = [];
+  const { counts, drawCount, restore } = instrument(device, () => {
+    const { allocatedBytes, residentBytes } = environmentCubes.usage;
+    retiring.push(allocatedBytes - residentBytes);
+  });
   device.pushErrorScope('validation');
 
   async function open({ id, sceneId }) {
@@ -271,7 +277,7 @@ window.measureSceneEnvironments = async (fixtures, frames) => {
     check(!error, error?.message);
     return { adapter: device.adapterInfo.architecture, width: canvas.width, height: canvas.height, warmup, frames,
       lighting, openView, captures, timing, initialMs: +initialMs.toFixed(2), swap: stats(swaps),
-      reopen: stats(switches), counts, usage: environmentCubes.usage };
+      reopen: stats(switches), counts, retiring, usage: environmentCubes.usage };
   } finally {
     store.project?.releaseScenes(store.scene);
     restore();

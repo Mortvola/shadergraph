@@ -6,6 +6,8 @@ import type { RenderNodeInterface } from './Types';
 import type { CameraPose, RenderView } from './RenderView';
 
 export type CameraSettings = ValuesOf<typeof cameraProperties>;
+type ColorField = 'exposureEV' | 'whiteBalanceK' | 'tint';
+type ColorPreview = Partial<Record<ColorField, readonly number[]>>;
 type ClipSettings = Pick<CameraSettings, 'projection' | 'nearClip' | 'farClip'>;
 
 const fields = cameraProperties.fields;
@@ -42,7 +44,7 @@ export default class CameraRuntime implements CameraPose {
   readonly cameraToWorld = mat4.identity();
   private readonly rotation = quat.identity();
   private revision = -1;
-  private exposurePreview?: readonly number[];
+  private colorPreview?: ColorPreview;
   private lastExposure = 0;
   private gain = 1;
   private readonly values: CameraSettings;
@@ -71,15 +73,24 @@ export default class CameraRuntime implements CameraPose {
   get exposureEV() { return this.values.exposureEV; }
   set exposureEV(value: number) { this.values.exposureEV = fields.exposureEV.codec.decode(value); }
 
-  setExposurePreview(sample?: readonly number[]) {
-    this.exposurePreview = sample;
+  get whiteBalanceK() { return this.values.whiteBalanceK; }
+  set whiteBalanceK(value: number) { this.values.whiteBalanceK = fields.whiteBalanceK.codec.decode(value); }
+  get tint() { return this.values.tint; }
+  set tint(value: number) { this.values.tint = fields.tint.codec.decode(value); }
+
+  setColorPreview(values?: ColorPreview) {
+    this.colorPreview = values;
+  }
+
+  private effective(key: ColorField) {
+    const sample = this.colorPreview?.[key]?.[0];
+    if (sample === undefined || !Number.isFinite(sample)) return this.values[key];
+    const { min, max } = fields[key].codec;
+    return Math.max(min, Math.min(max, sample));
   }
 
   private exposureGain() {
-    if (this.colorPipeline !== 'Linear HDR') return 0;
-    const sample = this.exposurePreview?.[0];
-    const ev = sample === undefined || !Number.isFinite(sample) ? this.exposureEV
-      : Math.max(fields.exposureEV.codec.min, Math.min(fields.exposureEV.codec.max, sample));
+    const ev = this.effective('exposureEV');
     if (ev !== this.lastExposure) {
       this.lastExposure = ev;
       this.gain = Math.fround(2 ** ev);
@@ -148,7 +159,10 @@ export default class CameraRuntime implements CameraPose {
       this.cameraToWorld[14] = world[14];
       this.revision = revision;
     }
-    view.setPose(this, this.exposureGain(), this.toneMapping);
+    if (this.colorPipeline === 'Linear HDR') {
+      view.setPose(this, this.exposureGain(), this.toneMapping,
+        this.effective('whiteBalanceK'), this.effective('tint'));
+    } else view.setPose(this, 0);
     view.lens.mode = this.projection;
     view.lens.verticalFov = this.fieldOfView;
     view.lens.orthographicSize = this.orthographicSize;

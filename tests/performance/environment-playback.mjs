@@ -8,7 +8,8 @@ import { counters } from './render-counters.mjs';
 import { gpuSamples, playbackTimes, stats } from './frame-times.mjs';
 
 window.environmentPlayback = async (group, frames, reverse) => {
-  const tone = group === 'tone';
+  const balance = group === 'balance';
+  const tone = balance || group === 'tone';
   const exposure = tone || group === 'exposure';
   const linear = exposure || group === 'linear';
   const physical = linear || group === 'physical';
@@ -30,7 +31,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
       study.select(names[i]);
       if (linear) study.scene.defaultCameraNode.sceneObject.components.Camera
         .applyModifications({ colorPipeline: 'Linear HDR', exposureEV: exposure && !tone ? -2 : 0,
-          toneMapping: tone ? 'Reinhard Shoulder' : 'None' }, true);
+          whiteBalanceK: balance ? 3000 : 6500, toneMapping: tone ? 'Reinhard Shoulder' : 'None' }, true);
       for (const mode of reverse ? [...modes].reverse() : modes) {
         const key = mode + '-' + (i + 1);
         if (physical) lamp.applyModifications(mode === 'saved' ? saved : {
@@ -53,6 +54,7 @@ window.environmentPlayback = async (group, frames, reverse) => {
             camera.colorPipeline = 'Legacy';
             images['legacy-' + key] = await draw(true);
             camera.colorPipeline = 'Linear HDR';
+            camera.whiteBalanceK = 6500;
             camera.toneMapping = 'None';
             camera.exposureEV = 0;
             images['neutral-' + key] = await draw(true);
@@ -62,6 +64,12 @@ window.environmentPlayback = async (group, frames, reverse) => {
               camera.exposureEV = 0;
               await draw();
               camera.toneMapping = 'Reinhard Shoulder';
+              if (balance) {
+                images['tone-' + key] = await draw(true);
+                camera.whiteBalanceK = 3100;
+                await draw();
+                camera.whiteBalanceK = 3000;
+              }
             }
             edit = await counters(device.queue, draw);
           });

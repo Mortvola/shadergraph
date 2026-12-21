@@ -142,7 +142,8 @@ function sceneChannel(node: SceneNode, pose: PositionPreview, property: Property
     case 'color':
       if (sampled !== undefined && ((pose.colorMask ?? 7) & (1 << axis))) return sampled;
       return node.lightRuntime?.color[axis];
-    case 'exposureEV': return sampled ?? node.cameraRuntime?.exposureEV;
+    case 'exposureEV': case 'whiteBalanceK': case 'tint':
+      return sampled ?? node.cameraRuntime?.[property];
     case 'luminousFlux': case 'illuminance': case 'sourceRadius': case 'temperatureK':
     case 'constant': case 'linear': case 'quadratic': case 'spotRange': case 'spotOuterAngle':
       return sampled ?? node.lightRuntime?.[property];

@@ -1,4 +1,4 @@
-import { animated, exposureAnimation, lightAnimation, physicalDomains, transformAnimation } from './Animation';
+import { animated, cameraAnimation, lightAnimation, physicalDomains, transformAnimation } from './Animation';
 import {
   assetReference, collection, color, defineComponent, enumeration, field, flag, nullable,
   numeric, optional, PropertyRegistry, record, text, vector3,
@@ -44,9 +44,16 @@ export const transformProperties = defineComponent('Transform', {
   scale: field(vector3, [1, 1, 1], animated(transformAnimation.scale)),
 });
 
+function cameraField<K extends keyof typeof cameraAnimation>(key: K) {
+  const animation = cameraAnimation[key];
+  return field(numeric(animation.min, animation.max), animation.base, animated(animation));
+}
+
 // Leave headroom for reciprocals, aspect scaling and float32 projection coefficients.
 export const cameraProperties = defineComponent('Camera', {
-  exposureEV: field(numeric(exposureAnimation.min, exposureAnimation.max), 0, animated(exposureAnimation)),
+  exposureEV: cameraField('exposureEV'),
+  whiteBalanceK: cameraField('whiteBalanceK'),
+  tint: cameraField('tint'),
   toneMapping: field(enumeration('None', 'Reinhard Shoulder'), 'None', live),
   colorPipeline: field(enumeration('Legacy', 'Linear HDR'), 'Legacy', live),
   projection: field(enumeration('Perspective', 'Orthographic'), 'Perspective', live),

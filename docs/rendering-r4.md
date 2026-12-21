@@ -71,7 +71,7 @@ Use the [R3.7 measurements](../tests/performance/rendering-r3.7.json) and [repro
 - [x] **R4.1 — [Linear HDR pipeline](#r41--linear-hdr-pipeline).** Preserve scene-linear color through deferred, background, forward, transparency and bloom paths.
 - [x] **R4.2 — [Manual exposure](#r42--manual-exposure).** Added relative stops, live controls, animation and calibration tests.
 - [x] **R4.3 — [Tone mapping](#r43--tone-mapping).** Compared highlight curves and added Reinhard Shoulder.
-- [ ] **R4.4 — White balance.** Add temperature, tint and neutral reference tests.
+- [x] **R4.4 — [White balance](#r44--white-balance).** Added animated temperature and tint with a neutral bypass and calibrated reference patches.
 - [ ] **R4.5 — Automatic exposure.** Measure GPU metering and adaptation across motion and camera cuts.
 - [ ] **R4.6 — Room review.** Repeat the visual, compatibility, performance and lifetime checks.
 - [ ] **R4.7 — Optional effects assessment.** Evaluate depth of field and grading independently after exposure is repeatable.
@@ -238,3 +238,68 @@ The archive's `patches` section compares the three Output cameras with the 1,800
 | Mirror wall | 200.51 | 115.01 | 119.74 |
 
 With None, every one of the 12,350 mirror-wall pixels had at least one channel at 255. Both curves eliminated clipping there. The shoulder retained more variation across the wall than ordinary Reinhard (standard deviation 1.84 versus 0.82 codes) and preserved the contrast of the darker inspection regions. The wall still looks strongly orange. Preserving RGB ratios retains the warm light, and compressing a large red peak lowers green and blue along with it. Recheck this area after R4.4 white balance, including whether it needs more highlight separation.
+
+## R4.4 — White balance
+
+### Using white balance
+
+Select a Camera and set **Color Pipeline** to **Linear HDR**. In Output or camera preview, start at 0 EV with Reinhard Shoulder and compare **White Balance (K)** at 6500 and 3000. Leave **Tint** at zero for the first comparison.
+
+- White Balance describes the light that should make a gray surface look neutral. Set it to 3000 K for a 3000 K fixture. Lower values cool the image and higher values warm it. The range is 2000–12000 K.
+- Tint corrects a remaining green or magenta cast. Move toward +100 to add magenta or −100 to add green. It is independent of exposure.
+- Both settings affect the whole view. A single white point cannot independently correct mixed lights, baked colors or colored surfaces. The camera leaves light, material and probe data alone.
+
+Existing cameras default to 6500 K and zero tint. Legacy hides both controls and ignores their values. The normal prefab, undo, save and reload mechanisms preserve the settings and clip keys. Both fields support numeric animation, including fractional values. Clips sample in kelvin and tint units. A sampled track overrides the live value until released. During Play, writes to `node.cameraRuntime.whiteBalanceK` and `node.cameraRuntime.tint` affect only that placement. Stop restores the authored settings. Deploy the companion server's Camera and AnimationClips validators with the editor.
+
+### Color transform
+
+[WhiteBalance](../src/Renderer/WhiteBalance.ts) uses the [physical light model](../src/Renderer/Photometry.ts) for a unit-luminance source white. A 6500 K blackbody differs slightly from D65. To keep warm fixture calibration while giving the editor an exact neutral default, the camera adds the difference between D65 and the 6500 K blackbody in linear RGB. The weight is zero through 4000 K, rises with a smoothstep to one at 6500 K and stays at one above it. Tint scales the source green by `2 ** (tint / 200)` before normalizing luminance. The range and scale are editor controls.
+
+The CPU converts the source and D65 to Bradford cone responses through XYZ. The matrix scales each response by the destination-to-source ratio and transforms back to linear sRGB. The [composite](../src/Renderer/shaders/bloom.ts) applies it after adding bloom and applying exposure, before the tone curve and display conversion. Signed excursions survive until gamut clipping. At 6500 K with zero tint the shader skips the matrix entirely, retaining the R4.2 rounding behavior for None.
+
+Each [BloomPass](../src/Renderer/RenderPasses/BloomPass.ts) creates a 48-byte uniform and its binding on first use of a non-neutral setting. It caches the last temperature and tint, including across a temporary neutral bypass. A changed pair requires one matrix calculation and upload. Separate views own their resources. Resize and canvas release retire the buffer. Only the presence of a correction affects shader selection. Temperature and tint values never create new pipeline variants.
+
+### Reproduce R4.4
+
+Run the [R4.1 checks](#reproduce) and the following commands. The [CPU tests](../tests/rendering/white-balance.test.mjs) sweep the controls and check warm gray references. The [WebGPU fixture](../tests/rendering/background-composition.mjs) checks a fixed 3000 K gray patch with both tone mapping settings, a tolerance of one eight-bit code, tint direction, camera preview, extreme settings, bloom and probe isolation.
+
+```sh
+npm run test:properties
+node --test tests/animation*.test.mjs tests/rendering/white-balance.test.mjs
+node tests/performance/exposure-results.mjs --balance
+```
+
+The last command checks the [archive](../tests/performance/rendering-r4.4.json). To collect new measurements using the local R3.7 projects, run the following commands.
+
+```sh
+node tests/performance/run-environment-playback.mjs /tmp/r44-review --balance
+node tests/performance/run-night-edits.mjs /tmp/r44-review --linear
+node tests/performance/exposure-results.mjs /tmp/r44-review --balance
+```
+
+### R4.4 results
+
+The 1400 × 1050 Metal runs used 3000 K, zero tint, 0 EV and Reinhard Shoulder. Across the nine views, the defaults reproduced all archived Legacy, neutral Linear HDR, −2 EV and Reinhard Shoulder images. All nine changed with white balance enabled and stayed stable through playback. The seven persisted room projects retained their original fingerprints.
+
+- **Work.** A 3100 to 3000 K edit added one 48-byte upload. Unchanged frames retained 253 draws and 755 writes totaling 198,964 bytes. Local shadow layers, environment residency and probe bindings were unchanged. All 16 shadow comparisons matched. The 15 cm table move retained five updated layers and 1,166 draws.
+- **Playback.** 34 of 36 cases met every timing target. GPU frame p95 ranged from 13.04 to 17.04 ms, host p95 from 2.2 to 4.7 ms and callback p95 from 16.7 to 16.8 ms. Queue drains ranged from 7.3 to 31.6 ms. Both misses were in the forward saved piano view. The shorter run had two intervals over 25 ms out of 180 (1.11%). These were the only two across all 9,720 intervals. The longer run reached 17.04 ms GPU frame p95.
+- **Timing investigation.** The archive's `investigation` alternates 21 samples per setting at 3000 K and 6500 K with Reinhard Shoulder and repeats with the order reversed. On the piano view the 3000 K frame p95 was 16.19 and 15.99 ms, up 0.92 and 0.46 ms. Final composite p95 increased 0.59 and 0.46 ms. All four additional 180-interval piano playback runs had zero intervals over 25 ms. The map view changed by −2.16 and +0.72 ms, depending on order. Retain the piano view as a performance check for R4.5.
+- **Motion fixture.** The separate stationary test measured 6.1 ms host p95, above the 5 ms target. An isolated repeat measured 2.3 ms stationary and 3.6 ms moving with no callback intervals above 25 ms. Both runs are archived under `linearEdits` and `repeat`.
+
+**Environment swap follow-up.** The R4.2 peak of 38,305,760 bytes recurred in the separate environment suite. [EnvironmentMemory](../src/Environment/EnvironmentMemory.ts) retires buffers and textures asynchronously and permits a replacement build when both fit. The difference from 34,062,320 bytes equals one retired 256-pixel cube and diffuse map. The [fixture](../tests/performance/scene-environments.mjs) now records outstanding bytes before each synchronous allocation sequence. The [test](../tests/scene-history/environments.test.mjs) permits only the immediately preceding cube during a swap, checks the exact peak including measured overlap, checks the 64 MiB limit and still requires full release. All 19 tests passed with zero overlap in the instrumented run. The larger peak remains consistent with this timing explanation, pending direct observation.
+
+### White balance in the Music Room
+
+For the physical 1,800 lm, 3000 K fixture with the probe off, compare the same regions as [R4.3](#room-comparison-at-0-ev). The table reports mean eight-bit RGB codes from the sRGB inspection copy. All three cameras used Reinhard Shoulder, 0 EV and zero tint.
+
+| Region | 6500 K | 4000 K | 3000 K |
+| --- | ---: | ---: | ---: |
+| Piano cabinet | 78.19 | 81.58 | 85.99 |
+| Sheet music | 137.53 | 143.76 | 150.92 |
+| Carpet | 71.78 | 74.87 | 78.92 |
+| Blinds | 110.73 | 115.65 | 121.93 |
+| Mirror wall | 119.74 | 137.15 | 154.37 |
+
+The archive labels these settings Warm, Intermediate and Balanced. Neutral records the 3000 K comparison with tone mapping off. With the shoulder, no sampled mirror-wall pixel clipped at any of the three temperatures. Variation across the patch increased from 1.84 codes at 6500 K to 4.39 at 4000 K and 4.13 at 3000 K. With tone mapping off all 12,350 pixels still clipped a channel at 3000 K.
+
+**Review recommendation.** Start at 4000 K for this study. The blinds, carpet and sheet music appear less blue than at 3000 K. The mirror wall and door remain orange even when the calibration gray appears neutral. Review their materials, direct illumination and ambient fill together before adjusting the global curve. Keep the window and hall dark. No authored project settings changed during this comparison.

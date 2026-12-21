@@ -91,6 +91,8 @@ export class RenderView {
   readonly viewProjection = mat4.identity();
   // Zero selects Legacy. Every valid Linear HDR gain is strictly positive.
   private gain = 0;
+  whiteBalanceK = 6500;
+  tint = 0;
   toneMapping: CameraSettings['toneMapping'] = 'None';
   get exposureGain() { return this.gain; }
   get linearHDR() { return this.gain > 0; }
@@ -122,7 +124,10 @@ export class RenderView {
     };
   }
 
-  setPose(source: CameraPose, exposureGain = 0, toneMapping: CameraSettings['toneMapping'] = 'None') {
+  setPose(source: CameraPose, exposureGain = 0, toneMapping: CameraSettings['toneMapping'] = 'None',
+    whiteBalanceK = 6500, tint = 0) {
+    this.whiteBalanceK = whiteBalanceK;
+    this.tint = tint;
     this.toneMapping = exposureGain ? toneMapping : 'None';
     if (this.gain !== exposureGain) {
       this.gain = exposureGain;
@@ -143,6 +148,8 @@ export class RenderView {
 
   releasePose() {
     if (this.gain) this.cameraFrameRevision++;
+    this.whiteBalanceK = 6500;
+    this.tint = 0;
     this.toneMapping = 'None';
     this.gain = 0;
     this.source = undefined;

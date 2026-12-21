@@ -32,7 +32,7 @@ const Component: React.FC<PropsType> = ({
 }) => {
   const preview = useTransformPreview();
   if (preview && (componentType === ComponentType.Light || componentType === ComponentType.Cube
-    || (componentType === ComponentType.Camera && preview.exposureEV)
+    || (componentType === ComponentType.Camera && (preview.exposureEV || preview.whiteBalanceK || preview.tint))
     || componentType === ComponentType.Mesh || componentType === ComponentType.ParticleSystem)) {
     return <ComponentFields component={componentType} />;
   }

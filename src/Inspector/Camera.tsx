@@ -21,6 +21,16 @@ export const cameraFields = {
     tooltip: 'Adjust from −16 to +16 stops. Each added stop doubles brightness before display conversion.',
     visible: owner => owner.colorPipeline.get() === 'Linear HDR',
   }, cameraTarget),
+  whiteBalanceK: inspectorField(camera, 'whiteBalanceK', {
+    label: 'White Balance (K)',
+    tooltip: 'Match the light temperature from 2000 to 12000 K. Lower settings cool the image. 6500 K is neutral.',
+    visible: owner => owner.colorPipeline.get() === 'Linear HDR',
+  }, cameraTarget),
+  tint: inspectorField(camera, 'tint', {
+    label: 'Tint',
+    tooltip: 'Shift toward green at −100 or magenta at +100. Zero is neutral.',
+    visible: owner => owner.colorPipeline.get() === 'Linear HDR',
+  }, cameraTarget),
   toneMapping: inspectorField(camera, 'toneMapping', {
     label: 'Tone Mapping',
     tooltip: 'Reinhard Shoulder compresses bright highlights after exposure while preserving darker colors.',
@@ -65,6 +75,8 @@ export default observer(function Camera({ owner, node }: { owner: CameraProps; n
     <NumberField {...row} spec={cameraFields.farClip} />
     <EnumField {...row} spec={cameraFields.colorPipeline} />
     <NumberField {...row} spec={cameraFields.exposureEV} />
+    <NumberField {...row} spec={cameraFields.whiteBalanceK} />
+    <NumberField {...row} spec={cameraFields.tint} />
     <EnumField {...row} spec={cameraFields.toneMapping} />
     {!validClipRange(settings)
       ? <small role="alert">Conflicting clip planes. Rendering from {clips.nearClip} to {clips.farClip}.</small>

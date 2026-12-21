@@ -209,12 +209,50 @@ export async function verifyComposition(binding, set, fill) {
     fill(Array(6).fill([1, 1, 1]));
     camera.exposureEV = 0;
     const mapped = await draw(1);
+    // Unit-luminance 3000 K fixture in linear sRGB. Compare directly to
+    // achromatic reference patches, independently of the adaptation code.
+    const warm = [1.7666749, 0.84552866, 0.27261518];
+    camera.whiteBalanceK = 3000;
+    for (const [mode, ev, value, expected] of [
+      ['None', 0, 0.18, 118], ['None', -2, 1, 137], ['Reinhard Shoulder', 0, 1, 225],
+      ['Reinhard Shoulder', 2, 1, 248],
+    ]) {
+      camera.toneMapping = mode;
+      camera.exposureEV = ev;
+      fill(Array(6).fill(warm.map(x => x * value)));
+      const gray = pixel(await draw(1), 0, 0);
+      check(gray.every(c => Math.abs(c - expected) <= 1), '3000 K gray ' + mode + ' ' + ev + ' EV ' + gray);
+    }
+    camera.exposureEV = 0;
+    const balanced = await draw(1);
+    renderer.viewMode = 'camera';
+    check(same(balanced, await draw(1)), 'Camera preview ignored white balance');
+    renderer.viewMode = 'output';
+    fill(Array(6).fill([1, 1, 1]));
+    camera.whiteBalanceK = 6500;
+    for (const tint of [-100, 100]) {
+      camera.tint = tint;
+      const [r, g, b] = pixel(await draw(0.18), 0, 0);
+      check((r - g) * tint > 0 && (b - g) * tint > 0, 'Unexpected tint direction ' + tint);
+      for (const k of [2000, 12000]) {
+        camera.whiteBalanceK = k;
+        const result = await draw(16);
+        check(result[3] === 255 && Math.max(...pixel(result, 0, 0)) > 200, 'Extreme white balance ' + k);
+      }
+      camera.whiteBalanceK = 6500;
+    }
+    camera.tint = 0;
+    check(same(mapped, await draw(1)), 'Neutral settings did not restore the original frame');
     renderer.viewMode = 'camera';
     check(same(mapped, await draw(1)), 'Preview ignored tone mapping');
+    camera.whiteBalanceK = 3000;
+    camera.tint = 40;
     renderer.viewMode = 'scene';
     check(same(legacy, await draw(1)), 'Tone mapping leaked into Scene');
     renderer.viewMode = 'output';
     camera.toneMapping = 'None';
+    camera.whiteBalanceK = 6500;
+    camera.tint = 0;
     check(same(hdr, await draw(1)), 'Disabling tone mapping changed the HDR image');
     camera.exposureEV = -2;
     const dim = await draw(1);
@@ -228,7 +266,11 @@ export async function verifyComposition(binding, set, fill) {
     renderer.viewMode = 'output';
     camera.colorPipeline = 'Legacy';
     camera.exposureEV = 2;
-    check(same(legacy, await draw(1)), 'Legacy applied exposure');
+    camera.whiteBalanceK = 3000;
+    camera.tint = -25;
+    check(same(legacy, await draw(1)), 'Legacy applied camera processing');
+    camera.whiteBalanceK = 6500;
+    camera.tint = 0;
     camera.exposureEV = 0;
     material(31, [6, 6, 6], 1);
     const glow = lab.add('Glow', { Transform: { translate: [1.5, 1.25, 0], scale: [0.2, 0.2, 0.2] },
@@ -275,6 +317,9 @@ export async function verifyComposition(binding, set, fill) {
     const mappedGlow = await draw(4);
     check(Math.abs(pixel(mappedGlow, 0, 0)[0] - 225) <= 1 && pixel(mappedGlow, 246, 36)[0] > 225,
       'Tone mapping with bloom');
+    camera.whiteBalanceK = 3000;
+    const balancedGlow = await draw(4);
+    check(pixel(balancedGlow, 246, 36)[2] > pixel(balancedGlow, 246, 36)[0], 'Bloom missed white balance');
     const hdrProbe = await capture(renderer, [0, 1.25, 2]);
     camera.colorPipeline = 'Legacy';
     const baseline = await draw(1);

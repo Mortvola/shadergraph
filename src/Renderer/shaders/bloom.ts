@@ -13,13 +13,26 @@ fn reinhardShoulder(rgb: vec3f) -> vec3f {
 }
 `;
 
-export const bloomShader = (mode: 'Legacy' | CameraSettings['toneMapping']) => /*wgsl*/`
+type Mode = 'Legacy' | CameraSettings['toneMapping'];
+
+function present(mode: Mode, balance: boolean) {
+  if (mode === 'Legacy') return '';
+  // Preserve R4.2 rounding when the whole color transform is neutral.
+  if (!balance && mode === 'None') return 'color = exposedDisplayP3(finiteColor(color), camera.exposureGain);';
+  let rgb = 'finiteColor(color) * camera.exposureGain';
+  if (balance) rgb = `whiteBalance * (${rgb})`;
+  if (mode === 'Reinhard Shoulder') rgb = `reinhardShoulder(${rgb})`;
+  return `color = displayP3(${rgb});`;
+}
+
+export const bloomShader = (mode: Mode, balance = false) => /*wgsl*/`
 ${fullscreen}
 ${mode !== 'Legacy' ? /*wgsl*/`
 ${displayP3}
 ${finiteColor}
 ${cameraFrame}
 ${mode === 'Reinhard Shoulder' ? shoulder : ''}
+${balance ? '@group(3) @binding(0) var<uniform> whiteBalance: mat3x3f;' : ''}
 @group(2) @binding(3) var<uniform> camera: CameraFrame;
 ` : ''}
 
@@ -38,8 +51,7 @@ fn fs(vertexOut: VertexOut) -> @location(0) vec4f
   if (applyBloom) {
     color += textureSample(bloomTexture, bloomSampler, vertexOut.texcoord).rgb;
   }
-  ${mode === 'Reinhard Shoulder' ? 'color = displayP3(reinhardShoulder(finiteColor(color) * camera.exposureGain));'
-    : mode === 'None' ? 'color = exposedDisplayP3(finiteColor(color), camera.exposureGain);' : ''}
+  ${present(mode, balance)}
   return vec4f(color, 1.0);
 }
 `

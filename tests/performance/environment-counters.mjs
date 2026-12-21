@@ -4,7 +4,7 @@ import { check } from '../inspector/input.mjs';
 
 // Count only the scene environment's allocations, even when a renderer also
 // creates identically sized buffers and textures for other passes.
-export function instrument(device) {
+export function instrument(device, beforeRadiance) {
   const counts = { lookups: 0, requests: 0, downloads: 0, uploads: 0, uniforms: 0, destroyed: 0, writes: 0,
     tables: 0, groups: 0, pipelines: 0, filters: 0, specularMips: 0 };
   const restore = [];
@@ -52,6 +52,7 @@ export function instrument(device) {
     return create(descriptor);
   });
   wrap(device, 'createTexture', create => descriptor => {
+    if (descriptor.label === 'Environment radiance') beforeRadiance?.();
     if (descriptor.label === 'Environment BRDF') counts.tables++;
     return create(descriptor);
   });

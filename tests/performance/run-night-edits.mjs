@@ -14,13 +14,14 @@ const shadows = linear || argv.includes('--shadows');
 const physical = shadows || argv.includes('--physical');
 const report = join(output, physical ? 'playback.json' : 'report.json');
 const { projects, trials } = JSON.parse(await readFile(report, 'utf8'));
-const tone = linear && trials?.[0]?.group === 'tone';
+const balance = linear && trials?.[0]?.group === 'balance';
+const tone = balance || (linear && trials?.[0]?.group === 'tone');
 const ev = linear && trials?.[0]?.group === 'exposure' ? -2 : 0;
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const { images, results } = await runBrowser('tests/performance/night-edits.mjs',
-    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows}, ${linear}, ${ev}, ${tone})`),
+    ({ evaluate }) => evaluate(`window.nightEdits(${physical}, ${shadows}, ${linear}, ${ev}, ${tone}, ${balance})`),
     [omitFont], 'es',
     'http://127.0.0.1:' + server.address().port);
   const bytes = url => Buffer.from(url.split(',')[1], 'base64');
