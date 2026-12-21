@@ -1,3 +1,6 @@
+import {
+  decodeSection, defaultSweepDefinition, sweepFromExtrusion, validateTrimRepeats,
+} from '../Renderer/Drawables/Shapes/SweepDefinition';
 import { decodeOutline, defaultOutlineDefinition } from '../Renderer/Drawables/Shapes/OutlineDefinition';
 import {
   defaultLatheDefinition, freezeProfile, maxProfilePoints, validateProfile, type LatheProfile,
@@ -40,6 +43,8 @@ const live = { scriptReadable: true, scriptWritable: true } as const;
 const schema = defineComponent('Mesh', {
   geometry: group({
     type: field(enumeration(...meshShapeTypes), box.type),
+    section: field(codec('collection', decodeSection, decodeSection), defaultSweepDefinition.section),
+    trimRepeats: field(codec('integer', validateTrimRepeats, validateTrimRepeats), 0),
     outline: field(codec('collection', decodeOutline, decodeOutline), defaultOutlineDefinition.outline),
     tolerance: field(dimension, defaultOutlineDefinition.tolerance),
     profile: field(profile, defaultLatheDefinition.profile),
@@ -84,3 +89,16 @@ export const meshProperties = Object.freeze({
     return schema.encodeOverrides(complete(settings)) as MeshSettings;
   },
 });
+
+// Both shapes own the same authored perimeter. Converting a bevel into a
+// section keeps its sampled silhouette. A free section has no unique radius.
+export function replacementGeometry(current: MeshGeometry, type: MeshShape): MeshGeometry {
+  if (current.type === 'extrusion' && type === 'sweep') {
+    return { type, ...sweepFromExtrusion(current) };
+  }
+  if (current.type === 'sweep' && type === 'extrusion') {
+    const { width, depth, height, tolerance, outline, capBottom, capTop } = current;
+    return { ...shapes.extrusion.defaults, width, depth, height, tolerance, outline, capBottom, capTop };
+  }
+  return meshProperties.decode({ geometry: { type } }).geometry;
+}

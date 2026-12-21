@@ -27,7 +27,7 @@ export async function verifyMeshInspector({
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
-  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule', 'Lathe', 'Extrusion']) {
+  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule', 'Lathe', 'Extrusion', 'Sweep']) {
     item('Create ' + shape).click();
     await saved();
     const created = scene.selectedNode;
@@ -52,7 +52,7 @@ export async function verifyMeshInspector({
     await saved();
   };
   check(!control('Shape').disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 7, 'Expected all seven Mesh shapes');
+    && control('Shape').options.length === 8, 'Expected all eight Mesh shapes');
   const selectShape = async (value, current = scene) => {
     const select = control('Shape');
     select.value = value;
@@ -321,6 +321,56 @@ export async function verifyMeshInspector({
   await scene.stepSceneHistory('redo');
   await saved();
   check(firstX() === -0.4, 'Outline redo');
+  await selectShape('sweep');
+  const sweep = () => box.meshRuntime.geometry;
+  check(firstX() === -0.4 && sweep().section.length === 8 && sweep().height === 0.04 && !control('Bevel Radius'),
+    'Sweep conversion lost the edited perimeter or bevel');
+  await edit('Trim Repeats', '24');
+  const beforeDrag = scene.sceneUndo.length;
+  const dragSection = async escape => {
+    const point = document.querySelector('circle[aria-label="Section point 1"]');
+    point.scrollIntoView({ block: 'center', inline: 'center' });
+    await settle();
+    const rect = point.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    await dragOutside({ x, y, outside: x - 14, escape });
+    await saved();
+  };
+  await dragSection(true);
+  check(scene.sceneUndo.length === beforeDrag && sweep().section[0].inset === 0.005, 'Section drag cancellation');
+  await dragSection(false);
+  check(scene.sceneUndo.length === beforeDrag + 1 && sweep().section[0].inset > 0.005, 'Section drag commit');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  const beforeSection = scene.sceneUndo.length;
+  const inset = () => coordinate('Section Inset');
+  type(inset(), '0.007', '0.008');
+  await settle();
+  check(sweep().section[0].inset === 0.008 && scene.sceneUndo.length === beforeSection, 'Section live preview');
+  await finish(inset(), 'Escape');
+  check(sweep().section[0].inset === 0.005, 'Section cancel');
+  type(inset(), '0.007', '0.008');
+  await finish(inset());
+  await saved();
+  check(scene.sceneUndo.length === beforeSection + 1, 'Section commit grouping');
+  await click('Insert');
+  await saved();
+  check(sweep().section.length === 9, 'Section insert');
+  document.querySelector('input[aria-label="Sharp section point"]').click();
+  await saved();
+  check(sweep().section[1].sharp, 'Section crease');
+  await click('Remove');
+  await saved();
+  check(sweep().section.length === 8, 'Section remove');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  const swept = await Scene.fromDescriptor(world);
+  const moulding = swept.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(moulding.type === 'sweep' && moulding.section[0].inset === 0.008 && moulding.section[1].sharp
+    && moulding.trimRepeats === 24 && moulding.outline[0].x === -0.4, 'Sweep reload');
+  swept.dispose();
+  await selectShape('extrusion');
+  check(firstX() === -0.4 && sweep().height === 0.04 && !control('Section'), 'Extrusion conversion');
   for (let i = scene.sceneUndo.length; i > beforeExtrusion; i--) await scene.stepSceneHistory('undo');
   await saved();
   await selectShape('lathe');
@@ -493,6 +543,19 @@ export async function verifyMeshInspector({
   check(!blue('Outline') && shapeOf(back).outline[0].x === -0.35, 'Outline apply');
   await step('undo');
   check(blue('Outline') && shapeOf(back).outline[0].x === -0.5, 'Outline apply undo');
+  await menu('Revert Override', 'Outline', panels);
+  await selectShape('sweep', panels);
+  await menu('Apply to Panel', 'Shape', panels);
+  type(inset(), '0.01');
+  await finish(inset());
+  await panels.pendingSaves;
+  await settle();
+  check(blue('Section') && shapeOf(back).section[0].inset === 0, 'Section leaked to sibling');
+  await menu('Revert Override', 'Section', panels);
+  check(!blue('Section') && shapeOf(front).section[0].inset === 0, 'Section revert');
+  await step('undo');
+  await menu('Apply to Panel', 'Section', panels);
+  check(!blue('Section') && shapeOf(back).section[0].inset === 0.01, 'Section apply');
   view.render(null);
   await settle();
   panels.dispose();

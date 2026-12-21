@@ -31,6 +31,8 @@ export const playerFields = {
 
 const mesh = ComponentType.Mesh;
 export const meshFields = {
+  section: inspectorField(mesh, 'geometry.section', { label: 'Section', control: 'custom' }, meshTarget('section')),
+  trimRepeats: inspectorField(mesh, 'geometry.trimRepeats', { label: 'Trim Repeats' }, meshTarget('trimRepeats')),
   outline: inspectorField(mesh, 'geometry.outline', { label: 'Outline' }, meshTarget('outline')),
   tolerance: inspectorField(mesh, 'geometry.tolerance', { label: 'Chord Tolerance (m)' }, meshTarget('tolerance')),
   profile: inspectorField(mesh, 'geometry.profile', { label: 'Profile' }, meshTarget('profile')),

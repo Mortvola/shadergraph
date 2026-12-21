@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R5.3 · Braid comparison</title>
+<style>
+  body { max-width: 780px; margin: 5vh auto; padding: 0 18px; background: #edf1f4; color: #243647; font: 15px/1.5 system-ui; }
+  main { background: white; padding: 24px; border-radius: 12px; }
+  h1 { margin: 0; font-size: 24px; }
+  h2 { font-size: 16px; margin: 20px 0 6px; }
+  p { color: #465d72; }
+  canvas { display: block; width: 100%; border-radius: 6px; background: #241914; }
+  label { display: flex; align-items: center; gap: 14px; }
+  input { flex: 1; }
+  output { font-variant-numeric: tabular-nums; }
+</style>
+<main>
+  <h1>Table edge · braid comparison</h1>
+  <p id="scale"></p>
+  <label>View from face to grazing <input id="tilt" type="range" min="0" max="90" value="55"><output></output></label>
+  <h2>Repeating texture</h2>
+  <canvas id="flat" width="1536" height="208"></canvas>
+  <p>One 256 × 64 RGBA tile adds 64 KiB before mipmaps. The moulding supplies the silhouette.</p>
+  <h2>Two twisted strands</h2>
+  <canvas id="solid" width="1536" height="208"></canvas>
+  <p id="budget"></p>
+  <small>This local comparison uses a straight strip of the rim. It omits the room, cast shadows and material lighting.</small>
+</main>
+<script type="module" src="./trim.mjs"></script>
+</html>

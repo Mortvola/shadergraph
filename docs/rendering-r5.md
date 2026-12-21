@@ -1,10 +1,10 @@
 # R5 — Advanced geometry
 
-**R5.2 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.3 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
-R5.0 records the original assembly. R5.2 adds extrusion as a Mesh shape. The room and baseline remain unchanged.
+R5.0 records the original assembly. R5.2 and R5.3 add Extrusion and Sweep as Mesh shapes. The room and baseline remain unchanged.
 
 ## Delivery plan
 
@@ -13,7 +13,7 @@ R5.0 records the original assembly. R5.2 adds extrusion as a Mesh shape. The roo
 | [x] | R5.0 · Architecture and baseline | Define ownership, coordinates, validation and budgets. Measure the original assembly against all three R4.6 Manual views. |
 | [x] | R5.1 · Editable outlines | Implement a closed planar outline, deterministic sampling and a reusable 2D editor. Test straight, curved, concave and invalid paths. |
 | [x] | [R5.2 · Extrusion](#r52--extrusion) | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
-| [ ] | R5.3 · Profile sweeps | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
+| [x] | [R5.3 · Profile sweeps](#r53--profile-sweeps) | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
 | [ ] | R5.4 · UVs and finishes | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
 | [ ] | R5.5 · Shaping | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
 | [ ] | R5.6 · Organic surfaces | Compare subdivision, deformation and imported meshes for the cushion, instrument case and foliage. Record silhouette quality, authoring cost, dependencies, memory, picking and shadow support before selecting a workflow. |
@@ -159,7 +159,7 @@ Run `npm start` and open the [standalone editor](http://localhost:3000/tests/ins
 - **Limits.** The [planner](../src/Renderer/Drawables/Shapes/ExtrusionDefinition.ts) requires a positive straight wall, 1–64 bevel segments, miters no longer than four radii and a simple inset without folded strips. Reduce the radius or soften a corner if an offset fails. With both caps off, bevels are inactive. Holes and multiple loops remain outside this shape.
 - **Mapping.** Cap UVs use local X and Z. Side U starts at knot zero and advances by outer perimeter distance. Side V follows the straight wall and circular arcs from bottom to top. Both use metres. Curves share their interior vertices. Authored corners, the seam and caps have separate vertices. The Mesh retains its material and shadow settings.
 - **Editing.** Outline is a single override. Dimensions, chord tolerance, caps and bevel controls are independent. The Inspector previews valid edits live and commits once. An invalid draft cannot save a preceding valid value. Escape abandons the gesture. The server checks nested sparse overrides against the effective geometry. Only authored settings are saved.
-- **Deployment.** Update the companion `game-server` alongside the editor. No database migration is needed. The API carries a standalone copy of the pure validators. After editing the outline contract, sampler or extrusion planner, run `node tests/scene-history/extrusion-validator.mjs --write` from the editor checkout. Set `GAME_SERVER_DIR` if the server is outside `../game-server`. The history suite checks synchronization.
+- **Deployment.** Update the companion `game-server` alongside the editor. No database migration is needed. The API carries a standalone copy of the pure validators. After editing the outline contract, sampler, extrusion planner or sweep planner, run `node tests/scene-history/extrusion-validator.mjs --write` from the editor checkout. Set `GAME_SERVER_DIR` if the server is outside `../game-server`. The history suite checks synchronization.
 
 ### Fixture cost
 
@@ -179,3 +179,42 @@ The three-segment version uses 27,096 more base bytes than the original 45,456-b
 - `npm run bench:geometry` checks [extrusion geometry](../tests/rendering/extrusion.mjs), welded edges, tangents, UV seams, both windings, picking, index width and cache sharing across 100 copies.
 - `npm run test:inspector-saved` checks creation, editing, cancellation, history, reload, prefab Apply and Revert, mirrored bounds, shadow submission, picking and resource release in a temporary project.
 - `npm run test:scene-history` checks API rejection, nested inheritance and compatibility with previous shapes on temporary PostgreSQL.
+
+## R5.3 — Profile sweeps
+
+**December 21, 2026.** Use **Add scene item → Create Sweep**, or switch an existing Mesh from **Extrusion** to **Sweep**. The conversion preserves the outline, dimensions, tolerance, caps and sampled bevel positions. A flat extrusion produces a two-point section. Switching back to Extrusion preserves the common settings and resets the bevel to zero. Undo restores the custom section.
+
+### Editing a moulding
+
+1. In **Section**, drag a point to the left to increase its inward offset. Enter **Inset** and **Y** in metres for precise placement. The dashed vertical line is the authored perimeter. A zero inset touches that line.
+2. **Insert** bisects the next span, or the last span when the top point is selected. **Sharp** splits the shading at an interior point. Remove an interior point to join its neighbors. The first and last Y positions follow the base and Height.
+3. Edit the **Outline** below the section. All ledges and both caps follow the same contour. Escape cancels a drag or numeric edit. Each completed gesture makes one history entry. The blue Section and Outline labels provide independent Apply and Revert actions.
+4. Set **Trim Repeats** to a whole number from 1 to 4,096 to fit that many horizontal texture periods around the perimeter. Zero keeps U in metres. Use a repeating texture sampler. This field controls UVs only. It does not assign a texture or a second material.
+
+### Geometry and ownership
+
+The [section](../src/Renderer/Drawables/Shapes/SweepDefinition.ts) is one immutable array of 2–256 points. Heights are stored as increasing fractions from 0 to 1. Insets are nonnegative metres. Resizing width or depth keeps the physical moulding depth. This version supports a continuous side wall with optional independent caps. It excludes undercuts, horizontal shelves, closed tubular cross-sections and arbitrary 3D rails.
+
+The [shared builder](../src/Renderer/Drawables/Shapes/extrusion.ts) offsets along the XZ miter at each sample. The maximum inset must pass the same four-to-one miter limit, intersection and fold checks as the extrusion rim. Each cap uses its own endpoint inset. Smooth outline joins share normals across the UV seam. Corners and sharp section rows split normals. U follows accumulated outer distance, V follows physical distance along the section, and caps use planar XZ coordinates.
+
+**One contour per Mesh.** The table study uses one swept body for the bead, central band, upper lip and caps. A single outline edit moves them together and keeps one material and shadow setting. For distinct finishes in R5.4, evaluate material ranges on that body first. Ranges would share vertices, history, picking and contour edits, with additional submissions for distinct materials. Separate Mesh objects would need a shared path asset, dependency tracking and coordinated rebuilds. Defer that ownership model until independently placed trim requires it.
+
+### Table fixture and braid comparison
+
+The [illustrative section](../tests/rendering/table-section.json) uses ten points with five creases over the existing model’s 40.72 mm height. On the measured [footprint](../tests/rendering/table-outline.json), the 136 sampled segments give 2,432 vertices, 2,716 triangles and 113,576 base bytes. This saves 836 placed triangles and costs 68,120 more base bytes than the R5.0 assembly. These counts exclude tangents, finishes and any added strand geometry. Room timing and visual matching remain R5.7 work.
+
+Run `npm start` and open the [interactive braid comparison](http://localhost:3000/tests/rendering/trim.html). Vary the viewing angle from face-on to grazing. The test projects the same two strands onto a tile and compares it with the faceted strands on a straight run. At 96 repeats the sampled perimeter gives a 39.66 mm pitch.
+
+| Treatment | Added geometry | Added data | Viewing result |
+| --- | ---: | ---: | --- |
+| Repeating 256 × 64 RGBA tile | None | 64 KiB before mipmaps | Preserves the front pattern and flattens toward grazing angles |
+| Two strands with 16 steps per turn and 8 sides | 49,152 triangles | About 1.34 MiB of base buffers before corner refinement | Retains depth and changes which strand is visible |
+
+Use a texture on the formed band for the first room study. Consider geometric strands for a close shot that needs parallax or a raised silhouette. The comparison is a local projection and cost estimate. It does not measure room lighting, occlusion or GPU time. No production strand generator or room edits were added.
+
+### Verification
+
+- `npm run test:outlines` covers cap and ring updates, section validation, spacing, collision rejection, conversion and repeat placement.
+- `npm run bench:geometry` checks winding, closed topology, seam normals, UVs, tangent frames, cache identity and picking.
+- `npm run test:inspector-saved` exercises drag, Escape, sharp points, numeric edits, history, persistence, prefab Apply and Revert, mirrored picking, shadow replacement and returning to a shared surface.
+- `npm run test:scene-history` checks the companion validator against the editor and tests nested overrides and invalid API requests. Deploy both repositories together. The R5.2 validator synchronization command includes Sweep.

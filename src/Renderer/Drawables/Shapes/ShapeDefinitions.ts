@@ -1,5 +1,6 @@
 import { defaultExtrusionDefinition, resolveExtrusionDefinition } from './ExtrusionDefinition';
-import { extrusion } from './extrusion';
+import { defaultSweepDefinition, resolveSweepDefinition } from './SweepDefinition';
+import { extrusion, sweep } from './extrusion';
 import { lathe } from './lathe';
 import { defaultLatheDefinition, latheIdentity, resolveLatheDefinition } from './LatheDefinition';
 import { capsule, defaultCapsuleDefinition, resolveCapsuleDefinition } from './capsule';
@@ -57,6 +58,8 @@ export const shapes = Object.freeze({
   sphere: defineShape('sphere', defaultSphereDefinition, resolveSphereDefinition, sphere),
   capsule: defineShape('capsule', defaultCapsuleDefinition, resolveCapsuleDefinition, capsule),
   extrusion: defineShape('extrusion', defaultExtrusionDefinition, resolveExtrusionDefinition, extrusion,
+    definition => JSON.stringify(definition)),
+  sweep: defineShape('sweep', defaultSweepDefinition, resolveSweepDefinition, sweep,
     definition => JSON.stringify(definition)),
   lathe: defineShape('lathe', defaultLatheDefinition, resolveLatheDefinition, lathe, latheIdentity),
 });

@@ -5,7 +5,7 @@ import { descendants, SceneReferenceIndex, type ReferenceBinding, type SceneObje
 import { ReferenceRemapper } from '../ReferenceRemapper';
 import { quatd } from 'wgpu-matrix';
 import { comparer, observable, runInAction } from 'mobx';
-import { meshProperties, type MeshShape } from '../../Properties/Mesh';
+import { replacementGeometry, type MeshShape } from '../../Properties/Mesh';
 import type ReflectionProbeProps from '../../Renderer/Properties/ReflectionProbeProps';
 import type MeshProps from '../../Renderer/Properties/MeshProps';
 import {
@@ -808,7 +808,6 @@ class Scene implements SceneInterface {
     const componentType = ComponentType.Mesh;
     const owner = node.sceneObject.components.Mesh as MeshProps | undefined;
     if (this.sceneHistoryPending || !this.isOpenPlacement(node) || !owner || owner.geometry.type.get() === type) return;
-    const geometry = meshProperties.decode({ geometry: { type } }).geometry;
     const objectId = node.sceneObject.id;
     const base = node.sceneObject.isTopLevel && !node.modifierNode;
     const modifier = base ? undefined : node.getTopLevelModifierNode()?.modifierNode;
@@ -824,6 +823,7 @@ class Scene implements SceneInterface {
         if (!this.isOpenPlacement(node) || node.sceneObject.components.Mesh !== owner) {
           throw new Error('The Mesh component changed before the shape could be saved.');
         }
+        const geometry = replacementGeometry(owner.geometry.settings, type);
         const placement = modifier && {
           address: Scene.overrideAddress(node, modifier), modifier, objectId, componentType,
           target: { nodeId: node.id, sceneId: node.sceneId },

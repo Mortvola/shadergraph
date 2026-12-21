@@ -136,9 +136,12 @@ const extrusionModule = load('src/Renderer/Drawables/Shapes/ExtrusionDefinition.
   './OutlineDefinition.ts': outlineModule,
   './sampleOutline.ts': load('src/Renderer/Drawables/Shapes/sampleOutline.ts', { './OutlineDefinition.ts': outlineModule }),
 });
+const sweepModule = load('src/Renderer/Drawables/Shapes/SweepDefinition.ts', {
+  './OutlineDefinition.ts': outlineModule, './ExtrusionDefinition.ts': extrusionModule,
+});
 let profileKeyCount = 0;
 const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
-  './ExtrusionDefinition': extrusionModule,
+  './ExtrusionDefinition': extrusionModule, './SweepDefinition': sweepModule,
   './LatheDefinition': { ...lathe, latheIdentity(input) {
     profileKeyCount++;
     return lathe.latheIdentity(input);
@@ -158,6 +161,7 @@ const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
 });
 const meshSchema = load('src/Properties/Mesh.ts', {
   '../Renderer/Drawables/Shapes/OutlineDefinition': outlineModule,
+  '../Renderer/Drawables/Shapes/SweepDefinition': sweepModule,
   '../Renderer/Drawables/Shapes/LatheDefinition': lathe,
   '../Renderer/Drawables/Shapes/revolve': revolution,
   '../Renderer/Drawables/Shapes/sphere': sphereModule,
@@ -4299,7 +4303,7 @@ test('Mesh profiles are atomic frozen snapshots with effective, ordered cache ke
   assert.deepEqual(structuredClone(props.runtime.geometry.profile), replacement);
   assert.throws(() => definitions.defineShape('bad', { profile: [] }, x => x, x => x));
   for (const shape of Object.values(definitions.shapes)) {
-    if (shape.type === 'lathe' || shape.type === 'extrusion') continue;
+    if (['lathe', 'extrusion', 'sweep'].includes(shape.type)) continue;
     const { geometry, key: scalar } = shape.resolve(shape.defaults);
     assert.equal(scalar, [shape.type, ...shape.keys.map(k => geometry[k])].join(':'));
   }
@@ -4736,6 +4740,53 @@ test('Extrusion saves validate effective nested outlines and bevels', async () =
     assert.deepEqual(structuredClone((await reopen()).runtime.geometry.outline), fixtures.scallop);
     await expectSuccess(edit(changed, null));
     assert.deepEqual(structuredClone((await reopen()).runtime.geometry.outline), table.outline);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Sweep validates sections against each inherited outline and rejects incompatible edits', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Rim');
+    const frame = await createScene(db, 'Table');
+    const room = await createScene(db, 'Room');
+    const place = async (parent, child) => (await expectSuccess(request('POST', '/api/tree-nodes/' + parent.id, {
+      ...ordinaryParent(parent.rootNodeId), subSceneId: child.id,
+    }))).root.id;
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
+    const base = { type: 'sweep', width: 1, height: 0.1 };
+    const section = [{ level: 0, inset: 0, sharp: false }, { level: 1, inset: 0.15, sharp: false }];
+    const put = geometry => request('PUT', url + '/presence', { previous: null, value: { geometry } });
+    for (const bad of [{ section: [] }, { section: [...section, section[1]] }, { section: Array(257).fill(section[0]) },
+      { section: [section[0], { ...section[1], extra: 1 }] }, { trimRepeats: 1.5 }, { bevelRadius: 0.1 },
+      { section, width: 0.2 }, { outline: require('../rendering/outline-fixtures.json').crossing }]) {
+      const geometry = { ...base, ...bad };
+      assert.throws(() => meshSchema.meshProperties.decode({ geometry }));
+      assert.equal((await put(geometry)).status, 422);
+    }
+    await expectSuccess(put(base));
+    const inner = await place(frame, leaf);
+    const outer = await place(room, frame);
+    const edit = (previous, value) => request('PUT', '/api/node-modifications', {
+      sceneId: room.id, modifierNodeId: outer, pathId: inner ^ leaf.rootNodeId,
+      change: { key: 'Mesh', target: { sceneId: leaf.id, nodeId: leaf.rootNodeId }, previous, value },
+    });
+    const local = { geometry: { section, trimRepeats: 12 } };
+    await expectSuccess(edit(null, local));
+    const restored = (await PropertyScene.fromDescriptor(room)).root.children[0].children[0].sceneObject.components.Mesh;
+    assert.deepEqual(structuredClone(restored.toDescriptor(true)), local);
+    assert.equal((await edit(local, { geometry: { section, width: 0.2 } })).status, 422);
+    const shrink = () => request('PATCH', url + '/property', {
+      path: ['geometry', 'width'], previous: { value: 1 }, value: { value: 0.2 },
+    });
+    assert.equal((await shrink()).status, 409);
+    await expectSuccess(edit(local, null));
+    await expectSuccess(shrink());
   } finally {
     await db.end();
   }

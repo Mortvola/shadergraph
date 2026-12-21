@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import section from './table-section.json';
 import tabletop from './table-outline.json';
 import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
 import { gpu } from '../../src/Renderer/Gpu';
@@ -311,6 +312,25 @@ window.verifySavedGeometry = async ({
       const above = x => panels.root.renderNode.modelHitTest([x, 3, 0, 1], [0, -1, 0, 0])?.node;
       check(above(0) === front.renderNode && above(-0.7) !== front.renderNode, 'Mirrored scallop picking');
       checkBuffers(1, 1, 'Shared extrusions');
+      const sweep = { geometry: { type: 'sweep', ...tabletop, section, height: 0.04072, trimRepeats: 96 } };
+      const frontProps = front.sceneObject.components.Mesh;
+      frontProps.applyModifications(sweep, true);
+      props.applyModifications(sweep, true);
+      await ready(panels, [front, back]);
+      const sharedRim = front.meshDrawable.drawable;
+      await draw(2, 1);
+      check(caster === sharedRim && sharedRim === back.meshDrawable.drawable && above(-0.7) !== front.renderNode,
+        'Mirrored sweep shadow, sharing or cutaway');
+      const outline = tabletop.outline.map((p, i) => i < 2 ? { x: p.x, z: p.z } : p);
+      frontProps.applyModifications({ geometry: { outline } }, true);
+      await ready(panels, [front]);
+      await draw(2, 2);
+      check(caster !== sharedRim && caster === front.meshDrawable.drawable && above(-0.7) === front.renderNode
+        && back.meshDrawable.drawable === sharedRim, 'Straightening the scallop did not update the whole sweep');
+      frontProps.applyModifications({ geometry: { outline: tabletop.outline } }, true);
+      await ready(panels, [front]);
+      check(front.meshDrawable.drawable === sharedRim, 'Sweep failed to rejoin shared geometry');
+      checkBuffers(1, 1, 'Shared sweeps');
 
       const removed = await delayReplacement(async () => {
         front.sceneObject.components.Mesh.applyModifications({ geometry: { height: 3 } }, true);

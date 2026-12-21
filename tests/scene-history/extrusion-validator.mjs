@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 
 const target = join(process.env.GAME_SERVER_DIR ?? '../game-server', 'app/services/ExtrusionDefinition.ts');
-const source = ['OutlineDefinition', 'sampleOutline', 'ExtrusionDefinition'].map(name =>
+const source = ['OutlineDefinition', 'sampleOutline', 'ExtrusionDefinition', 'SweepDefinition'].map(name =>
   readFileSync('src/Renderer/Drawables/Shapes/' + name + '.ts', 'utf8').replace(/^import .*;\n/gm, '').trim(),
 ).join('\n\n');
 const prettier = createRequire(resolve(target))('prettier');

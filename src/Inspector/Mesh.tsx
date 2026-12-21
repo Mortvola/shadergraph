@@ -12,6 +12,7 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import { useStores } from '../State/store';
 import { meshFields } from './Fields/ComponentFields';
 import { CheckboxField, ChoiceField, useFieldControl } from './Fields/Controls';
+import Section from './SweepSection';
 import OutlineEditor from './OutlineEditor';
 import LatheProfile from './LatheProfile';
 import NumberInput from './NumberInput';
@@ -159,7 +160,7 @@ const LatheFields = observer(function LatheFields({ owner, node }: Props) {
   </>;
 });
 
-const ExtrusionFields = observer(function ExtrusionFields({ owner, node }: Props) {
+const OutlineFields = observer(function OutlineFields({ owner, node }: Props) {
   const row = { owner, node, className: styles.meshRow };
   const { field, label, id } = useFieldControl({ ...row, spec: meshFields.outline });
   const { width, depth, tolerance, capTop, capBottom } = owner.geometry;
@@ -171,7 +172,8 @@ const ExtrusionFields = observer(function ExtrusionFields({ owner, node }: Props
   const w = width.get(), d = depth.get(), chord = tolerance.get();
   const definition = React.useMemo(() => ({ outline, width: w, depth: d, tolerance: chord }), [outline, w, d, chord]);
   const [expanded, setExpanded] = React.useState(true);
-  const capError = owner.geometry.bevelRadius.get() > 0
+  const sweep = owner.geometry.type.get() === 'sweep';
+  const capError = !sweep && owner.geometry.bevelRadius.get() > 0
     ? meshEditError(owner, 'capTop', !capTop.get()) ?? meshEditError(owner, 'capBottom', !capBottom.get())
     : undefined;
   const inactive = !capTop.get() && !capBottom.get() && !capError;
@@ -182,9 +184,15 @@ const ExtrusionFields = observer(function ExtrusionFields({ owner, node }: Props
     <MeshNumber {...row} name="tolerance" />
     <CheckboxField {...row} labelFirst spec={meshFields.capTop} />
     <CheckboxField {...row} labelFirst spec={meshFields.capBottom} />
-    {capError && <small role="alert">Adjust the bevel before changing caps. {capError}</small>}
-    <MeshNumber {...row} name="bevelRadius" disabled={inactive} />
-    <MeshNumber {...row} name="bevelSegments" disabled={inactive} />
+    {sweep ? <>
+      <MeshNumber {...row} name="trimRepeats" />
+      <small>0 uses metres. A whole repeat count wraps the trim at the first knot.</small>
+      <Section owner={owner} node={node} />
+    </> : <>
+      {capError && <small role="alert">Adjust the bevel before changing caps. {capError}</small>}
+      <MeshNumber {...row} name="bevelRadius" disabled={inactive} />
+      <MeshNumber {...row} name="bevelSegments" disabled={inactive} />
+    </>}
     <div className={styles.meshRow}>{label}
       <button id={id} type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? 'Hide' : 'Edit'} · {outline.length} knots
@@ -214,7 +222,8 @@ const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType
   cone: { label: 'Cone', Fields: ConeFields },
   sphere: { label: 'Sphere', Fields: SphereFields },
   capsule: { label: 'Capsule', Fields: CapsuleFields },
-  extrusion: { label: 'Extrusion', Fields: ExtrusionFields },
+  sweep: { label: 'Sweep', Fields: OutlineFields },
+  extrusion: { label: 'Extrusion', Fields: OutlineFields },
   lathe: { label: 'Lathe', Fields: LatheFields },
 };
 

@@ -72,29 +72,6 @@ export function planExtrusion(input: ExtrusionDefinition) {
   const definition = Object.freeze({
     ...base, height, capBottom, capTop, bevelRadius: radius, bevelSegments: steps || 1,
   });
-  const { points, signedArea, perimeter } = sampleOutline(base);
-  const sign = Math.sign(signedArea);
-  const count = points.length;
-  const normals = points.map((p, i) => {
-    const q = points[(i + 1) % count];
-    const dx = q.x - p.x;
-    const dz = q.z - p.z;
-    const scale = sign / Math.hypot(dx, dz);
-    const end = Math.fround(points[i + 1]?.distance ?? perimeter);
-    if (!Number.isFinite(end) || Math.fround(p.distance) >= end) {
-      throw new RangeError('Side UVs collapse at float32 precision. Simplify the outline.');
-    }
-    return { x: dz * scale, z: -dx * scale };
-  });
-  const miters = normals.map((a, i) => {
-    const b = normals[(i + count - 1) % count];
-    const divisor = ((a.x + b.x) ** 2 + (a.z + b.z) ** 2) / 2;
-    if (!divisor || (radius && divisor < 1 / 8)) {
-      throw new RangeError('Bevel corner too sharp. Soften the corner or remove the bevel.');
-    }
-    return { x: (a.x + b.x) / divisor, z: (a.z + b.z) / divisor };
-  });
-
   // Quarter-circle section, from bottom to top. V measures distance along
   // the section. Keep a positive straight wall between enabled rims.
   const bottom = capBottom ? radius : 0;
@@ -122,6 +99,41 @@ export function planExtrusion(input: ExtrusionDefinition) {
     }
   }
 
+  const path = planPerimeter(base, radius);
+  const triangles = ends ? path.capTriangles(radius) : [];
+  return { ...path, definition, rows, triangles, ends };
+}
+
+export function resolveExtrusionDefinition(input: ExtrusionDefinition) {
+  return planExtrusion(input).definition;
+}
+
+// The largest inward offset bounds every section ring. All vertices move
+// linearly along the same miter and the outline remains the outer envelope.
+export function planPerimeter(base: OutlineDefinition, radius: number) {
+  const { points, signedArea, perimeter } = sampleOutline(base);
+  const sign = Math.sign(signedArea);
+  const count = points.length;
+  const normals = points.map((p, i) => {
+    const q = points[(i + 1) % count];
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    const scale = sign / Math.hypot(dx, dz);
+    const end = Math.fround(points[i + 1]?.distance ?? perimeter);
+    if (!Number.isFinite(end) || Math.fround(p.distance) >= end) {
+      throw new RangeError('Side UVs collapse at float32 precision. Simplify the outline.');
+    }
+    return { x: dz * scale, z: -dx * scale };
+  });
+  const miters = normals.map((a, i) => {
+    const b = normals[(i + count - 1) % count];
+    const divisor = ((a.x + b.x) ** 2 + (a.z + b.z) ** 2) / 2;
+    if (!divisor || (radius && divisor < 1 / 8)) {
+      throw new RangeError('Offset corner too sharp. Soften the corner or reduce the inset to zero.');
+    }
+    return { x: (a.x + b.x) / divisor, z: (a.z + b.z) / divisor };
+  });
+
   function position(i: number, inset: number) {
     const p = points[i];
     const m = miters[i];
@@ -133,22 +145,20 @@ export function planExtrusion(input: ExtrusionDefinition) {
       checkIntersections(cap);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      throw new RangeError('Reduce the bevel radius. ' + error.message);
+      throw new RangeError('Reduce the bevel radius or section inset. ' + error.message);
     }
-    // Each projected bevel quad must tile the annulus without folding.
+    // Each projected offset quad must tile the annulus without folding.
     // A consistently oriented triangulated interior then fills the simple
     // outer loop exactly once, ruling out collisions across narrow necks.
     for (let i = 0; i < count; i++) {
       const j = (i + 1) % count;
       if (!(sign * turn(points[i], points[j], cap[i]) > 0 && sign * turn(points[j], cap[j], cap[i]) > 0)) {
-        throw new RangeError('Bevel collapses at edge ' + (points[i].edge + 1) + '. Reduce the bevel radius.');
+        throw new RangeError('Bevel or section collapses at edge ' + (points[i].edge + 1) + '. Reduce the offset.');
       }
     }
   }
-  const triangles = ends ? triangulate(cap, sign) : [];
-  return { definition, rows, points, position, normals, miters, triangles, sign, perimeter, ends };
-}
-
-export function resolveExtrusionDefinition(input: ExtrusionDefinition) {
-  return planExtrusion(input).definition;
+  function capTriangles(inset: number) {
+    return triangulate(inset === radius ? cap : points.map((_, i) => position(i, inset)), sign);
+  }
+  return { points, position, normals, miters, sign, perimeter, capTriangles };
 }
