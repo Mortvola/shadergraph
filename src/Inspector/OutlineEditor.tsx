@@ -11,6 +11,8 @@ type Props = {
   definition: OutlineDefinition;
   selectionKey: React.Key;
   readOnly?: boolean;
+  onInvalidPreview?: () => void;
+  validate?: (outline: Outline) => string | undefined;
   onCommit: (outline: Outline) => void;
   onPreview?: (outline: Outline | null) => void;
 };
@@ -48,7 +50,7 @@ export default function OutlineEditor(props: Props) {
   return <Session key={props.selectionKey} {...props} />;
 }
 
-function Session({ definition, onCommit, onPreview, readOnly }: Props) {
+function Session({ definition, validate, onInvalidPreview, onCommit, onPreview, readOnly }: Props) {
   const { outline, width, depth } = definition;
   const view = React.useMemo(() => projection(definition), [definition]);
   const original = React.useMemo(() => sampleOutline(definition), [definition]);
@@ -59,6 +61,7 @@ function Session({ definition, onCommit, onPreview, readOnly }: Props) {
   const [inputRevision, resetInputs] = React.useReducer(n => n + 1, 0);
   const editing = React.useRef(false);
   const draft = React.useRef<Preview>();
+  const invalidDraft = React.useRef(false);
   const drag = React.useRef<Drag>();
   const errorId = React.useId();
   const active = Math.min(index, outline.length - 1);
@@ -109,7 +112,11 @@ function Session({ definition, onCommit, onPreview, readOnly }: Props) {
   }, [definition, readOnly]);
 
   function invalid(message: string) {
-    clearPreview();
+    // A live scene can retain the last valid surface while the user repairs
+    // a draft. Neither pointer release nor an external command may save it.
+    invalidDraft.current = true;
+    if (draft.current && onInvalidPreview) onInvalidPreview();
+    else clearPreview();
     setIssue(message);
   }
 
@@ -118,6 +125,8 @@ function Session({ definition, onCommit, onPreview, readOnly }: Props) {
     let value: Preview;
     try {
       const snapshot = decodeOutline(next);
+      const reason = validate?.(snapshot);
+      if (reason) return invalid(reason);
       value = { outline: snapshot, sample: sampleOutline({ ...definition, outline: snapshot }) };
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
@@ -130,6 +139,7 @@ function Session({ definition, onCommit, onPreview, readOnly }: Props) {
       setIndex(commitIndex);
       onCommit(value.outline);
     } else {
+      invalidDraft.current = false;
       draft.current = value;
       setPreview(value);
       notify.current?.(value.outline);
@@ -139,8 +149,10 @@ function Session({ definition, onCommit, onPreview, readOnly }: Props) {
   function finish() {
     const value = draft.current;
     release();
+    if (value && !invalidDraft.current && !readOnly && JSON.stringify(value.outline) !== JSON.stringify(outline)) {
+      onCommit(value.outline);
+    }
     clearPreview();
-    if (value && !readOnly && JSON.stringify(value.outline) !== JSON.stringify(outline)) onCommit(value.outline);
   }
 
   function select(i: number) {

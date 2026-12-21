@@ -110,7 +110,8 @@ export function outlineEdge({ outline, width, depth }: OutlineDefinition, index:
     }
     return { x, z };
   }
-  const a = outline[index], b = outline[(index + 1) % outline.length];
+  const a = outline[index];
+  const b = outline[(index + 1) % outline.length];
   if (a.outgoing && b.incoming) return [local(a), local(a, a.outgoing), local(b, b.incoming), local(b)];
   return [local(a), local(b)];
 }

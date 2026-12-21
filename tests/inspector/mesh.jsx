@@ -5,7 +5,9 @@ import Inspector from '../../src/Inspector/Inspector';
 import Scene from '../../src/Scene/Types/Scene';
 import { check, settle, type, finish } from './input.mjs';
 
-export async function verifyMeshInspector({ world, meshStage, table, legacyBox, view, click, label, blue, menu, press }) {
+export async function verifyMeshInspector({
+  world, meshStage, table, legacyBox, view, click, label, blue, menu, press, dragOutside,
+}) {
   const scene = await Scene.fromDescriptor(world);
   const item = name => [...document.querySelectorAll('div')].find(el => el.textContent === name);
   async function saved() {
@@ -25,7 +27,7 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await settle();
   await click('Add scene item');
   check(item('Create Box') && !item('Create cube'), 'Unexpected box creation menu');
-  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule', 'Lathe']) {
+  for (const shape of ['Cylinder', 'Cone', 'Sphere', 'Capsule', 'Lathe', 'Extrusion']) {
     item('Create ' + shape).click();
     await saved();
     const created = scene.selectedNode;
@@ -50,7 +52,7 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
     await saved();
   };
   check(!control('Shape').disabled && control('Shape').value === 'box'
-    && control('Shape').options.length === 6, 'Expected all six Mesh shapes');
+    && control('Shape').options.length === 7, 'Expected all seven Mesh shapes');
   const selectShape = async (value, current = scene) => {
     const select = control('Shape');
     select.value = value;
@@ -256,6 +258,71 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   await scene.stepSceneHistory('redo');
   await saved();
   check(box.meshRuntime.geometry.height === 0.75, 'Capsule radius redo');
+  const beforeExtrusion = scene.sceneUndo.length;
+  await selectShape('extrusion');
+  check(control('Chord Tolerance (m)').value === '0.00025' && control('Outline'), 'Extrusion controls missing');
+  await edit('Height', '0.04');
+  await edit('Bevel Radius', '0.005');
+  const beforeOutline = scene.sceneUndo.length;
+  const coordinate = name => document.querySelector('input[aria-label="' + name + '"]');
+  const firstX = () => box.meshRuntime.geometry.outline[0].x;
+  type(coordinate('Position X'), '-0.45', '-0.4');
+  await settle();
+  check(firstX() === -0.4 && scene.sceneUndo.length === beforeOutline, 'Outline live preview');
+  await finish(coordinate('Position X'), 'Escape');
+  check(firstX() === -0.5 && scene.sceneUndo.length === beforeOutline, 'Outline cancel');
+  type(coordinate('Position X'), '-0.42', '0.499');
+  await settle();
+  check(firstX() === -0.42 && document.querySelector('[role=alert]'), 'Lost last valid extrusion preview');
+  await finish(coordinate('Position X'));
+  check(firstX() === -0.5 && scene.sceneUndo.length === beforeOutline, 'Saved prefix of invalid outline');
+  type(coordinate('Position X'), '0.499');
+  await settle();
+  check(firstX() === -0.5 && document.querySelector('[role=alert]'), 'Bevel collision preview accepted');
+  await finish(coordinate('Position X'), 'Escape');
+  type(coordinate('Position X'), '-0.45', '-0.4');
+  await finish(coordinate('Position X'));
+  await saved();
+  check(firstX() === -0.4 && scene.sceneUndo.length === beforeOutline + 1, 'Outline commit grouping');
+  const knot = () => document.querySelector('circle[aria-label="Knot 1"]');
+  const checkOutline = () => {
+    check(Number(coordinate('Position X').value) === firstX(), 'Open editor coordinate reverted after commit');
+    const points = knot().ownerSVGElement.querySelector('polygon').points;
+    const left = points.getItem(3).x, right = points.getItem(1).x;
+    const expected = left + (firstX() + 0.5) * (right - left);
+    // The sampled polygon is rounded to float32 before projection.
+    const cx = knot().cx.baseVal.value, px = points.getItem(0).x;
+    check(Math.abs(cx - expected) < 0.001 && Math.abs(px - expected) < 0.001,
+      'Open outline differs from committed mesh ' + JSON.stringify({ cx, px, expected }));
+  };
+  checkOutline();
+  for (let i = 0; i < 2; i++) {
+    knot().scrollIntoView({ block: 'center', inline: 'center' });
+    await settle();
+    const rect = knot().getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const previous = firstX();
+    await dragOutside({ x, y, outside: x + 12 });
+    await saved();
+    check(firstX() > previous && scene.sceneUndo.length === beforeOutline + 2 + i, 'Knot drag did not commit once');
+    checkOutline();
+  }
+  await scene.stepSceneHistory('undo');
+  await scene.stepSceneHistory('undo');
+  await saved();
+  checkOutline();
+  const extruded = await Scene.fromDescriptor(world);
+  const top = extruded.root.children.find(child => child.id === box.id).meshRuntime.geometry;
+  check(top.type === 'extrusion' && top.outline[0].x === -0.4 && top.bevelRadius === 0.005, 'Extrusion reload');
+  extruded.dispose();
+  await scene.stepSceneHistory('undo');
+  await saved();
+  check(firstX() === -0.5, 'Outline undo');
+  await scene.stepSceneHistory('redo');
+  await saved();
+  check(firstX() === -0.4, 'Outline redo');
+  for (let i = scene.sceneUndo.length; i > beforeExtrusion; i--) await scene.stepSceneHistory('undo');
+  await saved();
   await selectShape('lathe');
   const rows = () => document.querySelector('table[aria-label="Lathe profile"]').tBodies[0].rows;
   const disclosure = () => label('Profile').parentElement.querySelector('button[aria-expanded]');
@@ -410,6 +477,22 @@ export async function verifyMeshInspector({ world, meshStage, table, legacyBox, 
   check(blue('Shape') && shapeOf(back).type === 'box', 'Cylinder override changed its sibling');
   await menu('Revert Override', 'Shape', panels);
   check(!blue('Shape') && shapeOf(front).type === 'box', 'Shape revert failed');
+  await selectShape('extrusion', panels);
+  await menu('Apply to Panel', 'Shape', panels);
+  check(!blue('Shape') && shapeOf(back).type === 'extrusion', 'Extrusion shape apply');
+  type(coordinate('Position X'), '-0.35');
+  await settle();
+  check(blue('Outline') && shapeOf(back).outline[0].x === -0.5, 'Outline preview leaked to sibling');
+  await finish(coordinate('Position X'));
+  await panels.pendingSaves;
+  await settle();
+  await menu('Revert Override', 'Outline', panels);
+  check(!blue('Outline') && shapeOf(front).outline[0].x === -0.5, 'Outline revert');
+  await step('undo');
+  await menu('Apply to Panel', 'Outline', panels);
+  check(!blue('Outline') && shapeOf(back).outline[0].x === -0.35, 'Outline apply');
+  await step('undo');
+  check(blue('Outline') && shapeOf(back).outline[0].x === -0.5, 'Outline apply undo');
   view.render(null);
   await settle();
   panels.dispose();

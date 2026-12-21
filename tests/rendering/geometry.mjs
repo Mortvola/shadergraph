@@ -1,6 +1,7 @@
 /* global window, document, performance, setTimeout, Response, fetch */
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
 import { verifyTangents } from './tangents.mjs';
+import { verifyExtrusion, verifyExtrusionSharing } from './extrusion.mjs';
 import { verifyRevolution } from './revolve.mjs';
 import { verifyInstanceCapacity } from './instance-capacity.mjs';
 import { lifecycleCycles } from './mesh-lifecycle.mjs';
@@ -630,6 +631,7 @@ function measureCubeGeneration() {
 
 window.verifyGeometry = async () => {
   verifyShapes();
+  await verifyExtrusion({ check, snapshot, rejects });
   verifyRevolution({ check, snapshot, rejects });
   verifyBuilder();
   verifyFbxFallbacks();
@@ -645,6 +647,7 @@ window.verifyGeometry = async () => {
   const result = await measure(renderer, device);
   result.capacity = await verifyInstanceCapacity(check, renderer, device);
   verifyCylinderCache();
+  verifyExtrusionSharing(check);
   result.managed = await verifyManagedGeometry(renderer, device);
   await verifyImport();
   result.binaryModel = await verifyBinaryModel(renderer, device);

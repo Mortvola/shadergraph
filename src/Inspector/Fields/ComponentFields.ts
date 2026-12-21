@@ -31,6 +31,8 @@ export const playerFields = {
 
 const mesh = ComponentType.Mesh;
 export const meshFields = {
+  outline: inspectorField(mesh, 'geometry.outline', { label: 'Outline' }, meshTarget('outline')),
+  tolerance: inspectorField(mesh, 'geometry.tolerance', { label: 'Chord Tolerance (m)' }, meshTarget('tolerance')),
   profile: inspectorField(mesh, 'geometry.profile', { label: 'Profile' }, meshTarget('profile')),
   topRadius: inspectorField(mesh, 'geometry.topRadius', { label: 'Top Radius' }, meshTarget('topRadius')),
   bottomRadius: inspectorField(mesh, 'geometry.bottomRadius', { label: 'Bottom Radius' }, meshTarget('bottomRadius')),

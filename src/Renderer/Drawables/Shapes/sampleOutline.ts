@@ -21,8 +21,11 @@ function interpolate(a: OutlinePoint, b: OutlinePoint, t: number): OutlinePoint 
 }
 
 export function splitOutlineCubic([a, b, c, d]: Cubic, t: number): [Cubic, Cubic] {
-  const ab = interpolate(a, b, t), bc = interpolate(b, c, t), cd = interpolate(c, d, t);
-  const left = interpolate(ab, bc, t), right = interpolate(bc, cd, t);
+  const ab = interpolate(a, b, t);
+  const bc = interpolate(b, c, t);
+  const cd = interpolate(c, d, t);
+  const left = interpolate(ab, bc, t);
+  const right = interpolate(bc, cd, t);
   const middle = interpolate(left, right, t);
   return [[a, ab, left, middle], [middle, right, cd, d]];
 }
@@ -38,7 +41,8 @@ function extrema(curve: Cubic) {
     const p = curve[1][axis] - curve[0][axis];
     const q = curve[2][axis] - curve[1][axis];
     const r = curve[3][axis] - curve[2][axis];
-    const a = p - 2 * q + r, b = q - p;
+    const a = p - 2 * q + r;
+    const b = q - p;
     if (p === 0 || r === 0) {
       // Factor out an endpoint root exactly, including zero-length handles.
       if (a !== 0) add(p === 0 ? -2 * b / a : p / a);
@@ -69,15 +73,18 @@ function extrema(curve: Cubic) {
 }
 
 function rounded(p: OutlinePoint): OutlinePoint {
-  const x = Math.fround(p.x), z = Math.fround(p.z);
+  const x = Math.fround(p.x);
+  const z = Math.fround(p.z);
   return { x: x === 0 ? 0 : x, z: z === 0 ? 0 : z };
 }
 
 // A finite chord's tolerance region is convex. If it contains all four
 // controls, it contains the entire cubic, including at float32 precision.
 function fits(curve: Cubic, tolerance: number) {
-  const a = rounded(curve[0]), b = rounded(curve[3]);
-  const x = b.x - a.x, z = b.z - a.z;
+  const a = rounded(curve[0]);
+  const b = rounded(curve[3]);
+  const x = b.x - a.x;
+  const z = b.z - a.z;
   const length2 = x * x + z * z;
   return curve.every(p => {
     const projection = (p.x - a.x) * x + (p.z - a.z) * z;
@@ -90,10 +97,11 @@ function cross(a: OutlinePoint, b: OutlinePoint, c: OutlinePoint) {
   return (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 }
 
-function checkIntersections(points: readonly OutlineSample[]) {
+export function checkIntersections(points: readonly (OutlinePoint & { edge: number })[]) {
   const count = points.length;
   const segments = points.map((a, i) => {
-    const b = points[(i + 1) % count], c = points[(i + 2) % count];
+    const b = points[(i + 1) % count];
+    const c = points[(i + 2) % count];
     // Neighbors share one endpoint, but may not reverse over the same line.
     if (cross(a, b, c) === 0 && (a.x - b.x) * (c.x - b.x) + (a.z - b.z) * (c.z - b.z) > 0) {
       throw new RangeError(`Outline edges ${a.edge + 1} and ${b.edge + 1} overlap`);
@@ -110,7 +118,8 @@ function checkIntersections(points: readonly OutlineSample[]) {
       if (other.minZ > s.maxZ || other.maxZ < s.minZ) continue;
       const gap = Math.abs(s.i - other.i);
       if (gap === 1 || gap === count - 1) continue;
-      const { a, b } = s, { a: c, b: d } = other;
+      const { a, b } = s;
+      const { a: c, b: d } = other;
       if (cross(a, b, c) * cross(a, b, d) <= 0 && cross(c, d, a) * cross(c, d, b) <= 0) {
         throw new RangeError(`Outline edges ${a.edge + 1} and ${c.edge + 1} intersect or touch`);
       }
@@ -124,13 +133,15 @@ export function sampleOutline(input: unknown): SampledOutline {
   const { maxSubdivisionDepth, maxSegments } = outlineLimits;
   const points: OutlineSample[] = [];
   let perimeter = 0;
-  const min = { x: Infinity, z: Infinity }, max = { x: -Infinity, z: -Infinity };
+  const min = { x: Infinity, z: Infinity };
+  const max = { x: -Infinity, z: -Infinity };
 
   function emit(start: OutlinePoint, end: OutlinePoint, edge: number, t: number) {
     if (points.length >= maxSegments) {
       throw new RangeError(`Outline edge ${edge + 1} exceeds the ${maxSegments} segment limit`);
     }
-    const a = rounded(start), b = rounded(end);
+    const a = rounded(start);
+    const b = rounded(end);
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     if (!length) throw new RangeError(`Outline edge ${edge + 1} collapses at float32 precision`);
     if (perimeter + length === perimeter) {

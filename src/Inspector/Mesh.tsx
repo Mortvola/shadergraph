@@ -1,4 +1,5 @@
 import React from 'react';
+import { action, observable } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { meshShapeTypes, type MeshShape } from '../Properties/Mesh';
 import { ComponentType } from '../Renderer/Types';
@@ -11,6 +12,7 @@ import type SceneNode from '../Scene/Types/SceneNode';
 import { useStores } from '../State/store';
 import { meshFields } from './Fields/ComponentFields';
 import { CheckboxField, ChoiceField, useFieldControl } from './Fields/Controls';
+import OutlineEditor from './OutlineEditor';
 import LatheProfile from './LatheProfile';
 import NumberInput from './NumberInput';
 import styles from './Inspector.module.scss';
@@ -157,12 +159,62 @@ const LatheFields = observer(function LatheFields({ owner, node }: Props) {
   </>;
 });
 
+const ExtrusionFields = observer(function ExtrusionFields({ owner, node }: Props) {
+  const row = { owner, node, className: styles.meshRow };
+  const { field, label, id } = useFieldControl({ ...row, spec: meshFields.outline });
+  const { width, depth, tolerance, capTop, capBottom } = owner.geometry;
+  // Pin the drag origin until the edit ends. A commit can reuse the last
+  // live preview, so releasing the pin must itself update the editor.
+  const original = React.useMemo(() => observable.box<typeof field.value | undefined>(undefined, { deep: false }),
+    [field]);
+  const outline = original.get() ?? field.value;
+  const w = width.get(), d = depth.get(), chord = tolerance.get();
+  const definition = React.useMemo(() => ({ outline, width: w, depth: d, tolerance: chord }), [outline, w, d, chord]);
+  const [expanded, setExpanded] = React.useState(true);
+  const capError = owner.geometry.bevelRadius.get() > 0
+    ? meshEditError(owner, 'capTop', !capTop.get()) ?? meshEditError(owner, 'capBottom', !capBottom.get())
+    : undefined;
+  const inactive = !capTop.get() && !capBottom.get() && !capError;
+  return <>
+    <MeshNumber {...row} name="width" />
+    <MeshNumber {...row} name="depth" />
+    <MeshNumber {...row} name="height" />
+    <MeshNumber {...row} name="tolerance" />
+    <CheckboxField {...row} labelFirst spec={meshFields.capTop} />
+    <CheckboxField {...row} labelFirst spec={meshFields.capBottom} />
+    {capError && <small role="alert">Adjust the bevel before changing caps. {capError}</small>}
+    <MeshNumber {...row} name="bevelRadius" disabled={inactive} />
+    <MeshNumber {...row} name="bevelSegments" disabled={inactive} />
+    <div className={styles.meshRow}>{label}
+      <button id={id} type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Hide' : 'Edit'} · {outline.length} knots
+      </button>
+    </div>
+    {expanded && !owner.geometryError && <OutlineEditor selectionKey={field.key}
+      definition={definition} readOnly={field.readOnly} onInvalidPreview={field.invalidate}
+      validate={value => meshEditError(owner, 'outline', value)}
+      onPreview={action(value => {
+        if (!value) return field.cancel();
+        if (!field.previewing) {
+          if (!field.begin(action(() => original.set(undefined)))) return;
+          original.set(outline);
+        }
+        field.preview(value);
+      })}
+      onCommit={value => {
+        if (field.previewing) field.commit();
+        else field.set(value);
+      }} />}
+  </>;
+});
+
 const inspectors: Record<MeshShape, { label: string; Fields: React.ComponentType<Props> }> = {
   box: { label: 'Box', Fields: BoxFields },
   cylinder: { label: 'Cylinder', Fields: CylinderFields },
   cone: { label: 'Cone', Fields: ConeFields },
   sphere: { label: 'Sphere', Fields: SphereFields },
   capsule: { label: 'Capsule', Fields: CapsuleFields },
+  extrusion: { label: 'Extrusion', Fields: ExtrusionFields },
   lathe: { label: 'Lathe', Fields: LatheFields },
 };
 

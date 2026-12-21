@@ -1,4 +1,5 @@
 /* global window, document, performance, setTimeout */
+import tabletop from './table-outline.json';
 import { meshFields } from '../../src/Inspector/Fields/ComponentFields';
 import { gpu } from '../../src/Renderer/Gpu';
 import Renderer from '../../src/Renderer/Renderer';
@@ -297,6 +298,19 @@ window.verifySavedGeometry = async ({
       await ready(panels, [back]);
       check(collapsed.mesh.indexCount === 2880 && collapsed === back.meshDrawable.drawable
         && counts.builds === collapseBuilds, 'Equivalent capsule heights rebuilt geometry');
+
+      const top = { geometry: { type: 'extrusion', ...tabletop, height: 0.04072, bevelRadius: 0.005 } };
+      front.sceneObject.components.Mesh.applyModifications(top, true);
+      props.applyModifications(top, true);
+      await ready(panels, [front, back]);
+      const tableBatch = front.meshDrawable.drawable;
+      const beforeDraw = counts.builds;
+      await draw(2, 1);
+      check(caster === tableBatch && back.meshDrawable.drawable === tableBatch && counts.builds === beforeDraw
+        && Math.abs(front.meshWorldBounds.max[0] - 0.7112) < 1e-6, 'Mirrored extrusion bounds, shadow or cache');
+      const above = x => panels.root.renderNode.modelHitTest([x, 3, 0, 1], [0, -1, 0, 0])?.node;
+      check(above(0) === front.renderNode && above(-0.7) !== front.renderNode, 'Mirrored scallop picking');
+      checkBuffers(1, 1, 'Shared extrusions');
 
       const removed = await delayReplacement(async () => {
         front.sceneObject.components.Mesh.applyModifications({ geometry: { height: 3 } }, true);

@@ -1,3 +1,4 @@
+import { decodeOutline, defaultOutlineDefinition } from '../Renderer/Drawables/Shapes/OutlineDefinition';
 import {
   defaultLatheDefinition, freezeProfile, maxProfilePoints, validateProfile, type LatheProfile,
 } from '../Renderer/Drawables/Shapes/LatheDefinition';
@@ -39,6 +40,8 @@ const live = { scriptReadable: true, scriptWritable: true } as const;
 const schema = defineComponent('Mesh', {
   geometry: group({
     type: field(enumeration(...meshShapeTypes), box.type),
+    outline: field(codec('collection', decodeOutline, decodeOutline), defaultOutlineDefinition.outline),
+    tolerance: field(dimension, defaultOutlineDefinition.tolerance),
     profile: field(profile, defaultLatheDefinition.profile),
     radius: field(dimension, cylinder.radius),
     topRadius: field(numeric(0), cone.topRadius),

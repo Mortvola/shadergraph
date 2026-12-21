@@ -1,10 +1,10 @@
 # R5 — Advanced geometry
 
-**R5.1.3 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.2 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
-R5.0 establishes the design and records the original assembly. The contracts below guide future implementation. This milestone introduces no new editor controls, persisted fields or runtime work.
+R5.0 records the original assembly. R5.2 adds extrusion as a Mesh shape. The room and baseline remain unchanged.
 
 ## Delivery plan
 
@@ -12,7 +12,7 @@ R5.0 establishes the design and records the original assembly. The contracts bel
 | --- | --- | --- |
 | [x] | R5.0 · Architecture and baseline | Define ownership, coordinates, validation and budgets. Measure the original assembly against all three R4.6 Manual views. |
 | [x] | R5.1 · Editable outlines | Implement a closed planar outline, deterministic sampling and a reusable 2D editor. Test straight, curved, concave and invalid paths. |
-| [ ] | R5.2 · Extrusion | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
+| [x] | [R5.2 · Extrusion](#r52--extrusion) | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
 | [ ] | R5.3 · Profile sweeps | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
 | [ ] | R5.4 · UVs and finishes | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
 | [ ] | R5.5 · Shaping | Compare loft, taper, bend and twist on a cabriole leg. Choose the smallest editable representation that preserves the knee, foot contact, normals and shared copies. |
@@ -95,7 +95,7 @@ Resolve and freeze inputs when the effective definition changes. Supply an expli
 
 ### R5.1.0 — Outline contract
 
-**December 21, 2026.** [OutlineDefinition](../src/Renderer/Drawables/Shapes/OutlineDefinition.ts) defines a renderer-independent closed loop. The authored `outline` field is an ordered array of knots. Width, depth and tolerance remain separate scalar fields. This is an internal contract for the next stages. Mesh registration, Inspector controls and storage start with the first renderable consumer in R5.2.
+**December 21, 2026.** [OutlineDefinition](../src/Renderer/Drawables/Shapes/OutlineDefinition.ts) defines a renderer-independent closed loop. The authored `outline` field is an ordered array of knots. Width, depth and tolerance remain separate scalar fields. Extrusion uses this contract in the Mesh registry, Inspector and storage.
 
 - **Coordinates.** Each anchor has finite `x` and `z` values. Multiply X by width and Z by depth to obtain local metres. The unit reference rectangle spans −0.5 to +0.5 on both axes. The reference rectangle sets scale. Curves can extend outside it. Resizing keeps the origin and knot order fixed.
 - **Edges.** Edge i starts at knot i and ends at the next knot, wrapping back to knot zero. Omit both handles for a line. For a cubic, supply `outgoing` on the start and `incoming` on the end. Both are relative XZ vectors in the same units as the anchors. Add each offset to its own anchor before scaling. A zero offset places a control at the anchor. An unpaired handle is invalid. The incoming and outgoing directions at a knot are independent.
@@ -124,7 +124,7 @@ Run `npm run test:outlines` without a GPU. The [contract tests](../tests/renderi
 
 ### R5.1.1 — Validation and deterministic sampling
 
-**December 21, 2026.** [sampleOutline](../src/Renderer/Drawables/Shapes/sampleOutline.ts) takes a complete definition and returns an immutable loop in local metres. It runs on the CPU when geometry changes. The outline editor uses this loop for its preview. Mesh integration follows in R5.2.
+**December 21, 2026.** [sampleOutline](../src/Renderer/Drawables/Shapes/sampleOutline.ts) takes a complete definition and returns an immutable loop in local metres. It runs on the CPU when geometry changes. The outline editor uses this loop for its preview. Extrusion uses the same samples for the side walls and cap boundaries.
 
 - **Samples.** Each point stores float32 XZ coordinates, its zero-based outgoing source edge, the cubic or line parameter `t` in [0, 1) and cumulative chord distance in metres. Each authored knot occurs once at `t = 0`. Knot zero starts at distance zero. The perimeter includes the return to the seam. Boundaries use the sampled coordinates. Signed area is positive for counterclockwise traversal when plotting X right and Z up. Both windings retain authored order.
 - **Error bound.** After scaling, solve the cubic derivative on both axes and split at distinct interior extrema. Skip redundant extrema that coincide with a neighboring extremum or endpoint at GPU precision. Recursively halve the remaining spans with de Casteljau subdivision until all four controls lie within the tolerance of the finite rounded chord. Convexity bounds the entire span. Both kinds of splits count toward the depth limit. Stop with an error if rounding or the work limits prevent meeting tolerance.
@@ -140,7 +140,7 @@ Run `npm start` and open the [standalone editor](http://localhost:3000/tests/ins
 - **Curve** adds handles at thirds along the edge. **Straighten** removes that pair. **Split** inserts a midpoint while preserving the curve. **Add** lets you place that new knot with a click. **Delete** joins the two neighbors with a straight edge.
 - The [editor](../src/Inspector/OutlineEditor.tsx) previews the validated sample and perimeter against a stable committed definition. Release the pointer, press Enter or leave a field to commit a valid change once. Escape cancels. Invalid geometry clears the preview and reports the problem. Changing the owner, replacing the definition or switching to read-only drops a pending edit.
 
-Run `npm run test:outlines` for the geometry checks, including cubic preservation across the seam. Run `npm run test:outline-editor` for the isolated browser checks, also included in `npm run test:inspector`. Production Inspector history and persistence follow with the first renderable consumer in R5.2.
+Run `npm run test:outlines` for the geometry checks, including cubic preservation across the seam. Run `npm run test:outline-editor` for the isolated browser checks, also included in `npm run test:inspector`. See [Extrusion](#r52--extrusion) for production editing.
 
 ### R5.1.3 — Table fixture
 
@@ -151,4 +151,31 @@ Run `npm start` and open the [standalone editor](http://localhost:3000/tests/ins
 - `npm run test:outlines` checks both sizes, the seam, the four scallop midpoints, unchanged neighboring edges and repeatable sampling after JSON round trips.
 - `npm run test:outline-editor` compares the displayed polygon point by point with the sampled loop and checks the perimeter during previews, resizing, invalid edits, cancellation, commits, splitting, undo, redo and reset.
 
-R5.1 is complete. R5.2 introduces the extruded Mesh, production Inspector integration and persistence. The room and R5.0 baseline remain unchanged.
+## R5.2 — Extrusion
+
+**December 21, 2026.** Use **Add scene item → Create Extrusion** or select **Extrusion** in an existing Mesh’s **Shape** field. Start with the unit square. Set Width to 0.7112, Depth to 1.27 and Height to 0.04072 for the model’s tabletop dimensions in metres. Choose **Curve** and drag the green handle inward. Set Bevel Radius to 0.005 and compare one segment with three. Toggle each cap separately. Try a radius greater than half the height with both caps enabled, then undo, redo and reopen the scene.
+
+- **Shape.** The [builder](../src/Renderer/Drawables/Shapes/extrusion.ts) extrudes one simple XZ loop from Y = 0 to Height. Ear clipping preserves collinear boundary samples and checks the signed area. Both windings produce outward faces. Each enabled cap gets an optional inward quarter-circle rim. Radius is in metres and remains fixed when Width or Depth changes. The two caps share the same radius and segment count.
+- **Limits.** The [planner](../src/Renderer/Drawables/Shapes/ExtrusionDefinition.ts) requires a positive straight wall, 1–64 bevel segments, miters no longer than four radii and a simple inset without folded strips. Reduce the radius or soften a corner if an offset fails. With both caps off, bevels are inactive. Holes and multiple loops remain outside this shape.
+- **Mapping.** Cap UVs use local X and Z. Side U starts at knot zero and advances by outer perimeter distance. Side V follows the straight wall and circular arcs from bottom to top. Both use metres. Curves share their interior vertices. Authored corners, the seam and caps have separate vertices. The Mesh retains its material and shadow settings.
+- **Editing.** Outline is a single override. Dimensions, chord tolerance, caps and bevel controls are independent. The Inspector previews valid edits live and commits once. An invalid draft cannot save a preceding valid value. Escape abandons the gesture. The server checks nested sparse overrides against the effective geometry. Only authored settings are saved.
+- **Deployment.** Update the companion `game-server` alongside the editor. No database migration is needed. The API carries a standalone copy of the pure validators. After editing the outline contract, sampler or extrusion planner, run `node tests/scene-history/extrusion-validator.mjs --write` from the editor checkout. Set `GAME_SERVER_DIR` if the server is outside `../game-server`. The history suite checks synchronization.
+
+### Fixture cost
+
+The [table fixture](../tests/rendering/table-outline.json) has 136 sampled segments at 0.25 mm tolerance. With both caps, each cap has 134 triangles. Counts below use 40 bytes per base vertex and two bytes per index. These are isolated geometry costs. The fixture omits the original assembly’s trim and separate finishes.
+
+| Rim | Vertices | Triangles | Base GPU bytes |
+| --- | ---: | ---: | ---: |
+| None | 576 | 540 | 26,280 |
+| 5 mm, one segment | 880 | 1,084 | 41,704 |
+| 5 mm, three segments | 1,488 | 2,172 | 72,552 |
+
+The three-segment version uses 27,096 more base bytes than the original 45,456-byte assembly and 1,380 fewer placed triangles. R5.7 still needs to measure actual room draws, appearance and frame times.
+
+### Verification
+
+- `npm run test:outlines` checks sampling, collinear cap boundaries, single-ended rims, resizing and narrow-neck collisions.
+- `npm run bench:geometry` checks [extrusion geometry](../tests/rendering/extrusion.mjs), welded edges, tangents, UV seams, both windings, picking, index width and cache sharing across 100 copies.
+- `npm run test:inspector-saved` checks creation, editing, cancellation, history, reload, prefab Apply and Revert, mirrored bounds, shadow submission, picking and resource release in a temporary project.
+- `npm run test:scene-history` checks API rejection, nested inheritance and compatibility with previous shapes on temporary PostgreSQL.

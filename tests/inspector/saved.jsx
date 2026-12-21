@@ -338,7 +338,9 @@ window.verifySavedInspector = async ({
     checkScene.dispose();
     await verifyCameraMarkers(scene, renderer, first, sibling, center, dragOutside);
     await verifyCameraPreview(scene, renderer, first, sibling, input('X'), clips, dragOutside);
-    await verifyMeshInspector({ world, meshStage, table, legacyBox, view, click, label, blue, menu, press });
+    await verifyMeshInspector({
+      world, meshStage, table, legacyBox, view, click, label, blue, menu, press, dragOutside,
+    });
     await verifyLatheInheritance({ frame, room, view, click, label, blue, menu });
     await verifyCameraCreation({ world, renderer, view, click, clips });
     await verifyAlignment();

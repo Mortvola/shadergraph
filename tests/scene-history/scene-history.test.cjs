@@ -131,8 +131,14 @@ const cylinderModule = load('src/Renderer/Drawables/Shapes/cylinder.ts', {
 const sphereModule = load('src/Renderer/Drawables/Shapes/sphere.ts', { './revolve': revolution });
 const capsuleModule = load('src/Renderer/Drawables/Shapes/capsule.ts', { './sphere': sphereModule, './revolve': revolution });
 const lathe = load('src/Renderer/Drawables/Shapes/LatheDefinition.ts', { './revolve': revolution });
+const outlineModule = load('src/Renderer/Drawables/Shapes/OutlineDefinition.ts');
+const extrusionModule = load('src/Renderer/Drawables/Shapes/ExtrusionDefinition.ts', {
+  './OutlineDefinition.ts': outlineModule,
+  './sampleOutline.ts': load('src/Renderer/Drawables/Shapes/sampleOutline.ts', { './OutlineDefinition.ts': outlineModule }),
+});
 let profileKeyCount = 0;
 const definitions = load('src/Renderer/Drawables/Shapes/ShapeDefinitions.ts', {
+  './ExtrusionDefinition': extrusionModule,
   './LatheDefinition': { ...lathe, latheIdentity(input) {
     profileKeyCount++;
     return lathe.latheIdentity(input);
@@ -151,6 +157,7 @@ const shapeRegistry = load('src/Renderer/Drawables/Shapes/ShapeRegistry.ts', {
   './ShapeDefinitions': { shapes: { ...definitions.shapes, testPlate } },
 });
 const meshSchema = load('src/Properties/Mesh.ts', {
+  '../Renderer/Drawables/Shapes/OutlineDefinition': outlineModule,
   '../Renderer/Drawables/Shapes/LatheDefinition': lathe,
   '../Renderer/Drawables/Shapes/revolve': revolution,
   '../Renderer/Drawables/Shapes/sphere': sphereModule,
@@ -4292,7 +4299,7 @@ test('Mesh profiles are atomic frozen snapshots with effective, ordered cache ke
   assert.deepEqual(structuredClone(props.runtime.geometry.profile), replacement);
   assert.throws(() => definitions.defineShape('bad', { profile: [] }, x => x, x => x));
   for (const shape of Object.values(definitions.shapes)) {
-    if (shape.type === 'lathe') continue;
+    if (shape.type === 'lathe' || shape.type === 'extrusion') continue;
     const { geometry, key: scalar } = shape.resolve(shape.defaults);
     assert.equal(scalar, [shape.type, ...shape.keys.map(k => geometry[k])].join(':'));
   }
@@ -4302,7 +4309,10 @@ test('Editor and server validators agree for registered Lathe profiles', () => {
   class Exception extends Error {
     constructor(message, options) { super(message); this.status = options.status; }
   }
-  const server = load(join(serverRepo, 'app/services/MeshShapes.ts'), { '@adonisjs/core/exceptions': { Exception } });
+  const server = load(join(serverRepo, 'app/services/MeshShapes.ts'), {
+    '@adonisjs/core/exceptions': { Exception },
+    './ExtrusionDefinition.js': load(join(serverRepo, 'app/services/ExtrusionDefinition.ts')),
+  });
   const point = (radius, height) => ({ radius, height, sharp: false });
   const a = point(1, 0), b = point(1, 1), c = point(2, 1), d = point(2, 2);
   const series = n => Array.from({ length: n }, (_, i) => point(1, i));
@@ -4670,6 +4680,62 @@ test('Capsule validates limits and preserves independent prefab detail and radiu
     assert.equal(mesh.runtime.geometry.radius, 0.5);
     assert.equal(mesh.runtime.geometry.hemisphereSegments, 11);
     assert.equal(scene.saveErrors.size, 0);
+  } finally {
+    await db.end();
+  }
+});
+
+test('Extrusion saves validate effective nested outlines and bevels', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const leaf = await createScene(db, 'Top');
+    const rig = await createScene(db, 'Frame');
+    const scene = await createScene(db, 'Tables');
+    const place = async (parent, sub) => (await expectSuccess(request('POST', '/api/tree-nodes/' + parent.id, {
+      ...ordinaryParent(parent.rootNodeId), subSceneId: sub.id,
+    }))).root.id;
+    const url = '/api/scene-objects/' + leaf.objectId + '/components/Mesh';
+    const table = require('../rendering/table-outline.json');
+    const fixtures = require('../rendering/outline-fixtures.json');
+    const base = { geometry: { type: 'extrusion', ...table, height: 0.04 } };
+    const put = value => request('PUT', url + '/presence', { previous: null, value });
+    for (const patch of [{ radius: 1 }, { tolerance: 0 }, { outline: fixtures.crossing },
+      { outline: fixtures.unpairedClosure }, { outline: Array(257).fill(table.outline[0]) },
+      { bevelSegments: 65 }, { bevelRadius: 0.02 }, { capTop: 1 }]) {
+      const invalid = { geometry: { ...base.geometry, ...patch } };
+      assert.throws(() => meshSchema.meshProperties.decode(invalid));
+      assert.equal((await put(invalid)).status, 422);
+    }
+    await expectSuccess(put(base));
+    const inner = await place(rig, leaf);
+    const outer = await place(scene, rig);
+    const target = { sceneId: leaf.id, nodeId: leaf.rootNodeId };
+    const edit = (previous, value) => request('PUT', '/api/node-modifications', {
+      sceneId: scene.id, modifierNodeId: outer, pathId: inner ^ leaf.rootNodeId,
+      change: { key: 'Mesh', target, previous, value },
+    });
+    const local = { geometry: { bevelRadius: 0.005, width: 0.762 } };
+    await expectSuccess(edit(null, local));
+    const reopen = async () => (await PropertyScene.fromDescriptor(scene)).root.children[0].children[0]
+      .sceneObject.components.Mesh;
+    const restored = await reopen();
+    assert.deepEqual(structuredClone(restored.toDescriptor(true)), local);
+    assert.deepEqual(structuredClone(restored.runtime.geometry.outline), table.outline);
+    assert.equal((await edit(local, { geometry: { bevelRadius: 0.04 } })).status, 422);
+    const conflict = await request('PATCH', url + '/property', {
+      path: ['geometry', 'height'], previous: { value: 0.04 }, value: { value: 0.009 },
+    });
+    assert.equal(conflict.status, 409);
+    assert.match((await conflict.body()).message, /bevel/i);
+    const changed = { geometry: { outline: fixtures.scallop } };
+    await expectSuccess(edit(local, changed));
+    assert.deepEqual(structuredClone((await reopen()).runtime.geometry.outline), fixtures.scallop);
+    await expectSuccess(edit(changed, null));
+    assert.deepEqual(structuredClone((await reopen()).runtime.geometry.outline), table.outline);
   } finally {
     await db.end();
   }
