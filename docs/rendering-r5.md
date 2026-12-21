@@ -1,6 +1,6 @@
 # R5 — Advanced geometry
 
-**R5.1.2 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
+**R5.1.3 complete · December 21, 2026** · [Rendering roadmap](rendering-system.md#r5--advanced-geometry) · [Mesh and Geometry](mesh-and-geometry.md) · [Camera controls](rendering-r4.md#r46--room-review)
 
 **Goal.** Give the coffee table its photographed scalloped silhouette and a continuous moulded edge. An artist should be able to change the outline without repositioning each corner, veneer and lip. Keep the measured dimensions, editable materials, scene references, picking, shadows and geometry sharing intact.
 
@@ -11,7 +11,7 @@ R5.0 establishes the design and records the original assembly. The contracts bel
 | Status | Milestone | Deliverable and evidence |
 | --- | --- | --- |
 | [x] | R5.0 · Architecture and baseline | Define ownership, coordinates, validation and budgets. Measure the original assembly against all three R4.6 Manual views. |
-| [ ] | R5.1 · Editable outlines | Implement a closed planar outline, deterministic sampling and a reusable 2D editor. Test straight, curved, concave and invalid paths. |
+| [x] | R5.1 · Editable outlines | Implement a closed planar outline, deterministic sampling and a reusable 2D editor. Test straight, curved, concave and invalid paths. |
 | [ ] | R5.2 · Extrusion | Turn an outline into a Mesh with caps, side walls and optional bevels. Verify the scallop silhouette, material mapping, saves and prefab edits. |
 | [ ] | R5.3 · Profile sweeps | Sweep a cross-section around the same perimeter. Test corner joins, closure, moulding and the trim repeat. Compare a textured braid with geometric strands before adding strand geometry. |
 | [ ] | R5.4 · UVs and finishes | Control grain direction, scale, offset and seams. Verify checker orientation, tangent-space normal maps, inlay alignment and separate wood finishes. Compare displacement with a normal map on the same carving. |
@@ -91,7 +91,7 @@ Resolve and freeze inputs when the effective definition changes. Supply an expli
 - [x] **R5.1.0** Defined the outline contract, units, handle convention, limits and fixtures below.
 - [x] **R5.1.1** [Validated and sampled outlines](#r511--validation-and-deterministic-sampling) in local metres without a GPU.
 - [x] **R5.1.2** Built and tested the [reusable outline editor](#r512--outline-editor) in isolation.
-- [ ] **R5.1.3** Verify editing and sampling together on a table-shaped fixture. Connect the production Inspector and persistence when R5.2 provides the first renderable consumer.
+- [x] **R5.1.3** Verified editing and sampling together on the [table fixture](#r513--table-fixture).
 
 ### R5.1.0 — Outline contract
 
@@ -134,10 +134,21 @@ Run `npm run test:outlines`. The [sampling tests](../tests/rendering/outline-sam
 
 ### R5.1.2 — Outline editor
 
-Run `npm start` and open the [standalone editor](http://localhost:3000/tests/inspector/outline.html). Undo, Redo and Reset affect only this page. Reloading restores the starting square.
+Run `npm start` and open the [standalone editor](http://localhost:3000/tests/inspector/outline.html). Undo, Redo and Reset affect only this page. Choose the coffee table or square. Switching fixtures clears the in-memory history.
 
 - Select a knot by clicking it or using the arrows. The gold edge runs from that knot to the next, wrapping back to the first. Drag knots and green handles or enter local X and Z values in metres. Handles are offsets from the selected knot.
 - **Curve** adds handles at thirds along the edge. **Straighten** removes that pair. **Split** inserts a midpoint while preserving the curve. **Add** lets you place that new knot with a click. **Delete** joins the two neighbors with a straight edge.
 - The [editor](../src/Inspector/OutlineEditor.tsx) previews the validated sample and perimeter against a stable committed definition. Release the pointer, press Enter or leave a field to commit a valid change once. Escape cancels. Invalid geometry clears the preview and reports the problem. Changing the owner, replacing the definition or switching to read-only drops a pending edit.
 
 Run `npm run test:outlines` for the geometry checks, including cubic preservation across the seam. Run `npm run test:outline-editor` for the isolated browser checks, also included in `npm run test:inspector`. Production Inspector history and persistence follow with the first renderable consumer in R5.2.
+
+### R5.1.3 — Table fixture
+
+The [fixture](../tests/rendering/table-outline.json) uses the measured width of 28 inches along X and length of 50 inches along Z. Four illustrative scallops and four rounded corners alternate with straight shoulders. The exact corner radii and scallop profiles remain unmeasured. At 0.25 mm chord tolerance the 16 authored knots produce 136 sampled segments and a perimeter of 3.807 m.
+
+Run `npm start` and open the [standalone editor](http://localhost:3000/tests/inspector/outline.html). Choose **Widen to 30 in**. The selected knot moves from X = 0.3556 m to 0.381 m while Z stays at −0.2794 m. Change **Outgoing X** to −0.06 m and press Enter to deepen the right scallop. Undo twice to restore the measured footprint. Redo twice to restore the edit. Drag the green handle and press Escape to discard the drag.
+
+- `npm run test:outlines` checks both sizes, the seam, the four scallop midpoints, unchanged neighboring edges and repeatable sampling after JSON round trips.
+- `npm run test:outline-editor` compares the displayed polygon point by point with the sampled loop and checks the perimeter during previews, resizing, invalid edits, cancellation, commits, splitting, undo, redo and reset.
+
+R5.1 is complete. R5.2 introduces the extruded Mesh, production Inspector integration and persistence. The room and R5.0 baseline remain unchanged.

@@ -14,20 +14,34 @@
 <main>
   <h1>Outline editor</h1>
   <p>Drag a knot or use the arrows to select one. The gold edge follows the selected knot.
-    Choose Curve and drag the green handle. Escape cancels an edit.</p>
+    Drag the green handle to reshape a curve. Escape cancels an edit.</p>
+  <label>Outline
+    <select id="fixture">
+      <option value="table">Coffee table · 50 in long</option>
+      <option value="square">Square · 1 × 1 m</option>
+    </select>
+  </label>
+  <button id="resize">Widen to 30 in</button>
+  <p id="description">The original footprint measures 28 × 50 inches. The scallops and corners are illustrative.</p>
   <div id="editor"></div>
   <footer>
     <button id="undo">Undo</button><button id="redo">Redo</button>
     <button id="reset">Reset</button>
-    <p>Isolated preview. Changes last until you reload this page.</p>
+    <p>Isolated preview. Switching outlines or reloading clears edits.</p>
   </footer>
 </main>
 <script type="module">
   import { mountOutline } from './outline.jsx';
-  const editor = mountOutline(document.querySelector('#editor'), (index, length) => {
+  const fixture = document.querySelector('#fixture');
+  const resize = document.querySelector('#resize');
+  const editor = mountOutline(document.querySelector('#editor'), (index, length, definition) => {
+    resize.hidden = document.querySelector('#description').hidden = fixture.value !== 'table';
+    resize.textContent = definition.width === 0.762 ? 'Restore 28 in' : 'Widen to 30 in';
     document.querySelector('#undo').disabled = !index;
     document.querySelector('#redo').disabled = index === length - 1;
-  });
-  for (const action of ['undo', 'redo', 'reset']) document.querySelector('#' + action).onclick = editor[action];
+  }, fixture.value);
+  fixture.onchange = () => editor.reset(fixture.value);
+  resize.onclick = () => editor.resize(editor.definition.width === 0.762 ? 0.7112 : 0.762);
+  for (const action of ['undo', 'redo', 'reset']) document.querySelector('#' + action).onclick = () => editor[action]();
 </script>
 </html>

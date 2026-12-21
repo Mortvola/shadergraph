@@ -67,5 +67,20 @@ await runBrowser('tests/inspector/outline.jsx', async ({ evaluate, page }) => {
   assert.equal(await evaluate('outline.outline.length'), 5);
   await drag('Knot 2', 4, 6, () => evaluate('outline.dispose()'));
   assert.equal(await evaluate('outline.count'), 4);
+
+  await evaluate('window.verifyTable()');
+  const baseline = await evaluate('checkTableSample()');
+  await drag('outgoing handle', -10, 3, async () => {
+    assert.notEqual(await evaluate('checkTableSample()'), baseline);
+    await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape' });
+  });
+  assert.equal(await evaluate('checkTableSample()'), baseline);
+  await drag('outgoing handle', -10, 3);
+  assert.equal(await evaluate('outline.count'), 1);
+  assert.notEqual(await evaluate('checkTableSample()'), baseline);
+  await click('Split');
+  assert.equal(await evaluate('outline.outline.length'), 17);
+  await evaluate('checkTableSample()');
+  await evaluate('outline.dispose()');
 });
 console.log('Outline editor checks passed');

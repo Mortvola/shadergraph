@@ -3,31 +3,48 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import OutlineEditor from '../../src/Inspector/OutlineEditor';
-import { defaultOutlineDefinition } from '../../src/Renderer/Drawables/Shapes/OutlineDefinition';
+import table from '../rendering/table-outline.json';
+import { sampleOutline } from '../../src/Renderer/Drawables/Shapes/sampleOutline';
+import {
+  decodeOutlineDefinition, defaultOutlineDefinition,
+} from '../../src/Renderer/Drawables/Shapes/OutlineDefinition';
 import { check, settle, type, finish } from './input.mjs';
 
-export function mountOutline(element, changed = () => {}) {
+const fixtures = { square: defaultOutlineDefinition, table: decodeOutlineDefinition(table) };
+
+export function mountOutline(element, changed = () => {}, fixture = 'square') {
   const root = createRoot(element);
-  let history = [defaultOutlineDefinition], index = 0, selection = 0, locked = false;
+  let history = [fixtures[fixture]], index = 0, selection = 0, locked = false;
   let live = null;
+  function commit(definition) {
+    history.splice(index + 1, Infinity, definition);
+    index++;
+    render();
+  }
   function render() {
     root.render(<OutlineEditor definition={history[index]} selectionKey={selection} readOnly={locked}
       onPreview={value => { live = value; }}
-      onCommit={outline => {
-        history.splice(index + 1, Infinity, { ...history[index], outline });
-        index++;
-        render();
-      }} />);
-    changed(index, history.length);
+      onCommit={outline => commit({ ...history[index], outline })} />);
+    changed(index, history.length, history[index]);
   }
   flushSync(render);
   return {
+    get definition() { return history[index]; },
     get outline() { return history[index].outline; },
     get preview() { return live; },
     get count() { return index; },
     undo() { if (index) { index--; render(); } },
     redo() { if (index < history.length - 1) { index++; render(); } },
-    reset() { index = 0; history = [defaultOutlineDefinition]; selection++; render(); },
+    reset(name = fixture) {
+      fixture = name;
+      index = 0;
+      history = [fixtures[fixture]];
+      selection++;
+      render();
+    },
+    resize(width) {
+      if (width !== history[index].width) commit({ ...history[index], width });
+    },
     replace() { selection++; render(); },
     readOnly(value) { locked = value; render(); },
     dispose() { root.unmount(); },
@@ -95,4 +112,58 @@ window.verifyOutline = async () => {
     'Read-only transition retained an edit');
   editor.readOnly(false);
   await settle();
+};
+
+// Compare the rendered polygon to the sampler in local metres, including
+// every point of a draft. The table keeps its outer limits during these edits.
+window.checkTableSample = () => {
+  const editor = window.outline;
+  const definition = { ...editor.definition, outline: editor.preview ?? editor.outline };
+  const sample = sampleOutline(definition);
+  const polygon = document.querySelector('polygon');
+  const box = polygon.getBBox();
+  const scale = box.height / definition.depth;
+  check(polygon.points.length === sample.points.length, 'Wrong segment count');
+  sample.points.forEach(({ x, z }, i) => {
+    const point = polygon.points.getItem(i);
+    check(Math.abs((point.x - box.x) / scale - definition.width / 2 - x) < 1e-6
+      && Math.abs((box.y - point.y) / scale + definition.depth / 2 - z) < 1e-6, 'Stale sample at ' + i);
+  });
+  check(document.body.textContent.includes(sample.perimeter.toFixed(3) + ' m'), 'Stale table perimeter');
+  return polygon.getAttribute('points');
+};
+
+window.verifyTable = async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  host.style.width = '320px';
+  const editor = window.outline = mountOutline(host, undefined, 'table');
+  const field = name => host.querySelector('input[aria-label="' + name + '"]');
+  await settle();
+  const baseline = window.checkTableSample();
+  check(Number(field('Position X').value) === 0.3556, 'Expected half the measured width');
+  editor.resize(0.762);
+  await settle();
+  const wide = window.checkTableSample();
+  check(wide !== baseline && Number(field('Position X').value) === 0.381, 'Width change missed the editor');
+  type(field('Outgoing X'), '-0.06');
+  await settle();
+  const edited = window.checkTableSample();
+  check(edited !== wide && editor.count === 1 && Math.abs(editor.preview[0].outgoing.x * 0.762 + 0.06) < 1e-9,
+    'Handle draft used the wrong scale');
+  await finish(field('Outgoing X'));
+  check(editor.count === 2 && !editor.preview && window.checkTableSample() === edited, 'Commit changed the draft');
+  type(field('Position X'), '-0.381');
+  await settle();
+  check(!editor.preview && host.querySelector('[role=alert]') && window.checkTableSample() === edited,
+    'Collapsed table accepted');
+  await finish(field('Position X'), 'Escape');
+  check(editor.count === 2, 'Invalid edit added history');
+  for (const [action, expected] of [['undo', wide], ['undo', baseline], ['redo', wide], ['redo', edited]]) {
+    editor[action]();
+    await settle();
+    check(window.checkTableSample() === expected, action + ' did not restore sampled table');
+  }
+  editor.reset();
+  await settle();
+  check(window.checkTableSample() === baseline, 'Reset did not restore table');
 };
