@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Room · Lighting review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:20px;max-width:1280px;background:#17191c;color:#f6f0e8;font:15px/1.5 system-ui}
+h1{font:normal 28px Georgia;margin:0}
+header,nav,footer,label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,nav,footer{justify-content:space-between}
+button,select{font:inherit;padding:7px 10px;border:1px solid #575a60;background:#262a2e;color:inherit;border-radius:6px}
+select{max-width:82vw}
+button{cursor:pointer}
+button:enabled:hover{border-color:#f3c580}
+:disabled{opacity:.55;cursor:default}
+figure{width:min(100%,max(360px,calc(110vh - 285px)));aspect-ratio:4/3;position:relative;margin:14px auto}
+img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;background:white;width:1px;top:0;bottom:0}
+input{min-width:90px;accent-color:#efbb76}
+#split{flex:auto}
+p{color:#c7c2ba;margin:12px 0}
+#stats{color:#efc194;text-align:center;font-variant-numeric:tabular-nums}
+#message{color:#ffaf96}
+</style>
+<header><h1>The Music Room · Lighting review</h1>
+<label>Camera <select id="view"><option value="1">Piano</option><option value="2">Map</option>
+<option value="3">Entrance</option></select></label></header>
+<p>Drag the divider or click either label for the full frame. Physical uses the 1,800 lm fixture at 3000 K.
+Clean replaces five wall and carpet textures with neutral gray.</p>
+<nav>
+<label>Compare <select id="pair">
+<optgroup label="Lighting">
+<option value="saved physical">Saved / Physical</option>
+<option value="physical physicalProbe">Physical / With probe</option>
+<option value="physical clean">Physical / Clean</option>
+</optgroup>
+<optgroup label="Night photographs" id="photos">
+<option value="photo saved">Photograph / Saved</option>
+<option value="photo physical">Photograph / Physical</option>
+<option value="photo physicalProbe">Photograph / With probe</option>
+</optgroup>
+<optgroup label="Table · entrance">
+<option value="physical-rest physical-moved">Original position / Moved 15 cm</option>
+<option value="clean-rest clean-moved">Clean / Moved 15 cm</option>
+<option value="physical-rest-off physical-rest">Table casting off / On</option>
+<option value="physical-moved-off physical-moved">Moved casting off / On</option>
+<option value="clean-rest-off clean-rest">Clean casting off / On</option>
+<option value="clean-moved-off clean-moved">Clean moved casting off / On</option>
+</optgroup>
+<optgroup label="Runtime edits · entrance">
+<option value="physical luminousFlux">1,800 lm / 900 lm</option>
+<option value="physical temperatureK">3000 K / 5000 K</option>
+<option value="physical sourceRadius">5 cm clamp / 1 m clamp</option>
+</optgroup>
+</select></label>
+<label>Camera X <input id="step" type="range" min="-3" max="3" value="0"><output id="distance"></output></label>
+<button id="play">Play sweep</button>
+</nav>
+<p id="message" role="status"></p>
+<figure><img id="right" alt="Right comparison"><img id="left" alt="Left comparison"><div id="bar"></div></figure>
+<footer><button id="a"></button><input id="split" type="range" aria-label="Comparison divider" value="50"><button id="b"></button></footer>
+<p id="stats"></p>
+<p>The sweep steps through seven poses. The table comparisons use the same camera and change only placement or shadow casting.
+The runtime radius test changes near-field brightness. Shadow softness stays fixed.</p>
+<script>
+const data = /*REPORT*/ {}
+const get = id => document.getElementById(id)
+const view = get('view'), pair = get('pair'), step = get('step'), split = get('split'), play = get('play')
+let timer, direction = 1
+function divide(){
+  get('left').style.clipPath = 'inset(0 '+(100-split.value)+'% 0 0)'
+  get('bar').style.left = split.value+'%'
+  get('bar').hidden = +split.value === 100 || +split.value === 0
+}
+function show(){
+  const labels = pair.selectedOptions[0].text.split(' / ')
+  get('distance').textContent = (step.value * 6) + ' cm'
+  get('message').textContent = ''
+  const stats = []
+  pair.value.split(' ').forEach((mode,i) => {
+    const image = get(i ? 'right' : 'left')
+    image.alt = get(i ? 'b' : 'a').textContent = labels[i]
+    image.onerror = () => { get('message').textContent = 'Missing local file '+image.getAttribute('src') }
+    const key = mode + '-' + view.value
+    image.src = key + (+step.value ? '_' + step.value : '') + (mode === 'photo' ? '.jpg' : '.webp')
+    if(data[key]) stats.push(labels[i]+' GPU p95 '+data[key]+' ms')
+  })
+  get('stats').textContent = step.disabled ? '' : stats.join(' · ') + (stats.length ? ' · center pose' : '')
+  divide()
+}
+function stop(){
+  clearInterval(timer)
+  timer = undefined
+  play.textContent = 'Play sweep'
+}
+function change(){
+  stop()
+  const group = pair.selectedOptions[0].parentElement
+  view.disabled = group.label.includes('entrance')
+  if(view.disabled) view.value = '3'
+  step.disabled = play.disabled = view.disabled || group.id === 'photos'
+  step.value = 0
+  show()
+}
+play.onclick = () => {
+  if(timer) return stop()
+  play.textContent = 'Pause'
+  timer = setInterval(() => {
+    if(Math.abs(+step.value) === 3) direction = -Math.sign(+step.value)
+    step.value = +step.value + direction
+    show()
+  }, 330)
+}
+step.oninput = () => { stop(); show() }
+view.onchange = pair.onchange = change
+get('a').onclick = () => { split.value = 100; divide() }
+get('b').onclick = () => { split.value = 0; divide() }
+split.oninput = divide
+change()
+</script>
+</html>

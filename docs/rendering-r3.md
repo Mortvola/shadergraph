@@ -80,7 +80,7 @@ The [R2 piano probe](rendering-r2.8.md#playback-results) already exceeded GPU bu
 - [x] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
 - [x] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
 - [x] **R3.6 — Contact and occlusion.** Compare no AO, SSAO and GTAO on clean surfaces. Isolate contact shadows. Inspect thin edges, halos, double darkening and temporal stability. Keep ceiling bounce and adjoining-room spill separate.
-- [ ] **R3.7 — Room review.** Repeat three views, camera sweeps, moving table, runtime edits and resource checks. Record quality defaults, regressions, deferred decisions and remaining R4 and R6 work.
+- [x] **R3.7 — Room review.** Repeat three views, camera sweeps, moving table, runtime edits and resource checks. Record quality defaults, regressions, deferred decisions and remaining R4 and R6 work.
 
 ### R3.1 room controls
 
@@ -453,3 +453,60 @@ node tests/performance/occlusion-results.mjs /tmp/r36-review
 ```
 
 Open `/tmp/r36-review/index.html` to compare the 60 local captures, step through the stand crops and inspect linear visibility near the synthetic edges.
+
+## R3.7 — Room review
+
+### Playback and motion
+
+The [final measurements](../tests/performance/rendering-r3.7.json) cover project 21, scene 260 at 1400 × 1050 on Chrome 159 and Metal 3. Three Output cameras, three lighting conditions, 21 GPU samples per view and 30 warmups preceded 180 and 360 overlapping intervals in each order. The physical trial changes the entrance fixture only, to a white 1,800 lm point at 3000 K with a 5 cm clamp. Both adjoining-room lights retain their saved settings. The hall and window stay dark. The probe trial adds a prepared piano probe. All nine center images matched R3.3 in every run.
+
+| Condition | GPU frame p95 | Host p95 | Callback p95 | Final drain |
+| --- | ---: | ---: | ---: | ---: |
+| Saved Legacy | 13.57–15.53 ms | 1.5–2.9 ms | 16.7–16.8 ms | 6.9–13.1 ms |
+| Physical | 12.45–15.34 ms | 1.5–4.0 ms | 16.7–16.8 ms | 6.8–10.2 ms |
+| Physical with probe | 13.70–15.99 ms | 1.5–2.5 ms | 16.7–16.8 ms | 7.5–16.0 ms |
+
+All 36 cases met the frame budgets. None of 9,720 intervals exceeded 25 ms. Every steady frame retained 251 batches, 253 draws and 755 buffer writes totaling 198,964 bytes. No static local shadows rebuilt.
+
+**Timing investigation.** Relative to the archived R3.3 timings, both 180-frame runs were slower across all conditions, including the unchanged saved path. The largest increase was 3.34 ms. The 360-frame changes went in both directions. The production source tree was identical across these milestones. Image hashes, draws and uploads matched. The cause of the session variation remains unconfirmed. Within the new runs, switching from saved to physical lighting never increased GPU p95 by more than 0.27 ms.
+
+The prepared probe increased GPU p95 over physical alone by 1.31–2.36 ms at the map and 0.59–2.95 ms at the entrance. At the map, deferred lighting p95 increased by 1.38–3.54 ms in every trial. With the probe prepared before timing and no shadow rebuilds, sampling cost warrants further investigation. The narrowest GPU margin was 0.68 ms. Retain the earlier R2 probe misses as an open performance risk.
+
+**Moving table.** In the 15 cm excursion test, stationary versus moving GPU p95 was 14.16 versus 14.55 ms. Host p95 was 2.3 versus 2.5 ms and drain was 8.6 versus 9.6 ms. The return to the start retained the R3.3 five-layer update, 913 shadow draws, 1,166 total draws and unchanged upload volume. All 16 first-frame comparisons against full redraws passed, including removal, restoration and retry after an abandoned encoder.
+
+### Night photographs and motion
+
+Compare the three center poses to IMG_6756, IMG_6757 and IMG_6763 respectively. The photographs have their own exposure and processing. Use them to judge relative brightness, color and detail. The numbers below describe rendered pixels only.
+
+- **Piano.** The saved view retains the white score but casts a much sharper silhouette on the wall than the photograph. Physical darkens the score and leaves the stand and carpet in deep shadow. The probe introduces orange rectangles on the instrument case and bright edges on the sofa.
+- **Map.** The map, stool and floor are easier to read in the photograph. Physical deepens the shadows near the bench. The probe brightens the stool but makes the case look illuminated from within.
+- **Entrance.** The photograph retains detail around the mirror, door and blinds. Physical saturates at least one channel in all 12,350 pixels of the mirror-wall sample, up from 10,957 in Legacy. The probe adds a blown highlight across the tabletop. The photographic mirror cannot reproduce changing reflections.
+
+Replacing five wall and carpet textures with neutral gray left the mirror-wall clipping intact. The clean control also isolates the moving shadow from darkness painted into the carpet. With 118 table casters toggled together, the center of the visible shadow mask moved left by 59 pixels on gray and 51 pixels on the original surfaces. The mask compares casting on and off at each pose in a fixed crop, so its area varies with visibility. Every seven-pose camera sweep (±18 cm along world X) returned to the exact center image without rebuilding local shadows or replacing the probe. This checks sampled poses only. The probe still needs a manual refresh after scene edits.
+
+### Live changes and resource lifetime
+
+During Play, 900 lm, 5000 K and a 1 m source radius were tested independently. The large radius exercises near-source attenuation and does not soften shadows. Each edit changed the image with zero shadow layers redrawn and the same draw and upload counts as a stationary frame. Each reset restored the control. Stop after zero flux restored the image and left history unchanged. All seven project fingerprints matched before and after review.
+
+The two 512² depth cubes and one 1024² spot map used 16 MiB combined. Growing the point pool from two to four and shrinking it retained all three light owners and released 14 temporary GPU objects. Environment allocations were tracked separately. Three probe refreshes took 81.6, 31.8 and 23.3 ms including queue completion. Resident usage held at 20.30 MiB with the probe and returned to 16.30 MiB after clearing it. Peak usage was 32.48 MiB. Only the 256 KiB BRDF lookup remained after release.
+
+### Decisions
+
+Keep Legacy as the default and Physical opt-in. Preserve the saved room, including zero environment intensity and no local probe. The 1,800 lm setup is a diagnostic. Retain cached local shadows with existing filtering. The finite emitter, adaptive filtering, screen-space occlusion and contact prototypes remain deferred given their measured costs and visual artifacts.
+
+**R4** should preserve linear HDR values through lighting, apply exposure and white balance before display mapping and keep existing projects visually compatible. Check the mirror wall, score, blinds and shaded cabinet together. **R6** should evaluate indirect light from the fixture and adjoining room with clean albedo, separate static receivers from moving furniture and avoid baking duplicate shadows into the floor. Keep the window and hall dark.
+
+### Reproduce R3.7
+
+Run the offline checks with `node tests/performance/lighting-review-results.mjs`. To regenerate the comparison page with Node 24, WebGPU Chrome and the local room API on port 3000, run from the repository root with the original project data.
+
+```sh
+node --test tests/rendering/photometry.test.mjs tests/rendering/shadow-cache.test.mjs
+node tests/performance/run-environment-playback.mjs /tmp/r37-review --physical
+node tests/performance/run-night-edits.mjs /tmp/r37-review --shadows
+node tests/performance/physical-light-results.mjs /tmp/r37-review
+node tests/performance/run-lighting-review.mjs /tmp/r37-review
+node tests/performance/lighting-review-results.mjs /tmp/r37-review
+```
+
+Open `/tmp/r37-review/index.html`. For optional photograph comparisons place oriented JPEG copies of the three night photographs beside the page as `photo-1.jpg`, `photo-2.jpg` and `photo-3.jpg` in camera order. Images stay local. The archive contains measurements and hashes.
