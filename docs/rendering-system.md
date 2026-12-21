@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R3.4 finite emitter comparison complete](rendering-r3.md#r34--finite-emitters), December 20, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R3.5 soft shadow comparison complete](rendering-r3.md#r35--soft-shadows), December 20, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Use the [R2 findings](rendering-r2.8.md#r3-priorities) to prioritize direct-light calibration, shadow update costs, finite emitters and soft shadows in R3. Then evaluate indirect lighting and global illumination, including the static bake option in R6. R4 retains its camera rendering scope.
 
@@ -368,7 +368,7 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 - [x] **R3.2 — [Physical direct lights](rendering-r3.md#r32--physical-direct-lights).** Opt-in photometric output, temperature and falloff with Legacy compatibility.
 - [x] **R3.3 — [Shadow update cost](rendering-r3.md#r33--shadow-update-cost).** Reduced point and spot redraws and uploads in the [15 cm table test](rendering-r2.6.8.md#performance-and-integrity).
 - [x] **R3.4 — [Finite emitters](rendering-r3.md#r34--finite-emitters).** Compared the point, sphere approximation and oriented disk at equal flux. Keep the point for R3.5.
-- [ ] **R3.5 — Soft shadows.** Evaluate source radius, filtering and contact hardening.
+- [x] **R3.5 — [Soft shadows](rendering-r3.md#r35--soft-shadows).** Compared fixed and adaptive filtering for all three light types. Retain current defaults.
 - [ ] **R3.6 — Contact and occlusion.** Compare SSAO, GTAO and contact shadows with quality and cost controls.
 - [ ] **R3.7 — Room review.** Repeat the visual, playback and lifetime checks and record defaults.
 
@@ -426,4 +426,4 @@ Follow the [R3 implementation sequence](rendering-r3.md#implementation-sequence)
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** R3.5 evaluates soft shadows with the physical point as the lighting control. Use the [R3.3 measurements](rendering-r3.md#r33-room-measurements) as the performance control.
+**Next step.** R3.6 compares contact shadows and ambient occlusion on clean surfaces with the existing direct-light filters. Use the [R3.3 measurements](rendering-r3.md#r33-room-measurements) as the performance control.

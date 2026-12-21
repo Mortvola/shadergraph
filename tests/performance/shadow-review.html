@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Room · Soft shadows</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1180px;padding:22px;background:#17191c;color:#f3eee7;font:15px/1.5 system-ui}
+h1,h2{font:normal 27px Georgia;margin:0}
+h2{font-size:22px}
+header,footer,nav,label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer,nav{justify-content:space-between}
+p{color:#c2c7cb}
+select,button{padding:7px;color:inherit;background:#262c32;border:1px solid #47525b;border-radius:6px;font:inherit}
+input{accent-color:#ecb97e;flex:1}
+figure{width:min(100%,90vh);aspect-ratio:4/3;position:relative;margin:14px auto;overflow:hidden}
+figure img{position:absolute;width:100%;height:100%}
+#bar{position:absolute;top:0;bottom:0;width:1px;background:white}
+section{margin:30px auto;max-width:850px}
+svg{width:100%;font:14px system-ui;fill:#c5cace}
+#legend,#crops{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+#crops div{text-align:center}
+#crops img{display:block;width:100%;margin-top:8px}
+#move{flex:1}
+</style>
+<header><h1>The Music Room · Soft shadows</h1>
+<label>Rig <select id="rig"><option value="local">Night lighting</option>
+<option value="directional">Directional test</option></select></label></header>
+<p>Drag the divider to compare the current renderer on the left with the selected filter on the right.</p>
+<nav>
+<label>Camera <select id="camera"><option value="1">Piano</option><option value="2">Map</option>
+<option value="3">Entrance</option></select></label>
+<label>Filter <select id="filter"></select></label>
+</nav>
+<figure><img id="right" alt="Candidate"><img id="left" alt="Control"><div id="bar"></div></figure>
+<footer><button id="first">Control only</button><input id="split" type="range" aria-label="Image divider">
+<button id="last">Filter only</button></footer>
+<section>
+<header><h2>Blinds · piano view</h2>
+<label id="move">Camera offset <input id="offset" type="range" min="-6" max="6" step="2" value="0">
+<output id="cm"></output></label></header>
+<p>Step through the same 12 cm camera sweep in each crop. Lighting and geometry stay fixed.</p>
+<div id="crops"></div>
+</section>
+<section>
+<header><h2>Shadow edge at two metres</h2>
+<label>Light <select id="light"><option value="point">Point</option><option value="spot">Spot</option>
+<option value="directional">Directional</option></select></label>
+<label>Blocker gap <select id="gap"><option value="1">1 cm</option><option value="2">10 cm</option>
+<option value="3" selected>1 m</option><option value="4">1.5 m</option></select></label></header>
+<p>Measured light visibility from full shadow (0) to full light (1). Distance from the projected edge is in mm.</p>
+<div id="legend"></div>
+<svg id="plot" viewBox="0 0 800 270" role="img" aria-label="Shadow visibility by filter"></svg>
+</section>
+<script>
+const edges = /*EDGES*/ {}
+const get = id => document.getElementById(id)
+const labels = {control:'Control', fixed:'Fixed · 3 texels', small:'Adaptive · 5 cm',
+  contact:'Adaptive · 16.51 cm', point:'Adaptive · points only', spot:'Adaptive · spot only'}
+const colors = {control:'#fff',fixed:'#efae68',small:'#59d4cb',contact:'#f28593'}
+function title(key,sun){
+  return sun && key==='contact' ? 'Adaptive · 0.266°' : labels[key]
+}
+function show(){
+  const base=get('rig').value+'/', suffix='-'+get('camera').value+'.webp'
+  get('left').src=base+'control'+suffix
+  get('right').src=base+get('filter').value+suffix
+}
+function move(){
+  const x=get('offset').value
+  get('cm').value=x+' cm'
+  for(const img of get('crops').querySelectorAll('img'))
+    img.src=get('rig').value+'/'+img.dataset.key+'-blinds-'+x+'.png'
+}
+function setup(){
+  const sun=get('rig').value==='directional'
+  get('camera').disabled=sun
+  if(sun) get('camera').value='1'
+  get('filter').replaceChildren()
+  get('crops').replaceChildren()
+  for(const key in labels){
+    if(sun && !['control','fixed','contact'].includes(key)) continue
+    if(key!=='control') get('filter').add(new Option(title(key,sun),key))
+    if(colors[key]){
+      const card=document.createElement('div')
+      card.textContent=title(key,sun)
+      const img=new Image()
+      img.alt=card.textContent
+      img.dataset.key=key
+      card.append(img)
+      get('crops').append(card)
+    }
+  }
+  get('filter').value='contact'
+  show()
+  move()
+}
+function divide(){
+  const value=+get('split').value
+  get('left').style.clipPath='inset(0 '+(100-value)+'% 0 0)'
+  get('bar').style.left=value+'%'
+  get('bar').hidden=value===0 || value===100
+}
+function plot(){
+  const light=get('light').value, sun=light==='directional'
+  let svg='', legend=''
+  for(const v of [0,0.25,0.5,0.75,1]){
+    const y=230-210*v
+    svg+=`<path d="M60 ${y}h704" stroke="#38414b"/><text x="12" y="${y+4}">${v}</text>`
+  }
+  for(let i=-64;i<=64;i+=16) svg+=`<text x="${412+5.5*i}" y="256" text-anchor="middle">${i}</text>`
+  for(const key in colors){
+    if(sun && key==='small') continue
+    legend+=`<span style="color:${colors[key]}">${title(key,sun)}</span>`
+    const values=edges[key][get('gap').value][light]
+    const points=values.map((v,i)=>(60+i*5.5)+','+(230-210*v)).join(' ')
+    svg+=`<polyline points="${points}" fill="none" stroke="${colors[key]}" stroke-width="2"/>`
+  }
+  get('legend').innerHTML=legend
+  get('plot').innerHTML=svg
+}
+get('rig').onchange=setup
+get('camera').onchange=get('filter').onchange=show
+get('split').oninput=divide
+get('offset').oninput=move
+get('first').onclick=()=>{get('split').value=100;divide()}
+get('last').onclick=()=>{get('split').value=0;divide()}
+get('light').onchange=get('gap').onchange=plot
+setup()
+divide()
+plot()
+</script>
+</html>

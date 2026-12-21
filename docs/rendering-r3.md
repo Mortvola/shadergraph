@@ -78,7 +78,7 @@ The [R2 piano probe](rendering-r2.8.md#playback-results) already exceeded GPU bu
 - [x] **R3.2 — Physical direct lights.** Verify the equations in isolated fixtures. Then implement schema, runtime, GPU packing, shared lighting, Inspector, animation and script access. Require the compatibility and numerical checks above.
 - [x] **R3.3 — Shadow update cost.** Profile and reduce redundant caster submission and invalidation. Test motion, removal and unchanged lights before increasing quality.
 - [x] **R3.4 — Finite emitters.** Compare the current point, a finite approximation and an area source at equal emitted flux. Evaluate shape, orientation, near-field behavior, sampling cost and reflected highlights before choosing a representation.
-- [ ] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
+- [x] **R3.5 — Soft shadows.** Evaluate filtering and contact hardening per light type. Check grounding at the stand and stool, softening behind the piano, bias, leaks and motion at the blinds.
 - [ ] **R3.6 — Contact and occlusion.** Compare no AO, SSAO and GTAO on clean surfaces. Isolate contact shadows. Inspect thin edges, halos, double darkening and temporal stability. Keep ceiling bounce and adjoining-room spill separate.
 - [ ] **R3.7 — Room review.** Repeat three views, camera sweeps, moving table, runtime edits and resource checks. Record quality defaults, regressions, deferred decisions and remaining R4 and R6 work.
 
@@ -321,3 +321,72 @@ node tests/performance/emitter-results.mjs /tmp/r34-review
 ```
 
 Open `/tmp/r34-review/index.html` to compare the fifteen local captures with a split slider and inspect the two highlight curves. The review page uses local files and needs no running server.
+
+## R3.5 — Soft shadows
+
+### Filter comparison
+
+The [trial shaders](../tests/performance/soft-shadow.mjs) change visibility only. The R3.4 physical point, material response, projection matrices, caster selection, depth bias, range fade and cascade blending stay in place. The test build declares the existing nearest sampler as non-filtering so WebGPU permits raw depth reads from a cube. The shipping renderer and saved Light properties are unchanged.
+
+- **Control.** Point lights use five bilinear depth comparisons with receiver-plane correction. Spot and directional lights use one bilinear comparison per map.
+- **Fixed.** Nine bilinear comparisons sample a three-texel radius, including the center. The four inner diagonal taps and four outer axial taps remain fixed in shadow space. No frame jitter or history.
+- **Contact hardening.** Five raw depth reads estimate the mean blocker depth. Nine comparisons filter the result. Local lights use a world-space radius R × (receiver distance − blocker distance) / blocker distance. Test R = 5 cm and 16.51 cm independently of the photometric clamp. The larger value uses the measured bowl as a proxy. Applying it to both adjoining-room sources is a stress test. Their actual dimensions are unknown.
+- **Projection.** Convert cube depth from face distance to radial distance. Compare offset rays against the receiver plane. The point filter keeps a one-texel floor. Spot uses the perspective projection and active range. Directional uses orthographic depth per cascade with an assumed angular radius of 0.00465 radians. The projected spread there is blocker separation times the tangent of that angle, approximated by the angle. Projected taps correct for the surface slope. All three filters shrink at grazing incidence and cap the adaptive search and filtering radii at four texels. Beyond that limit the result cannot represent further growth of the penumbra.
+
+### Controlled WebGPU edges
+
+The [edge scan](../tests/performance/shadow-edge.mjs) supplies known depths in a 512² cube, 1024² spot and 1024² cascade. The receiver is two metres away, normal to the light. Local projections span 90° and the cascade spans four metres. Sample 129 positions one millimetre apart across a straight boundary. Width is the distance between the first samples reaching 10% and 90% visibility.
+
+| Light | Control | Fixed | Adaptive at 1 cm gap | At 10 cm | At 1 m | At 1.5 m |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Point, 16.51 cm | 15 mm | 41 mm | 13 mm | 13 mm | 57 mm | 57 mm |
+| Spot, 16.51 cm | 3 mm | 21 mm | 3 mm | 15 mm | 29 mm | 29 mm |
+| Directional | 3 mm | 21 mm | 3 mm | 3 mm | 7 mm | 11 mm |
+
+The 5 cm spot measures 5 mm at a 10 cm gap. At 1 m both local radii hit the four-texel cap. All edge profiles were monotone, centered at 50% visibility and fully lit on the clear side. Coplanar surfaces stayed lit.
+
+**Bias and thin edges.** At 2 m, the comparison bias alone corresponds to approximately 0.079 mm for point, 0.159 mm for spot and 0.8 mm for directional in these projections. A 0.1 mm gap registered only for point, 0.5 mm also registered for spot and 1 mm registered for all three. These preprojected depths exclude raster slope bias and do not predict the exact contact gap on oblique geometry.
+
+With a two-texel strip 1 cm above the receiver, fixed filtering admitted 53.3% light at its center on all three maps. Adaptive visibility was 11.1% for point and zero for spot and directional. Control visibility was 20%, zero and zero respectively. At a 1 m gap the adaptive center admitted 66.7% for both local maps and 15.4% for directional. A distant thin blocker covers less of an extended source. These measurements characterize the filters. A ray-traced comparison remains open.
+
+### R3.5 room measurements
+
+The [room comparison](../tests/performance/soft-room.mjs) holds the physical fixture at 1,800 lm and 3000 K with both adjoining-room sources, the hallway and window dark, zero HDR intensity and no probe. The three control images matched R3.3 byte for byte. Use the paired control for timing because the GPU clock varies across sessions.
+
+The following GPU frame p95 ranges cover all three 1400 × 1050 cameras in both orders on Chrome 159, Metal 3. Each view had 30 warmups followed by 21 interleaved samples per variant. No static local shadow map rebuilt during timing. These are isolated GPU samples. No candidate was promoted to playback testing.
+
+| Night rig | GPU frame p95 | Runs above 16.67 ms |
+| --- | ---: | ---: |
+| Current | 13.89–15.47 ms | 0 of 6 |
+| Fixed | 17.96–19.40 ms | 6 of 6 |
+| Adaptive, 5 cm | 22.68–25.49 ms | 6 of 6 |
+| Adaptive, 16.51 cm | 24.12–26.28 ms | 6 of 6 |
+| Adaptive, both points only | 22.74–23.86 ms | 6 of 6 |
+| Adaptive, spot only | 15.14–16.65 ms | 0 of 6 |
+
+**Piano and contacts.** Fixed filtering diffused the outline behind the piano most strongly but also washed out parts of the stand's thin shadow. Adaptive filtering retained a more distinct upper outline and softened the lower diagonal shadow. In the piano-wall crop, 1,391 pixels changed by at least eight levels in one or more channels under fixed filtering, compared with 57 under 16.51 cm adaptive. This crop includes several surfaces. The counts measure change, not quality.
+
+In the stand crop, 2,247 pixels brightened by at least eight levels in average RGB with the fixed kernel, 1,882 with the large adaptive kernel and 1,019 with the small one. The adaptive result retained visible contacts but still brightened the shadow between the legs. The stool shadow stayed attached in the map view. Its small-radius adaptive crop changed by an average of 0.59 levels in the largest channel, versus 1.93 for fixed. Spot-only adaptive filtering changed just six stand pixels and zero stool pixels by eight or more levels in any channel.
+
+**Blinds and clipping.** Move the piano camera horizontally from −6 to +6 cm in 2 cm steps, then return to center. In the night rig, every tested filter matched its corresponding control crop exactly at each pose. The sweep shows no added instability there. That crop contains no changed shadow boundary, so it cannot establish stability at a moving penumbra. The mirror-wall patch still clipped at least one channel in all 12,350 pixels under every local filter. Retain the R4 exposure review.
+
+**Directional diagnostic.** An isolated browser substituted a single white directional light with direction to the light (0.36, 0.48, 0.8). This exercises the actual cascade fitter and blend in the piano view. It is a diagnostic with no spill lights and makes no claim about the nighttime room. Forward / reverse GPU frame p95 was 8.00 / 9.63 ms for control, 12.26 / 13.96 ms for fixed and 15.20 / 14.94 ms for adaptive. The adaptive filter preserved a sharper outline on the wall than the fixed kernel. It cost 5.31–7.21 ms extra in this single-light case. The blinds crop again matched control throughout. Both rigs reproduced every repeated pose and the return to center exactly in that crop.
+
+### Filter decision
+
+**Keep the existing filters for R3.6.** Fixed filtering weakens contacts. Adaptive filtering preserves more contact detail, but the point-light cost alone exceeds the frame budget. The spot-only trial stayed inside the budget with as little as 0.024 ms to spare and changed little of the target areas. The directional result leaves little room for additional lights. These measurements do not justify new Light properties, a default quality change or an extra production shader variant.
+
+If revisited, first reduce point blocker searches in fully lit and fully shadowed areas. Test narrow blockers at the search boundary before relying on early exits. Compare temporal stability across moving shadow boundaries, cascade transitions and cube seams. Retain the moving-table test before shipping a quality mode. Keep contact occlusion and indirect fill separate from source softness.
+
+### Reproduce R3.5
+
+The [archive](../tests/performance/rendering-r3.5.json) contains measured profiles, patch changes, timing summaries and image hashes. All seven project fingerprints matched before and after each room run. Verify the archive with `node tests/performance/soft-shadow-results.mjs`. For fresh measurements use the [R3.2 setup](#reproduce-r32) and run sequentially.
+
+```sh
+node tests/performance/run-shadow-edge.mjs /tmp/r35-review
+node tests/performance/run-soft-shadows.mjs /tmp/r35-review
+node tests/performance/run-soft-shadows.mjs /tmp/r35-review --directional
+node tests/performance/soft-shadow-results.mjs /tmp/r35-review
+```
+
+Open `/tmp/r35-review/index.html` to compare the filters, step through the blinds crops and inspect the visibility profiles for each light and blocker gap. The room captures are local review files. The numerical profiles use linear GPU readback before display conversion.
