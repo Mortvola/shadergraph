@@ -80,7 +80,8 @@ async function coverage(room, rects) {
   }
 }
 
-window.indirectReview = async (reverse, audit = false, workflow, { original = false, timing = true } = {}) => {
+window.indirectReview = async (reverse, audit = false, workflow, options = {}) => {
+  const { original = false, timing = true, directStudy } = options;
   const clean = await cleanSurfaces(!original);
   const room = await openRoom(true);
   const { renderer, study, draw, close, copy } = room;
@@ -121,6 +122,7 @@ window.indirectReview = async (reverse, audit = false, workflow, { original = fa
     const light = lamp.sceneObject.components.Light;
     light.applyModifications({ ...light.toDescriptor(), lightingMode: 'Physical', luminousFlux: 1800,
       useTemperature: true, temperatureK: 3000, color: [1,1,1,1] },true);
+    if (directStudy) return await directStudy(room,select,lamp,upper,passage);
     if (original) {
       for (const [i,name] of names.entries()) {
         select(name);

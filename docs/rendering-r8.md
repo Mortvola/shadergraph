@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**R8.0 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
+**R8.1 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -42,6 +42,8 @@ Measure relative luminance, red/green and blue/green ratios on sufficiently brig
 **Exit criteria.** Publish the fixture, region coordinates, baseline measurements, tolerances and repeatable commands. Reject mismatched render poses or settings. Demonstrate that a known exposure change and a known color change register independently.
 
 ### R8.1 — Isolate the orange entrance
+
+**Completed December 22, 2026.** The [entrance trace and controlled reproduction](rendering-r8.1.md) isolate amplification of warm physical light in legacy Lit materials. The camera neutralized the matched PBR control.
 
 With bounce off, compare all lights off, fixture alone, spill alone and the full night setup. Repeat with original and neutral finishes. Trace the door, mirror wall and score through texture input, material output, direct lighting, white balance and tone mapping. Compare the controlled surface at two distances against the expected attenuation outside the source radius. Check the temperature conversion and camera adaptation independently.
 

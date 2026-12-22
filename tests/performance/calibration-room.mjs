@@ -5,7 +5,7 @@ import { scenePixels } from './camera-review.mjs';
 import { regions, sampleRegions } from './calibration-metrics.mjs';
 import './indirect-review.mjs';
 
-async function displayPixels(blob, photo) {
+export async function displayPixels(blob, photo) {
   const bitmap = await createImageBitmap(blob,{ imageOrientation: 'from-image' });
   try {
     const canvas = document.createElement('canvas');
