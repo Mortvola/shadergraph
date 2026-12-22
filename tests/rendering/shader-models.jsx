@@ -1,4 +1,4 @@
-/* global window, document, Event, performance */
+/* global window, document, Event, PointerEvent, performance */
 import { verifyTextureSampling } from './texture-sampling.mjs';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -72,7 +72,9 @@ window.checkShaderModels = async () => {
   const settings = () => document.querySelector('option[value="pbr"]')?.parentElement;
   const ready = () => until(() => !store.graph.previewCompiling && store.graph.previewMaterialModel &&
     preview.context && store.graph.previewSource, 'Preview unavailable');
-  function verify(model) {
+  const checkbox = text => [...document.querySelectorAll('label')]
+    .find(label => label.textContent === text)?.querySelector('input[type=checkbox]');
+  function verify(model, lightOn = true) {
     const pbr = model === 'pbr';
     check(display().model === model, 'Model mismatch ' + model);
     check(port('rgb')?.textContent.startsWith(pbr ? 'Base Color' : 'Color'), 'Base color label');
@@ -87,7 +89,43 @@ window.checkShaderModels = async () => {
     check(names.includes('Polish') === (pbr && Boolean(display().inputPorts[3].edge)), 'Hidden roughness binding');
     check(state.lit === (model !== 'unlit') && state.depthWriteEnabled === pbr &&
       state.transparent === (model === 'unlit'), 'Render state');
-    check(preview.scene.getLights().length === Number(pbr), 'Preview light lifetime');
+    const light = checkbox('Preview Light');
+    check(pbr ? light?.checked === lightOn : !light, 'Preview light control');
+    check(preview.scene.getLights().length === Number(pbr && lightOn), 'Preview light lifetime');
+  }
+  async function toggleLight() {
+    const source = store.graph.previewSource;
+    const light = checkbox('Preview Light');
+    const expected = !light.checked;
+    light.click();
+    await settle();
+    verify('pbr', expected);
+    check(store.graph.previewSource === source && !saves.length, 'Toggle recompiled or saved the graph');
+  }
+  async function checkPreviewDrag() {
+    const light = checkbox('Preview Light');
+    const header = document.querySelector('[aria-label="Preview model"]').parentElement;
+    const panel = header.parentElement.parentElement;
+    const { left, top } = panel.getBoundingClientRect();
+    let captured = false;
+    // Synthetic pointer events have no native pointer to capture.
+    panel.setPointerCapture = () => { captured = true; };
+    const pointer = (target, type, dx = 0) => target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, clientX: left + 30 + dx, clientY: top + 20, movementX: dx,
+    }));
+    try {
+      pointer(light, 'pointerdown');
+      check(!captured, 'Preview Light started a drag');
+      pointer(header, 'pointerdown');
+      await settle();
+      pointer(panel, 'pointermove', 10);
+      await settle();
+      check(captured && panel.getBoundingClientRect().left === left + 10, 'Preview drag failed');
+      pointer(panel, 'lostpointercapture');
+      await settle();
+    } finally {
+      delete panel.setPointerCapture;
+    }
   }
   let session = 0;
   async function open(data) {
@@ -115,16 +153,39 @@ window.checkShaderModels = async () => {
     verify('unlit');
     check(!saves.length, 'Implicit save');
     await choose('pbr');
+    await checkPreviewDrag();
     check(store.graph.changed && !button('Undo').disabled, 'Missing model history');
     const { pixels } = await capture(preview);
     check(pixels.some((v, i) => i % 4 === 0 && v > 20), 'Dark PBR preview');
+    await toggleLight();
+    const dark = await capture(preview);
+    check(dark.pixels.some((v, i) => i % 4 === 0 && v < pixels[i]), 'Light stayed on');
+    await toggleLight();
+    const restored = await capture(preview);
+    check(restored.pixels.every((v, i) => v === pixels[i]), 'Preview light did not restore original pixels');
+    await toggleLight();
+    const channels = document.querySelector('[aria-label="Preview channels"]');
+    for (const channel of ['rgb', 'alpha', 'composited']) {
+      channels.value = channel;
+      channels.dispatchEvent(new Event('change', { bubbles: true }));
+      await ready();
+      check(store.graph.previewChannel === channel, 'Channel change failed');
+      verify('pbr', false);
+    }
+    for (const enabled of [true, false]) {
+      checkbox('Checkerboard').click();
+      await settle();
+      check(preview.previewCheckerboard === enabled, 'Checkerboard change failed');
+      verify('pbr', false);
+    }
     button('Undo').click();
     await ready();
     verify('unlit');
     check(button('Undo').disabled && !store.graph.changed, 'Model switch took multiple undo steps');
     button('Redo').click();
     await ready();
-    verify('pbr');
+    verify('pbr', false);
+    await toggleLight();
     const metallic = port('metallic').parentElement.querySelector('input');
     const source = store.graph.previewSource;
     type(metallic, '0.65');
@@ -179,6 +240,8 @@ window.checkShaderModels = async () => {
     await until(() => saves.length === 2, 'No PBR save');
     const saved = saves[1].descriptor.graphDescriptor.fragment.nodes.find(n => n.type === 'Display');
     check(saved.settings.model === 'pbr' && !('lit' in saved.settings), 'Conflicting lighting selectors');
+    flushSync(() => root.render(null));
+    check(!preview.scene.getLights().length, 'Preview light leaked on unmount');
     await open(saves[1].descriptor);
     verify('pbr');
     await choose('unlit');

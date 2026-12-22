@@ -18,8 +18,9 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
   const { project, shaderPreview, previewModeler } = store;
   // The preview has no scene lights. Direct-only PBR needs a light to be visible.
   const pbr = graph.graph.getDisplayNode()?.model === 'pbr';
+  const [previewLight, setPreviewLight] = React.useState(true);
   React.useLayoutEffect(() => {
-    if (!pbr) return;
+    if (!pbr || !previewLight) return;
     const key = new RenderNode();
     const props = new LightProps({
       lightType: 'directional', color: [1, 1, 1, 1], castShadows: false,
@@ -29,7 +30,7 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
     key.addComponent(new Light(props.runtime));
     shaderPreview.addSceneNode(key);
     return () => shaderPreview.removeSceneNode(key);
-  }, [pbr, shaderPreview]);
+  }, [pbr, previewLight, shaderPreview]);
 
   const [checkerboard, setCheckerboard] = React.useState(false);
   const [modelId, setModelId] = React.useState(-1);
@@ -174,6 +175,16 @@ const Preview: React.FC<{ graph: GraphInterface }> = observer(({ graph }) => {
               />
               Checkerboard
             </label>
+            {pbr && (
+              <label onPointerDown={(event) => event.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={previewLight}
+                  onChange={(event) => setPreviewLight(event.target.checked)}
+                />
+                Preview Light
+              </label>
+            )}
           </div>
         </div>
         <div className={styles.content}>

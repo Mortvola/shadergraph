@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.0 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. All controls, persistence changes and server work below are planned.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2 through R7.7 remain planned.
 
 ## R7.0 — Ownership and delivery
 
@@ -18,13 +18,13 @@ The goal is to answer three questions in the editor. How does this scene look un
 
 Keep [runtime properties](property-system.md) separate from authored edits. Resolve references, validate patches and prepare GPU changes when inputs change. An idle tool must add no frame polling, scene traversal, readback, texture upload or server traffic. Close sessions and release resources on owner disposal. Preserve existing scenes without migrating them on open.
 
-Start with R7.1. R7.2 and R7.3 can proceed independently. R7.4 uses both to record the lighting and compare the same framing. R7.5 can proceed independently once every persisted reference type is accounted for. R7.6 depends on R7.5. Run R7.7 after the workflows pass their individual tests. Keep camera effects, lighting calibration, automated photo matching and background asset deletion outside R7.
+R7.2 and R7.3 can proceed independently. R7.4 uses both to record the lighting and compare the same framing. R7.5 can proceed independently once every persisted reference type is accounted for. R7.6 depends on R7.5. Run R7.7 after the workflows pass their individual tests. Keep camera effects, lighting calibration, automated photo matching and background asset deletion outside R7.
 
 ## R7.1 — Shader preview light
 
-Add **Preview Light** beside the existing options in the [shader preview](../src/ShaderEditor/Preview.tsx). Show it for PBR previews and default it on. Keep the choice while the preview stays mounted, including channel changes and switching away from PBR and back. Preserve the current white, shadowless directional light and orientation. Gate its existing creation and cleanup on the option. Leave scene lights, environment and other previews alone.
+The [shader preview](../src/ShaderEditor/Preview.tsx) shows **Preview Light** beside **Checkerboard** for PBR graphs. It starts on and controls the existing white, shadowless directional light. Turning it off can leave a surface dark when it has no other illumination. The choice survives channel and lighting model changes until the preview unmounts. Scene lights, environment and other previews remain independent.
 
-**Acceptance.** Extend [shader rendering tests](../tests/rendering/shader-models.jsx). Compare default, off and restored PBR images. Check RGB, alpha and checkerboard controls, dragging the preview, non-PBR graphs, repeated toggles and unmount. Verify the original appearance returns, at most one key light exists per preview, and toggling causes no graph compilation, asset write or history entry.
+**Acceptance.** Run the [shader rendering tests](../tests/rendering/shader-models.jsx) with `node tests/rendering/run.mjs`. Compare default, off and restored PBR images. Check RGB, alpha and checkerboard controls, dragging the preview, non-PBR graphs, repeated toggles and unmount. Verify the original appearance returns, at most one key light exists per preview, and toggling causes no graph compilation, asset write or history entry.
 
 ## R7.2 — Named lighting presets
 
