@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R6.4.2 atlas packing complete](rendering-r6.md#atlas-packing), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R6.5 indirect lighting complete](rendering-r6.5.md), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Keep the [R5.7 geometry comparison](rendering-r5.md#r57--room-review) separate from the original room. Evaluate indirect illumination separately under R6, including static baking and runtime alternatives.
 
@@ -414,7 +414,7 @@ See the [R6 project plan](rendering-r6.md) for architecture, performance gates a
 - [x] **R6.2** — [Static shadow caching and performance evaluation](rendering-r6.md#r62--static-shadow-caching).
 - [x] **R6.3** — [Compare lightmaps with probes, probe-only lighting and runtime rays](rendering-r6.md#r63--technique-selection).
 - [x] **R6.4** — [Receiver cost test, secondary UV coordinates and atlas generation](rendering-r6.md#r64--uvs-and-atlas).
-- [ ] **R6.5** — Indirect lighting, color bleeding, soft shadows and occlusion.
+- [x] **R6.5** — [Diffuse transport, lightmaps and directional probes](rendering-r6.5.md).
 - [ ] **R6.6** — Runtime lightmaps and movable receivers.
 - [ ] **R6.7** — Editor controls, persistence, invalidation and rebaking.
 - [ ] **R6.8** — Music Room visual and performance review.
@@ -449,4 +449,4 @@ See the [R6 project plan](rendering-r6.md) for architecture, performance gates a
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Start [R6.5 indirect lighting](rendering-r6.md#r65--indirect-lighting) by validating triangle visibility against the R6.3 enclosure. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Use the orange doorway and cool shaded surfaces as lighting references for R6.
+**Next step.** Implement [R6.6 runtime reception](rendering-r6.md#r66--runtime-reception) and compare GPU sampling with the R6.5 CPU results. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Use the orange doorway and cool shaded surfaces as lighting references for R6.

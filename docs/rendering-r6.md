@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.4.2 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.5 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. Triangle visibility is next.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. Runtime reception is next.
 
 ## Architecture review
 
@@ -244,11 +244,11 @@ Run `npm run bench:geometry` for [packing and filtering tests](../tests/renderin
 
 ### R6.5 — Indirect lighting
 
-Validate triangle visibility against the R6.3 enclosure before adding more bounces. Test directional probe coefficients on walls and ceilings, visibility across partitions and fallback when no valid neighbors exist. Snapshot eligible fixed geometry, material response, emitters and selected sources. Exclude movable geometry as occluders and emitters in the static solution. Start comparisons with scene-linear diffuse irradiance before receiver albedo, exposure and tone mapping. Keep direct illumination and its shadows live. Account for each source once. Replace any overlapping environment diffuse term, retain separate specular reflections and avoid applying occlusion twice. Verify with a neutral enclosure, colored wall, blocked opening and movable table.
+The [R6.5 solver and measurements](rendering-r6.5.md) cover triangle visibility, diffuse bounce, material and light capture, atlas rasterization, directional probes and occluded neighbors. Two Music Room runs completed in 3.04–3.73 s for preview and 46.31–47.56 s at full resolution. The controls produced zero spill through the sealed partition. These are CPU bake results. The editor still draws the existing lighting path.
 
 ### R6.6 — Runtime reception
 
-Resolve scene-owned bindings once per placement using stable scene and prefab instance identity plus surface identity. Never key on a display name, hierarchy path or transient batch slot. Repeat the R6.4.0 paired trials with real baked data and moving receivers. Measure attachment bandwidth, binding limits and batch splits. Apply diffuse response once. Give movable receivers interpolated irradiance or the existing fallback. Reuse uploaded data across frames and cameras.
+Resolve scene-owned bindings once per placement using stable scene and prefab instance identity plus surface identity. Never key on a display name, hierarchy path or transient batch slot. Repeat the R6.4.0 paired trials with real baked data and moving receivers. Measure attachment bandwidth, binding limits and batch splits. Apply diffuse response once. Replace overlapping environment diffuse only for valid results. Keep direct lighting and specular reflections live. Avoid repeated occlusion. Give movable receivers visibility-aware interpolation or the existing fallback. Validate against the CPU neighbor test without tracing per-pixel rays during playback. Reuse uploaded data across frames and cameras.
 
 ### R6.7 — Bake management
 
