@@ -130,6 +130,7 @@ export interface SceneInterface {
 
   readonly saveErrors: ReadonlyMap<string, string>;
   readonly pendingSaves: Promise<void>;
+  readonly editRevision: number;
   readonly sceneHistoryPending: boolean;
   readonly transformSavePending: boolean;
   readonly canUndoScene: boolean;

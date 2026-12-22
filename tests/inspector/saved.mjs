@@ -150,6 +150,12 @@ try {
   for (let i = 0; i < 100; i++) await place(workshop, rack);
   for (let i = 0; i < 32; i++) await place(bank, panel);
   for (let i = 0; i < 32; i++) await place(overflowStage, bank);
+  await request('scenes/' + world.id + '/lighting-presets', {
+    expectedRevision: 0, lightingPresets: [{ version: 1, id: 'evening', name: 'Evening', lights: [{
+      id: 'key', target: { nodeId: null, instancePath: [] }, lightType: 'directional', lightingMode: 'Legacy',
+      enabled: true, color: [1, 0.5, 0.2, 1], useTemperature: false, temperatureK: 3000, intensity: 0.4,
+    }] }],
+  }, 'PATCH');
   const cubeProps = async () => (await db.query(
     'select props, xmin::text from components where scene_object_id = $1 and type = $2', [box.objectId, 'Cube'],
   )).rows;

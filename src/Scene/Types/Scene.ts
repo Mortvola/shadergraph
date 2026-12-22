@@ -1628,8 +1628,12 @@ class Scene implements SceneInterface {
     });
   }
 
+  // Monotonic within an open scene, including undo, redo and history branches.
+  editRevision = 0;
+
   private recordSceneEdit(edit: SceneEdit, label: string) {
     runInAction(() => {
+      this.editRevision++;
       this.sceneUndo.push({ ...edit, label });
       if (this.sceneUndo.length > 50) {
         this.sceneUndo.shift();
@@ -1885,6 +1889,7 @@ class Scene implements SceneInterface {
         }
         runInAction(() => {
           from.pop();
+          this.editRevision++;
           to.push(edit);
         });
         if (edit.kind === 'component-presence') this.refreshSavedObject(edit.objectId, edit.componentType);

@@ -32,14 +32,14 @@ function capturePose(node: SceneNode) {
 
 // Only authored values are observed. A camera, particle or empty branch contributes
 // no transform unless it is also an ancestor of an included drawable or light.
-function dependencies(root: SceneNode) {
+function dependencies(root: SceneNode, output = false) {
   let blocked: string | undefined;
   const items: unknown[] = [];
   function visit(node: SceneNode) {
     const c = node.sceneObject.components;
-    if (node.enabledProperty?.get() === false) return;
+    if (output ? !node.renderNode.active : node.enabledProperty?.get() === false) return;
     const start = items.length;
-    if (c.Light) items.push(c.Light.toDescriptor(false));
+    if (!output && c.Light) items.push(c.Light.toDescriptor(false));
     const surface = (c.Mesh ?? c.Cube) as MeshProps | CubeProps | undefined;
     if (surface) {
       const binding = node.probeSurface;
@@ -54,7 +54,7 @@ function dependencies(root: SceneNode) {
           blocked = 'Waiting for geometry and materials.';
         }
         const settings = material?.pipeline.settings;
-        if (material && (material.decal || (settings?.lit && !settings.transparent))) {
+        if (material && (output || material.decal || (settings?.lit && !settings.transparent))) {
           if (material.hasMissingTextures || materialManager.getRenderError(id)) {
             blocked = 'Resolve missing material or texture assets first.';
           }
@@ -62,7 +62,9 @@ function dependencies(root: SceneNode) {
             if (texture?.updatingFlipY) blocked = 'Waiting for texture updates.';
             return texture && [texture.id, texture.flipY];
           });
-          items.push([c.Mesh ? 'Mesh' : 'Cube', surface.toDescriptor(false), asset && asset.revision, textures]);
+          if (!output) {
+            items.push([c.Mesh ? 'Mesh' : 'Cube', surface.toDescriptor(false), asset && asset.revision, textures]);
+          }
         }
       }
     }
@@ -73,6 +75,12 @@ function dependencies(root: SceneNode) {
   }
   visit(root);
   return { items, blocked };
+}
+
+// Output also includes unlit and transparent surfaces. Skip the probe's
+// authored snapshots when only checking whether the frame is ready.
+export function outputAssetWait(root: SceneNode) {
+  return dependencies(root, true).blocked;
 }
 
 export default class SceneProbeRuntime {

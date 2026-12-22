@@ -161,7 +161,7 @@ class Renderer implements RendererInterface {
     return this.mode === 'camera' ? this.preview : this.playback?.outputCameraRuntime;
   }
 
-  private readonly sceneView = new RenderView();
+  readonly sceneView = new RenderView();
   private viewGeneration = 0;
   private outputAspect?: number;
   private resizeViewport?: () => void;
@@ -218,6 +218,32 @@ class Renderer implements RendererInterface {
   }
 
   private readonly frameListeners = new Set<(view: SubmittedView) => void>();
+
+  // Render at the requested resolution with the existing camera projection and
+  // CSS frame. Let the viewport recompute the live size on every exit path.
+  sizeOutputCapture(width: number) {
+    const canvas = this.context?.canvas;
+    const restore = this.resizeViewport;
+    if (!canvas || !restore || !this.outputAspect || this.mode !== 'output') {
+      throw new Error('Wait for the Output viewport.');
+    }
+    const height = Math.max(1, Math.round(width / this.outputAspect));
+    const limit = gpu.device.limits.maxTextureDimension2D;
+    if (!Number.isSafeInteger(width) || width < 1 || width > limit || height > limit) {
+      throw new Error('Enter a positive whole pixel width. Both dimensions must fit within ' + limit + ' px.');
+    }
+    this.viewGeneration++;
+    canvas.width = width;
+    canvas.height = height;
+    return () => {
+      if (this.context?.canvas === canvas && gpu.d) restore();
+    };
+  }
+
+  readOutputMeter(signal: AbortSignal) {
+    if (!this.bloomPass || this.mode !== 'output') throw new Error('Output is unavailable.');
+    return this.bloomPass.readGain(signal);
+  }
 
   addFrameListener(listener: (view: SubmittedView) => void): () => void {
     this.frameListeners.add(listener);

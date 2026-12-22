@@ -1,4 +1,5 @@
 /* global window, document, Event, PointerEvent, WheelEvent, localStorage */
+import { checkComparison } from './outputComparison.mjs';
 import { createRoot } from 'react-dom/client';
 import { observer } from 'mobx-react-lite';
 import CameraPilotSession from '../../src/Scene/CameraPilotSession';
@@ -11,7 +12,7 @@ import { check, settle, finish, type } from './input.mjs';
 
 export const Preview = observer(function Preview({ renderer, scene, clips, scale = 1, aspect = 1 }) {
   const { controls, mode, message, overlay, playPreference, onScenePlay, playback, pilot } =
-    useCameraPreview(renderer, scene.root, clips);
+    useCameraPreview(renderer, scene.root, clips, scale);
   return <>
     {controls}
     {playPreference}
@@ -417,7 +418,10 @@ async function verifyOutputView({ host, scene, renderer, playback, mode, picker,
     check(image.passes === baseline.passes && image.pixels.every((v, i) => v === baseline.pixels[i]),
       label + ' changed clean Output pixels or GPU passes');
   };
-  const photo = await checkReference(host, scene, compare);
+  const photo = await checkReference(host, scene, async label => {
+    await compare(label);
+    await checkComparison(host, renderer, first, draw);
+  });
   renderer.setOutlineMesh(sibling.renderNode);
   renderer.showShadowCascades = true;
   renderer.debugView = true;

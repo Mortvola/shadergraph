@@ -45,6 +45,11 @@ class BloomPass {
   private balance?: BalanceBinding;
   private meter?: ExposureMeter;
 
+  readGain(signal: AbortSignal) {
+    if (!this.meter) throw new Error('Automatic exposure is unavailable.');
+    return this.meter.readGain(signal);
+  }
+
   destroy() {
     this.balance?.buffer.destroy();
     this.meter?.destroy();

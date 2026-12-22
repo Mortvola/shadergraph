@@ -8,6 +8,7 @@ import { cameraStatus, type TrackedReference } from './ReferenceRemapper';
 import { descendants, referenceFor, referenceKey, referenceLabels } from './SceneObjectReference';
 import type SceneNode from './Types/SceneNode';
 import { useCameraReference } from './CameraReference';
+import OutputComparison from './OutputComparison';
 import useCameraPilot from './useCameraPilot';
 import styles from '../MainView.module.scss';
 
@@ -51,7 +52,7 @@ const OutputCameraMessage = observer(function OutputCameraMessage({ playback }: 
 });
 
 // Called by the observing viewport owner. Selection changes never retarget an existing preview.
-export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: ClipLibrary) {
+export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: ClipLibrary, scale = 1) {
   const playback = React.useMemo(() => root && clips ? new Playback(root, clips) : undefined, [root, clips]);
   React.useLayoutEffect(() => {
     renderer.playback = playback;
@@ -150,6 +151,7 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
       {pilotControls}
     </>}
     {reference?.controls}
+    <OutputComparison root={root} renderer={renderer} output={mode === 'output' && !!playback} scale={scale} />
   </div>;
   const message = mode === 'output' && playback
     ? <OutputCameraMessage playback={playback} />

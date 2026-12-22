@@ -26,7 +26,8 @@ const MainView: React.FC = observer(() => {
   const store = useStores();
   const { mainView, scene, project, graph } = store;
 
-  const viewport = useCameraPreview(mainView, scene?.root, graph ? undefined : project.clips);
+  const [renderScale, setRenderScale] = React.useState(1);
+  const viewport = useCameraPreview(mainView, scene?.root, graph ? undefined : project.clips, renderScale);
   const { playback, mode } = viewport;
   const probeRuntime = scene?.probeRuntime;
   const indirectRuntime = scene?.indirectRuntime;
@@ -44,7 +45,6 @@ const MainView: React.FC = observer(() => {
   const [settingsProject, setSettingsProject] = React.useState<typeof project>();
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
   const [framing, setFraming] = React.useState(initialFraming);
-  const [renderScale, setRenderScale] = React.useState(1);
   const [showSelectionOutline, setShowSelectionOutline] = React.useState(true);
   const pointShadowSlots = project.pointShadowSlots;
   React.useLayoutEffect(() => {

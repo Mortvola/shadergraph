@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.3 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.4 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames.
 
 ## R7.0 — Ownership and delivery
 
@@ -86,14 +86,16 @@ The overlay uses the same fitted [canvas rectangle](../src/Canvas3d.tsx) as the 
 
 ## R7.4 — Repeatable comparisons
 
-Capture **Before**, make an edit and capture **After**. Freeze the first image and its settings. Compare at the same scale with a draggable divider, A/B toggle and synchronized detail zoom, following the [R6.8 example](rendering-comparisons/bounce/index.html). Keep the reference photo independent of both captures.
+1. Select **Output → Compare**. Stop playback for a still scene or pause at a specific time for animation. Leave **Capture width** blank for the current Output pixels and render scale. Enter a width to render at full resolution with the same camera aspect. For example, 1400 at 4:3 produces 1400 × 1050. The viewport returns to its previous sizing after capture.
+2. Enter the **Intended change**, such as fixture temperature. Choose **Capture Before**, close the dialog and edit the scene or preview a lighting preset. Reopen **Compare** and choose **Capture After**.
+3. Drag the divider or select **Before** and **After**. Both images share the same zoom and scroll position. Expand changed settings to see both values. A different scene, camera reference, world pose, lens, playback time, aspect, pixel size or render scale blocks the comparison. Correct the listed differences and recapture either side.
+4. Download the PNGs and **Export metadata** for a JSON record. Clear the pair when done. Changing the open scene root also releases the pair. The reference photograph remains separate and its filename and pixels stay out of the exports.
 
-1. Capture the completed, display-transformed Output frame at the requested pixel size, before editor overlays, selection handles and bars. Wait for pending resources and temporal history to settle. Record the frame or paused time and actual exposure.
-2. Store scene identity and revision, camera reference, world pose, projection and lens, pixel dimensions, aspect, render scale, antialiasing, exposure mode, white balance, tone mapping, lighting values or preset revision, environment, reflections and bake status with each image.
-3. Compare metadata before presenting a matched pair. Require the same scene, framing, time and output dimensions. Explain mismatches and allow recapture. List changed settings and identify the intended variable, including deliberate lighting changes. Preserve both revisions so an authored edit can be compared. Offer explicit image and metadata export without embedding local photo paths.
-4. Bound memory to the pair and temporary capture resources. Read back only on request. Cancel cleanly on device loss or scene switch. A failed replacement leaves the last good capture intact.
+[Capture](../src/Scene/OutputCapture.ts) checks for pending edits, materials, geometry, textures, environment, probe and bake work. It requires two stable submissions and reads automatic gain only during capture. Meter readings must agree within 0.001 EV over at least 250 ms. A 30-second timeout, cancellation or graphics device loss leaves existing captures intact. The [comparison dialog](../src/Scene/OutputComparison.tsx) retains two compressed images and releases download URLs when closed. Idle comparisons install no frame listener.
 
-**Acceptance.** An unchanged deterministic scene produces matching images. Moving the camera or resizing Output flags a mismatch. A preset change retains framing and appears in the comparison details. Verify capture with the reference at 100% opacity, cancellation, export dimensions and resource disposal.
+Each image records the scene ID and a local edit revision that advances with history entries, undo and redo. These revisions are meaningful within the open scene. The report includes camera and display settings, actual EV, lighting values and preview preset revision, environment, reflections and indirect lighting status. Stopped scenes can still animate time-based shaders or particles. Shader time is recorded separately. Pause at the same playback time to match animated content.
+
+**Verification.** Run `npm run test:inspector-saved` for the [browser checks](../tests/inspector/outputComparison.mjs). They exercise identical PNGs with an opaque reference, camera and resolution mismatches, preset changes, automatic exposure, export dimensions, cancellation and cleanup. Run `npm run test:viewport` for viewport lifetime checks.
 
 ## R7.5 — Project asset dependency viewer
 
