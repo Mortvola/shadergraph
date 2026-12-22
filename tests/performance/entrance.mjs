@@ -78,7 +78,7 @@ window.entrance = original => window.indirectReview(false,false,null,{ original,
 
 // Separate browser profile. Identify texture coverage with distinct constant
 // samples so the lighting traces themselves always use the normal bindings.
-window.textureCoverage = async () => {
+window.textureCoverage = async (targetsByView = views) => {
   const fetch = window.fetch;
   const tags = new Set();
   window.fetch = (url,options) => {
@@ -97,7 +97,7 @@ window.textureCoverage = async () => {
   try {
     return await window.indirectReview(false,false,null,{ original: true, async directStudy(room,select) {
       const coverage = {};
-      for (const [i,targets] of views) {
+      for (const [i,targets] of targetsByView) {
         select(names[i]);
         await captureFrame(room);
         const albedo = await scenePixels(room,room.renderer.albedoTextureView);

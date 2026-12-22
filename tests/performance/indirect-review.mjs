@@ -134,6 +134,7 @@ window.indirectReview = async (reverse, audit = false, workflow, options = {}) =
       n.sceneObject.updateComponent('Transform',{ static: true },false);
     }
     check(!upper.renderNode.isStatic && !passage.renderNode.isStatic,'Spill proxies must remain live');
+    if (options.staticStudy) return await options.staticStudy(room,select,lamp,upper,passage);
     const direct = [];
     for (const [i,name] of names.entries()) {
       select(name);

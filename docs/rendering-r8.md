@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**R8.1 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
+**R8.2 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -50,6 +50,8 @@ With bounce off, compare all lights off, fixture alone, spill alone and the full
 **Exit criteria.** Identify the first stage showing an unexpected red bias or negative channel, or bound the remaining uncertainty. Show whether the effect follows the material, light, camera or a combination. Preserve a reproduction for any renderer defect.
 
 ### R8.2 — Isolate cool shaded surfaces
+
+**Completed December 22, 2026.** The [light isolation and receiver measurements](rendering-r8.2.md) show how the spill colors and legacy ambient term interact with 3000 K white balance. The under-table control responded to bounce. Investigate the bench's missing PBR coverage in the bake separately.
 
 Use the same fixed camera settings. Disable each adjoining-room light separately. Inspect the blinds, leather, score, partition and under-table control. Record shader path, PBR coverage, direct contribution and valid bake coverage per region. Compare equivalent neutral PBR and legacy materials under identical lighting. Check texture color space, authored ambient terms and shadow visibility before changing global color balance.
 
