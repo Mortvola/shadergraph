@@ -327,7 +327,7 @@ class Renderer implements RendererInterface {
 
   showShadowCascades = false;
 
-  constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNodeInterface) {
+  constructor(frameBindGroupLayout: GPUBindGroupLayout, private readonly floor?: RenderNode) {
     this.createCameraBindGroups(frameBindGroupLayout);
 
     if (floor) {
@@ -1128,6 +1128,10 @@ class Renderer implements RendererInterface {
 
   hasPointShadowSlot(lightProps: LightPropsInterface): boolean {
     return this.pointShadowOwners.some((light) => light?.runtime === lightProps);
+  }
+
+  setFloorVisible(value: boolean) {
+    if (this.floor) this.floor.enabled = value;
   }
 
   setFloorCastShadows(value: boolean) {

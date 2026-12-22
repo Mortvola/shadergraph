@@ -94,14 +94,16 @@ window.exerciseViewport = async () => {
     if (buffer === renderer.frameBindGroup.buffer[6]) circles = new Uint32Array(data)[0];
     write(buffer, offset, data, ...args);
   };
-  const frame = async () => {
+  const frame = async (showFloor = true) => {
     circles = floorCaster = undefined;
     await renderer.renderFrame(100, 0.016);
     await settle();
     const editor = renderer.viewMode === 'scene';
     check(circles === (editor ? 1 : 0), 'Range circle isolation failed');
-    check(floorCaster === editor, 'Editor floor shadow isolation failed');
+    check(floorCaster === (editor && showFloor), 'Editor floor shadow isolation failed');
   };
+  localStorage.removeItem('showFloor');
+  let firstMount = true;
   localStorage.setItem('floorCastShadows', 'false');
   const legacy = 'switchToGameViewOnPlay';
   const preference = 'switchToOutputViewOnPlay';
@@ -130,9 +132,19 @@ window.exerciseViewport = async () => {
     check(automatic.checked === expected && localStorage.getItem(preference) === String(expected)
       && localStorage.getItem(legacy) === null, 'Output preference migration failed');
     if (!expected) flushSync(() => automatic.click());
+    check(field('Show Floor').checked === firstMount && renderer.floor.active === firstMount,
+      'Incorrect default or restored floor visibility');
+    if (!firstMount) flushSync(() => field('Show Floor').click());
+    firstMount = false;
     check(!field('Floor Casts Shadows').checked, 'Saved floor setting was not restored');
     check(!floor.castShadows, 'Saved floor setting was not applied');
     flushSync(() => field('Floor Casts Shadows').click());
+    flushSync(() => field('Show Floor').click());
+    check(!renderer.floor.active && field('Floor Casts Shadows').disabled && floor.castShadows,
+      'Hiding the floor should preserve its shadow preference');
+    await frame(false);
+    flushSync(() => field('Show Floor').click());
+    check(renderer.floor.active && !field('Floor Casts Shadows').disabled, 'Floor did not return');
     select(field('Aspect Ratio'), '1:1');
     select(field('Render Scale'), '0.5');
     if (renderer.supportsGpuTiming) flushSync(() => field('GPU Timing').click());
@@ -222,6 +234,7 @@ window.exerciseViewport = async () => {
     check(field('Floor Casts Shadows').checked && localStorage.getItem('floorCastShadows') === 'true',
       'Mode switches overwrote the floor preference');
     flushSync(() => field('Floor Casts Shadows').click());
+    flushSync(() => field('Show Floor').click());
     flushSync(() => menu.click());
     flushSync(() => query('[aria-label="Play scene"]').click());
     check(mode.value === 'output' && playback.active, 'Saved automatic switch was ignored');
@@ -234,7 +247,7 @@ window.exerciseViewport = async () => {
     store.scene = undefined;
     await settle();
   }
-  check(localStorage.getItem('floorCastShadows') === 'false'
+  check(localStorage.getItem('showFloor') === 'false' && localStorage.getItem('floorCastShadows') === 'false'
     && localStorage.getItem(preference) === 'true', 'Saved preferences changed');
   delete queue.writeBuffer;
   delete shadows.render;

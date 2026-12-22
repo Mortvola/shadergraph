@@ -76,6 +76,14 @@ const MainView: React.FC = observer(() => {
     return () => { mainView.showShadowCascades = false; };
   }, [mainView, showShadowCascades]);
 
+  const [showFloor, setShowFloor] = React.useState(
+    () => localStorage.getItem('showFloor') !== 'false',
+  );
+  React.useLayoutEffect(() => {
+    mainView.setFloorVisible(showFloor);
+    localStorage.setItem('showFloor', String(showFloor));
+  }, [mainView, showFloor]);
+
   const [floorCastShadows, setFloorCastShadows] = React.useState(
     () => localStorage.getItem('floorCastShadows') !== 'false',
   );
@@ -216,7 +224,18 @@ const MainView: React.FC = observer(() => {
                   <label>
                     <input
                       type="checkbox"
+                      checked={showFloor}
+                      onChange={(event) => setShowFloor(event.target.checked)}
+                    />{' '}
+                    Show Floor
+                  </label>
+                </div>
+                <div className="dropdown-item">
+                  <label>
+                    <input
+                      type="checkbox"
                       checked={floorCastShadows}
+                      disabled={!showFloor}
                       onChange={(event) => setFloorCastShadows(event.target.checked)}
                     />{' '}
                     Floor Casts Shadows
