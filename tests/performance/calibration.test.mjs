@@ -42,3 +42,26 @@ test('reject mismatched framing, exposure, lights and bake even if both image ha
     assert.throws(() => checkFrame(copy),/mismatch/);
   }
 });
+
+test('room review rejects changed work, stale effects and history mutations while retaining slow trials', async () => {
+  const { checkTrial } = await import('./final-checks.mjs');
+  const { default: report } = await import('./rendering-r8.6.json', { with: { type: 'json' } });
+  const probe = report.trials.find(t => t.mode === 'probe' && !t.reverse);
+  const validate = trial => checkTrial(trial, 'probe', false);
+  for (const change of [
+    t => t.after[1]++,
+    t => t.frames[2].reflections.bound = false,
+    t => t.frames[0].png = t.frames[1].png,
+    t => t.motion.camera.writes.textureWrites++,
+    t => t.motion.table.writes.draws--,
+    t => t.motion.still.playback.host.samples--,
+  ]) {
+    const trial = globalThis.structuredClone(probe);
+    change(trial);
+    assert.throws(() => validate(trial), assert.AssertionError);
+  }
+  const slow = globalThis.structuredClone(probe);
+  slow.motion.camera.timing.p95Ms = 100;
+  slow.motion.camera.playback.host.p95Ms = 50;
+  validate(slow);
+});

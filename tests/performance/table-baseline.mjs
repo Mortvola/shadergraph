@@ -5,7 +5,7 @@ import { openRoom } from './environment-room.mjs';
 import { counters } from './render-counters.mjs';
 import { drawable, names } from './room-fixture.mjs';
 
-function inventory(nodes) {
+export function inventory(nodes) {
   const batches = nodes.flatMap(node => {
     const edge = node.probeSurface?.edgeDrawable;
     return edge ? [drawable(node).drawable, edge.drawable] : [drawable(node).drawable];

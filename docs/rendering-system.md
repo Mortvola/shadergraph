@@ -1,8 +1,8 @@
 # Rendering design and implementation plan
 
-**Status — [R8.5 calibrated room complete](rendering-r8.5.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R8.6 visual and performance review complete](rendering-r8.6.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
-**Recommended sequence.** Compare [Calibrated Night](rendering-r8.5.md) with Lighting Calibration in the R8.6 visual and performance review. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
+**Recommended sequence.** Keep [Calibrated Night](rendering-r8.5.md) on direct lighting with optional table reflections. Investigate the [R8.6 timing misses](rendering-r8.6.md#performance) and localized Full bake artifacts before enabling more effects. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
 ## Evidence from the Music Room
 
@@ -449,7 +449,7 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 - [x] **[R8.3](rendering-r8.3.md)** — Calibrate diffuse lighting, bounce and camera response.
 - [x] **[R8.4](rendering-r8.4.md)** — Calibrate reflections and highlights on wood and leather.
 - [x] **[R8.5](rendering-r8.5.md)** — Apply the calibration to a separate Music Room project.
-- [ ] **R8.6** — Review visual results, performance and remaining limitations.
+- [x] **[R8.6](rendering-r8.6.md)** — Review visual results, performance and remaining limitations.
 
 **Acceptance.** Verify one shared nighttime setup across all three cameras. Publish matched views, measurements and performance costs while preserving the original room.
 
@@ -472,4 +472,4 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** [R8.1](rendering-r8.md#r81--isolate-the-orange-entrance) isolates the entrance fixture and adjoining-room spill. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
+**Next step.** Repeat the [R8.6 moving-table investigation](rendering-r8.6.md#moving-table-investigation) with sustained GPU timing and separate shadow and lighting measurements. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.

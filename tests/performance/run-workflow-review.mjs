@@ -2,12 +2,10 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { sampleReview } from './sample-review.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { argv } from 'node:process';
 import { join } from 'node:path';
-import { setInterval, clearInterval } from 'node:timers';
 import { omitFont, runBrowser } from '../browser.mjs';
 import { editorReads } from './editor-reads.mjs';
 
@@ -20,33 +18,11 @@ const reads = new Map();
 const server = editorReads((path,body) => reads.set(path,hash(body)),snapshots).listen(0,'127.0.0.1');
 await once(server,'listening');
 
-async function resident(pid) {
-  const { stdout } = await promisify(execFile)('ps',['-axo','pid=,ppid=,rss=']);
-  const rows = stdout.trim().split('\n').map(row => row.trim().split(/\s+/).map(Number));
-  const sum = id => rows.filter(([,parent]) => parent === id).reduce((n,[child,,rss]) => n+rss+sum(child),0);
-  return rows.find(([id]) => id === pid)[2]+sum(pid);
-}
-
 try {
   const reverse = argv.includes('--reverse');
-  const result = await runBrowser('tests/performance/workflow-review.jsx',async ({ evaluate, product, pid }) => {
-    let peakKiB = await resident(pid);
-    let samplingError;
-    const timer = setInterval(async () => {
-      try {
-        peakKiB = Math.max(peakKiB,await resident(pid));
-      } catch (error) {
-        samplingError = error;
-      }
-    },1000);
-    try {
-      const trial = await evaluate('window.workflowReview('+reverse+')');
-      if (samplingError) throw samplingError;
-      return { product, peakKiB, ...trial };
-    } finally {
-      clearInterval(timer);
-    }
-  },[omitFont],'es','http://127.0.0.1:'+server.address().port);
+  const result = await runBrowser('tests/performance/workflow-review.jsx',
+    browser => sampleReview(browser, 'window.workflowReview(' + reverse + ')'),
+    [omitFont],'es','http://127.0.0.1:'+server.address().port);
   const { images, views, inspection, shadow, ...report } = result;
   report.inputs = hash(JSON.stringify([...reads].sort()));
   report.hashes = Object.fromEntries(Object.entries(images).map(([key,image]) =>

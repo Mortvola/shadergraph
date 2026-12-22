@@ -58,7 +58,7 @@ async function overlay(room, photo) {
   }
 }
 
-async function presets({ study: { scene }, draw }, original, reverse) {
+export async function presets({ study: { scene }, draw }, original, reverse) {
   const previous = scene.presetState;
   const preview = scene.lightingPreview;
   const nodes = ['Adjoining room above partition','Adjoining room through passage'].map(name =>

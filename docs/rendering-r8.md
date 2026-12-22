@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**R8.5 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/calibrated/index.html)
+**R8.6 review complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/calibrated/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -82,6 +82,8 @@ Create a named, reviewable project copy with independent versions of assets that
 **Exit criteria.** Publish the copy's project and scene identifiers, changed assets, saved settings and three matched comparisons. Verify camera references, material assignments, lighting and bake status after reopening. Confirm the source project and shared assets are unchanged.
 
 ### R8.6 — Final visual and performance review
+
+**Completed December 22, 2026.** The [final review](rendering-r8.6.md) compares the original and saved copy in both orders. Keep direct lighting as saved, table reflections on demand and Full bounce experimental. The GPU and host targets remain open.
 
 Repeat the [performance protocol](rendering-system.md#comparison-and-performance-protocol) on the same hardware in forward and reverse order. Compare the unchanged control and calibrated copy. Separate cold loading, bake, probe refresh, edits and capture from warmed still, moving-table and moving-camera playback. Report median and p95 host, GPU and frame intervals, late frames, draws, batches, uploads, resident GPU resources and sampled peak memory.
 

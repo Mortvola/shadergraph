@@ -48,7 +48,7 @@
     "test:finishes": "node tests/rendering/finishes/run.mjs",
     "test:bevels": "node tests/rendering/showcase/run.mjs",
     "test:viewport": "node tests/rendering/run-viewport.mjs",
-    "test:calibration": "node --test tests/performance/calibration.test.mjs && node tests/performance/calibration-results.mjs && node tests/performance/entrance-results.mjs && node tests/performance/shade-results.mjs && node tests/performance/diffuse-results.mjs && node tests/performance/finish-results.mjs && node tests/performance/calibrated-results.mjs",
+    "test:calibration": "node --test tests/performance/calibration.test.mjs && node tests/performance/calibration-results.mjs && node tests/performance/entrance-results.mjs && node tests/performance/shade-results.mjs && node tests/performance/diffuse-results.mjs && node tests/performance/finish-results.mjs && node tests/performance/calibrated-results.mjs && node tests/performance/final-results.mjs",
     "test:workflow-review": "node tests/performance/indirect-review-results.mjs && node tests/performance/workflow-results.mjs",
     "test:inventory": "node tests/scene-history/run.mjs --inventory",
     "test:inspector-saved": "node tests/scene-history/run.mjs --inspector",

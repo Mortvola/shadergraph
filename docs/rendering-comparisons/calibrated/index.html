@@ -36,6 +36,7 @@
   <select id="output" aria-label="Right image">
     <option value="../diffuse/direct">As opened · +0.5 EV</option>
     <option value="../reflection/wider">After refresh · +0.5 EV</option>
+    <option value="full">Full bake · +0.5 EV</option>
   </select>
 </nav>
 <figure>
@@ -76,9 +77,12 @@
     get('note').textContent = [
       'The copy uses six revised surface finishes, warmer spill and half a stop more exposure.',
       'The neutral control replaces five wall and carpet textures with gray.',
-      'The neutral control includes baked fixture bounce. The saved copy has no bake.',
-      'Choose After refresh on the right to isolate the table reflections.'
+      'The neutral control includes baked fixture bounce on five gray replacement surfaces.',
+      'Choose After refresh or Full bake on the right to isolate each effect.'
     ][control.selectedIndex];
+    if (output.value === 'full') {
+      get('note').textContent += ' Full uses a temporary static selection and has no table probe.';
+    }
   }
   get('output').onchange = get('control').onchange = get('view').onchange = get('zoom').onchange = show;
   get('left').onclick = () => split(100);
