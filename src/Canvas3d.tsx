@@ -60,10 +60,11 @@ const Canvas3d: React.FC<PropsType> = ({
       const { renderScale, outputAspect } = options.current;
       const ratio = renderer.viewMode === 'scene' ? undefined : outputAspect;
       const frame = fitViewport(size, renderScale, gpu.device.limits.maxTextureDimension2D, ratio);
-      canvas.style.width = ratio ? `${frame.width}px` : '100%';
-      canvas.style.height = ratio ? `${frame.height}px` : '100%';
-      canvas.style.left = `${frame.left}px`;
-      canvas.style.top = `${frame.top}px`;
+      // The camera canvas and local photo overlay share one fitted CSS rectangle.
+      container.style.setProperty('--frame-width', ratio ? `${frame.width}px` : '100%');
+      container.style.setProperty('--frame-height', ratio ? `${frame.height}px` : '100%');
+      container.style.setProperty('--frame-left', `${frame.left}px`);
+      container.style.setProperty('--frame-top', `${frame.top}px`);
       if (canvas.width !== frame.renderWidth) canvas.width = frame.renderWidth;
       if (canvas.height !== frame.renderHeight) canvas.height = frame.renderHeight;
       const aspect = outputAspect ?? aspectRatio(size.width, size.height);
@@ -104,7 +105,10 @@ const Canvas3d: React.FC<PropsType> = ({
   return (
     <div className={className ? 'canvas-wrapper ' + className : 'canvas-wrapper'} onWheel={onWheel}
       style={{ backgroundColor: outputAspect ? 'black' : undefined }}>
-      <canvas ref={canvasRef} style={{ position: 'absolute' }} {...pointerHandlers} />
+      <canvas ref={canvasRef} style={{
+        position: 'absolute', width: 'var(--frame-width)', height: 'var(--frame-height)',
+        left: 'var(--frame-left)', top: 'var(--frame-top)',
+      }} {...pointerHandlers} />
       {children}
     </div>
   )

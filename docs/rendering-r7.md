@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.2.2 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.3 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment.
 
 ## R7.0 — Ownership and delivery
 
@@ -76,11 +76,13 @@ Run `npm run test:environments` for the [browser workflow](../tests/inspector/li
 
 ## R7.3 — Camera reference image
 
-Load a local photo in Output for the selected camera. Fit the oriented image inside the actual Output rectangle in [the viewport](../src/SceneViewport.tsx). Center it, preserve its aspect ratio and clip to the camera frame. Keep letterbox bars clear. Start at 50% opacity with a 0–100% slider, quick hide/show, replace and clear. Switching cameras hides unrelated references and restores each camera's settings on return.
+In **Output** with a resolved camera, choose **Reference → Load photo…**. To adjust framing, select the same camera in **Camera** view and choose **Pilot Camera**. The photo starts at 50% opacity. Use the slider from 0–100% or the eye button to hide and show it. **Replace photo…** keeps the opacity and shows the replacement. **Clear reference** resets the controls.
 
-Use a pointer-transparent editor overlay above the rendered image. Keep camera controls usable. Decode once per replacement, honor orientation and release old resources on replacement, camera removal or close. Accept browser-decodable files. If HEIC decoding fails, explain how to use a local JPEG or PNG copy and retain the previous image. Ignore late results from superseded loads.
+Each camera keeps its own photo and settings until the scene closes. Switching cameras during playback follows the active shot. The [reference controls](../src/Scene/CameraReference.tsx) decode files locally using the browser. If HEIC decoding fails, use a local JPEG or PNG copy. A failed replacement leaves the previous photo intact. Replacing, clearing, removing the camera or closing the scene releases the old image. Late decode results cannot restore a discarded photo.
 
-**Acceptance.** Test a rotated portrait, a 4:3 photo, mismatched aspect ratios, resize, high pixel density, render scale and camera piloting. Check opacity endpoints and alignment against known corners. No project upload, history entry, exported overlay or change to rendered pixels is allowed.
+The overlay uses the same fitted [canvas rectangle](../src/Canvas3d.tsx) as the camera. It respects image orientation, centers the full photo without stretching and leaves letterbox bars clear. Pointer input passes through to the viewport. The photo stays outside project storage, undo history, GPU rendering and captured output.
+
+**Verification.** Run `npm run test:inspector-saved`. The [photo checks](../tests/inspector/cameraReference.mjs) and [camera workflow](../tests/inspector/cameraPreview.jsx) cover a 4:3 JPEG, an EXIF-rotated portrait, frame bounds across resizing and render scales, opacity endpoints, piloting, shot changes, replacement failures and cleanup. At full opacity the captured pixels and GPU pass count must still match clean Output.
 
 ## R7.4 — Repeatable comparisons
 

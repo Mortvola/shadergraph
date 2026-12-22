@@ -7,6 +7,7 @@ import type ClipLibrary from '../AnimationEditor/ClipLibrary';
 import { cameraStatus, type TrackedReference } from './ReferenceRemapper';
 import { descendants, referenceFor, referenceKey, referenceLabels } from './SceneObjectReference';
 import type SceneNode from './Types/SceneNode';
+import { useCameraReference } from './CameraReference';
 import useCameraPilot from './useCameraPilot';
 import styles from '../MainView.module.scss';
 
@@ -127,6 +128,10 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
   }, [root]);
 
   const { pilot, pilotControls, onPreviewChange } = useCameraPilot(renderer, camera ? node : undefined, playback);
+  const output = mode === 'output' && playback?.outputCameraStatus === 'resolved'
+    ? playback.active ? playback.activeCamera : root?.scene.defaultCameraNode
+    : undefined;
+  const reference = useCameraReference(root, camera ? node : output);
   const controls = root && <div className={styles.viewControls}>
     <select aria-label="Viewport mode" value={mode} onChange={event => {
       const next = event.currentTarget.value as ViewMode;
@@ -144,11 +149,13 @@ export function useCameraPreview(renderer: Renderer, root?: SceneNode, clips?: C
       <CameraPicker root={root} selected={node} choose={choose} />
       {pilotControls}
     </>}
+    {reference?.controls}
   </div>;
   const message = mode === 'output' && playback
     ? <OutputCameraMessage playback={playback} />
     : mode === 'camera' && !camera && <div className={styles.cameraMessage} role="status">
       {status === 'unassigned' ? 'Choose a camera to preview' : 'Preview camera · ' + referenceLabels[status]}
     </div>;
-  return { controls, mode, message, playPreference, onScenePlay, playback, pilot, onPreviewChange };
+  return { controls, mode, message, overlay: reference?.overlay,
+    playPreference, onScenePlay, playback, pilot, onPreviewChange };
 }

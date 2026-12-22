@@ -4,20 +4,21 @@ import { observer } from 'mobx-react-lite';
 import CameraPilotSession from '../../src/Scene/CameraPilotSession';
 import { useCameraPreview } from '../../src/Scene/CameraPreview';
 import SceneTransport from '../../src/AnimationEditor/SceneTransport';
+import { checkFrame, checkReference, loadPhoto, photoFile } from './cameraReference.mjs';
 import { capture } from './cameraOutput.mjs';
 import SceneViewport from '../../src/SceneViewport';
 import { check, settle, finish, type } from './input.mjs';
 
-export const Preview = observer(function Preview({ renderer, scene, clips }) {
-  const { controls, mode, message, playPreference, onScenePlay, playback, pilot } =
+export const Preview = observer(function Preview({ renderer, scene, clips, scale = 1, aspect = 1 }) {
+  const { controls, mode, message, overlay, playPreference, onScenePlay, playback, pilot } =
     useCameraPreview(renderer, scene.root, clips);
   return <>
     {controls}
     {playPreference}
     <SceneTransport playback={playback} onScenePlay={onScenePlay} />
     <div style={{ width: 320, height: 200 }}>
-      <SceneViewport renderer={renderer} scene={scene} mode={mode} pilot={pilot} renderScale={1} outputAspect={1}>
-        {message}
+      <SceneViewport renderer={renderer} scene={scene} mode={mode} pilot={pilot} renderScale={scale} outputAspect={aspect}>
+        {overlay}{message}
       </SceneViewport>
     </div>
   </>;
@@ -139,7 +140,19 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
       await settle();
       check(!scene.cancelViewportDrag && captured === released && captured > 0, 'Pilot capture was not released');
     };
+    const pilotPhoto = await loadPhoto(host, await photoFile());
+    const backing = canvas.height;
+    view.render(<Preview scene={scene} renderer={renderer} clips={clips} scale={2} aspect={4/3} />);
+    await settle();
+    check(canvas.height === backing * 2, 'Render scale did not change backing size');
+    checkFrame(host);
+    view.render(<Preview scene={scene} renderer={renderer} clips={clips} />);
+    await settle();
+    checkFrame(host);
+    button('Reference').click();
+    await settle();
     await enter();
+    check(pilotPhoto.isConnected, 'Pilot entry hid the reference');
     scene.setSelected(sibling);
     await drag('left');
     check(scene.selectedNode === sibling && picker().value === selected && scene.defaultCameraNode === first,
@@ -149,7 +162,7 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
       && sibling.transformRuntime.position[2] === z + 5 && sibling.cameraRuntime.fieldOfView === 70,
     'Look did not produce one rotation-only edit');
     const look = sibling.transformRuntime.rotation.slice();
-    check(button('Exit Pilot'), 'Saving exited pilot mode');
+    check(button('Exit Pilot') && pilotPhoto.isConnected, 'Saving exited pilot mode or lost the reference');
     await drag('left', true);
     check(button('Pilot Camera') && scene.sceneUndo.length === count + 1
       && look.every((v, i) => v === sibling.renderNode.angles[i]), 'Escape failed to restore the last shot');
@@ -338,6 +351,7 @@ export async function verifyCameraPreview(scene, renderer, first, sibling, input
     scene.setSelected(null);
     view.render(<Preview key="fresh" scene={scene} renderer={renderer} clips={clips} />);
     await settle();
+    check(!pilotPhoto.hasAttribute('src'), 'Viewport unmount retained the decoded reference');
     check(!scene.cancelCameraPilot && !scene.cancelViewportDrag, 'Viewport unmount left pilot input registered');
     await mode('camera');
     await draw();
@@ -403,6 +417,7 @@ async function verifyOutputView({ host, scene, renderer, playback, mode, picker,
     check(image.passes === baseline.passes && image.pixels.every((v, i) => v === baseline.pixels[i]),
       label + ' changed clean Output pixels or GPU passes');
   };
+  const photo = await checkReference(host, scene, compare);
   renderer.setOutlineMesh(sibling.renderNode);
   renderer.showShadowCascades = true;
   renderer.debugView = true;
@@ -414,14 +429,15 @@ async function verifyOutputView({ host, scene, renderer, playback, mode, picker,
   await compare('Pause');
   check(playback.setActiveCamera(sibling), 'Could not change session shot');
   await draw();
-  check(renderer.sceneView.hasPose(sibling.cameraRuntime), 'Pause lost active shot');
+  check(renderer.sceneView.hasPose(sibling.cameraRuntime) && !photo.isConnected, 'Pause lost shot or kept old reference');
   sibling.parent.transformRuntime.enabled = false;
   await draw();
   check(status()?.includes('Playback camera · Inactive') && status().includes('Stop playback')
     && !renderer.sceneView.hasPose(first.cameraRuntime), 'Inactive shot fell back to default');
   playback.stop();
   await draw();
-  check(!status() && renderer.sceneView.hasPose(first.cameraRuntime), 'Stop did not restore default');
+  check(!status() && renderer.sceneView.hasPose(first.cameraRuntime) && photo.isConnected,
+    'Stop did not restore default and reference');
   first.parent.transformRuntime.enabled = false;
   await draw();
   check(status()?.includes('Default camera · Inactive') && status().includes('Enable'), 'Inactive default guidance');
@@ -435,7 +451,8 @@ async function verifyOutputView({ host, scene, renderer, playback, mode, picker,
   check(!status() && renderer.sceneView.hasPose(first.cameraRuntime), 'Default repair did not recover');
   await mode('camera');
   await draw();
-  check(picker().value === selected && renderer.sceneView.hasPose(sibling.cameraRuntime), 'Output lost pinned preview');
+  check(picker().value === selected && renderer.sceneView.hasPose(sibling.cameraRuntime) && !photo.isConnected,
+    'Output lost pinned preview or reused another camera’s reference');
 }
 
 async function verifyPlayPreference(host, mode, picker, selected, button) {

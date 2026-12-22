@@ -230,6 +230,7 @@ const MainView: React.FC = observer(() => {
           show={() => setAnimationOpen(true)} close={() => setAnimationOpen(false)} viewport={!graph && (
           <SceneViewport renderer={mainView} scene={scene} renderScale={renderScale}
             outputAspect={framing.aspect} mode={viewport.mode} pilot={viewport.pilot}>
+            {viewport.overlay}
             {viewport.message}
             {gpuTimingVisible && (
               <aside className={styles.gpuTiming} aria-label="GPU timing">
