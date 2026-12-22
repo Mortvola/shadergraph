@@ -1,0 +1,1088 @@
+[
+  {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "control": {
+      "draws": 253,
+      "indexed": 251,
+      "bufferWrites": 755,
+      "bufferBytes": 198964,
+      "textureWrites": 0
+    },
+    "restored": {
+      "draws": 253,
+      "indexed": 251,
+      "bufferWrites": 755,
+      "bufferBytes": 198964,
+      "textureWrites": 0
+    },
+    "difference": 527620,
+    "selectiveDifference": 527312,
+    "results": {
+      "disabled": {
+        "setupMs": 0,
+        "delta": 0,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.517,
+              "p95Ms": 15.663,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.08
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.879,
+                "p95Ms": 14.68
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2.4
+              },
+              "over25ms": 0,
+              "drainMs": 10.2,
+              "elapsedMs": 3009.1
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.5,
+              "p95Ms": 16.712,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.015
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.617,
+                "p95Ms": 14.877
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.1,
+                "p95Ms": 3
+              },
+              "over25ms": 0,
+              "drainMs": 9.6,
+              "elapsedMs": 3008.5
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "target": 0
+      },
+      "probes": {
+        "setupMs": 45.9,
+        "delta": 549657,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.272,
+              "p95Ms": 15.663,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.015
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.158,
+                "p95Ms": 14.68
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 9.5,
+              "elapsedMs": 3009.3
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.828,
+              "p95Ms": 16.646,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 6.554
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.665,
+                "p95Ms": 15.204
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.1,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 3008.6
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 1253376,
+        "upload": 1253376,
+        "buffers": 0,
+        "staging": 1253376,
+        "target": 0
+      },
+      "selective": {
+        "setupMs": 147.5,
+        "delta": 549266,
+        "counts": {
+          "draws": 290,
+          "indexed": 288,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.665,
+              "p95Ms": 13.894,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.507,
+                "p95Ms": 2.359
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.093,
+                "p95Ms": 11.993
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 3009.6
+            },
+            "writes": {
+              "draws": 290,
+              "indexed": 288,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 10.945,
+              "p95Ms": 15.663,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 2.49
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.175,
+                "p95Ms": 14.025
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.2,
+                "p95Ms": 2.4
+              },
+              "over25ms": 0,
+              "drainMs": 9.4,
+              "elapsedMs": 3009.1
+            },
+            "writes": {
+              "draws": 410,
+              "indexed": 408,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 11243192,
+        "upload": 11226280,
+        "buffers": 16912,
+        "staging": 8388608,
+        "geometry": {
+          "receivers": 50,
+          "batches": 251,
+          "active": 30,
+          "mixed": 9,
+          "draws": 37,
+          "triangles": 4312
+        },
+        "target": 11760000
+      },
+      "hybrid": {
+        "setupMs": 161,
+        "delta": 549271,
+        "counts": {
+          "draws": 484,
+          "indexed": 482,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.386,
+              "p95Ms": 15.204,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.753
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.224,
+                "p95Ms": 13.304
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.8,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 9.5,
+              "elapsedMs": 3009.9
+            },
+            "writes": {
+              "draws": 484,
+              "indexed": 482,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.238,
+              "p95Ms": 16.45,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 2.687
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.289,
+                "p95Ms": 14.156
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.3,
+                "p95Ms": 2.6
+              },
+              "over25ms": 0,
+              "drainMs": 10.2,
+              "elapsedMs": 3010.2
+            },
+            "writes": {
+              "draws": 604,
+              "indexed": 602,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 22641848,
+        "upload": 22411088,
+        "buffers": 230760,
+        "staging": 16777216,
+        "geometry": {
+          "receivers": 1083,
+          "batches": 251,
+          "active": 230,
+          "mixed": 4,
+          "draws": 231,
+          "triangles": 142384
+        },
+        "target": 11760000
+      }
+    },
+    "lifecycle": {
+      "resize": 49761848,
+      "replacement": 76003696,
+      "sharedTarget": 60643696
+    },
+    "room": {
+      "placements": 1205,
+      "shapes": {
+        "Cube": 351,
+        "cylinder": 181,
+        "sphere": 401,
+        "box": 196,
+        "lathe": 76
+      },
+      "batches": 251,
+      "surfaces": 95,
+      "triangles": 177560,
+      "uniqueTriangles": 33920,
+      "bufferBytes": 1354440
+    },
+    "assembly": {
+      "placements": 122,
+      "shapes": {
+        "box": 34,
+        "Cube": 16,
+        "lathe": 24,
+        "sphere": 14,
+        "cylinder": 34
+      },
+      "batches": 25,
+      "surfaces": 13,
+      "triangles": 35176,
+      "uniqueTriangles": 6728,
+      "bufferBytes": 241528,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.54644,
+          0.635
+        ]
+      }
+    },
+    "furniture": {
+      "placements": 109,
+      "shapes": {
+        "box": 34,
+        "lathe": 24,
+        "sphere": 14,
+        "Cube": 3,
+        "cylinder": 34
+      },
+      "batches": 18,
+      "surfaces": 13,
+      "triangles": 35020,
+      "uniqueTriangles": 6728,
+      "bufferBytes": 241528,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "top": {
+      "placements": 16,
+      "shapes": {
+        "box": 4,
+        "cylinder": 12
+      },
+      "batches": 5,
+      "surfaces": 3,
+      "triangles": 3552,
+      "uniqueTriangles": 1096,
+      "bufferBytes": 45456,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0.41648,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "feet": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "topParts": {
+      "Inlaid top": 1,
+      "Bullnose edge": 1,
+      "Bead": 1,
+      "Marquetry panel": 1,
+      "Shaped corner lip": 4,
+      "Shaped corner veneer": 4,
+      "Polished end lip": 2,
+      "Polished side lip": 2
+    },
+    "views": [
+      {
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  },
+  {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "control": {
+      "draws": 253,
+      "indexed": 251,
+      "bufferWrites": 755,
+      "bufferBytes": 198964,
+      "textureWrites": 0
+    },
+    "restored": {
+      "draws": 253,
+      "indexed": 251,
+      "bufferWrites": 755,
+      "bufferBytes": 198964,
+      "textureWrites": 0
+    },
+    "difference": 527620,
+    "selectiveDifference": 527312,
+    "results": {
+      "hybrid": {
+        "setupMs": 190.6,
+        "delta": 549271,
+        "counts": {
+          "draws": 484,
+          "indexed": 482,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.452,
+              "p95Ms": 15.86,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.342
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.224,
+                "p95Ms": 14.549
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.7
+              },
+              "over25ms": 0,
+              "drainMs": 14.6,
+              "elapsedMs": 3014.9
+            },
+            "writes": {
+              "draws": 484,
+              "indexed": 482,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.418,
+              "p95Ms": 16.908,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.638,
+                "p95Ms": 3.342
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.748,
+                "p95Ms": 15.073
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.3,
+                "p95Ms": 3.5
+              },
+              "over25ms": 0,
+              "drainMs": 9.2,
+              "elapsedMs": 3009
+            },
+            "writes": {
+              "draws": 604,
+              "indexed": 602,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 22641848,
+        "upload": 22411088,
+        "buffers": 230760,
+        "staging": 16777216,
+        "geometry": {
+          "receivers": 1083,
+          "batches": 251,
+          "active": 230,
+          "mixed": 4,
+          "draws": 231,
+          "triangles": 142384
+        },
+        "target": 11760000
+      },
+      "selective": {
+        "setupMs": 113.3,
+        "delta": 549266,
+        "counts": {
+          "draws": 290,
+          "indexed": 288,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.124,
+              "p95Ms": 14.746,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.408
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.617,
+                "p95Ms": 13.697
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2.5
+              },
+              "over25ms": 0,
+              "drainMs": 8.1,
+              "elapsedMs": 3008
+            },
+            "writes": {
+              "draws": 290,
+              "indexed": 288,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.78,
+              "p95Ms": 16.384,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 4.85
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.879,
+                "p95Ms": 14.877
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.4
+              },
+              "over25ms": 0,
+              "drainMs": 8.1,
+              "elapsedMs": 3007.9
+            },
+            "writes": {
+              "draws": 410,
+              "indexed": 408,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 11243192,
+        "upload": 11226280,
+        "buffers": 16912,
+        "staging": 8388608,
+        "geometry": {
+          "receivers": 50,
+          "batches": 251,
+          "active": 30,
+          "mixed": 9,
+          "draws": 37,
+          "triangles": 4312
+        },
+        "target": 11760000
+      },
+      "probes": {
+        "setupMs": 69.6,
+        "delta": 549657,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.01,
+              "p95Ms": 15.335,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.032
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.372,
+                "p95Ms": 14.287
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 10.2,
+              "elapsedMs": 3013
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.78,
+              "p95Ms": 16.318,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 2.949
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.813,
+                "p95Ms": 14.877
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 13.5,
+              "elapsedMs": 3012.5
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 1253376,
+        "upload": 1253376,
+        "buffers": 0,
+        "staging": 1253376,
+        "target": 0
+      },
+      "disabled": {
+        "setupMs": 0,
+        "delta": 0,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.796,
+              "p95Ms": 13.894,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.949
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.224,
+                "p95Ms": 12.911
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 1.8
+              },
+              "over25ms": 0,
+              "drainMs": 8.2,
+              "elapsedMs": 3009.2
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.796,
+              "p95Ms": 16.712,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.638,
+                "p95Ms": 1.966
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.093,
+                "p95Ms": 15.139
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 7.2,
+              "elapsedMs": 3007.6
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "target": 0
+      }
+    },
+    "lifecycle": {
+      "resize": 49761848,
+      "replacement": 76003696,
+      "sharedTarget": 60643696
+    },
+    "room": {
+      "placements": 1205,
+      "shapes": {
+        "Cube": 351,
+        "cylinder": 181,
+        "sphere": 401,
+        "box": 196,
+        "lathe": 76
+      },
+      "batches": 251,
+      "surfaces": 95,
+      "triangles": 177560,
+      "uniqueTriangles": 33920,
+      "bufferBytes": 1354440
+    },
+    "assembly": {
+      "placements": 122,
+      "shapes": {
+        "box": 34,
+        "Cube": 16,
+        "lathe": 24,
+        "sphere": 14,
+        "cylinder": 34
+      },
+      "batches": 25,
+      "surfaces": 13,
+      "triangles": 35176,
+      "uniqueTriangles": 6728,
+      "bufferBytes": 241528,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.54644,
+          0.635
+        ]
+      }
+    },
+    "furniture": {
+      "placements": 109,
+      "shapes": {
+        "box": 34,
+        "lathe": 24,
+        "sphere": 14,
+        "Cube": 3,
+        "cylinder": 34
+      },
+      "batches": 18,
+      "surfaces": 13,
+      "triangles": 35020,
+      "uniqueTriangles": 6728,
+      "bufferBytes": 241528,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "top": {
+      "placements": 16,
+      "shapes": {
+        "box": 4,
+        "cylinder": 12
+      },
+      "batches": 5,
+      "surfaces": 3,
+      "triangles": 3552,
+      "uniqueTriangles": 1096,
+      "bufferBytes": 45456,
+      "bounds": {
+        "min": [
+          -0.3556,
+          0.41648,
+          -0.635
+        ],
+        "max": [
+          0.3556,
+          0.4572,
+          0.635
+        ]
+      }
+    },
+    "feet": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "topParts": {
+      "Inlaid top": 1,
+      "Bullnose edge": 1,
+      "Bead": 1,
+      "Marquetry panel": 1,
+      "Shaped corner lip": 4,
+      "Shaped corner veneer": 4,
+      "Polished end lip": 2,
+      "Polished side lip": 2
+    },
+    "views": [
+      {
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  }
+]

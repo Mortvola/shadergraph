@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.3 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.4.0 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. R6.4.0 tests whether the renderer can afford this combination before investing in chart generation.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback.
 
 ## Architecture review
 
@@ -197,9 +197,9 @@ node tests/performance/indirect-study-results.mjs /tmp/indirect-first /tmp/indir
 
 ### R6.4 — UVs and atlas
 
-- **R6.4.0 — Receiver feasibility.** Use synthetic data to compare disabled, probe-only and hybrid paths with full shadows, environment and reflection probes. Test a separate depth-equal geometry pass sampling a lightmap into RGBA16F with coverage in alpha (11.22 MiB transient at 1400 × 1050). Combine with packed directional probe data within the two available texture slots. Measure extra draws, bandwidth, batch splits, GPU and host tails, resize and replacement peaks against the performance gates. Preserve a zero-cost disabled path. If the hybrid fails, try a cheaper representation or proceed with visibility-aware probes alone and skip chart work.
+- **R6.4.0 — [Receiver feasibility](rendering-r6.4.0.md) complete.** Selective replay added 37 draws for 50 placements and used 21.94 MiB including the screen target. Full replay added 231 draws and peaked at 72.48 MiB during replacement. Proceed with one 1024² page for large receivers. Keep the remaining placements on probes. Recheck the 32 MiB resident and 64 MiB peak budgets after seam splits, and repeat the timing comparison with real data.
 - **R6.4.1 — Charts.** Cache deterministic non-overlapping secondary charts by geometry revision and settings. Preserve surface UVs. Test seams, mirrored transforms, degenerates, imported, procedural and multi-surface meshes.
-- **R6.4.2 — Packing.** Allocate by transformed area per placement and surface. Store page and UV scale/offset outside the material. Share geometry across differently lit copies. Verify gutters and mip bleed. Report actual coverage and memory and route tiny or over-budget receivers to probes.
+- **R6.4.2 — Packing.** Start at 32 texels/m within one page. Allocate by transformed area per placement and surface. Store page and UV scale/offset outside the material. Share geometry across differently lit copies. Verify gutters and mip bleed. Report actual coverage and memory and route tiny or over-budget receivers to probes.
 
 ### R6.5 — Indirect lighting
 
