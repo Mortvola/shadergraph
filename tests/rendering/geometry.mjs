@@ -1,5 +1,6 @@
 /* global window, document, performance, setTimeout, Response, fetch */
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
+import { verifyAtlas } from './lightmap-atlas.mjs';
 import { validateCharts, verifyCharts } from './lightmap-charts.mjs';
 import { verifyOrganic } from './organic-checks.mjs';
 import { verifyCabriole } from './cabriole-checks.mjs';
@@ -640,6 +641,7 @@ window.verifyGeometry = async () => {
   verifyRevolution({ check, snapshot, rejects });
   verifyBuilder();
   verifyCharts(rejects, snapshot);
+  verifyAtlas(rejects);
   verifyFbxFallbacks();
   check(await gpu.ready(), 'WebGPU adapter unavailable');
   const device = gpu.device;

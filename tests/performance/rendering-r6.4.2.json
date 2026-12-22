@@ -1,0 +1,93 @@
+{
+  "product": "Chrome/159.0.8154.113",
+  "cold": {
+    "placements": 50,
+    "meshes": 6,
+    "triangles": 4312,
+    "mirrored": 0,
+    "charts": 380,
+    "instances": 992,
+    "vertices": 1864,
+    "splitVertices": 2576,
+    "skipped": 0,
+    "bytes": 50352,
+    "elapsedMs": 4.8
+  },
+  "warm": {
+    "placements": 50,
+    "meshes": 6,
+    "triangles": 4312,
+    "mirrored": 0,
+    "charts": 380,
+    "instances": 992,
+    "vertices": 1864,
+    "splitVertices": 2576,
+    "skipped": 0,
+    "bytes": 50352,
+    "elapsedMs": 0.1
+  },
+  "all": {
+    "placements": 1205,
+    "meshes": 95,
+    "triangles": 177560,
+    "mirrored": 0,
+    "charts": 4749,
+    "instances": 32515,
+    "vertices": 28773,
+    "splitVertices": 40470,
+    "skipped": 0,
+    "bytes": 824840,
+    "elapsedMs": 26
+  },
+  "atlas": [
+    {
+      "density": 16,
+      "mapped": 262,
+      "placements": 49,
+      "partial": 26,
+      "fallback": {
+        "tiny": 730
+      },
+      "area": 473.8522002752311,
+      "mappedArea": 466.399613374238,
+      "covered": 117748,
+      "empty": 0,
+      "allocated": 257600,
+      "pageBytes": 11010048,
+      "elapsedMs": 2.8
+    },
+    {
+      "density": 32,
+      "mapped": 450,
+      "placements": 49,
+      "partial": 21,
+      "fallback": {
+        "tiny": 542
+      },
+      "area": 473.8522002752311,
+      "mappedArea": 470.32647318050033,
+      "covered": 483017,
+      "empty": 0,
+      "allocated": 768416,
+      "pageBytes": 11010048,
+      "elapsedMs": 3
+    },
+    {
+      "density": 64,
+      "mapped": 25,
+      "placements": 13,
+      "partial": 13,
+      "fallback": {
+        "full": 617,
+        "tiny": 350
+      },
+      "area": 473.8522002752311,
+      "mappedArea": 219.09529849903902,
+      "covered": 897005,
+      "empty": 0,
+      "allocated": 987648,
+      "pageBytes": 11010048,
+      "elapsedMs": 1.5
+    }
+  ]
+}

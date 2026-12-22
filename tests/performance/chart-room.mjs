@@ -6,6 +6,7 @@ import { validateCharts } from '../rendering/lightmap-charts.mjs';
 import { openRoom } from './environment-room.mjs';
 import { drawable } from './room-fixture.mjs';
 import { largeReceiver } from './receiver-pass.mjs';
+import { atlasAudit } from './atlas-room.mjs';
 
 function audit(nodes) {
   const meshes = new Map();
@@ -44,10 +45,11 @@ window.chartRoom = async () => {
     const selected = fixed.filter(largeReceiver);
     const cold = audit(selected);
     const warm = audit(selected);
+    const atlas = [16, 32, 64].map(density => atlasAudit(study.scene.root, selected, density));
     const all = audit(study.nodes);
     check(cold.placements === 50 && cold.triangles === 4312 && !cold.skipped, 'Unexpected receiver set');
     check(before === await draw(true), 'Chart preparation changed room pixels');
-    return { cold, warm, all };
+    return { cold, warm, all, atlas };
   } finally {
     await close();
   }

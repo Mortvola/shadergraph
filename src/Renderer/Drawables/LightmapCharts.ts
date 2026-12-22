@@ -67,9 +67,13 @@ function separated(a: Triangle, b: Triangle) {
   return false;
 }
 
+export function withinChartBudget(mesh: GeometryData) {
+  return mesh.indexCount <= 3 * maxTriangles && mesh.vertexCount <= 3 * maxTriangles;
+}
+
 function build(mesh: GeometryData, angle: number): LightmapCharts {
   const count = mesh.indexCount / 3;
-  if (count > maxTriangles || mesh.vertexCount > 3 * maxTriangles) {
+  if (!withinChartBudget(mesh)) {
     throw new RangeError('Geometry exceeds the lightmap chart preparation budget');
   }
   const positions = new Float32Array(mesh.vertexCount * 4);

@@ -9,7 +9,7 @@ try {
   const report = await runBrowser('tests/performance/chart-room.mjs',
     async ({ evaluate, product }) => ({ product, ...await evaluate('window.chartRoom()') }),
     [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
-  console.log(report);
+  console.log(JSON.stringify(report, null, 2));
 } finally {
   server.close();
 }

@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.4.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.4.2 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. Atlas packing is next.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. Triangle visibility is next.
 
 ## Architecture review
 
@@ -199,14 +199,14 @@ node tests/performance/indirect-study-results.mjs /tmp/indirect-first /tmp/indir
 
 - **R6.4.0 — [Receiver feasibility](rendering-r6.4.0.md) complete.** Selective replay added 37 draws for 50 placements and used 21.94 MiB including the screen target. Full replay added 231 draws and peaked at 72.48 MiB during replacement. Proceed with one 1024² page for large receivers. Keep the remaining placements on probes. Recheck the 32 MiB resident and 64 MiB peak budgets after seam splits, and repeat the timing comparison with real data.
 - **R6.4.1 — [Secondary UV charts](#secondary-uv-charts) complete.** Generate and cache chart-local coordinates independently of material textures and scene placement.
-- **R6.4.2 — Packing.** Start at 32 texels/m within one page. Allocate by transformed area per placement and surface. Store page and UV scale/offset outside the material. Share geometry across differently lit copies. Verify gutters and mip bleed. Report actual coverage and memory and route tiny or over-budget receivers to probes.
+- **R6.4.2 — [Atlas packing](#atlas-packing) complete.** Use one 1024² page at 32 texels/m. Keep mip levels 0–2 and four texels of padding on every side.
 
 #### Secondary UV charts
 
 [lightmapCharts](../src/Renderer/Drawables/LightmapCharts.ts) is a CPU preparation step. Each immutable GeometryData revision weakly owns one cached result for its latest angle setting. Placements, transforms and materials are outside the cache key. Ordinary drawing, mesh loading and playback do no chart work. There are no GPU uploads, saved data changes or inspector controls in this step.
 
 - Visit seeds in source triangle order and grow across oppositely directed pairs of indexed edges. Keep existing vertex splits, extrusion edge/cap boundaries and ambiguous edges as seams. This conservative choice preserves imported FBX polygon splits even on flat surfaces.
-- Project onto the seed plane with a maximum normal deviation of 35° by default (configurable from 0° through 60°). Require positive area and disjoint interiors in float32 UVs. A folded or overlapping candidate can seed another chart. Each chart has its own object-space UV bounds. Coordinates in different charts can coincide until R6.4.2 assigns distinct atlas rectangles.
+- Project onto the seed plane with a maximum normal deviation of 35° by default (configurable from 0° through 60°). Require positive area and disjoint interiors in float32 UVs. A folded or overlapping candidate can seed another chart. Each chart has its own object-space UV bounds. Different charts can share local coordinates because packing assigns them distinct atlas rectangles.
 - Each chart has contiguous vertex and index ranges. The derived streams map split vertices and triangles back to source IDs, preserving corner order for mirrored draws. Use the source triangles for transformed area and the remap to obtain original attributes. Packing uses private copies. Index width follows the split vertex count. Invalid or collapsed triangles appear explicitly in the skipped list and receive no atlas allocation.
 - Limit charts to 256 triangles to bound pairwise overlap checks. The initial per-mesh guard rejects more than 131,072 triangles or 393,216 source vertices before copying input. These are preparation limits only. Handle oversized receivers and missing charts with probe fallback during packing.
 
@@ -220,6 +220,27 @@ The [room audit](../tests/performance/chart-room.mjs) used the R6.4.0 selection 
 One run took 4.1 ms to prepare the selected set and 0.1 ms to revisit it, excluding validation. These are single observations. The 4,312 selected triangles produce 992 separate chart instances. Budget gutters and mip isolation for those instances before assuming the room fits one page. R6.4.0 modeled a single tile per placement.
 
 Run `npm run bench:geometry` for the [chart checks](../tests/rendering/lightmap-charts.mjs) including procedural shapes, binary FBX, mirror winding, seam splits, cache isolation, non-manifold edges, overlapping faces, tiny and degenerate inputs and 32-bit output. Run `node tests/performance/run-chart-room.mjs` with the original project available on port 3000 for the read-only room audit.
+
+#### Atlas packing
+
+[packLightmapAtlas](../src/Renderer/Drawables/LightmapAtlas.ts) accepts a snapshot of eligible placements. The caller supplies a scene-relative key, immutable geometry and world transform for each. Only the placement bindings contain page, normalized UV scale and offset. Their indices match the shared chart list, including separate extrusion edge and cap surfaces. Materials, original texture coordinates and cached chart data remain unchanged.
+
+- Measure transformed triangle area using world-space edge cross products. Estimate chart aspect from the two UV derivatives and normalize scale to maintain requested area density under nonuniform scale, shear and reflection. Translation has no effect.
+- Give the largest world areas priority. Break ties by placement key and chart order. A skyline allocator places each padded rectangle at the lowest available height, then the leftmost column. It never adds another page. Fragmentation can leave unused space.
+- Use probes for collapsed, uncharted, oversized and unplaced regions. A chart requesting fewer than four texels of area or less than one texel on either axis is too small. Area alone left 58 empty rectangles at 32 texels/m in the initial audit. Binding decisions are per chart, so mapped and probe-lit surfaces can share one placement.
+- Align every outer rectangle to four-texel boundaries. Before downsampling, use `lightmapPadding` on each tile's coverage mask to extend valid samples through corners and borders in Manhattan distance order. Empty masks require probe fallback. Downsample with 2 × 2 box filters and stop at mip 2, where one full gutter texel remains. Limit runtime sampling to those three levels with bilinear or trilinear filtering. Wider filters need new padding bounds.
+
+[Music Room measurements](../tests/performance/rendering-r6.4.2.json) use the 50 R6.4.0 placements, totaling 473.85 m² including hidden surfaces. Reserved space counts aligned rectangles and gutters. Covered texels count unique level-zero centers inside mapped triangles before padding.
+
+| Texels/m | Mapped of 992 | Tiny | Page full | Area mapped | Reserved | Covered texels |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 262 | 730 | 0 | 98.43% | 24.57% | 117,748 |
+| 32 | 450 | 542 | 0 | 99.26% | 73.28% | 483,017 |
+| 64 | 25 | 350 | 617 | 46.24% | 94.19% | 897,005 |
+
+At 32 texels/m, 28 placements use only the atlas, 21 use both paths and one uses only probes. Every allocated chart has coverage. The page requires 11,010,048 bytes (10.5 MiB) of RGBA16F payload. The six shared chart streams occupy 50,352 CPU bytes. The padding helper uses two four-byte indices per tile texel plus the input mask. Process one tile at a time. These counts exclude JS metadata, GPU bindings, uploads and frame targets. The measured packing pass took 3 ms with cached charts in one run. R6.6 must measure actual binding and draw costs for 450 mapped charts, preserving batching across placements wherever possible.
+
+Run `npm run bench:geometry` for [packing and filtering tests](../tests/rendering/lightmap-atlas.mjs) and `node tests/performance/run-chart-room.mjs` for the read-only [room audit](../tests/performance/atlas-room.mjs). The CPU test fills gutters from covered samples, checks ownership through each reduction and checks all bilinear taps inside the transformed bounds. The audit verifies unchanged room output. Lighting values, GPU sampling and persistence remain future work.
 
 ### R6.5 — Indirect lighting
 
