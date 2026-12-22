@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.6 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.7 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. [R6.6](rendering-r6.6.md) consumes both in the renderer. Bake management is next.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. [R6.6](rendering-r6.6.md) consumes both in the renderer. [R6.7](rendering-r6.7.md) adds scene bake controls and browser-local persistence. The Music Room review is next.
 
 ## Architecture review
 
@@ -252,7 +252,7 @@ The [runtime implementation and trials](rendering-r6.6.md) cover shared placemen
 
 ### R6.7 — Bake management
 
-Provide explicit bake, cancel, clear and rebake operations with progress and missing, stale, failed and ready states. Persist versioned scene results separately from materials. Include input revisions, settings and dependency identities. Publish complete results atomically only while inputs match. Preserve the previous valid result on cancellation. Discard stale bindings and use live lighting until a matching result is available.
+The [Scene panel controls and storage lifecycle](rendering-r6.7.md) support Preview and Full bakes, cancellation, replacement, clear and automatic restoration. Versioned results live in IndexedDB per project and scene. The editor keeps matching results on cancellation and falls back to live lighting when inputs change. Undo can restore a matching result without rebaking.
 
 | Change | Shadow action | Indirect action |
 | --- | --- | --- |
@@ -262,7 +262,7 @@ Provide explicit bake, cancel, clear and rebake operations with progress and mis
 | Albedo, emission, light intensity, temperature or environment | Reuse unchanged depth for opaque geometry | Invalidate dependent transport |
 | Camera exposure, white balance or tone mapping | Reuse local depth | Reuse scene-linear results |
 
-When bounce dependencies cannot be bounded, mark the whole scene bake stale. Keep runtime invalidation transient. Verify save, reopen, undo, prefab updates, duplicate, deletion and corrupt or incompatible data.
+Bounce dependencies invalidate the entire scene bake. Runtime invalidation is transient. The [browser checks](../tests/rendering/indirect-management.mjs) cover persistence, undo, prefab changes, duplication, deletion and malformed results.
 
 ### R6.8 — Room review
 

@@ -29,10 +29,12 @@ const MainView: React.FC = observer(() => {
   const viewport = useCameraPreview(mainView, scene?.root, graph ? undefined : project.clips);
   const { playback, mode } = viewport;
   const probeRuntime = scene?.probeRuntime;
+  const indirectRuntime = scene?.indirectRuntime;
   const onPreviewChange = React.useCallback((active: boolean) => {
     viewport.onPreviewChange(active);
     probeRuntime?.setPreview(active);
-  }, [viewport.onPreviewChange, probeRuntime]);
+    indirectRuntime?.setPreview(active);
+  }, [viewport.onPreviewChange, probeRuntime, indirectRuntime]);
   const alignmentViewport = React.useMemo(() => graph ? undefined : { renderer: mainView, mode, playback },
     [graph, mainView, mode, playback]);
 

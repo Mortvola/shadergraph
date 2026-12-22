@@ -189,3 +189,12 @@
     overflow-wrap: anywhere;
   }
 }
+
+.indirect {
+  padding: 3px 7px;
+  border-bottom: 1px solid #dce1e6;
+
+  summary {
+    cursor: pointer;
+  }
+}

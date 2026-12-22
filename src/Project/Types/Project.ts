@@ -32,6 +32,7 @@ class Project implements ProjectInterface {
   accessor selectedItem: ProjectItemLike | null = null;
 
   private id?: number;
+  get projectId() { return this.id; }
   readonly clips = new ClipLibrary();
 
   async loadClips() {

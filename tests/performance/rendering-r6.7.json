@@ -1,0 +1,26 @@
+{
+  "product": "Chrome/159.0.8154.113",
+  "jsVersion": "15.9.128.73",
+  "management": {
+    "bakeMs": 4400.5,
+    "restoreMs": 340.2999999523163,
+    "counts": {
+      "draws": 259,
+      "indexed": 257,
+      "bufferWrites": 755,
+      "bufferBytes": 198964,
+      "textureWrites": 0
+    }
+  },
+  "views": [
+    {
+      "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+    },
+    {
+      "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+    },
+    {
+      "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+    }
+  ]
+}

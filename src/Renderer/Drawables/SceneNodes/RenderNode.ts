@@ -32,7 +32,9 @@ class RenderNode implements RenderNodeInterface {
   get hasWorldMotion() { return this.movingWorld; }
 
   setStatic(value: boolean) {
+    if (this.fixedLocal === value) return;
     this.fixedLocal = value;
+    this.onIndirectChange?.();
   }
 
   setTransformMoving(moving: boolean) {
@@ -51,16 +53,19 @@ class RenderNode implements RenderNodeInterface {
     const moving = this.movingLocal || this.transformBound || (this.parentNode?.hasWorldMotion ?? false);
     if (moving === this.movingWorld) return;
     this.movingWorld = moving;
+    this.onIndirectChange?.();
     for (const child of this.nodes) child.refreshMobility();
   }
 
   private localEnabled = true;
+  onIndirectChange?: () => void;
   onEnabledChange?: () => void;
 
   get enabled() { return this.localEnabled; }
   set enabled(value: boolean) {
     if (value === this.localEnabled) return;
     this.localEnabled = value;
+    this.onIndirectChange?.();
     this.onEnabledChange?.();
   }
 

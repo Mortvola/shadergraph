@@ -1,3 +1,4 @@
+import SceneIndirectRuntime from '../SceneIndirectRuntime';
 import SceneProbeRuntime from '../SceneProbeRuntime';
 import SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
 import type EnvironmentProjectItem from '../../Project/Types/EnvironmentProjectItem';
@@ -431,6 +432,9 @@ class Scene implements SceneInterface {
 
   @observable.ref
   accessor probeRuntime: SceneProbeRuntime | undefined;
+
+  @observable.ref
+  accessor indirectRuntime: SceneIndirectRuntime | undefined;
 
   get probeEditPending() {
     return this.transformSavePending || this.propertySavePending || !!this.changedPreview
@@ -2690,7 +2694,12 @@ class Scene implements SceneInterface {
         runInAction(() => { this.environmentRuntime = runtime; });
         store.mainView.environment = runtime;
         const probe = new SceneProbeRuntime(this, store.mainView);
-        runInAction(() => { this.probeRuntime = probe; });
+        const projectId = store.project?.projectId;
+        const indirect = projectId === undefined ? undefined : new SceneIndirectRuntime(this,store.mainView,projectId);
+        runInAction(() => {
+          this.probeRuntime = probe;
+          this.indirectRuntime = indirect;
+        });
       }
       this.renderedScene = this.root
     }
@@ -2707,7 +2716,11 @@ class Scene implements SceneInterface {
         store.mainView.playback = undefined;
       }
       this.probeRuntime?.dispose();
-      runInAction(() => { this.probeRuntime = undefined; });
+      this.indirectRuntime?.dispose();
+      runInAction(() => {
+        this.probeRuntime = undefined;
+        this.indirectRuntime = undefined;
+      });
       if (this.environmentRuntime) {
         if (store.mainView.environment === this.environmentRuntime) store.mainView.environment = undefined;
         this.environmentRuntime.dispose();

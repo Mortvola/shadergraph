@@ -61,6 +61,7 @@ class Parameter implements ParameterHandle {
     if (override !== this.overridden) {
       owner.writes += override ? 1 : -1;
       this.overridden = override;
+      owner.onIndirectChange?.();
       owner.revision++;
     }
     for (let i = 0; i < this.channels.length; i++) {
@@ -86,6 +87,7 @@ class Parameter implements ParameterHandle {
 
 export default class MaterialRuntime implements MaterialHandle {
   readonly slot: Slot;
+  onIndirectChange?: () => void;
   revision = 0;
   writes = 0;
   pose?: Authored;
@@ -138,6 +140,7 @@ export default class MaterialRuntime implements MaterialHandle {
     if (!pose && !this.pose && this.pinned === pinned) return;
     this.pinned = pinned;
     this.pose = pose;
+    this.onIndirectChange?.();
     this.masks = masks;
     this.revision++;
   }
@@ -154,6 +157,7 @@ export default class MaterialRuntime implements MaterialHandle {
     this.fields = undefined;
     this.names = undefined;
     this.writes = 0;
+    this.onIndirectChange?.();
     this.setPose();
     this.revision++;
   }

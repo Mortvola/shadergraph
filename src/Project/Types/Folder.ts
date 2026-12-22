@@ -1,7 +1,8 @@
 import { makeObservable, observable, runInAction } from 'mobx';
 import ProjectItem from './ProjectItem';
 import type { FolderInterface, ProjectInterface, ProjectItemLike} from './types';
-import { ProjectItemType, isFolder } from './types';
+import { lightingRecord } from '../../Scene/IndirectStorage';
+import { ProjectItemType, isFolder, isSceneItem } from './types';
 import Http from '../../Http/src';
 
 class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
@@ -126,6 +127,22 @@ class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
         throw new Error(error.message);
       }
       throw new Error('Could not delete the project item.');
+    }
+
+    // Only retire derived data once the server has accepted deletion.
+    const projectId = this.project.projectId;
+    if (projectId !== undefined) {
+      const cleanup: Promise<unknown>[] = [];
+      const retire = (entry: ProjectItemLike) => {
+        if (isFolder(entry)) entry.items.forEach(retire);
+        else if (isSceneItem(entry) && entry.itemId !== null) {
+          entry.item?.indirectRuntime?.dispose();
+          cleanup.push(lightingRecord(projectId + '/' + entry.itemId,new AbortController().signal,null)
+            .catch(error => console.warn('Could not clear deleted scene lighting',error)));
+        }
+      };
+      retire(item);
+      await Promise.all(cleanup);
     }
 
     runInAction(() => {

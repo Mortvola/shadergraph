@@ -72,6 +72,7 @@ export default class SceneEnvironmentRuntime {
     }, { fireImmediately: true, equals: comparer.shallow });
   }
 
+  get assetRevision() { return this.entry?.item?.revision; }
   get assetId() { return this.authored.assetId; }
   get backgroundMode() { return this.authored.backgroundMode; }
   get status() { return this.state.get().status; }

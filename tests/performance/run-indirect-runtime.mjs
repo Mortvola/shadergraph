@@ -10,13 +10,14 @@ import { editorReads } from './editor-reads.mjs';
 
 assert(argv[2], 'Supply a destination JSON file for the indirect runtime comparison');
 const reference = JSON.parse(await readFile(new URL('./rendering-r4.6.json', import.meta.url), 'utf8'));
+const study = argv.includes('--management') ? 'managementStudy' : 'runtimeStudy';
 const args = [argv[3] === '--reverse', argv.includes('--smoke')];
 const server = editorReads().listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const result = await runBrowser('tests/performance/indirect-runtime.mjs',
     async ({ evaluate, product, jsVersion }) => ({
-      product, jsVersion, ...await evaluate('window.runtimeStudy(' + args.join(',') + ')'),
+      product, jsVersion, ...await evaluate('window.' + study + '(' + args.join(',') + ')'),
     }),
     [omitFont], 'es', 'http://127.0.0.1:' + server.address().port);
   for (const [i, view] of result.views.entries()) {

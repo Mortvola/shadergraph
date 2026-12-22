@@ -101,7 +101,11 @@ class Renderer implements RendererInterface {
 
   get indirectLighting() { return this.indirect?.runtime; }
 
-  async setIndirectLighting(root: SceneNode, bake: IndirectBake, maps = true) {
+  // Only an active bake or saved result needs a runtime dependency check.
+  onIndirectFrame?: () => boolean;
+
+  async setIndirectLighting(root: SceneNode, bake: IndirectBake, maps = true,
+    publication?: { current(): boolean; save?(): Promise<void> }) {
     const revision = ++this.indirectRevision;
     const device = gpu.device;
     const combine = this.combinePass;
@@ -111,8 +115,13 @@ class Renderer implements RendererInterface {
     const runtime = await IndirectRuntime.prepare(device, root, bake, maps);
     try {
       const variants = await combine.prepareIndirect(runtime.layout);
-      if (revision !== this.indirectRevision || gpu.d !== device || root.renderNode.sceneGraph !== this.scene
-        || !runtime.current()) return false;
+      const current = () => revision === this.indirectRevision && gpu.d === device
+        && root.renderNode.sceneGraph === this.scene && runtime.current() && (publication?.current() ?? true);
+      if (!current()) return false;
+      if (publication?.save) {
+        await publication.save();
+        if (!current()) return false;
+      }
       this.clearIndirectLighting();
       const unsubscribe = gpu.onDeviceInvalidated(() => this.clearIndirectLighting());
       this.indirect = { runtime, variants, unsubscribe };
@@ -956,8 +965,9 @@ class Renderer implements RendererInterface {
           this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
         );
 
-        if (this.indirect && !this.indirect.runtime.current()) this.clearIndirectLighting();
-        const indirect = !this.previewCheckerboard && !(this.mode === 'scene' && this.showShadowCascades)
+        const valid = this.onIndirectFrame?.() ?? true;
+        if (valid && this.indirect && !this.indirect.runtime.current()) this.clearIndirectLighting();
+        const indirect = valid && !this.previewCheckerboard && !(this.mode === 'scene' && this.showShadowCascades)
           ? this.indirect : undefined;
         const baked = indirect && { variants: indirect.variants, group: indirect.runtime.render(commandEncoder,
           this.frameBindGroup.bindGroup, this.depthTextureView!, canvasTexture.width, canvasTexture.height) };

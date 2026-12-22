@@ -110,3 +110,37 @@ async function lifecycle(room,root,bake) {
     () => check(false,'Stale receiver installed'), e => check(e.message.includes('Stale'),e.message));
   receiver.resetRuntime();
 }
+
+window.managementStudy = async () => {
+  const { views, management } = await measureTable(1205, async room => {
+    const { study, renderer, draw, device } = room;
+    const { scene } = study;
+    await captureRoom(room);
+    const control = await draw(true);
+    const start = performance.now();
+    const original = scene.indirectRuntime;
+    await original.bake();
+    check(original.status === 'Ready', original.error || 'Bake ' + original.status + ' ' + original.blocked);
+    const bakeMs = performance.now()-start;
+    const image = await draw(true);
+    check(image !== control && renderer.indirectLighting.draws === 6, 'Missing managed lightmaps');
+    const counts = await counters(device.queue,draw);
+    const reopen = performance.now();
+    const playback = renderer.playback;
+    scene.removeScene();
+    renderer.playback = playback;
+    scene.renderScene();
+    const runtime = scene.indirectRuntime;
+    while (runtime.status === 'Loading' || runtime.status === 'Stale') {
+      check(performance.now()-reopen < 10000, runtime.error || 'Restore ' + runtime.status);
+      await draw();
+    }
+    const restoreMs = performance.now()-reopen;
+    check(runtime.status === 'Ready', runtime.error || runtime.status);
+    check(await draw(true) === image, 'Saved indirect lighting did not reproduce the image');
+    await runtime.clear();
+    check(await draw(true) === control, 'Clear did not restore live lighting');
+    return { management: { bakeMs, restoreMs, counts } };
+  });
+  return { management, views: views.map(({ image }) => ({ image })) };
+};

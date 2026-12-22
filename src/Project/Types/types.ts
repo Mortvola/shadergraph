@@ -40,6 +40,7 @@ export enum ProjectItemType {
 }
 
 export interface ProjectInterface {
+  readonly projectId?: number;
   projectItems: FolderInterface | null
 
   selectedItem: ProjectItemLike | null
