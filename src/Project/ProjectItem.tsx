@@ -61,6 +61,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
   const [renameError, setRenameError] = React.useState<string | null>(null);
   const renamePending = React.useRef(false);
   const rowRef = React.useRef<HTMLDivElement>(null);
+  const labelRef = React.useRef<HTMLSpanElement>(null);
   const nameRef = React.useRef<HTMLInputElement>(null);
 
   const handleKeyDown: React.KeyboardEventHandler = async (event) => {
@@ -226,6 +227,10 @@ const ProjectItem: React.FC<PropsType> = observer(({
     <div
       ref={rowRef}
       className={`${styles.item} ${selected ? styles.selected : ''}`}
+      onMouseEnter={event => {
+        const label = labelRef.current;
+        event.currentTarget.title = label && label.scrollWidth > label.clientWidth ? item.name : '';
+      }}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       draggable={draggable}
@@ -256,7 +261,7 @@ const ProjectItem: React.FC<PropsType> = observer(({
               onFocus={handleFocus}
             />
           )
-          : `${item.name}`
+          : <span ref={labelRef} className={styles.name}>{item.name}</span>
       }
       {
         showMenu

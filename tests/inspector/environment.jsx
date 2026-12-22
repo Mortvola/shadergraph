@@ -198,6 +198,36 @@ window.verifyEnvironment = async (projectId, data) => {
     drag(row('Lighting'), 'drop');
     drag(row('Daylight'), 'dragend');
     await until(() => item.parent?.name === 'Lighting', 'Move failed');
+    const folder = item.parent;
+    const longFolder = 'Lighting and reflections for the evening scene';
+    const longAsset = 'DaylightThroughTheWestFacingWindow.hdr';
+    runInAction(() => {
+      folder.name = longFolder;
+      item.name = longAsset;
+    });
+    container.style.width = '180px';
+    await settle();
+    for (const name of [longFolder, longAsset]) {
+      const entry = row(name);
+      const label = entry.querySelector('span');
+      const css = window.getComputedStyle(label);
+      check(css.whiteSpace === 'nowrap' && css.textOverflow === 'ellipsis' && css.overflow === 'hidden'
+        && label.scrollWidth > label.clientWidth && entry.scrollWidth === entry.clientWidth, 'Expected elided name');
+      entry.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      check(entry.title === name, 'Missing full project name');
+      entry.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+    }
+    container.style.width = '640px';
+    for (const name of [longFolder, longAsset]) {
+      const entry = row(name);
+      entry.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      check(!entry.title, 'Unnecessary tooltip after widening project panel');
+    }
+    container.style.width = '384px';
+    runInAction(() => {
+      folder.name = 'Lighting';
+      item.name = 'Daylight';
+    });
     const reopened = await open();
     await until(() => row('Daylight'), 'Missing environment after reopen');
     check(!inspector() && reads === 1, 'Metadata eagerly loaded');
