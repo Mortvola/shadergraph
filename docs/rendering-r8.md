@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**Proposed December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
+**R8.0 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -30,6 +30,8 @@ Use IMG_6762 for a second highlight check. Its framing differs. Reserve IMG_6761
 ## Milestones
 
 ### R8.0 — Establish the comparison method
+
+**Completed December 22, 2026.** See the [R8.0 measurements, tolerances and reproduction steps](rendering-r8.0.md). Run `npm run test:calibration` for offline verification. The mirror-wall and blinds samples stayed unchanged across the direct and Full renders. The under-table sample responded to bounce.
 
 Start with `npm run test:workflow-review` and [repeat the live captures](rendering-r7.7.md#reproduction). Build a small test scene with a known neutral diffuse surface, a gray ramp and matched legacy and PBR surfaces. Use one physical light at known distances and angles. Include a dark frame and a neutral light control.
 

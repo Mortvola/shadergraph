@@ -1,9 +1,10 @@
-/* global window, document, performance, fetch, File, AbortController, setTimeout, crypto */
+/* global window, document, performance, fetch, File, crypto */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { runInAction } from 'mobx';
 import { useCameraReference } from '../../src/Scene/CameraReference';
-import { captureOutput, differences } from '../../src/Scene/OutputCapture';
+import { captureFrame } from './capture-frame.mjs';
+import { differences } from '../../src/Scene/OutputCapture';
 import { capturePresetLight } from '../../src/Scene/PresetTargets';
 import { referenceFor } from '../../src/Scene/SceneObjectReference';
 import { check, settle, type } from '../inspector/input.mjs';
@@ -21,17 +22,9 @@ function Reference({ scene }) {
   }}>{reference?.overlay}</div></>;
 }
 
-async function capture({ renderer, study, draw }) {
-  // The fixture submits frames manually, including the stabilization frames.
+async function capture(room) {
   const start = performance.now();
-  let result, error;
-  captureOutput(renderer,study.scene.root,1,new AbortController().signal)
-    .then(value => { result = value; }, reason => { error = reason; });
-  while (!result && !error) {
-    await draw();
-    await new Promise(resolve => setTimeout(resolve,1));
-  }
-  if (error) throw error;
+  const result = await captureFrame(room);
   const captureMs = elapsed(start);
   const digest = await crypto.subtle.digest('SHA-256',await result.image.arrayBuffer());
   const hash = Array.from(new Uint8Array(digest),v => v.toString(16).padStart(2,'0')).join('');

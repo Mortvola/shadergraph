@@ -80,8 +80,8 @@ async function coverage(room, rects) {
   }
 }
 
-window.indirectReview = async (reverse, audit = false, workflow) => {
-  const clean = await cleanSurfaces(true);
+window.indirectReview = async (reverse, audit = false, workflow, { original = false, timing = true } = {}) => {
+  const clean = await cleanSurfaces(!original);
   const room = await openRoom(true);
   const { renderer, study, draw, close, copy } = room;
   const { scene } = study;
@@ -115,11 +115,19 @@ window.indirectReview = async (reverse, audit = false, workflow) => {
     for (const moving of [false,true]) motion[mode].push(await time(room,table.transformRuntime,moving));
   }
   try {
-    check(clean.replaced.size === 5 && !renderer.environment.intensity && !renderer.probeBinding,'Night inputs');
+    check(clean.replaced.size === clean.expected && !renderer.environment.intensity && !renderer.probeBinding,
+      'Night inputs');
     check(renderer.scene.getLights().length === 3 && [lamp,upper,passage].every(n => n.active),'Night lights');
     const light = lamp.sceneObject.components.Light;
     light.applyModifications({ ...light.toDescriptor(), lightingMode: 'Physical', luminousFlux: 1800,
       useTemperature: true, temperatureK: 3000, color: [1,1,1,1] },true);
+    if (original) {
+      for (const [i,name] of names.entries()) {
+        select(name);
+        await sample(i,'original');
+      }
+      return { views, images };
+    }
     for (const n of [...study.nodes,lamp]) if (n !== table && !n.isAncestor(table)) {
       n.sceneObject.updateComponent('Transform',{ static: true },false);
     }
@@ -131,7 +139,7 @@ window.indirectReview = async (reverse, audit = false, workflow) => {
       if (audit) views[i].coverage = await coverage(room,views[i].rects);
     }
     if (audit) return { views, images };
-    if (!reverse) await trial('direct');
+    if (timing && !reverse) await trial('direct');
     const start = performance.now();
     // Bake twice at different poses. Identical payload checksums rule out an
     // imprint even where the live table and its direct shadow hide the floor.
@@ -169,6 +177,7 @@ window.indirectReview = async (reverse, audit = false, workflow) => {
       }
       check(await draw(true) === images['baked-'+(i+1)],'Spill did not restore');
     }
+    if (!timing) return { views, images };
     const shadow = await tableStudy(room,() => draw(true),pixels,'table');
     await trial('baked');
     check(runtime.status === 'Ready' && renderer.indirectLighting === active

@@ -1,8 +1,8 @@
 # Rendering design and implementation plan
 
-**Status — [R7 Music Room workflow review complete](rendering-r7.7.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R8.0 lighting calibration baseline complete](rendering-r8.0.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
-**Recommended sequence.** Start [R8 lighting and material calibration](rendering-r8.md) with controlled comparisons. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
+**Recommended sequence.** Use the [R8.0 controls](rendering-r8.0.md) to investigate entrance lighting and shaded surfaces separately. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
 ## Evidence from the Music Room
 
@@ -443,7 +443,7 @@ See the [R7 project document](rendering-r7.md) for ownership, implementation ord
 
 See the [R8 project document](rendering-r8.md) for controls, experiments and acceptance criteria.
 
-- [ ] **R8.0** — Establish photographic comparison metrics and controlled test scenes.
+- [x] **[R8.0](rendering-r8.0.md)** — Establish photographic comparison metrics and controlled test scenes.
 - [ ] **R8.1** — Isolate the orange entrance lighting.
 - [ ] **R8.2** — Identify the source of cool shaded surfaces.
 - [ ] **R8.3** — Calibrate diffuse lighting, bounce and camera response.
@@ -472,4 +472,4 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** [R8.0](rendering-r8.md#r80--establish-the-comparison-method) establishes the comparison method using the [R7.7 matched views](rendering-r7.7.md). Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
+**Next step.** [R8.1](rendering-r8.md#r81--isolate-the-orange-entrance) isolates the entrance fixture and adjoining-room spill. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
