@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**R8.3 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
+**R8.4 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -66,6 +66,8 @@ Use the R8.1 and R8.2 findings together. Correct confirmed calculation errors wi
 **Exit criteria.** One shared setup improves both entrance and shaded-region measurements beyond R8.0 uncertainty without losing score detail, clipping the doorway or flattening floor contact. Report unresolved tradeoffs if no candidate passes. Keep the prior control available.
 
 ### R8.4 — Calibrate material reflections and highlights
+
+**Completed December 22, 2026.** [Compare the probe variants](rendering-comparisons/reflection/index.html) and see the [R8.4 measurements and placement settings](rendering-r8.4.md). Keep the table probe optional. The piano, leather and alternate tabletop highlight remain limited.
 
 Freeze diffuse lighting. Check the reflected surroundings, material model, roughness map encoding, normal detail and coat on the wood, piano and leather. Compare local reflections off and on separately. Inspect highlight position, width, peak and movement through a short camera translation. Use IMG_6762 as a visual cross-check. Record any geometry limitation separately.
 

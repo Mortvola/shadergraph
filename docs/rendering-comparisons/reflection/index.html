@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Room · Material reflections</title>
+<style>
+  :root { color-scheme: dark; background: #161615; color: #f5ede0; font: 15px/1.45 system-ui; }
+  body { margin: 2vh auto; max-width: min(1400px, 104vh); padding: 0 16px; }
+  header, nav, aside { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  h1 { font: 30px Georgia,serif; margin: 8px 0; }
+  select, button { color:inherit; background:#302e29; border:1px solid #716858; border-radius:6px;
+    font:inherit; cursor:pointer; padding:6px 10px; }
+  input { accent-color:#f2bb78; }
+  #divider { flex:1; min-width:60px; }
+  figure { position:relative; margin:12px 0; aspect-ratio:4/3; overflow:hidden; background:#242420; }
+  img, figure div { position:absolute; inset:0; width:100%; }
+  #before { clip-path:inset(0 calc(100% - var(--cut)) 0 0); }
+  figure::after { content:""; position:absolute; inset-block:0; left:var(--cut); border-left:2px solid #fffc; }
+  figure.zoom img { transform:scale(2); transform-origin:var(--focus); }
+  p { color:#c9beb0; }
+</style>
+<header>
+  <h1>Music Room · Material reflections</h1>
+  <select id="view" aria-label="Reference camera">
+    <option>Piano and score</option><option>Map and stool</option><option>Entrance and sofa</option>
+  </select>
+</header>
+<nav>
+  <select id="control" aria-label="Left image">
+    <option value="../diffuse/direct">Reflections off</option><option value="control">Room-wide probe</option>
+  </select>
+  <label><input type="checkbox" id="zoom"> Inspect detail</label>
+  <strong>Table probe</strong>
+</nav>
+<figure>
+  <div><img id="after" alt="Calibrated reflection around the coffee table"></div>
+  <div id="before"><img alt="Comparison view"></div>
+</figure>
+<aside>
+  <button id="left">Reflections off</button>
+  <input type="range" id="divider" aria-label="Left image coverage" value="50">
+  <button id="right">Table probe</button>
+</aside>
+<p>Move the divider or choose a side to see the full frame. Both sides use +0.5 EV, 3000 K and the same camera pose.</p>
+<p id="note"></p>
+<p id="detail"></p>
+<script>
+  const get = id => document.getElementById(id);
+  const figure = document.querySelector('figure');
+  function split(value) {
+    get('divider').value = value;
+    figure.style.setProperty('--cut', value + '%');
+  }
+  function show() {
+    const i = get('view').selectedIndex;
+    const control = get('control');
+    const suffix = '-' + (i+1) + '.webp';
+    get('after').src = 'wider' + suffix;
+    get('before').firstChild.src = control.value + suffix;
+    get('left').textContent = control.selectedOptions[0].textContent;
+    figure.style.setProperty('--focus', ['64% 69%', '55% 70%', '66% 65%'][i]);
+    figure.classList.toggle('zoom', get('zoom').checked);
+    get('detail').textContent = [
+      'Check the veneer, piano case and reflections on the instrument case.',
+      'Compare the drawer, turned legs and upholstered seat.',
+      'Inspect the bright edge on the tabletop. The sofa still lacks the photographed creases.'
+    ][i];
+    get('note').textContent = control.selectedIndex
+      ? 'The room-wide probe uses the original ceiling and fixture. The table probe uses isolated PBR finishes overhead.'
+      : 'The left shows R8.3. Disabling the table probe reproduced these same three views.';
+  }
+  get('control').onchange = get('view').onchange = get('zoom').onchange = show;
+  get('left').onclick = () => split(100);
+  get('right').onclick = () => split(0);
+  get('divider').oninput = e => split(e.target.value);
+  get('view').selectedIndex = 2;
+  split(50);
+  show();
+</script>
+</html>

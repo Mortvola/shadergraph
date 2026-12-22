@@ -27,7 +27,7 @@ function detail(display) {
   return round(sum/(2*(w-1)*(h-1)));
 }
 
-window.diffuse = async mode => {
+window.diffuse = async (mode,review) => {
   const fetch = window.fetch;
   const replaced = new Set();
   if (mode !== 'control') window.fetch = async (url,options) => {
@@ -60,6 +60,14 @@ window.diffuse = async mode => {
         frames.push({ i,step,metadata,png,patches });
         if (step === 'exposure') images[step+'-'+(i+1)] = await room.draw(true);
       }
+    }
+    if (review) {
+      upper.lightRuntime.color = upperColor;
+      passage.lightRuntime.color = passageColor;
+      return review(room,i => {
+        select(names[i]);
+        scene.defaultCameraNode.sceneObject.components.Camera.applyModifications({ exposureEV: ev },true);
+      });
     }
     if (mode === 'control') await capture('control');
     upper.renderNode.enabled = passage.renderNode.enabled = false;
