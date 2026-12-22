@@ -198,3 +198,20 @@
     cursor: pointer;
   }
 }
+
+.presetEditor {
+  display: grid;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  select, input {
+    max-width: 100%;
+  }
+}

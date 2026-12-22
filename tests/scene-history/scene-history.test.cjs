@@ -12117,3 +12117,113 @@ test('lighting preview switches against the live baseline, isolates instances an
     await db.end();
   }
 });
+
+test('apply lighting commits definitions and sparse nested overrides atomically with one undo', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const source = await createScene(db, 'Light source');
+    const base = await PropertyScene.fromDescriptor(source);
+    await base.setComponentPresence(base.root, 'Light', componentDefinitions.lightProperties.decode());
+    const rig = await createScene(db, 'Light rig');
+    const nested = await PropertyScene.fromDescriptor(rig);
+    await nested.instantiatePrefab(source.id, nested.root);
+    const world = await createScene(db, 'Apply lights');
+    const scene = await PropertyScene.fromDescriptor(world);
+    const add = (name, lightType) => scene.addChild({ type: 'Light', props: { toDescriptor: () =>
+      ({ lightingMode: 'Physical', lightType, castShadows: false }) } }, name, scene.root);
+    const spot = await add('Spot', 'spot');
+    const sun = await add('Sun', 'directional');
+    await scene.instantiatePrefab(rig.id, scene.root);
+    await scene.instantiatePrefab(rig.id, scene.root);
+    const [left, right] = scene.root.children.slice(2).map(n => n.children[0]);
+    const props = n => n.sceneObject.components.Light;
+    scene.setComponentProperty(left, editing.lightTarget(props(left), 'linear'), 0.25);
+    await scene.pendingSaves;
+    const capture = (n, id) => targets.capturePresetLight(n, references.referenceFor(scene.root, n), id, true);
+    const list = [
+      { ...capture(spot, 'spot'), luminousFlux: 1345, temperatureK: 3200, useTemperature: true },
+      { ...capture(sun, 'sun'), illuminance: 333 },
+      { ...capture(left, 'left'), color: [1,0.2,0.3,1] },
+    ];
+    const night = { version: 1, id: 'night', name: 'Night', lights: list };
+    await scene.setLightingPresets([night,
+      { ...night, id: 'off', name: 'Off', lights: [list[0], { ...list[2], enabled: false }] },
+      { ...night, id: 'dim', name: 'Dim', lights: [{ ...list[2], intensity: 0.25 }] },
+    ]);
+    assert.deepEqual([...scene.saveErrors], []);
+    const prior = scene.sceneUndo.length;
+    for (const [id, reason] of [['off', /enablement/], ['dim', /multiplier/]]) {
+      assert.ok(scene.lightingPreview.start(id));
+      await scene.applyLightingPreset(id);
+      assert.match(scene.saveErrors.get('apply-lighting'), reason);
+      assert.equal(scene.lightingPreview.activeId, undefined);
+      assert.equal(scene.sceneUndo.length, prior);
+      assert.equal(spot.lightRuntime.luminousFlux, 800);
+    }
+    const apply = body => request('PATCH', '/api/scenes/' + world.id + '/lighting-presets/apply', body);
+    const expected = [spot, left].map((node, i) => ({
+      target: list[i * 2].target, objectId: node.sceneObject.id,
+      layers: [scene.objects.get(node.sceneObject.id).components.get('Light'),
+        ...inheritance.placementLayers(node).map(layer =>
+          scene.savedOverride(layer.entry.modifier, layer.pathId, 'Light'))],
+    }));
+    const unsupported = { expected, presetId: 'off', expectedRevision: scene.lightingPresetsRevision };
+    assert.equal((await apply(unsupported)).status, 422);
+    assert.equal((await apply({ ...unsupported, token: 'invalid' })).status, 422);
+    assert.equal((await apply({ expected, token: 'invalid' })).status, 409);
+    assert.equal((await apply({ ...unsupported, expectedRevision: 0 })).status, 409);
+    const stale = await PropertyScene.fromDescriptor(world);
+    assert.ok(scene.lightingPreview.start('night'));
+    assert.equal(capture(spot, 'spot').luminousFlux, 800);
+    await scene.applyLightingPreset('night');
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.lightingPreview.activeId, undefined);
+    assert.equal(scene.sceneUndo.length, prior + 1);
+    assert.equal(scene.undoSceneLabel, 'Undo Apply Lighting Preset');
+    const verify = (s, applied) => {
+      const local = targets.presetTargets(s.root, list).map(m => m.node);
+      assert.equal(props(local[0]).luminousFlux, applied ? 1345 : 800);
+      assert.equal(local[0].lightRuntime.temperatureK, applied ? 3200 : 6500);
+      assert.equal(props(local[0]).useTemperature, applied);
+      assert.equal(props(local[0]).castShadows, false);
+      assert.equal(props(local[1]).illuminance, applied ? 333 : 100);
+      assert.deepEqual([...props(local[2]).color], applied ? list[2].color : [1,1,1,1]);
+      const layer = inheritance.placementLayers(local[2]).at(-1);
+      const override = layer.entry.modifier.modifications.get(layer.pathId).sceneObject.Light;
+      assert.deepEqual(structuredClone(mobx.toJS(override)), { linear: 0.25, ...(applied && {color: list[2].color}) });
+    };
+    verify(scene, true);
+    verify(await PropertyScene.fromDescriptor(world), true);
+    assert.deepEqual([...props(right).color], [1,1,1,1]);
+    await scene.applyLightingPreset('night');
+    assert.equal(scene.sceneUndo.length, prior + 1);
+    await stale.applyLightingPreset('night');
+    assert.match(stale.saveErrors.get('apply-lighting'), /changed/i);
+    verify(stale, false);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([...scene.saveErrors], []);
+    verify(scene, false);
+    verify(await PropertyScene.fromDescriptor(world), false);
+    await scene.stepSceneHistory('redo');
+    assert.deepEqual([...scene.saveErrors], []);
+    verify(scene, true);
+    const competing = await PropertyScene.fromDescriptor(world);
+    const target = targets.presetTargets(competing.root, list)[1].node;
+    competing.setComponentProperty(target, editing.lightTarget(props(target), 'illuminance'), 88);
+    await competing.pendingSaves;
+    await scene.stepSceneHistory('undo');
+    assert.match(scene.saveErrors.get('scene-history'), /changed/i);
+    assert.equal(scene.sceneUndo.length, prior + 1);
+    const reloaded = await PropertyScene.fromDescriptor(world);
+    const actual = targets.presetTargets(reloaded.root, list).map(m => props(m.node));
+    assert.equal(actual[0].luminousFlux, 1345);
+    assert.equal(actual[1].illuminance, 88);
+    assert.deepEqual([...actual[2].color], list[2].color);
+  } finally {
+    await db.end();
+  }
+});

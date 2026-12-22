@@ -2,7 +2,7 @@ import LightingPreview from '../LightingPreview';
 import {
   readLightingPresets, validateLightingPresets, type LightingPreset, type LightingPresetState,
 } from '../LightingPresets';
-import { presetTargets } from '../PresetTargets';
+import { applyIssues, presetTargets } from '../PresetTargets';
 import SceneIndirectRuntime from '../SceneIndirectRuntime';
 import SceneProbeRuntime from '../SceneProbeRuntime';
 import SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
@@ -207,7 +207,8 @@ type EnvironmentChange =
   | { field: 'assetId', value: number | null }
   | { field: 'backgroundMode', value: SceneEnvironment['backgroundMode'] }
   | { field: EnvironmentNumericField, value: number };
-type SceneEdit = { kind: 'lighting-presets', token: string } | SelectionEdit | EnvironmentEdit
+type SceneEdit = { kind: 'apply-lighting', preset: LightingPreset, token: string }
+  | { kind: 'lighting-presets', token: string } | SelectionEdit | EnvironmentEdit
   | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
   | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
@@ -493,6 +494,66 @@ class Scene implements SceneInterface {
     return state.historyToken;
   }
 
+  async applyLightingPreset(id: string) {
+    const preset = this.lightingPresets.find(p => p.id === id);
+    if (!preset || this.lightingPreview.blocked) return;
+    this.lightingPreview.exit();
+    this.finishPropertyEdits();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      await this.saves.enqueue('apply-lighting', 'Could not apply lighting.', async () => {
+        const token = await this.persistAppliedLighting(preset);
+        if (token) this.recordSceneEdit({ kind: 'apply-lighting', preset, token }, 'Apply Lighting Preset');
+      });
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
+
+  private async persistAppliedLighting(preset: LightingPreset, token?: string) {
+    if (!this.root || this.rootStack.length !== 1) throw new Error('Return to the scene to apply lighting.');
+    const { issues, matches } = applyIssues(this.root, preset);
+    if (issues.length) throw new Error(issues.join(' '));
+    const type = ComponentType.Light;
+    const slots = matches.map((match, i) => {
+      if (match.status !== 'resolved') throw new Error('Missing light.');
+      const node = match.node;
+      const objectId = node.sceneObject.id;
+      const components = this.objects.get(objectId)?.components;
+      const base = components?.get(type);
+      if (!components || !base) throw new Error('The light component is missing.');
+      const layers = placementLayers(node);
+      const owner = layers.at(-1);
+      const expected = {
+        objectId, target: preset.lights[i].target,
+        layers: [base, ...layers.map(layer => this.savedOverride(layer.entry.modifier, layer.pathId, type))],
+      };
+      const propagate = this.preparePropagation(objectId, type, owner ? node : undefined);
+      return { expected, propagate, components, owner };
+    });
+    const response = await Http.patch<unknown, {
+      values: (Record<string, unknown> | null)[], historyToken?: string,
+    }>(`/api/scenes/${this.id}/lighting-presets/apply`, {
+      expected: slots.map(slot => slot.expected),
+      ...(token ? { token } : { presetId: preset.id, expectedRevision: this.lightingPresetsRevision }),
+    });
+    if (!response.ok) throw new Error(await response.errorMessage('The lighting edit was rejected.'));
+    const { values, historyToken } = await response.body();
+    if (historyToken) runInAction(() => {
+      for (const [i, { owner, components, expected, propagate }] of slots.entries()) {
+        const value = values[i];
+        if (comparer.structural(value, expected.layers.at(-1))) continue;
+        if (owner) {
+          const props = owner.entry.modifier.getModificationEntry(owner.pathId).sceneObject;
+          if (value) props[type] = value;
+          else delete props[type];
+        } else if (value) components.set(type, value);
+        propagate();
+      }
+    });
+    return historyToken;
+  }
+
   get activeProbe() { return this.probeState.activeProbe; }
   get activeProbeRevision() { return this.probeState.activeProbeRevision; }
   get activeProbeNode() { return this.probeBinding.node; }
@@ -681,7 +742,8 @@ class Scene implements SceneInterface {
   }
 
   private historyAvailable(edit: RecordedSceneEdit | undefined) {
-    return !!edit && (this.rootStack.length === 1 || (edit.kind !== 'default-camera' && edit.kind !== 'environment'));
+    return !!edit && (this.rootStack.length === 1 || (edit.kind !== 'default-camera' && edit.kind !== 'environment'
+      && edit.kind !== 'lighting-presets' && edit.kind !== 'apply-lighting'));
   }
 
   get canUndoScene() {
@@ -1776,6 +1838,10 @@ class Scene implements SceneInterface {
             throw new Error('The scene environment changed since this edit.');
           }
           await this.persistEnvironment(reverting ? edit.before : edit.after);
+        } else if (edit.kind === 'apply-lighting') {
+          const token = await this.persistAppliedLighting(edit.preset, edit.token);
+          if (!token) throw new Error('Could not replay the lighting edit.');
+          edit.token = token;
         } else if (edit.kind === 'lighting-presets') {
           const token = await this.persistLightingPresets({ token: edit.token });
           if (token) edit.token = token;

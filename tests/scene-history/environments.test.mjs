@@ -61,6 +61,13 @@ test('the server validates with the same versioned Radiance implementation as th
   assert.deepEqual(validator, await readFile('src/Environment/Radiance.ts'));
 });
 
+test('lighting preset controls capture, manage, preview and apply authored scene lights', async () => {
+  const { id, rootFolder } = await request('POST', 'projects');
+  const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Lights' });
+  await runBrowser('tests/inspector/lighting-presets.jsx', ({ evaluate }) =>
+    evaluate(`window.verifyLightingPresets(${id}, ${scene.itemId})`), [omitFont], 'es', origin);
+});
+
 test('reject invalid uploads and roll back a failed folder association without leaving files', async () => {
   const { rootFolder } = await request('POST', 'projects');
   const bytes = compassPanorama();

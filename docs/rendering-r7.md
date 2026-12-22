@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.2.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.2.2 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. Creation and management follow in R7.2.2.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application.
 
 ## R7.0 — Ownership and delivery
 
@@ -55,11 +55,22 @@ Open a scene containing saved presets and choose **Lighting preview** in the Sce
 
 Run `npm run test:scene-history` for preset switches, restoration, interruption, placement repair and undo. Run `npm run test:indirect` and `npm run test:environments` for the selector, WebGPU lighting, bake reuse and reflection capture lifetime.
 
-### Remaining preset work
+### R7.2.2 — Authoring
 
-- **R7.2.2 — Authoring.** Add create from selected lights, rename, duplicate, update, delete, preview and exit actions. Distinguish updating a preset from changing scene lights. An explicit **Apply to Scene** action commits supported values through normal property and prefab override commands as one undoable edit. Restore preview first and reject the whole operation if any field lacks an authored equivalent. Never silently map light enablement to node activation. Show which fields prevent application.
+Choose **Lighting presets…** in the Scene panel. The first preset opens directly in the light picker. For subsequent presets choose **New preset**. Enter a unique name, choose lights by their hierarchy paths and select **Save preset**. The current light selection is checked initially. **Select all** includes inactive placements. **Light On** controls the light during preview independently of its parent and children.
 
-Keep [indirect lighting validity](../src/Scene/SceneIndirectRuntime.ts) and normal shadow dirty tracking in effect when applying a preset. Never trigger an automatic rebake.
+| Action | Result |
+| --- | --- |
+| Rename, Duplicate, Delete | Edit the scene's preset list. Duplication creates a new preset ID. Deletion requires confirmation. |
+| Preview, Exit preview | Temporarily change live lighting and restore it without creating history. |
+| Update from Scene | Recapture selected lights from authored properties, including prefab overrides. Preserve entry IDs for retained lights. Omitted entries are removed. |
+| Apply to Scene | Exit preview and write supported values to the referenced placements as one undoable scene edit. Camera settings and node activation stay unchanged. |
+
+The [preset editor](../src/Scene/LightingPresetEditor.tsx) captures color, temperature settings and physical intensity in lumens or lux. Legacy intensity starts at 1. A disabled light or a legacy intensity multiplier other than 1 has no matching authored field. The editor identifies those entries and blocks application of the entire preset. Missing and incompatible placements can be repaired through **Lighting preview**.
+
+Deploy the companion game-server with the editor. R7.2.2 uses the R7.2.0 database schema. The new `PATCH /api/scenes/:id/lighting-presets/apply` endpoint checks the preset revision, placement identities, base properties and all override layers in a transaction. It derives changes from the stored preset, preserves unrelated properties and creates overrides only for differences. Undo and redo verify the expected state against a server-issued history token. Reapplying identical values adds no history. Normal [indirect lighting validity](../src/Scene/SceneIndirectRuntime.ts) and shadow updates continue without an automatic rebake.
+
+Run `npm run test:environments` for the [browser workflow](../tests/inspector/lighting-presets.jsx) and `npm run test:scene-history` for atomic application, stale writes, nested instances, reload and history.
 
 **Acceptance.** Exercise A → B → exit with overlapping and disjoint targets, a pre-existing runtime adjustment, two instances of one prefab, a disabled parent and a camera switch. Verify exact restoration, unchanged undo and redo stacks and zero preview saves. Test reparent, prefab conversion, removal, undo, reload and scene copy without retargeting by name. Check one-step authored undo and redo, incompatible data, interrupted preview and static versus movable light changes.
 

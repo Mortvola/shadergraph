@@ -34,3 +34,36 @@ export function copyLightingPresets(
   validateLightingPresets(lightingPresets);
   return { lightingPresets, lightingPresetsRevision: 0 };
 }
+
+// Capture authored values, even while another preset owns the live channels.
+export function capturePresetLight(
+  node: SceneNode, target: SceneObjectReference, id: string, enabled: boolean,
+): PresetLight {
+  const light = node.sceneObject.components.Light as LightProps | undefined;
+  if (!light) throw new Error('The selected light has been removed.');
+  const { lightType, lightingMode, useTemperature, temperatureK } = light;
+  const common = { id, target, enabled, color: [...light.color], useTemperature, temperatureK };
+  if (lightingMode === 'Legacy') return { ...common, lightingMode, lightType, intensity: 1 };
+  return lightType === 'directional'
+    ? { ...common, lightingMode, lightType, illuminance: light.illuminance }
+    : { ...common, lightingMode, lightType, luminousFlux: light.luminousFlux };
+}
+
+export function applyIssues(root: SceneNode, preset: LightingPreset) {
+  const issues: string[] = [];
+  const matches = presetTargets(root, preset.lights);
+  for (const [i, match] of matches.entries()) {
+    const light = preset.lights[i];
+    const label = 'Light ' + (i + 1);
+    if (match.status !== 'resolved') {
+      issues.push(label + ' · ' + match.status + ' target. Repair it in Lighting preview.');
+      continue;
+    }
+    const name = match.node.sceneObject.name.get() || label;
+    if (!light.enabled) issues.push(name + ' has Light On unchecked. Light enablement is preview only.');
+    if (light.lightingMode === 'Legacy' && light.intensity !== 1) {
+      issues.push(name + ' has a legacy intensity multiplier. Only 1 can be applied.');
+    }
+  }
+  return { issues, matches };
+}

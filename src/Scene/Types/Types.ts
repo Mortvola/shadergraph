@@ -65,6 +65,7 @@ export interface SceneInterface {
   readonly lightingPreview: LightingPreview;
   readonly lightingPresets: readonly LightingPreset[];
   readonly lightingPresetsRevision: number;
+  applyLightingPreset(id: string): Promise<void>;
   setLightingPresets(presets: readonly LightingPreset[]): Promise<void>;
   readonly activeProbe: SceneObjectReference | null;
   readonly activeProbeRevision: number;
