@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.7 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.8 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. [R6.6](rendering-r6.6.md) consumes both in the renderer. [R6.7](rendering-r6.7.md) adds scene bake controls and browser-local persistence. The Music Room review is next.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. [R6.6](rendering-r6.6.md) consumes both in the renderer. [R6.7](rendering-r6.7.md) adds scene bake controls and browser-local persistence. The [Music Room review](rendering-r6.8.md) closes R6 with performance and calibration work still open.
 
 ## Architecture review
 
@@ -266,4 +266,4 @@ Bounce dependencies invalidate the entire scene bake. Runtime invalidation is tr
 
 ### R6.8 — Room review
 
-Compare all three night views and playback against R6.0. Inspect the orange entry, cool blinds and sofa, score, piano, stool feet, ceiling and both paths from the adjacent room. Verify distinct shading on two placements sharing a material, no permanent table shadow, explicit stale data after a wall edit and playback from saved results without recomputation. Record costs, limitations and remaining visual differences.
+The [room review](rendering-r6.8.md) and [interactive comparison](rendering-comparisons/bounce/index.html) cover all three night views. Full bakes at two table positions produced identical data. The restored result separates furniture from the floor, but the entrance remains orange and the blinds and upholstery remain cool. Keep baking optional pending receiver coverage, material calibration and GPU timing work.

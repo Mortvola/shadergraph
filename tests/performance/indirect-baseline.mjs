@@ -6,7 +6,7 @@ import { names } from './room-fixture.mjs';
 import { measureTable } from './table-baseline.mjs';
 import { measureMotion } from './table-review.mjs';
 
-function meanChannels(data, [x, y, w, h]) {
+export function meanChannels(data, [x, y, w, h]) {
   const sum = [0, 0, 0];
   for (let j = y; j < y + h; j++) {
     for (let i = x; i < x + w; i++) {

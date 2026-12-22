@@ -12,7 +12,7 @@ const round = x => +x.toFixed(5);
 
 // Untimed inspection only. Read the actual scene texture before the display
 // transform, without adding copy flags or readbacks to production resources.
-export async function scenePixels({ device, renderer, copy }) {
+export async function scenePixels({ device, renderer, copy }, view = renderer.screenTextureView) {
   const { width, height } = copy;
   const size = width * height * 16;
   const pixels = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
@@ -37,7 +37,7 @@ export async function scenePixels({ device, renderer, copy }) {
     pass.setBindGroup(0, device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
       entries: [
-        { binding: 0, resource: renderer.screenTextureView },
+        { binding: 0, resource: view },
         { binding: 1, resource: { buffer: pixels } },
       ],
     }));

@@ -44,7 +44,7 @@ export async function retired(bytes) {
 
 // Compare identical geometry with and without only the table subtree's
 // shadow submissions. A moving silhouette alone cannot pass this check.
-async function tableStudy({ study, draw }, capture, pixels, prefix) {
+export async function tableStudy({ study, draw }, capture, pixels, prefix) {
   const node = study.scene.root.children.find(n => n.sceneObject.name.get() === 'Coffee table');
   const casters = [];
   function visit(child) {

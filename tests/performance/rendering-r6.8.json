@@ -1,0 +1,1950 @@
+{
+  "control": {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "room": {
+      "placements": 1205,
+      "shapes": {
+        "Cube": 351,
+        "cylinder": 181,
+        "sphere": 401,
+        "box": 196,
+        "lathe": 76
+      },
+      "batches": 251,
+      "surfaces": 95,
+      "triangles": 177560,
+      "uniqueTriangles": 33920,
+      "bufferBytes": 1354440
+    },
+    "controls": 16,
+    "motion": [
+      {
+        "timing": {
+          "samples": 21,
+          "medianMs": 13.042,
+          "p95Ms": 23.593,
+          "geometry": {
+            "samples": 21,
+            "medianMs": 5.964,
+            "p95Ms": 9.11
+          },
+          "lighting": {
+            "samples": 21,
+            "medianMs": 9.044,
+            "p95Ms": 14.811
+          }
+        },
+        "playback": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 1.9,
+            "p95Ms": 2.5
+          },
+          "over25ms": 0,
+          "drainMs": 11.9,
+          "elapsedMs": 3012.6
+        },
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "layers": 0,
+        "submissions": []
+      },
+      {
+        "timing": {
+          "samples": 21,
+          "medianMs": 15.925,
+          "p95Ms": 21.561,
+          "geometry": {
+            "samples": 21,
+            "medianMs": 7.274,
+            "p95Ms": 10.027
+          },
+          "lighting": {
+            "samples": 21,
+            "medianMs": 10.813,
+            "p95Ms": 15.794
+          }
+        },
+        "playback": {
+          "interval": {
+            "samples": 180,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "host": {
+            "samples": 180,
+            "medianMs": 2.8,
+            "p95Ms": 3.8
+          },
+          "over25ms": 0,
+          "drainMs": 21,
+          "elapsedMs": 3020.7
+        },
+        "writes": {
+          "draws": 1166,
+          "indexed": 1164,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "layers": 5,
+        "submissions": [
+          {
+            "point": 0,
+            "label": "Point light shadow face 4",
+            "runs": 90,
+            "instances": 177
+          },
+          {
+            "point": 0,
+            "label": "Point light shadow face 6",
+            "runs": 236,
+            "instances": 654
+          },
+          {
+            "point": 1,
+            "label": "Point light shadow face 1",
+            "runs": 183,
+            "instances": 471
+          },
+          {
+            "point": 1,
+            "label": "Point light shadow face 4",
+            "runs": 143,
+            "instances": 404
+          },
+          {
+            "point": -1,
+            "label": "Spot light shadow",
+            "runs": 261,
+            "instances": 856
+          }
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "Reference Photo",
+        "rects": {
+          "piano": [
+            320,
+            260,
+            124,
+            300
+          ],
+          "stand": [
+            108,
+            780,
+            228,
+            210
+          ],
+          "score": [
+            605,
+            315,
+            165,
+            72
+          ]
+        },
+        "on": {
+          "piano": {
+            "linear": [
+              0.15218,
+              0.08389,
+              0.04247
+            ],
+            "display": 85.99
+          },
+          "stand": {
+            "linear": [
+              0.05379,
+              0.0323,
+              0.01663
+            ],
+            "display": 49.717
+          },
+          "score": {
+            "linear": [
+              0.45517,
+              0.2402,
+              0.1456
+            ],
+            "display": 150.919
+          }
+        },
+        "off": {
+          "piano": {
+            "linear": [
+              0.10871,
+              0.07283,
+              0.04171
+            ],
+            "display": 79.627
+          },
+          "stand": {
+            "linear": [
+              0.03437,
+              0.02516,
+              0.01517
+            ],
+            "display": 40.906
+          },
+          "score": {
+            "linear": [
+              0.17189,
+              0.15119,
+              0.13048
+            ],
+            "display": 116.261
+          }
+        },
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "name": "Reference Photo 2",
+        "rects": {
+          "stool": [
+            675,
+            529,
+            85,
+            90
+          ],
+          "foot": [
+            473,
+            822,
+            105,
+            136
+          ]
+        },
+        "on": {
+          "stool": {
+            "linear": [
+              0.02193,
+              0.01245,
+              0.00695
+            ],
+            "display": 23.303
+          },
+          "foot": {
+            "linear": [
+              0.05708,
+              0.0194,
+              0.00712
+            ],
+            "display": 41.316
+          }
+        },
+        "off": {
+          "stool": {
+            "linear": [
+              0.01226,
+              0.00941,
+              0.00648
+            ],
+            "display": 17.24
+          },
+          "foot": {
+            "linear": [
+              0.02485,
+              0.01265,
+              0.00621
+            ],
+            "display": 28.678
+          }
+        },
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "name": "Reference Photo 3",
+        "rects": {
+          "blinds": [
+            0,
+            40,
+            370,
+            250
+          ],
+          "table": [
+            956,
+            847,
+            99,
+            58
+          ],
+          "mirrorWall": [
+            1260,
+            40,
+            95,
+            130
+          ]
+        },
+        "on": {
+          "blinds": {
+            "linear": [
+              0.24585,
+              0.15315,
+              0.10153
+            ],
+            "display": 121.933
+          },
+          "table": {
+            "linear": [
+              0.00604,
+              0.00351,
+              0.00193
+            ],
+            "display": 13.496
+          },
+          "mirrorWall": {
+            "linear": [
+              9.22959,
+              1.34426,
+              -0.06627
+            ],
+            "display": 154.37
+          }
+        },
+        "off": {
+          "blinds": {
+            "linear": [
+              0.14274,
+              0.11994,
+              0.09616
+            ],
+            "display": 105.508
+          },
+          "table": {
+            "linear": [
+              0.00604,
+              0.00351,
+              0.00193
+            ],
+            "display": 13.496
+          },
+          "mirrorWall": {
+            "linear": [
+              0.09755,
+              0.0755,
+              0.04381
+            ],
+            "display": 81.858
+          }
+        },
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  },
+  "trials": [
+    {
+      "product": "Chrome/159.0.8154.113",
+      "views": [
+        {
+          "name": "Reference Photo",
+          "rects": {
+            "piano": [
+              320,
+              260,
+              124,
+              300
+            ],
+            "bench": [
+              608,
+              568,
+              199,
+              34
+            ],
+            "leather": [
+              1170,
+              440,
+              102,
+              62
+            ],
+            "stand": [
+              108,
+              780,
+              228,
+              210
+            ],
+            "score": [
+              605,
+              315,
+              165,
+              72
+            ]
+          },
+          "direct": {
+            "piano": {
+              "display": 74.977,
+              "linear": [
+                0.07398,
+                0.05813,
+                0.04927
+              ]
+            },
+            "bench": {
+              "display": 43.396,
+              "linear": [
+                0.07712,
+                0.01085,
+                0.00376
+              ]
+            },
+            "leather": {
+              "display": 41.838,
+              "linear": [
+                0.04489,
+                0.01456,
+                0.00762
+              ]
+            },
+            "stand": {
+              "display": 46.559,
+              "linear": [
+                0.03343,
+                0.02575,
+                0.02051
+              ]
+            },
+            "score": {
+              "display": 150.919,
+              "linear": [
+                0.45517,
+                0.2402,
+                0.1456
+              ]
+            }
+          },
+          "baked": {
+            "piano": {
+              "display": 74.99,
+              "linear": [
+                0.07404,
+                0.05814,
+                0.04927
+              ]
+            },
+            "bench": {
+              "display": 43.396,
+              "linear": [
+                0.07712,
+                0.01085,
+                0.00376
+              ]
+            },
+            "leather": {
+              "display": 41.896,
+              "linear": [
+                0.04504,
+                0.01461,
+                0.00763
+              ]
+            },
+            "stand": {
+              "display": 56.209,
+              "linear": [
+                0.05539,
+                0.03469,
+                0.02263
+              ]
+            },
+            "score": {
+              "display": 150.947,
+              "linear": [
+                0.4552,
+                0.24021,
+                0.1456
+              ]
+            }
+          },
+          "bounce": {
+            "changed": 498857,
+            "strong": 392103,
+            "peak": 161,
+            "mean": 4.6862
+          },
+          "upper": {
+            "changed": 1169269,
+            "strong": 1058531,
+            "peak": 208,
+            "mean": 26.1602
+          },
+          "passage": {
+            "changed": 940993,
+            "strong": 537464,
+            "peak": 188,
+            "mean": 6.6652
+          }
+        },
+        {
+          "name": "Reference Photo 2",
+          "rects": {
+            "tabletop": [
+              600,
+              688,
+              80,
+              62
+            ],
+            "stool": [
+              675,
+              529,
+              85,
+              90
+            ],
+            "foot": [
+              473,
+              822,
+              105,
+              136
+            ],
+            "ceiling": [
+              560,
+              5,
+              155,
+              23
+            ]
+          },
+          "direct": {
+            "tabletop": {
+              "display": 61.002,
+              "linear": [
+                0.12186,
+                0.03805,
+                0.01328
+              ]
+            },
+            "stool": {
+              "display": 24.085,
+              "linear": [
+                0.01875,
+                0.01252,
+                0.00883
+              ]
+            },
+            "foot": {
+              "display": 51.244,
+              "linear": [
+                0.06133,
+                0.02786,
+                0.01758
+              ]
+            },
+            "ceiling": {
+              "display": 158.82,
+              "linear": [
+                0.52402,
+                0.28485,
+                0.12862
+              ]
+            }
+          },
+          "baked": {
+            "tabletop": {
+              "display": 67.584,
+              "linear": [
+                0.15482,
+                0.043,
+                0.01369
+              ]
+            },
+            "stool": {
+              "display": 25.802,
+              "linear": [
+                0.02034,
+                0.01313,
+                0.00897
+              ]
+            },
+            "foot": {
+              "display": 60.698,
+              "linear": [
+                0.09463,
+                0.0352,
+                0.01876
+              ]
+            },
+            "ceiling": {
+              "display": 158.82,
+              "linear": [
+                0.52402,
+                0.28485,
+                0.12862
+              ]
+            }
+          },
+          "bounce": {
+            "changed": 422208,
+            "strong": 332575,
+            "peak": 165,
+            "mean": 3.8367
+          },
+          "upper": {
+            "changed": 720970,
+            "strong": 627190,
+            "peak": 214,
+            "mean": 15.8154
+          },
+          "passage": {
+            "changed": 693842,
+            "strong": 420467,
+            "peak": 199,
+            "mean": 6.0268
+          }
+        },
+        {
+          "name": "Reference Photo 3",
+          "rects": {
+            "tabletop": [
+              878,
+              651,
+              149,
+              58
+            ],
+            "leather": [
+              414,
+              395,
+              126,
+              53
+            ],
+            "bench": [
+              612,
+              782,
+              82,
+              59
+            ],
+            "blinds": [
+              0,
+              40,
+              370,
+              250
+            ],
+            "table": [
+              956,
+              847,
+              99,
+              58
+            ],
+            "mirrorWall": [
+              1260,
+              40,
+              95,
+              130
+            ]
+          },
+          "direct": {
+            "tabletop": {
+              "display": 85.372,
+              "linear": [
+                0.19051,
+                0.0727,
+                0.02187
+              ]
+            },
+            "leather": {
+              "display": 41.448,
+              "linear": [
+                0.04619,
+                0.01465,
+                0.00773
+              ]
+            },
+            "bench": {
+              "display": 42.471,
+              "linear": [
+                0.06921,
+                0.01083,
+                0.00409
+              ]
+            },
+            "blinds": {
+              "display": 121.933,
+              "linear": [
+                0.24585,
+                0.15315,
+                0.10153
+              ]
+            },
+            "table": {
+              "display": 45.035,
+              "linear": [
+                0.02317,
+                0.02192,
+                0.02046
+              ]
+            },
+            "mirrorWall": {
+              "display": 166.514,
+              "linear": [
+                3.5091,
+                0.65496,
+                0.04731
+              ]
+            }
+          },
+          "baked": {
+            "tabletop": {
+              "display": 90.56,
+              "linear": [
+                0.22763,
+                0.07827,
+                0.02231
+              ]
+            },
+            "leather": {
+              "display": 41.448,
+              "linear": [
+                0.04619,
+                0.01465,
+                0.00773
+              ]
+            },
+            "bench": {
+              "display": 42.575,
+              "linear": [
+                0.06931,
+                0.01085,
+                0.0041
+              ]
+            },
+            "blinds": {
+              "display": 121.933,
+              "linear": [
+                0.24585,
+                0.15315,
+                0.10153
+              ]
+            },
+            "table": {
+              "display": 56.544,
+              "linear": [
+                0.047,
+                0.03107,
+                0.0226
+              ]
+            },
+            "mirrorWall": {
+              "display": 166.514,
+              "linear": [
+                3.5091,
+                0.65496,
+                0.04731
+              ]
+            }
+          },
+          "bounce": {
+            "changed": 424088,
+            "strong": 335840,
+            "peak": 53,
+            "mean": 3.4174
+          },
+          "upper": {
+            "changed": 1403586,
+            "strong": 1281489,
+            "peak": 227,
+            "mean": 26.1532
+          },
+          "passage": {
+            "changed": 1132251,
+            "strong": 602909,
+            "peak": 204,
+            "mean": 8.3945
+          }
+        }
+      ],
+      "inspection": {
+        "pair": [
+          {
+            "key": "[[],2005061335]",
+            "name": "Grout bed",
+            "material": 734,
+            "count": 4992,
+            "mean": 0.00008
+          },
+          {
+            "key": "[[],1316925274]",
+            "name": "Ceiling above door",
+            "material": 734,
+            "count": 12064,
+            "mean": 0.01035
+          }
+        ],
+        "movable": 122,
+        "mapped": 450,
+        "grid": {
+          "min": [
+            -5.809200116991997,
+            -0.30599999576807024,
+            -1.9750000476837157
+          ],
+          "max": [
+            2.129200005531311,
+            3.4290895104408263,
+            6.478699991106987
+          ],
+          "size": [
+            16,
+            14,
+            16
+          ]
+        },
+        "checksum": "53f8949125fb70760c3966c409ff19d417529dd83c44011cefd96d348a33db14",
+        "covered": 483017
+      },
+      "shadow": {
+        "casters": 118,
+        "rest": {
+          "count": 79839,
+          "centerX": 995.06
+        },
+        "moved": {
+          "count": 60553,
+          "centerX": 934.697
+        },
+        "departed": 27769,
+        "entered": 8483
+      },
+      "motion": {
+        "direct": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.09,
+              "p95Ms": 22.479,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 4.653,
+                "p95Ms": 9.11
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.175,
+                "p95Ms": 15.532
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.8,
+                "p95Ms": 2.7
+              },
+              "over25ms": 0,
+              "drainMs": 19,
+              "elapsedMs": 3019.8
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 19.268,
+              "p95Ms": 25.756,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 6.423,
+                "p95Ms": 11.338
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 12.714,
+                "p95Ms": 21.365
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.3,
+                "p95Ms": 3.4
+              },
+              "over25ms": 0,
+              "drainMs": 20.2,
+              "elapsedMs": 3020
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "baked": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 16.45,
+              "p95Ms": 25.428,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 7.34,
+                "p95Ms": 8.978
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 13.107,
+                "p95Ms": 14.811
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 3.2
+              },
+              "over25ms": 0,
+              "drainMs": 10.8,
+              "elapsedMs": 3009.8
+            },
+            "writes": {
+              "draws": 259,
+              "indexed": 257,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 16.515,
+              "p95Ms": 23.003,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 3.604,
+                "p95Ms": 8.061
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.338,
+                "p95Ms": 19.333
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.2,
+                "p95Ms": 2.7
+              },
+              "over25ms": 0,
+              "drainMs": 14.8,
+              "elapsedMs": 3015.1
+            },
+            "writes": {
+              "draws": 379,
+              "indexed": 377,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ]
+      },
+      "bakeOffset": 0,
+      "bakeMs": 66884.3,
+      "restoreMs": 521.2,
+      "bytes": 23232276,
+      "hashes": {
+        "direct-1": "a62d315b17126892dce8f6acae3beef44d965f3e6be113c045c61fa3fe80a27f",
+        "direct-2": "ed749d7ad03aba521bca3103a46a97b900002711fe5fdc5f36c898a1be168b6a",
+        "direct-3": "d97f4e6f6608f497d74aba000125a879705b8aca086ea8fc2e786302020d4a42",
+        "baked-1": "37b8034eaad319325f5d15b3fdc424739df47f094376bc5c7f9ec7b84c60f0f8",
+        "baked-2": "8084db1de829ebbfb560a42b8848bac14e4ed378e63ea31523165f1f9219182e",
+        "baked-3": "18957c509eeb3b77213165616c1debbf6782fd4bd23e7b9f7f2612ea185b3cbe"
+      }
+    },
+    {
+      "product": "Chrome/159.0.8154.113",
+      "views": [
+        {
+          "name": "Reference Photo",
+          "rects": {
+            "piano": [
+              320,
+              260,
+              124,
+              300
+            ],
+            "bench": [
+              608,
+              568,
+              199,
+              34
+            ],
+            "leather": [
+              1170,
+              440,
+              102,
+              62
+            ],
+            "stand": [
+              108,
+              780,
+              228,
+              210
+            ],
+            "score": [
+              605,
+              315,
+              165,
+              72
+            ]
+          },
+          "direct": {
+            "piano": {
+              "display": 74.977,
+              "linear": [
+                0.07398,
+                0.05813,
+                0.04927
+              ]
+            },
+            "bench": {
+              "display": 43.396,
+              "linear": [
+                0.07712,
+                0.01085,
+                0.00376
+              ]
+            },
+            "leather": {
+              "display": 41.838,
+              "linear": [
+                0.04489,
+                0.01456,
+                0.00762
+              ]
+            },
+            "stand": {
+              "display": 46.559,
+              "linear": [
+                0.03343,
+                0.02575,
+                0.02051
+              ]
+            },
+            "score": {
+              "display": 150.919,
+              "linear": [
+                0.45517,
+                0.2402,
+                0.1456
+              ]
+            }
+          },
+          "baked": {
+            "piano": {
+              "display": 74.99,
+              "linear": [
+                0.07404,
+                0.05814,
+                0.04927
+              ]
+            },
+            "bench": {
+              "display": 43.396,
+              "linear": [
+                0.07712,
+                0.01085,
+                0.00376
+              ]
+            },
+            "leather": {
+              "display": 41.896,
+              "linear": [
+                0.04504,
+                0.01461,
+                0.00763
+              ]
+            },
+            "stand": {
+              "display": 56.209,
+              "linear": [
+                0.05539,
+                0.03469,
+                0.02263
+              ]
+            },
+            "score": {
+              "display": 150.947,
+              "linear": [
+                0.4552,
+                0.24021,
+                0.1456
+              ]
+            }
+          },
+          "bounce": {
+            "changed": 498857,
+            "strong": 392103,
+            "peak": 161,
+            "mean": 4.6862
+          },
+          "upper": {
+            "changed": 1169269,
+            "strong": 1058531,
+            "peak": 208,
+            "mean": 26.1602
+          },
+          "passage": {
+            "changed": 940993,
+            "strong": 537464,
+            "peak": 188,
+            "mean": 6.6652
+          }
+        },
+        {
+          "name": "Reference Photo 2",
+          "rects": {
+            "tabletop": [
+              600,
+              688,
+              80,
+              62
+            ],
+            "stool": [
+              675,
+              529,
+              85,
+              90
+            ],
+            "foot": [
+              473,
+              822,
+              105,
+              136
+            ],
+            "ceiling": [
+              560,
+              5,
+              155,
+              23
+            ]
+          },
+          "direct": {
+            "tabletop": {
+              "display": 61.002,
+              "linear": [
+                0.12186,
+                0.03805,
+                0.01328
+              ]
+            },
+            "stool": {
+              "display": 24.085,
+              "linear": [
+                0.01875,
+                0.01252,
+                0.00883
+              ]
+            },
+            "foot": {
+              "display": 51.244,
+              "linear": [
+                0.06133,
+                0.02786,
+                0.01758
+              ]
+            },
+            "ceiling": {
+              "display": 158.82,
+              "linear": [
+                0.52402,
+                0.28485,
+                0.12862
+              ]
+            }
+          },
+          "baked": {
+            "tabletop": {
+              "display": 67.584,
+              "linear": [
+                0.15482,
+                0.043,
+                0.01369
+              ]
+            },
+            "stool": {
+              "display": 25.802,
+              "linear": [
+                0.02034,
+                0.01313,
+                0.00897
+              ]
+            },
+            "foot": {
+              "display": 60.698,
+              "linear": [
+                0.09463,
+                0.0352,
+                0.01876
+              ]
+            },
+            "ceiling": {
+              "display": 158.82,
+              "linear": [
+                0.52402,
+                0.28485,
+                0.12862
+              ]
+            }
+          },
+          "bounce": {
+            "changed": 422208,
+            "strong": 332575,
+            "peak": 165,
+            "mean": 3.8367
+          },
+          "upper": {
+            "changed": 720970,
+            "strong": 627190,
+            "peak": 214,
+            "mean": 15.8154
+          },
+          "passage": {
+            "changed": 693842,
+            "strong": 420467,
+            "peak": 199,
+            "mean": 6.0268
+          }
+        },
+        {
+          "name": "Reference Photo 3",
+          "rects": {
+            "tabletop": [
+              878,
+              651,
+              149,
+              58
+            ],
+            "leather": [
+              414,
+              395,
+              126,
+              53
+            ],
+            "bench": [
+              612,
+              782,
+              82,
+              59
+            ],
+            "blinds": [
+              0,
+              40,
+              370,
+              250
+            ],
+            "table": [
+              956,
+              847,
+              99,
+              58
+            ],
+            "mirrorWall": [
+              1260,
+              40,
+              95,
+              130
+            ]
+          },
+          "direct": {
+            "tabletop": {
+              "display": 85.372,
+              "linear": [
+                0.19051,
+                0.0727,
+                0.02187
+              ]
+            },
+            "leather": {
+              "display": 41.448,
+              "linear": [
+                0.04619,
+                0.01465,
+                0.00773
+              ]
+            },
+            "bench": {
+              "display": 42.471,
+              "linear": [
+                0.06921,
+                0.01083,
+                0.00409
+              ]
+            },
+            "blinds": {
+              "display": 121.933,
+              "linear": [
+                0.24585,
+                0.15315,
+                0.10153
+              ]
+            },
+            "table": {
+              "display": 45.035,
+              "linear": [
+                0.02317,
+                0.02192,
+                0.02046
+              ]
+            },
+            "mirrorWall": {
+              "display": 166.514,
+              "linear": [
+                3.5091,
+                0.65496,
+                0.04731
+              ]
+            }
+          },
+          "baked": {
+            "tabletop": {
+              "display": 90.56,
+              "linear": [
+                0.22763,
+                0.07827,
+                0.02231
+              ]
+            },
+            "leather": {
+              "display": 41.448,
+              "linear": [
+                0.04619,
+                0.01465,
+                0.00773
+              ]
+            },
+            "bench": {
+              "display": 42.575,
+              "linear": [
+                0.06931,
+                0.01085,
+                0.0041
+              ]
+            },
+            "blinds": {
+              "display": 121.933,
+              "linear": [
+                0.24585,
+                0.15315,
+                0.10153
+              ]
+            },
+            "table": {
+              "display": 56.544,
+              "linear": [
+                0.047,
+                0.03107,
+                0.0226
+              ]
+            },
+            "mirrorWall": {
+              "display": 166.514,
+              "linear": [
+                3.5091,
+                0.65496,
+                0.04731
+              ]
+            }
+          },
+          "bounce": {
+            "changed": 424088,
+            "strong": 335840,
+            "peak": 53,
+            "mean": 3.4174
+          },
+          "upper": {
+            "changed": 1403586,
+            "strong": 1281489,
+            "peak": 227,
+            "mean": 26.1532
+          },
+          "passage": {
+            "changed": 1132251,
+            "strong": 602909,
+            "peak": 204,
+            "mean": 8.3945
+          }
+        }
+      ],
+      "inspection": {
+        "pair": [
+          {
+            "key": "[[],2005061335]",
+            "name": "Grout bed",
+            "material": 734,
+            "count": 4992,
+            "mean": 0.00008
+          },
+          {
+            "key": "[[],1316925274]",
+            "name": "Ceiling above door",
+            "material": 734,
+            "count": 12064,
+            "mean": 0.01035
+          }
+        ],
+        "movable": 122,
+        "mapped": 450,
+        "grid": {
+          "min": [
+            -5.809200116991997,
+            -0.30599999576807024,
+            -1.9750000476837157
+          ],
+          "max": [
+            2.129200005531311,
+            3.4290895104408263,
+            6.478699991106987
+          ],
+          "size": [
+            16,
+            14,
+            16
+          ]
+        },
+        "checksum": "53f8949125fb70760c3966c409ff19d417529dd83c44011cefd96d348a33db14",
+        "covered": 483017
+      },
+      "shadow": {
+        "casters": 118,
+        "rest": {
+          "count": 79839,
+          "centerX": 995.06
+        },
+        "moved": {
+          "count": 60553,
+          "centerX": 934.697
+        },
+        "departed": 27769,
+        "entered": 8483
+      },
+      "motion": {
+        "baked": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 17.76,
+              "p95Ms": 24.51,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 8.716,
+                "p95Ms": 11.665
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 12.845,
+                "p95Ms": 15.598
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 21,
+              "elapsedMs": 3020.8
+            },
+            "writes": {
+              "draws": 259,
+              "indexed": 257,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 15.925,
+              "p95Ms": 23.658,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 6.095,
+                "p95Ms": 9.503
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.862,
+                "p95Ms": 17.105
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.3,
+                "p95Ms": 3.3
+              },
+              "over25ms": 0,
+              "drainMs": 48.9,
+              "elapsedMs": 3047.4
+            },
+            "writes": {
+              "draws": 379,
+              "indexed": 377,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "direct": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 15.794,
+              "p95Ms": 24.51,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 4.588,
+                "p95Ms": 8.716
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.437,
+                "p95Ms": 16.712
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.5
+              },
+              "over25ms": 0,
+              "drainMs": 20.3,
+              "elapsedMs": 3019.7
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 16.908,
+              "p95Ms": 24.773,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 5.505,
+                "p95Ms": 8.651
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.665,
+                "p95Ms": 17.105
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.8
+              },
+              "over25ms": 0,
+              "drainMs": 12.9,
+              "elapsedMs": 3012.8
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ]
+      },
+      "bakeOffset": 0.15,
+      "bakeMs": 62818.2,
+      "restoreMs": 399.4,
+      "bytes": 23232276,
+      "hashes": {
+        "direct-1": "a62d315b17126892dce8f6acae3beef44d965f3e6be113c045c61fa3fe80a27f",
+        "direct-2": "ed749d7ad03aba521bca3103a46a97b900002711fe5fdc5f36c898a1be168b6a",
+        "direct-3": "d97f4e6f6608f497d74aba000125a879705b8aca086ea8fc2e786302020d4a42",
+        "baked-1": "37b8034eaad319325f5d15b3fdc424739df47f094376bc5c7f9ec7b84c60f0f8",
+        "baked-2": "8084db1de829ebbfb560a42b8848bac14e4ed378e63ea31523165f1f9219182e",
+        "baked-3": "18957c509eeb3b77213165616c1debbf6782fd4bd23e7b9f7f2612ea185b3cbe"
+      }
+    }
+  ],
+  "audit": {
+    "product": "Chrome/159.0.8154.113",
+    "views": [
+      {
+        "name": "Reference Photo",
+        "rects": {
+          "piano": [
+            320,
+            260,
+            124,
+            300
+          ],
+          "bench": [
+            608,
+            568,
+            199,
+            34
+          ],
+          "leather": [
+            1170,
+            440,
+            102,
+            62
+          ],
+          "stand": [
+            108,
+            780,
+            228,
+            210
+          ],
+          "score": [
+            605,
+            315,
+            165,
+            72
+          ]
+        },
+        "direct": {
+          "piano": {
+            "display": 74.977,
+            "linear": [
+              0.07398,
+              0.05813,
+              0.04927
+            ]
+          },
+          "bench": {
+            "display": 43.396,
+            "linear": [
+              0.07712,
+              0.01085,
+              0.00376
+            ]
+          },
+          "leather": {
+            "display": 41.838,
+            "linear": [
+              0.04489,
+              0.01456,
+              0.00762
+            ]
+          },
+          "stand": {
+            "display": 46.559,
+            "linear": [
+              0.03343,
+              0.02575,
+              0.02051
+            ]
+          },
+          "score": {
+            "display": 150.919,
+            "linear": [
+              0.45517,
+              0.2402,
+              0.1456
+            ]
+          }
+        },
+        "coverage": {
+          "frame": {
+            "pbr": 572509,
+            "pixels": 1470000
+          },
+          "piano": {
+            "pbr": 497,
+            "pixels": 37200
+          },
+          "bench": {
+            "pbr": 0,
+            "pixels": 6766
+          },
+          "leather": {
+            "pbr": 192,
+            "pixels": 6324
+          },
+          "stand": {
+            "pbr": 46567,
+            "pixels": 47880
+          },
+          "score": {
+            "pbr": 84,
+            "pixels": 11880
+          }
+        }
+      },
+      {
+        "name": "Reference Photo 2",
+        "rects": {
+          "tabletop": [
+            600,
+            688,
+            80,
+            62
+          ],
+          "stool": [
+            675,
+            529,
+            85,
+            90
+          ],
+          "foot": [
+            473,
+            822,
+            105,
+            136
+          ],
+          "ceiling": [
+            560,
+            5,
+            155,
+            23
+          ]
+        },
+        "direct": {
+          "tabletop": {
+            "display": 61.002,
+            "linear": [
+              0.12186,
+              0.03805,
+              0.01328
+            ]
+          },
+          "stool": {
+            "display": 24.085,
+            "linear": [
+              0.01875,
+              0.01252,
+              0.00883
+            ]
+          },
+          "foot": {
+            "display": 51.244,
+            "linear": [
+              0.06133,
+              0.02786,
+              0.01758
+            ]
+          },
+          "ceiling": {
+            "display": 158.82,
+            "linear": [
+              0.52402,
+              0.28485,
+              0.12862
+            ]
+          }
+        },
+        "coverage": {
+          "frame": {
+            "pbr": 491023,
+            "pixels": 1470000
+          },
+          "tabletop": {
+            "pbr": 4828,
+            "pixels": 4960
+          },
+          "stool": {
+            "pbr": 5495,
+            "pixels": 7650
+          },
+          "foot": {
+            "pbr": 14280,
+            "pixels": 14280
+          },
+          "ceiling": {
+            "pbr": 0,
+            "pixels": 3565
+          }
+        }
+      },
+      {
+        "name": "Reference Photo 3",
+        "rects": {
+          "tabletop": [
+            878,
+            651,
+            149,
+            58
+          ],
+          "leather": [
+            414,
+            395,
+            126,
+            53
+          ],
+          "bench": [
+            612,
+            782,
+            82,
+            59
+          ],
+          "blinds": [
+            0,
+            40,
+            370,
+            250
+          ],
+          "table": [
+            956,
+            847,
+            99,
+            58
+          ],
+          "mirrorWall": [
+            1260,
+            40,
+            95,
+            130
+          ]
+        },
+        "direct": {
+          "tabletop": {
+            "display": 85.372,
+            "linear": [
+              0.19051,
+              0.0727,
+              0.02187
+            ]
+          },
+          "leather": {
+            "display": 41.448,
+            "linear": [
+              0.04619,
+              0.01465,
+              0.00773
+            ]
+          },
+          "bench": {
+            "display": 42.471,
+            "linear": [
+              0.06921,
+              0.01083,
+              0.00409
+            ]
+          },
+          "blinds": {
+            "display": 121.933,
+            "linear": [
+              0.24585,
+              0.15315,
+              0.10153
+            ]
+          },
+          "table": {
+            "display": 45.035,
+            "linear": [
+              0.02317,
+              0.02192,
+              0.02046
+            ]
+          },
+          "mirrorWall": {
+            "display": 166.514,
+            "linear": [
+              3.5091,
+              0.65496,
+              0.04731
+            ]
+          }
+        },
+        "coverage": {
+          "frame": {
+            "pbr": 551215,
+            "pixels": 1470000
+          },
+          "tabletop": {
+            "pbr": 8642,
+            "pixels": 8642
+          },
+          "leather": {
+            "pbr": 0,
+            "pixels": 6678
+          },
+          "bench": {
+            "pbr": 65,
+            "pixels": 4838
+          },
+          "blinds": {
+            "pbr": 0,
+            "pixels": 92500
+          },
+          "table": {
+            "pbr": 5742,
+            "pixels": 5742
+          },
+          "mirrorWall": {
+            "pbr": 0,
+            "pixels": 12350
+          }
+        }
+      }
+    ],
+    "hashes": {
+      "direct-1": "a62d315b17126892dce8f6acae3beef44d965f3e6be113c045c61fa3fe80a27f",
+      "direct-2": "ed749d7ad03aba521bca3103a46a97b900002711fe5fdc5f36c898a1be168b6a",
+      "direct-3": "d97f4e6f6608f497d74aba000125a879705b8aca086ea8fc2e786302020d4a42"
+    }
+  }
+}
