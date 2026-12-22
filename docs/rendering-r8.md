@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**R8.2 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
+**R8.3 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -58,6 +58,8 @@ Use the same fixed camera settings. Disable each adjoining-room light separately
 **Exit criteria.** Report which source or material path contributes the blue bias in each region. Distinguish missing receiver support from a valid receiver getting little light. Confirm the under-table control responds to bounce and the hallway and window remain dark.
 
 ### R8.3 — Calibrate diffuse lighting and camera response
+
+**Completed December 22, 2026.** Freeze the [direct calibration](rendering-r8.3.md) at +0.5 EV and 3000 K for R8.4. [Compare the original, direct and Full views](rendering-comparisons/diffuse/index.html). Investigate localized bright spots in the Full bake before enabling it.
 
 Use the R8.1 and R8.2 findings together. Correct confirmed calculation errors with focused regression tests. For authoring issues, tune the working copy. Establish fixture response first, then the two spill contributions, then optional bounce. Check exposure and white balance last against the gray ramp and room samples. Keep a fixed 0 EV and 3000 K comparison for every candidate. Record the reason for deviations from the baseline.
 

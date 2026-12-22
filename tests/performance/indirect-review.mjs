@@ -123,7 +123,7 @@ window.indirectReview = async (reverse, audit = false, workflow, options = {}) =
     light.applyModifications({ ...light.toDescriptor(), lightingMode: 'Physical', luminousFlux: 1800,
       useTemperature: true, temperatureK: 3000, color: [1,1,1,1] },true);
     if (directStudy) return await directStudy(room,select,lamp,upper,passage);
-    if (original) {
+    if (original && !options.staticStudy) {
       for (const [i,name] of names.entries()) {
         select(name);
         await sample(i,'original');

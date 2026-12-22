@@ -33,7 +33,7 @@ function material(id, gray, pbr) {
   return id;
 }
 
-window.chart = async (temperature = false) => {
+window.chart = async (temperature = false, cameraTrial) => {
   const { renderer, canvas } = await createViewport();
   const { device } = gpu;
   device.pushErrorScope('validation');
@@ -90,17 +90,20 @@ window.chart = async (temperature = false) => {
       const results = samples[pbr ? 'pbr' : 'legacy'] = {};
       const tint = [1.5,1-0.5*(0.2126-0.0722)/0.7152,0.5,1];
       for (const [name,distance,angle] of [
+        ...(cameraTrial ? [['exposure',1,0],['balance',1,0]] : []),
         ...(temperature ? [['warm',1,0],['balanced',1,0]] : []),
         ['dark',1,0], ['neutral',1,0], ['far',2,0], ['angled',1,60], ['exposed',1,0], ['tinted',1,0],
       ]) {
         const radians = angle*Math.PI/180;
         key.transformRuntime.setPosition(distance*Math.sin(radians),0,-3+distance*Math.cos(radians));
-        key.lightRuntime.useTemperature = name === 'warm' || name === 'balanced';
+        const trial = name === 'exposure' || name === 'balance';
+        key.lightRuntime.useTemperature = name === 'warm' || name === 'balanced' || trial;
         key.lightRuntime.temperatureK = 3000;
-        eye.cameraRuntime.whiteBalanceK = name === 'balanced' ? 3000 : 6500;
+        eye.cameraRuntime.whiteBalanceK = trial ? (name === 'balance' ? cameraTrial.kelvin : 3000)
+          : name === 'balanced' ? 3000 : 6500;
         key.lightRuntime.luminousFlux = name === 'dark' ? 0 : 400*Math.PI;
         key.lightRuntime.color = name === 'tinted' ? tint : [1,1,1,1];
-        eye.cameraRuntime.exposureEV = name === 'exposed' ? 1 : 0;
+        eye.cameraRuntime.exposureEV = trial ? cameraTrial.ev : name === 'exposed' ? 1 : 0;
         const first = await read();
         check(JSON.stringify(first) === JSON.stringify(await read()),'Chart repeat failed '+name);
         results[name] = first;

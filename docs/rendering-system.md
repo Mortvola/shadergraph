@@ -1,8 +1,8 @@
 # Rendering design and implementation plan
 
-**Status — [R8.2 shaded surface investigation complete](rendering-r8.2.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R8.3 diffuse lighting calibration complete](rendering-r8.3.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
-**Recommended sequence.** Use the [entrance](rendering-r8.1.md) and [shaded surface](rendering-r8.2.md) findings together for R8.3 diffuse lighting calibration. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
+**Recommended sequence.** Freeze the [R8.3 direct settings](rendering-r8.3.md) for the R8.4 reflection study. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
 ## Evidence from the Music Room
 
@@ -446,7 +446,7 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 - [x] **[R8.0](rendering-r8.0.md)** — Establish photographic comparison metrics and controlled test scenes.
 - [x] **[R8.1](rendering-r8.1.md)** — Isolate the orange entrance lighting.
 - [x] **[R8.2](rendering-r8.2.md)** — Identify the source of cool shaded surfaces.
-- [ ] **R8.3** — Calibrate diffuse lighting, bounce and camera response.
+- [x] **[R8.3](rendering-r8.3.md)** — Calibrate diffuse lighting, bounce and camera response.
 - [ ] **R8.4** — Calibrate reflections and highlights on wood and leather.
 - [ ] **R8.5** — Apply the calibration to a separate Music Room project.
 - [ ] **R8.6** — Review visual results, performance and remaining limitations.
