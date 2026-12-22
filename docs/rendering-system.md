@@ -2,7 +2,7 @@
 
 **Status — [R7 Music Room workflow review complete](rendering-r7.7.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
-**Recommended sequence.** Keep the [R5.7 geometry comparison](rendering-r5.md#r57--room-review) separate from the original room. Keep baked lighting optional and track [remaining room issues](rendering-r6.8.md) alongside the R7 workflow improvements.
+**Recommended sequence.** Start [R8 lighting and material calibration](rendering-r8.md) with controlled comparisons. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
 ## Evidence from the Music Room
 
@@ -439,6 +439,20 @@ See the [R7 project document](rendering-r7.md) for ownership, implementation ord
 
 **Acceptance.** Switch lighting without duplicating the room, saving preview values or creating undo entries. Compare a reference from the same camera framing. The asset audit must retain the English walnut default even though no material uses that texture directly.
 
+### R8 — Lighting and material calibration
+
+See the [R8 project document](rendering-r8.md) for controls, experiments and acceptance criteria.
+
+- [ ] **R8.0** — Establish photographic comparison metrics and controlled test scenes.
+- [ ] **R8.1** — Isolate the orange entrance lighting.
+- [ ] **R8.2** — Identify the source of cool shaded surfaces.
+- [ ] **R8.3** — Calibrate diffuse lighting, bounce and camera response.
+- [ ] **R8.4** — Calibrate reflections and highlights on wood and leather.
+- [ ] **R8.5** — Apply the calibration to a separate Music Room project.
+- [ ] **R8.6** — Review visual results, performance and remaining limitations.
+
+**Acceptance.** Verify one shared nighttime setup across all three cameras. Publish matched views, measurements and performance costs while preserving the original room.
+
 ## Authoring workarounds to retire
 
 | During the study | Proposed replacement |
@@ -452,10 +466,10 @@ See the [R7 project document](rendering-r7.md) for ownership, implementation ord
 
 ## Comparison and performance protocol
 
-1. Preserve the saved room as a control. Capture Output at 1400 × 1050, 4:3, with the original camera transforms and vertical field of view of approximately 52.79°. Record the scene revision, device, browser, render settings and lighting state.
+1. Preserve the saved room as a control. Capture Output at 1400 × 1050, 4:3, with the original camera transforms and [each camera’s saved vertical field of view](rendering-r8.md#fixed-controls). Record the scene revision, device, browser, render settings and lighting state.
 2. Use **Reference Photo** with IMG_6756 for the table, piano and sofa. Use **Reference Photo 2** with IMG_6757 for the drawer side, map and stand. Use **Reference Photo 3** with IMG_6763 for the sofa, bench and entrance. Check highlight detail against IMG_6762. Keep IMG_6761 separate when evaluating daylight.
 3. In a working copy, remove baked highlights, fixed shadows and compensating lights as their replacements become available. Keep a matched control for each comparison. Test both still frames and camera motion.
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Use the [R7.7 matched views](rendering-r7.7.md) to isolate fixture spill and shaded-surface color before adjusting the room. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Retain the orange doorway and cool shaded surfaces as calibration targets.
+**Next step.** [R8.0](rendering-r8.md#r80--establish-the-comparison-method) establishes the comparison method using the [R7.7 matched views](rendering-r7.7.md). Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
