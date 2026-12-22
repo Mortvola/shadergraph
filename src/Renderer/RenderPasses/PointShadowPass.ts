@@ -18,7 +18,7 @@ function createCubeDepth(size: number) {
     label: 'Point light shadow cubemap',
     size: { width: size, height: size, depthOrArrayLayers: faces.length },
     format: 'depth32float',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
 }
 
@@ -53,6 +53,7 @@ export default class PointShadowPass {
     this.cachedPosition = undefined;
     this.cachedDistance = undefined;
     this.cachedCasters.clear();
+    for (const layer of this.layers) this.depthPass.releaseFixed(layer);
   }
 
   render(
@@ -88,8 +89,7 @@ export default class PointShadowPass {
       if (!(dirty & (1 << index))) continue;
       const timestampWrites = first === last && timing ? { ...timing.first, ...timing.last }
         : index === first ? timing?.first : index === last ? timing?.last : undefined;
-      const visible = this.cachedCasters.forLayer(casters, index);
-      this.depthPass.renderLayer(encoder, this.layers[index], visible,
+      this.depthPass.renderLocal(encoder, this.layers[index], this.cachedCasters, casters,
         `Point light shadow face ${index + 1}`, timestampWrites);
     }
     if (reset) {

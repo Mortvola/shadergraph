@@ -1,9 +1,14 @@
 import RenderPass from './RenderPass';
 import Mesh from '../Drawables/Mesh';
 import type DrawableInterface from '../Drawables/DrawableInterface';
-import type { DrawableComponentInterface, MaterialInterface } from '../Types';
+import type { DrawableComponentInterface, MaterialInterface, RenderNodeInterface } from '../Types';
 
-export type ShadowInstanceRange = { firstInstance: number; count: number };
+export type ShadowInstanceRange = {
+  firstInstance: number;
+  count: number;
+  // Sparse, relative to firstInstance. Preserve contiguous directional draws.
+  fixed?: RenderNodeInterface[];
+};
 
 class DeferredRenderPass extends RenderPass {
   private shadowCasters = new Map<Mesh, ShadowInstanceRange[]>();
@@ -22,17 +27,18 @@ class DeferredRenderPass extends RenderPass {
       return;
     }
     const ranges = this.shadowCasters.get(drawable);
-    const last = ranges?.at(-1);
-    if (last && last.firstInstance + last.count === instanceIndex) {
-      last.count++;
-    } else {
-      const range = { firstInstance: instanceIndex, count: 1 };
+    let range = ranges?.at(-1);
+    if (!range || range.firstInstance + range.count !== instanceIndex) {
+      range = { firstInstance: instanceIndex, count: 0 };
       if (ranges) {
         ranges.push(range);
       } else {
         this.shadowCasters.set(drawable, [range]);
       }
     }
+    const node = component.renderNode;
+    if (node?.isStatic && !component.emitter) (range.fixed ??= [])[range.count] = node;
+    range.count++;
   }
 
   // Inspect unique pipelines before submission clears the batch list. Uniform

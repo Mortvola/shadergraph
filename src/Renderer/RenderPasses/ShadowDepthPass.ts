@@ -1,10 +1,14 @@
 import { bindGroups } from '../BindGroups';
-import type Mesh from '../Drawables/Mesh';
+import type { default as ShadowCasterCache, ShadowCasters } from './ShadowCasterCache';
 import { gpu } from '../Gpu';
 import { meshInstances } from '../shaders/meshInstances';
-import type { ShadowInstanceRange } from './DeferredRenderPass';
+
+type Layer = ReturnType<ShadowDepthPass['createLayer']>;
 
 export default class ShadowDepthPass {
+  private cachedBytes = 0;
+  private readonly cacheBudget = 16 * 1024 * 1024;
+
   private readonly matrixLayout = gpu.device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }],
   });
@@ -50,6 +54,8 @@ export default class ShadowDepthPass {
       size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     return {
+      texture, index,
+      fixed: undefined as { texture: GPUTexture; view: GPUTextureView } | undefined,
       view: texture.createView({ dimension: '2d', baseArrayLayer: index, arrayLayerCount: 1 }),
       matrixBuffer,
       bindGroup: gpu.device.createBindGroup({
@@ -58,18 +64,66 @@ export default class ShadowDepthPass {
     };
   }
 
+  releaseFixed(layer: Layer) {
+    if (!layer.fixed) return;
+    const { texture } = layer.fixed;
+    this.cachedBytes -= texture.width * texture.height * 4;
+    texture.destroy();
+    layer.fixed = undefined;
+  }
+
+  // Populate lazily on the first movable update with stable static coverage.
+  // Cold frames, changed projections and static edits only need the ordinary pass.
+  renderLocal(
+    encoder: GPUCommandEncoder, layer: Layer, cache: ShadowCasterCache,
+    casters: ShadowCasters, label: string,
+    timestamps?: GPURenderPassTimestampWrites,
+  ) {
+    const { index, texture } = layer;
+    const bit = 1 << index;
+    if ((cache.fixedDirty & bit) || !(cache.fixedLayers & bit)) {
+      this.releaseFixed(layer);
+    } else if (!layer.fixed && this.cachedBytes + texture.width * texture.height * 4 <= this.cacheBudget
+      && (texture.usage & GPUTextureUsage.COPY_DST)) {
+      const { width, height } = texture;
+      const depth = gpu.device.createTexture({
+        label: 'Static ' + label, size: [width, height], format: 'depth32float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+      });
+      layer.fixed = { texture: depth, view: depth.createView() };
+      this.cachedBytes += width * height * 4;
+      this.renderLayer(encoder, layer, cache.forLayer(casters, index, 'fixed'), 'Static ' + label,
+        undefined, 'fixed');
+    }
+    if (!layer.fixed) {
+      this.renderLayer(encoder, layer, cache.forLayer(casters, index), label, timestamps);
+      return;
+    }
+    this.restoreFixed(encoder, layer);
+    this.renderLayer(encoder, layer, cache.forLayer(casters, index, 'movable'), label, timestamps, 'load');
+  }
+
+  restoreFixed(encoder: GPUCommandEncoder, { fixed, texture, index }: Layer) {
+    encoder.copyTextureToTexture({ texture: fixed!.texture },
+      { texture, origin: [0, 0, index] }, [texture.width, texture.height, 1]);
+  }
+
   renderLayer(
     encoder: GPUCommandEncoder,
-    { view, bindGroup }: ReturnType<ShadowDepthPass['createLayer']>,
-    casters: ReadonlyMap<Mesh, readonly ShadowInstanceRange[]>,
+    { view, bindGroup, fixed }: Layer,
+    casters: ShadowCasters,
     label: string,
     timestampWrites?: GPURenderPassTimestampWrites,
+    mode?: 'fixed' | 'load',
   ) {
     const pass = encoder.beginRenderPass({
       label,
       timestampWrites,
       colorAttachments: [],
-      depthStencilAttachment: { view, depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'store' },
+      depthStencilAttachment: {
+        view: mode === 'fixed' ? fixed!.view : view, depthLoadOp: mode === 'load' ? 'load' : 'clear',
+        depthClearValue: 1, depthStoreOp: 'store',
+      },
     });
     pass.setPipeline(this.pipeline);
     pass.setBindGroup(0, bindGroup);

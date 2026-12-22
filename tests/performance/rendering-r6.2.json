@@ -1,0 +1,860 @@
+[
+  {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "results": {
+      "cached": {
+        "controls": 16,
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.076,
+              "p95Ms": 14.615,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 1.901
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.961,
+                "p95Ms": 12.976
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 11.7,
+              "elapsedMs": 3012.1
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 0,
+            "submissions": []
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.862,
+              "p95Ms": 15.729,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.277
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.765,
+                "p95Ms": 13.173
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.8
+              },
+              "over25ms": 0,
+              "drainMs": 9,
+              "elapsedMs": 3007.3
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 5,
+            "submissions": [
+              {
+                "point": 0,
+                "label": "Point light shadow face 4",
+                "runs": 35,
+                "instances": 66,
+                "mode": "load"
+              },
+              {
+                "point": 0,
+                "label": "Point light shadow face 6",
+                "runs": 35,
+                "instances": 63,
+                "mode": "load"
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 1",
+                "runs": 0,
+                "instances": 0,
+                "mode": "load"
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 4",
+                "runs": 25,
+                "instances": 118,
+                "mode": "load"
+              },
+              {
+                "point": -1,
+                "label": "Spot light shadow",
+                "runs": 25,
+                "instances": 118,
+                "mode": "load"
+              }
+            ]
+          }
+        ],
+        "bytes": 8388608,
+        "comparison": {
+          "samples": 11,
+          "medianMs": 0.082,
+          "p95Ms": 0.202
+        },
+        "copy": {
+          "samples": 11,
+          "medianMs": 0.25,
+          "p95Ms": 0.55
+        },
+        "warm": {
+          "motion": {
+            "layers": 5,
+            "restored": 5
+          },
+          "hidden": {
+            "layers": 11,
+            "restored": 0
+          },
+          "ancestor": {
+            "layers": 4,
+            "restored": 1
+          },
+          "caster": {
+            "layers": 3,
+            "restored": 0
+          },
+          "light": {
+            "layers": 6,
+            "restored": 0
+          },
+          "mobility": {
+            "layers": 3,
+            "restored": 0
+          }
+        }
+      },
+      "revisions": {
+        "controls": 16,
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 9.634,
+              "p95Ms": 14.746,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.277
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 8.454,
+                "p95Ms": 13.107
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 8,
+              "elapsedMs": 3008.5
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 0,
+            "submissions": []
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.534,
+              "p95Ms": 14.68,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.277
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.11,
+                "p95Ms": 11.862
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.1,
+                "p95Ms": 3.3
+              },
+              "over25ms": 0,
+              "drainMs": 10.2,
+              "elapsedMs": 3012.3
+            },
+            "writes": {
+              "draws": 1166,
+              "indexed": 1164,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 5,
+            "submissions": [
+              {
+                "point": 0,
+                "label": "Point light shadow face 4",
+                "runs": 90,
+                "instances": 177
+              },
+              {
+                "point": 0,
+                "label": "Point light shadow face 6",
+                "runs": 236,
+                "instances": 654
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 1",
+                "runs": 183,
+                "instances": 471
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 4",
+                "runs": 143,
+                "instances": 404
+              },
+              {
+                "point": -1,
+                "label": "Spot light shadow",
+                "runs": 261,
+                "instances": 856
+              }
+            ]
+          }
+        ],
+        "bytes": 0,
+        "comparison": {
+          "samples": 11,
+          "medianMs": 0.074,
+          "p95Ms": 0.08
+        }
+      },
+      "original": {
+        "controls": 16,
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.993,
+              "p95Ms": 15.401,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.638,
+                "p95Ms": 2.949
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.568,
+                "p95Ms": 13.238
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 8.9,
+              "elapsedMs": 3011
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 0,
+            "submissions": []
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.731,
+              "p95Ms": 15.335,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.638,
+                "p95Ms": 5.898
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.11,
+                "p95Ms": 12.321
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 7.5,
+              "elapsedMs": 3009.3
+            },
+            "writes": {
+              "draws": 1166,
+              "indexed": 1164,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 5,
+            "submissions": [
+              {
+                "point": 0,
+                "label": "Point light shadow face 4",
+                "runs": 90,
+                "instances": 177
+              },
+              {
+                "point": 0,
+                "label": "Point light shadow face 6",
+                "runs": 236,
+                "instances": 654
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 1",
+                "runs": 183,
+                "instances": 471
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 4",
+                "runs": 143,
+                "instances": 404
+              },
+              {
+                "point": -1,
+                "label": "Spot light shadow",
+                "runs": 261,
+                "instances": 856
+              }
+            ]
+          }
+        ],
+        "bytes": 0,
+        "comparison": {
+          "samples": 11,
+          "medianMs": 0.112,
+          "p95Ms": 0.126
+        }
+      }
+    },
+    "marked": 1083,
+    "views": [
+      {
+        "name": "Reference Photo",
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "name": "Reference Photo 2",
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "name": "Reference Photo 3",
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  },
+  {
+    "product": "Chrome/159.0.8154.108",
+    "jsVersion": "15.9.128.73",
+    "results": {
+      "original": {
+        "controls": 16,
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.6,
+              "p95Ms": 14.877,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.359
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.093,
+                "p95Ms": 13.042
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 9.5,
+              "elapsedMs": 3009.4
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 0,
+            "submissions": []
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.796,
+              "p95Ms": 14.615,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 1.835
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.372,
+                "p95Ms": 12.648
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2,
+                "p95Ms": 4
+              },
+              "over25ms": 0,
+              "drainMs": 9.6,
+              "elapsedMs": 3009.5
+            },
+            "writes": {
+              "draws": 1166,
+              "indexed": 1164,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 5,
+            "submissions": [
+              {
+                "point": 0,
+                "label": "Point light shadow face 4",
+                "runs": 90,
+                "instances": 177
+              },
+              {
+                "point": 0,
+                "label": "Point light shadow face 6",
+                "runs": 236,
+                "instances": 654
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 1",
+                "runs": 183,
+                "instances": 471
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 4",
+                "runs": 143,
+                "instances": 404
+              },
+              {
+                "point": -1,
+                "label": "Spot light shadow",
+                "runs": 261,
+                "instances": 856
+              }
+            ]
+          }
+        ],
+        "bytes": 0,
+        "comparison": {
+          "samples": 11,
+          "medianMs": 0.092,
+          "p95Ms": 0.098
+        }
+      },
+      "revisions": {
+        "controls": 16,
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 10.093,
+              "p95Ms": 15.008,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.146
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 8.716,
+                "p95Ms": 14.025
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.4,
+                "p95Ms": 1.7
+              },
+              "over25ms": 0,
+              "drainMs": 10.7,
+              "elapsedMs": 3010.6
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 0,
+            "submissions": []
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.124,
+              "p95Ms": 14.287,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 3.998
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.241,
+                "p95Ms": 11.338
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 10.6,
+              "elapsedMs": 3010.6
+            },
+            "writes": {
+              "draws": 1166,
+              "indexed": 1164,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 5,
+            "submissions": [
+              {
+                "point": 0,
+                "label": "Point light shadow face 4",
+                "runs": 90,
+                "instances": 177
+              },
+              {
+                "point": 0,
+                "label": "Point light shadow face 6",
+                "runs": 236,
+                "instances": 654
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 1",
+                "runs": 183,
+                "instances": 471
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 4",
+                "runs": 143,
+                "instances": 404
+              },
+              {
+                "point": -1,
+                "label": "Spot light shadow",
+                "runs": 261,
+                "instances": 856
+              }
+            ]
+          }
+        ],
+        "bytes": 0,
+        "comparison": {
+          "samples": 11,
+          "medianMs": 0.1,
+          "p95Ms": 0.17
+        }
+      },
+      "cached": {
+        "controls": 16,
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.076,
+              "p95Ms": 14.287,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.621
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.699,
+                "p95Ms": 12.976
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.4,
+                "p95Ms": 1.7
+              },
+              "over25ms": 0,
+              "drainMs": 9.4,
+              "elapsedMs": 3008.6
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 0,
+            "submissions": []
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.207,
+              "p95Ms": 15.139,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.704,
+                "p95Ms": 3.604
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.568,
+                "p95Ms": 13.631
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.8,
+                "p95Ms": 2
+              },
+              "over25ms": 0,
+              "drainMs": 9.3,
+              "elapsedMs": 3009.3
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            },
+            "layers": 5,
+            "submissions": [
+              {
+                "point": 0,
+                "label": "Point light shadow face 4",
+                "runs": 35,
+                "instances": 66,
+                "mode": "load"
+              },
+              {
+                "point": 0,
+                "label": "Point light shadow face 6",
+                "runs": 35,
+                "instances": 63,
+                "mode": "load"
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 1",
+                "runs": 0,
+                "instances": 0,
+                "mode": "load"
+              },
+              {
+                "point": 1,
+                "label": "Point light shadow face 4",
+                "runs": 25,
+                "instances": 118,
+                "mode": "load"
+              },
+              {
+                "point": -1,
+                "label": "Spot light shadow",
+                "runs": 25,
+                "instances": 118,
+                "mode": "load"
+              }
+            ]
+          }
+        ],
+        "bytes": 8388608,
+        "comparison": {
+          "samples": 11,
+          "medianMs": 0.07,
+          "p95Ms": 0.094
+        },
+        "copy": {
+          "samples": 11,
+          "medianMs": 0.31,
+          "p95Ms": 0.8
+        },
+        "warm": {
+          "motion": {
+            "layers": 5,
+            "restored": 5
+          },
+          "hidden": {
+            "layers": 11,
+            "restored": 0
+          },
+          "ancestor": {
+            "layers": 4,
+            "restored": 1
+          },
+          "caster": {
+            "layers": 3,
+            "restored": 0
+          },
+          "light": {
+            "layers": 6,
+            "restored": 0
+          },
+          "mobility": {
+            "layers": 3,
+            "restored": 0
+          }
+        }
+      }
+    },
+    "marked": 1083,
+    "views": [
+      {
+        "name": "Reference Photo",
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "name": "Reference Photo 2",
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "name": "Reference Photo 3",
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+import type { RenderNodeInterface } from '../Types';
 import type Mesh from '../Drawables/Mesh';
 import type { ShadowInstanceRange } from './DeferredRenderPass';
 
@@ -11,6 +12,8 @@ type CachedMesh = {
   masks: Uint8Array;
   ranges: readonly ShadowInstanceRange[];
   union: number;
+  fixed?: { nodes: (RenderNodeInterface | undefined)[]; revisions: Float64Array };
+  fixedUnion: number;
 };
 
 type Bounds = Mesh['mesh']['bounds'];
@@ -69,7 +72,13 @@ export default class ShadowCasterCache {
 
   private readonly filtered: (ShadowCasters | undefined)[] = [];
 
+  private readonly movable: (ShadowCasters | undefined)[] = [];
+  fixedLayers = 0;
+  fixedDirty = 0;
+
   clear() {
+    this.fixedLayers = this.fixedDirty = 0;
+    this.movable.length = 0;
     this.filtered.length = 0;
     this.cachedCasters.clear();
   }
@@ -80,9 +89,12 @@ export default class ShadowCasterCache {
     // A moving caster can change depth without changing the submitted runs.
     let regroup = 0;
     let dirty = reset ? (1 << views.length) - 1 : 0;
+    this.fixedDirty = dirty;
+    this.fixedLayers = 0;
     for (const [mesh, entry] of this.cachedCasters) {
       if (!casters.has(mesh)) {
         dirty |= entry.union;
+        this.fixedDirty |= entry.fixedUnion;
         regroup |= entry.union;
         this.cachedCasters.delete(mesh);
       }
@@ -104,26 +116,54 @@ export default class ShadowCasterCache {
       if (!entry || replace) {
         if (entry) {
           dirty |= entry.union;
+          this.fixedDirty |= entry.fixedUnion;
           regroup |= entry.union;
         }
         entry = {
           vertexBuffer: mesh.vertexBuffer, indexBuffer: mesh.indexBuffer, indexCount: mesh.mesh.indexCount,
           ranges: [], matrices: new Float32Array(count * matrixSize), masks: new Uint8Array(count), union: 0,
+          fixedUnion: 0,
         };
         this.cachedCasters.set(mesh, entry);
       }
       if (shifted || replace) {
         regroup |= entry.union;
-        entry.ranges = ranges.map(range => ({ ...range }));
+        entry.ranges = ranges.map(({ firstInstance, count }) => ({ firstInstance, count }));
       }
       const { matrices, masks } = entry;
       const current = mesh.modelMatrices;
-      let slot = 0, union = 0;
-      for (const { firstInstance, count } of ranges) {
+      let slot = 0, union = 0, fixedUnion = 0;
+      for (const { firstInstance, count, fixed } of ranges) {
+        if (fixed && !entry.fixed) entry.fixed = { nodes: [], revisions: new Float64Array(masks.length) };
         for (let i = firstInstance; i < firstInstance + count; i++, slot++) {
           const start = i * matrixSize, offset = slot * matrixSize;
+          const node = fixed?.[i - firstInstance];
+          const previous = entry.fixed?.nodes[slot];
+          if (node) {
+            // Instance offsets can shift or be reused. A revision is only
+            // comparable within one placement, including after reparenting.
+            const revision = node.worldRevision;
+            const snapshot = entry.fixed!;
+            if (reset || previous !== node || snapshot.revisions[slot] !== revision) {
+              const next = coverage(views, current, start, mesh.mesh.bounds);
+              const affected = masks[slot] | next;
+              this.fixedDirty |= affected;
+              dirty |= affected;
+              regroup |= affected;
+              masks[slot] = next;
+              snapshot.nodes[slot] = node;
+              snapshot.revisions[slot] = revision;
+            }
+            fixedUnion |= masks[slot];
+            union |= masks[slot];
+            continue;
+          }
           let j = 0;
-          if (!reset && !replace) {
+          if (previous) {
+            entry.fixed!.nodes[slot] = undefined;
+            this.fixedDirty |= masks[slot];
+            regroup |= masks[slot];
+          } else if (!reset && !replace) {
             while (j < matrixSize && current[start + j] === matrices[offset + j]) j++;
           }
           if (j < matrixSize) {
@@ -137,24 +177,29 @@ export default class ShadowCasterCache {
         }
       }
       entry.union = union;
+      entry.fixedUnion = fixedUnion;
+      this.fixedLayers |= fixedUnion;
     }
-    for (let i = 0; i < this.filtered.length; i++) {
-      if (regroup & (1 << i)) this.filtered[i] = undefined;
+    for (let i = 0; regroup; i++, regroup >>>= 1) {
+      if (regroup & 1) this.filtered[i] = this.movable[i] = undefined;
     }
     return dirty;
   }
 
   // Build runs only for layers being redrawn. Keep the submitted firstInstance
   // indices and never join across a non-casting gap.
-  forLayer(casters: ShadowCasters, index: number): ShadowCasters {
-    const previous = this.filtered[index];
+  forLayer(casters: ShadowCasters, index: number, subset: 'all' | 'fixed' | 'movable' = 'all'): ShadowCasters {
+    const cache = subset === 'all' ? this.filtered : subset === 'movable' ? this.movable : undefined;
+    const previous = cache?.[index];
     if (previous) return previous;
     const visible = new Map<Mesh, readonly ShadowInstanceRange[]>();
     const bit = 1 << index;
     for (const mesh of casters.keys()) {
-      const { masks, union, ranges } = this.cachedCasters.get(mesh)!;
-      if (!(union & bit)) continue;
+      const { masks, union, ranges, fixed, fixedUnion } = this.cachedCasters.get(mesh)!;
+      if (!(union & bit) || (subset === 'fixed' && !(fixedUnion & bit))) continue;
+      const split = subset !== 'all' && !!(fixedUnion & bit);
       if (masks.length === 1) {
+        if (split && subset === 'movable') continue;
         visible.set(mesh, ranges);
         continue;
       }
@@ -164,15 +209,18 @@ export default class ShadowCasterCache {
         const end = slot + range.count;
         const base = range.firstInstance - slot;
         while (slot < end) {
-          while (slot < end && !(masks[slot] & bit)) slot++;
-          const first = slot;
-          while (slot < end && (masks[slot] & bit)) slot++;
-          if (slot > first) runs.push({ firstInstance: base + first, count: slot - first });
+          const included = (masks[slot] & bit) && (!split || !!fixed!.nodes[slot] === (subset === 'fixed'));
+          if (included) {
+            const last = runs[runs.length - 1];
+            if (last && last.firstInstance + last.count === base + slot) last.count++;
+            else runs.push({ firstInstance: base + slot, count: 1 });
+          }
+          slot++;
         }
       }
-      visible.set(mesh, runs);
+      if (runs.length) visible.set(mesh, runs);
     }
-    this.filtered[index] = visible;
+    if (cache) cache[index] = visible;
     return visible;
   }
 }

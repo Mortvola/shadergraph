@@ -7,15 +7,15 @@ export async function recordLayers(renderer, draw) {
   const depth = renderer.pointShadows[0].depthPass;
   const render = depth.renderLayer;
   const layers = [];
-  depth.renderLayer = function(encoder, layer, casters, label, timestamps) {
+  depth.renderLayer = function(encoder, layer, casters, label, timestamps, mode) {
     const point = renderer.pointShadows.findIndex(pass => pass.layers.includes(layer));
     let runs = 0, instances = 0;
     for (const ranges of casters.values()) {
       runs += ranges.length;
       for (const range of ranges) instances += range.count;
     }
-    layers.push({ point, label, runs, instances });
-    render.call(this, encoder, layer, casters, label, timestamps);
+    layers.push({ point, label, runs, instances, ...(mode && { mode }) });
+    render.call(this, encoder, layer, casters, label, timestamps, mode);
   };
   try {
     await draw();

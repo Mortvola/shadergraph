@@ -1,6 +1,6 @@
 # R6 — Static objects and indirect lighting
 
-**R6.1.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Measurements](../tests/performance/rendering-r6.0.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.2 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
 R6.0 establishes a control and a design for evaluating changes. It leaves the renderer, scene data and editor unchanged. Start with mobility and measure shadow reuse independently. Choose an indirect lighting technique at R6.3. The later baking steps describe the candidate workflow if lightmaps justify their cost.
 
@@ -98,7 +98,44 @@ Two compatibility runs matched the R6.0 hashes, lighting samples, uploads, submi
 
 ### R6.2 — Static shadow caching
 
-Measure skipping unchanged matrix comparisons first. Then prototype fixed-depth reuse per stable local light and layer. Restore the cached depth for every affected layer before drawing all overlapping movable casters. Invalidate both old and new coverage. Retain the existing redraw path for unsupported copies, invalid caches and view-dependent cascades. Compare against forced redraws including removal, teleport, light movement, parent motion and mixed batches. Measure copy bandwidth and CPU checks separately.
+**Implemented.** Mark stationary geometry **Static** in the Transform Inspector. Leave the table and other moving objects unchecked. No changes to saved scenes are required. Only local point and spot shadows use the new cache. Directional cascades keep their view-dependent fitting and rendering.
+
+#### How it works
+
+1. [Deferred submission](../src/Renderer/RenderPasses/DeferredRenderPass.ts) records static placements in actual instance order after batch selection. Particle instances remain movable. Directional draws retain the original contiguous ranges.
+2. [ShadowCasterCache](../src/Renderer/RenderPasses/ShadowCasterCache.ts) checks placement identity and world revision for static instances. This skips 16 matrix comparisons per unchanged static caster per local light. Movable casters retain the matrix comparison path. Membership, geometry, projection and transform changes invalidate old and new coverage. A slot changing ownership cannot inherit a previous occupant's revision. Split runs preserve non-casting gaps and instance offsets.
+3. [ShadowDepthPass](../src/Renderer/RenderPasses/ShadowDepthPass.ts) draws an ordinary layer on first use or when static depth is invalid. On the first subsequent update with stable static coverage it creates a static-only depth image. Each affected face then starts with a copy of static depth and draws every overlapping movable caster. This removes the previous silhouette, including when the last movable caster leaves. Unchanged layers perform neither copies nor draws.
+4. Each 512² point face costs 1 MiB and the 1024² spot layer costs 4 MiB. The additional pool is capped at 16 MiB per renderer. Layers without static coverage, copy support or space use ordinary redraws. Changes to static coverage and light projection release affected images. Owner changes, pool removal, abandoned encoders and canvas teardown invalidate the corresponding caches.
+
+#### Music Room measurements
+
+The [paired reports](../tests/performance/rendering-r6.2.json) use the R6.0 control and opposite trial orders. In the isolated browser only, mark all 1,083 drawable placements outside the coffee table subtree static. This measures a mostly fixed room. It does not classify the saved project. The revisions-only run uses a zero depth budget. Each run measures the same stationary and moving frames, with 21 GPU timestamp samples and 180 host intervals per case.
+
+| Moving table | Draws | Shadow draws | Median host ms | Host p95 ms | GPU p95 ms |
+| --- | ---: | ---: | --- | --- | --- |
+| All movable | 1,166 | 913 | 2.0 / 2.0 | 2.3 / 4.0 | 15.335 / 14.615 |
+| Revisions only | 1,166 | 913 | 2.1 / 1.9 | 3.3 / 2.1 | 14.680 / 14.287 |
+| Cached depth | 373 | 120 | 1.9 / 1.8 | 2.8 / 2.0 | 15.729 / 15.139 |
+
+The measured return step restored four point faces and one spot layer. Shadow instance submissions fell from 2,562 to 365, including repeated instances across layers. Stationary frames remained at 253 draws, zero shadow updates and zero copies. All cases kept 755 buffer writes, 198,964 uploaded bytes and zero queue texture writes. No interval exceeded 25 ms.
+
+The separate CPU comparison loop measured 0.112 / 0.092 ms median for three all-movable caches, 0.074 / 0.100 ms with revisions alone and 0.082 / 0.070 ms with cached depth. This isolates comparison work and excludes traversal. Restoring 8 MiB took 0.25 / 0.31 ms per five-layer set (about 31 / 25 GiB/s), including encoding, submission and completion amortized across ten sets. Full-frame timestamps include copies. Individual shadow pass timestamps can exclude a preceding restore or cache build.
+
+Keep the optimization for its repeatable reduction in moving host median and draw submissions. GPU p95 rose by 0.394 / 0.524 ms against the all-movable control and exceeded revisions alone by over 0.50 ms in both trials. Host p95 varied with order. All trials met frame and host targets. Recheck the copy tradeoff on other GPUs and with fewer static casters before expanding the cache. The earlier R4.6 timing investigation remains open.
+
+Each configuration passed 16 first-frame comparisons against forced unculled redraws, including an abandoned encoder. Six additional warmed-cache comparisons cover a table teleport, hiding the table, moving a bench parent, disabling a caster, moving the fixture and changing static membership. All matched the full reference. The CPU tests also cover replacement geometry, reused slots, mixed static and movable runs and clipping boundaries.
+
+#### Reproduce R6.2
+
+The first two commands run offline. For fresh measurements, run the local editor with project 21 available on port 3000. Use two new paths and run sequentially in an idle session. The browser uses the GET-only proxy.
+
+```sh
+node --test tests/rendering/shadow-cache.test.mjs
+node tests/performance/static-shadow-results.mjs
+node tests/performance/run-static-shadows.mjs /tmp/shadows-first.json
+node tests/performance/run-static-shadows.mjs /tmp/shadows-second.json --reverse
+node tests/performance/static-shadow-results.mjs /tmp/shadows-first.json /tmp/shadows-second.json
+```
 
 ### R6.3 — Technique selection
 

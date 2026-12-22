@@ -20,7 +20,7 @@ function createDepth(size: number) {
     label: 'Spot light shadow map',
     size: [size, size],
     format: 'depth32float',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
 }
 
@@ -49,6 +49,7 @@ export default class SpotShadowPass {
   invalidate() {
     this.cachedProjection = undefined;
     this.casters.clear();
+    this.depthPass.releaseFixed(this.layer);
   }
 
   render(
@@ -74,8 +75,7 @@ export default class SpotShadowPass {
       gpu.device.queue.writeBuffer(this.layer.matrixBuffer, 0, viewProjection);
     }
     if (!this.casters.update(casters, this.views, reset)) return;
-    const visible = this.casters.forLayer(casters, 0);
-    this.depthPass.renderLayer(encoder, this.layer, visible, 'Spot light shadow', recordTiming?.());
+    this.depthPass.renderLocal(encoder, this.layer, this.casters, casters, 'Spot light shadow', recordTiming?.());
     this.cachedProjection = key;
   }
 }

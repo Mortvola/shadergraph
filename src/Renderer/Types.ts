@@ -32,6 +32,7 @@ export interface RenderNodeInterface {
 
   readonly active: boolean;
   readonly isStatic: boolean;
+  readonly worldRevision: number;
   readonly hasWorldMotion: boolean;
   refreshMobility(): void;
 
@@ -123,6 +124,8 @@ export interface MaterialInterface {
 }
 
 export interface DrawableComponentInterface {
+  readonly renderNode: RenderNodeInterface | null;
+  readonly emitter?: object;
   name: string;
 
   drawable: DrawableInterface;

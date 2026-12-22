@@ -316,6 +316,7 @@ class Renderer implements RendererInterface {
     this.resizeViewport?.();
     if (this.context) {
       this.clearProbe();
+      this.invalidateLocalShadows();
       this.scene.clearOverflow();
       this.context.unconfigure();
     }
@@ -349,6 +350,7 @@ class Renderer implements RendererInterface {
     if (this.context?.canvas === canvas) {
       this.invalidateView();
       this.clearProbe();
+      this.invalidateLocalShadows();
       this.scene.clearOverflow();
       this.context.unconfigure();
       this.context = null;
@@ -825,8 +827,7 @@ class Renderer implements RendererInterface {
       } catch (error) {
         // An abandoned encoder did not publish exposure history or cached depths.
         if (view.automaticExposure) view.exposureRevision++;
-        for (const pass of this.pointShadows) pass.invalidate();
-        this.spotShadows?.invalidate();
+        this.invalidateLocalShadows();
         throw error;
       } finally {
         this.deferredRenderPass?.discardPending();
@@ -976,6 +977,11 @@ class Renderer implements RendererInterface {
       timing?.recordSubmission();
       if (timedFrame && timing) void timing.read(timedFrame);
     }
+  }
+
+  private invalidateLocalShadows() {
+    for (const pass of this.pointShadows) pass.invalidate();
+    this.spotShadows?.invalidate();
   }
 
   private updatePointShadowPool() {
