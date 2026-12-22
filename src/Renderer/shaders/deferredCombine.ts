@@ -1,3 +1,4 @@
+import { indirectShader } from '../Indirect/ReceiverShader';
 import { finiteColor, legacyColor } from './functions/color';
 import { environmentLighting, environmentResources, probeLighting } from './functions/environmentLighting';
 import { decodeCoat } from './functions/coat';
@@ -119,7 +120,7 @@ fn probeRadiance(rgb: vec3f) -> vec4f {
 `;
 
 // Keep the direct-only shader independent of environment resources and AO loads.
-export function deferredCombineShader(environment: boolean, capture = false, probe = false) {
+export function deferredCombineShader(environment: boolean, capture = false, probe = false, baked = false) {
   const indirectEnabled = environment || probe;
   const indirect = probe ? ' + indirectLighting(surface, normal, viewDir, ao, roughness, position)'
     : environment ? ' + indirectLighting(surface, normal, viewDir, ao, roughness)' : '';
@@ -133,6 +134,7 @@ ${blinnPhongFunction}
 ${octFold}
 ${decodeCoat}
 ${pbrLighting}
+${baked ? indirectShader(indirectEnabled ? 3 : 2) : ''}
 ${physicalFalloff}
 ${legacyColor}
 ${capture ? captureFunctions : ''}
@@ -311,7 +313,7 @@ fn lighting(albedo: vec3f, position: vec3f, normal: vec3f) -> vec3f {
 fn shadePbr(surface: Surface, position: vec3f, normal: vec3f${environmentInputs}) -> vec3f {
   let viewDir = select(normalize(-position), vec3f(0, 0, 1), projectionMatrix[3][3] == 1.0);
   ${lightLoops(true)}
-  let direct = lighting.diffuse + lighting.specular;
+  let direct = lighting.diffuse + lighting.specular${baked ? ' + bakedResponse(surface, normal, viewDir)' : ''};
   return ${capture ? '' : 'sceneColor'}(direct${indirect});
 }
 
@@ -389,6 +391,8 @@ fn fs(${capture ? 'input' : 'vertexOut'}: VertexOut) -> @location(0) vec4f
       ${indirectEnabled ? `ao = textureLoad(albedoTexture, vec2i(vertexOut.position.xy), 0).a;
       roughness = vec2f(-packed.w - 1.0, 0.0);` : ''}
     }
+    ${baked ? `baked = receiveDiffuse(vec2i(vertexOut.position.xy), wp.xyz, unpackNormal(packed.xy));
+    ${indirectEnabled ? 'if (baked.a > 0. && volume.replaceSky != 0u) { ao = 0.; }' : ''}` : ''}
     albedo = shadePbr(surface, position.xyz, unpackNormal(packed.xy)${indirectEnabled ? ', ao, roughness' : ''});
   } else {
     albedo = lighting(albedo, position.xyz, normalize(normalSample));

@@ -59,3 +59,33 @@ export function sampleField(scene: Snapshot, field: Field, p: Vec, normal: Vec) 
   for (let k = 0; k < 3; k++) result[k] = Math.max(0,result[k]/sum);
   return result;
 }
+
+// A byte per subcell selects the visible corners of its parent grid cell.
+// Grid resolution is capped by createField. Pack four bytes per shader word.
+export const subdivisions = 4;
+
+export function cellVisibility(scene: Snapshot, field: Field, masks: Uint32Array, cell: number) {
+  const { size, min, step, valid } = field;
+  const w = size[0]-1, h = size[1]-1;
+  const base = [cell%w, Math.floor(cell/w)%h, Math.floor(cell/(w*h))];
+  const p: Vec = [0,0,0], delta: Vec = [0,0,0];
+  const n = subdivisions;
+  for (let corner = 0; corner < 8; corner++) {
+    const x = base[0]+(corner&1), y = base[1]+((corner>>1)&1), z = base[2]+(corner>>2);
+    const id = x + size[0]*(y+size[1]*z);
+    if (!valid[id]) continue;
+    const target = position(field,id);
+    for (let j = 0; j < n**3; j++) {
+      let sub = j;
+      for (let k = 0; k < 3; k++) {
+        p[k] = min[k]+step[k]*(base[k]+(sub%n+0.5)/n);
+        delta[k] = target[k]-p[k];
+        sub = Math.floor(sub/n);
+      }
+      if (scene.tree.hit(p,delta,1,true) < 0) {
+        const i = cell*n**3+j;
+        masks[i>>2] |= 1 << (8*(i&3)+corner);
+      }
+    }
+  }
+}

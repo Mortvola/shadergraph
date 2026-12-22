@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.5 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.6 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. Runtime reception is next.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. The [R6.4.0 receiver study](rendering-r6.4.0.md) supports testing a single page for large receivers with fine probes as a fallback. R6.4.1 prepares reusable charts on demand. R6.4.2 fits the selected receivers on one page with probes for small features. R6.5 bakes scene-linear diffuse lightmaps and directional probes. [R6.6](rendering-r6.6.md) consumes both in the renderer. Bake management is next.
 
 ## Architecture review
 
@@ -238,17 +238,17 @@ Run `npm run bench:geometry` for the [chart checks](../tests/rendering/lightmap-
 | 32 | 450 | 542 | 0 | 99.26% | 73.28% | 483,017 |
 | 64 | 25 | 350 | 617 | 46.24% | 94.19% | 897,005 |
 
-At 32 texels/m, 28 placements use only the atlas, 21 use both paths and one uses only probes. Every allocated chart has coverage. The page requires 11,010,048 bytes (10.5 MiB) of RGBA16F payload. The six shared chart streams occupy 50,352 CPU bytes. The padding helper uses two four-byte indices per tile texel plus the input mask. Process one tile at a time. These counts exclude JS metadata, GPU bindings, uploads and frame targets. The measured packing pass took 3 ms with cached charts in one run. R6.6 must measure actual binding and draw costs for 450 mapped charts, preserving batching across placements wherever possible.
+At 32 texels/m, 28 placements use only the atlas, 21 use both paths and one uses only probes. Every allocated chart has coverage. The page requires 11,010,048 bytes (10.5 MiB) of RGBA16F payload. The six shared chart streams occupy 50,352 CPU bytes. The padding helper uses two four-byte indices per tile texel plus the input mask. Process one tile at a time. These counts exclude JS metadata, GPU bindings, uploads and frame targets. The measured packing pass took 3 ms with cached charts in one run. R6.6 measured six additional draws for 450 mapped charts.
 
 Run `npm run bench:geometry` for [packing and filtering tests](../tests/rendering/lightmap-atlas.mjs) and `node tests/performance/run-chart-room.mjs` for the read-only [room audit](../tests/performance/atlas-room.mjs). The CPU test fills gutters from covered samples, checks ownership through each reduction and checks all bilinear taps inside the transformed bounds. The audit verifies unchanged room output. Lighting values, GPU sampling and persistence remain future work.
 
 ### R6.5 — Indirect lighting
 
-The [R6.5 solver and measurements](rendering-r6.5.md) cover triangle visibility, diffuse bounce, material and light capture, atlas rasterization, directional probes and occluded neighbors. Two Music Room runs completed in 3.04–3.73 s for preview and 46.31–47.56 s at full resolution. The controls produced zero spill through the sealed partition. These are CPU bake results. The editor still draws the existing lighting path.
+The [R6.5 solver and measurements](rendering-r6.5.md) cover triangle visibility, diffuse bounce, material and light capture, atlas rasterization, directional probes and occluded neighbors. Two Music Room runs completed in 3.04–3.73 s for preview and 46.31–47.56 s at full resolution. The controls produced zero spill through the sealed partition. These are CPU bake results. The default editor path remains unchanged.
 
 ### R6.6 — Runtime reception
 
-Resolve scene-owned bindings once per placement using stable scene and prefab instance identity plus surface identity. Never key on a display name, hierarchy path or transient batch slot. Repeat the R6.4.0 paired trials with real baked data and moving receivers. Measure attachment bandwidth, binding limits and batch splits. Apply diffuse response once. Replace overlapping environment diffuse only for valid results. Keep direct lighting and specular reflections live. Avoid repeated occlusion. Give movable receivers visibility-aware interpolation or the existing fallback. Validate against the CPU neighbor test without tracing per-pixel rays during playback. Reuse uploaded data across frames and cameras.
+The [runtime implementation and trials](rendering-r6.6.md) cover shared placement bindings, atlas and probe reception, live lighting fallback and CPU/GPU comparison. Hybrid reception uses 21.97 MiB and six additional draws in the Music Room. Moving GPU p95 reached 16.908 ms. Keep probe lookup costs and visibility near subcell boundaries open for the room review.
 
 ### R6.7 — Bake management
 

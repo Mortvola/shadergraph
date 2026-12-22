@@ -6,7 +6,7 @@ import { prepare } from './receiver-pass.mjs';
 import { counters } from './render-counters.mjs';
 import { gpuSamples, summarize, playbackTimes } from './frame-times.mjs';
 
-async function time(room, table, moving) {
+export async function time(room, table, moving) {
   const { renderer, device, draw } = room;
   const [x, y, z] = table.position;
   const rotation = [...table.rotation];

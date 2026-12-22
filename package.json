@@ -43,7 +43,7 @@
     "test:planar": "node --test tests/rendering/planar-view.test.mjs && node tests/rendering/run-planar.mjs",
     "test:ssr": "node tests/rendering/run-ssr.mjs",
     "test:outlines": "node --test tests/rendering/outline.test.mjs tests/rendering/outline-sampling.test.mjs tests/rendering/outline-edits.test.mjs tests/rendering/extrusion.test.mjs tests/rendering/sweep.test.mjs",
-    "test:indirect": "node tests/rendering/run-indirect.mjs && node tests/performance/bake-results.mjs",
+    "test:indirect": "node tests/rendering/run-indirect.mjs && node tests/performance/bake-results.mjs && node tests/performance/indirect-runtime-results.mjs",
     "test:rendering": "npm run test:outlines && npm run test:indirect && node --test tests/rendering/shadow-cache.test.mjs && npm run test:hdr && node tests/rendering/run.mjs && npm run bench:rendering -- --frames 3 && npm run bench:rendering -- --maps --frames 3 && npm run bench:rendering -- --coat --frames 3 && npm run bench:geometry && npm run bench:mesh && npm run test:bevels && npm run test:finishes",
     "test:finishes": "node tests/rendering/finishes/run.mjs",
     "test:bevels": "node tests/rendering/showcase/run.mjs",

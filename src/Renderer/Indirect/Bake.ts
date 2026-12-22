@@ -1,6 +1,6 @@
 import { lightmapPadding, packLightmapAtlas, type LightmapTile } from '../Drawables/LightmapAtlas';
 import type { LightmapCharts, LightmapChart } from '../Drawables/LightmapCharts';
-import { bakeProbe, createField, type Grid } from './Probes';
+import { bakeProbe, cellVisibility, createField, subdivisions, type Grid } from './Probes';
 import type { Snapshot } from './Snapshot';
 import { irradiance, validateSamples } from './Transport';
 import { stride, type Vec } from './TriangleTree';
@@ -79,7 +79,9 @@ export async function bakeIndirect(scene: Snapshot, settings: Settings) {
   const atlas = packLightmapAtlas(scene.receivers, settings.atlas);
   if (atlas.pageBytes > 32*1024*1024) throw new RangeError('Indirect page budget exceeded');
   const field = settings.grid && createField(settings.grid);
-  const total = atlas.mapped + (field?.count ?? 0);
+  const cells = field ? field.size.reduce((n,s) => n*(s-1), 1) : 0;
+  const visibility = new Uint32Array(cells * subdivisions**3 / 4);
+  const total = atlas.mapped + (field?.count ?? 0) + cells;
   const levels: Float32Array[] = [];
   let completed = 0, covered = 0, scratch = 0;
   let deadline = performance.now()+12;
@@ -124,8 +126,15 @@ export async function bakeIndirect(scene: Snapshot, settings: Settings) {
     completed++;
     if (performance.now() >= deadline) await pause();
   }
+  if (field) for (let i = 0; i < cells; i++) {
+    cellVisibility(scene, field, visibility, i);
+    completed++;
+    if (performance.now() >= deadline) await pause();
+  }
   progress?.(completed,total);
   signal?.throwIfAborted();
-  return { atlas, levels, field, covered, paddingScratchBytes: scratch,
+  return { atlas, receivers: scene.receivers, levels, field, visibility, covered, paddingScratchBytes: scratch,
     replacesEnvironmentDiffuse: !!scene.environment };
 }
+
+export type IndirectBake = Awaited<ReturnType<typeof bakeIndirect>>;

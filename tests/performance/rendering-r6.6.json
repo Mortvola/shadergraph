@@ -1,0 +1,610 @@
+[
+  {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "results": {
+      "disabled": {
+        "setupMs": 0.19999998807907104,
+        "delta": 0,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 10.289,
+              "p95Ms": 15.598,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.015
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.306,
+                "p95Ms": 14.418
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2,
+                "p95Ms": 2.5
+              },
+              "over25ms": 0,
+              "drainMs": 11.7,
+              "elapsedMs": 3013.4
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.418,
+              "p95Ms": 16.122,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.704,
+                "p95Ms": 3.408
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 12.19,
+                "p95Ms": 14.287
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.5,
+                "p95Ms": 3.5
+              },
+              "over25ms": 0,
+              "drainMs": 9.8,
+              "elapsedMs": 3011
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 0,
+        "draws": 0
+      },
+      "probes": {
+        "setupMs": 47.19999998807907,
+        "delta": 160269,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.304,
+              "p95Ms": 16.384,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.818
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.141,
+                "p95Ms": 15.335
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 10.8,
+              "elapsedMs": 3011.1
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.68,
+              "p95Ms": 16.777,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 2.621
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 12.845,
+                "p95Ms": 15.401
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.3,
+                "p95Ms": 2.8
+              },
+              "over25ms": 0,
+              "drainMs": 8.1,
+              "elapsedMs": 3007.9
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 167480,
+        "draws": 0
+      },
+      "hybrid": {
+        "setupMs": 41.5,
+        "delta": 408922,
+        "counts": {
+          "draws": 259,
+          "indexed": 257,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.107,
+              "p95Ms": 16.384,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.442,
+                "p95Ms": 2.359
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.796,
+                "p95Ms": 14.09
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 8.2,
+              "elapsedMs": 3007.9
+            },
+            "writes": {
+              "draws": 259,
+              "indexed": 257,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.09,
+              "p95Ms": 16.908,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 4.063
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 12.059,
+                "p95Ms": 15.139
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 9.7,
+              "elapsedMs": 3009
+            },
+            "writes": {
+              "draws": 379,
+              "indexed": 377,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 23040468,
+        "draws": 6
+      }
+    },
+    "difference": 289924,
+    "bakeMs": 46565.40000003576,
+    "comparison": {
+      "samples": 128,
+      "mismatches": 0,
+      "error": 0.0000031724802006432087,
+      "relative": 2.1690192757160575e-7
+    },
+    "views": [
+      {
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  },
+  {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "results": {
+      "hybrid": {
+        "setupMs": 73.39999997615814,
+        "delta": 408922,
+        "counts": {
+          "draws": 259,
+          "indexed": 257,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.042,
+              "p95Ms": 16.122,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.932
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.469,
+                "p95Ms": 15.008
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 7.5,
+              "elapsedMs": 3007.2
+            },
+            "writes": {
+              "draws": 259,
+              "indexed": 257,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 14.942,
+              "p95Ms": 16.646,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.211
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.993,
+                "p95Ms": 15.204
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.5
+              },
+              "over25ms": 0,
+              "drainMs": 8.6,
+              "elapsedMs": 3008.3
+            },
+            "writes": {
+              "draws": 379,
+              "indexed": 377,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 23040468,
+        "draws": 6
+      },
+      "probes": {
+        "setupMs": 1.5,
+        "delta": 160269,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.19,
+              "p95Ms": 16.45,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.359
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.813,
+                "p95Ms": 15.466
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 8.1,
+              "elapsedMs": 3008.1
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.697,
+              "p95Ms": 16.843,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.638,
+                "p95Ms": 2.163
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.862,
+                "p95Ms": 14.877
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.1,
+                "p95Ms": 2.8
+              },
+              "over25ms": 0,
+              "drainMs": 10.8,
+              "elapsedMs": 3011.7
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 167480,
+        "draws": 0
+      },
+      "disabled": {
+        "setupMs": 0,
+        "delta": 0,
+        "counts": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "motion": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.928,
+              "p95Ms": 15.663,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.507,
+                "p95Ms": 2.163
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.551,
+                "p95Ms": 13.304
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.7,
+                "p95Ms": 2.2
+              },
+              "over25ms": 0,
+              "drainMs": 9.7,
+              "elapsedMs": 3009.7
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.714,
+              "p95Ms": 16.187,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 2.49
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.682,
+                "p95Ms": 14.615
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2,
+                "p95Ms": 2.5
+              },
+              "over25ms": 0,
+              "drainMs": 9.8,
+              "elapsedMs": 3009.7
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "bytes": 0,
+        "draws": 0
+      }
+    },
+    "difference": 289924,
+    "bakeMs": 45749.89999997616,
+    "comparison": {
+      "samples": 128,
+      "mismatches": 0,
+      "error": 0.0000031724802006432087,
+      "relative": 2.1690192757160575e-7
+    },
+    "views": [
+      {
+        "hash": "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb"
+      },
+      {
+        "hash": "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6"
+      },
+      {
+        "hash": "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      }
+    ]
+  }
+]

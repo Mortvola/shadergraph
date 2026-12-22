@@ -197,9 +197,24 @@ class CombinePass {
     return prepareProbeLighting(gpu.device, lighting => this.descriptor(false, false, true, lighting));
   }
 
+  async prepareIndirect(layout: GPUBindGroupLayout) {
+    const variants = await this.prepareProbeLighting();
+    const global = this.environment ??= new EnvironmentLighting();
+    const device = gpu.device;
+    const layouts = [undefined, global.layout, variants.local.layout, variants.combined.layout];
+    return Promise.all(layouts.map((lighting, index) => {
+      const shader = device.createShaderModule({ label: 'Baked lighting',
+        code: deferredCombineShader(!!(index & 1), false, index >= 2, true) });
+      const descriptor = this.descriptor(false,false,true,lighting ? { layout: lighting, shader } : undefined,
+        { layout, shader });
+      return device.createRenderPipelineAsync(descriptor);
+    }));
+  }
+
   private descriptor(checkerboard: boolean, showShadowCascades: boolean, coat: boolean,
-    environment?: Pick<EnvironmentLighting, 'layout' | 'shader'>) {
-    const shaderModule = environment?.shader ?? gpu.device.createShaderModule({
+    environment?: Pick<EnvironmentLighting, 'layout' | 'shader'>,
+    baked?: Pick<EnvironmentLighting, 'layout' | 'shader'>) {
+    const shaderModule = baked?.shader ?? environment?.shader ?? gpu.device.createShaderModule({
       label: 'Deferred Combine Pass',
       code: this.capture ? deferredCombineShader(false, true) : deferredCombine,
     })
@@ -236,6 +251,7 @@ class CombinePass {
           bindGroups.getBindGroupLayout0(),
           this.bindGroupLayout,
           ...(environment ? [environment.layout] : []),
+          ...(baked ? [baked.layout] : []),
         ],
       }),
     };
@@ -253,6 +269,7 @@ class CombinePass {
     needsCoatDecoder = false,
     binding?: SceneEnvironmentBinding,
     probe?: ProbeLighting,
+    baked?: { group: GPUBindGroup; variants: GPURenderPipeline[] },
   ) {
     const passEncoder = commandEncoder.beginRenderPass({
       label: 'deferred combine pass',
@@ -278,6 +295,11 @@ class CombinePass {
       pipeline = this.cascadeDebugPipeline ??= this.createPipeline(false, true);
     } else if (checkerboard) {
       pipeline = this.checkerboardPipeline ??= this.createPipeline(true);
+    } else if (baked) {
+      const local = probe?.box.enabled;
+      pipeline = baked.variants[(binding ? 1 : 0) + (local ? 2 : 0)];
+      if (local) environmentGroup = probe.bind(gpu.device,binding);
+      else if (binding) environmentGroup = (this.environment ??= new EnvironmentLighting()).bind(binding);
     } else if (probe?.box.enabled) {
       pipeline = probe.pipeline(binding);
       environmentGroup = probe.bind(gpu.device, binding);
@@ -296,6 +318,9 @@ class CombinePass {
     passEncoder.setBindGroup(0, frameBindGroup);
     passEncoder.setBindGroup(1, this.deferredCombineBindGroup);
     if (environmentGroup) passEncoder.setBindGroup(2, environmentGroup);
+    if (baked && !checkerboard && !showShadowCascades && !this.capture) {
+      passEncoder.setBindGroup(environmentGroup ? 3 : 2, baked.group);
+    }
     passEncoder.draw(3, 1);
 
     passEncoder.end();

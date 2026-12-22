@@ -1,4 +1,6 @@
 /* global window, AbortController */
+import { gpu } from '../../src/Renderer/Gpu';
+import { compareField } from './indirect-gpu.mjs';
 import { GeometryBuilder } from '../../src/Renderer/Drawables/Geometry';
 import { cube } from '../../src/Renderer/Drawables/Shapes/cube';
 import { snapshot } from '../../src/Renderer/Indirect/Snapshot';
@@ -110,7 +112,8 @@ window.verifyIndirect = async () => {
   try { snapshot([lit], [{ ...lamp, key: lit.key }]); } catch (e) { duplicate = e instanceof RangeError; }
   check(duplicate, 'Emissive mesh and analytic source counted twice');
   const split = snapshot([wall,lit],[]);
-  const { field } = await bakeIndirect(split,settings);
+  const partition = await bakeIndirect(split,settings);
+  const { field } = partition;
   const side = x => sampleField(split,field,[x,0.4,0],[1,0,0]);
   check(side(0.1)[0] > 0 && side(-0.1)[0] === 0, 'Probe interpolation crossed partition');
   const mirrored = { ...lit, transform: identity.slice() };
@@ -119,6 +122,20 @@ window.verifyIndirect = async () => {
   check(reflectedLight[0] > 1 && !reflectedLight[1], 'Mirrored emitter facing');
   const inside = await bakeIndirect(snapshot([block('solid',[[-2,-2,-2],[2,2,2]])],[]),settings);
   check(!inside.field.valid.some(Boolean), 'Probe inside solid');
+  check(await gpu.ready(), 'Missing GPU');
+  const { device } = gpu;
+  device.pushErrorScope('validation');
+  const sides = await compareField(device,split,partition,[
+    [[0.1,0.4,0],[1,0,0]], [[-0.1,0.4,0],[1,0,0]], [[2,0.4,0],up],
+  ]);
+  const directions = await compareField(device,scene,baked,[up,[1,0,0],[0,-1,0]].map(n => [[0,0.45,0],n]));
+  const empty = await compareField(device,split,
+    { ...partition, visibility: new Uint32Array(partition.visibility.length) }, [[[0.2,0.4,0],up]]);
+  const error = await device.popErrorScope();
+  check(!error,error?.message);
+  check(sides.relative < 1e-5 && !sides.mismatches && !directions.mismatches && directions.relative < 1e-5,
+    'GPU disagrees with CPU at partition or rotated normals ' + JSON.stringify({ sides,directions }));
+  check(empty.mismatches === 1, 'Empty GPU mask failed to request fallback');
   field.valid.fill(0);
   check(!side(0.1), 'Missing neighbors need live fallback');
   const sky = snapshot([floor],[],[0.1,0.2,0.3]);
@@ -130,5 +147,5 @@ window.verifyIndirect = async () => {
   cancel.abort();
   await bakeIndirect(scene, { ...settings, signal: cancel.signal }).then(
     () => check(false, 'Cancelled bake published'), e => check(e.name === 'AbortError', e.message));
-  return { spill, gray, red, shadow };
+  return { spill, gray, red, shadow, sides, directions };
 };

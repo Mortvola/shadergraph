@@ -1,3 +1,6 @@
+import type SceneNode from '../Scene/Types/SceneNode';
+import type { IndirectBake } from './Indirect/Bake';
+import { IndirectRuntime } from './Indirect/Runtime';
 import { probeProperties } from '../Properties/Components';
 import type { ProbeSettings } from './Properties/ReflectionProbeProps';
 import { ProbeBox } from './RenderPasses/ProbeLighting';
@@ -91,6 +94,39 @@ class Renderer implements RendererInterface {
     if (this.globalEnvironment === value) return;
     this.clearProbe();
     this.globalEnvironment = value;
+  }
+
+  private indirect?: { runtime: IndirectRuntime; variants: GPURenderPipeline[]; unsubscribe: () => void };
+  private indirectRevision = 0;
+
+  get indirectLighting() { return this.indirect?.runtime; }
+
+  async setIndirectLighting(root: SceneNode, bake: IndirectBake, maps = true) {
+    const revision = ++this.indirectRevision;
+    const device = gpu.device;
+    const combine = this.combinePass;
+    if (!this.context || !combine || root.renderNode.sceneGraph !== this.scene) {
+      throw new Error('Draw the active scene before binding indirect lighting');
+    }
+    const runtime = await IndirectRuntime.prepare(device, root, bake, maps);
+    try {
+      const variants = await combine.prepareIndirect(runtime.layout);
+      if (revision !== this.indirectRevision || gpu.d !== device || root.renderNode.sceneGraph !== this.scene
+        || !runtime.current()) return false;
+      this.clearIndirectLighting();
+      const unsubscribe = gpu.onDeviceInvalidated(() => this.clearIndirectLighting());
+      this.indirect = { runtime, variants, unsubscribe };
+      return true;
+    } finally {
+      if (this.indirect?.runtime !== runtime) runtime.destroy();
+    }
+  }
+
+  clearIndirectLighting() {
+    this.indirectRevision++;
+    this.indirect?.unsubscribe();
+    this.indirect?.runtime.destroy();
+    this.indirect = undefined;
   }
 
   get probeBinding() { return this.probe?.binding; }
@@ -316,6 +352,7 @@ class Renderer implements RendererInterface {
     this.resizeViewport?.();
     if (this.context) {
       this.clearProbe();
+      this.clearIndirectLighting();
       this.invalidateLocalShadows();
       this.scene.clearOverflow();
       this.context.unconfigure();
@@ -350,6 +387,7 @@ class Renderer implements RendererInterface {
     if (this.context?.canvas === canvas) {
       this.invalidateView();
       this.clearProbe();
+      this.clearIndirectLighting();
       this.invalidateLocalShadows();
       this.scene.clearOverflow();
       this.context.unconfigure();
@@ -459,6 +497,7 @@ class Renderer implements RendererInterface {
 
   removeSceneNode(node: RenderNodeInterface, keepBatches = false) {
     this.invalidateView();
+    this.clearIndirectLighting();
     this.scene.removeNode(node, keepBatches);
   }
 
@@ -917,6 +956,11 @@ class Renderer implements RendererInterface {
           this.frameBindGroup.bindGroup, timedFrame?.recordPass('Decals'),
         );
 
+        if (this.indirect && !this.indirect.runtime.current()) this.clearIndirectLighting();
+        const indirect = !this.previewCheckerboard && !(this.mode === 'scene' && this.showShadowCascades)
+          ? this.indirect : undefined;
+        const baked = indirect && { variants: indirect.variants, group: indirect.runtime.render(commandEncoder,
+          this.frameBindGroup.bindGroup, this.depthTextureView!, canvasTexture.width, canvasTexture.height) };
         this.combinePass!.render(
           this.screenTextureView!,
           commandEncoder,
@@ -927,6 +971,7 @@ class Renderer implements RendererInterface {
           needsCoatDecoder,
           this.environment?.binding,
           this.mode === 'camera' ? undefined : this.probeBinding?.lighting,
+          baked,
         )
 
         const bloomView = this.bloomPass?.bloomTextureView
