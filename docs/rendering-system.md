@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R6.8 Music Room review complete](rendering-r6.8.md), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R7.0 workflow plan complete](rendering-r7.md), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Keep the [R5.7 geometry comparison](rendering-r5.md#r57--room-review) separate from the original room. Keep baked lighting optional and track [remaining room issues](rendering-r6.8.md) alongside the R7 workflow improvements.
 
@@ -423,10 +423,16 @@ See the [R6 project plan](rendering-r6.md) for architecture, performance gates a
 
 ### R7 — Rendering workflows
 
-- [ ] Consider a **Preview Light** toggle in the shader preview settings for the directional light added in R1.2. Default it to on for PBR previews. Changing it should affect only the preview and leave the shader, material and scene lighting unchanged.
-- [ ] Add named lighting presets such as Evening, Morning, Afternoon and Lamps Only. Use [stable scene references](scene-object-references.md) for lights. Keep camera selection independent. Preview through runtime properties and restore saved state on exit.
-- [ ] Support a camera reference overlay with adjustable opacity and repeatable before-and-after captures.
-- [ ] Add a project dependency viewer and **Find Unused Assets**. Trace material assignments, shader defaults, aliases, overrides and cross-project references. Preview cleanup and recheck dependencies at deletion time.
+See the [R7 project document](rendering-r7.md) for ownership, implementation order and acceptance tests.
+
+- [x] **R7.0 — Architecture, workflow decisions and acceptance criteria.** Separate authored presets, temporary previews, local comparisons and server-side asset checks.
+- [ ] **R7.1 — Shader preview light.** Default **Preview Light** on for PBR previews and keep the choice local to the preview.
+- [ ] **R7.2 — Named lighting presets.** Use [stable scene references](scene-object-references.md), keep camera selection independent and restore prior runtime values on exit.
+- [ ] **R7.3 — Camera reference image.** Align a local photograph with Output and adjust opacity.
+- [ ] **R7.4 — Repeatable comparisons.** Capture matched before-and-after images and report differences in settings.
+- [ ] **R7.5 — Project asset dependency viewer.** Trace assignments, defaults, aliases, overrides and external references.
+- [ ] **R7.6 — Find Unused Assets and safe cleanup.** Preview selections and recheck dependencies at deletion time.
+- [ ] **R7.7 — Music Room review.** Validate all three camera workflows, asset safety and performance against [R6.8](rendering-r6.8.md).
 
 **Acceptance.** Switch lighting without duplicating the room, saving preview values or creating undo entries. Compare a reference from the same camera framing. The asset audit must retain the English walnut default even though no material uses that texture directly.
 
@@ -449,4 +455,4 @@ See the [R6 project plan](rendering-r6.md) for architecture, performance gates a
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Plan [R7 rendering workflows](#r7--rendering-workflows). Use the [R6.8 comparison](rendering-comparisons/bounce/index.html) as a reference for camera comparisons. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Retain the orange doorway and cool shaded surfaces as calibration targets.
+**Next step.** Implement the [R7.1 shader preview light toggle](rendering-r7.md#r71--shader-preview-light). Use the [R6.8 comparison](rendering-comparisons/bounce/index.html) as a reference for camera comparisons. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Retain the orange doorway and cool shaded surfaces as calibration targets.
