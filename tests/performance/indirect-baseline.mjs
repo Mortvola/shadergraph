@@ -5,16 +5,7 @@ import { measure, patches } from './lighting-review.mjs';
 import { names } from './room-fixture.mjs';
 import { measureTable } from './table-baseline.mjs';
 import { measureMotion } from './table-review.mjs';
-
-export function meanChannels(data, [x, y, w, h]) {
-  const sum = [0, 0, 0];
-  for (let j = y; j < y + h; j++) {
-    for (let i = x; i < x + w; i++) {
-      for (let c = 0; c < 3; c++) sum[c] += data[(1400 * j + i) * 4 + c];
-    }
-  }
-  return sum.map(v => +(v / (w * h)).toFixed(5));
-}
+import { meanChannels } from './room-pixels.mjs';
 
 async function review(room, node) {
   const { study, env, renderer, draw, copy } = room;

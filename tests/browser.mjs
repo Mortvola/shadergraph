@@ -119,7 +119,7 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
     // The renderer initializes WebGPU with top-level await. Keep the CPU
     // benchmark in its original script context.
     await evaluate(format === 'es' ? '(async () => {' + source + '\n})()' : source);
-    return run({ page, evaluate, traceGC, saveHeapSnapshot, product, jsVersion });
+    return run({ pid: browser.pid, page, evaluate, traceGC, saveHeapSnapshot, product, jsVersion });
   }
   const timeout = setTimeout(() => browser.kill('SIGKILL'), 180000);
   try {

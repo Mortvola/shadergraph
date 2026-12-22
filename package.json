@@ -48,6 +48,7 @@
     "test:finishes": "node tests/rendering/finishes/run.mjs",
     "test:bevels": "node tests/rendering/showcase/run.mjs",
     "test:viewport": "node tests/rendering/run-viewport.mjs",
+    "test:workflow-review": "node tests/performance/indirect-review-results.mjs && node tests/performance/workflow-results.mjs",
     "test:inventory": "node tests/scene-history/run.mjs --inventory",
     "test:inspector-saved": "node tests/scene-history/run.mjs --inspector",
     "test:inspector": "tsc -p tests/inspector && node tests/inspector/run.mjs && npm run test:outline-editor",

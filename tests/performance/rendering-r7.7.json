@@ -1,0 +1,1272 @@
+{
+  "controls": [
+    {
+      "hashes": [
+        "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb",
+        "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6",
+        "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      ],
+      "motion": [
+        {
+          "timing": {
+            "samples": 21,
+            "medianMs": 11.338,
+            "p95Ms": 13.304,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.573,
+              "p95Ms": 1.835
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 9.765,
+              "p95Ms": 11.6
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 1.5,
+              "p95Ms": 1.9
+            },
+            "over25ms": 0,
+            "drainMs": 6.9,
+            "elapsedMs": 3006.1
+          },
+          "writes": {
+            "draws": 253,
+            "indexed": 251,
+            "bufferWrites": 755,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "layers": 0,
+          "submissions": []
+        },
+        {
+          "timing": {
+            "samples": 21,
+            "medianMs": 12.845,
+            "p95Ms": 15.86,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.507,
+              "p95Ms": 2.753
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 9.503,
+              "p95Ms": 13.304
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 2,
+              "p95Ms": 2.3
+            },
+            "over25ms": 0,
+            "drainMs": 8.9,
+            "elapsedMs": 3008
+          },
+          "writes": {
+            "draws": 1166,
+            "indexed": 1164,
+            "bufferWrites": 755,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "layers": 5,
+          "submissions": [
+            {
+              "point": 0,
+              "label": "Point light shadow face 4",
+              "runs": 90,
+              "instances": 177
+            },
+            {
+              "point": 0,
+              "label": "Point light shadow face 6",
+              "runs": 236,
+              "instances": 654
+            },
+            {
+              "point": 1,
+              "label": "Point light shadow face 1",
+              "runs": 183,
+              "instances": 471
+            },
+            {
+              "point": 1,
+              "label": "Point light shadow face 4",
+              "runs": 143,
+              "instances": 404
+            },
+            {
+              "point": -1,
+              "label": "Spot light shadow",
+              "runs": 261,
+              "instances": 856
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "hashes": [
+        "02634be9f886d7030ba8e633804d0b94f57ba706a3d518c092d0dc5e586bb0bb",
+        "ca3611f7c4b85567e4dd572afdc6b55cfd9edb5a548f78bdd0b7f4b1ecd8f9f6",
+        "9df5da146422422a0bb06af3f06a4b597a01d0d7a21a558f2362dfa90b5acdc4"
+      ],
+      "motion": [
+        {
+          "timing": {
+            "samples": 21,
+            "medianMs": 11.862,
+            "p95Ms": 14.877,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.442,
+              "p95Ms": 1.835
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 10.748,
+              "p95Ms": 13.631
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 1.6,
+              "p95Ms": 2.2
+            },
+            "over25ms": 0,
+            "drainMs": 17.6,
+            "elapsedMs": 3017.6
+          },
+          "writes": {
+            "draws": 253,
+            "indexed": 251,
+            "bufferWrites": 755,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "layers": 0,
+          "submissions": []
+        },
+        {
+          "timing": {
+            "samples": 21,
+            "medianMs": 12.517,
+            "p95Ms": 15.204,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.638,
+              "p95Ms": 3.539
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 9.83,
+              "p95Ms": 12.714
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 2.2,
+              "p95Ms": 3
+            },
+            "over25ms": 0,
+            "drainMs": 9.6,
+            "elapsedMs": 3007.5
+          },
+          "writes": {
+            "draws": 1166,
+            "indexed": 1164,
+            "bufferWrites": 755,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "layers": 5,
+          "submissions": [
+            {
+              "point": 0,
+              "label": "Point light shadow face 4",
+              "runs": 90,
+              "instances": 177
+            },
+            {
+              "point": 0,
+              "label": "Point light shadow face 6",
+              "runs": 236,
+              "instances": 654
+            },
+            {
+              "point": 1,
+              "label": "Point light shadow face 1",
+              "runs": 183,
+              "instances": 471
+            },
+            {
+              "point": 1,
+              "label": "Point light shadow face 4",
+              "runs": 143,
+              "instances": 404
+            },
+            {
+              "point": -1,
+              "label": "Spot light shadow",
+              "runs": 261,
+              "instances": 856
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "common": {
+    "scene": 260,
+    "revision": 0,
+    "time": "Stopped",
+    "width": 1400,
+    "height": 1050,
+    "aspect": 1.3333333730697632,
+    "renderScale": 1,
+    "antialiasing": "None",
+    "colorSpace": "display-p3",
+    "exposure": "Manual",
+    "compensationEV": 0,
+    "whiteBalanceK": 3000,
+    "tint": 0,
+    "toneMapping": "Reinhard Shoulder",
+    "preset": null,
+    "lights": {
+      "[[],1686427296]": {
+        "enabled": true,
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0.8889999985694885,
+          2.0799999237060547,
+          2.2904999256134033,
+          1
+        ],
+        "type": "point",
+        "mode": "Physical",
+        "color": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "temperatureK": 3000,
+        "useTemperature": true,
+        "illuminance": 100,
+        "luminousFlux": 1800,
+        "sourceRadius": 0.05,
+        "attenuation": [
+          1,
+          0.08,
+          0.084
+        ],
+        "spot": [
+          10,
+          30,
+          60
+        ],
+        "shadows": [
+          false,
+          true,
+          9,
+          false
+        ]
+      },
+      "[[],570648688]": {
+        "enabled": true,
+        "transform": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          -1.8949999809265137,
+          2.7300000190734863,
+          0.25999999046325684,
+          1
+        ],
+        "type": "point",
+        "mode": "Legacy",
+        "color": [
+          0.69,
+          0.6527399999999999,
+          0.60927,
+          1
+        ],
+        "temperatureK": 6500,
+        "useTemperature": false,
+        "illuminance": 100,
+        "luminousFlux": 800,
+        "sourceRadius": 0.05,
+        "attenuation": [
+          1,
+          0.08,
+          0.22
+        ],
+        "spot": [
+          10,
+          30,
+          60
+        ],
+        "shadows": [
+          false,
+          true,
+          9,
+          false
+        ]
+      },
+      "[[],1039517007]": {
+        "enabled": true,
+        "transform": [
+          0.5403023362159729,
+          0.3660108745098114,
+          0.7577000856399536,
+          0,
+          -3.8175471672730055e-9,
+          0.9004470705986023,
+          -0.4349655508995056,
+          0,
+          -0.8414709568023682,
+          0.23501288890838623,
+          0.4865136444568634,
+          0,
+          -2.1449999809265137,
+          1.590000033378601,
+          2.490000009536743,
+          1
+        ],
+        "type": "spot",
+        "mode": "Legacy",
+        "color": [
+          0.46,
+          0.43516,
+          0.40618000000000004,
+          1
+        ],
+        "temperatureK": 6500,
+        "useTemperature": false,
+        "illuminance": 100,
+        "luminousFlux": 800,
+        "sourceRadius": 0.05,
+        "attenuation": [
+          1,
+          0.08,
+          0
+        ],
+        "spot": [
+          6,
+          65,
+          115
+        ],
+        "shadows": [
+          false,
+          false,
+          60,
+          true
+        ]
+      }
+    },
+    "pointShadowSlots": 2,
+    "environment": {
+      "assetId": 7,
+      "intensity": 0,
+      "rotation": 0.7853981633974483,
+      "backgroundMode": "Default",
+      "backgroundIntensity": 1,
+      "revision": 1,
+      "assetRevision": 1,
+      "status": "ready"
+    },
+    "reflections": {
+      "probe": null,
+      "status": "Needs capture",
+      "bound": false
+    },
+    "bake": {
+      "status": "Missing",
+      "quality": "Preview",
+      "bound": false
+    },
+    "actualEV": 0,
+    "shaderSeconds": 0
+  },
+  "cameras": [
+    {
+      "camera": {
+        "instancePath": [],
+        "nodeId": 403978098
+      },
+      "pose": [
+        0.9673529267311096,
+        -0.007769252639263868,
+        0.2533140182495117,
+        0,
+        0.07658025622367859,
+        0.9617665410041809,
+        -0.26294606924057007,
+        0,
+        -0.24158605933189392,
+        0.27376049757003784,
+        0.9309626221656799,
+        0,
+        -0.8299999833106995,
+        1.4570000171661377,
+        2.450000047683716,
+        1
+      ],
+      "lens": {
+        "projection": "Perspective",
+        "fieldOfView": 52.3,
+        "nearClip": 0.1,
+        "farClip": 1000
+      }
+    },
+    {
+      "camera": {
+        "instancePath": [],
+        "nodeId": 158554910
+      },
+      "pose": [
+        0.8242623209953308,
+        -0.0010459733894094825,
+        -0.5662071108818054,
+        0,
+        -0.12879373133182526,
+        0.9734377264976501,
+        -0.18929117918014526,
+        0,
+        0.5513653755187988,
+        0.22894951701164246,
+        0.8022333383560181,
+        0,
+        1.1579999923706055,
+        1.4220000505447388,
+        2.5299999713897705,
+        1
+      ],
+      "lens": {
+        "projection": "Perspective",
+        "fieldOfView": 52.2,
+        "nearClip": 0.1,
+        "farClip": 1000
+      }
+    },
+    {
+      "camera": {
+        "instancePath": [],
+        "nodeId": 1506094774
+      },
+      "pose": [
+        -0.6363860964775085,
+        -0.009391805157065392,
+        0.7713134288787842,
+        0,
+        0.2446369230747223,
+        0.9458491802215576,
+        0.21335914731025696,
+        0,
+        -0.7315499782562256,
+        0.32447054982185364,
+        -0.599627673625946,
+        0,
+        -1.3849999904632568,
+        1.4769999980926514,
+        -1.2929999828338623,
+        1
+      ],
+      "lens": {
+        "projection": "Perspective",
+        "fieldOfView": 54,
+        "nearClip": 0.1,
+        "farClip": 1000
+      }
+    }
+  ],
+  "trials": [
+    {
+      "product": "Chrome/159.0.8154.113",
+      "peakKiB": 1292416,
+      "motion": {
+        "direct": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 10.879,
+              "p95Ms": 14.942,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 2.425
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.765,
+                "p95Ms": 12.19
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.6,
+                "p95Ms": 2.8
+              },
+              "over25ms": 0,
+              "drainMs": 7.9,
+              "elapsedMs": 3007.9
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.255,
+              "p95Ms": 16.056,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.211
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.503,
+                "p95Ms": 14.352
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.8,
+                "p95Ms": 2.1
+              },
+              "over25ms": 0,
+              "drainMs": 12.3,
+              "elapsedMs": 3012.4
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "baked": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.173,
+              "p95Ms": 15.335,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.146
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.6,
+                "p95Ms": 13.959
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.5,
+                "p95Ms": 1.8
+              },
+              "over25ms": 0,
+              "drainMs": 11.1,
+              "elapsedMs": 3009.2
+            },
+            "writes": {
+              "draws": 259,
+              "indexed": 257,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.714,
+              "p95Ms": 15.27,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.604
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.355,
+                "p95Ms": 13.435
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.7
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.9,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 9,
+              "elapsedMs": 3010.8
+            },
+            "writes": {
+              "draws": 379,
+              "indexed": 377,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ]
+      },
+      "bakeOffset": 0,
+      "bakeMs": 44737.2,
+      "restoreMs": 525.7,
+      "bytes": 23232276,
+      "firstMs": 3316.3,
+      "pairs": [
+        {
+          "name": "Reference Photo",
+          "presets": {
+            "Fixture": [
+              21.4,
+              13.7
+            ],
+            "Night": [
+              23.4
+            ],
+            "restore": 23.6
+          },
+          "direct": {
+            "photo": 6756,
+            "loadMs": 122.5,
+            "sliderMs": 32.2,
+            "captureMs": 76.5,
+            "hash": "e00b0a3117558baea192bc68897290341d9fc1944b90d869a8049442316f4389"
+          },
+          "baked": {
+            "hash": "20daf361de5d5f2d51806bee49b73db842072451022d9211cba1595f6fbffa4c",
+            "captureMs": 84.8,
+            "bake": {
+              "status": "Ready",
+              "quality": "Full",
+              "bound": true
+            }
+          }
+        },
+        {
+          "name": "Reference Photo 2",
+          "presets": {
+            "Fixture": [
+              15.5,
+              12.9
+            ],
+            "Night": [
+              25.7
+            ],
+            "restore": 20.7
+          },
+          "direct": {
+            "photo": 6757,
+            "loadMs": 112,
+            "sliderMs": 33.4,
+            "captureMs": 69.4,
+            "hash": "2b02468b0854a740a362dd8b472d80a47afb4c3482844e8d1faa3fb4f47d9aed"
+          },
+          "baked": {
+            "hash": "ad76a72f42efbbca42356c8127d7001b5e37e714f049205910e24caa4eea6447",
+            "captureMs": 87.6,
+            "bake": {
+              "status": "Ready",
+              "quality": "Full",
+              "bound": true
+            }
+          }
+        },
+        {
+          "name": "Reference Photo 3",
+          "presets": {
+            "Fixture": [
+              12.6,
+              12.3
+            ],
+            "Night": [
+              25.9
+            ],
+            "restore": 22.9
+          },
+          "direct": {
+            "photo": 6763,
+            "loadMs": 118.1,
+            "sliderMs": 32.9,
+            "captureMs": 78,
+            "hash": "058d18c361b6d7a8dc24078df229c41ee9f14e8f14007f8c8e15a843f72f2b1a"
+          },
+          "baked": {
+            "hash": "dcb592e9e6b13a73ff2ba739950e4d21b4d29b647a24022469282f7588082b16",
+            "captureMs": 87.3,
+            "bake": {
+              "status": "Ready",
+              "quality": "Full",
+              "bound": true
+            }
+          }
+        }
+      ],
+      "cameraMotion": {
+        "direct": {
+          "timing": {
+            "samples": 21,
+            "medianMs": 11.862,
+            "p95Ms": 14.025,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.376,
+              "p95Ms": 3.146
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 10.158,
+              "p95Ms": 12.321
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 1.65,
+              "p95Ms": 3.4
+            },
+            "over25ms": 0,
+            "drainMs": 10.6,
+            "elapsedMs": 3010.8
+          },
+          "writes": {
+            "draws": 253,
+            "indexed": 251,
+            "bufferWrites": 759,
+            "bufferBytes": 201332,
+            "textureWrites": 0
+          }
+        },
+        "baked": {
+          "timing": {
+            "samples": 21,
+            "medianMs": 13.369,
+            "p95Ms": 15.925,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.376,
+              "p95Ms": 3.146
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 11.403,
+              "p95Ms": 14.877
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 1.5,
+              "p95Ms": 1.9
+            },
+            "over25ms": 0,
+            "drainMs": 7.4,
+            "elapsedMs": 3005.2
+          },
+          "writes": {
+            "draws": 259,
+            "indexed": 257,
+            "bufferWrites": 759,
+            "bufferBytes": 201332,
+            "textureWrites": 0
+          }
+        }
+      },
+      "inputs": "b569ee9c303c2b4658478f4041988c03638b64ab5f04d4b013b60b3c90d9847e",
+      "hashes": {
+        "direct-1": "a62d315b17126892dce8f6acae3beef44d965f3e6be113c045c61fa3fe80a27f",
+        "direct-2": "ed749d7ad03aba521bca3103a46a97b900002711fe5fdc5f36c898a1be168b6a",
+        "direct-3": "d97f4e6f6608f497d74aba000125a879705b8aca086ea8fc2e786302020d4a42",
+        "baked-1": "37b8034eaad319325f5d15b3fdc424739df47f094376bc5c7f9ec7b84c60f0f8",
+        "baked-2": "8084db1de829ebbfb560a42b8848bac14e4ed378e63ea31523165f1f9219182e",
+        "baked-3": "18957c509eeb3b77213165616c1debbf6782fd4bd23e7b9f7f2612ea185b3cbe"
+      }
+    },
+    {
+      "product": "Chrome/159.0.8154.113",
+      "peakKiB": 1296512,
+      "motion": {
+        "baked": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.452,
+              "p95Ms": 15.598,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.08
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.403,
+                "p95Ms": 14.615
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.8,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 10.4,
+              "elapsedMs": 3010.1
+            },
+            "writes": {
+              "draws": 259,
+              "indexed": 257,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 13.894,
+              "p95Ms": 16.712,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.998
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 11.076,
+                "p95Ms": 15.204
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.2,
+                "p95Ms": 3.8
+              },
+              "over25ms": 0,
+              "drainMs": 8.9,
+              "elapsedMs": 3008.8
+            },
+            "writes": {
+              "draws": 379,
+              "indexed": 377,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ],
+        "direct": [
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 11.141,
+              "p95Ms": 14.811,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.376,
+                "p95Ms": 3.08
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 9.765,
+                "p95Ms": 13.697
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 1.8,
+                "p95Ms": 2.3
+              },
+              "over25ms": 0,
+              "drainMs": 10.4,
+              "elapsedMs": 3010.3
+            },
+            "writes": {
+              "draws": 253,
+              "indexed": 251,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          },
+          {
+            "timing": {
+              "samples": 21,
+              "medianMs": 12.386,
+              "p95Ms": 15.532,
+              "geometry": {
+                "samples": 21,
+                "medianMs": 1.573,
+                "p95Ms": 3.146
+              },
+              "lighting": {
+                "samples": 21,
+                "medianMs": 10.748,
+                "p95Ms": 13.697
+              }
+            },
+            "playback": {
+              "interval": {
+                "samples": 180,
+                "medianMs": 16.7,
+                "p95Ms": 16.8
+              },
+              "host": {
+                "samples": 180,
+                "medianMs": 2.1,
+                "p95Ms": 2.6
+              },
+              "over25ms": 0,
+              "drainMs": 10.3,
+              "elapsedMs": 3010.8
+            },
+            "writes": {
+              "draws": 373,
+              "indexed": 371,
+              "bufferWrites": 755,
+              "bufferBytes": 198964,
+              "textureWrites": 0
+            }
+          }
+        ]
+      },
+      "bakeOffset": 0.15,
+      "bakeMs": 43641.2,
+      "restoreMs": 301.4,
+      "bytes": 23232276,
+      "firstMs": 3282.1,
+      "pairs": [
+        {
+          "name": "Reference Photo",
+          "presets": {
+            "Night": [
+              20.8
+            ],
+            "Fixture": [
+              15.3
+            ],
+            "restore": 14.7
+          },
+          "direct": {
+            "photo": 6756,
+            "loadMs": 112.4,
+            "sliderMs": 33.4,
+            "captureMs": 75.3,
+            "hash": "e00b0a3117558baea192bc68897290341d9fc1944b90d869a8049442316f4389"
+          },
+          "baked": {
+            "hash": "20daf361de5d5f2d51806bee49b73db842072451022d9211cba1595f6fbffa4c",
+            "captureMs": 89.2,
+            "bake": {
+              "status": "Ready",
+              "quality": "Full",
+              "bound": true
+            }
+          }
+        },
+        {
+          "name": "Reference Photo 2",
+          "presets": {
+            "Night": [
+              19.2
+            ],
+            "Fixture": [
+              12.1
+            ],
+            "restore": 20.6
+          },
+          "direct": {
+            "photo": 6757,
+            "loadMs": 110.9,
+            "sliderMs": 33.4,
+            "captureMs": 66.8,
+            "hash": "2b02468b0854a740a362dd8b472d80a47afb4c3482844e8d1faa3fb4f47d9aed"
+          },
+          "baked": {
+            "hash": "ad76a72f42efbbca42356c8127d7001b5e37e714f049205910e24caa4eea6447",
+            "captureMs": 64.2,
+            "bake": {
+              "status": "Ready",
+              "quality": "Full",
+              "bound": true
+            }
+          }
+        },
+        {
+          "name": "Reference Photo 3",
+          "presets": {
+            "Night": [
+              17.4
+            ],
+            "Fixture": [
+              11.6
+            ],
+            "restore": 21.6
+          },
+          "direct": {
+            "photo": 6763,
+            "loadMs": 119,
+            "sliderMs": 33.9,
+            "captureMs": 73.8,
+            "hash": "058d18c361b6d7a8dc24078df229c41ee9f14e8f14007f8c8e15a843f72f2b1a"
+          },
+          "baked": {
+            "hash": "dcb592e9e6b13a73ff2ba739950e4d21b4d29b647a24022469282f7588082b16",
+            "captureMs": 73.8,
+            "bake": {
+              "status": "Ready",
+              "quality": "Full",
+              "bound": true
+            }
+          }
+        }
+      ],
+      "cameraMotion": {
+        "direct": {
+          "timing": {
+            "samples": 21,
+            "medianMs": 9.896,
+            "p95Ms": 14.287,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.376,
+              "p95Ms": 2.884
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 8.847,
+              "p95Ms": 12.911
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 1.6,
+              "p95Ms": 2.2
+            },
+            "over25ms": 0,
+            "drainMs": 9.4,
+            "elapsedMs": 3009.8
+          },
+          "writes": {
+            "draws": 253,
+            "indexed": 251,
+            "bufferWrites": 759,
+            "bufferBytes": 201332,
+            "textureWrites": 0
+          }
+        },
+        "baked": {
+          "timing": {
+            "samples": 21,
+            "medianMs": 11.796,
+            "p95Ms": 15.204,
+            "geometry": {
+              "samples": 21,
+              "medianMs": 1.376,
+              "p95Ms": 3.08
+            },
+            "lighting": {
+              "samples": 21,
+              "medianMs": 10.289,
+              "p95Ms": 13.959
+            }
+          },
+          "playback": {
+            "interval": {
+              "samples": 180,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "host": {
+              "samples": 180,
+              "medianMs": 1.9,
+              "p95Ms": 2.6
+            },
+            "over25ms": 0,
+            "drainMs": 9,
+            "elapsedMs": 3009.1
+          },
+          "writes": {
+            "draws": 259,
+            "indexed": 257,
+            "bufferWrites": 759,
+            "bufferBytes": 201332,
+            "textureWrites": 0
+          }
+        }
+      },
+      "inputs": "b569ee9c303c2b4658478f4041988c03638b64ab5f04d4b013b60b3c90d9847e",
+      "hashes": {
+        "direct-1": "a62d315b17126892dce8f6acae3beef44d965f3e6be113c045c61fa3fe80a27f",
+        "direct-2": "ed749d7ad03aba521bca3103a46a97b900002711fe5fdc5f36c898a1be168b6a",
+        "direct-3": "d97f4e6f6608f497d74aba000125a879705b8aca086ea8fc2e786302020d4a42",
+        "baked-1": "37b8034eaad319325f5d15b3fdc424739df47f094376bc5c7f9ec7b84c60f0f8",
+        "baked-2": "8084db1de829ebbfb560a42b8848bac14e4ed378e63ea31523165f1f9219182e",
+        "baked-3": "18957c509eeb3b77213165616c1debbf6782fd4bd23e7b9f7f2612ea185b3cbe"
+      }
+    }
+  ],
+  "inventory": {
+    "assets": 203,
+    "links": 1360,
+    "materials": 100,
+    "chain": [
+      {
+        "key": "material:65",
+        "path": "/Room finishes/Cream moulding"
+      },
+      {
+        "key": "shader:35",
+        "path": "/Room finishes/Lit • Interior surfaces"
+      },
+      {
+        "key": "texture:85",
+        "path": "/Textures/English walnut"
+      }
+    ],
+    "fields": [
+      "shaderId",
+      "Graph default.properties[0] (Surface).value"
+    ],
+    "protectedBy": "shader:35",
+    "eligible": 0,
+    "times": {
+      "dependencies": [
+        315.22,
+        81.32,
+        93.23,
+        72.65,
+        73.66,
+        72.85
+      ],
+      "unused-assets": [
+        99.56,
+        88.15,
+        77.07,
+        76.38,
+        72.98,
+        76.22
+      ]
+    }
+  }
+}

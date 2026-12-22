@@ -6,9 +6,8 @@ import { indirectInputs } from '../../src/Scene/IndirectInputs';
 import { openRoom } from './environment-room.mjs';
 import { names } from './room-fixture.mjs';
 import { scenePixels } from './camera-review.mjs';
-import { meanChannels } from './indirect-baseline.mjs';
 import { patches, tableStudy, measure } from './lighting-review.mjs';
-import { difference, regions } from './room-pixels.mjs';
+import { difference, regions, meanChannels } from './room-pixels.mjs';
 import { time } from './receiver-study.mjs';
 import { cleanSurfaces } from './clean-surfaces.mjs';
 
@@ -81,7 +80,7 @@ async function coverage(room, rects) {
   }
 }
 
-window.indirectReview = async (reverse, audit = false) => {
+window.indirectReview = async (reverse, audit = false, workflow) => {
   const clean = await cleanSurfaces(true);
   const room = await openRoom(true);
   const { renderer, study, draw, close, copy } = room;
@@ -107,6 +106,7 @@ window.indirectReview = async (reverse, audit = false) => {
     views[i] ??= { name: names[i], rects };
     views[i][mode] = Object.fromEntries(Object.entries(rects).map(([k,r]) =>
       [k,{ display: measure(data,r).rgb, linear: meanChannels(linear,r) }]));
+    if (workflow) await workflow(room,i,mode,images[mode+'-'+(i+1)]);
     return data;
   }
   async function trial(mode) {

@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.6 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.7 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames. R7.5 traces saved asset dependencies. R7.6 adds reviewed cleanup.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames. R7.5 traces saved asset dependencies. R7.6 adds reviewed cleanup. [R7.7](rendering-r7.7.md) verifies these workflows in the Music Room.
 
 ## R7.0 — Ownership and delivery
 
@@ -126,6 +126,8 @@ The current server uses a single database role and has no per-user project permi
 **Verification.** Run `npm run test:inventory` against the companion server. The [database checks](../tests/inspector/cleanup.mjs) use temporary PostgreSQL and upload storage. They cover competing saves, moves, aliases, simultaneous deletion, revoked privileges, rollback, shared filenames and retry after failed file removal. The [browser checks](../tests/inspector/cleanup.jsx) cover save errors, review, cancellation, project tree updates and reload. The read-only Geometry Study scan on December 22 found zero eligible assets. English walnut and its shader remained protected. Keep deletion tests confined to disposable projects.
 
 ## R7.7 — Music Room review
+
+**Completed December 22, 2026.** See the [matched views, measurements and reproduction steps](rendering-r7.7.md). Both runs reproduced all six R6.8 frames. Keep bounce optional and investigate the entrance and shaded surfaces separately.
 
 Follow the [comparison protocol](rendering-system.md#comparison-and-performance-protocol) on a copy of the [R6.8 control](rendering-r6.8.md) (local project 21, scene 260). Keep the Geometry Study asset check separate (project 14, scene 252). Identify copies by name and camera references.
 
