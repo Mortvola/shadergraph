@@ -1,0 +1,984 @@
+[
+  {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "inputs": {
+      "width": 3.708399921655655,
+      "depth": 4.838700085878372,
+      "partition": [
+        2.2860000133514404,
+        3.6195000298321247
+      ],
+      "lamp": [
+        2.7432,
+        2.2873,
+        4.0005
+      ],
+      "piano": [
+        [
+          1.0669,
+          0,
+          0.1527
+        ],
+        [
+          2.629,
+          1.4651,
+          0.8886
+        ]
+      ],
+      "sofa": [
+        [
+          2.5255,
+          0,
+          0.9898
+        ],
+        [
+          3.5937,
+          0.9931,
+          2.8882
+        ]
+      ],
+      "bench": [
+        [
+          1.4234,
+          0,
+          1.0564
+        ],
+        [
+          2.213,
+          0.4607,
+          1.3956
+        ]
+      ],
+      "table": [
+        [
+          1.4447,
+          0,
+          1.6054
+        ],
+        [
+          2.1883,
+          0.5464,
+          2.8849
+        ]
+      ],
+      "geometry": {
+        "placements": 1083,
+        "triangles": 142384,
+        "vertices": 26661,
+        "area": 541.622
+      },
+      "density": [
+        {
+          "rate": 16,
+          "texels": 138656,
+          "pages": 1,
+          "bytes": 11184808
+        },
+        {
+          "rate": 32,
+          "texels": 554621,
+          "pages": 1,
+          "bytes": 11184808
+        },
+        {
+          "rate": 64,
+          "texels": 2218484,
+          "pages": 4,
+          "bytes": 44739232
+        }
+      ]
+    },
+    "limits": {
+      "maxTextureDimension2D": 8192,
+      "maxTextureDimension3D": 2048,
+      "maxTextureArrayLayers": 256,
+      "maxStorageBufferBindingSize": 134217728,
+      "maxSampledTexturesPerShaderStage": 16,
+      "maxStorageTexturesPerShaderStage": 4,
+      "maxColorAttachmentBytesPerSample": 32
+    },
+    "pipelineMs": 3.5,
+    "preparation": {
+      "probes": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 0.524,
+          "p95Ms": 0.524
+        },
+        "size": [
+          12,
+          16,
+          9
+        ],
+        "bytes": 13824
+      },
+      "dense": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 0.918,
+          "p95Ms": 2.294
+        },
+        "size": [
+          24,
+          32,
+          9
+        ],
+        "bytes": 55296
+      },
+      "fine": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 6.685,
+          "p95Ms": 7.274
+        },
+        "size": [
+          48,
+          64,
+          17
+        ],
+        "bytes": 417792
+      },
+      "atlas": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 2.097,
+          "p95Ms": 3.473
+        },
+        "size": [
+          120,
+          156,
+          1
+        ],
+        "bytes": 149760
+      },
+      "atlasHQ": {
+        "rays": 1024,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 9.175,
+          "p95Ms": 10.879
+        },
+        "size": [
+          120,
+          156,
+          1
+        ],
+        "bytes": 149760
+      },
+      "fineHQ": {
+        "rays": 1024,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 25.821,
+          "p95Ms": 27.656
+        },
+        "size": [
+          48,
+          64,
+          17
+        ],
+        "bytes": 417792
+      }
+    },
+    "results": {
+      "hybrid": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.262
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.08153,
+            "relative": 0.01661
+          },
+          "wood": {
+            "meanAbsolute": 0.00351,
+            "relative": 0.05535
+          },
+          "spill": {
+            "meanAbsolute": 0.00632,
+            "relative": 0.04398
+          },
+          "contact": {
+            "meanAbsolute": 0.12573,
+            "relative": 0.05725
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0436,
+          "relative": 0.00789
+        }
+      },
+      "probes": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.262
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.19654,
+            "relative": 0.04005
+          },
+          "wood": {
+            "meanAbsolute": 0.01029,
+            "relative": 0.16226
+          },
+          "spill": {
+            "meanAbsolute": 0.01034,
+            "relative": 0.07195
+          },
+          "contact": {
+            "meanAbsolute": 0.12707,
+            "relative": 0.05785
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0436,
+          "relative": 0.00789
+        }
+      },
+      "dense": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.197
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.09426,
+            "relative": 0.01921
+          },
+          "wood": {
+            "meanAbsolute": 0.0045,
+            "relative": 0.07102
+          },
+          "spill": {
+            "meanAbsolute": 0.00665,
+            "relative": 0.04627
+          },
+          "contact": {
+            "meanAbsolute": 0.14442,
+            "relative": 0.06576
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.03777,
+          "relative": 0.00684
+        }
+      },
+      "fine": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 1.18
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.07949,
+            "relative": 0.0162
+          },
+          "wood": {
+            "meanAbsolute": 0.0035,
+            "relative": 0.05528
+          },
+          "spill": {
+            "meanAbsolute": 0.00605,
+            "relative": 0.04207
+          },
+          "contact": {
+            "meanAbsolute": 0.1019,
+            "relative": 0.0464
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0616,
+          "relative": 0.01115
+        }
+      },
+      "hybridHQ": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.262
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.01912,
+            "relative": 0.0039
+          },
+          "wood": {
+            "meanAbsolute": 0.00146,
+            "relative": 0.02303
+          },
+          "spill": {
+            "meanAbsolute": 0.00241,
+            "relative": 0.01679
+          },
+          "contact": {
+            "meanAbsolute": 0.03105,
+            "relative": 0.01414
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0436,
+          "relative": 0.00789
+        }
+      },
+      "fineHQ": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.262,
+          "p95Ms": 0.59
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.02448,
+            "relative": 0.00499
+          },
+          "wood": {
+            "meanAbsolute": 0.00176,
+            "relative": 0.02783
+          },
+          "spill": {
+            "meanAbsolute": 0.00247,
+            "relative": 0.01719
+          },
+          "contact": {
+            "meanAbsolute": 0.02882,
+            "relative": 0.01312
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.00715,
+          "relative": 0.00129
+        }
+      },
+      "runtime8": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 5.571,
+          "p95Ms": 7.078
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 2.47413,
+            "relative": 0.50416
+          },
+          "wood": {
+            "meanAbsolute": 0.05234,
+            "relative": 0.82566
+          },
+          "spill": {
+            "meanAbsolute": 0.10127,
+            "relative": 0.70445
+          },
+          "contact": {
+            "meanAbsolute": 1.94604,
+            "relative": 0.88605
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 3.65104,
+          "relative": 0.74528
+        },
+        "moving": {
+          "meanAbsolute": 2.77738,
+          "relative": 0.50259
+        }
+      },
+      "runtime32": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 21.627,
+          "p95Ms": 23.658
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 1.06883,
+            "relative": 0.2178
+          },
+          "wood": {
+            "meanAbsolute": 0.01971,
+            "relative": 0.3109
+          },
+          "spill": {
+            "meanAbsolute": 0.03638,
+            "relative": 0.25303
+          },
+          "contact": {
+            "meanAbsolute": 0.97594,
+            "relative": 0.44436
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 1.32093,
+          "relative": 0.26897
+        },
+        "moving": {
+          "meanAbsolute": 1.51478,
+          "relative": 0.27411
+        }
+      }
+    },
+    "leak": {
+      "atlas": {
+        "max": 0,
+        "count": 0
+      },
+      "inside": {
+        "max": 0,
+        "count": 0
+      },
+      "straddling": {
+        "max": 0.9921875,
+        "count": 2048
+      }
+    },
+    "spill": {
+      "open": 0.11827,
+      "closed": 0,
+      "gap": 0.03127,
+      "passage": 0.087
+    },
+    "convergence": {
+      "rgb": {
+        "meanAbsolute": 0.01036,
+        "relative": 0.00211
+      },
+      "wood": {
+        "meanAbsolute": 0.00091,
+        "relative": 0.01435
+      },
+      "spill": {
+        "meanAbsolute": 0.00165,
+        "relative": 0.0115
+      },
+      "contact": {
+        "meanAbsolute": 0.02354,
+        "relative": 0.01072
+      }
+    }
+  },
+  {
+    "product": "Chrome/159.0.8154.113",
+    "jsVersion": "15.9.128.73",
+    "inputs": {
+      "width": 3.708399921655655,
+      "depth": 4.838700085878372,
+      "partition": [
+        2.2860000133514404,
+        3.6195000298321247
+      ],
+      "lamp": [
+        2.7432,
+        2.2873,
+        4.0005
+      ],
+      "piano": [
+        [
+          1.0669,
+          0,
+          0.1527
+        ],
+        [
+          2.629,
+          1.4651,
+          0.8886
+        ]
+      ],
+      "sofa": [
+        [
+          2.5255,
+          0,
+          0.9898
+        ],
+        [
+          3.5937,
+          0.9931,
+          2.8882
+        ]
+      ],
+      "bench": [
+        [
+          1.4234,
+          0,
+          1.0564
+        ],
+        [
+          2.213,
+          0.4607,
+          1.3956
+        ]
+      ],
+      "table": [
+        [
+          1.4447,
+          0,
+          1.6054
+        ],
+        [
+          2.1883,
+          0.5464,
+          2.8849
+        ]
+      ],
+      "geometry": {
+        "placements": 1083,
+        "triangles": 142384,
+        "vertices": 26661,
+        "area": 541.622
+      },
+      "density": [
+        {
+          "rate": 16,
+          "texels": 138656,
+          "pages": 1,
+          "bytes": 11184808
+        },
+        {
+          "rate": 32,
+          "texels": 554621,
+          "pages": 1,
+          "bytes": 11184808
+        },
+        {
+          "rate": 64,
+          "texels": 2218484,
+          "pages": 4,
+          "bytes": 44739232
+        }
+      ]
+    },
+    "limits": {
+      "maxTextureDimension2D": 8192,
+      "maxTextureDimension3D": 2048,
+      "maxTextureArrayLayers": 256,
+      "maxStorageBufferBindingSize": 134217728,
+      "maxSampledTexturesPerShaderStage": 16,
+      "maxStorageTexturesPerShaderStage": 4,
+      "maxColorAttachmentBytesPerSample": 32
+    },
+    "pipelineMs": 3.3,
+    "preparation": {
+      "probes": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 0.524,
+          "p95Ms": 0.524
+        },
+        "size": [
+          12,
+          16,
+          9
+        ],
+        "bytes": 13824
+      },
+      "dense": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 0.852,
+          "p95Ms": 0.918
+        },
+        "size": [
+          24,
+          32,
+          9
+        ],
+        "bytes": 55296
+      },
+      "fine": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 6.029,
+          "p95Ms": 7.93
+        },
+        "size": [
+          48,
+          64,
+          17
+        ],
+        "bytes": 417792
+      },
+      "atlas": {
+        "rays": 256,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 2.097,
+          "p95Ms": 3.08
+        },
+        "size": [
+          120,
+          156,
+          1
+        ],
+        "bytes": 149760
+      },
+      "atlasHQ": {
+        "rays": 1024,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 9.568,
+          "p95Ms": 10.748
+        },
+        "size": [
+          120,
+          156,
+          1
+        ],
+        "bytes": 149760
+      },
+      "fineHQ": {
+        "rays": 1024,
+        "gpu": {
+          "samples": 5,
+          "medianMs": 25.952,
+          "p95Ms": 28.246
+        },
+        "size": [
+          48,
+          64,
+          17
+        ],
+        "bytes": 417792
+      }
+    },
+    "results": {
+      "runtime32": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 21.758,
+          "p95Ms": 23.527
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 1.06883,
+            "relative": 0.2178
+          },
+          "wood": {
+            "meanAbsolute": 0.01971,
+            "relative": 0.3109
+          },
+          "spill": {
+            "meanAbsolute": 0.03638,
+            "relative": 0.25303
+          },
+          "contact": {
+            "meanAbsolute": 0.97594,
+            "relative": 0.44436
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 1.32093,
+          "relative": 0.26897
+        },
+        "moving": {
+          "meanAbsolute": 1.51478,
+          "relative": 0.27411
+        }
+      },
+      "runtime8": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 5.046,
+          "p95Ms": 7.078
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 2.47413,
+            "relative": 0.50416
+          },
+          "wood": {
+            "meanAbsolute": 0.05234,
+            "relative": 0.82566
+          },
+          "spill": {
+            "meanAbsolute": 0.10127,
+            "relative": 0.70445
+          },
+          "contact": {
+            "meanAbsolute": 1.94604,
+            "relative": 0.88605
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 3.65104,
+          "relative": 0.74528
+        },
+        "moving": {
+          "meanAbsolute": 2.77738,
+          "relative": 0.50259
+        }
+      },
+      "fineHQ": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.197
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.02448,
+            "relative": 0.00499
+          },
+          "wood": {
+            "meanAbsolute": 0.00176,
+            "relative": 0.02783
+          },
+          "spill": {
+            "meanAbsolute": 0.00247,
+            "relative": 0.01719
+          },
+          "contact": {
+            "meanAbsolute": 0.02882,
+            "relative": 0.01312
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.00715,
+          "relative": 0.00129
+        }
+      },
+      "hybridHQ": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.59
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.01912,
+            "relative": 0.0039
+          },
+          "wood": {
+            "meanAbsolute": 0.00146,
+            "relative": 0.02303
+          },
+          "spill": {
+            "meanAbsolute": 0.00241,
+            "relative": 0.01679
+          },
+          "contact": {
+            "meanAbsolute": 0.03105,
+            "relative": 0.01414
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0436,
+          "relative": 0.00789
+        }
+      },
+      "fine": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.197
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.07949,
+            "relative": 0.0162
+          },
+          "wood": {
+            "meanAbsolute": 0.0035,
+            "relative": 0.05528
+          },
+          "spill": {
+            "meanAbsolute": 0.00605,
+            "relative": 0.04207
+          },
+          "contact": {
+            "meanAbsolute": 0.1019,
+            "relative": 0.0464
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0616,
+          "relative": 0.01115
+        }
+      },
+      "dense": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.197,
+          "p95Ms": 0.197
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.09426,
+            "relative": 0.01921
+          },
+          "wood": {
+            "meanAbsolute": 0.0045,
+            "relative": 0.07102
+          },
+          "spill": {
+            "meanAbsolute": 0.00665,
+            "relative": 0.04627
+          },
+          "contact": {
+            "meanAbsolute": 0.14442,
+            "relative": 0.06576
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.03777,
+          "relative": 0.00684
+        }
+      },
+      "probes": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.262,
+          "p95Ms": 0.59
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.19654,
+            "relative": 0.04005
+          },
+          "wood": {
+            "meanAbsolute": 0.01029,
+            "relative": 0.16226
+          },
+          "spill": {
+            "meanAbsolute": 0.01034,
+            "relative": 0.07195
+          },
+          "contact": {
+            "meanAbsolute": 0.12707,
+            "relative": 0.05785
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0436,
+          "relative": 0.00789
+        }
+      },
+      "hybrid": {
+        "timing": {
+          "samples": 21,
+          "medianMs": 0.262,
+          "p95Ms": 1.114
+        },
+        "floor": {
+          "rgb": {
+            "meanAbsolute": 0.08153,
+            "relative": 0.01661
+          },
+          "wood": {
+            "meanAbsolute": 0.00351,
+            "relative": 0.05535
+          },
+          "spill": {
+            "meanAbsolute": 0.00632,
+            "relative": 0.04398
+          },
+          "contact": {
+            "meanAbsolute": 0.12573,
+            "relative": 0.05725
+          }
+        },
+        "temporal": {
+          "meanAbsolute": 0,
+          "relative": 0
+        },
+        "moving": {
+          "meanAbsolute": 0.0436,
+          "relative": 0.00789
+        }
+      }
+    },
+    "leak": {
+      "atlas": {
+        "max": 0,
+        "count": 0
+      },
+      "inside": {
+        "max": 0,
+        "count": 0
+      },
+      "straddling": {
+        "max": 0.9921875,
+        "count": 2048
+      }
+    },
+    "spill": {
+      "open": 0.11827,
+      "closed": 0,
+      "gap": 0.03127,
+      "passage": 0.087
+    },
+    "convergence": {
+      "rgb": {
+        "meanAbsolute": 0.01036,
+        "relative": 0.00211
+      },
+      "wood": {
+        "meanAbsolute": 0.00091,
+        "relative": 0.01435
+      },
+      "spill": {
+        "meanAbsolute": 0.00165,
+        "relative": 0.0115
+      },
+      "contact": {
+        "meanAbsolute": 0.02354,
+        "relative": 0.01072
+      }
+    }
+  }
+]

@@ -1,8 +1,8 @@
 # R6 — Static objects and indirect lighting
 
-**R6.2 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
+**R6.3 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r6--baked-lighting) · [Baseline](../tests/performance/rendering-r6.0.json) · [Shadow measurements](../tests/performance/rendering-r6.2.json) · [Indirect measurements](../tests/performance/rendering-r6.3.json) · [R3 static object proposal](rendering-r3.md#future-work--static-scene-objects)
 
-R6.0 establishes a control and a design for evaluating changes. It leaves the renderer, scene data and editor unchanged. Start with mobility and measure shadow reuse independently. Choose an indirect lighting technique at R6.3. The later baking steps describe the candidate workflow if lightmaps justify their cost.
+R6.1 introduced mobility and R6.2 measured local shadow reuse. R6.3 selects a prototype with lightmaps for fixed surfaces and diffuse probes for moving or small receivers. R6.4.0 tests whether the renderer can afford this combination before investing in chart generation.
 
 ## Architecture review
 
@@ -14,7 +14,7 @@ Adopt the separation of responsibilities. A fixed wall may contribute to bounce,
 
 ### Current constraints
 
-- [ShadowCasterCache](../src/Renderer/RenderPasses/ShadowCasterCache.ts) checks per-instance matrices and stores layer masks. Movement dirties old and new coverage. An affected local layer still draws every overlapping caster range. Stationary layers already skip drawing. Directional cascade fitting depends on the view.
+- [ShadowCasterCache](../src/Renderer/RenderPasses/ShadowCasterCache.ts) checks per-instance matrices and stores layer masks. Movement dirties old and new coverage. Eligible local layers can restore static depth and redraw only overlapping movable casters. Stationary layers already skip drawing. Directional cascade fitting depends on the view.
 - [Deferred lighting](../src/Renderer/shaders/deferredCombine.ts) combines direct PBR shading with optional environment and reflection probe inputs. A reflection capture cannot provide spatially varying diffuse bounce through a doorway. Preserve environment background, specular response, decals, legacy shading and unlit output.
 - The room shares 95 geometry resources across 1,205 placements. Surface UVs may repeat. They cannot guarantee unique lightmap coordinates. Keep material textures, mesh buffers and placement lighting independently reusable.
 
@@ -65,7 +65,7 @@ Two additional isolated runs reproduced the hashes, samples and submission count
 
 - Retain the 16.67 ms GPU and 5 ms host p95 targets. Investigate intervals over 25 ms, growing queue drain, repeated regressions above 0.50 ms and host increases above 25%. Repeat paired trials in both orders on an idle machine. Report medians, tails, cold preparation, uploads and peak allocations separately.
 - With R6 disabled require unchanged images, draws, writes and GPU allocations. No new full-scene walks, property resolution, database access or per-frame hashing. For static reuse require first-frame correctness, zero stationary redraws and fewer moving submissions with a repeatable host or GPU benefit including restoration cost.
-- Proposed room limits for prototypes are 16 MiB additional cached local depth (one copy of the current pool) and 32 MiB additional resident indirect lighting including mipmaps, UVs, probes and bindings. One 1024² RGBA16F page costs about 10.67 MiB with mips. Count staging and replacement overlap separately. Start with a 64 MiB peak for indirect playback resources. Preserve existing environment budgets. Measure editor bake time and scratch memory before setting bake limits at R6.3.
+- Proposed room limits for prototypes are 16 MiB additional cached local depth (one copy of the current pool) and 32 MiB additional resident indirect lighting including mipmaps, UVs, probes and bindings. One 1024² RGBA16F page costs about 10.67 MiB with mips. Count staging and replacement overlap separately. Start with a 64 MiB peak for indirect playback resources. Preserve existing environment budgets. Validate the provisional R6.3 bake targets with actual triangle transport in R6.5.
 - Reject unsupported allocations before starting. Exercise resize, switching scenes, deleting a bake, cancellation, replacement and device loss. Release obsolete resources after submitted work completes. No automatic bake on open or playback.
 
 ## Implementation sequence
@@ -139,19 +139,75 @@ node tests/performance/static-shadow-results.mjs /tmp/shadows-first.json /tmp/sh
 
 ### R6.3 — Technique selection
 
-Compare diffuse lightmaps plus irradiance probes, probe-only lighting and a runtime approach under the same openings, direct light and materials. Evaluate light leaks through thin walls, soft contact shading, color bleeding, temporal stability, moving receivers, preparation time, WebGPU limits and memory. Screen-space estimates must also handle off-screen sources. Document the choice and revise the remaining steps before committing to a solver.
+**Decision.** Prototype surface lightmaps for large fixed receivers and scene-owned irradiance probes for moving objects and small details. A lightmap lets each side of a thin partition keep independent illumination. Probe interpolation needs an explicit visibility test across that boundary. Keep fine probes alone as a serious alternative if the extra geometry, storage or rendering costs fail R6.4.0. Average floor accuracy alone does not distinguish the two high-quality options. Defer live ray integration given its noise and frame cost.
+
+#### Controlled comparison
+
+The [room inventory](../tests/performance/indirect-room.mjs) reads the R6.0 scene. The [WebGPU experiment](../tests/performance/indirect-kernel.mjs) uses its dimensions, partition, fixture center and furniture bounds. This is a one-bounce analytical model. It isolates diffuse reception from existing painted lighting, fill lights, reflections and camera processing. It does not trace the saved triangle meshes or predict final photo accuracy.
+
+- All variants use the same 126 to 96 inch sloping ceiling, 90 inch partition, 48 inch passage and dark window and hall. Assume an isotropic 1,800 lm fixture with a 16.5 cm distance clamp and constant adjoining radiance of 2 in test units. Treat both 3000 K sources as neutral after white balance. Adjoining intensity remains uncalibrated.
+- Trace cosine-weighted upward rays to the first surface. Test visibility to the lamp there. Use neutral 0.70 walls and ceiling and a common reddish test reflectance (0.36, 0.11, 0.04) for the piano and sofa boxes and 8 cm bench seat. Omit the seat legs and movable table. Measure incident diffuse irradiance divided by π, before receiver albedo or direct shading. World-space rays include sources outside the camera view.
+- Compare a 192 × 256 floor 1 cm above ground against 2,048 rays per point. Exclude the two solid footprints. Contact covers the seat footprint plus 12 cm. Bleed measures red minus blue. Spill isolates the adjoining source. Three points at table height (45.72 cm) travel 15 cm in 128 steps each against a 4,096-ray reference. Only upward normals are tested.
+- Errors below are sums of absolute differences divided by summed absolute reference values, in percent. Phase measures RGB change when rotating the sampling pattern with the scene held still. A second floor reference at 4,096 rays with a different rotation disagrees by 0.211% RGB, 1.072% contact, 1.435% bleed and 1.150% spill. Treat smaller differences as inconclusive.
+
+| [Floor reference](rendering-comparisons/indirect/reference.webp) and variants | RGB | Contact | Bleed | Spill | Moving | Phase |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Hybrid](rendering-comparisons/indirect/hybrid.webp) | 1.661 | 5.725 | 5.535 | 4.398 | 0.789 | 0 |
+| [12 × 16 × 9 probes](rendering-comparisons/indirect/probes.webp) | 4.005 | 5.785 | 16.226 | 7.195 | 0.789 | 0 |
+| [24 × 32 × 9](rendering-comparisons/indirect/dense.webp) | 1.921 | 6.576 | 7.102 | 4.627 | 0.684 | 0 |
+| [48 × 64 × 17](rendering-comparisons/indirect/fine.webp) | 1.620 | 4.640 | 5.528 | 4.207 | 1.115 | 0 |
+| [Hybrid HQ](rendering-comparisons/indirect/hybridHQ.webp) | 0.390 | 1.414 | 2.303 | 1.679 | 0.789 | 0 |
+| [Fine probes HQ](rendering-comparisons/indirect/fineHQ.webp) | 0.499 | 1.312 | 2.783 | 1.719 | 0.129 | 0 |
+| [8 live rays](rendering-comparisons/indirect/runtime8.webp) | 50.416 | 88.605 | 82.566 | 70.445 | 50.259 | 74.528 |
+| [32 live rays](rendering-comparisons/indirect/runtime32.webp) | 21.780 | 44.436 | 31.090 | 25.303 | 27.411 | 26.897 |
+
+| Reference | Hybrid HQ | Fine probes HQ | 32 live rays |
+| --- | --- | --- | --- |
+| ![Reference floor](rendering-comparisons/indirect/reference.webp) | ![Lightmap](rendering-comparisons/indirect/hybridHQ.webp) | ![Probe grid](rendering-comparisons/indirect/fineHQ.webp) | ![Live estimate](rendering-comparisons/indirect/runtime32.webp) |
+
+The rear wall is at the top. Black masks mark the piano and sofa. All previews use the same display curve. Metrics use linear values before image encoding. The stored fields use 256 rays per site or 1,024 at HQ. Both hybrid trials pair a 120 × 156 floor texture with the same coarse 256-ray probes for movement. Fine HQ wins on this short path. Stored fields are phase stable by construction. Fixing live ray rotation would freeze the sampling noise. The experiment includes no temporal reconstruction or denoising.
+
+**Leak test.** Mean spill over the full diagnostic floor was 0.03127 through the upper gap alone and 0.08700 through the passage alone, totaling 0.11827 with both open. Closing both gave zero. The sealed wall also passed for the floor map and a grid wholly inside. Shifting the coarse grid 30 cm across the zero-thickness boundary let exterior probes illuminate 2,048 of 49,152 interior points, peaking at 0.99219. Require visibility-aware interpolation, reject sites inside solids and test both wall faces. A map still needs isolated charts and padded mip levels.
+
+#### Cost and feasibility
+
+[Two Chrome trials](../tests/performance/rendering-r6.3.json) reversed evaluation order and reproduced all quality metrics. Pipeline creation took 3.3–3.5 ms. Warm preparation medians from five GPU timestamps per field follow. Sizes count RGBA16F payload only.
+
+| Field | Bytes | 256 rays (ms) | 1,024 rays (ms) |
+| --- | ---: | ---: | ---: |
+| Floor | 149,760 | 2.097 | 9.175–9.568 |
+| Coarse probes | 13,824 | 0.524 | — |
+| Medium probes | 55,296 | 0.852–0.918 | — |
+| Fine probes | 417,792 | 6.029–6.685 | 25.821–25.952 |
+
+At 1400 × 1050, 21 warm samples per method measured a single filtered lookup at 0.197–0.262 ms median (0.197–1.180 ms p95). Eight live rays took 5.046–5.571 ms median and 32 took 21.627–21.758 ms (7.078 and 23.527–23.658 ms p95 respectively). The latter exceeds the entire frame budget. These isolated compute passes exclude geometry submission, directional coefficients, probe visibility, blending and the rest of the frame. R6.2 already approached 16.67 ms. Measure combined costs before accepting either stored solution.
+
+- The 1,083 candidate placements outside the table contain 142,384 triangles covering 541.622 m² including hidden faces. At 16, 32 and 64 texels/m, estimated demand is 138,656, 554,621 and 2,218,484 texels. Assuming 65% usable area gives one, one and four 1024² pages. Four mipmapped RGBA16F pages cost 42.67 MiB and exceed the resident budget. Start at 32 texels/m with a two-page cap (21.33 MiB). Count actual padding, seam duplication and probes. Two floats per shared vertex alone cost 208 KiB for 26,661 vertices.
+- The device reports 8192² textures, 2048³ textures, 256 array layers, 128 MiB per storage buffer binding and four storage textures per stage. The [full G-buffer](../src/Renderer/RenderSettings.ts) already consumes 32 of 32 color attachment bytes per sample. The [combine layout](rendering-r2.6.md) uses 14 of 16 sampled textures with shadows and local reflections. Reserve room for both indirect inputs and verify the actual pipelines.
+- Provisional editor targets for this room are a preview in 5 seconds, final bake in 60 seconds and at most 128 MiB extra scratch. Use cancellable tiles. The analytical timings omit triangle acceleration, chart preparation, transfers and publication. Record these separately before confirming the targets.
+
+Run the archive checks offline. For fresh trials use new directories, the local editor on port 3000 with the R6.0 project and Chrome with WebGPU timestamps. The [runner](../tests/performance/run-indirect-study.mjs) forwards only API reads and writes reports and previews to the supplied directories.
+
+```sh
+node tests/performance/indirect-study-results.mjs
+node tests/performance/run-indirect-study.mjs /tmp/indirect-first
+node tests/performance/run-indirect-study.mjs /tmp/indirect-second --reverse
+node tests/performance/indirect-study-results.mjs /tmp/indirect-first /tmp/indirect-second
+```
 
 ### R6.4 — UVs and atlas
 
-For lightmaps, cache deterministic non-overlapping secondary charts by geometry revision and unwrap settings. Preserve surface UVs. Validate seams, mirrored transforms, degenerates, gutters and mip bleed. Allocate by world area and density per scene placement and surface. Store page and UV scale/offset outside the material. Reuse geometry across differently lit copies. Test imported, procedural and multi-surface meshes.
+- **R6.4.0 — Receiver feasibility.** Use synthetic data to compare disabled, probe-only and hybrid paths with full shadows, environment and reflection probes. Test a separate depth-equal geometry pass sampling a lightmap into RGBA16F with coverage in alpha (11.22 MiB transient at 1400 × 1050). Combine with packed directional probe data within the two available texture slots. Measure extra draws, bandwidth, batch splits, GPU and host tails, resize and replacement peaks against the performance gates. Preserve a zero-cost disabled path. If the hybrid fails, try a cheaper representation or proceed with visibility-aware probes alone and skip chart work.
+- **R6.4.1 — Charts.** Cache deterministic non-overlapping secondary charts by geometry revision and settings. Preserve surface UVs. Test seams, mirrored transforms, degenerates, imported, procedural and multi-surface meshes.
+- **R6.4.2 — Packing.** Allocate by transformed area per placement and surface. Store page and UV scale/offset outside the material. Share geometry across differently lit copies. Verify gutters and mip bleed. Report actual coverage and memory and route tiny or over-budget receivers to probes.
 
 ### R6.5 — Indirect lighting
 
-Snapshot eligible fixed geometry, material response, emitters and selected sources. Exclude movable geometry as occluders and emitters in the static solution. Start comparisons with scene-linear diffuse irradiance before receiver albedo, exposure and tone mapping. Keep direct illumination and its shadows live. Account for each source once. Replace any overlapping environment diffuse term, retain separate specular reflections and avoid applying occlusion twice. Verify with a neutral enclosure, colored wall, blocked opening and movable table.
+Validate triangle visibility against the R6.3 enclosure before adding more bounces. Test directional probe coefficients on walls and ceilings, visibility across partitions and fallback when no valid neighbors exist. Snapshot eligible fixed geometry, material response, emitters and selected sources. Exclude movable geometry as occluders and emitters in the static solution. Start comparisons with scene-linear diffuse irradiance before receiver albedo, exposure and tone mapping. Keep direct illumination and its shadows live. Account for each source once. Replace any overlapping environment diffuse term, retain separate specular reflections and avoid applying occlusion twice. Verify with a neutral enclosure, colored wall, blocked opening and movable table.
 
 ### R6.6 — Runtime reception
 
-Resolve scene-owned bindings once per placement using stable scene and prefab instance identity plus surface identity. Never key on a display name, hierarchy path or transient batch slot. Compare sampling in the geometry pass with carrying lookup data into deferred lighting. Measure attachment bandwidth, binding limits and batch splits. Apply diffuse response once. Give movable receivers interpolated irradiance or the existing fallback. Reuse uploaded data across frames and cameras.
+Resolve scene-owned bindings once per placement using stable scene and prefab instance identity plus surface identity. Never key on a display name, hierarchy path or transient batch slot. Repeat the R6.4.0 paired trials with real baked data and moving receivers. Measure attachment bandwidth, binding limits and batch splits. Apply diffuse response once. Give movable receivers interpolated irradiance or the existing fallback. Reuse uploaded data across frames and cameras.
 
 ### R6.7 — Bake management
 
