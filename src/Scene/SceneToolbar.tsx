@@ -1,5 +1,6 @@
 import React from 'react';
 import { observer } from 'mobx-react-lite';
+import SceneSettings from './SceneSettings';
 import { Plus, Redo2, Undo2 } from 'lucide-react';
 import type { MenuItemLike } from '../ContextMenu/types';
 import ContextMenu from '../ContextMenu/ContextMenu';
@@ -142,6 +143,7 @@ const SceneToolbar: React.FC<PropsType> = observer(({
       >
         <Redo2 size={14} aria-hidden="true" />
       </button>
+      {scene && scene.rootStack.length === 1 && <SceneSettings key={scene.id} scene={scene} />}
       {error && <small role="alert">{error}</small>}
       {
         showMenu

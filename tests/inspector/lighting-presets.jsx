@@ -4,13 +4,16 @@ import { store } from '../../src/State/store';
 import Project from '../../src/Project/Types/Project';
 import { lightProperties } from '../../src/Properties/Components';
 import { lightTarget } from '../../src/Properties/Editing';
-import LightingPreviewControls from '../../src/Scene/LightingPreviewControls';
+import ScenePanel from '../../src/Scene/Scene';
+import Renderer from '../../src/Renderer/Renderer';
 import { check, settle, type } from './input.mjs';
 
-window.verifyLightingPresets = async (projectId, sceneId) => {
+window.verifyLightingPresets = async (projectId, sceneId, otherId) => {
   const project = store.project = new Project();
   await project.open(projectId);
   const scene = store.scene = await project.getItemByItemId(sceneId, 'scene').getItem();
+  const other = await project.getItemByItemId(otherId, 'scene').getItem();
+  store.mainView = await Renderer.create();
   await scene.setComponentPresence(scene.root, 'Light', lightProperties.decode());
   const light = scene.root.sceneObject.components.Light;
   const ui = createRoot(document.body.appendChild(document.createElement('div')));
@@ -29,10 +32,30 @@ window.verifyLightingPresets = async (projectId, sceneId) => {
     await settle();
   };
   const open = 'Lighting presets…';
-  try {
-    ui.render(<LightingPreviewControls scene={scene} />);
+  const settings = async () => {
+    const buttons = document.querySelectorAll('button[aria-label="Scene Settings"]');
+    check(buttons.length === 1 && !button(open) && !document.querySelector('[aria-label="Bake quality"]'),
+      'Expected one settings button and no inline lighting controls');
+    buttons[0].click();
     await settle();
+    check(document.querySelectorAll('.modal [aria-label="Bake quality"]').length === 1, 'Expected one bake panel');
+    check([...document.querySelectorAll('.modal button')].filter(b => b.textContent === open).length === 1,
+      'Expected one lighting presets button');
+  };
+  const manage = async () => {
+    await settings();
     await click(open);
+    check(document.querySelectorAll('.modal').length === 1, 'Preset editor stacked another dialog');
+  };
+  try {
+    for (const current of [other, scene, other, scene]) {
+      store.scene.removeScene();
+      store.scene = current;
+      current.renderScene();
+      ui.render(<ScenePanel scene={current} />);
+      await settle();
+    }
+    await manage();
     await name('Evening');
     check(button('Save preset').disabled, 'Empty preset allowed');
     await click('Select all');
@@ -52,26 +75,31 @@ window.verifyLightingPresets = async (projectId, sceneId) => {
     check(scene.lightingPresets[1].id === copy.id && scene.lightingPresets[1].name === 'Dawn', 'Rename failed');
     await click('Preview');
     check(scene.lightingPreview.activeId === copy.id, 'Wrong preset previewed');
+    await settings();
+    check(document.querySelector('#lighting-preview').value === copy.id, 'Preview lost on reopen');
     await click('Exit preview');
+    await click('Close');
     scene.setComponentProperty(scene.root, lightTarget(light, 'color'), [0.6,0.2,0.1,1]);
     await scene.pendingSaves;
     scene.lightingPreview.start(initial.id);
     await settle();
-    await click(open);
+    await manage();
     await click('Update from Scene');
     await click('Update preset');
     const updated = scene.lightingPresets[0].lights[0];
     check(updated.id === initial.lights[0].id && updated.color[0] === 0.6 && !scene.lightingPreview.activeId,
       'Update captured preview values or changed entry identity');
+    await click('Back to settings');
+    check(document.querySelector('[aria-label="Bake quality"]'), 'Missing bake controls after managing presets');
     await click('Close');
     scene.lightingPreview.start(copy.id);
     await settle();
-    await click(open);
+    await manage();
     await click('Apply to Scene');
     check(light.color[0] === 1 && !scene.lightingPreview.activeId, 'Apply failed');
     await scene.stepSceneHistory('undo');
     check(light.color[0] === 0.6, 'Apply undo failed');
-    await click(open);
+    await manage();
     await click('Update from Scene');
     document.querySelectorAll('.modal input[type=checkbox]')[1].click();
     await settle();

@@ -64,8 +64,9 @@ test('the server validates with the same versioned Radiance implementation as th
 test('lighting preset controls capture, manage, preview and apply authored scene lights', async () => {
   const { id, rootFolder } = await request('POST', 'projects');
   const scene = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Lights' });
+  const other = await request('POST', 'scenes?parentId=' + rootFolder, { name: 'Other' });
   await runBrowser('tests/inspector/lighting-presets.jsx', ({ evaluate }) =>
-    evaluate(`window.verifyLightingPresets(${id}, ${scene.itemId})`), [omitFont], 'es', origin);
+    evaluate(`window.verifyLightingPresets(${id}, ${scene.itemId}, ${other.itemId})`), [omitFont], 'es', origin);
 });
 
 test('reject invalid uploads and roll back a failed folder association without leaving files', async () => {

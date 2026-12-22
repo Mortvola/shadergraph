@@ -5,8 +5,8 @@ December 21, 2026 · [R6 plan](rendering-r6.md) · [Solver](rendering-r6.5.md) �
 ## Using the editor
 
 1. Open a scene at its top level. Mark the lights and opaque meshes that contribute to the bake **Static** on their transforms. Include fixed occluders such as walls. Leave moving props movable. Use PBR materials on receivers.
-2. Stop playback and animation preview, finish edits, and expand **Indirect lighting** at the top of the Scene panel. Choose **Preview** or **Full** and click **Bake**.
-3. Use **Cancel bake** to abandon the running job. A previously valid bake stays visible during a rebake. **Ready** shows the quality of the installed result.
+2. Stop playback and animation preview, finish edits, and click the **Scene Settings** gear in the Scene toolbar. Under **Indirect lighting**, choose **Preview** or **Full** and click **Bake**.
+3. Closing Scene Settings leaves the bake running. Reopen it to check progress or use **Cancel bake** to abandon the job. A previously valid bake stays visible during a rebake. **Ready** shows the quality of the installed result.
 4. Change a static wall or light. **Stale** means the scene uses live lighting. Undo the change to recover a matching saved result or choose **Rebake**. **Clear bake** removes the saved result and returns to **Missing**. Bake operations do not enter scene history.
 5. Close and reopen the scene in the same browser profile. **Loading** covers retrieval and GPU preparation. **Failed** includes a diagnostic. Repair missing inputs, retry or clear the bake.
 

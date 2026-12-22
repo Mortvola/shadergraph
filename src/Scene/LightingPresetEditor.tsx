@@ -8,9 +8,9 @@ import type { SceneInterface } from './Types/Types';
 import styles from './Scene.module.scss';
 
 type Mode = 'browse' | 'create' | 'update' | 'rename' | 'duplicate' | 'delete';
-type Props = { scene: SceneInterface, close: () => void };
+type Props = { scene: SceneInterface, close: () => void, back: () => void };
 
-export default observer(function LightingPresetEditor({ scene, close }: Props) {
+export default observer(function LightingPresetEditor({ scene, close, back }: Props) {
   const { lightingPresets: presets, lightingPreview: preview, root } = scene;
   const [id, select] = React.useState(preview.activeId ?? presets[0]?.id);
   const [mode, setMode] = React.useState<Mode>(presets.length ? 'browse' : 'create');
@@ -77,8 +77,7 @@ export default observer(function LightingPresetEditor({ scene, close }: Props) {
     }
   }
 
-  return <Modal show onHide={close} aria-label="Lighting presets" centered scrollable>
-    <Modal.Header closeButton><Modal.Title>Lighting presets</Modal.Title></Modal.Header>
+  return <>
     <Modal.Body className={styles.presetEditor}>
       {mode === 'browse' ? <>
         {preset && <>
@@ -95,7 +94,10 @@ export default observer(function LightingPresetEditor({ scene, close }: Props) {
           <button disabled={!!blocked} onClick={() => begin('update')}>Update from Scene</button>
           <small>Replace the preset with the selected lights’ authored settings.</small>
           <div>
-            <button disabled={!!blocked} onClick={() => { preview.start(preset.id); close(); }}>Preview</button>
+            <button disabled={!!blocked} onClick={() => {
+              if (preview.start(preset.id)) close();
+              else back();
+            }}>Preview</button>
             {preview.activeId && <button onClick={() => preview.exit()}>Exit preview</button>}
             <button disabled={!!blocked || !!issues.length} onClick={async () => {
               await scene.applyLightingPreset(preset.id);
@@ -146,12 +148,15 @@ export default observer(function LightingPresetEditor({ scene, close }: Props) {
       {error && <small role="alert">{error}</small>}
     </Modal.Body>
     <Modal.Footer>
-      {mode === 'browse' ? <button onClick={close}>Close</button> : <>
-        <button disabled={pending} onClick={() => presets.length ? begin('browse') : close()}>Cancel</button>
+      {mode === 'browse' ? <>
+        <button onClick={back}>Back to settings</button>
+        <button onClick={close}>Close</button>
+      </> : <>
+        <button disabled={pending} onClick={() => presets.length ? begin('browse') : back()}>Cancel</button>
         <button disabled={invalid} onClick={() => void save()}>
           {mode === 'delete' ? 'Delete preset' : mode === 'update' ? 'Update preset' : 'Save preset'}
         </button>
       </>}
     </Modal.Footer>
-  </Modal>;
+  </>;
 });

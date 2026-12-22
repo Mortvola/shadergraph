@@ -2,8 +2,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import LightingPreviewControls from '../../src/Scene/LightingPreviewControls';
-import IndirectControls from '../../src/Scene/IndirectControls';
+import SceneSettings from '../../src/Scene/SceneSettings';
 import Folder from '../../src/Project/Types/Folder';
 import SceneProjectItem from '../../src/Project/Types/SceneProjectItem';
 import Http from '../../src/Http/src';
@@ -87,13 +86,22 @@ window.verifyManagement = async () => {
   try {
     await waitForMeshes([wall,floor,movable],performance.now());
     await open('Missing');
-    flushSync(() => ui.render(createElement(IndirectControls,{ runtime })));
-    const button = panel.querySelector('button');
-    check(button.textContent === 'Bake' && !button.disabled, 'Missing bake control');
-    button.click();
+    flushSync(() => ui.render(createElement(SceneSettings, { scene })));
+    const settings = () => flushSync(() => panel.querySelector('[aria-label="Scene Settings"]').click());
+    const dialog = () => window.document.querySelector('.modal');
+    const click = text => {
+      const button = [...dialog().querySelectorAll('button')].find(b => b.textContent === text);
+      check(button && !button.disabled, 'Missing control ' + text);
+      flushSync(() => button.click());
+    };
+    settings();
+    click('Bake');
+    click('Close');
+    check(!dialog(), 'Settings stayed open during bake');
     await until('Ready');
-    await wait();
-    check(panel.textContent.includes('Rebake') && panel.textContent.includes('Clear bake'), 'Missing ready controls');
+    settings();
+    check(dialog().textContent.includes('Rebake') && dialog().textContent.includes('Clear bake'),
+      'Missing ready controls');
     const first = renderer.indirectLighting;
     check(first && runtime.progress === 1 && !scene.sceneUndo.length,'Missing result or unexpected history');
     const saved = await record();
@@ -103,10 +111,12 @@ window.verifyManagement = async () => {
       lightType: 'point', intensity: 1, temperatureK: 3000, useTemperature: false, color: [1,1,1,1],
     }] });
     runInAction(() => {
-      scene.presetState = { lightingPresets: [preset('Fixed', lamp), preset('Movable', fill)], lightingPresetsRevision: 1 };
+      scene.presetState = {
+        lightingPresets: [preset('Fixed', lamp), preset('Movable', fill)], lightingPresetsRevision: 1,
+      };
     });
-    flushSync(() => ui.render(createElement(LightingPreviewControls, { scene })));
-    const select = panel.querySelector('select');
+    await wait();
+    const select = dialog().querySelector('#lighting-preview');
     const choose = async name => {
       select.value = name;
       select.dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -114,17 +124,17 @@ window.verifyManagement = async () => {
       await wait();
     };
     await choose('Fixed');
-    check(runtime.status === 'Stale' && runtime.blocked && panel.textContent.includes('Baked bounce suspended')
+    check(runtime.status === 'Stale' && runtime.blocked && dialog().textContent.includes('Baked bounce suspended')
       && !renderer.scene.getLights().includes(lamp.lightDrawable), 'Static light preview retained stale bounce');
     await runtime.bake('Full');
     await choose('Movable');
     check(runtime.status === 'Ready' && renderer.indirectLighting === first && !fill.lightDrawable.enabled
       && lamp.lightDrawable.enabled, 'Movable light preview invalidated static bounce');
-    panel.querySelector('button').click();
+    click('Exit preview');
     await draw();
     check(!scene.lightingPreview.activeId && fill.lightDrawable.enabled && !runtime.blocked
       && saved.checksum === (await record()).checksum && !scene.sceneUndo.length, 'Preview changed saved lighting');
-    flushSync(() => ui.render(createElement(IndirectControls,{ runtime })));
+    click('Close');
     const pending = runtime.bake('Full');
     runtime.cancel();
     await pending;

@@ -10,10 +10,10 @@ export default observer(function IndirectControls({ runtime }: { runtime: SceneI
   const busy = status === 'Clearing' || status === 'Loading';
   const baking = status === 'Baking';
   const percent = Math.floor(runtime.progress*100);
-  return <details className={styles.indirect}>
-    <summary>Indirect lighting · <span role="status">
+  return <section>
+    <h6>Indirect lighting · <span role="status">
       {status}{baking && ' ' + percent + '%'}{status === 'Ready' && ' · ' + runtime.quality}
-    </span></summary>
+    </span></h6>
     <div className={styles.probeControls}>
       <small>Mark lights and opaque meshes Static to include them. Use PBR materials to see bounced light.
         Bakes are saved in this browser.</small>
@@ -35,5 +35,5 @@ export default observer(function IndirectControls({ runtime }: { runtime: SceneI
       </>}
       {error && <small role="alert">{error}</small>}
     </div>
-  </details>;
+  </section>;
 });

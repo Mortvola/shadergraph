@@ -45,19 +45,19 @@ Run `npm run test:scene-history` with the sibling server for validation, repeate
 
 ### R7.2.1 — Preview
 
-Open a scene containing saved presets and choose **Lighting preview** in the Scene panel above **Indirect lighting**. Select another preset to compare it from the current camera. Choose **Off** or **Exit preview** to return to the prior live lighting. The selector is hidden in prefab editing and in scenes with no presets.
+Open a scene containing saved presets. Click the **Scene Settings** gear in the Scene toolbar and choose **Lighting preview**. Closing the dialog leaves the preview active. Select another preset to compare it from the current camera. Choose **Off** or **Exit preview** to return to the prior live lighting. The selector is hidden in prefab editing and in scenes with no presets.
 
 [LightingPreview](../src/Scene/LightingPreview.ts) validates the whole set before applying it. It snapshots the affected live channels and each light's enabled flag by value. Switches restore omitted lights and reuse the original baseline for common targets. Legacy intensity scales RGB once. Physical lights use their native units. A disabled light leaves its children alone and a disabled parent stays disabled. Runtime setters leave the animation sample free and allow the static lighting checks to compare actual values. No frame callback, persistence request or history command is needed to preview.
 
 - Scene close, hierarchy edits, light edits, undo, redo, playback and animation recording end preview. Finish competing edits, playback, baking or reflection capture before entering preview.
-- A broken target ends the preview and reports the affected entry. Select a compatible replacement in the hierarchy and choose **Use selected light**, or choose **Remove entry**. Removing the only entry removes the preset. These explicit repairs save one undoable edit. Dismiss the message to leave the preset untouched.
+- A broken target ends the preview and reports the affected entry. Close Scene Settings, select a compatible replacement in the hierarchy, reopen Scene Settings and choose **Use selected light**, or choose **Remove entry**. Removing the only entry removes the preset. These explicit repairs save one undoable edit. Dismiss the message to leave the preset untouched.
 - Static input changes suspend baked bounce until the inputs match again. Movable lights leave the bake valid. During preview the last reflection capture remains visible and is conservatively marked stale. Exit restores its previous status unless an authored edit invalidated it. Baking and refreshing captures are blocked during preview.
 
 Run `npm run test:scene-history` for preset switches, restoration, interruption, placement repair and undo. Run `npm run test:indirect` and `npm run test:environments` for the selector, WebGPU lighting, bake reuse and reflection capture lifetime.
 
 ### R7.2.2 — Authoring
 
-Choose **Lighting presets…** in the Scene panel. The first preset opens directly in the light picker. For subsequent presets choose **New preset**. Enter a unique name, choose lights by their hierarchy paths and select **Save preset**. The current light selection is checked initially. **Select all** includes inactive placements. **Light On** controls the light during preview independently of its parent and children.
+Click the **Scene Settings** gear in the Scene toolbar and choose **Lighting presets…**. Use **Back to settings** to return to preview and indirect lighting controls. The first preset opens directly in the light picker. For subsequent presets choose **New preset**. Enter a unique name, choose lights by their hierarchy paths and select **Save preset**. The current light selection is checked initially. **Select all** includes inactive placements. **Light On** controls the light during preview independently of its parent and children.
 
 | Action | Result |
 | --- | --- |

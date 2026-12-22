@@ -1,6 +1,4 @@
-import LightingPreviewControls from './LightingPreviewControls';
 import React from 'react';
-import IndirectControls from './IndirectControls';
 import ProbeControls from './ProbeControls';
 import SceneToolbar from './SceneToolbar';
 import { observer } from 'mobx-react-lite';
@@ -64,8 +62,6 @@ const Scene: React.FC<PropsType> = observer(({
             <button type="button" onClick={() => scene.environmentRuntime?.retry()}>Retry environment</button>}
         </div>}
         {Array.from(scene.saveErrors, ([key, message]) => <div key={key} role="alert">{message}</div>)}
-        {scene.rootStack.length === 1 && <LightingPreviewControls key={scene.id} scene={scene} />}
-        {scene.indirectRuntime && <IndirectControls key={scene.id} runtime={scene.indirectRuntime} />}
         {scene.probeRuntime && scene.activeProbeStatus === 'resolved' && <div className={styles.sceneName}>
           Reflection probe · {scene.activeProbeNode?.sceneObject.name.get()}
           <ProbeControls runtime={scene.probeRuntime} />
