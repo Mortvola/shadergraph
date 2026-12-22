@@ -1,5 +1,6 @@
 /* global window, document, performance, setTimeout, Response, fetch */
 import { defaultCylinderDefinition } from '../../src/Renderer/Drawables/Shapes/cylinder';
+import { validateCharts, verifyCharts } from './lightmap-charts.mjs';
 import { verifyOrganic } from './organic-checks.mjs';
 import { verifyCabriole } from './cabriole-checks.mjs';
 import { verifyTangents } from './tangents.mjs';
@@ -498,6 +499,8 @@ async function verifyBinaryModel(renderer, device) {
     const transform = right.node.transform;
     check(Math.abs(transform[1] - 0.2) < 1e-6 && Math.abs(transform[4] + 0.1) < 1e-6,
       'Lost model rotation or nonuniform scale');
+    check(validateCharts(left.drawable.mesh).charts.length === 2, 'Binary FBX chart seam');
+    validateCharts(right.drawable.mesh);
     const fold = snapshot(left.drawable.mesh);
     const frames = await left.drawable.mesh.prepareTangents();
     check(!frames.split && frames.tangents.length === 32 &&
@@ -636,6 +639,7 @@ window.verifyGeometry = async () => {
   await verifyExtrusion({ check, snapshot, rejects });
   verifyRevolution({ check, snapshot, rejects });
   verifyBuilder();
+  verifyCharts(rejects, snapshot);
   verifyFbxFallbacks();
   check(await gpu.ready(), 'WebGPU adapter unavailable');
   const device = gpu.device;

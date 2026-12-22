@@ -4,14 +4,18 @@ import Mesh, { reflected } from '../../src/Renderer/Drawables/Mesh';
 import { check } from '../inspector/input.mjs';
 import { receiver, combineShader } from './receiver-shaders.mjs';
 
+export function largeReceiver(node) {
+  const { min, max } = node.meshWorldBounds;
+  const sizes = [0, 1, 2].map(i => max[i] - min[i]).sort((a, b) => b - a);
+  return sizes[0] * sizes[1] >= 0.5;
+}
+
 // Immutable membership for the benchmark's translate-only motion. Capture
 // actual batch slots after winding and overflow selection, outside playback.
 async function capture(room, selective) {
   const large = new Set();
   if (selective) for (const node of room.study.nodes) {
-    const { min, max } = node.meshWorldBounds;
-    const sizes = [0, 1, 2].map(i => max[i] - min[i]).sort((a, b) => b - a);
-    if (sizes[0] * sizes[1] >= 0.5) large.add(node.renderNode);
+    if (largeReceiver(node)) large.add(node.renderNode);
   }
   const pass = room.renderer.deferredRenderPass;
   const original = pass.addDrawable;
