@@ -163,7 +163,10 @@ export default class SceneProbeRuntime {
     return node;
   }
 
-  get status() { return this.state.get(); }
+  get status() {
+    const status = this.state.get();
+    return status === 'Ready' && this.scene.lightingPreview?.activeId ? 'Stale' : status;
+  }
   get error() { return this.failure.get(); }
 
   private get busy() {
@@ -176,6 +179,7 @@ export default class SceneProbeRuntime {
   }
 
   get blocked() {
+    if (this.scene.lightingPreview?.activeId) return 'Exit lighting preview before refreshing reflections.';
     if (!this.node) return 'Enable the active probe and its placement.';
     const busy = this.busy;
     if (busy) return busy;
@@ -191,7 +195,7 @@ export default class SceneProbeRuntime {
   private invalidate() {
     this.revision++;
     if (this.status === 'Capturing') this.cancel();
-    if (this.status === 'Ready') runInAction(() => this.state.set('Stale'));
+    if (this.state.get() === 'Ready') runInAction(() => this.state.set('Stale'));
   }
 
   private checkOrigin() {

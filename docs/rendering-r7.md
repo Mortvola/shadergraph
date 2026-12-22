@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.2.0 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.2.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. Preview and authoring controls follow in R7.2.1 and R7.2.2.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. Creation and management follow in R7.2.2.
 
 ## R7.0 — Ownership and delivery
 
@@ -43,12 +43,23 @@ Implemented in the editor and game-server. Run the server migration `17324870846
 
 Run `npm run test:scene-history` with the sibling server for validation, repeated instances, reparenting, conversion, deletion, copy, undo, stale writes and reload. Run `npm run test:environments` for older room comparisons. Only the untouched empty list at revision zero is excluded from pre-preset baseline hashes.
 
+### R7.2.1 — Preview
+
+Open a scene containing saved presets and choose **Lighting preview** in the Scene panel above **Indirect lighting**. Select another preset to compare it from the current camera. Choose **Off** or **Exit preview** to return to the prior live lighting. The selector is hidden in prefab editing and in scenes with no presets.
+
+[LightingPreview](../src/Scene/LightingPreview.ts) validates the whole set before applying it. It snapshots the affected live channels and each light's enabled flag by value. Switches restore omitted lights and reuse the original baseline for common targets. Legacy intensity scales RGB once. Physical lights use their native units. A disabled light leaves its children alone and a disabled parent stays disabled. Runtime setters leave the animation sample free and allow the static lighting checks to compare actual values. No frame callback, persistence request or history command is needed to preview.
+
+- Scene close, hierarchy edits, light edits, undo, redo, playback and animation recording end preview. Finish competing edits, playback, baking or reflection capture before entering preview.
+- A broken target ends the preview and reports the affected entry. Select a compatible replacement in the hierarchy and choose **Use selected light**, or choose **Remove entry**. Removing the only entry removes the preset. These explicit repairs save one undoable edit. Dismiss the message to leave the preset untouched.
+- Static input changes suspend baked bounce until the inputs match again. Movable lights leave the bake valid. During preview the last reflection capture remains visible and is conservatively marked stale. Exit restores its previous status unless an authored edit invalidated it. Baking and refreshing captures are blocked during preview.
+
+Run `npm run test:scene-history` for preset switches, restoration, interruption, placement repair and undo. Run `npm run test:indirect` and `npm run test:environments` for the selector, WebGPU lighting, bake reuse and reflection capture lifetime.
+
 ### Remaining preset work
 
-- **R7.2.1 — Preview.** Resolve entries once through the scene reference index. Reject missing, ambiguous, duplicate or incompatible targets before changing anything. Identify the affected entries and offer repair or removal. Snapshot live values by value, including light enablement. Use the existing [light preview](../src/Renderer/Drawables/Light.ts) and runtime setters. Disabling a light must leave its children alone. Switch presets against the same snapshot so omitted lights revert. Restore on exit, error, scene close or before structural edits. Re-resolve after hierarchy changes. End preview before playback, recording, undo, redo or conflicting light edits. Block entry while another tool owns the same values.
 - **R7.2.2 — Authoring.** Add create from selected lights, rename, duplicate, update, delete, preview and exit actions. Distinguish updating a preset from changing scene lights. An explicit **Apply to Scene** action commits supported values through normal property and prefab override commands as one undoable edit. Restore preview first and reject the whole operation if any field lacks an authored equivalent. Never silently map light enablement to node activation. Show which fields prevent application.
 
-Use normal dirty tracking for direct lighting and shadows. Respect [indirect lighting validity](../src/Scene/SceneIndirectRuntime.ts) when static inputs change. Indicate suspended bounce or stale reflection captures and restore valid results when inputs match again. Preview must never overwrite a saved bake or trigger an automatic rebake.
+Keep [indirect lighting validity](../src/Scene/SceneIndirectRuntime.ts) and normal shadow dirty tracking in effect when applying a preset. Never trigger an automatic rebake.
 
 **Acceptance.** Exercise A → B → exit with overlapping and disjoint targets, a pre-existing runtime adjustment, two instances of one prefab, a disabled parent and a camera switch. Verify exact restoration, unchanged undo and redo stacks and zero preview saves. Test reparent, prefab conversion, removal, undo, reload and scene copy without retargeting by name. Check one-step authored undo and redo, incompatible data, interrupted preview and static versus movable light changes.
 

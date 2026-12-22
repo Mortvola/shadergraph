@@ -1,3 +1,4 @@
+import type LightingPreview from '../LightingPreview';
 import type { LightingPresetState, LightingPreset } from '../LightingPresets';
 import type SceneIndirectRuntime from '../SceneIndirectRuntime';
 import type SceneProbeRuntime from '../SceneProbeRuntime';
@@ -61,6 +62,7 @@ export interface SceneInterface {
   readonly indirectRuntime?: SceneIndirectRuntime;
   readonly probeRuntime?: SceneProbeRuntime;
   readonly probeEditPending: boolean;
+  readonly lightingPreview: LightingPreview;
   readonly lightingPresets: readonly LightingPreset[];
   readonly lightingPresetsRevision: number;
   setLightingPresets(presets: readonly LightingPreset[]): Promise<void>;

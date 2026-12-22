@@ -527,6 +527,7 @@ const AnimationDock = observer(function AnimationDock({
 
   function startTake() {
     if (drag.current || take.current) return;
+    playback?.root.scene.lightingPreview?.exit();
     doc.finish();
     preview();
     origin.current = transport.play(clip, clock);

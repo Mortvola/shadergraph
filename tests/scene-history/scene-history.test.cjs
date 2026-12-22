@@ -483,6 +483,9 @@ const sceneEnvironment = load('src/Properties/SceneEnvironment.ts', {
   './Schema.ts': load('src/Properties/Schema.ts'),
 });
 const sceneImports = {
+  '../LightingPreview': load('src/Scene/LightingPreview.ts', {
+    './PresetTargets': targets, './SceneObjectReference': references,
+  }),
   '../SceneProbeRuntime': load('src/Scene/SceneProbeRuntime.ts', {
     '../Renderer/Gpu': { gpu: { onDeviceChanged: () => () => {} } },
     '../Renderer/Materials/MaterialManager': { materialManager: sceneMaterials },
@@ -11979,6 +11982,137 @@ test('preset validation respects prefab light overrides, native units and attach
     await scene.stepSceneHistory('undo');
     assert.deepEqual([...scene.saveErrors], []);
     assert.equal(targets.presetTargets(scene.root, scene.lightingPresets[0].lights)[1].status, 'resolved');
+  } finally {
+    await db.end();
+  }
+});
+
+test('lighting preview switches against the live baseline, isolates instances and never records a take', async t => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const source = await createScene(db, 'Fixture');
+    const base = await PropertyScene.fromDescriptor(source);
+    await base.setComponentPresence(base.root, 'Light', componentDefinitions.lightProperties.decode());
+    const world = await createScene(db, 'Lighting preview');
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(source.id, scene.root);
+    await scene.instantiatePrefab(source.id, scene.root);
+    const [first, second] = scene.root.children;
+    const fill = await scene.addChild({ type: 'Light', props: { toDescriptor: () => ({
+      lightType: 'spot', lightingMode: 'Physical', luminousFlux: 20,
+    }) } }, 'Fill', scene.root);
+    const child = await scene.addChild(undefined, 'Child', first);
+    const key = await scene.addChild({ type: 'Light', props: { toDescriptor: () => ({
+      lightType: 'directional', lightingMode: 'Physical', illuminance: 12,
+    }) } }, 'Key', scene.root);
+    await scene.setComponentPresence(key, 'Camera', componentDefinitions.cameraProperties.decode());
+    const light = (node, id) => ({
+      id, target: references.referenceFor(scene.root, node), enabled: true, color: [1, 0.25, 0.5, 1],
+      useTemperature: true, temperatureK: 3000,
+    });
+    const a = { ...light(first, 'a'), lightType: 'point', lightingMode: 'Legacy', intensity: 2, enabled: false };
+    const b = { ...light(second, 'b'), lightType: 'point', lightingMode: 'Legacy', intensity: 3 };
+    const c = { ...light(fill, 'c'), lightType: 'spot', lightingMode: 'Physical', luminousFlux: 1200 };
+    const d = { ...light(key, 'd'), lightType: 'directional', lightingMode: 'Physical', illuminance: 50 };
+    const preset = (id, ...lights) => ({ id, name: id, version: 1, lights });
+    const list = [preset('A', a, c), preset('B', b, { ...c, luminousFlux: 450 }), preset('D', d)];
+    await scene.setLightingPresets(list);
+    await scene.setLightingPresets([list[0]]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([...scene.saveErrors], []);
+    const preview = scene.lightingPreview;
+    const live = first.lightRuntime;
+    live.color = [0.4, 0.6, 0.8, 0.2];
+    fill.lightRuntime.luminousFlux = 123;
+    second.lightDrawable.enabled = false;
+    const before = () => [first, second, fill, key].map(n => [
+      n.lightDrawable.enabled, [...n.lightColorChannels], n.lightRuntime.temperatureK, n.lightRuntime.useTemperature,
+      n.lightRuntime.illuminance, n.lightRuntime.luminousFlux,
+    ]);
+    const baseline = before();
+    const history = [scene.undoSceneLabel, scene.redoSceneLabel];
+    const saved = JSON.stringify(scene.toDescriptor());
+    const patch = t.mock.method(Http.default, 'patch');
+    assert.ok(preview.start('A'), preview.blocked);
+    assert.equal(first.lightDrawable.enabled, false);
+    assert.ok(child.active);
+    assert.deepEqual([...live.color], [2, 0.5, 1, 1]);
+    assert.equal(fill.lightRuntime.luminousFlux, 1200);
+    assert.equal(fill.sceneObject.components.Light.luminousFlux, 20);
+    assert.ok(preview.start('B'));
+    assert.deepEqual(before()[0], baseline[0]);
+    assert.equal(second.lightDrawable.enabled, true);
+    assert.equal(fill.lightRuntime.luminousFlux, 450);
+    assert.ok(preview.start('D'));
+    assert.deepEqual(before().slice(0, 3), baseline.slice(0, 3));
+    assert.equal(key.lightRuntime.illuminance, 50);
+    preview.exit();
+    assert.deepEqual(before(), baseline);
+    assert.deepEqual([scene.undoSceneLabel, scene.redoSceneLabel], history);
+    assert.equal(JSON.stringify(scene.toDescriptor()), saved);
+    assert.equal(patch.mock.callCount(), 0);
+    assert.ok(preview.start('A'));
+    preview.setAnimation(true);
+    assert.deepEqual(before(), baseline);
+    assert.equal(preview.start('B'), false);
+    preview.setAnimation(false);
+    scene.root.transformRuntime.enabled = false;
+    assert.ok(preview.start('D'));
+    assert.equal(key.active, false);
+    assert.equal(key.lightRuntime.illuminance, 50);
+    scene.root.transformRuntime.enabled = true;
+    await scene.setDefaultCamera(key);
+    assert.equal(preview.activeId, 'D');
+    preview.exit();
+    assert.equal(scene.defaultCameraNode, key);
+    assert.deepEqual(before(), baseline);
+    fill.lightRuntime.lightType = 'point';
+    assert.equal(preview.start('A'), false);
+    assert.equal(preview.failure.issues[0].entry, 'c');
+    assert.deepEqual(before(), baseline);
+    fill.lightRuntime.lightType = 'spot';
+    assert.ok(preview.start('A'));
+    const playback = new playbackModule.default(scene.root, {});
+    playback.play();
+    playback.pause();
+    assert.equal(preview.activeId, undefined);
+    assert.equal(first.lightDrawable.enabled, true);
+    assert.equal(preview.start('A'), false);
+    playback.stop();
+    assert.ok(preview.start('B'));
+    scene.setComponentProperty(fill, editing.lightTarget(fill.sceneObject.components.Light, 'luminousFlux'), 78);
+    await scene.pendingSaves;
+    assert.equal(preview.activeId, undefined);
+    assert.equal(fill.lightRuntime.luminousFlux, 78);
+    assert.ok(preview.start('A'));
+    await scene.stepSceneHistory('undo');
+    assert.equal(preview.activeId, undefined);
+    assert.equal(fill.lightRuntime.luminousFlux, 20);
+    assert.ok(preview.start('A'));
+    await scene.deleteNode(first);
+    assert.equal(preview.activeId, undefined);
+    assert.equal(preview.start('A'), false);
+    assert.equal(preview.failure.issues[0].entry, 'a');
+    assert.equal(fill.lightRuntime.luminousFlux, 20);
+    mobx.runInAction(() => { scene.selectedNode = second; });
+    await preview.repair('a');
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.ok(preview.start('A'));
+    assert.equal(second.lightDrawable.enabled, false);
+    await scene.stepSceneHistory('undo');
+    assert.equal(preview.start('A'), false);
+    await preview.repair('a', true);
+    assert.equal(scene.lightingPresets[0].lights.length, 1);
+    await scene.stepSceneHistory('undo');
+    await scene.stepSceneHistory('undo');
+    assert.ok(preview.start('A'));
+    scene.removeScene();
+    assert.equal(preview.activeId, undefined);
+    assert.equal(fill.lightRuntime.luminousFlux, 20);
   } finally {
     await db.end();
   }

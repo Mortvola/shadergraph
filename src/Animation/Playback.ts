@@ -454,7 +454,10 @@ export default class Playback {
   pin(solo?: Solo) {
     const previous = this.solo;
     if (previous === solo) return;
-    if (!previous && solo) this.root.scene.cancelCameraPilot?.();
+    if (!previous && solo) {
+      this.root.scene.lightingPreview?.setPlayback(true);
+      this.root.scene.cancelCameraPilot?.();
+    }
     const changed = previous?.node !== solo?.node || previous?.clip !== solo?.clip;
     if (changed || !!previous !== !!solo) this.timelineRevision++;
     if (previous && changed) this.releasePinned();
@@ -468,6 +471,7 @@ export default class Playback {
     }
     if (!previous && solo) this.savedSources = this.sources;
     if (previous && !solo) {
+      if (!this.active) this.root.scene.lightingPreview?.setPlayback(false);
       this.sources = this.savedSources ?? new Map();
       this.savedSources = undefined;
     }
@@ -555,7 +559,10 @@ export default class Playback {
 
   play() {
     const starting = !this.active;
-    if (starting) this.root.scene.cancelCameraPilot?.();
+    if (starting) {
+      this.root.scene.lightingPreview?.setPlayback(true);
+      this.root.scene.cancelCameraPilot?.();
+    }
     if (starting || this.finished) {
       this.timelineRevision++;
       this.root.resetRuntime();
@@ -624,6 +631,7 @@ export default class Playback {
       this.lastEvent = '';
       this.warning = '';
       this.solo = undefined;
+      this.root.scene.lightingPreview?.setPlayback(false);
     });
   }
 

@@ -39,6 +39,7 @@ export default class SceneIndirectRuntime {
   get error() { return this.failure.get(); }
   get saved() { return this.stored.get(); }
   get blocked() {
+    if (this.scene.lightingPreview?.activeId) return 'Exit lighting preview before baking.';
     if (this.preview.get() || this.renderer.playback?.active || this.renderer.playback?.solo) {
       return 'Stop playback and animation preview before baking.';
     }

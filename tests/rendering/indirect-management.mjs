@@ -2,6 +2,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
+import LightingPreviewControls from '../../src/Scene/LightingPreviewControls';
 import IndirectControls from '../../src/Scene/IndirectControls';
 import Folder from '../../src/Project/Types/Folder';
 import SceneProjectItem from '../../src/Project/Types/SceneProjectItem';
@@ -44,6 +45,7 @@ window.verifyManagement = async () => {
   const floor = add({ Transform: { static: true, translate: [0,-1,1] }, Cube: {} },22);
   const movable = add({ Transform: {}, Cube: {} });
   const lamp = add({ Transform: { static: true, translate: [0,0,1] }, Light: { lightType: 'point' } });
+  const fill = add({ Transform: {}, Light: { lightType: 'point' } });
   const camera = add({ Transform: {}, Camera: {} });
   runInAction(() => {
     scene.root = root;
@@ -96,6 +98,33 @@ window.verifyManagement = async () => {
     check(first && runtime.progress === 1 && !scene.sceneUndo.length,'Missing result or unexpected history');
     const saved = await record();
     check(saved.quality === 'Preview' && saved.levels.length === 3,'Missing atlas');
+    const preset = (id, node) => ({ id, name: id, version: 1, lights: [{
+      id: 'lamp', target: { instancePath: [], nodeId: node.id }, enabled: false, lightingMode: 'Legacy',
+      lightType: 'point', intensity: 1, temperatureK: 3000, useTemperature: false, color: [1,1,1,1],
+    }] });
+    runInAction(() => {
+      scene.presetState = { lightingPresets: [preset('Fixed', lamp), preset('Movable', fill)], lightingPresetsRevision: 1 };
+    });
+    flushSync(() => ui.render(createElement(LightingPreviewControls, { scene })));
+    const select = panel.querySelector('select');
+    const choose = async name => {
+      select.value = name;
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+      await draw();
+      await wait();
+    };
+    await choose('Fixed');
+    check(runtime.status === 'Stale' && runtime.blocked && panel.textContent.includes('Baked bounce suspended')
+      && !renderer.scene.getLights().includes(lamp.lightDrawable), 'Static light preview retained stale bounce');
+    await runtime.bake('Full');
+    await choose('Movable');
+    check(runtime.status === 'Ready' && renderer.indirectLighting === first && !fill.lightDrawable.enabled
+      && lamp.lightDrawable.enabled, 'Movable light preview invalidated static bounce');
+    panel.querySelector('button').click();
+    await draw();
+    check(!scene.lightingPreview.activeId && fill.lightDrawable.enabled && !runtime.blocked
+      && saved.checksum === (await record()).checksum && !scene.sceneUndo.length, 'Preview changed saved lighting');
+    flushSync(() => ui.render(createElement(IndirectControls,{ runtime })));
     const pending = runtime.bake('Full');
     runtime.cancel();
     await pending;

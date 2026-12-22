@@ -31,10 +31,11 @@ const MainView: React.FC = observer(() => {
   const probeRuntime = scene?.probeRuntime;
   const indirectRuntime = scene?.indirectRuntime;
   const onPreviewChange = React.useCallback((active: boolean) => {
+    scene?.lightingPreview.setAnimation(active);
     viewport.onPreviewChange(active);
     probeRuntime?.setPreview(active);
     indirectRuntime?.setPreview(active);
-  }, [viewport.onPreviewChange, probeRuntime, indirectRuntime]);
+  }, [scene, viewport.onPreviewChange, probeRuntime, indirectRuntime]);
   const alignmentViewport = React.useMemo(() => graph ? undefined : { renderer: mainView, mode, playback },
     [graph, mainView, mode, playback]);
 

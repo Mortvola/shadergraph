@@ -119,6 +119,8 @@ class SceneNode {
     return this.particleSystem?.runtime;
   }
 
+  get lightDrawable() { return this.light; }
+
   get lightRuntime(): Omit<LightPropsInterface, 'lightingMode'> | undefined {
     return this.light?.runtime;
   }

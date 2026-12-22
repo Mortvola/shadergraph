@@ -3,7 +3,7 @@ import Playback from '../../src/Animation/Playback';
 import { environmentCubes } from '../../src/Environment/EnvironmentCube';
 import { brdfBytes } from '../../src/Environment/EnvironmentMemory';
 import Project from '../../src/Project/Types/Project';
-import { cameraProperties, probeProperties } from '../../src/Properties/Components';
+import { cameraProperties, lightProperties, probeProperties } from '../../src/Properties/Components';
 import { gpu } from '../../src/Renderer/Gpu';
 import Renderer from '../../src/Renderer/Renderer';
 import { store } from '../../src/State/store';
@@ -74,12 +74,24 @@ window.verifyProbes = async (first, second, hdr) => {
     const probe = await open(first);
     await scene.setComponentPresence(scene.root, 'Camera', cameraProperties.decode());
     await scene.setDefaultCamera(scene.root);
+    await scene.setComponentPresence(scene.root, 'Light', lightProperties.decode());
+    await scene.setLightingPresets([{ id: 'test', name: 'Night', version: 1, lights: [{
+      id: 'root', target: { nodeId: null, instancePath: [] }, enabled: false, lightType: 'point',
+      lightingMode: 'Legacy', intensity: 1, color: [1,1,1,1], useTemperature: false, temperatureK: 3000,
+    }] }]);
     await scene.setComponentPresence(scene.root, 'ReflectionProbe', probeProperties.decode());
     scene.setEnvironmentAsset(hdr);
     await scene.pendingSaves;
     const playback = renderer.playback = new Playback(scene.root, project.clips);
     const cube = await refresh(probe);
     const before = lookups;
+    const preview = scene.lightingPreview;
+    const saves = writes;
+    check(preview.start('test') && probe.status === 'Stale' && probe.blocked, 'Preview did not flag old reflections');
+    await probe.refresh();
+    preview.exit();
+    check(probe.status === 'Ready' && renderer.probeBinding === cube && captures === 1 && writes === saves,
+      'Lighting preview saved or replaced the reflection capture');
     probe.setPreview(true);
     await probe.refresh();
     probe.setPreview(false);

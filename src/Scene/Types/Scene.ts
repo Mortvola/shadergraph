@@ -1,3 +1,4 @@
+import LightingPreview from '../LightingPreview';
 import {
   readLightingPresets, validateLightingPresets, type LightingPreset, type LightingPresetState,
 } from '../LightingPresets';
@@ -449,6 +450,8 @@ class Scene implements SceneInterface {
   @observable.ref
   private accessor presetState = readLightingPresets({});
 
+  readonly lightingPreview: LightingPreview = new LightingPreview(this);
+
   get lightingPresets() { return this.presetState.lightingPresets; }
   get lightingPresetsRevision() { return this.presetState.lightingPresetsRevision; }
 
@@ -456,6 +459,7 @@ class Scene implements SceneInterface {
     if (!this.root || this.rootStack.length !== 1 || this.sceneHistoryPending) return;
     validateLightingPresets(presets);
     if (comparer.structural(this.lightingPresets, presets)) return;
+    this.lightingPreview.exit();
     const lightingPresets = snapshot(presets);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
@@ -726,6 +730,7 @@ class Scene implements SceneInterface {
   cancelCameraPilot?: (transform?: SceneNode) => void;
 
   private cancelViewportInput() {
+    this.lightingPreview.exit();
     this.cancelCameraPilot?.();
     this.cancelViewportDrag?.();
   }
@@ -977,6 +982,7 @@ class Scene implements SceneInterface {
 
   private bindProperty<T extends ComponentPropertyValue>(node: SceneNode, target: ComponentPropertyTarget<T>) {
     const { componentType, field } = target;
+    if (componentType === ComponentType.Light) this.lightingPreview.exit();
     const path = [...target.path];
     if (this.sceneHistoryPending || !this.isOpenPlacement(node) || !path.length
       || (target.owner && target.owner !== node.sceneObject.components[componentType])
@@ -1732,6 +1738,7 @@ class Scene implements SceneInterface {
   }
 
   async stepSceneHistory(direction: 'undo' | 'redo'): Promise<void> {
+    this.lightingPreview.exit();
     this.cancelCameraPilot?.();
     if (direction === 'undo' ? !this.canUndoScene : !this.canRedoScene) {
       return;
@@ -2252,6 +2259,7 @@ class Scene implements SceneInterface {
     }
     const address = Scene.overrideAddress(node, modifier);
     const key = Scene.overrideSaveKey(address, componentType);
+    if (componentType === ComponentType.Light) this.lightingPreview.exit();
     if (componentType === ComponentType.Transform) this.cancelCameraPilot?.(node);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
@@ -2321,6 +2329,7 @@ class Scene implements SceneInterface {
     const location: OverrideEditLocation = {
       address, componentType, objectId: node.sceneObject.id, target: { nodeId: node.id, sceneId: node.sceneId },
     };
+    if (componentType === ComponentType.Light) this.lightingPreview.exit();
     if (componentType === ComponentType.Transform) this.cancelCameraPilot?.(node);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
@@ -2385,6 +2394,7 @@ class Scene implements SceneInterface {
     const source = Scene.overrideAddress(node, sourceModifier);
     const destination = Scene.overrideAddress(node, modifier);
     const target = { nodeId: node.id, sceneId: node.sceneId };
+    if (componentType === ComponentType.Light) this.lightingPreview.exit();
     if (componentType === ComponentType.Transform) this.cancelCameraPilot?.(node);
     this.finishPropertyEdits();
     runInAction(() => { this.sceneHistoryPending = true; });
