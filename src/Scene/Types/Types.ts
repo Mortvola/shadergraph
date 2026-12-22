@@ -1,3 +1,4 @@
+import type { LightingPresetState, LightingPreset } from '../LightingPresets';
 import type SceneIndirectRuntime from '../SceneIndirectRuntime';
 import type SceneProbeRuntime from '../SceneProbeRuntime';
 import type SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
@@ -60,6 +61,9 @@ export interface SceneInterface {
   readonly indirectRuntime?: SceneIndirectRuntime;
   readonly probeRuntime?: SceneProbeRuntime;
   readonly probeEditPending: boolean;
+  readonly lightingPresets: readonly LightingPreset[];
+  readonly lightingPresetsRevision: number;
+  setLightingPresets(presets: readonly LightingPreset[]): Promise<void>;
   readonly activeProbe: SceneObjectReference | null;
   readonly activeProbeRevision: number;
   readonly activeProbeNode: SceneNode | undefined;
@@ -275,7 +279,7 @@ export type ObjectOverrides = {
 export type ProbeState = { activeProbe: SceneObjectReference | null, activeProbeRevision: number };
 export type CameraState = { defaultCamera: SceneObjectReference | null, defaultCameraRevision: number };
 
-export type SceneDescriptor = Partial<CameraState & ProbeState & SceneEnvironmentState> & {
+export type SceneDescriptor = Partial<CameraState & ProbeState & SceneEnvironmentState & LightingPresetState> & {
   id: number,
   name: string,
   rootNodeId: number,
@@ -384,7 +388,7 @@ export const isTreeNodeDescriptor = (r: unknown): r is TreeNodeDescriptor => (
   (r as TreeModifierDescriptor)?.rootNodeId === undefined
 )
 
-export type NodesResponse2 = Partial<CameraState & ProbeState & SceneEnvironmentState> & {
+export type NodesResponse2 = Partial<CameraState & ProbeState & SceneEnvironmentState & LightingPresetState> & {
   supportsInitialTransform?: boolean;
   root: {
     id: number,

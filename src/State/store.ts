@@ -276,7 +276,7 @@ class Store implements StoreInterface {
 
           if (await this.waitForSceneSaves(isCurrent) && isCurrent()) {
             if (cached === scene && (scene.defaultCamera || scene.defaultCameraRevision
-              || scene.activeProbe || scene.activeProbeRevision)) {
+              || scene.activeProbe || scene.activeProbeRevision || scene.lightingPresetsRevision)) {
               await scene.refreshCachedSelections();
               if (!isCurrent() || !await this.waitForSceneSaves(isCurrent)) return;
             }

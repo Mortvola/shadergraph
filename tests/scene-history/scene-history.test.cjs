@@ -475,6 +475,10 @@ const editing = load('src/Properties/Editing.ts', {
   '../Renderer/CameraRuntime': cameraRuntime, './Components': componentDefinitions, '../Renderer/Types': rendererTypes,
 });
 const references = load('src/Scene/SceneObjectReference.ts');
+const presets = load('src/Scene/LightingPresets.ts');
+const targets = load('src/Scene/PresetTargets.ts', {
+  './SceneObjectReference.ts': references, './LightingPresets.ts': presets,
+});
 const sceneEnvironment = load('src/Properties/SceneEnvironment.ts', {
   './Schema.ts': load('src/Properties/Schema.ts'),
 });
@@ -489,6 +493,7 @@ const sceneImports = {
   }),
   '../../Properties/Mesh': meshSchema,
   'wgpu-matrix': matrix,
+  '../LightingPresets': presets, '../PresetTargets': targets,
   '../SceneObjectReference': references,
   '../ReferenceRemapper': load('src/Scene/ReferenceRemapper.ts', { './SceneObjectReference.ts': references }),
   '../../Properties/Components': componentDefinitions,
@@ -11828,6 +11833,152 @@ test('auto-selection uses the full prefab attachment path and follows reparentin
     assert.deepEqual([...scene.saveErrors], []);
     assert.equal(scene.activeProbeStatus, 'unassigned');
     assert.ok(scene.root.sceneObject.components.ReflectionProbe);
+  } finally {
+    await db.end();
+  }
+});
+
+test('lighting presets validate native units, retain placements and undo atomically', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const world = await createScene(db, 'Preset scene');
+    const source = await createScene(db, 'Lamp prefab');
+    const base = await PropertyScene.fromDescriptor(source);
+    const lamp = await base.addChild({
+      type: 'Light', props: { toDescriptor: () => ({ lightType: 'point', lightingMode: 'Physical' }) },
+    }, 'Lamp', base.root);
+    const scene = await PropertyScene.fromDescriptor(world);
+    assert.equal(scene.lightingPresets.length, 0);
+    await scene.instantiatePrefab(source.id, scene.root);
+    await scene.instantiatePrefab(source.id, scene.root);
+    const [first, second] = scene.root.children.map(n => n.children[0]);
+    const entry = (node, id) => ({
+      id, target: references.referenceFor(scene.root, node), enabled: true, color: [1, 1, 1, 1],
+      lightingMode: 'Physical', lightType: 'point', luminousFlux: 1800, useTemperature: true, temperatureK: 3000,
+    });
+    const a = entry(first, 'first');
+    const b = entry(second, 'second');
+    const evening = { version: 1, id: 'a', name: 'Evening', lights: [a, b] };
+    const morning = { version: 1, id: 'b', name: 'Morning', lights: [{ ...b, enabled: false }] };
+    const list = [evening, morning];
+    const url = '/api/scenes/' + world.id + '/lighting-presets';
+    const save = (lightingPresets, expectedRevision = 0) => request('PATCH', url, { expectedRevision, lightingPresets });
+    for (const bad of [
+      [evening, { ...morning, name: 'evening' }], [evening, { ...morning, id: 'a' }],
+      [{ ...evening, version: 2 }], [{ ...evening, lights: [a, { ...a, id: 'other' }] }],
+      ...[{ luminousFlux: -1 }, { temperatureK: 40001 }, { color: [1, 1] }, { illuminance: 3 },
+        { lightType: 'directional' }, { enabled: 0 }, { target: { instancePath: ['1'], nodeId: 1 } },
+      ].map(change => [{ ...evening, lights: [{ ...a, ...change }] }]),
+    ]) {
+      assert.throws(() => presets.validateLightingPresets(bad));
+      assert.equal((await save(bad)).status, 422);
+    }
+    for (const change of [{ target: null }, { target: { instancePath: [], nodeId: null } },
+      { target: { instancePath: [], nodeId: lamp.id } }, { lightType: 'spot' }]) {
+      assert.equal((await save([{ ...evening, lights: [{ ...a, ...change }] }])).status, 422);
+    }
+    await scene.setLightingPresets(list);
+    const ok = () => assert.deepEqual([...scene.saveErrors], []);
+    ok();
+    assert.equal(scene.lightingPresetsRevision, 1);
+    assert.equal((await save([])).status, 409);
+    await scene.stepSceneHistory('undo');
+    ok();
+    assert.equal(scene.lightingPresets.length, 0);
+    await scene.stepSceneHistory('redo');
+    ok();
+    const reopened = await PropertyScene.fromDescriptor(world);
+    assert.deepEqual(structuredClone(reopened.toDescriptor().lightingPresets), structuredClone(list));
+    assert.equal(reopened.lightingPresetsRevision, 3);
+    const copy = await createScene(db, 'Lighting copy');
+    const duplicate = await PropertyScene.fromDescriptor(copy);
+    await duplicate.instantiatePrefab(source.id, duplicate.root);
+    await duplicate.instantiatePrefab(source.id, duplicate.root);
+    const mapping = new Map([a, b].map((light, i) => [references.referenceKey(light.target),
+      references.referenceFor(duplicate.root, duplicate.root.children[i].children[0])]));
+    assert.throws(() => targets.copyLightingPresets(list, new Map()), /Missing copied/);
+    const copied = targets.copyLightingPresets(list, mapping);
+    assert.equal(copied.lightingPresetsRevision, 0);
+    assert.notEqual(copied.lightingPresets[0].lights[0].color, a.color);
+    await duplicate.setLightingPresets(copied.lightingPresets);
+    assert.deepEqual([...duplicate.saveErrors], []);
+    const restoredCopy = await PropertyScene.fromDescriptor(copy);
+    const matches = targets.presetTargets(restoredCopy.root, restoredCopy.lightingPresets[0].lights);
+    assert.equal(matches[0].node.parent.actualNodeId, duplicate.root.children[0].actualNodeId);
+    assert.equal(matches[1].node.parent.actualNodeId, duplicate.root.children[1].actualNodeId);
+    await scene.deleteNode(second.parent);
+    ok();
+    assert.equal(scene.lightingPresetsRevision, 4);
+    assert.equal(scene.lightingPresets[0].lights[1].target, null);
+    assert.equal(scene.lightingPresets[1].lights[0].target, null);
+    assert.equal(targets.presetTargets(scene.root, scene.lightingPresets[0].lights)[0].node, first);
+    await scene.stepSceneHistory('undo');
+    ok();
+    assert.deepEqual(structuredClone(scene.lightingPresets), structuredClone(list));
+    const { rows: [{ id }] } = await db.query(
+      "insert into folder_items(name, type) values ('Preset conversion', 'folder') returning id");
+    await base.createPrefab(lamp, { id, items: [], addItem(item) { this.items.push(item); } });
+    assert.deepEqual([...base.saveErrors], []);
+    await reopened.refreshCachedSelections();
+    const converted = reopened.lightingPresets[0].lights;
+    assert.equal(converted[0].target.instancePath.length, 2);
+    assert.ok(targets.presetTargets(reopened.root, converted).every(match => match.status === 'resolved'));
+    assert.equal(reopened.lightingPresetsRevision, 6);
+    await base.stepSceneHistory('undo');
+    await reopened.refreshCachedSelections();
+    assert.deepEqual(structuredClone(reopened.lightingPresets), structuredClone(list));
+    await scene.setLightingPresets([]);
+    assert.match(scene.saveErrors.get('lighting-presets'), /changed/i);
+  } finally {
+    await db.end();
+  }
+});
+
+test('preset validation respects prefab light overrides, native units and attachment moves', async () => {
+  const db = new Client({
+    host: process.env.DB_HOST, port: Number(process.env.DB_PORT),
+    user: process.env.DB_USER, database: process.env.DB_DATABASE,
+  });
+  await db.connect();
+  try {
+    const source = await createScene(db, 'Light mount');
+    const base = await PropertyScene.fromDescriptor(source);
+    await base.setComponentPresence(base.root, 'Light', componentDefinitions.lightProperties.decode());
+    const world = await createScene(db, 'Light rig');
+    const scene = await PropertyScene.fromDescriptor(world);
+    await scene.instantiatePrefab(source.id, scene.root);
+    const mount = scene.root.children[0];
+    const props = mount.sceneObject.components.Light;
+    scene.setComponentProperty(mount, editing.lightTarget(props, 'lightType'), 'directional');
+    await scene.pendingSaves;
+    scene.setComponentProperty(mount, editing.lightTarget(props, 'lightingMode'), 'Physical');
+    await scene.pendingSaves;
+    const child = await scene.addChild({ type: 'Light', props: { toDescriptor: () => ({}) } }, 'Fill', mount);
+    const common = { enabled: true, color: [1, 1, 1, 1], useTemperature: false, temperatureK: 6500 };
+    const key = { ...common, id: 'key', target: references.referenceFor(scene.root, mount),
+      lightType: 'directional', lightingMode: 'Physical', illuminance: 100 };
+    const fill = { ...common, id: 'fill', target: references.referenceFor(scene.root, child),
+      lightType: 'point', lightingMode: 'Legacy', intensity: 0.5 };
+    const preset = { version: 1, id: 'one', name: 'One', lights: [key, fill] };
+    await scene.setLightingPresets([preset]);
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(scene.lightingPresetsRevision, 1);
+    await scene.moveNode(child, scene.root);
+    assert.equal(scene.lightingPresets[0].lights[1].target.instancePath.length, 0);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(structuredClone(scene.lightingPresets), structuredClone([preset]));
+    await scene.setComponentPresence(child, 'Light', null);
+    assert.equal(targets.presetTargets(scene.root, scene.lightingPresets[0].lights)[1].status, 'incompatible');
+    await scene.setLightingPresets([]);
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual(structuredClone(scene.lightingPresets), structuredClone([preset]));
+    await scene.stepSceneHistory('undo');
+    assert.deepEqual([...scene.saveErrors], []);
+    assert.equal(targets.presetTargets(scene.root, scene.lightingPresets[0].lights)[1].status, 'resolved');
   } finally {
     await db.end();
   }

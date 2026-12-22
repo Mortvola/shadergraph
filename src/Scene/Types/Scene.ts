@@ -1,3 +1,7 @@
+import {
+  readLightingPresets, validateLightingPresets, type LightingPreset, type LightingPresetState,
+} from '../LightingPresets';
+import { presetTargets } from '../PresetTargets';
 import SceneIndirectRuntime from '../SceneIndirectRuntime';
 import SceneProbeRuntime from '../SceneProbeRuntime';
 import SceneEnvironmentRuntime from '../../Environment/SceneEnvironmentRuntime';
@@ -202,7 +206,8 @@ type EnvironmentChange =
   | { field: 'assetId', value: number | null }
   | { field: 'backgroundMode', value: SceneEnvironment['backgroundMode'] }
   | { field: EnvironmentNumericField, value: number };
-type SceneEdit = SelectionEdit | EnvironmentEdit | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
+type SceneEdit = { kind: 'lighting-presets', token: string } | SelectionEdit | EnvironmentEdit
+  | TransformEdit | ComponentPropertyEdit | ComponentPresenceEdit
   | OverrideEdit | ApplyOverrideEdit | TransferOverrideEdit | ReparentEdit | RenameEdit | ConversionEdit | SubtreeEdit;
 
 function environmentLabel({ field }: EnvironmentChange) {
@@ -441,6 +446,49 @@ class Scene implements SceneInterface {
       || !!this.environmentDraft || !!this.environmentWrites.length || !!this.pendingObjectWrites.size;
   }
 
+  @observable.ref
+  private accessor presetState = readLightingPresets({});
+
+  get lightingPresets() { return this.presetState.lightingPresets; }
+  get lightingPresetsRevision() { return this.presetState.lightingPresetsRevision; }
+
+  async setLightingPresets(presets: readonly LightingPreset[]) {
+    if (!this.root || this.rootStack.length !== 1 || this.sceneHistoryPending) return;
+    validateLightingPresets(presets);
+    if (comparer.structural(this.lightingPresets, presets)) return;
+    const lightingPresets = snapshot(presets);
+    this.finishPropertyEdits();
+    runInAction(() => { this.sceneHistoryPending = true; });
+    try {
+      await this.saves.enqueue('lighting-presets', 'Could not save lighting presets.', async () => {
+        if (!this.root || this.saves.errors.has('selection-refresh')) throw new Error('Reload the scene first.');
+        const previous = new Map(this.lightingPresets.map(p => [p.id, p]));
+        const changed = lightingPresets.flatMap(preset => {
+          const prior = new Map(previous.get(preset.id)?.lights.map(light => [light.id, light]));
+          return preset.lights.filter(light => !comparer.structural(prior.get(light.id), light));
+        });
+        if (changed.length && presetTargets(this.root, changed).some(match => match.status !== 'resolved')) {
+          throw new Error('Select a compatible light in this scene.');
+        }
+        const token = await this.persistLightingPresets({ lightingPresets });
+        if (token) this.recordSceneEdit({ kind: 'lighting-presets', token }, 'Edit Lighting Presets');
+      });
+    } finally {
+      runInAction(() => { this.sceneHistoryPending = false; });
+    }
+  }
+
+  private async persistLightingPresets(change: { lightingPresets: readonly LightingPreset[] } | { token: string }) {
+    if (this.rootStack.length !== 1) throw new Error('Return to the scene to edit lighting presets.');
+    const response = await Http.patch<unknown, LightingPresetState & { historyToken?: string }>(
+      `/api/scenes/${this.id}/lighting-presets`, { ...change, expectedRevision: this.lightingPresetsRevision },
+    );
+    if (!response.ok) throw new Error(await response.errorMessage('Lighting presets were rejected.'));
+    const state = await response.body();
+    runInAction(() => { this.presetState = readLightingPresets(state); });
+    return state.historyToken;
+  }
+
   get activeProbe() { return this.probeState.activeProbe; }
   get activeProbeRevision() { return this.probeState.activeProbeRevision; }
   get activeProbeNode() { return this.probeBinding.node; }
@@ -502,7 +550,8 @@ class Scene implements SceneInterface {
   }
 
   private get hasSelections() {
-    return !!(this.defaultCameraRevision || this.defaultCamera || this.activeProbeRevision || this.activeProbe);
+    return !!(this.defaultCameraRevision || this.defaultCamera || this.activeProbeRevision || this.activeProbe
+      || this.lightingPresetsRevision || this.lightingPresets.length);
   }
 
   // A structural write has already committed. Keep history on refresh failure
@@ -510,12 +559,15 @@ class Scene implements SceneInterface {
   private async refreshSelections() {
     if (this.rootStack.length !== 1 || !this.hasSelections) return;
     try {
-      const response = await Http.get<CameraState & ProbeState>(`/api/scenes/${this.id}`);
+      const response = await Http.get<CameraState & ProbeState & LightingPresetState>(`/api/scenes/${this.id}`);
       if (!response.ok) throw new Error();
       const state = await response.body();
       this.bindDefaultCamera(state);
       this.bindActiveProbe(state);
-      runInAction(() => { this.saves.errors.delete('selection-refresh'); });
+      runInAction(() => {
+        this.presetState = readLightingPresets(state);
+        this.saves.errors.delete('selection-refresh');
+      });
     } catch {
       runInAction(() => {
         if (this.defaultCamera) this.cameraBinding = { status: 'missing' };
@@ -1717,6 +1769,9 @@ class Scene implements SceneInterface {
             throw new Error('The scene environment changed since this edit.');
           }
           await this.persistEnvironment(reverting ? edit.before : edit.after);
+        } else if (edit.kind === 'lighting-presets') {
+          const token = await this.persistLightingPresets({ token: edit.token });
+          if (token) edit.token = token;
         } else if (edit.kind === 'default-camera' || edit.kind === 'active-probe') {
           const token = await this.persistSelection(edit.kind, { token: edit.token });
           if (token) edit.token = token;
@@ -1879,6 +1934,7 @@ class Scene implements SceneInterface {
     if (response.ok) {
       const body = await response.body();
 
+      scene.presetState = readLightingPresets(body.lightingPresets === undefined ? descriptor : body);
       scene.environmentState = readSceneEnvironment(body, descriptor);
       scene.processNodeResponse(body)
       scene.supportsInitialTransform = body.supportsInitialTransform === true;
@@ -1893,6 +1949,7 @@ class Scene implements SceneInterface {
       };
       await scene.pushTree(body.root.id, body.root.sceneId)
     } else {
+      scene.presetState = readLightingPresets(descriptor);
       scene.environmentState = readSceneEnvironment(descriptor);
     }
 
@@ -2421,6 +2478,7 @@ class Scene implements SceneInterface {
     const previousNodes = this.nodes;
     const previousObjects = this.objects;
     let state = this.cameraState;
+    let presets = this.presetState;
     let probe = this.probeState;
     let environment = this.environmentState;
     try {
@@ -2432,6 +2490,7 @@ class Scene implements SceneInterface {
         this.nodes = new Map();
         this.objects = new Map();
         this.processNodeResponse(body);
+        if (sceneId === this.id) presets = readLightingPresets(body);
         if (sceneId === this.id) environment = readSceneEnvironment(body, environment);
         probe = { activeProbe: body.activeProbe ?? null, activeProbeRevision: body.activeProbeRevision ?? 0 };
         state = { defaultCamera: body.defaultCamera ?? null, defaultCameraRevision: body.defaultCameraRevision ?? 0 };
@@ -2453,6 +2512,7 @@ class Scene implements SceneInterface {
         this.root = tree;
         this.bindDefaultCamera(state);
         this.bindActiveProbe(probe);
+        this.presetState = presets;
         this.environmentState = environment;
         this.placements.clear();
         this.indexSubtree(tree, true);
@@ -2663,6 +2723,7 @@ class Scene implements SceneInterface {
       name: this.name,
       rootNodeId: this.rootStack[0].id,
       ...this.cameraState,
+      ...this.presetState,
       ...this.probeState,
       ...sceneEnvironmentState.encode(this.environmentState),
     })

@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.1 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.2.0 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2 through R7.7 remain planned.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. Preview and authoring controls follow in R7.2.1 and R7.2.2.
 
 ## R7.0 — Ownership and delivery
 
@@ -30,7 +30,21 @@ The [shader preview](../src/ShaderEditor/Preview.tsx) shows **Preview Light** be
 
 An artist can save **Evening**, preview **Morning**, move between cameras and return to the original lighting. Camera selection, lens, exposure, white balance, tone mapping and playback state stay independent. Names are examples chosen by the artist. Existing scenes start with an empty list.
 
-- **R7.2.0 — Data and references.** Store a scene-owned list with schema version, stable ID, unique display name and light entries. Key each entry by a [scene object reference](scene-object-references.md) containing node ID and instance path. Include only selected lights. Store explicit per-light enablement, color, temperature mode and kelvin, and intensity in the light's native units. Record the expected light type and lighting mode for validation. Keep transforms, hierarchy activation, type conversion, shadow settings, environment assets and bake data outside the first version. Define client and server validation, scene duplication, remapping and undo fixtures before adding UI.
+### R7.2.0 — Data and references
+
+Implemented in the editor and game-server. Run the server migration `1732487084686_scene_lighting_presets` before deploying the updated API. Scene and tree reads include `lightingPresets` and `lightingPresetsRevision`. Existing scenes start with an empty list at revision zero. Opening a scene leaves its saved data untouched.
+
+[Version 1](../src/Scene/LightingPresets.ts) stores a stable scene-local ID, a trimmed name unique without regard to case, and one or more selected lights. Each entry has a stable ID within its preset, a [scene-relative target](scene-object-references.md), expected light type and mode, enablement, RGBA color, temperature flag and kelvin. Physical point and spot lights use luminous flux in lumens. Directional physical lights use illuminance in lux. Legacy lights use a unitless intensity multiplier. The first version excludes transforms, hierarchy activation, type changes, shadows, environments, cameras and bake data.
+
+- Call `scene.setLightingPresets(list)` for an explicit edit. The client snapshots the list and [resolves changed entries](../src/Scene/PresetTargets.ts) against one expanded scene. The server validates the entire payload and checks changed targets against effective prefab overrides. Disabled lights remain valid. Duplicate placements within one preset are rejected.
+- `PATCH /api/scenes/:id/lighting-presets` accepts the list and expected revision. A successful change produces one history entry with a server-issued token. Undo and redo submit the token and current revision. Stale writes fail without replacing the saved list.
+- Hierarchy transactions remap each affected scene once, including closed scenes. Deleting a placement clears its target while retaining the entry and values. Signed history restores that slot. Removing only a Light component leaves the reference in place and the binding becomes incompatible. Unchanged broken entries can be retained while repairing others.
+- For a scene copy, pass a complete source-to-destination placement map to `copyLightingPresets`. The helper preserves local IDs, copies values, rejects missing mappings and starts a fresh revision. The fixture builds the destination hierarchy explicitly. This milestone adds no scene duplication command.
+
+Run `npm run test:scene-history` with the sibling server for validation, repeated instances, reparenting, conversion, deletion, copy, undo, stale writes and reload. Run `npm run test:environments` for older room comparisons. Only the untouched empty list at revision zero is excluded from pre-preset baseline hashes.
+
+### Remaining preset work
+
 - **R7.2.1 — Preview.** Resolve entries once through the scene reference index. Reject missing, ambiguous, duplicate or incompatible targets before changing anything. Identify the affected entries and offer repair or removal. Snapshot live values by value, including light enablement. Use the existing [light preview](../src/Renderer/Drawables/Light.ts) and runtime setters. Disabling a light must leave its children alone. Switch presets against the same snapshot so omitted lights revert. Restore on exit, error, scene close or before structural edits. Re-resolve after hierarchy changes. End preview before playback, recording, undo, redo or conflicting light edits. Block entry while another tool owns the same values.
 - **R7.2.2 — Authoring.** Add create from selected lights, rename, duplicate, update, delete, preview and exit actions. Distinguish updating a preset from changing scene lights. An explicit **Apply to Scene** action commits supported values through normal property and prefab override commands as one undoable edit. Restore preview first and reject the whole operation if any field lacks an authored equivalent. Never silently map light enablement to node activation. Show which fields prevent application.
 

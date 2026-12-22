@@ -22,9 +22,13 @@ export const editorReads = (onRead, snapshots) => createServer(async (req, res) 
   }
 });
 
-// Ignore only an untouched new selection when comparing pre-probe baselines.
+// Ignore only untouched additions when comparing older room baselines.
 function baselineScene(body) {
   const scene = JSON.parse(body.toString());
+  if (Array.isArray(scene.lightingPresets) && !scene.lightingPresets.length && scene.lightingPresetsRevision === 0) {
+    delete scene.lightingPresets;
+    delete scene.lightingPresetsRevision;
+  }
   if (scene.activeProbe === null && scene.activeProbeRevision === 0) {
     delete scene.activeProbe;
     delete scene.activeProbeRevision;
