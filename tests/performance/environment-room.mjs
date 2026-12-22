@@ -6,13 +6,17 @@ import { createViewport, room, waitForMeshes } from './room-fixture.mjs';
 export const box = { enabled: true, sizeX: 3.7084, sizeY: 2.8194, sizeZ: 4.8387, intensity: 1, fadeDistance: 0.15 };
 export const origin = [0, 1.4097, 0.70935];
 
-export async function openRoom(calibration = false, placements = 1205) {
+export function openRoom(calibration = false, placements = 1205) {
+  return openProjectRoom(calibration ? 21 : 20, calibration ? 260 : 259, placements);
+}
+
+export async function openProjectRoom(projectId, sceneId, placements = 1205) {
   const { renderer, canvas } = await createViewport();
   document.body.append(canvas);
   const { device } = gpu;
   device.pushErrorScope('validation');
   const start = performance.now();
-  const study = await room(renderer, calibration ? 21 : 20, calibration ? 260 : 259, placements);
+  const study = await room(renderer, projectId, sceneId, placements);
   await waitForMeshes(study.nodes, start);
   const env = renderer.environment;
   while (env.assetId !== null && !env.binding) {

@@ -4,10 +4,11 @@ import Project from '../../src/Project/Types/Project';
 import { store } from '../../src/State/store';
 import Renderer from '../../src/Renderer/Renderer';
 import { check } from '../inspector/input.mjs';
+import { names } from './room-names.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const drawable = n => n.meshDrawable ?? n.cubeDrawable;
-export const names = ['Reference Photo', 'Reference Photo 2', 'Reference Photo 3'];
+export { names };
 
 export async function room(renderer, projectId, sceneId, placements = 1159) {
   const project = store.project = new Project();

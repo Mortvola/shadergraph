@@ -1,0 +1,2671 @@
+{
+  "product": "Chrome/159.0.8154.113",
+  "box": {
+    "enabled": true,
+    "sizeX": 2.2,
+    "sizeY": 2.2,
+    "sizeZ": 2.6,
+    "fadeDistance": 0.25,
+    "intensity": 2
+  },
+  "center": [
+    0,
+    1.100000023841858,
+    0.550000011920929
+  ],
+  "frames": [
+    {
+      "mode": "direct",
+      "i": 0,
+      "png": "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+      "metadata": {
+        "scene": 261,
+        "revision": 0,
+        "camera": {
+          "instancePath": [],
+          "nodeId": 1941509206
+        },
+        "pose": [
+          0.9673529267311096,
+          -0.007769252639263868,
+          0.2533140182495117,
+          0,
+          0.07658025622367859,
+          0.9617665410041809,
+          -0.26294606924057007,
+          0,
+          -0.24158605933189392,
+          0.27376049757003784,
+          0.9309626221656799,
+          0,
+          -0.8299999833106995,
+          1.4570000171661377,
+          2.450000047683716,
+          1
+        ],
+        "lens": {
+          "projection": "Perspective",
+          "fieldOfView": 52.3,
+          "nearClip": 0.1,
+          "farClip": 1000
+        },
+        "time": "Stopped",
+        "width": 1400,
+        "height": 1050,
+        "aspect": 1.3333333730697632,
+        "renderScale": 1,
+        "antialiasing": "None",
+        "colorSpace": "display-p3",
+        "exposure": "Manual",
+        "compensationEV": 0.49999997530932583,
+        "whiteBalanceK": 3000,
+        "tint": 0,
+        "toneMapping": "Reinhard Shoulder",
+        "preset": null,
+        "lights": {
+          "[[],609848776]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0.8889999985694885,
+              2.0799999237060547,
+              2.2904999256134033,
+              1
+            ],
+            "type": "point",
+            "mode": "Physical",
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "temperatureK": 3000,
+            "useTemperature": true,
+            "illuminance": 100,
+            "luminousFlux": 1800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.084
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1242013767]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -1.8949999809265137,
+              2.7300000190734863,
+              0.25999999046325684,
+              1
+            ],
+            "type": "point",
+            "mode": "Legacy",
+            "color": [
+              0.97,
+              0.7,
+              0.32,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.22
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1025749701]": {
+            "enabled": true,
+            "transform": [
+              0.5403023362159729,
+              0.3660108745098114,
+              0.7577000856399536,
+              0,
+              -3.8175471672730055e-9,
+              0.9004470705986023,
+              -0.4349655508995056,
+              0,
+              -0.8414709568023682,
+              0.23501288890838623,
+              0.4865136444568634,
+              0,
+              -2.1449999809265137,
+              1.590000033378601,
+              2.490000009536743,
+              1
+            ],
+            "type": "spot",
+            "mode": "Legacy",
+            "color": [
+              0.62,
+              0.47,
+              0.24,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0
+            ],
+            "spot": [
+              6,
+              65,
+              115
+            ],
+            "shadows": [
+              false,
+              false,
+              60,
+              true
+            ]
+          }
+        },
+        "pointShadowSlots": 2,
+        "environment": {
+          "assetId": 8,
+          "intensity": 0,
+          "rotation": 0.7853981633974483,
+          "backgroundMode": "Default",
+          "backgroundIntensity": 1,
+          "revision": 1,
+          "assetRevision": 1,
+          "status": "ready"
+        },
+        "reflections": {
+          "probe": {
+            "nodeId": 1674643536,
+            "instancePath": []
+          },
+          "status": "Needs capture",
+          "bound": false
+        },
+        "bake": {
+          "status": "Missing",
+          "quality": "Preview",
+          "bound": false
+        },
+        "actualEV": 0.49999997530932583,
+        "shaderSeconds": 0
+      },
+      "patches": {
+        "wall": {
+          "scene": [
+            0.575728,
+            0.19778,
+            0.032358
+          ],
+          "min": [
+            0.433594,
+            0.152344,
+            0.02771
+          ],
+          "max": [
+            1.039063,
+            0.397217,
+            0.072266
+          ],
+          "p3": [
+            0.476029,
+            0.338088,
+            0.223959
+          ],
+          "Y": 0.360624,
+          "rg": 1.408003,
+          "bg": 0.662428,
+          "black": 0,
+          "white": 0,
+          "bright": 0.005028,
+          "spread": {
+            "Y": 0.000114,
+            "rg": 0.000103,
+            "bg": 0.000116,
+            "black": 0,
+            "white": 0,
+            "bright": 0.00064
+          }
+        },
+        "piano": {
+          "scene": [
+            0.01061,
+            0.001213,
+            0.00022
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.030243,
+            0.003963,
+            0.002111
+          ],
+          "p3": [
+            0.009401,
+            0.002548,
+            0.002022
+          ],
+          "Y": 0.004075,
+          "rg": null,
+          "bg": null,
+          "black": 0.157356,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000238,
+            "rg": null,
+            "bg": null,
+            "black": 0.011853,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "score": {
+          "scene": [
+            0.672833,
+            0.275132,
+            0.078554
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.958984,
+            0.384521,
+            0.107117
+          ],
+          "p3": [
+            0.52997,
+            0.449772,
+            0.414307
+          ],
+          "Y": 0.465323,
+          "rg": 1.178308,
+          "bg": 0.921149,
+          "black": 0.000566,
+          "white": 0,
+          "bright": 0.514906,
+          "spread": {
+            "Y": 0.003282,
+            "rg": 0.000305,
+            "bg": 0.000266,
+            "black": 0.000109,
+            "white": 0,
+            "bright": 0.009754
+          }
+        },
+        "sofa": {
+          "scene": [
+            0.051112,
+            0.013252,
+            0.004124
+          ],
+          "min": [
+            0.015068,
+            0.006687,
+            0.001632
+          ],
+          "max": [
+            0.110413,
+            0.039856,
+            0.01107
+          ],
+          "p3": [
+            0.0435,
+            0.023634,
+            0.023419
+          ],
+          "Y": 0.028166,
+          "rg": 1.840569,
+          "bg": 0.990903,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000432,
+            "rg": 0.029267,
+            "bg": 0.002448,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "floor": {
+          "scene": [
+            0.053819,
+            0.027749,
+            0.007912
+          ],
+          "min": [
+            0.006439,
+            0.003689,
+            0.001273
+          ],
+          "max": [
+            0.128418,
+            0.082886,
+            0.027939
+          ],
+          "p3": [
+            0.042709,
+            0.046166,
+            0.042225
+          ],
+          "Y": 0.045062,
+          "rg": 0.925118,
+          "bg": 0.914634,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.00028,
+            "rg": 0.002687,
+            "bg": 0.000949,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        }
+      },
+      "webp": "f7075472f3337120fa7c88a617c5a850810f39a884f0f9afb7b1c370a01ba122"
+    },
+    {
+      "mode": "direct",
+      "i": 1,
+      "png": "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+      "metadata": {
+        "scene": 261,
+        "revision": 0,
+        "camera": {
+          "instancePath": [],
+          "nodeId": 2006870624
+        },
+        "pose": [
+          0.8242623209953308,
+          -0.0010459733894094825,
+          -0.5662071108818054,
+          0,
+          -0.12879373133182526,
+          0.9734377264976501,
+          -0.18929117918014526,
+          0,
+          0.5513653755187988,
+          0.22894951701164246,
+          0.8022333383560181,
+          0,
+          1.1579999923706055,
+          1.4220000505447388,
+          2.5299999713897705,
+          1
+        ],
+        "lens": {
+          "projection": "Perspective",
+          "fieldOfView": 52.2,
+          "nearClip": 0.1,
+          "farClip": 1000
+        },
+        "time": "Stopped",
+        "width": 1400,
+        "height": 1050,
+        "aspect": 1.3333333730697632,
+        "renderScale": 1,
+        "antialiasing": "None",
+        "colorSpace": "display-p3",
+        "exposure": "Manual",
+        "compensationEV": 0.49999997530932583,
+        "whiteBalanceK": 3000,
+        "tint": 0,
+        "toneMapping": "Reinhard Shoulder",
+        "preset": null,
+        "lights": {
+          "[[],609848776]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0.8889999985694885,
+              2.0799999237060547,
+              2.2904999256134033,
+              1
+            ],
+            "type": "point",
+            "mode": "Physical",
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "temperatureK": 3000,
+            "useTemperature": true,
+            "illuminance": 100,
+            "luminousFlux": 1800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.084
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1242013767]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -1.8949999809265137,
+              2.7300000190734863,
+              0.25999999046325684,
+              1
+            ],
+            "type": "point",
+            "mode": "Legacy",
+            "color": [
+              0.97,
+              0.7,
+              0.32,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.22
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1025749701]": {
+            "enabled": true,
+            "transform": [
+              0.5403023362159729,
+              0.3660108745098114,
+              0.7577000856399536,
+              0,
+              -3.8175471672730055e-9,
+              0.9004470705986023,
+              -0.4349655508995056,
+              0,
+              -0.8414709568023682,
+              0.23501288890838623,
+              0.4865136444568634,
+              0,
+              -2.1449999809265137,
+              1.590000033378601,
+              2.490000009536743,
+              1
+            ],
+            "type": "spot",
+            "mode": "Legacy",
+            "color": [
+              0.62,
+              0.47,
+              0.24,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0
+            ],
+            "spot": [
+              6,
+              65,
+              115
+            ],
+            "shadows": [
+              false,
+              false,
+              60,
+              true
+            ]
+          }
+        },
+        "pointShadowSlots": 2,
+        "environment": {
+          "assetId": 8,
+          "intensity": 0,
+          "rotation": 0.7853981633974483,
+          "backgroundMode": "Default",
+          "backgroundIntensity": 1,
+          "revision": 1,
+          "assetRevision": 1,
+          "status": "ready"
+        },
+        "reflections": {
+          "probe": {
+            "nodeId": 1674643536,
+            "instancePath": []
+          },
+          "status": "Needs capture",
+          "bound": false
+        },
+        "bake": {
+          "status": "Missing",
+          "quality": "Preview",
+          "bound": false
+        },
+        "actualEV": 0.49999997530932583,
+        "shaderSeconds": 0
+      },
+      "patches": {
+        "wall": {
+          "scene": [
+            0.163154,
+            0.060016,
+            0.021382
+          ],
+          "min": [
+            0.140991,
+            0.054932,
+            0.020218
+          ],
+          "max": [
+            0.180298,
+            0.06366,
+            0.022308
+          ],
+          "p3": [
+            0.134493,
+            0.102571,
+            0.11079
+          ],
+          "Y": 0.110532,
+          "rg": 1.311219,
+          "bg": 1.08013,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000121,
+            "rg": 0.000228,
+            "bg": 0.000405,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "map": {
+          "scene": [
+            0.169875,
+            0.076308,
+            0.039754
+          ],
+          "min": [
+            0.025024,
+            0.007504,
+            0.003235
+          ],
+          "max": [
+            0.224976,
+            0.100891,
+            0.054871
+          ],
+          "p3": [
+            0.135331,
+            0.127376,
+            0.184418
+          ],
+          "Y": 0.13372,
+          "rg": 1.062453,
+          "bg": 1.447824,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.003559,
+            "rg": 0.001606,
+            "bg": 0.009491,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "stand": {
+          "scene": [
+            0.224943,
+            0.096742,
+            0.044517
+          ],
+          "min": [
+            0.031372,
+            0.015312,
+            0.008255
+          ],
+          "max": [
+            0.32251,
+            0.134888,
+            0.061218
+          ],
+          "p3": [
+            0.180942,
+            0.162432,
+            0.212623
+          ],
+          "Y": 0.17065,
+          "rg": 1.113955,
+          "bg": 1.308997,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.00206,
+            "rg": 0.000816,
+            "bg": 0.000972,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "drawer": {
+          "scene": [
+            0.087259,
+            0.022592,
+            0.004782
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.68457,
+            0.388428,
+            0.163452
+          ],
+          "p3": [
+            0.074495,
+            0.04038,
+            0.031549
+          ],
+          "Y": 0.047491,
+          "rg": 1.844849,
+          "bg": 0.781303,
+          "black": 0.024691,
+          "white": 0,
+          "bright": 0.000426,
+          "spread": {
+            "Y": 0.003961,
+            "rg": 0.043922,
+            "bg": 0.022236,
+            "black": 0.002025,
+            "white": 0,
+            "bright": 0.000426
+          }
+        },
+        "partition": {
+          "scene": [
+            0.627025,
+            0.215189,
+            0.033809
+          ],
+          "min": [
+            0.473633,
+            0.165405,
+            0.029053
+          ],
+          "max": [
+            1.083984,
+            0.442871,
+            0.078674
+          ],
+          "p3": [
+            0.513707,
+            0.364429,
+            0.236337
+          ],
+          "Y": 0.388454,
+          "rg": 1.409622,
+          "bg": 0.648513,
+          "black": 0,
+          "white": 0,
+          "bright": 0.005118,
+          "spread": {
+            "Y": 0.00048,
+            "rg": 0.000334,
+            "bg": 0.000308,
+            "black": 0,
+            "white": 0,
+            "bright": 0.000387
+          }
+        }
+      },
+      "webp": "f596a1c873a61d6178356b636faa9a044ed93667dc72db02d6168d269199e167"
+    },
+    {
+      "mode": "direct",
+      "i": 2,
+      "png": "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13",
+      "metadata": {
+        "scene": 261,
+        "revision": 0,
+        "camera": {
+          "instancePath": [],
+          "nodeId": 333014544
+        },
+        "pose": [
+          -0.6363860964775085,
+          -0.009391805157065392,
+          0.7713134288787842,
+          0,
+          0.2446369230747223,
+          0.9458491802215576,
+          0.21335914731025696,
+          0,
+          -0.7315499782562256,
+          0.32447054982185364,
+          -0.599627673625946,
+          0,
+          -1.3849999904632568,
+          1.4769999980926514,
+          -1.2929999828338623,
+          1
+        ],
+        "lens": {
+          "projection": "Perspective",
+          "fieldOfView": 54,
+          "nearClip": 0.1,
+          "farClip": 1000
+        },
+        "time": "Stopped",
+        "width": 1400,
+        "height": 1050,
+        "aspect": 1.3333333730697632,
+        "renderScale": 1,
+        "antialiasing": "None",
+        "colorSpace": "display-p3",
+        "exposure": "Manual",
+        "compensationEV": 0.49999997530932583,
+        "whiteBalanceK": 3000,
+        "tint": 0,
+        "toneMapping": "Reinhard Shoulder",
+        "preset": null,
+        "lights": {
+          "[[],609848776]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0.8889999985694885,
+              2.0799999237060547,
+              2.2904999256134033,
+              1
+            ],
+            "type": "point",
+            "mode": "Physical",
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "temperatureK": 3000,
+            "useTemperature": true,
+            "illuminance": 100,
+            "luminousFlux": 1800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.084
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1242013767]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -1.8949999809265137,
+              2.7300000190734863,
+              0.25999999046325684,
+              1
+            ],
+            "type": "point",
+            "mode": "Legacy",
+            "color": [
+              0.97,
+              0.7,
+              0.32,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.22
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1025749701]": {
+            "enabled": true,
+            "transform": [
+              0.5403023362159729,
+              0.3660108745098114,
+              0.7577000856399536,
+              0,
+              -3.8175471672730055e-9,
+              0.9004470705986023,
+              -0.4349655508995056,
+              0,
+              -0.8414709568023682,
+              0.23501288890838623,
+              0.4865136444568634,
+              0,
+              -2.1449999809265137,
+              1.590000033378601,
+              2.490000009536743,
+              1
+            ],
+            "type": "spot",
+            "mode": "Legacy",
+            "color": [
+              0.62,
+              0.47,
+              0.24,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0
+            ],
+            "spot": [
+              6,
+              65,
+              115
+            ],
+            "shadows": [
+              false,
+              false,
+              60,
+              true
+            ]
+          }
+        },
+        "pointShadowSlots": 2,
+        "environment": {
+          "assetId": 8,
+          "intensity": 0,
+          "rotation": 0.7853981633974483,
+          "backgroundMode": "Default",
+          "backgroundIntensity": 1,
+          "revision": 1,
+          "assetRevision": 1,
+          "status": "ready"
+        },
+        "reflections": {
+          "probe": {
+            "nodeId": 1674643536,
+            "instancePath": []
+          },
+          "status": "Needs capture",
+          "bound": false
+        },
+        "bake": {
+          "status": "Missing",
+          "quality": "Preview",
+          "bound": false
+        },
+        "actualEV": 0.49999997530932583,
+        "shaderSeconds": 0
+      },
+      "patches": {
+        "mirrorWall": {
+          "scene": [
+            0.578109,
+            0.262903,
+            0.057377
+          ],
+          "min": [
+            0.339355,
+            0.156006,
+            0.036011
+          ],
+          "max": [
+            0.95459,
+            0.434326,
+            0.091736
+          ],
+          "p3": [
+            0.461335,
+            0.435766,
+            0.33502
+          ],
+          "Y": 0.433633,
+          "rg": 1.058676,
+          "bg": 0.768807,
+          "black": 0,
+          "white": 0,
+          "bright": 0.259871,
+          "spread": {
+            "Y": 0.000321,
+            "rg": 0.000093,
+            "bg": 0.00002,
+            "black": 0,
+            "white": 0,
+            "bright": 0.004145
+          }
+        },
+        "door": {
+          "scene": [
+            0.144048,
+            0.039103,
+            0.008149
+          ],
+          "min": [
+            0.087646,
+            0.024887,
+            0.005604
+          ],
+          "max": [
+            0.226074,
+            0.05899,
+            0.011688
+          ],
+          "p3": [
+            0.122645,
+            0.069525,
+            0.053677
+          ],
+          "Y": 0.080432,
+          "rg": 1.764042,
+          "bg": 0.772053,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000097,
+            "rg": 0.000488,
+            "bg": 0.000097,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "blinds": {
+          "scene": [
+            0.42121,
+            0.185457,
+            0.058391
+          ],
+          "min": [
+            0.232178,
+            0.116577,
+            0.044464
+          ],
+          "max": [
+            0.812988,
+            0.315674,
+            0.078186
+          ],
+          "p3": [
+            0.340295,
+            0.311721,
+            0.307012
+          ],
+          "Y": 0.31789,
+          "rg": 1.091665,
+          "bg": 0.984894,
+          "black": 0,
+          "white": 0,
+          "bright": 0.000925,
+          "spread": {
+            "Y": 0.000199,
+            "rg": 0.000599,
+            "bg": 0.000361,
+            "black": 0,
+            "white": 0,
+            "bright": 0.000333
+          }
+        },
+        "bench": {
+          "scene": [
+            0.074783,
+            0.010086,
+            0.002212
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.138672,
+            0.024979,
+            0.004902
+          ],
+          "p3": [
+            0.065889,
+            0.020314,
+            0.017172
+          ],
+          "Y": 0.0305,
+          "rg": 3.243527,
+          "bg": 0.845328,
+          "black": 0.000444,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000161,
+            "rg": 0.015836,
+            "bg": 0.001172,
+            "black": 0.000062,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "underTable": {
+          "scene": [
+            0.008406,
+            0.003726,
+            0.001004
+          ],
+          "min": [
+            0.001328,
+            0.000686,
+            0.000228
+          ],
+          "max": [
+            0.053314,
+            0.022064,
+            0.005039
+          ],
+          "p3": [
+            0.006818,
+            0.006279,
+            0.005546
+          ],
+          "Y": 0.006344,
+          "rg": null,
+          "bg": null,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000109,
+            "rg": null,
+            "bg": null,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "sofaHighlights": {
+          "scene": [
+            0.053732,
+            0.014551,
+            0.004395
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.15686,
+            0.091736,
+            0.02562
+          ],
+          "p3": [
+            0.0456,
+            0.025812,
+            0.025032
+          ],
+          "Y": 0.030281,
+          "rg": 1.76662,
+          "bg": 0.969781,
+          "black": 0.000313,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000191,
+            "rg": 0.012838,
+            "bg": 0.001075,
+            "black": 0.000021,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "tableHighlights": {
+          "scene": [
+            0.191171,
+            0.064639,
+            0.015939
+          ],
+          "min": [
+            0.058746,
+            0.016251,
+            0.002874
+          ],
+          "max": [
+            0.362549,
+            0.151123,
+            0.05191
+          ],
+          "p3": [
+            0.159703,
+            0.111854,
+            0.094251
+          ],
+          "Y": 0.121415,
+          "rg": 1.427781,
+          "bg": 0.842625,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000123,
+            "rg": 0.000623,
+            "bg": 0.000567,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        }
+      },
+      "webp": "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf"
+    },
+    {
+      "mode": "probe",
+      "i": 0,
+      "png": "5818c9649576c9ff862f349e4687c12c32d67fe7f4eaeb61bc708844036ebbf5",
+      "metadata": {
+        "scene": 261,
+        "revision": 0,
+        "camera": {
+          "instancePath": [],
+          "nodeId": 1941509206
+        },
+        "pose": [
+          0.9673529267311096,
+          -0.007769252639263868,
+          0.2533140182495117,
+          0,
+          0.07658025622367859,
+          0.9617665410041809,
+          -0.26294606924057007,
+          0,
+          -0.24158605933189392,
+          0.27376049757003784,
+          0.9309626221656799,
+          0,
+          -0.8299999833106995,
+          1.4570000171661377,
+          2.450000047683716,
+          1
+        ],
+        "lens": {
+          "projection": "Perspective",
+          "fieldOfView": 52.3,
+          "nearClip": 0.1,
+          "farClip": 1000
+        },
+        "time": "Stopped",
+        "width": 1400,
+        "height": 1050,
+        "aspect": 1.3333333730697632,
+        "renderScale": 1,
+        "antialiasing": "None",
+        "colorSpace": "display-p3",
+        "exposure": "Manual",
+        "compensationEV": 0.49999997530932583,
+        "whiteBalanceK": 3000,
+        "tint": 0,
+        "toneMapping": "Reinhard Shoulder",
+        "preset": null,
+        "lights": {
+          "[[],609848776]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0.8889999985694885,
+              2.0799999237060547,
+              2.2904999256134033,
+              1
+            ],
+            "type": "point",
+            "mode": "Physical",
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "temperatureK": 3000,
+            "useTemperature": true,
+            "illuminance": 100,
+            "luminousFlux": 1800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.084
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1242013767]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -1.8949999809265137,
+              2.7300000190734863,
+              0.25999999046325684,
+              1
+            ],
+            "type": "point",
+            "mode": "Legacy",
+            "color": [
+              0.97,
+              0.7,
+              0.32,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.22
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1025749701]": {
+            "enabled": true,
+            "transform": [
+              0.5403023362159729,
+              0.3660108745098114,
+              0.7577000856399536,
+              0,
+              -3.8175471672730055e-9,
+              0.9004470705986023,
+              -0.4349655508995056,
+              0,
+              -0.8414709568023682,
+              0.23501288890838623,
+              0.4865136444568634,
+              0,
+              -2.1449999809265137,
+              1.590000033378601,
+              2.490000009536743,
+              1
+            ],
+            "type": "spot",
+            "mode": "Legacy",
+            "color": [
+              0.62,
+              0.47,
+              0.24,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0
+            ],
+            "spot": [
+              6,
+              65,
+              115
+            ],
+            "shadows": [
+              false,
+              false,
+              60,
+              true
+            ]
+          }
+        },
+        "pointShadowSlots": 2,
+        "environment": {
+          "assetId": 8,
+          "intensity": 0,
+          "rotation": 0.7853981633974483,
+          "backgroundMode": "Default",
+          "backgroundIntensity": 1,
+          "revision": 1,
+          "assetRevision": 1,
+          "status": "ready"
+        },
+        "reflections": {
+          "probe": {
+            "nodeId": 1674643536,
+            "instancePath": []
+          },
+          "status": "Ready",
+          "bound": true
+        },
+        "bake": {
+          "status": "Missing",
+          "quality": "Preview",
+          "bound": false
+        },
+        "actualEV": 0.49999997530932583,
+        "shaderSeconds": 0
+      },
+      "patches": {
+        "wall": {
+          "scene": [
+            0.575728,
+            0.19778,
+            0.032358
+          ],
+          "min": [
+            0.433594,
+            0.152344,
+            0.02771
+          ],
+          "max": [
+            1.039063,
+            0.397217,
+            0.072266
+          ],
+          "p3": [
+            0.476029,
+            0.338088,
+            0.223959
+          ],
+          "Y": 0.360624,
+          "rg": 1.408003,
+          "bg": 0.662428,
+          "black": 0,
+          "white": 0,
+          "bright": 0.005028,
+          "spread": {
+            "Y": 0.000114,
+            "rg": 0.000103,
+            "bg": 0.000116,
+            "black": 0,
+            "white": 0,
+            "bright": 0.00064
+          }
+        },
+        "piano": {
+          "scene": [
+            0.01061,
+            0.001213,
+            0.00022
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.030243,
+            0.003963,
+            0.002111
+          ],
+          "p3": [
+            0.009401,
+            0.002548,
+            0.002022
+          ],
+          "Y": 0.004075,
+          "rg": null,
+          "bg": null,
+          "black": 0.157356,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000238,
+            "rg": null,
+            "bg": null,
+            "black": 0.011853,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "score": {
+          "scene": [
+            0.672833,
+            0.275132,
+            0.078554
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.958984,
+            0.384521,
+            0.107117
+          ],
+          "p3": [
+            0.52997,
+            0.449772,
+            0.414307
+          ],
+          "Y": 0.465323,
+          "rg": 1.178308,
+          "bg": 0.921149,
+          "black": 0.000566,
+          "white": 0,
+          "bright": 0.514906,
+          "spread": {
+            "Y": 0.003282,
+            "rg": 0.000305,
+            "bg": 0.000266,
+            "black": 0.000109,
+            "white": 0,
+            "bright": 0.009754
+          }
+        },
+        "sofa": {
+          "scene": [
+            0.051112,
+            0.013252,
+            0.004124
+          ],
+          "min": [
+            0.015068,
+            0.006687,
+            0.001632
+          ],
+          "max": [
+            0.110413,
+            0.039856,
+            0.01107
+          ],
+          "p3": [
+            0.0435,
+            0.023634,
+            0.023419
+          ],
+          "Y": 0.028166,
+          "rg": 1.840569,
+          "bg": 0.990903,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000432,
+            "rg": 0.029267,
+            "bg": 0.002448,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "floor": {
+          "scene": [
+            0.053819,
+            0.027749,
+            0.007912
+          ],
+          "min": [
+            0.006439,
+            0.003689,
+            0.001273
+          ],
+          "max": [
+            0.128418,
+            0.082886,
+            0.027939
+          ],
+          "p3": [
+            0.042709,
+            0.046166,
+            0.042225
+          ],
+          "Y": 0.045062,
+          "rg": 0.925118,
+          "bg": 0.914634,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.00028,
+            "rg": 0.002687,
+            "bg": 0.000949,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        }
+      },
+      "webp": "ed2e6728dcdba74ac252f3e65ce59384692cd87307ed12527dfff560ca74278d"
+    },
+    {
+      "mode": "probe",
+      "i": 1,
+      "png": "ac5a263608ac615fdc1897327f761f6566dfd5c82d2ad7b8d36f68efac0e6a7c",
+      "metadata": {
+        "scene": 261,
+        "revision": 0,
+        "camera": {
+          "instancePath": [],
+          "nodeId": 2006870624
+        },
+        "pose": [
+          0.8242623209953308,
+          -0.0010459733894094825,
+          -0.5662071108818054,
+          0,
+          -0.12879373133182526,
+          0.9734377264976501,
+          -0.18929117918014526,
+          0,
+          0.5513653755187988,
+          0.22894951701164246,
+          0.8022333383560181,
+          0,
+          1.1579999923706055,
+          1.4220000505447388,
+          2.5299999713897705,
+          1
+        ],
+        "lens": {
+          "projection": "Perspective",
+          "fieldOfView": 52.2,
+          "nearClip": 0.1,
+          "farClip": 1000
+        },
+        "time": "Stopped",
+        "width": 1400,
+        "height": 1050,
+        "aspect": 1.3333333730697632,
+        "renderScale": 1,
+        "antialiasing": "None",
+        "colorSpace": "display-p3",
+        "exposure": "Manual",
+        "compensationEV": 0.49999997530932583,
+        "whiteBalanceK": 3000,
+        "tint": 0,
+        "toneMapping": "Reinhard Shoulder",
+        "preset": null,
+        "lights": {
+          "[[],609848776]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0.8889999985694885,
+              2.0799999237060547,
+              2.2904999256134033,
+              1
+            ],
+            "type": "point",
+            "mode": "Physical",
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "temperatureK": 3000,
+            "useTemperature": true,
+            "illuminance": 100,
+            "luminousFlux": 1800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.084
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1242013767]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -1.8949999809265137,
+              2.7300000190734863,
+              0.25999999046325684,
+              1
+            ],
+            "type": "point",
+            "mode": "Legacy",
+            "color": [
+              0.97,
+              0.7,
+              0.32,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.22
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1025749701]": {
+            "enabled": true,
+            "transform": [
+              0.5403023362159729,
+              0.3660108745098114,
+              0.7577000856399536,
+              0,
+              -3.8175471672730055e-9,
+              0.9004470705986023,
+              -0.4349655508995056,
+              0,
+              -0.8414709568023682,
+              0.23501288890838623,
+              0.4865136444568634,
+              0,
+              -2.1449999809265137,
+              1.590000033378601,
+              2.490000009536743,
+              1
+            ],
+            "type": "spot",
+            "mode": "Legacy",
+            "color": [
+              0.62,
+              0.47,
+              0.24,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0
+            ],
+            "spot": [
+              6,
+              65,
+              115
+            ],
+            "shadows": [
+              false,
+              false,
+              60,
+              true
+            ]
+          }
+        },
+        "pointShadowSlots": 2,
+        "environment": {
+          "assetId": 8,
+          "intensity": 0,
+          "rotation": 0.7853981633974483,
+          "backgroundMode": "Default",
+          "backgroundIntensity": 1,
+          "revision": 1,
+          "assetRevision": 1,
+          "status": "ready"
+        },
+        "reflections": {
+          "probe": {
+            "nodeId": 1674643536,
+            "instancePath": []
+          },
+          "status": "Ready",
+          "bound": true
+        },
+        "bake": {
+          "status": "Missing",
+          "quality": "Preview",
+          "bound": false
+        },
+        "actualEV": 0.49999997530932583,
+        "shaderSeconds": 0
+      },
+      "patches": {
+        "wall": {
+          "scene": [
+            0.163154,
+            0.060016,
+            0.021382
+          ],
+          "min": [
+            0.140991,
+            0.054932,
+            0.020218
+          ],
+          "max": [
+            0.180298,
+            0.06366,
+            0.022308
+          ],
+          "p3": [
+            0.134493,
+            0.102571,
+            0.11079
+          ],
+          "Y": 0.110532,
+          "rg": 1.311219,
+          "bg": 1.08013,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000121,
+            "rg": 0.000228,
+            "bg": 0.000405,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "map": {
+          "scene": [
+            0.169875,
+            0.076308,
+            0.039754
+          ],
+          "min": [
+            0.025024,
+            0.007504,
+            0.003235
+          ],
+          "max": [
+            0.224976,
+            0.100891,
+            0.054871
+          ],
+          "p3": [
+            0.135331,
+            0.127376,
+            0.184418
+          ],
+          "Y": 0.13372,
+          "rg": 1.062453,
+          "bg": 1.447824,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.003559,
+            "rg": 0.001606,
+            "bg": 0.009491,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "stand": {
+          "scene": [
+            0.224943,
+            0.096742,
+            0.044517
+          ],
+          "min": [
+            0.031372,
+            0.015312,
+            0.008255
+          ],
+          "max": [
+            0.32251,
+            0.134888,
+            0.061218
+          ],
+          "p3": [
+            0.180942,
+            0.162432,
+            0.212623
+          ],
+          "Y": 0.17065,
+          "rg": 1.113955,
+          "bg": 1.308997,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.00206,
+            "rg": 0.000816,
+            "bg": 0.000972,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "drawer": {
+          "scene": [
+            0.1207,
+            0.035505,
+            0.007881
+          ],
+          "min": [
+            0.024612,
+            0.010109,
+            0.002476
+          ],
+          "max": [
+            0.766113,
+            0.421631,
+            0.171021
+          ],
+          "p3": [
+            0.102062,
+            0.062436,
+            0.049698
+          ],
+          "Y": 0.070499,
+          "rg": 1.634666,
+          "bg": 0.795983,
+          "black": 0,
+          "white": 0,
+          "bright": 0.000851,
+          "spread": {
+            "Y": 0.004684,
+            "rg": 0.019849,
+            "bg": 0.011694,
+            "black": 0,
+            "white": 0,
+            "bright": 0.000921
+          }
+        },
+        "partition": {
+          "scene": [
+            0.627025,
+            0.215189,
+            0.033809
+          ],
+          "min": [
+            0.473633,
+            0.165405,
+            0.029053
+          ],
+          "max": [
+            1.083984,
+            0.442871,
+            0.078674
+          ],
+          "p3": [
+            0.513707,
+            0.364429,
+            0.236337
+          ],
+          "Y": 0.388454,
+          "rg": 1.409622,
+          "bg": 0.648513,
+          "black": 0,
+          "white": 0,
+          "bright": 0.005118,
+          "spread": {
+            "Y": 0.00048,
+            "rg": 0.000334,
+            "bg": 0.000308,
+            "black": 0,
+            "white": 0,
+            "bright": 0.000387
+          }
+        }
+      },
+      "webp": "9baef9ef0482e2c97c8d051214ebb21ce7f1e7905eae3b2bf8b2b722bf978df4"
+    },
+    {
+      "mode": "probe",
+      "i": 2,
+      "png": "b22c03e056480799c2219b3127fb1a39ac688597c1de77f25cd870999662309e",
+      "metadata": {
+        "scene": 261,
+        "revision": 0,
+        "camera": {
+          "instancePath": [],
+          "nodeId": 333014544
+        },
+        "pose": [
+          -0.6363860964775085,
+          -0.009391805157065392,
+          0.7713134288787842,
+          0,
+          0.2446369230747223,
+          0.9458491802215576,
+          0.21335914731025696,
+          0,
+          -0.7315499782562256,
+          0.32447054982185364,
+          -0.599627673625946,
+          0,
+          -1.3849999904632568,
+          1.4769999980926514,
+          -1.2929999828338623,
+          1
+        ],
+        "lens": {
+          "projection": "Perspective",
+          "fieldOfView": 54,
+          "nearClip": 0.1,
+          "farClip": 1000
+        },
+        "time": "Stopped",
+        "width": 1400,
+        "height": 1050,
+        "aspect": 1.3333333730697632,
+        "renderScale": 1,
+        "antialiasing": "None",
+        "colorSpace": "display-p3",
+        "exposure": "Manual",
+        "compensationEV": 0.49999997530932583,
+        "whiteBalanceK": 3000,
+        "tint": 0,
+        "toneMapping": "Reinhard Shoulder",
+        "preset": null,
+        "lights": {
+          "[[],609848776]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0.8889999985694885,
+              2.0799999237060547,
+              2.2904999256134033,
+              1
+            ],
+            "type": "point",
+            "mode": "Physical",
+            "color": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "temperatureK": 3000,
+            "useTemperature": true,
+            "illuminance": 100,
+            "luminousFlux": 1800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.084
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1242013767]": {
+            "enabled": true,
+            "transform": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -1.8949999809265137,
+              2.7300000190734863,
+              0.25999999046325684,
+              1
+            ],
+            "type": "point",
+            "mode": "Legacy",
+            "color": [
+              0.97,
+              0.7,
+              0.32,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0.22
+            ],
+            "spot": [
+              10,
+              30,
+              60
+            ],
+            "shadows": [
+              false,
+              true,
+              9,
+              false
+            ]
+          },
+          "[[],1025749701]": {
+            "enabled": true,
+            "transform": [
+              0.5403023362159729,
+              0.3660108745098114,
+              0.7577000856399536,
+              0,
+              -3.8175471672730055e-9,
+              0.9004470705986023,
+              -0.4349655508995056,
+              0,
+              -0.8414709568023682,
+              0.23501288890838623,
+              0.4865136444568634,
+              0,
+              -2.1449999809265137,
+              1.590000033378601,
+              2.490000009536743,
+              1
+            ],
+            "type": "spot",
+            "mode": "Legacy",
+            "color": [
+              0.62,
+              0.47,
+              0.24,
+              1
+            ],
+            "temperatureK": 6500,
+            "useTemperature": false,
+            "illuminance": 100,
+            "luminousFlux": 800,
+            "sourceRadius": 0.05,
+            "attenuation": [
+              1,
+              0.08,
+              0
+            ],
+            "spot": [
+              6,
+              65,
+              115
+            ],
+            "shadows": [
+              false,
+              false,
+              60,
+              true
+            ]
+          }
+        },
+        "pointShadowSlots": 2,
+        "environment": {
+          "assetId": 8,
+          "intensity": 0,
+          "rotation": 0.7853981633974483,
+          "backgroundMode": "Default",
+          "backgroundIntensity": 1,
+          "revision": 1,
+          "assetRevision": 1,
+          "status": "ready"
+        },
+        "reflections": {
+          "probe": {
+            "nodeId": 1674643536,
+            "instancePath": []
+          },
+          "status": "Ready",
+          "bound": true
+        },
+        "bake": {
+          "status": "Missing",
+          "quality": "Preview",
+          "bound": false
+        },
+        "actualEV": 0.49999997530932583,
+        "shaderSeconds": 0
+      },
+      "patches": {
+        "mirrorWall": {
+          "scene": [
+            0.578109,
+            0.262903,
+            0.057377
+          ],
+          "min": [
+            0.339355,
+            0.156006,
+            0.036011
+          ],
+          "max": [
+            0.95459,
+            0.434326,
+            0.091736
+          ],
+          "p3": [
+            0.461335,
+            0.435766,
+            0.33502
+          ],
+          "Y": 0.433633,
+          "rg": 1.058676,
+          "bg": 0.768807,
+          "black": 0,
+          "white": 0,
+          "bright": 0.259871,
+          "spread": {
+            "Y": 0.000321,
+            "rg": 0.000093,
+            "bg": 0.00002,
+            "black": 0,
+            "white": 0,
+            "bright": 0.004145
+          }
+        },
+        "door": {
+          "scene": [
+            0.144048,
+            0.039103,
+            0.008149
+          ],
+          "min": [
+            0.087646,
+            0.024887,
+            0.005604
+          ],
+          "max": [
+            0.226074,
+            0.05899,
+            0.011688
+          ],
+          "p3": [
+            0.122645,
+            0.069525,
+            0.053677
+          ],
+          "Y": 0.080432,
+          "rg": 1.764042,
+          "bg": 0.772053,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000097,
+            "rg": 0.000488,
+            "bg": 0.000097,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "blinds": {
+          "scene": [
+            0.42121,
+            0.185457,
+            0.058391
+          ],
+          "min": [
+            0.232178,
+            0.116577,
+            0.044464
+          ],
+          "max": [
+            0.812988,
+            0.315674,
+            0.078186
+          ],
+          "p3": [
+            0.340295,
+            0.311721,
+            0.307012
+          ],
+          "Y": 0.31789,
+          "rg": 1.091665,
+          "bg": 0.984894,
+          "black": 0,
+          "white": 0,
+          "bright": 0.000925,
+          "spread": {
+            "Y": 0.000199,
+            "rg": 0.000599,
+            "bg": 0.000361,
+            "black": 0,
+            "white": 0,
+            "bright": 0.000333
+          }
+        },
+        "bench": {
+          "scene": [
+            0.074783,
+            0.010086,
+            0.002212
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.138672,
+            0.024979,
+            0.004902
+          ],
+          "p3": [
+            0.065889,
+            0.020314,
+            0.017172
+          ],
+          "Y": 0.0305,
+          "rg": 3.243527,
+          "bg": 0.845328,
+          "black": 0.000444,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000161,
+            "rg": 0.015836,
+            "bg": 0.001172,
+            "black": 0.000062,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "underTable": {
+          "scene": [
+            0.008406,
+            0.003726,
+            0.001004
+          ],
+          "min": [
+            0.001328,
+            0.000686,
+            0.000228
+          ],
+          "max": [
+            0.053314,
+            0.022064,
+            0.005039
+          ],
+          "p3": [
+            0.006818,
+            0.006279,
+            0.005546
+          ],
+          "Y": 0.006344,
+          "rg": null,
+          "bg": null,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000109,
+            "rg": null,
+            "bg": null,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "sofaHighlights": {
+          "scene": [
+            0.053821,
+            0.014582,
+            0.004402
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            0.159302,
+            0.09259,
+            0.025818
+          ],
+          "p3": [
+            0.045675,
+            0.025865,
+            0.025076
+          ],
+          "Y": 0.030338,
+          "rg": 1.7659,
+          "bg": 0.969495,
+          "black": 0.000313,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000204,
+            "rg": 0.012953,
+            "bg": 0.001048,
+            "black": 0.000021,
+            "white": 0,
+            "bright": 0
+          }
+        },
+        "tableHighlights": {
+          "scene": [
+            0.362004,
+            0.110778,
+            0.023462
+          ],
+          "min": [
+            0.093323,
+            0.030746,
+            0.006721
+          ],
+          "max": [
+            0.84082,
+            0.239258,
+            0.054321
+          ],
+          "p3": [
+            0.305112,
+            0.193861,
+            0.149798
+          ],
+          "Y": 0.215841,
+          "rg": 1.57387,
+          "bg": 0.772708,
+          "black": 0,
+          "white": 0,
+          "bright": 0,
+          "spread": {
+            "Y": 0.000207,
+            "rg": 0.002261,
+            "bg": 0.000653,
+            "black": 0,
+            "white": 0,
+            "bright": 0
+          }
+        }
+      },
+      "webp": "674785dfc5741912c7fba2049487e343446ac1733c970bf8a41e6275bcc18e27"
+    }
+  ],
+  "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+  "projects": {
+    "12": {
+      "name": "The Music Room",
+      "responses": 89,
+      "sha256": "09dce21b5897576f2e24861428a503500c3dd9721d2b7fef3ee53bdfc1727cae"
+    },
+    "14": {
+      "name": "The Music Room — Geometry Study",
+      "responses": 310,
+      "sha256": "0d5466b9a7b776c5c3b0e51e874f0bbc5e1fbb1fab9a897cd424f03bcd6c9884"
+    },
+    "17": {
+      "name": "The Music Room — PBR Study",
+      "responses": 346,
+      "sha256": "caa7adfe57feb169a801ca03c8355fe6f1c10ed656fec73b71eb86fccd1f600c"
+    },
+    "18": {
+      "name": "The Music Room — Diffuse Environment Study",
+      "responses": 348,
+      "sha256": "feed4bf2a0260181e1e8b226d435a3b941f79a06c356b81c2e2b1afe5b9596e1"
+    },
+    "19": {
+      "name": "The Music Room — Interior Lighting Study",
+      "responses": 348,
+      "sha256": "bc496385f6fcf9bed7573d6f5bd6ae927ef8fe7db038c2f050bd9a6764a5658f"
+    },
+    "20": {
+      "name": "The Music Room — Environment Review",
+      "responses": 348,
+      "sha256": "8e89e38da815395c8f604e733543399da30b9bb4918b7f0f76e6763978c996a3"
+    },
+    "21": {
+      "name": "The Music Room — Lighting Calibration",
+      "responses": 348,
+      "sha256": "8d8056792d68db2349fa4ca2c55cc0fe0a6e0c21421121cdfb45e7b1c78e4763"
+    },
+    "22": {
+      "name": "The Music Room — Calibrated Night",
+      "responses": 351,
+      "sha256": "f3eb7f9b4f73fd89774b2f9069f9d7855e9c48fd37f01e9e2bf3d4b7f13d6785"
+    }
+  }
+}

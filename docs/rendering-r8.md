@@ -1,6 +1,6 @@
 # R8 — Lighting and material calibration
 
-**R8.4 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/bounce/index.html)
+**R8.5 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r8--lighting-and-material-calibration) · [R7.7 review](rendering-r7.7.md) · [Matched views](rendering-comparisons/calibrated/index.html)
 
 The goal is one nighttime lighting and material setup that holds up from all three Music Room cameras. First establish where the color and brightness errors enter the image. Use that evidence to decide whether to correct the renderer, change authored assets or document a limitation.
 
@@ -74,6 +74,8 @@ Freeze diffuse lighting. Check the reflected surroundings, material model, rough
 **Exit criteria.** Highlights respond to view changes, preserve surface texture and improve the reference match without painted highlights or extra compensating lights. Verify diffuse regions remain within tolerance and report the cost of any optional reflections.
 
 ### R8.5 — Apply the calibration to the Music Room
+
+**Completed December 22, 2026.** [The Music Room — Calibrated Night](rendering-r8.5.md) is saved as project 22, scene 261. [Compare all three cameras](rendering-comparisons/calibrated/index.html) before and after refreshing the optional table probe.
 
 Create a named, reviewable project copy with independent versions of assets that need editing. Check shared dependencies before changes. Restore detailed finishes and remove embedded lighting only where a tested replacement exists. Apply the accepted settings across all three cameras. Save, reopen and recapture each view. Compare the finished room against the original finishes as well as the neutral diagnostic views.
 

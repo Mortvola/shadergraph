@@ -113,16 +113,23 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
   }
   const camera = resolve('node', scene.defaultCamera.nodeId);
   assert(nodes[camera].components.Camera && nodes[camera].name === 'Reference Photo');
+  const calibrated = values.calibrated && projectId === 22;
+  const nodeCount = calibrated ? 1302 : review ? 1301 : 1244;
   const counts = Object.fromEntries([...ids].map(([type, table]) => [type, table.size]));
   assert.deepEqual(counts, { ...(diffuse && { environment: 1 }),
-    entry: diffuse ? 243 : surfaces ? 242 : wood ? 226 : 206, scene: 1, texture: 101,
-    material: surfaces ? 132 : wood ? 118 : 100,
-    shader: surfaces ? 3 : wood ? 2 : 1, node: review ? 1301 : 1244, object: review ? 1301 : 1244 });
-  assert.equal(tree.components.length, review ? 2531 : 2425);
+    entry: calibrated ? 246 : diffuse ? 243 : surfaces ? 242 : wood ? 226 : 206, scene: 1, texture: 101,
+    material: calibrated ? 135 : surfaces ? 132 : wood ? 118 : 100,
+    shader: surfaces ? 3 : wood ? 2 : 1, node: nodeCount, object: nodeCount });
+  assert.equal(tree.components.length, calibrated ? 2533 : review ? 2531 : 2425);
   if (lighting || review) {
     assert.deepEqual(tree.environment, scene.environment);
-    assert.equal(tree.activeProbe, null);
-    assert.equal(scene.activeProbe, null);
+    assert.deepEqual(tree.activeProbe, scene.activeProbe);
+    assert.deepEqual(scene.activeProbe, calibrated ? { nodeId: 1674643536, instancePath: [] } : null);
+    if (calibrated) {
+      assert.equal(nodes[resolve('node', scene.activeProbe.nodeId)].name, 'Coffee table reflections');
+      assert.equal(project.name, 'The Music Room — Calibrated Night');
+      assert.equal(scene.name, project.name);
+    }
   }
   return { ids, sceneId, counts, panorama, projectId, rootFolder: project.rootFolder, environment: scene.environment,
     rootNode: scene.rootNodeId, defaultCamera: scene.defaultCamera.nodeId,
@@ -133,10 +140,12 @@ async function snapshot(projectId, wood = false, surfaces = false, diffuse = fal
 
 const { values, positionals } = parseArgs({
   options: { wood: { type: 'boolean' }, surfaces: { type: 'boolean' }, diffuse: { type: 'boolean' },
-    review: { type: 'boolean' }, lighting: { type: 'boolean' } },
+    calibrated: { type: 'boolean' }, review: { type: 'boolean' }, lighting: { type: 'boolean' } },
   allowPositionals: true,
 });
-const { lighting, review } = values;
+const { lighting } = values;
+const review = values.review || values.calibrated;
+if (values.calibrated) assert.deepEqual(positionals, ['21', '22']);
 if (review) assert(Object.keys(values).length === 1 && positionals.length === 2, 'Use --review SOURCE COPY');
 const diffuse = values.diffuse || lighting || review;
 const surfaces = values.surfaces || diffuse;
@@ -156,6 +165,10 @@ for (const [type, table] of source.ids) {
 if (!diffuse) {
   if (wood) assert.deepEqual(applyWoodFinishes(source.content), { 'Upright piano': 42, 'Coffee table': 103 });
   if (surfaces) assert.deepEqual(applySurfaces(source.content), { Metal: 33, Fabric: 27, Paint: 18, Floor: 3 });
+}
+if (values.calibrated) {
+  const { auditCalibration } = await import('./calibrated-audit.mjs');
+  auditCalibration(source, target);
 }
 assert.deepEqual(target.content, source.content);
 if (review) {
