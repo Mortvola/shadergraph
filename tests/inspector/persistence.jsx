@@ -1,4 +1,4 @@
-/* global Event, KeyboardEvent */
+/* global Event, KeyboardEvent, MouseEvent, getComputedStyle */
 import SceneItem from '../../src/Scene/SceneItem';
 import Scene from '../../src/Scene/Types/Scene';
 import AnimationDock from '../../src/AnimationEditor/AnimationDock';
@@ -20,7 +20,7 @@ export async function verifyPersistence({ world, project, view, container, scene
     await saved(current);
   }
   async function rename(node, name) {
-    view.render(<SceneItem key={name} treeNode={node} scene={scene} selected level={1} />);
+    view.render(<SceneItem key={name} treeNode={node} scene={scene} selected level={node.parent ? 3 : 1} />);
     await settle();
     const row = container.querySelector('[tabindex="0"]');
     const original = node.sceneObject.name.get();
@@ -43,6 +43,17 @@ export async function verifyPersistence({ world, project, view, container, scene
     check(row.textContent.trim() === original, 'Undo did not refresh the hierarchy row');
     await history(scene, 'redo');
     check(row.textContent.trim() === name, 'Redo did not refresh the hierarchy row');
+    row.style.width = '72px';
+    const label = row.querySelector('span');
+    const css = getComputedStyle(label);
+    check(css.whiteSpace === 'nowrap' && css.textOverflow === 'ellipsis' && css.overflow === 'hidden'
+      && label.scrollWidth > label.clientWidth && row.scrollWidth === row.clientWidth, 'Expected elided scene name');
+    row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    check(row.title === name, 'Missing full scene name on hover');
+    row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+    row.style.width = '';
+    row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    check(!row.title, 'Unexpected scene name tooltip after widening the row');
   }
   await rename(scene.root, 'Main stage');
   await rename(local, 'Lead box');

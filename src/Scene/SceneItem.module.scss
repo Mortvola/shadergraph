@@ -28,6 +28,17 @@
     & >div {
       display: inherit;
       align-items: center;
+      flex-shrink: 0;
+    }
+
+    > input {
+      min-width: 0;
     }
   }
+}
+
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

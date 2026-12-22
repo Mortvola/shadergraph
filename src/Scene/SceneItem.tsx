@@ -47,6 +47,7 @@ const SceneItem: React.FC<PropsType> = observer(({
   }
 
   const rowRef = React.useRef<HTMLDivElement>(null);
+  const labelRef = React.useRef<HTMLSpanElement>(null);
   const [editing, setEditing] = React.useState<boolean>(false);
   const [name, setName] = React.useState<string>(treeNode.sceneObject.name.get() ?? 'Unknown');
 
@@ -152,6 +153,12 @@ const SceneItem: React.FC<PropsType> = observer(({
     <div
       className={className}
       ref={rowRef}
+      onMouseEnter={event => {
+        const label = labelRef.current;
+        const fullName = label && label.scrollWidth > label.clientWidth ? label.textContent : '';
+        const reason = treeNode.parent?.active === false ? 'Inactive because a parent is disabled' : '';
+        event.currentTarget.title = [fullName, reason].filter(Boolean).join('\n');
+      }}
       onClick={handleClick}
       draggable={draggable}
       onDragStart={handleDragStart}
@@ -182,9 +189,7 @@ const SceneItem: React.FC<PropsType> = observer(({
                 onFocus={handleFocus}
               />
             )
-            : <span title={treeNode.parent?.active === false ? 'Inactive because a parent is disabled' : undefined}>
-                {treeNode.sceneObject.name.get()}
-              </span>
+            : <span ref={labelRef} className={styles.name}>{treeNode.sceneObject.name.get()}</span>
         }
         {
           showMenu
