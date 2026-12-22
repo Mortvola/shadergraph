@@ -1,6 +1,13 @@
 import HttpResponse from './HttpResponse';
 
 class Http {
+  private static readonly writes = new Set<() => void>();
+
+  static onWrite(listener: () => void) {
+    Http.writes.add(listener);
+    return () => { Http.writes.delete(listener); };
+  }
+
   static setTokens(accessToken: string | null, refreshToken: string | null) {
     Http.accessToken = accessToken;
     Http.refreshToken = refreshToken;
@@ -92,6 +99,9 @@ class Http {
 
     const response = new HttpResponse<Res>(res);
 
+    if (res.ok && options?.method && !['GET', 'HEAD'].includes(options.method)) {
+      for (const notify of Http.writes) notify();
+    }
     await response.check();
 
     return response;

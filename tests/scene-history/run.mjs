@@ -64,7 +64,8 @@ try {
   };
   run(process.execPath, ['ace', 'migration:run', '--force'], { cwd: serverRepo, env });
 
-  const inspector = process.argv.includes('--inspector');
+  const inventory = process.argv.includes('--inventory');
+  const inspector = inventory || process.argv.includes('--inspector');
   const connection = ['-X', '-v', 'ON_ERROR_STOP=1', '-h', env.DB_HOST, '-p', env.DB_PORT,
     '-U', env.DB_USER, '-d', env.DB_DATABASE];
   if (process.argv.includes('--reference-plans')) {
@@ -99,7 +100,8 @@ try {
       await delay(100);
     }
   }
-  const tests = inspector ? ['tests/inspector/saved.mjs'] : ['--test', fixture];
+  const tests = inventory ? ['tests/inspector/inventory.mjs']
+    : inspector ? ['tests/inspector/saved.mjs'] : ['--test', fixture];
   run(process.execPath, tests, {
     cwd: workspace,
     env: {

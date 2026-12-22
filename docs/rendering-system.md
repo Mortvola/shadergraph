@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R7.4 repeatable comparisons complete](rendering-r7.md#r74--repeatable-comparisons), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R7.5 project asset dependency viewer complete](rendering-r7.md#r75--project-asset-dependency-viewer), December 21, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Keep the [R5.7 geometry comparison](rendering-r5.md#r57--room-review) separate from the original room. Keep baked lighting optional and track [remaining room issues](rendering-r6.8.md) alongside the R7 workflow improvements.
 
@@ -433,7 +433,7 @@ See the [R7 project document](rendering-r7.md) for ownership, implementation ord
   - [x] **R7.2.2 — Authoring.** Add preset management and explicit application to the scene.
 - [x] **R7.3 — Camera reference image.** Align a local photograph with Output and adjust opacity.
 - [x] **R7.4 — Repeatable comparisons.** Capture matched before-and-after images and report differences in settings.
-- [ ] **R7.5 — Project asset dependency viewer.** Trace assignments, defaults, aliases, overrides and external references.
+- [x] **R7.5 — Project asset dependency viewer.** Trace assignments, defaults, aliases, overrides and external references.
 - [ ] **R7.6 — Find Unused Assets and safe cleanup.** Preview selections and recheck dependencies at deletion time.
 - [ ] **R7.7 — Music Room review.** Validate all three camera workflows, asset safety and performance against [R6.8](rendering-r6.8.md).
 
@@ -458,4 +458,4 @@ See the [R7 project document](rendering-r7.md) for ownership, implementation ord
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Define the [R7.5.0 project asset inventory contract](rendering-r7.md#r75--project-asset-dependency-viewer). Use the [R6.8 comparison](rendering-comparisons/bounce/index.html) as a reference for camera comparisons. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Retain the orange doorway and cool shaded surfaces as calibration targets.
+**Next step.** Implement [R7.6.0 unused asset candidate checks](rendering-r7.md#r76--find-unused-assets-and-safe-cleanup). Use the [R6.8 comparison](rendering-comparisons/bounce/index.html) as a reference for camera comparisons. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects. Retain the orange doorway and cool shaded surfaces as calibration targets.

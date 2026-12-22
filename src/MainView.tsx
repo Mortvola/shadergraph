@@ -5,6 +5,7 @@ import { useCameraPreview } from './Scene/CameraPreview';
 import SceneViewport from './SceneViewport';
 import AspectRatio, { initialFraming } from './AspectRatio';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
+import AssetDependencies from './Project/AssetDependencies';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
 import { useStores } from './State/store';
@@ -42,6 +43,7 @@ const MainView: React.FC = observer(() => {
 
   const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
+  const [inventory, setInventory] = React.useState<typeof project>();
   const [settingsProject, setSettingsProject] = React.useState<typeof project>();
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
   const [framing, setFraming] = React.useState(initialFraming);
@@ -136,6 +138,10 @@ const MainView: React.FC = observer(() => {
 
   return (
     <>
+      {project.projectId !== undefined && <AssetDependencies key={project.projectId} projectId={project.projectId}
+        show={inventory === project} onClose={() => setInventory(undefined)}
+        selectedEntry={inventory === project ? project.selectedItem?.id : undefined}
+        dirty={inventory === project && (project.clips.dirty || !!scene?.probeEditPending)} />}
       {settingsProject === project && (
         <ProjectSettingsDialog project={project} onClose={() => setSettingsProject(undefined)} />
       )}
@@ -146,6 +152,8 @@ const MainView: React.FC = observer(() => {
               <NavDropdown title="Project">
                 <NavDropdown.Item eventKey="New" onClick={handleNewClick}>New</NavDropdown.Item>
                 <NavDropdown.Item eventKey="Open" onClick={handleOpenClick}>Open</NavDropdown.Item>
+                <NavDropdown.Item eventKey="Dependencies" disabled={!project.projectItems || store.projectLoading}
+                  onClick={() => setInventory(project)}>Asset Dependencies…</NavDropdown.Item>
                 <NavDropdown.Item eventKey="Settings" disabled={!project.projectItems || store.projectLoading}
                   onClick={() => setSettingsProject(project)}>Settings…</NavDropdown.Item>
               </NavDropdown>

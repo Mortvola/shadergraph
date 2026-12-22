@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.4 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.5 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames. R7.5 traces saved asset dependencies.
 
 ## R7.0 — Ownership and delivery
 
@@ -99,11 +99,17 @@ Each image records the scene ID and a local edit revision that advances with his
 
 ## R7.5 — Project asset dependency viewer
 
-- **R7.5.0 — Inventory contract.** Extend the game server's AssetReferences and AssetDeletion rules so reporting and deletion agree. Identify canonical assets by type and ID. Return folder item IDs and paths separately for aliases. Include models, materials, shaders, textures, environments and animation clips. Record owner, field and target for each edge, including relational links and embedded numeric or string IDs.
-- **R7.5.1 — Saved dependencies.** Inspect all saved scenes, prefab definitions, inactive components, instance overrides, clip descriptors, model and material slots, shader assignments, graph defaults, material parameters and scene environments. Include owners outside the current project. Respect access boundaries by reporting protected external use without disclosing inaccessible details. Track unresolved references and incomplete scans. Traverse cycles with a visited set.
-- **R7.5.2 — Viewer.** Show **Uses** and **Used By**, direct references and expandable chains back to owners. Distinguish scene reachability from incoming references. Even an unplaced material protects its shader. Show aliases, external use, broken links and scan freshness. Mark reports stale after edits and allow refresh. Explain that unsaved changes are outside the saved inventory.
+Open **Project → Asset Dependencies…**. The viewer starts with the selected project entry when available. Search by name, path or type. Select an asset to see all of its folder entries. **Uses** lists its direct targets. **Used By** lists incoming references and identifies the field on each owner. Follow a link to change the selection or expand a chain in place. A repeated item ends that branch.
 
-**Acceptance.** In the [Geometry Study](rendering-system.md), trace English walnut to the Surface default on **Lit • Interior surfaces** even though all 100 materials override it. Test an override-only reference, a closed scene, two types sharing an ID, multiple aliases, an external owner, a cycle and an unreadable descriptor. The viewer must perform no writes.
+**R7.5.0 — Inventory contract.** Deploy the companion game server with the editor. No database migration is required. `GET /api/projects/:id/dependencies` builds a read-only, repeatable-read snapshot on demand. Each asset has a canonical type and ID. Folder paths and entry IDs identify aliases separately. A prefab entry points to a scene definition. Links contain the owner, field and target. AssetReferences supplies the shared embedded ID fields and unassigned values. AssetDeletion checks all embedded types in components, overrides, clips, shader descriptors and material parameters, including named and indexed material slots. Shader assignments and scene environments are relational links.
+
+**R7.5.1 — Saved dependencies.** The scan includes closed scenes, disabled components, prefab placements and overrides. Reachability starts at saved project scenes and follows references through a visited set. An unplaced material still protects its shader. Owners outside the project contribute a protected-use flag without their names, paths or field details. Missing targets, invalid IDs, unresolved folder entries and unreadable records make the report incomplete. Legacy empty override arrays contain no assignments. Large databases can take longer to scan because the server checks owners across projects.
+
+**R7.5.2 — Viewer.** The [viewer](../src/Project/AssetDependencies.tsx) retains the timestamped snapshot for the open project. Successful editor writes mark the snapshot stale. Unsaved work is excluded. Use **Refresh** after saving or when another session may have changed data. The viewer performs no writes, polling or automatic cleanup. A lack of known links is insufficient evidence for deletion.
+
+**Verification.** Run `npm run test:inventory` with the companion server. The [disposable PostgreSQL fixture](../tests/inspector/inventory.mjs) covers collisions across types, folder aliases, a closed scene, prefab and override-only links, clip cycles, external owners, unreadable data, missing targets and deletion protection. The [browser checks](../tests/inspector/inventory.jsx) verify navigation, cycle handling, refresh and read-only requests.
+
+The read-only Geometry Study check found 203 canonical items in local project 14. English walnut (`texture:85`) has one incoming link from the **Surface** default on **Lit • Interior surfaces** (`shader:35`). All 100 materials assigned to that shader override Surface. The saved default still protects the texture.
 
 ## R7.6 — Find Unused Assets and safe cleanup
 
