@@ -5,6 +5,7 @@ import { useCameraPreview } from './Scene/CameraPreview';
 import SceneViewport from './SceneViewport';
 import AspectRatio, { initialFraming } from './AspectRatio';
 import type { GpuTimingSample } from './Renderer/GpuTiming';
+import UnusedAssets from './Project/UnusedAssets';
 import AssetDependencies from './Project/AssetDependencies';
 import ProjectSettingsDialog from './Project/ProjectSettingsDialog';
 import { outsideShadowRangeColor, shadowCascadeColors } from './Renderer/DirectionalShadowCascades';
@@ -32,7 +33,9 @@ const MainView: React.FC = observer(() => {
   const { playback, mode } = viewport;
   const probeRuntime = scene?.probeRuntime;
   const indirectRuntime = scene?.indirectRuntime;
+  const previewActive = React.useRef(false);
   const onPreviewChange = React.useCallback((active: boolean) => {
+    previewActive.current = active;
     scene?.lightingPreview.setAnimation(active);
     viewport.onPreviewChange(active);
     probeRuntime?.setPreview(active);
@@ -43,6 +46,7 @@ const MainView: React.FC = observer(() => {
 
   const [animationOpen, setAnimationOpen] = React.useState(false);
   const [showDialog, setShowDialog] = React.useState(false);
+  const [cleanup, setCleanup] = React.useState<typeof project>();
   const [inventory, setInventory] = React.useState<typeof project>();
   const [settingsProject, setSettingsProject] = React.useState<typeof project>();
   const [showGpuTiming, setShowGpuTiming] = React.useState(false);
@@ -138,6 +142,15 @@ const MainView: React.FC = observer(() => {
 
   return (
     <>
+      {cleanup === project && project.projectId !== undefined && <UnusedAssets projectId={project.projectId}
+        onClose={() => setCleanup(undefined)} onDeleted={keys => project.forgetDeletedAssets(keys)}
+        prepare={async () => {
+          if (previewActive.current || store.mainView.playback?.active || store.graph) {
+            throw new Error('Finish animation previews and stop playback before cleanup.');
+          }
+          await project.prepareCleanup(store.scene);
+          if (store.project !== project || store.projectLoading) throw new Error('The project changed.');
+        }} />}
       {project.projectId !== undefined && <AssetDependencies key={project.projectId} projectId={project.projectId}
         show={inventory === project} onClose={() => setInventory(undefined)}
         selectedEntry={inventory === project ? project.selectedItem?.id : undefined}
@@ -154,6 +167,8 @@ const MainView: React.FC = observer(() => {
                 <NavDropdown.Item eventKey="Open" onClick={handleOpenClick}>Open</NavDropdown.Item>
                 <NavDropdown.Item eventKey="Dependencies" disabled={!project.projectItems || store.projectLoading}
                   onClick={() => setInventory(project)}>Asset Dependencies…</NavDropdown.Item>
+                <NavDropdown.Item eventKey="Cleanup" disabled={!project.projectItems || store.projectLoading}
+                  onClick={() => setCleanup(project)}>Find Unused Assets…</NavDropdown.Item>
                 <NavDropdown.Item eventKey="Settings" disabled={!project.projectItems || store.projectLoading}
                   onClick={() => setSettingsProject(project)}>Settings…</NavDropdown.Item>
               </NavDropdown>

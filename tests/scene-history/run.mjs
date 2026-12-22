@@ -68,6 +68,14 @@ try {
   const inspector = inventory || process.argv.includes('--inspector');
   const connection = ['-X', '-v', 'ON_ERROR_STOP=1', '-h', env.DB_HOST, '-p', env.DB_PORT,
     '-U', env.DB_USER, '-d', env.DB_DATABASE];
+  if (inventory) {
+    // The API runs as a non-owner so revoking a privilege really takes effect.
+    run('psql', [...connection, '-c', `
+      CREATE ROLE inventory_editor LOGIN;
+      GRANT ALL ON ALL TABLES IN SCHEMA public TO inventory_editor;
+      GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO inventory_editor;
+    `]);
+  }
   if (process.argv.includes('--reference-plans')) {
     run('psql', [...connection, '-f', join(workspace, 'tests/scene-history/reference-plans.sql')]);
   }
@@ -81,7 +89,7 @@ try {
   try {
     const entry = inspector || environmentTests ? 'bin/server.ts' : 'tests/reference-fixture.mjs';
     server = spawn(process.execPath, ['--import=ts-node-maintained/register/esm', entry], {
-      cwd: serverRepo, env, stdio: ['ignore', log, log],
+      cwd: serverRepo, env: inventory ? { ...env, DB_USER: 'inventory_editor' } : env, stdio: ['ignore', log, log],
     });
   } finally {
     closeSync(log);

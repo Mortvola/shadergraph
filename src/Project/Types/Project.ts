@@ -1,5 +1,6 @@
 import { observable, runInAction } from 'mobx';
 import { standardPbr, standardPbrDefaults } from '../../Renderer/shaders/descriptors/StandardPbr';
+import { materialManager } from '../../Renderer/Materials/MaterialManager';
 import Http from '../../Http/src';
 import type { GameObject2DInterface } from '../../State/types';
 import { createClip, type Clip } from '../../Animation/Clip';
@@ -34,6 +35,49 @@ class Project implements ProjectInterface {
   private id?: number;
   get projectId() { return this.id; }
   readonly clips = new ClipLibrary();
+
+  async prepareCleanup(active?: SceneInterface) {
+    const scenes = new Set<SceneInterface>();
+    if (active) scenes.add(active);
+    for (const item of this.getAllItemsOfType(ProjectItemType.Scene)) {
+      if (item instanceof SceneProjectItem && item.item) scenes.add(item.item);
+    }
+    await Folder.waitForMoves(this);
+    await Promise.all([...scenes].map(scene => scene.pendingSaves));
+    await Promise.all(this.clips.documents.map(doc => doc.flush()));
+    await materialManager.waitForAssetCleanup();
+    await Http.waitForWrites();
+    if (this.clips.dirty || this.clips.loading || this.clips.loadError) {
+      throw new Error('Resolve pending or failed animation edits before cleanup.');
+    }
+    for (const scene of scenes) {
+      if (scene.saveErrors.size || scene.probeEditPending || scene.sceneHistoryPending) {
+        throw new Error('Finish scene edits and resolve save errors before cleanup.');
+      }
+    }
+  }
+
+  forgetDeletedAssets(keys: string[]) {
+    const removed = new Set(keys);
+    runInAction(() => {
+      const visit = (folder: FolderInterface) => {
+        const remaining = folder.items.filter(item => {
+          if (isFolder(item)) visit(item);
+          else if (removed.has(item.type + ':' + item.itemId)) {
+            if (this.selectedItem === item) this.selectedItem = null;
+            item.parent = null;
+            return false;
+          }
+          return true;
+        });
+        if (remaining.length !== folder.items.length) folder.items = remaining;
+      };
+      if (this.projectItems) visit(this.projectItems);
+      for (const doc of this.clips.documents) {
+        if (removed.has('animation-clip:' + doc.id)) this.clips.remove(doc.id);
+      }
+    });
+  }
 
   async loadClips() {
     if (this.id !== undefined) await this.clips.load(this.id);

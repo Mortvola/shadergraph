@@ -8,6 +8,10 @@ import Http from '../../Http/src';
 class Folder extends ProjectItem<FolderInterface> implements FolderInterface {
   private static pendingMoves = new WeakMap<ProjectInterface, Promise<void>>();
 
+  static waitForMoves(project: ProjectInterface) {
+    return Folder.pendingMoves.get(project);
+  }
+
   items: ProjectItemLike[] = []
 
   project: ProjectInterface

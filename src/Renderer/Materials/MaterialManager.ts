@@ -119,6 +119,14 @@ class MaterialManager implements MaterialManagerInterface {
 
   private readonly saves = new SaveQueue<number>();
 
+  async waitForAssetCleanup() {
+    await this.saves.pending;
+    for (const state of this.captureChanges.values()) {
+      if (state.pending || state.editing) throw new Error('Finish material edits before cleanup.');
+    }
+    if (this.saves.errors.size) throw new Error('Resolve unsaved material changes before cleanup.');
+  }
+
   getSaveError(id: number) {
     return this.saves.errors.get(id);
   }

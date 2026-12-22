@@ -1,8 +1,8 @@
 # R7 — Rendering workflows
 
-**R7.5 complete, December 21, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
+**R7.6 complete, December 22, 2026.** [Rendering plan](rendering-system.md#r7--rendering-workflows) · [Music Room controls](rendering-r6.8.md) · [Comparison example](rendering-comparisons/bounce/index.html)
 
-The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames. R7.5 traces saved asset dependencies.
+The goal is to answer three questions in the editor. How does this scene look under different lighting? Did the last edit bring it closer to the photograph? Which assets can I safely remove? R7.0 defines the workflows and acceptance tests. R7.1 adds the preview control. R7.2.0 adds scene storage and reference handling. R7.2.1 previews saved presets. R7.2.2 adds preset authoring and application. R7.3 adds local reference photos for camera alignment. R7.4 compares two frozen Output frames. R7.5 traces saved asset dependencies. R7.6 adds reviewed cleanup.
 
 ## R7.0 — Ownership and delivery
 
@@ -113,11 +113,17 @@ The read-only Geometry Study check found 203 canonical items in local project 14
 
 ## R7.6 — Find Unused Assets and safe cleanup
 
-- **R7.6.0 — Candidates.** Limit candidates to project-owned assets with one verified folder entry, complete coverage and zero incoming references across all owners. Protect shared, built-in, ambiguous and externally referenced assets. Keep cycles and dependencies of other unused assets for separate review. Refresh after deletion to reveal newly eligible assets. Require pending saves to finish and resolve unsaved work before cleanup.
-- **R7.6.1 — Review.** Present an initially empty selection, names, types, paths, reasons and known storage estimates. Distinguish removing an alias from deleting an asset. Exclude alias removal from bulk cleanup. Preview the exact selection and require explicit confirmation of permanent deletion. Cancel leaves all data intact.
-- **R7.6.2 — Commit.** Revalidate authorization, project membership, identities, aliases and all references on the server in one transaction. Follow the existing reference lock, folder lock and asset row lock order. Reject the whole selection if it changed or gained a reference. Report conflicts and refresh. Reuse the shared-file checks and durable cleanup queue. Drain only after commit and retry failed file removals.
+Open **Project → Find Unused Assets…**. Start with a saved project. Finish any recording or animation preview and stop playback. Review the results in a disposable copy before deleting anything important. **Deletion is permanent and cannot be undone.**
 
-**Acceptance.** Use disposable projects. Race confirmation against a new reference, alias, move and concurrent deletion. Verify rollback, shared filenames, interrupted file cleanup, stale selections and permission changes. Confirm English walnut survives and a truly unused test texture disappears after reload. Never run destructive tests against a reference room.
+**R7.6.0 — Candidates.** The companion server provides `GET /api/projects/:id/unused-assets`. No migration is required. The read-only scan uses the same inventory as Asset Dependencies. Eligible models, textures, materials, shaders, environments and clips must have a positive asset ID, one verified project entry and zero incoming references across owners. Shared assets, aliases, ambiguous ownership, cycles and dependencies of unplaced assets stay protected. Incomplete scans offer no candidates. Shader bindings embedded in animation track property names now count as references.
+
+**R7.6.1 — Review.** The [dialog](../src/Project/UnusedAssets.tsx) starts with nothing selected. Each row shows the name, folder path, type, ID, entry, reason and estimated bytes. The estimate uses the database row size plus known file size and excludes shared files. Actual disk space recovered can differ. Select individual items and choose **Review** to see the exact selection. **Cancel** leaves all assets intact. Removing one folder alias is a separate operation. Finish pending saves and resolve errors before continuing. Refresh if edits made the scan stale.
+
+**R7.6.2 — Commit.** **Permanently delete** sends only the reviewed selection and explicit confirmation to `POST /api/projects/:id/unused-assets/delete`. The server takes the exclusive reference lock, locks folder membership and project ownership, then locks selected asset rows in a consistent order. It rechecks privileges, ownership, folder paths, row versions and dependencies before deleting anything. One conflict rejects the entire selection. Both success and conflict trigger a new scan with an empty selection. Newly eligible assets require another review. The editor removes committed entries from the project tree and clip library.
+
+The current server uses a single database role and has no per-user project permissions. Cleanup requires database read and delete privileges and rejects row-filtered visibility or ambiguous project roots. Shared files survive while another asset uses them. File cleanup jobs commit with the database changes. The existing worker processes them after commit and retries failures on its periodic drain.
+
+**Verification.** Run `npm run test:inventory` against the companion server. The [database checks](../tests/inspector/cleanup.mjs) use temporary PostgreSQL and upload storage. They cover competing saves, moves, aliases, simultaneous deletion, revoked privileges, rollback, shared filenames and retry after failed file removal. The [browser checks](../tests/inspector/cleanup.jsx) cover save errors, review, cancellation, project tree updates and reload. The read-only Geometry Study scan on December 22 found zero eligible assets. English walnut and its shader remained protected. Keep deletion tests confined to disposable projects.
 
 ## R7.7 — Music Room review
 

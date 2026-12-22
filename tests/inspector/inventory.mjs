@@ -1,9 +1,10 @@
 /* global fetch */
+import { verifyCleanup } from './cleanup.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import process from 'node:process';
-import { runBrowser } from '../browser.mjs';
+import { omitFont, runBrowser } from '../browser.mjs';
 import createScene from '../scene-history/create-scene.cjs';
 
 const { HISTORY_TEST_ORIGIN: origin, GAME_SERVER_DIR, DB_HOST, DB_PORT, DB_USER, DB_DATABASE } = process.env;
@@ -88,10 +89,17 @@ try {
   for (const path of protectedPaths) {
     assert.equal((await fetch(origin + '/api/' + path, { method: 'DELETE' })).status, 409, path);
   }
+  await verifyCleanup({ origin, project, other, entry, query, request, report });
+  await runBrowser('tests/inspector/cleanup.jsx', ({ evaluate }) =>
+    evaluate('window.checkCleanup(' + project.id + ')'), [omitFont], 'es', origin);
+  const reloaded = await report();
+  assert.ok(!reloaded.assets.some(asset => asset.key === 'texture:24'));
+  assert.ok(reloaded.assets.some(asset => asset.key === 'texture:7'));
   await query('update animation_clips set descriptor=\'false\' where id=1');
   await query('update materials set shader_id=54321 where id=1');
   const broken = await report();
   assert.equal(broken.complete, false);
+  assert.deepEqual((await request('projects/' + project.id + '/unused-assets')).items, []);
   assert.deepEqual(broken.broken, ['shader:54321']);
   assert.ok(broken.issues.some(i => i.owner === 'animation-clip:1'));
 } finally {

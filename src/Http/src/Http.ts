@@ -68,7 +68,24 @@ class Http {
     return true;
   }
 
+  private static readonly pendingWrites = new Set<Promise<unknown>>();
+
+  static async waitForWrites() {
+    while (Http.pendingWrites.size) await Promise.all(Http.pendingWrites);
+  }
+
   static async fetch<Res>(url: string, headers: Headers, options?: RequestInit): Promise<HttpResponse<Res>> {
+    const request = Http.send<Res>(url, headers, options);
+    if (!options?.method || ['GET', 'HEAD'].includes(options.method)) return request;
+    Http.pendingWrites.add(request);
+    try {
+      return await request;
+    } finally {
+      Http.pendingWrites.delete(request);
+    }
+  }
+
+  private static async send<Res>(url: string, headers: Headers, options?: RequestInit): Promise<HttpResponse<Res>> {
     let res = await fetch(url, {
       ...options,
       headers,
