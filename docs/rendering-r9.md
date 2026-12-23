@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.3 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.4 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Study static geometry and shadow rendering in R9.4 using the [room and arena baselines](rendering-r9.1.md). Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
+**Next step.** Measure deferred lighting in R9.5. Vary pixel count and light coverage independently, retaining matched controls and the [R9.4 shadow measurements](rendering-r9.4.md).
 
 ## Starting evidence
 
@@ -92,6 +92,8 @@ Measure visited and recomputed nodes, world matrices, bounds, visibility, pickin
 **Exit criteria.** World transforms, bounds, visibility and picking agree with the reference. Report how work scales with changed nodes. Preserve [runtime property isolation](property-system.md#preview-play-and-scripting) and avoid recurring authoring reads, inheritance resolution and asset lookups.
 
 ### R9.4 — Static geometry and shadow rendering
+
+**Completed December 22, 2026.** [Shadow measurements and reference checks](rendering-r9.4.md). All 176 frames matched full redraws. Warm static depth reduced table shadow draws from 913 to 120. Timing remained inconclusive. Investigate fragmented actor draws separately.
 
 Repeat the [table isolation study](../tests/performance/table-isolation.mjs) with per-light and per-pass timing. Count shadow checks, invalidations, redraws, reused maps and memory. Test moving casters, lights, ancestors, visibility, geometry edits and changes to static eligibility.
 

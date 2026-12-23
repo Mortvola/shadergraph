@@ -56,6 +56,8 @@
     "bench:fixture-rooms": "node tests/performance/run-fixture-rooms.mjs",
     "bench:fixture-arena": "node tests/performance/run-fixture-arena.mjs",
     "test:fixtures": "node --test tests/performance/fixture.test.mjs && node tests/performance/fixture-results.mjs",
+    "bench:shadow-study": "node tests/performance/run-shadow-study.mjs",
+    "test:shadow-study": "node --test tests/rendering/shadow-cache.test.mjs tests/performance/shadow-study.test.mjs && node tests/performance/shadow-results.mjs",
     "bench:sustained": "node tests/performance/run-sustained.mjs",
     "test:sustained": "node --test tests/performance/sustained.test.mjs && node tests/performance/sustained-results.mjs",
     "test:calibration": "node --test tests/performance/calibration.test.mjs && node tests/performance/calibration-results.mjs && node tests/performance/entrance-results.mjs && node tests/performance/shade-results.mjs && node tests/performance/diffuse-results.mjs && node tests/performance/finish-results.mjs && node tests/performance/calibrated-results.mjs && node tests/performance/final-results.mjs",

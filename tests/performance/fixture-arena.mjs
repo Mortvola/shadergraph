@@ -16,7 +16,7 @@ import { counters } from './render-counters.mjs';
 import { arena, loads, seed } from './arena-model.mjs';
 
 const constant = n => ({ value: [n, n] });
-export async function build(renderer, load) {
+export async function build(renderer, load, { fixedScenery = false, stationaryLights = false } = {}) {
   const root = new RenderNode();
   const parts = [];
   const acquire = () => geometryManager.acquireCube(undefined, () => {});
@@ -41,6 +41,7 @@ export async function build(renderer, load) {
   }
   cube(0, -0.1, 0, 12, 0.2, 9, [0.2, 0.25, 0.32]);
   for (const z of [-3, -1.5, 1.5, 3]) cube(0, 0.5, z, 1, 1, 0.8, [0.55, 0.55, 0.55]);
+  if (fixedScenery) for (const part of parts) part.renderNode.setStatic(true);
   const actors = Array.from({ length: load.actors }, (_, i) =>
     cube(0, 0, 0, 0.55, 1, 0.55, i % 2 ? [1, 0.12, 0.03] : [0.02, 0.48, 1]));
   const shots = Array.from({ length: load.shots }, () => cube(0, 0, 0, 0.16, 0.16, 0.16, [1, 0.85, 0.1]));
@@ -83,7 +84,7 @@ export async function build(renderer, load) {
         if (s.active) shots[i].renderNode.setPosition(s.x, s.y, s.z);
       });
       lights.forEach((node, i) => {
-        const angle = tick * Math.PI / 60 + i * 2 * Math.PI / lights.length;
+        const angle = (stationaryLights ? 0 : tick) * Math.PI / 60 + i * 2 * Math.PI / lights.length;
         node.setPosition(2 * Math.cos(angle), 5, 2 * Math.sin(angle));
       });
       scene.updateTransforms();
