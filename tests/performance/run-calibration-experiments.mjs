@@ -6,7 +6,7 @@ import { omitFont, runBrowser } from '../browser.mjs';
 import { editorReads } from './editor-reads.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
-export async function runExperiments(entry,experiments,plugins = () => []) {
+export async function runExperiments(entry,experiments,plugins = () => [], browserOptions) {
   const report = {};
   for (const [mode,expression] of Object.entries(experiments)) {
     const reads = new Map();
@@ -15,7 +15,7 @@ export async function runExperiments(entry,experiments,plugins = () => []) {
     try {
       report[mode] = await runBrowser(entry,async ({ evaluate, product }) => ({
         product, ...await evaluate(expression),
-      }),[omitFont,...plugins(mode)],'es','http://127.0.0.1:'+server.address().port);
+      }),[omitFont,...plugins(mode)],'es','http://127.0.0.1:'+server.address().port,browserOptions);
       if (mode !== 'chart') report[mode].inputs = hash(JSON.stringify([...reads].sort()));
     } finally {
       server.close();

@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**Planning draft · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.0 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**First deliverable.** R9.0 should explain how much timing variation comes from the measurement method itself. Reproduce the moving-table experiment with separate shadow, geometry and deferred lighting timings. Measure unchanged runs against each other before using a difference to justify a renderer change.
+**Next step.** Extend the [R9.0 pilot](rendering-r9.0.md) to the static and dynamic benchmark scenes in R9.1. Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
 
 ## Starting evidence
 
@@ -60,6 +60,8 @@ Local IDs are locators. Verify the expected content before accepting a result. B
 ## Milestones
 
 ### R9.0 — Reliable measurement infrastructure
+
+**Completed December 22, 2026.** [Pilot results and frozen protocol](rendering-r9.0.md) · [Measurements](../tests/performance/rendering-r9.0.json). All 18,000 requested GPU samples were collected. The A/A controls leave smaller timing changes unresolved.
 
 Audit [GPU timing](../src/Renderer/GpuTiming.ts), [playback sampling](../tests/performance/frame-times.mjs), [render counters](../tests/performance/render-counters.mjs) and [memory sampling](../tests/performance/sample-review.mjs). Add a sustained benchmark mode with pass attribution, frame identifiers and reproducible reports. Measure the overhead of instrumentation.
 

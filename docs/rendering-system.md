@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R8.6 visual and performance review complete](rendering-r8.6.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R9.0 sustained measurement pilot complete](rendering-r9.0.md), December 22, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Keep [Calibrated Night](rendering-r8.5.md) on direct lighting with optional table reflections. Investigate the [R8.6 timing misses](rendering-r8.6.md#performance) and localized Full bake artifacts before enabling more effects. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
@@ -459,7 +459,7 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 
 See the [R9 project document](rendering-r9.md) for workloads, measurement rules and acceptance criteria.
 
-- [ ] **[R9.0](rendering-r9.md#r90--reliable-measurement-infrastructure)** — Reliable measurement infrastructure.
+- [x] **[R9.0](rendering-r9.0.md)** — Reliable measurement infrastructure.
 - [ ] **[R9.1](rendering-r9.md#r91--static-and-dynamic-benchmark-scenes)** — Static and dynamic benchmark scenes.
 - [ ] **[R9.2](rendering-r9.md#r92--gpu-buffer-uploads)** — GPU buffer uploads.
 - [ ] **[R9.3](rendering-r9.md#r93--transform-updates-and-scene-traversal)** — Transform updates and scene traversal.
@@ -491,4 +491,4 @@ See the [R9 project document](rendering-r9.md) for workloads, measurement rules 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Start [R9.0](rendering-r9.md#r90--reliable-measurement-infrastructure). Repeat the [R8.6 moving-table investigation](rendering-r8.6.md#moving-table-investigation) with sustained GPU timing and separate shadow and lighting measurements. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
+**Next step.** Build the [R9.1 benchmark scenes](rendering-r9.md#r91--static-and-dynamic-benchmark-scenes) using the [R9.0 measurement protocol](rendering-r9.0.md). Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.

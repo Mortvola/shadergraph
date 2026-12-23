@@ -11,7 +11,8 @@ import { build } from 'vite';
 const chrome = process.env.CHROME_BIN || (platform() === 'darwin'
   ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
 
-export async function runBrowser(entry, run, plugins = [], format = 'iife', origin, { visible = false } = {}) {
+export async function runBrowser(entry, run, plugins = [], format = 'iife', origin, options = {}) {
+  const { visible = false, timeoutMs = 180000 } = options;
   const [bundle] = await build({
     logLevel: 'error',
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
@@ -121,9 +122,15 @@ export async function runBrowser(entry, run, plugins = [], format = 'iife', orig
     await evaluate(format === 'es' ? '(async () => {' + source + '\n})()' : source);
     return run({ pid: browser.pid, page, evaluate, traceGC, saveHeapSnapshot, product, jsVersion });
   }
-  const timeout = setTimeout(() => browser.kill('SIGKILL'), 180000);
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    browser.kill('SIGKILL');
+  }, timeoutMs);
   try {
-    return await Promise.race([start(), closed.then(() => { throw new Error('Chrome exited prematurely'); })]);
+    return await Promise.race([start(), closed.then(() => {
+      throw new Error(timedOut ? 'Chrome exceeded ' + timeoutMs + ' ms' : 'Chrome exited prematurely');
+    })]);
   } finally {
     clearTimeout(timeout);
     if (browser.exitCode === null && browser.signalCode === null && browser.pid) {

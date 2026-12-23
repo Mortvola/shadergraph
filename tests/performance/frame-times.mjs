@@ -44,7 +44,7 @@ export async function gpuTimes(renderer, draw, frames, includeSurfacePasses = fa
 }
 
 // Match the editor scheduler. Let submissions overlap and drain only at the end.
-export async function playbackTimes(renderer, device, warmup, frames, edit, warmed) {
+export async function playbackTimes(renderer, device, warmup, frames, edit, warmed, collect) {
   const intervals = [];
   const host = [];
   let previous;
@@ -70,6 +70,7 @@ export async function playbackTimes(renderer, device, warmup, frames, edit, warm
   const submitted = performance.now();
   await device.queue.onSubmittedWorkDone();
   const end = performance.now();
+  collect?.(host, intervals);
   return { interval: stats(intervals), host: stats(host),
     over25ms: intervals.filter(ms => ms > 25).length,
     drainMs: +(end - submitted).toFixed(2), elapsedMs: +(end - start).toFixed(2) };
