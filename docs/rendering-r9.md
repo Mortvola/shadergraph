@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.1 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.2 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Investigate GPU buffer uploads in R9.2 using the [room and arena baselines](rendering-r9.1.md). Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
+**Next step.** Measure transform updates and scene traversal in R9.3 using the [room and arena baselines](rendering-r9.1.md). Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
 
 ## Starting evidence
 
@@ -76,6 +76,8 @@ Build the fixture set and version its inputs. Keep simulation ticks, recorded in
 **Exit criteria.** A clean run reproduces the room controls and seeded arena outcomes. Publish baseline captures, workload sizes, normal and stress cases, timings, resource counts and proposed dynamic budgets. Document what the synthetic case omits.
 
 ### R9.2 — GPU buffer uploads
+
+**Completed December 22, 2026.** [Upload audit, implementation and paired results](rendering-r9.2.md). Calibrated Night now submits a single 4-byte shader clock write when unchanged. The timing comparison remains inconclusive.
 
 Attribute write calls and bytes to camera, frame, light, material, transform, instance and particle data. Compare unchanged frames with a single changed field, a moving parent and many independent edits. Measure data preparation, uploads and allocation pressure separately. Evaluate dirty ranges or batching only for demonstrated costs.
 

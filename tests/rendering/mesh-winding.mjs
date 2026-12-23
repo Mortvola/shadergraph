@@ -72,6 +72,9 @@ export async function verifyMeshWinding({ box, left, right, frame, writes }) {
   const shared = components[0].drawable;
   verifyOrdering(components[0].material);
   const buffers = [shared.modelMatrixBuffer, shared.inverseModelMatrixBuffer, shared.instanceColorBuffer];
+  const packed = [new Uint32Array(shared.modelMatrices.buffer, 0, 48),
+    new Uint32Array(shared.inverseModelMatrices.buffer, 0, 48),
+    new Uint32Array(shared.instanceInfo.arrayBuffer, 0, 24)];
   const render = shared.render;
   const ranges = [];
   shared.render = function(pass, first = 0, count = this.numInstances) {
@@ -85,6 +88,7 @@ export async function verifyMeshWinding({ box, left, right, frame, writes }) {
     ]) {
       nodes.forEach((node, i) => node.transformRuntime.setScale(signs[i] === '-' ? -1 : 1, 1, 1));
       const before = buffers.map(b => writes.get(b));
+      const previous = packed.map(words => words.slice());
       ranges.length = 0;
       await frame('Winding ' + signs, [3], [white, white, white]);
       const runs = expectedWindingDraws(components);
@@ -99,7 +103,10 @@ export async function verifyMeshWinding({ box, left, right, frame, writes }) {
           offset++;
         }
       }
-      check(buffers.every((b, i) => writes.get(b) === before[i] + 1), signs + ' unexpected instance uploads');
+      for (const [i, buffer] of buffers.entries()) {
+        const changed = packed[i].some((word, j) => word !== previous[i][j]);
+        check(writes.get(buffer) === before[i] + Number(changed), signs + ' unexpected instance uploads');
+      }
     }
   } finally {
     delete shared.render;

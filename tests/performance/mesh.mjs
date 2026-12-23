@@ -93,9 +93,8 @@ async function musicRoom(renderer, projectId, sceneId) {
 
 const bytes = buffers => [...buffers].reduce((sum, buffer) => sum + buffer.size, 0);
 
-// Count each live instance buffer once on a separate warm frame. The two
-// matrices and packed instance data use 64 + 64 + 32 bytes per placement.
-async function measureUploads(queue, instances, draw, placements) {
+// A warm camera-only frame should reuse every packed placement.
+async function measureUploads(queue, instances, draw) {
   const write = queue.writeBuffer;
   const written = new Set();
   let bytes = 0;
@@ -110,7 +109,7 @@ async function measureUploads(queue, instances, draw, placements) {
   };
   try {
     await draw();
-    check(written.size === instances.size && bytes === placements * 160, 'Unexpected instance upload volume');
+    check(written.size === 0 && bytes === 0, 'Unexpected instance upload volume');
     return { writes: written.size, bytes };
   } finally {
     queue.writeBuffer = write;
@@ -180,7 +179,7 @@ async function measure(renderer, kind, frames, projectId, sceneId) {
     }
     const still = await sample(false);
     const navigation = room ? undefined : await sample(true);
-    const instanceUploads = await measureUploads(device.queue, instances, draw, nodes.length);
+    const instanceUploads = await measureUploads(device.queue, instances, draw);
     check(counts.builds === cold.builds && counts.buffers === cold.buffers && !counts.writes &&
       bytes(live) === expectedBytes, kind + ' warm geometry churn');
     checkBuffers(expected, batches.size, kind + ' warm');

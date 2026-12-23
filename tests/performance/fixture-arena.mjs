@@ -16,7 +16,7 @@ import { counters } from './render-counters.mjs';
 import { arena, loads, seed } from './arena-model.mjs';
 
 const constant = n => ({ value: [n, n] });
-async function build(renderer, load) {
+export async function build(renderer, load) {
   const root = new RenderNode();
   const parts = [];
   const acquire = () => geometryManager.acquireCube(undefined, () => {});

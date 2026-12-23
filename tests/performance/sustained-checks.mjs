@@ -64,9 +64,9 @@ export function summarizeTrial(trial, frames, first, mode, shadowCount = 3) {
 
 // Use the largest absolute paired A/A p95 difference before evaluating any
 // candidate. Require both order medians to exceed it in the same direction.
-export function compare(blocks, candidate, reference, metric) {
+export function compare(blocks, candidate, reference, metric, control = 'unassigned') {
   const delta = (block, a, b) => round(block[a].metrics[metric].p95Ms - block[b].metrics[metric].p95Ms);
-  const noise = Math.max(...blocks.map(b => Math.abs(delta(b, 'repeat', 'unassigned'))));
+  const noise = Math.max(...blocks.map(b => Math.abs(delta(b, 'repeat', control))));
   const pairs = blocks.map(b => delta(b, candidate, reference));
   const [forward, reverse] = [0, 1].map(order => stats(pairs.filter((_, i) => i % 2 === order)).medianMs);
   const verdict = Math.min(forward, reverse) > noise ? 'higher'

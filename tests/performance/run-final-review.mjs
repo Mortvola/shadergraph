@@ -20,7 +20,7 @@ async function run(mode, reverse) {
     const result = await runBrowser('tests/performance/final-review.mjs',
       browser => sampleReview(browser, 'window.finalReview(' + JSON.stringify(mode) + ',' + reverse + ')'),
       [omitFont],'es','http://127.0.0.1:'+server.address().port);
-    return { ...result, inputs: hash(JSON.stringify([...reads].sort())) };
+    return { ...result, uploads: 'ranges', inputs: hash(JSON.stringify([...reads].sort())) };
   } finally {
     server.close();
   }

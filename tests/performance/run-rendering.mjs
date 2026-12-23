@@ -125,7 +125,8 @@ if (values.verify) {
     const maps = JSON.parse(await readFile(new URL('./rendering-r1.4-maps.json', import.meta.url), 'utf8'));
     deepStrictEqual(results.images, maps.images, 'Mapped captures changed');
     for (const mode of Object.keys(maps.results)) {
-      for (const field of ['samples', 'activeTextureBytes', 'geometryBytes', 'instanceBytes', 'warm']) {
+      deepStrictEqual(results.results[mode].warm, { writes: 1, bytes: 4, instanceBytes: 0, editedMaterialWrites: 0 });
+      for (const field of ['samples', 'activeTextureBytes', 'geometryBytes', 'instanceBytes']) {
         deepStrictEqual(results.results[mode][field], maps.results[mode][field], mode + ' changed ' + field);
       }
     }
@@ -138,8 +139,9 @@ if (values.verify) {
       reference.room = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8')).room;
     }
     for (const key of ['lab', 'pbr', 'standard', ...(room.length ? ['room'] : [])]) {
+      deepStrictEqual(results[key].warm, { writes: 1, bytes: 4, instanceBytes: 0 });
       for (const field of ['inputSha256', 'cameras', 'images', 'placements', 'materials', 'batches',
-        'cold', 'warm', 'memory', 'controls']) {
+        'cold', 'memory', 'controls']) {
         deepStrictEqual(results[key][field], reference[key][field], key + ' changed ' + field);
       }
     }

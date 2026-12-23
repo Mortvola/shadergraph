@@ -25,6 +25,8 @@ interface DrawableInterface {
 
   tag: string;
 
+  uploadInstances(queue: GPUQueue): void;
+
   modelMatrices: Float32Array
 
   inverseModelMatrices: Float32Array

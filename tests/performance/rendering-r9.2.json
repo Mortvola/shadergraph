@@ -1,0 +1,2480 @@
+{
+  "product": "Chrome/159.0.8154.113",
+  "adapter": "metal-3",
+  "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+  "comparisons": {
+    "host": {
+      "noise": 1.2,
+      "pairs": [
+        -2,
+        -0.1,
+        -0.1,
+        -0.1,
+        0.1,
+        -0.1
+      ],
+      "forward": -0.1,
+      "reverse": -0.1,
+      "verdict": "inconclusive",
+      "p95": {
+        "full": 1.95,
+        "range": 1.85,
+        "repeat": 2.05
+      }
+    },
+    "frame": {
+      "noise": 1.245,
+      "pairs": [
+        -0.196,
+        -0.262,
+        1.311,
+        1.048,
+        -1.114,
+        0.983
+      ],
+      "forward": -0.196,
+      "reverse": 0.983,
+      "verdict": "inconclusive",
+      "p95": {
+        "full": 10.617,
+        "range": 11.174,
+        "repeat": 11.633
+      }
+    },
+    "interval": {
+      "noise": 0.1,
+      "pairs": [
+        0,
+        0,
+        -0.1,
+        0.1,
+        0,
+        0.1
+      ],
+      "forward": 0,
+      "reverse": 0.1,
+      "verdict": "inconclusive",
+      "p95": {
+        "full": 16.7,
+        "range": 16.7,
+        "repeat": 16.75
+      }
+    }
+  },
+  "groups": [
+    {
+      "full": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.7,
+            "p95Ms": 3.8
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.209,
+            "p95Ms": 11.665
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.442
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.291,
+            "p95Ms": 10.42
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10005.1,
+        "drainMs": 7.8,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "range": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.4,
+            "p95Ms": 1.8
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.209,
+            "p95Ms": 11.469
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.245
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.226,
+            "p95Ms": 9.896
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.1,
+        "drainMs": 8.3,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "repeat": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 2.6
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.012,
+            "p95Ms": 11.928
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.095,
+            "p95Ms": 10.617
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008,
+        "drainMs": 9.5,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      }
+    },
+    {
+      "full": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.8
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.209,
+            "p95Ms": 10.42
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.245
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.357,
+            "p95Ms": 9.11
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10011.2,
+        "drainMs": 10.8,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "repeat": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 6.947,
+            "p95Ms": 11.665
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.226,
+            "p95Ms": 9.372
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.2,
+        "drainMs": 11.6,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "range": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.4,
+            "p95Ms": 1.7
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.34,
+            "p95Ms": 11.731
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.554,
+            "p95Ms": 9.372
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10007.8,
+        "drainMs": 8.1,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      }
+    },
+    {
+      "repeat": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.012,
+            "p95Ms": 11.731
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.259,
+            "p95Ms": 10.551
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008,
+        "drainMs": 8.7,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "full": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.209,
+            "p95Ms": 11.469
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.488,
+            "p95Ms": 9.568
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10010.1,
+        "drainMs": 10.6,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "range": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.4,
+            "p95Ms": 2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.406,
+            "p95Ms": 10.355
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.619,
+            "p95Ms": 9.11
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008,
+        "drainMs": 7.6,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      }
+    },
+    {
+      "repeat": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.6,
+            "p95Ms": 2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.209,
+            "p95Ms": 11.6
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.488,
+            "p95Ms": 9.961
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10009.3,
+        "drainMs": 9.5,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "range": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.471,
+            "p95Ms": 10.551
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.75,
+            "p95Ms": 9.503
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10007.5,
+        "drainMs": 7.3,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "full": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.7,
+            "p95Ms": 2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.406,
+            "p95Ms": 10.813
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.685,
+            "p95Ms": 9.765
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.5,
+        "drainMs": 8.5,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      }
+    },
+    {
+      "range": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.6,
+            "p95Ms": 1.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.471,
+            "p95Ms": 11.141
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.75,
+            "p95Ms": 10.158
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.3,
+        "drainMs": 9.3,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "repeat": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.8,
+            "p95Ms": 2.1
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.406,
+            "p95Ms": 10.42
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.75,
+            "p95Ms": 9.503
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.5,
+        "drainMs": 8.8,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "full": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.8,
+            "p95Ms": 2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.602,
+            "p95Ms": 10.093
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.881,
+            "p95Ms": 9.241
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.9,
+        "drainMs": 9.2,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      }
+    },
+    {
+      "range": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.6,
+            "p95Ms": 1.8
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.537,
+            "p95Ms": 11.207
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.311
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.816,
+            "p95Ms": 10.158
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10008.4,
+        "drainMs": 8.8,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "full": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.471,
+            "p95Ms": 10.224
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.376
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.75,
+            "p95Ms": 9.241
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10007.5,
+        "drainMs": 9.4,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      },
+      "repeat": {
+        "mode": "still",
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 2.3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.406,
+            "p95Ms": 11.01
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.049,
+            "p95Ms": 1.376
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.685,
+            "p95Ms": 10.093
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "elapsedMs": 10012.4,
+        "drainMs": 13.4,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "gpu": "supported",
+        "rebuilds": 0
+      }
+    }
+  ],
+  "room": {
+    "batches": 253,
+    "mirrorBytes": 192800,
+    "median": {
+      "compare": 0.087,
+      "full": 0.182,
+      "unchanged": 0.08,
+      "packing": 0.258
+    },
+    "rows": {
+      "first": {
+        "camera": {
+          "calls": 6,
+          "bytes": 260
+        },
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "circles": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "environment": {
+          "calls": 1,
+          "bytes": 16
+        },
+        "model": {
+          "calls": 253,
+          "bytes": 77120
+        },
+        "inverse": {
+          "calls": 253,
+          "bytes": 77120
+        },
+        "instance": {
+          "calls": 253,
+          "bytes": 38560
+        },
+        "shadow": {
+          "calls": 13,
+          "bytes": 832
+        }
+      },
+      "still": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        }
+      },
+      "one": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "instance": {
+          "calls": 1,
+          "bytes": 4
+        }
+      },
+      "reset": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "instance": {
+          "calls": 1,
+          "bytes": 4
+        }
+      },
+      "parent": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 25,
+          "bytes": 6564
+        },
+        "inverse": {
+          "calls": 25,
+          "bytes": 6748
+        }
+      },
+      "parentReset": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 25,
+          "bytes": 6564
+        },
+        "inverse": {
+          "calls": 25,
+          "bytes": 6748
+        }
+      },
+      "camera": {
+        "camera": {
+          "calls": 3,
+          "bytes": 144
+        },
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        }
+      },
+      "cameraReset": {
+        "camera": {
+          "calls": 3,
+          "bytes": 144
+        },
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        }
+      },
+      "many": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "instance": {
+          "calls": 253,
+          "bytes": 31476
+        }
+      },
+      "restored": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "instance": {
+          "calls": 253,
+          "bytes": 31476
+        }
+      },
+      "independent": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 253,
+          "bytes": 62856
+        },
+        "inverse": {
+          "calls": 253,
+          "bytes": 62664
+        }
+      },
+      "independentReset": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 253,
+          "bytes": 62856
+        },
+        "inverse": {
+          "calls": 253,
+          "bytes": 62664
+        }
+      },
+      "material": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "material": {
+          "calls": 1,
+          "bytes": 12
+        },
+        "model": {
+          "calls": 2,
+          "bytes": 380
+        },
+        "inverse": {
+          "calls": 2,
+          "bytes": 380
+        },
+        "instance": {
+          "calls": 1,
+          "bytes": 32
+        }
+      },
+      "held": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        }
+      },
+      "materialEdit": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "material": {
+          "calls": 1,
+          "bytes": 12
+        }
+      },
+      "materialReset": {
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 316
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 316
+        }
+      }
+    }
+  },
+  "arena": {
+    "batches": 17,
+    "mirrorBytes": 113440,
+    "median": {
+      "compare": 0.038,
+      "full": 0.05,
+      "unchanged": 0.035,
+      "packing": 0.1
+    },
+    "rows": {
+      "tick0": {
+        "camera": {
+          "calls": 5,
+          "bytes": 212
+        },
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "circles": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4416
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4416
+        },
+        "instance": {
+          "calls": 1,
+          "bytes": 2208
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 48,
+          "bytes": 81920
+        }
+      },
+      "tick1": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65316
+        }
+      },
+      "tick2": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65324
+        }
+      },
+      "tick3": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65316
+        }
+      },
+      "tick4": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick5": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick6": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "tick7": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick8": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65320
+        }
+      },
+      "tick9": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65316
+        }
+      },
+      "tick10": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick11": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 4044
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick12": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12608
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12608
+        },
+        "instance": {
+          "calls": 1,
+          "bytes": 6304
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65308
+        }
+      },
+      "tick13": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick14": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick15": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick16": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick17": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick18": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "tick19": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick20": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "tick21": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65296
+        }
+      },
+      "tick22": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick23": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "tick24": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "instance": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick25": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65296
+        }
+      },
+      "tick26": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65308
+        }
+      },
+      "tick27": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65304
+        }
+      },
+      "tick28": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick29": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65308
+        }
+      },
+      "tick30": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick31": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "tick32": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65300
+        }
+      },
+      "tick33": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "tick34": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65308
+        }
+      },
+      "tick35": {
+        "light": {
+          "calls": 1,
+          "bytes": 2224
+        },
+        "time": {
+          "calls": 1,
+          "bytes": 4
+        },
+        "model": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "inverse": {
+          "calls": 1,
+          "bytes": 12236
+        },
+        "shadow": {
+          "calls": 6,
+          "bytes": 384
+        },
+        "particle": {
+          "calls": 32,
+          "bytes": 65312
+        }
+      },
+      "overlay": {
+        "circles": {
+          "calls": 1,
+          "bytes": 6160
+        }
+      },
+      "clear": {
+        "circles": {
+          "calls": 1,
+          "bytes": 4
+        }
+      }
+    }
+  },
+  "replacement": {
+    "product": "Chrome/159.0.8154.113",
+    "writes": [
+      [
+        0,
+        32
+      ],
+      [
+        16,
+        4
+      ],
+      [
+        0,
+        32
+      ],
+      [
+        16,
+        4
+      ],
+      [
+        0,
+        32
+      ],
+      [
+        16,
+        4
+      ],
+      [
+        0,
+        32
+      ],
+      [
+        16,
+        4
+      ]
+    ],
+    "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  }
+}

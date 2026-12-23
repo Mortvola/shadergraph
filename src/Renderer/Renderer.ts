@@ -319,6 +319,7 @@ class Renderer implements RendererInterface {
 
   circles: RangeCircle[] = [];
 
+  private emptyCircles?: GPUBuffer;
   timeBuffer = new Float32Array(1)
 
   debugView = false;
@@ -810,6 +811,26 @@ class Renderer implements RendererInterface {
     }
   }
 
+  private uploadCircles(circleBuffer: GPUBuffer) {
+    const circles = this.mode === 'scene' ? this.scene.getRangeCircles() : [];
+
+    if (circles.length || this.emptyCircles !== circleBuffer) {
+      circlesStructure.set({
+        numCircles: circles.length,
+        circles: circles.map(c => ({
+          position: vec4.transformMat4(vec4.create(0, 0, 0, 1), c.transform),
+          color: c.color,
+          radius: c.radius,
+          thickness: c.thickness,
+        })),
+      });
+      // Only the count is consumed when the final editor overlay disappears.
+      gpu.device.queue.writeBuffer(circleBuffer, 0, circlesStructure.arrayBuffer, 0,
+        circles.length ? circlesStructure.arrayBuffer.byteLength : 4);
+      this.emptyCircles = circles.length ? undefined : circleBuffer;
+    }
+  }
+
   async drawScene(timestamp: number, view = this.resolveView()) {
     const generation = this.viewGeneration;
     const context = this.context;
@@ -868,22 +889,7 @@ class Renderer implements RendererInterface {
       view, this.lightBuffer, this.frameBindGroup.buffer[5], false,
     );
 
-    const circles = this.mode === 'scene' ? this.scene.getRangeCircles() : [];
-
-    circlesStructure.set({
-      numCircles: circles.length,
-      circles: circles.map((c) => ({
-        position: vec4.transformMat4(
-          vec4.create(0, 0, 0, 1),
-          c.transform,
-        ),
-        color: c.color,
-        radius: c.radius,
-        thickness: c.thickness,
-      })),
-    })
-
-    gpu.device.queue.writeBuffer(this.frameBindGroup.buffer[6], 0, circlesStructure.arrayBuffer);
+    this.uploadCircles(this.frameBindGroup.buffer[6]);
 
     this.timeBuffer[0] = this.playback?.shaderTime ?? timestamp / 1000.0;
 

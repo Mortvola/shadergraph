@@ -55,6 +55,12 @@ export function checkTrial(trial, mode, reverse) {
     assert(Number.isInteger(playback.over25ms) && playback.over25ms >= 0 && playback.over25ms <= 180);
     const camera = kind === 'camera';
     const indexed = batches + (full ? 6 : 0) + (kind === 'table' ? (full ? 120 : 913) : 0);
+    if (trial.uploads === 'ranges') {
+      const [bufferWrites, bufferBytes] = camera ? [5, 2372] : kind === 'table' ? [51, 13316] : [1, 4];
+      assert.deepEqual(writes, { draws: indexed + 2, indexed, bufferWrites, bufferBytes, textureWrites: 0 });
+      continue;
+    }
+    // Preserve the original full-prefix expectations for the R8.6 archive.
     assert.deepEqual(writes, { draws: indexed + 2, indexed, bufferWrites: batches * 3 + 2 + (camera ? 4 : 0),
       bufferBytes: camera ? 201332 : 198964, textureWrites: 0 });
   }

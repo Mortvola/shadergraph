@@ -3,6 +3,7 @@ import { vec4 } from 'wgpu-matrix';
 import type { DrawableType } from './DrawableInterface';
 import type DrawableInterface from './DrawableInterface';
 import { bindGroups } from '../BindGroups';
+import InstanceUpload from '../InstanceUpload';
 import { gpu } from '../Gpu';
 import { maxInstances } from '../Constants';
 import type { PropertyInterface } from '../ShaderBuilder/Types';
@@ -31,6 +32,17 @@ class Drawable implements DrawableInterface {
   instanceInfo = makeStructuredView(dataDefs.uniforms.instanceInfo);
 
   numInstances = 0;
+
+  private readonly modelUpload = new InstanceUpload();
+  private readonly inverseUpload = new InstanceUpload();
+  private readonly infoUpload = new InstanceUpload();
+
+  uploadInstances(queue: GPUQueue) {
+    const count = this.numInstances;
+    this.modelUpload.write(queue, this.modelMatrixBuffer, this.modelMatrices.buffer, count * 16);
+    this.inverseUpload.write(queue, this.inverseModelMatrixBuffer, this.inverseModelMatrices.buffer, count * 16);
+    this.infoUpload.write(queue, this.instanceColorBuffer, this.instanceInfo.arrayBuffer, count * 8);
+  }
 
   modelMatrixBuffer: GPUBuffer;
 
