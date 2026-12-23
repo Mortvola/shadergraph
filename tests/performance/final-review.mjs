@@ -13,7 +13,7 @@ import { time } from './receiver-study.mjs';
 
 const elapsed = start => +(performance.now() - start).toFixed(2);
 
-window.finalReview = async (mode, reverse) => {
+window.finalReview = async (mode, reverse, benchmark) => {
   const start = performance.now();
   const control = mode === 'control';
   const room = control ? await openProjectRoom(21, 260) : await openProjectRoom(22, 261);
@@ -48,15 +48,19 @@ window.finalReview = async (mode, reverse) => {
       await scene.probeRuntime.refresh();
       check(scene.probeRuntime.status === 'Ready', scene.probeRuntime.error || 'Probe failed');
       setup.refreshMs = elapsed(begin);
-    } else if (mode === 'full') {
+    } else if (mode === 'unassigned') {
+      scene.bindActiveProbe({ activeProbe: null, activeProbeRevision: scene.activeProbeRevision });
+    } else if (mode === 'full' || mode === 'static') {
       // Disposable profile only. Match the R8.3 static selection, excluding the table and spill lights.
       for (const n of [...study.nodes, lamp]) if (n !== table && !n.isAncestor(table)) {
         n.sceneObject.updateComponent('Transform', { static: true }, false);
       }
-      const begin = performance.now();
-      await scene.indirectRuntime.bake('Full');
-      check(scene.indirectRuntime.status === 'Ready', scene.indirectRuntime.error || 'Bake failed');
-      setup.bakeMs = elapsed(begin);
+      if (mode === 'full') {
+        const begin = performance.now();
+        await scene.indirectRuntime.bake('Full');
+        check(scene.indirectRuntime.status === 'Ready', scene.indirectRuntime.error || 'Bake failed');
+        setup.bakeMs = elapsed(begin);
+      }
     }
     const frames = [];
     for (let i = 0; i < names.length; i++) {
@@ -72,10 +76,11 @@ window.finalReview = async (mode, reverse) => {
     const resources = { ...inventory(study.nodes), cubes: environmentCubes.usage,
       indirect: renderer.indirectLighting?.residentBytes ?? 0 };
     const motion = {};
-    const order = ['still', 'table', 'camera'];
+    const order = benchmark?.tasks ?? ['still', 'table', 'camera'];
     for (const task of reverse ? order.reverse() : order) {
       const node = task === 'camera' ? scene.defaultCameraNode : table;
-      motion[task] = await time(room, node.transformRuntime, task !== 'still');
+      motion[task] = benchmark ? await benchmark.motion(room, node.transformRuntime, task)
+        : await time(room, node.transformRuntime, task !== 'still');
       check(reference === await draw(true), 'Playback changed ' + mode + ' ' + task);
       check(!!renderer.probeBinding === (mode === 'probe') && !!renderer.indirectLighting === (mode === 'full'),
         'Lighting changed during playback');
@@ -83,7 +88,7 @@ window.finalReview = async (mode, reverse) => {
     }
     // Only Full needs new review images. All other images already exist in R8.0 and R8.5.
     // Run the extra readbacks after timing and verify that playback restored the original PNGs.
-    if (mode === 'full' && !reverse) {
+    if (!benchmark && mode === 'full' && !reverse) {
       for (const [i, frame] of frames.entries()) {
         select(i);
         const { image } = await captureFrame(room);

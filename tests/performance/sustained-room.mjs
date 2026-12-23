@@ -1,35 +1,24 @@
 /* global window, crypto */
-import { GpuTimingFrame } from '../../src/Renderer/GpuTiming';
 import { check } from '../inspector/input.mjs';
 import { openProjectRoom } from './environment-room.mjs';
 import { names } from './room-fixture.mjs';
-import { playbackTimes } from './frame-times.mjs';
 import { counters } from './render-counters.mjs';
-import { sustainedGpu } from './sustained-gpu.mjs';
+import { samplePlayback } from './sustained-playback.mjs';
 import { order } from './sustained-plan.mjs';
 
-async function motion({ renderer, device, draw }, transform, mode, warmup, frames) {
+export async function motion({ renderer, device, draw }, transform, mode, warmup, frames) {
   const [x, y, z] = transform.position;
   const rotation = [...transform.rotation];
   renderer.playback.play();
   const pose = transform.beginPosePreview();
-  const edit = i => check(pose.update([x + 0.075 * (1 - Math.cos(i * Math.PI / 30)), y, z], rotation), 'Lost pose');
-  const first = renderer.framesRendered + warmup + 1;
-  const timer = mode === 'plain' ? null : sustainedGpu(renderer, device, GpuTimingFrame);
-  let gpu, rows, playback;
+  const edit = mode === 'still' ? () => {} : i =>
+    check(pose.update([x + 0.075 * (1 - Math.cos(i * Math.PI / 30)), y, z], rotation), 'Lost pose');
   try {
-    try {
-      playback = await playbackTimes(renderer, device, warmup, frames, edit, undefined, (host, intervals) => {
-        rows = host.map((ms, i) => [first + i, +ms.toFixed(3), +intervals[i].toFixed(3)]);
-      });
-    } finally {
-      gpu = await timer?.finish();
-    }
-    if (gpu) gpu.samples = gpu.samples.filter(([id]) => id >= first);
+    const trial = await samplePlayback({ renderer, device }, edit, mode, warmup, frames);
     edit(29);
     await draw();
     const writes = await counters(device.queue, () => { edit(0); return draw(); });
-    return { mode, first, playback, rows, gpu, writes };
+    return { ...trial, writes };
   } finally {
     pose.release();
     renderer.playback.stop();

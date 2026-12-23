@@ -78,6 +78,8 @@ Follow the [property isolation rules](property-system.md#preview-play-and-script
 
 ## R9 — Performance work before and during restoration
 
+[R9.1](rendering-r9.1.md#arena) provides a seeded rendering workload and restart checks. G1 still needs an equivalent rules fixture from the game. Keep both for comparison as services return.
+
 Use the [R8.6 results](rendering-r8.6.md) and [property benchmarks](property-benchmarks.md) as controls. Preserve the Music Room for static comparisons and add a synthetic encounter that can run before the old game loads. Reuse it as a regression fixture when the standalone player becomes available.
 
 | Workload | What it should expose |

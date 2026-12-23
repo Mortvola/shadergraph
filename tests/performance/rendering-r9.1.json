@@ -1,0 +1,2561 @@
+{
+  "rooms": {
+    "control": {
+      "product": "Chrome/159.0.8154.113",
+      "mode": "control",
+      "reverse": false,
+      "adapter": "metal-3",
+      "coldMs": 6306,
+      "edits": {
+        "Fixture": [
+          12.1,
+          10.2
+        ],
+        "Night": [
+          14.3
+        ],
+        "restore": 20.2
+      },
+      "setup": {},
+      "resources": {
+        "placements": 1205,
+        "shapes": {
+          "Cube": 351,
+          "cylinder": 181,
+          "sphere": 401,
+          "box": 196,
+          "lathe": 76
+        },
+        "batches": 251,
+        "surfaces": 95,
+        "triangles": 177560,
+        "uniqueTriangles": 33920,
+        "bufferBytes": 1354440,
+        "cubes": {
+          "residentBytes": 17088496,
+          "allocatedBytes": 17088496,
+          "peakBytes": 34062320
+        },
+        "indirect": 0
+      },
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "inputs": "dce078dbae3a48341c0be384fedda140cf32475c53963e87575695e4830297e2",
+      "frames": [
+        {
+          "captureMs": 113.9,
+          "png": "45b7d21902e50a722fd0c68a17fb526d878a081c557dac23f15029078e545bd4",
+          "camera": 403978098,
+          "ev": 0,
+          "reflections": {
+            "probe": null,
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 79.6,
+          "png": "4a4e8e24d8271d3596cc68fc9da03964a3239d32060fe7c846261a7e43d4beb9",
+          "camera": 158554910,
+          "ev": 0,
+          "reflections": {
+            "probe": null,
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 80.4,
+          "png": "95d4a1dfc24c2ddb2fd6945b6a38e09f6c5a026de117938baa8c211458983274",
+          "camera": 1506094774,
+          "ev": 0,
+          "reflections": {
+            "probe": null,
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        }
+      ],
+      "trials": {
+        "still": {
+          "mode": "still",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 1.8,
+              "p95Ms": 2.6
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.374,
+              "p95Ms": 8.126
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.507,
+              "p95Ms": 4.129
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 4.325,
+              "p95Ms": 6.947
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10013,
+          "drainMs": 10.9,
+          "writes": {
+            "draws": 253,
+            "indexed": 251,
+            "bufferWrites": 755,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 0
+        },
+        "table": {
+          "mode": "table",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 2.4,
+              "p95Ms": 3.3
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.177,
+              "p95Ms": 6.226
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 0.983,
+              "p95Ms": 2.097
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 3.473,
+              "p95Ms": 4.391
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 2.228,
+              "p95Ms": 4.522
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0.918,
+              "p95Ms": 1.573
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0.459,
+              "p95Ms": 1.311
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0.786,
+              "p95Ms": 1.573
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10010.9,
+          "drainMs": 10.6,
+          "writes": {
+            "draws": 1166,
+            "indexed": 1164,
+            "bufferWrites": 755,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 1800
+        },
+        "camera": {
+          "mode": "camera",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 1.8,
+              "p95Ms": 2.6
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 4.784,
+              "p95Ms": 7.274
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 0.983,
+              "p95Ms": 3.408
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 3.998,
+              "p95Ms": 6.095
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10007,
+          "drainMs": 7.3,
+          "writes": {
+            "draws": 253,
+            "indexed": 251,
+            "bufferWrites": 759,
+            "bufferBytes": 201332,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 0
+        }
+      }
+    },
+    "direct": {
+      "product": "Chrome/159.0.8154.113",
+      "mode": "direct",
+      "reverse": true,
+      "adapter": "metal-3",
+      "coldMs": 7760.6,
+      "edits": {
+        "Night": [
+          14.1
+        ],
+        "Fixture": [
+          12
+        ],
+        "restore": 23.7
+      },
+      "setup": {},
+      "resources": {
+        "placements": 1205,
+        "shapes": {
+          "Cube": 351,
+          "cylinder": 181,
+          "sphere": 401,
+          "box": 196,
+          "lathe": 76
+        },
+        "batches": 253,
+        "surfaces": 95,
+        "triangles": 177560,
+        "uniqueTriangles": 33920,
+        "bufferBytes": 1354440,
+        "cubes": {
+          "residentBytes": 17088496,
+          "allocatedBytes": 17088496,
+          "peakBytes": 34062320
+        },
+        "indirect": 0
+      },
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+      "frames": [
+        {
+          "captureMs": 148.3,
+          "png": "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "camera": 1941509206,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 138.2,
+          "png": "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "camera": 2006870624,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 128.9,
+          "png": "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13",
+          "camera": 333014544,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        }
+      ],
+      "trials": {
+        "camera": {
+          "mode": "camera",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 2.6,
+              "p95Ms": 5.5
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.308,
+              "p95Ms": 10.355
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.114,
+              "p95Ms": 4.915
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 4.325,
+              "p95Ms": 8.192
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10012.9,
+          "drainMs": 12.2,
+          "writes": {
+            "draws": 255,
+            "indexed": 253,
+            "bufferWrites": 765,
+            "bufferBytes": 201332,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 0
+        },
+        "table": {
+          "mode": "table",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 4.1,
+              "p95Ms": 7.8
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.702,
+              "p95Ms": 10.617
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.049,
+              "p95Ms": 4.194
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 3.277,
+              "p95Ms": 4.85
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 2.294,
+              "p95Ms": 9.634
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0.983,
+              "p95Ms": 2.556
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0.721,
+              "p95Ms": 3.342
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0.721,
+              "p95Ms": 3.604
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10012.3,
+          "drainMs": 10.7,
+          "writes": {
+            "draws": 1168,
+            "indexed": 1166,
+            "bufferWrites": 761,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 1800
+        },
+        "still": {
+          "mode": "still",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 2.2,
+              "p95Ms": 4
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.112,
+              "p95Ms": 7.274
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.049,
+              "p95Ms": 2.163
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 3.998,
+              "p95Ms": 5.636
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 0
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10006,
+          "drainMs": 8.6,
+          "writes": {
+            "draws": 255,
+            "indexed": 253,
+            "bufferWrites": 761,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 0
+        }
+      }
+    },
+    "unassigned": {
+      "product": "Chrome/159.0.8154.113",
+      "mode": "unassigned",
+      "reverse": false,
+      "adapter": "metal-3",
+      "coldMs": 8281.8,
+      "edits": {
+        "Fixture": [
+          21.6,
+          16.5
+        ],
+        "Night": [
+          24.2
+        ],
+        "restore": 20.3
+      },
+      "setup": {},
+      "resources": {
+        "placements": 1205,
+        "shapes": {
+          "Cube": 351,
+          "cylinder": 181,
+          "sphere": 401,
+          "box": 196,
+          "lathe": 76
+        },
+        "batches": 253,
+        "surfaces": 95,
+        "triangles": 177560,
+        "uniqueTriangles": 33920,
+        "bufferBytes": 1354440,
+        "cubes": {
+          "residentBytes": 17088496,
+          "allocatedBytes": 17088496,
+          "peakBytes": 34062320
+        },
+        "indirect": 0
+      },
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+      "frames": [
+        {
+          "captureMs": 152.5,
+          "png": "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "camera": 1941509206,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": null,
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 108.8,
+          "png": "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "camera": 2006870624,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": null,
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 110.8,
+          "png": "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13",
+          "camera": 333014544,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": null,
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        }
+      ],
+      "trials": {
+        "table": {
+          "mode": "table",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 4.4,
+              "p95Ms": 7.2
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 6.75,
+              "p95Ms": 10.617
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 2.359,
+              "p95Ms": 5.374
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 4.588,
+              "p95Ms": 8.126
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 4.915,
+              "p95Ms": 14.549
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 1.769,
+              "p95Ms": 4.85
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 1.769,
+              "p95Ms": 4.981
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 1.442,
+              "p95Ms": 4.915
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10015.9,
+          "drainMs": 14.7,
+          "writes": {
+            "draws": 1168,
+            "indexed": 1166,
+            "bufferWrites": 761,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 1800
+        }
+      }
+    },
+    "static": {
+      "product": "Chrome/159.0.8154.113",
+      "mode": "static",
+      "reverse": false,
+      "adapter": "metal-3",
+      "coldMs": 8315.5,
+      "edits": {
+        "Fixture": [
+          15.8,
+          12
+        ],
+        "Night": [
+          19.3
+        ],
+        "restore": 21.3
+      },
+      "setup": {},
+      "resources": {
+        "placements": 1205,
+        "shapes": {
+          "Cube": 351,
+          "cylinder": 181,
+          "sphere": 401,
+          "box": 196,
+          "lathe": 76
+        },
+        "batches": 253,
+        "surfaces": 95,
+        "triangles": 177560,
+        "uniqueTriangles": 33920,
+        "bufferBytes": 1354440,
+        "cubes": {
+          "residentBytes": 17088496,
+          "allocatedBytes": 17088496,
+          "peakBytes": 34062320
+        },
+        "indirect": 0
+      },
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+      "frames": [
+        {
+          "captureMs": 172.8,
+          "png": "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "camera": 1941509206,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 103,
+          "png": "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "camera": 2006870624,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 102.9,
+          "png": "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13",
+          "camera": 333014544,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        }
+      ],
+      "trials": {
+        "table": {
+          "mode": "table",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 4.2,
+              "p95Ms": 6
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 8.258,
+              "p95Ms": 11.862
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 3.67,
+              "p95Ms": 6.423
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 6.619,
+              "p95Ms": 10.027
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 9.765,
+              "p95Ms": 19.071
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 3.277,
+              "p95Ms": 6.488
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 3.244,
+              "p95Ms": 6.488
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 3.08,
+              "p95Ms": 6.095
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10008.6,
+          "drainMs": 10.5,
+          "writes": {
+            "draws": 375,
+            "indexed": 373,
+            "bufferWrites": 761,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 1800
+        }
+      }
+    },
+    "probe": {
+      "product": "Chrome/159.0.8154.113",
+      "mode": "probe",
+      "reverse": false,
+      "adapter": "metal-3",
+      "coldMs": 8016.7,
+      "edits": {
+        "Fixture": [
+          13.8,
+          10.7
+        ],
+        "Night": [
+          26.2
+        ],
+        "restore": 20.1
+      },
+      "setup": {
+        "refreshMs": 118.2
+      },
+      "resources": {
+        "placements": 1205,
+        "shapes": {
+          "Cube": 351,
+          "cylinder": 181,
+          "sphere": 401,
+          "box": 196,
+          "lathe": 76
+        },
+        "batches": 253,
+        "surfaces": 95,
+        "triangles": 177560,
+        "uniqueTriangles": 33920,
+        "bufferBytes": 1354440,
+        "cubes": {
+          "residentBytes": 21282816,
+          "allocatedBytes": 21282816,
+          "peakBytes": 34062320
+        },
+        "indirect": 0
+      },
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+      "frames": [
+        {
+          "captureMs": 128.1,
+          "png": "5818c9649576c9ff862f349e4687c12c32d67fe7f4eaeb61bc708844036ebbf5",
+          "camera": 1941509206,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Ready",
+            "bound": true
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 106.9,
+          "png": "ac5a263608ac615fdc1897327f761f6566dfd5c82d2ad7b8d36f68efac0e6a7c",
+          "camera": 2006870624,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Ready",
+            "bound": true
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        },
+        {
+          "captureMs": 122.2,
+          "png": "b22c03e056480799c2219b3127fb1a39ac688597c1de77f25cd870999662309e",
+          "camera": 333014544,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Ready",
+            "bound": true
+          },
+          "bake": {
+            "status": "Missing",
+            "quality": "Preview",
+            "bound": false
+          }
+        }
+      ],
+      "trials": {
+        "table": {
+          "mode": "table",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 5.3,
+              "p95Ms": 7.9
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.8,
+              "p95Ms": 11.6
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.049,
+              "p95Ms": 3.408
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 3.67,
+              "p95Ms": 7.471
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 2.294,
+              "p95Ms": 10.748
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0.983,
+              "p95Ms": 3.342
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 0.721,
+              "p95Ms": 3.539
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 0.655,
+              "p95Ms": 3.277
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10016.6,
+          "drainMs": 14.7,
+          "writes": {
+            "draws": 1168,
+            "indexed": 1166,
+            "bufferWrites": 761,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 1800
+        }
+      }
+    },
+    "full": {
+      "product": "Chrome/159.0.8154.113",
+      "mode": "full",
+      "reverse": false,
+      "adapter": "metal-3",
+      "coldMs": 8591,
+      "edits": {
+        "Fixture": [
+          20.3,
+          11.1
+        ],
+        "Night": [
+          18.2
+        ],
+        "restore": 17.1
+      },
+      "setup": {
+        "bakeMs": 64067.2
+      },
+      "resources": {
+        "placements": 1205,
+        "shapes": {
+          "Cube": 351,
+          "cylinder": 181,
+          "sphere": 401,
+          "box": 196,
+          "lathe": 76
+        },
+        "batches": 253,
+        "surfaces": 95,
+        "triangles": 177560,
+        "uniqueTriangles": 33920,
+        "bufferBytes": 1354440,
+        "cubes": {
+          "residentBytes": 17088496,
+          "allocatedBytes": 17088496,
+          "peakBytes": 34062320
+        },
+        "indirect": 23232276
+      },
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "after": [
+        0,
+        0,
+        0
+      ],
+      "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+      "frames": [
+        {
+          "captureMs": 410.7,
+          "png": "c121b2363ac3531422c76c7b8da0e2d0e224219cd7f0935265db5b13090a5b74",
+          "camera": 1941509206,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Ready",
+            "quality": "Full",
+            "bound": true
+          }
+        },
+        {
+          "captureMs": 119.2,
+          "png": "e0983c078c137083acb3700984c5d9b642beaefdf015a33a0a9248e4c4fd8f82",
+          "camera": 2006870624,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Ready",
+            "quality": "Full",
+            "bound": true
+          }
+        },
+        {
+          "captureMs": 136.3,
+          "png": "6533e9b13609c1fbd52bbe0497b8f187f2437a47e18b37e1563863f7cd4b2876",
+          "camera": 333014544,
+          "ev": 0.49999997530932583,
+          "reflections": {
+            "probe": {
+              "nodeId": 1674643536,
+              "instancePath": []
+            },
+            "status": "Needs capture",
+            "bound": false
+          },
+          "bake": {
+            "status": "Ready",
+            "quality": "Full",
+            "bound": true
+          }
+        }
+      ],
+      "trials": {
+        "table": {
+          "mode": "table",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 3,
+              "p95Ms": 6
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 6.685,
+              "p95Ms": 12.255
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.573,
+              "p95Ms": 4.981
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 5.374,
+              "p95Ms": 9.372
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 3.998,
+              "p95Ms": 14.483
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 1.442,
+              "p95Ms": 4.653
+            },
+            "point1": {
+              "samples": 600,
+              "medianMs": 1.376,
+              "p95Ms": 5.571
+            },
+            "spot": {
+              "samples": 600,
+              "medianMs": 1.114,
+              "p95Ms": 4.391
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10011.9,
+          "drainMs": 12.7,
+          "writes": {
+            "draws": 381,
+            "indexed": 379,
+            "bufferWrites": 761,
+            "bufferBytes": 198964,
+            "textureWrites": 0
+          },
+          "gpu": "supported",
+          "rebuilds": 1800
+        }
+      }
+    }
+  },
+  "arena": {
+    "seed": 9101,
+    "budgets": {
+      "normal": {
+        "host": 5,
+        "frame": 16.67
+      },
+      "stress": {
+        "host": 10,
+        "frame": 33.33
+      }
+    },
+    "cases": {
+      "normal": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 574.5,
+        "peak": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 2
+        },
+        "idle": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 15,
+          "bufferBytes": 15332,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          7,
+          7
+        ],
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "image": "c6953226d27146a2bf97166a15a464a6505ad069b0636a91385f9933e59297ab",
+        "sample": {
+          "mode": "normal",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 0.4,
+              "p95Ms": 0.6
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 7.602,
+              "p95Ms": 11.534
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 0.328,
+              "p95Ms": 6.423
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 0.983,
+              "p95Ms": 2.032
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 7.471
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 7.471
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10013,
+          "drainMs": 12.8,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "actors": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 64,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 707,
+        "peak": {
+          "cubes": 71,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 2
+        },
+        "idle": {
+          "cubes": 71,
+          "batches": 1,
+          "live": [
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 71,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 53,
+          "indexed": 40,
+          "bufferWrites": 15,
+          "bufferBytes": 25252,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "trace": "ecd5c614332274a4fdc71c5840bdb8501db9afc0faddcc4b28188340a75f2e20",
+        "image": "9b5bddb23d487ef3e49854094a10ffd83b27acc43325ff14d59edd8516e72d7b",
+        "sample": {
+          "mode": "actors",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 0.5,
+              "p95Ms": 1
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 5.145,
+              "p95Ms": 10.945
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 1.966,
+              "p95Ms": 5.636
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 0.918,
+              "p95Ms": 1.638
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0.098,
+              "p95Ms": 6.488
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0.098,
+              "p95Ms": 6.488
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10008.6,
+          "drainMs": 8.6,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "shots": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 2,
+          "shots": 128,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 694.6999999880791,
+        "peak": {
+          "cubes": 135,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 128
+        },
+        "idle": {
+          "cubes": 135,
+          "batches": 1,
+          "live": [
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 135,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 15,
+          "bufferBytes": 35492,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          448,
+          448
+        ],
+        "trace": "fd8a52b950685a82b13c2db1ec7a809183cedc4cdc8d77d2d33203a0ae63dfdc",
+        "image": "6fec06cd2eb06adc3ebdd9dde515f4b2d11d5b9dbe2e1112bd5d7509750e17d1",
+        "sample": {
+          "mode": "shots",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 0.5,
+              "p95Ms": 1.2
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 6.619,
+              "p95Ms": 11.403
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 2.982,
+              "p95Ms": 5.767
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 0.918,
+              "p95Ms": 1.704
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 6.619
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 6.619
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10013.6,
+          "drainMs": 14.5,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "emitters": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 16,
+          "lights": 1
+        },
+        "setupMs": 812.6000000238419,
+        "peak": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "shots": 2
+        },
+        "idle": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 33,
+          "indexed": 5,
+          "bufferWrites": 60,
+          "bufferBytes": 92132,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          7,
+          7
+        ],
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "image": "824506a532d0a7d5ca888d29963f9cd3fa4f6596d82352bce15d63044e070c04",
+        "sample": {
+          "mode": "emitters",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 0.6,
+              "p95Ms": 1.4
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 4.194,
+              "p95Ms": 8.389
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 0.262,
+              "p95Ms": 4.194
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 0.918,
+              "p95Ms": 1.442
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 3.211
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 3.211
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10007.1,
+          "drainMs": 7.5,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "lights": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 8
+        },
+        "setupMs": 814.3999999761581,
+        "peak": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 2
+        },
+        "idle": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 9,
+          "batches": 1,
+          "live": [
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 15,
+          "bufferBytes": 15332,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          7,
+          7
+        ],
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "image": "208e8481e73acb1fd6cf7843dea7df2b4d731403577c202c2d6dce2c0fe3238d",
+        "sample": {
+          "mode": "lights",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 0.5,
+              "p95Ms": 1
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.8
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 8.585,
+              "p95Ms": 13.042
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 2.916,
+              "p95Ms": 6.554
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 2.49,
+              "p95Ms": 3.408
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 7.406
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0,
+              "p95Ms": 7.406
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10007.5,
+          "drainMs": 7.2,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "stress": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 64,
+          "shots": 128,
+          "emitters": 16,
+          "lights": 8
+        },
+        "setupMs": 996.3999999761581,
+        "peak": {
+          "cubes": 197,
+          "batches": 1,
+          "live": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "shots": 128
+        },
+        "idle": {
+          "cubes": 197,
+          "batches": 1,
+          "live": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 197,
+          "batches": 1,
+          "live": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 93,
+          "indexed": 65,
+          "bufferWrites": 60,
+          "bufferBytes": 122212,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          16,
+          13,
+          16,
+          14,
+          17,
+          13,
+          15,
+          9,
+          15,
+          14,
+          15,
+          12,
+          13,
+          5,
+          12,
+          16,
+          10,
+          15,
+          13,
+          8,
+          10,
+          16,
+          17,
+          19,
+          16,
+          17,
+          12,
+          12,
+          11,
+          14,
+          10,
+          12,
+          14,
+          19,
+          15,
+          9,
+          13,
+          16,
+          14,
+          18,
+          15,
+          17,
+          19,
+          21,
+          20,
+          17,
+          9,
+          11,
+          16,
+          15,
+          13,
+          13,
+          16,
+          15,
+          11,
+          13,
+          17,
+          13,
+          10,
+          15,
+          14,
+          18,
+          14,
+          9
+        ],
+        "trace": "1813af4e10c27a3db50e87db59f0852027c71f832d6620c59c277f7f31de93ae",
+        "image": "34ce337b539aac18dd6470410737943494a74b981842aca1652f96cadf32ad40",
+        "sample": {
+          "mode": "stress",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 1.7,
+              "p95Ms": 3.4
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 8.815,
+              "p95Ms": 13.107
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 0.262,
+              "p95Ms": 6.291
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 2.228,
+              "p95Ms": 3.211
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0.295,
+              "p95Ms": 7.602
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0.295,
+              "p95Ms": 7.602
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10012,
+          "drainMs": 13.1,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "overload": {
+        "product": "Chrome/159.0.8154.113",
+        "adapter": "metal-3",
+        "load": {
+          "actors": 128,
+          "shots": 256,
+          "emitters": 64,
+          "lights": 16
+        },
+        "setupMs": 1048.9000000357628,
+        "peak": {
+          "cubes": 389,
+          "batches": 1,
+          "live": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "shots": 256
+        },
+        "idle": {
+          "cubes": 389,
+          "batches": 1,
+          "live": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "shots": 0
+        },
+        "end": {
+          "cubes": 389,
+          "batches": 1,
+          "live": [
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32,
+            32
+          ],
+          "shots": 0
+        },
+        "writes": {
+          "draws": 269,
+          "indexed": 193,
+          "bufferWrites": 204,
+          "bufferBytes": 398692,
+          "textureWrites": 0
+        },
+        "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "hits": [
+          15,
+          13,
+          11,
+          12,
+          14,
+          10,
+          11,
+          17,
+          15,
+          9,
+          15,
+          11,
+          13,
+          9,
+          17,
+          10,
+          15,
+          14,
+          12,
+          15,
+          10,
+          9,
+          16,
+          10,
+          19,
+          7,
+          13,
+          13,
+          9,
+          22,
+          17,
+          16,
+          9,
+          19,
+          9,
+          17,
+          7,
+          14,
+          13,
+          10,
+          13,
+          19,
+          10,
+          9,
+          20,
+          16,
+          13,
+          14,
+          16,
+          14,
+          11,
+          16,
+          14,
+          10,
+          17,
+          11,
+          14,
+          17,
+          12,
+          9,
+          11,
+          18,
+          11,
+          12,
+          13,
+          15,
+          10,
+          16,
+          16,
+          13,
+          11,
+          9,
+          15,
+          22,
+          17,
+          13,
+          14,
+          16,
+          10,
+          13,
+          10,
+          21,
+          23,
+          13,
+          15,
+          14,
+          15,
+          18,
+          16,
+          18,
+          20,
+          11,
+          14,
+          12,
+          16,
+          13,
+          17,
+          21,
+          15,
+          10,
+          18,
+          15,
+          16,
+          13,
+          19,
+          14,
+          16,
+          19,
+          8,
+          11,
+          15,
+          17,
+          18,
+          17,
+          18,
+          9,
+          9,
+          14,
+          18,
+          21,
+          11,
+          17,
+          15,
+          15,
+          14,
+          11,
+          12,
+          13
+        ],
+        "trace": "1cb6f5c7308382eccc7718cf64855ce4b12280d1ca8f8d7282e8f478a602fd30",
+        "image": "667eb67ce77cc8313ad230f3a2a2fd85f44a1cc53e9f3fe64ed84b303bda4266",
+        "sample": {
+          "mode": "overload",
+          "metrics": {
+            "host": {
+              "samples": 600,
+              "medianMs": 3.1,
+              "p95Ms": 9
+            },
+            "interval": {
+              "samples": 600,
+              "medianMs": 16.7,
+              "p95Ms": 16.7
+            },
+            "frame": {
+              "samples": 600,
+              "medianMs": 7.406,
+              "p95Ms": 14.746
+            },
+            "geometry": {
+              "samples": 600,
+              "medianMs": 0.328,
+              "p95Ms": 5.243
+            },
+            "lighting": {
+              "samples": 600,
+              "medianMs": 4.063,
+              "p95Ms": 5.374
+            },
+            "shadows": {
+              "samples": 600,
+              "medianMs": 0.262,
+              "p95Ms": 5.702
+            },
+            "point0": {
+              "samples": 600,
+              "medianMs": 0.262,
+              "p95Ms": 5.702
+            }
+          },
+          "late": 0,
+          "lateFraction": 0,
+          "longest": 0,
+          "elapsedMs": 10005.6,
+          "drainMs": 15.5,
+          "gpu": "supported",
+          "rebuilds": 600
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      }
+    },
+    "restarts": {
+      "accepted": 24,
+      "rejected": 48,
+      "requests": 72,
+      "pending": 0,
+      "geometry": 0,
+      "systems": 0,
+      "buffers": 0,
+      "instances": 0,
+      "allocated": {
+        "builds": 24,
+        "buffers": 96,
+        "bytes": 24768,
+        "writes": 0,
+        "draws": 888,
+        "instances": 7416,
+        "instanceBuffers": 144,
+        "allocatedInstanceBytes": 7680000
+      }
+    }
+  }
+}

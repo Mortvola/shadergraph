@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.0 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.1 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Extend the [R9.0 pilot](rendering-r9.0.md) to the static and dynamic benchmark scenes in R9.1. Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
+**Next step.** Investigate GPU buffer uploads in R9.2 using the [room and arena baselines](rendering-r9.1.md). Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
 
 ## Starting evidence
 
@@ -68,6 +68,8 @@ Audit [GPU timing](../src/Renderer/GpuTiming.ts), [playback sampling](../tests/p
 **Exit criteria.** Publish A/A variation, the moving-table pilot, a frozen trial protocol and a supported-device matrix. Tests reject missing or mismatched samples and preserve slow valid trials. Diagnostic work is absent from ordinary playback.
 
 ### R9.1 — Static and dynamic benchmark scenes
+
+**Completed December 22, 2026.** [Results, captures and reproduction](rendering-r9.1.md). All 18 room captures matched and all 24 arena restarts released tracked buffers.
 
 Build the fixture set and version its inputs. Keep simulation ticks, recorded input, asynchronous completions and presentation cadence distinguishable. Coordinate the arena with [G1](game-restoration-and-shared-runtime.md#proposed-milestones) so it can later exercise the standalone application.
 

@@ -9,7 +9,7 @@ const round = value => +value.toFixed(3);
 const duration = ms => Number.isFinite(ms) && ms >= 0;
 const columns = { frame: 1, geometry: 2, lighting: 3, shadows: 4, point0: 7, point1: 8, spot: 9 };
 
-export function summarizeTrial(trial, frames, first, mode) {
+export function summarizeTrial(trial, frames, first, mode, shadowCount = 3) {
   const { playback, rows, gpu, writes } = trial;
   assert.equal(trial.mode, mode);
   assert.equal(trial.first, first);
@@ -30,7 +30,7 @@ export function summarizeTrial(trial, frames, first, mode) {
   assert.equal(late, playback.over25ms);
   assert(duration(playback.drainMs) && duration(playback.elapsedMs) && playback.elapsedMs > 0);
   const result = { mode, metrics, late, lateFraction: late / frames, longest,
-    elapsedMs: playback.elapsedMs, drainMs: playback.drainMs, writes };
+    elapsedMs: playback.elapsedMs, drainMs: playback.drainMs, ...(writes ? { writes } : {}) };
   if (mode === 'plain') {
     assert.equal(gpu, undefined);
     return result;
@@ -45,10 +45,10 @@ export function summarizeTrial(trial, frames, first, mode) {
   let rebuilds = 0;
   for (const [i, row] of gpu.samples.entries()) {
     assert.equal(row[0], rows[i][0], 'Mismatched GPU frame');
-    assert.equal(row.length, 10);
+    assert.equal(row.length, 7 + shadowCount);
     assert(row.slice(1, 5).every(duration), 'Invalid GPU sample');
     const shadows = row.slice(7).filter(ms => ms !== null);
-    assert.equal(row[6], 3);
+    assert.equal(row[6], shadowCount);
     assert.equal(row[5], shadows.length);
     assert(shadows.every(duration));
     assert.equal(row[4], shadows.reduce((sum, ms) => sum + ms, 0));
@@ -56,6 +56,7 @@ export function summarizeTrial(trial, frames, first, mode) {
   }
   // A cache hit costs zero rebuild time. Pass ranges may overlap on the GPU.
   for (const [key, column] of Object.entries(columns)) {
+    if (column >= 7 + shadowCount) continue;
     metrics[key] = stats(gpu.samples.map(row => row[column] ?? 0));
   }
   return { ...result, gpu: gpu.status, rebuilds };
