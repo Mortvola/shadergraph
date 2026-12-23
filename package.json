@@ -56,6 +56,8 @@
     "bench:fixture-rooms": "node tests/performance/run-fixture-rooms.mjs",
     "bench:fixture-arena": "node tests/performance/run-fixture-arena.mjs",
     "test:fixtures": "node --test tests/performance/fixture.test.mjs && node tests/performance/fixture-results.mjs",
+    "bench:probe-study": "node tests/performance/run-probe-study.mjs",
+    "test:probe-study": "node --test tests/performance/probe-study.test.mjs && node tests/performance/probe-results.mjs",
     "bench:lighting-study": "node tests/performance/run-lighting-study.mjs",
     "bench:lighting-arena": "node tests/performance/run-lighting-arena.mjs",
     "test:lighting-study": "node --test tests/performance/lighting-study.test.mjs && node tests/performance/lighting-results.mjs",

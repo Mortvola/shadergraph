@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.5 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.6 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Measure reflection probe capture, filtering and steady sampling in R9.6 using the [R9.4 moving table](rendering-r9.4.md) and [R9.5 direct lighting](rendering-r9.5.md) controls.
+**Next step.** Measure bake generation, restoration and steady sampling in R9.7. Investigate the camera 3 bright spots separately using the [direct and Full controls](rendering-r8.6.md).
 
 ## Starting evidence
 
@@ -108,6 +108,8 @@ Vary pixel count, material mix, light count, affected screen area and shadow set
 **Exit criteria.** Identify the dominant costs or bound the uncertainty. Validate legacy and PBR materials, emissive surfaces, decals, particles and all three cameras. Report GPU time, host preparation and memory costs at matched quality.
 
 ### R9.6 — Reflection probes
+
+**Completed December 22, 2026.** [Reflection probe study](rendering-r9.6.md). The earlier 7 ms moving-table gap did not repeat. Warm refresh took 98.7 ms median to publish and retained about 4 MiB. Keep the table probe optional and refresh manually after staging the room.
 
 Compare unassigned, assigned and refreshed states with an identical camera and motion trace. Separate capture and filtering from steady sampling. Measure coverage, roughness, movement, changes to reflected geometry, invalidation, repeated refresh and resource release.
 
