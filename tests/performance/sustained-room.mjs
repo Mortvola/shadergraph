@@ -6,7 +6,7 @@ import { counters } from './render-counters.mjs';
 import { samplePlayback } from './sustained-playback.mjs';
 import { order } from './sustained-plan.mjs';
 
-export async function motion({ renderer, device, draw }, transform, mode, warmup, frames) {
+export async function motion({ renderer, device, draw }, transform, mode, warmup, frames, extraPasses) {
   const [x, y, z] = transform.position;
   const rotation = [...transform.rotation];
   renderer.playback.play();
@@ -14,7 +14,7 @@ export async function motion({ renderer, device, draw }, transform, mode, warmup
   const edit = mode === 'still' ? () => {} : i =>
     check(pose.update([x + 0.075 * (1 - Math.cos(i * Math.PI / 30)), y, z], rotation), 'Lost pose');
   try {
-    const trial = await samplePlayback({ renderer, device }, edit, mode, warmup, frames);
+    const trial = await samplePlayback({ renderer, device }, edit, mode, warmup, frames, extraPasses);
     edit(29);
     await draw();
     const writes = await counters(device.queue, () => { edit(0); return draw(); });

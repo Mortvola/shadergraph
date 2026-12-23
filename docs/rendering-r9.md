@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.6 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.7 complete · December 23, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Measure bake generation, restoration and steady sampling in R9.7. Investigate the camera 3 bright spots separately using the [direct and Full controls](rendering-r8.6.md).
+**Next step.** Trace [camera movement and frame scheduling](#r98--camera-movement-and-frame-scheduling) in R9.8. Include runs with GPU timestamps disabled to quantify measurement overhead.
 
 ## Starting evidence
 
@@ -116,6 +116,8 @@ Compare unassigned, assigned and refreshed states with an identical camera and m
 **Exit criteria.** Explain or bound the earlier moving-table timing difference. Retain the [R8.4 highlight and motion checks](rendering-r8.4.md), diffuse tolerances and correct stale or missing-probe behavior. Recommend when to enable reflections.
 
 ### R9.7 — Baked lighting performance and artifacts
+
+**Completed December 23, 2026.** The [bake and transport study](rendering-r9.7.md) traced the five bright spots to individual rays hitting the entrance fixture. Full added six draws and increased GPU p95 against static direct lighting. Keep Full experimental and test better sampling before promoting it.
 
 Run two investigations. Measure bake generation, storage, restoration, resident memory and runtime sampling against static direct lighting. Separately reproduce the camera 3 bright spots and inspect receiver coverage, atlas boundaries, filtering, transport and fallback lighting. Treat these as hypotheses.
 
