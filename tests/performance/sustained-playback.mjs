@@ -2,9 +2,9 @@ import { GpuTimingFrame } from '../../src/Renderer/GpuTiming';
 import { playbackTimes } from './frame-times.mjs';
 import { sustainedGpu } from './sustained-gpu.mjs';
 
-export async function samplePlayback({ renderer, device }, edit, mode, warmup = 120, frames = 600) {
+export async function samplePlayback({ renderer, device }, edit, mode, warmup = 120, frames = 600, extraPasses = []) {
   const first = renderer.framesRendered + warmup + 1;
-  const timer = mode === 'plain' ? null : sustainedGpu(renderer, device, GpuTimingFrame);
+  const timer = mode === 'plain' ? null : sustainedGpu(renderer, device, GpuTimingFrame, extraPasses);
   let gpu, rows, playback;
   try {
     playback = await playbackTimes(renderer, device, warmup, frames, edit, undefined, (host, intervals) => {

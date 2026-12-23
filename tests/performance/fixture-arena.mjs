@@ -16,22 +16,24 @@ import { counters } from './render-counters.mjs';
 import { arena, loads, seed } from './arena-model.mjs';
 
 const constant = n => ({ value: [n, n] });
-export async function build(renderer, load, { fixedScenery = false, stationaryLights = false } = {}) {
+export async function build(renderer, load, { fixedScenery = false, stationaryLights = false, lighting } = {}) {
   const root = new RenderNode();
   const parts = [];
   const acquire = () => geometryManager.acquireCube(undefined, () => {});
   const first = acquire();
-  const create = await DrawableComponent.prepareBatch(first.batch, { shaderDescriptor: {
+  const prepare = settings => DrawableComponent.prepareBatch(first.batch, { shaderDescriptor: {
     properties: [], graphDescriptor: { vertex: { nodes: [], edges: [] }, fragment: {
-      nodes: [{ id: 1, type: 'VertexColor' }, { id: 2, type: 'Display', settings: { model: 'pbr' } }],
+      nodes: [{ id: 1, type: 'VertexColor' }, { id: 2, type: 'Display', settings }],
       edges: [[{ id: 1, port: 'out' }, { id: 2, port: 'rgb' }]],
     } },
   } });
+  const create = await prepare(lighting?.legacy ? { lit: true } : { model: 'pbr' });
+  const floor = lighting?.mixed ? await prepare({ lit: true }) : create;
   function cube(x, y, z, w, h, d, color) {
     const node = new RenderNode();
     node.setScale(w, h, d);
     node.setPosition(x, y, z);
-    const part = create();
+    const part = parts.length ? create() : floor();
     part.geometryLease = parts.length ? acquire() : first;
     part.color.set(color);
     node.addComponent(part);
@@ -47,7 +49,11 @@ export async function build(renderer, load, { fixedScenery = false, stationaryLi
   const shots = Array.from({ length: load.shots }, () => cube(0, 0, 0, 0.16, 0.16, 0.16, [1, 0.85, 0.1]));
   const lights = Array.from({ length: load.lights }, (_, i) => {
     const node = new RenderNode();
-    node.addComponent(new Light(new LightProps({ pointCastShadows: i === 0, pointShadowDistance: 15,
+    const spot = lighting && i > 0;
+    if (spot) node.setFromAngles(-Math.PI / 2, 0, 0);
+    node.addComponent(new Light(new LightProps({
+      ...(spot && { lightType: 'spot', spotRange: 15, spotInnerAngle: 10, spotOuterAngle: lighting.angle }),
+      pointCastShadows: i === 0 && !lighting?.unshadowed, pointShadowDistance: 15,
       color: i ? [0.15, 0.12, 0.1, 1] : [4, 4, 4, 1] }).runtime));
     root.addNode(node);
     return node;
@@ -100,7 +106,7 @@ export async function build(renderer, load, { fixedScenery = false, stationaryLi
     model, bursts,
     inspect() {
       batch ??= actors[0].drawable;
-      check(actors[1].color[0] === 1 && parts.every(p => p.drawable === batch &&
+      check(actors[1].color[0] === 1 && parts.slice(lighting?.mixed ? 1 : 0).every(p => p.drawable === batch &&
         p.material === actors[0].material), 'Unexpected sibling or batch change');
       return { cubes: parts.length, batches: new Set(parts.map(p => p.drawable)).size,
         live: emitters.map(s => s.particles.size), shots: shots.filter(p => p.enabled).length };

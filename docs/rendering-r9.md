@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.4 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.5 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Measure deferred lighting in R9.5. Vary pixel count and light coverage independently, retaining matched controls and the [R9.4 shadow measurements](rendering-r9.4.md).
+**Next step.** Measure reflection probe capture, filtering and steady sampling in R9.6 using the [R9.4 moving table](rendering-r9.4.md) and [R9.5 direct lighting](rendering-r9.5.md) controls.
 
 ## Starting evidence
 
@@ -100,6 +100,8 @@ Repeat the [table isolation study](../tests/performance/table-isolation.mjs) wit
 **Exit criteria.** Demonstrate correct invalidation and restoration for each transition. Verify an unchanged room, a moving table and moving actors against an uncached reference. Report draw reductions separately from timing gains. Preserve explicit author control over static eligibility.
 
 ### R9.5 — Deferred lighting
+
+**Completed December 22, 2026.** [Deferred lighting measurements](rendering-r9.5.md). Direct light loops and point shadow sampling drove much of the room cost. Bypassing bloom saved about 4 ms in the arena and matched all 120 replay frames. Investigate safe exclusion of noncontributing materials while preserving bright emission.
 
 Vary pixel count, material mix, light count, affected screen area and shadow settings independently. Separate geometry, shadow generation, lighting and postprocessing. Use controlled diagnostic variants to locate expensive work before selecting a shader or data-layout change.
 

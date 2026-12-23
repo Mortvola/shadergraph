@@ -5,7 +5,7 @@ import { check } from '../inspector/input.mjs';
 // are ordered on the same queue. A mapped batch never blocks a submission.
 const batchSize = 16;
 const stride = 256;
-export function sustainedGpu(renderer, device, GpuTimingFrame) {
+export function sustainedGpu(renderer, device, GpuTimingFrame, extraPasses = []) {
   check(!renderer.gpuTiming, 'Another timing session is active');
   const samples = [];
   const lost = [];
@@ -31,7 +31,7 @@ export function sustainedGpu(renderer, device, GpuTimingFrame) {
           const rebuilt = shadows.filter(s => s.rebuildMs !== undefined);
           samples.push([id, sample.frameMs, pass('Geometry'), pass('Deferred lighting'),
             rebuilt.reduce((sum, s) => sum + s.rebuildMs, 0), rebuilt.length, shadows.length,
-            ...shadows.map(s => s.rebuildMs ?? null)]);
+            ...shadows.map(s => s.rebuildMs ?? null), ...extraPasses.map(pass)]);
         }
       } catch (e) {
         error = String(e);

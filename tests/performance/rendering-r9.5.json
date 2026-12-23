@@ -1,0 +1,6614 @@
+{
+  "room": {
+    "product": "Chrome/159.0.8154.113",
+    "adapter": "metal-3",
+    "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+    "hashes": {
+      "plain": "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+      "base": "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+      "noPointFilter": "8a939a2c5730d30ea04e2b88b5be338423e46d868fcf18dc15cfc82a9bc3ddf2",
+      "noDirect": "20e6e23b7fab5a55e81e0f998d93c367ea8c2d69d180e14db85d5ba0786af4ee",
+      "half": "905b3fd015c4ae25d1e7b9091e2d34a19f655348921b8bfd5c35a752e3461df5",
+      "repeat": "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf"
+    },
+    "summary": {
+      "plain": {
+        "medianP95": {
+          "host": 1.85,
+          "interval": 16.7
+        },
+        "late": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          1,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 2,
+            "forward": 0,
+            "reverse": 0.2,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.5,
+              0,
+              0.2,
+              0.3,
+              0.1,
+              -0.1
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              -0.1,
+              0.1,
+              0,
+              0.1,
+              0
+            ]
+          }
+        }
+      },
+      "base": {
+        "medianP95": {
+          "host": 1.65,
+          "interval": 16.7,
+          "frame": 11.338,
+          "geometry": 1.409,
+          "lighting": 10.191,
+          "shadows": 0,
+          "point0": 0,
+          "point1": 0,
+          "spot": 0,
+          "Decals": 0,
+          "Unlit": 0,
+          "Transparent": 10.322,
+          "Final composite": 10.683
+        },
+        "late": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        }
+      },
+      "noPointFilter": {
+        "medianP95": {
+          "host": 1.7,
+          "interval": 16.75,
+          "frame": 9.535,
+          "geometry": 1.605,
+          "lighting": 7.799,
+          "shadows": 0,
+          "point0": 0,
+          "point1": 0,
+          "spot": 0,
+          "Decals": 0,
+          "Unlit": 0,
+          "Transparent": 8.258,
+          "Final composite": 8.585
+        },
+        "late": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          4
+        ],
+        "deltas": {
+          "host": {
+            "noise": 2,
+            "forward": 0.1,
+            "reverse": -0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.8,
+              -0.1,
+              0.2,
+              0.3,
+              0.1,
+              -0.1
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.1,
+              0,
+              0.1,
+              0,
+              0,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 1.311,
+            "forward": -2.163,
+            "reverse": -4.588,
+            "verdict": "lower",
+            "pairs": [
+              -2.687,
+              -5.046,
+              -4.588,
+              -0.263,
+              -2.163,
+              -1.966
+            ]
+          },
+          "lighting": {
+            "noise": 0.852,
+            "forward": -2.425,
+            "reverse": -4.457,
+            "verdict": "lower",
+            "pairs": [
+              -3.473,
+              -4.915,
+              -4.457,
+              -0.655,
+              -2.425,
+              -2.031
+            ]
+          },
+          "geometry": {
+            "noise": 1.115,
+            "forward": 0.132,
+            "reverse": 0.262,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0.262,
+              0.066,
+              3.146,
+              0.132,
+              0.328
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 1.179,
+            "forward": -2.294,
+            "reverse": -4.653,
+            "verdict": "lower",
+            "pairs": [
+              -2.687,
+              -5.243,
+              -4.653,
+              -0.852,
+              -2.294,
+              -2.032
+            ]
+          }
+        }
+      },
+      "noDirect": {
+        "medianP95": {
+          "host": 1.55,
+          "interval": 16.7,
+          "frame": 3.736,
+          "geometry": 1.704,
+          "lighting": 2.228,
+          "shadows": 0,
+          "point0": 0,
+          "point1": 0,
+          "spot": 0,
+          "Decals": 0,
+          "Unlit": 0,
+          "Transparent": 2.654,
+          "Final composite": 2.982
+        },
+        "late": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          4
+        ],
+        "deltas": {
+          "host": {
+            "noise": 2,
+            "forward": 0.1,
+            "reverse": -0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              -1.1,
+              -0.1,
+              0.4,
+              0.9,
+              0.1,
+              -0.2
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              -0.1,
+              0.1,
+              0,
+              0,
+              0.1
+            ]
+          },
+          "frame": {
+            "noise": 1.311,
+            "forward": -7.799,
+            "reverse": -8.126,
+            "verdict": "lower",
+            "pairs": [
+              -9.307,
+              -8.127,
+              -7.013,
+              -3.802,
+              -7.799,
+              -8.126
+            ]
+          },
+          "lighting": {
+            "noise": 0.852,
+            "forward": -8.651,
+            "reverse": -7.93,
+            "verdict": "lower",
+            "pairs": [
+              -9.175,
+              -7.93,
+              -7.078,
+              -4.26,
+              -8.651,
+              -8.847
+            ]
+          },
+          "geometry": {
+            "noise": 1.115,
+            "forward": 0.066,
+            "reverse": 0.262,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.065,
+              0.262,
+              0.197,
+              2.949,
+              0.066,
+              0.459
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 1.179,
+            "forward": -7.996,
+            "reverse": -8.192,
+            "verdict": "lower",
+            "pairs": [
+              -9.24,
+              -8.323,
+              -7.143,
+              -4.26,
+              -7.996,
+              -8.192
+            ]
+          }
+        }
+      },
+      "half": {
+        "medianP95": {
+          "host": 1.8,
+          "interval": 16.75,
+          "frame": 5.44,
+          "geometry": 1.016,
+          "lighting": 3.506,
+          "shadows": 0,
+          "point0": 0,
+          "point1": 0,
+          "spot": 0,
+          "Decals": 0,
+          "Unlit": 0,
+          "Transparent": 4.555,
+          "Final composite": 4.686
+        },
+        "late": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 2,
+            "forward": -0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              -1.1,
+              0.1,
+              0.1,
+              0.2,
+              0.9,
+              -0.1
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.1,
+              0,
+              0,
+              0,
+              0.1,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 1.311,
+            "forward": -6.226,
+            "reverse": -5.505,
+            "verdict": "lower",
+            "pairs": [
+              -7.996,
+              -6.75,
+              -5.505,
+              -2.884,
+              -4.456,
+              -6.226
+            ]
+          },
+          "lighting": {
+            "noise": 0.852,
+            "forward": -7.602,
+            "reverse": -5.571,
+            "verdict": "lower",
+            "pairs": [
+              -7.602,
+              -6.291,
+              -5.571,
+              -3.015,
+              -4.784,
+              -7.799
+            ]
+          },
+          "geometry": {
+            "noise": 1.115,
+            "forward": -0.393,
+            "reverse": -0.131,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.524,
+              -0.131,
+              -0.393,
+              2.359,
+              2.36,
+              -0.393
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 1.179,
+            "forward": -6.226,
+            "reverse": -5.701,
+            "verdict": "lower",
+            "pairs": [
+              -7.864,
+              -6.882,
+              -5.701,
+              -3.277,
+              -4.457,
+              -6.226
+            ]
+          }
+        }
+      },
+      "repeat": {
+        "medianP95": {
+          "host": 1.6,
+          "interval": 16.7,
+          "frame": 12.288,
+          "geometry": 1.343,
+          "lighting": 10.748,
+          "shadows": 0,
+          "point0": 0,
+          "point1": 0,
+          "spot": 0,
+          "Decals": 0,
+          "Unlit": 0,
+          "Transparent": 11.141,
+          "Final composite": 11.37
+        },
+        "late": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        }
+      }
+    },
+    "targets": {
+      "base": {
+        "colorBytes": 82320000,
+        "depthPixels": 1470000
+      },
+      "half": {
+        "colorBytes": 20580000,
+        "depthPixels": 367500
+      }
+    },
+    "shadowBytes": 33554432,
+    "lightBytes": 2224,
+    "trials": [
+      [
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10017.6,
+          "drainMs": 17.2,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              1.4,
+              3
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10007.5,
+          "drainMs": 8.8,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.4,
+              2.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.34,
+              11.928
+            ],
+            "geometry": [
+              1.114,
+              1.507
+            ],
+            "lighting": [
+              6.423,
+              10.813
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.554,
+              10.945
+            ],
+            "Final composite": [
+              6.619,
+              11.141
+            ]
+          }
+        },
+        {
+          "mode": "noPointFilter",
+          "late": 0,
+          "elapsedMs": 10005,
+          "drainMs": 6.4,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.16,
+              9.241
+            ],
+            "geometry": [
+              1.311,
+              1.507
+            ],
+            "lighting": [
+              4.784,
+              7.34
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              4.85,
+              8.126
+            ],
+            "Final composite": [
+              5.439,
+              8.454
+            ]
+          }
+        },
+        {
+          "mode": "noDirect",
+          "late": 0,
+          "elapsedMs": 10003.1,
+          "drainMs": 4.1,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              2.556,
+              2.621
+            ],
+            "geometry": [
+              1.376,
+              1.442
+            ],
+            "lighting": [
+              1.606,
+              1.638
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              1.573,
+              1.638
+            ],
+            "Final composite": [
+              1.835,
+              1.901
+            ]
+          }
+        },
+        {
+          "mode": "half",
+          "late": 0,
+          "elapsedMs": 10005,
+          "drainMs": 5.3,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              3.801,
+              3.932
+            ],
+            "geometry": [
+              0.918,
+              0.983
+            ],
+            "lighting": [
+              3.146,
+              3.211
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              3.08,
+              3.211
+            ],
+            "Final composite": [
+              3.146,
+              3.277
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10010.2,
+          "drainMs": 10.6,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.012,
+              12.648
+            ],
+            "geometry": [
+              0.983,
+              1.311
+            ],
+            "lighting": [
+              6.029,
+              11.534
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.16,
+              11.534
+            ],
+            "Final composite": [
+              6.554,
+              11.928
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10007.8,
+          "drainMs": 7.1,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              12.059
+            ],
+            "geometry": [
+              0.983,
+              1.245
+            ],
+            "lighting": [
+              6.16,
+              10.42
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              11.141
+            ],
+            "Final composite": [
+              6.717,
+              11.403
+            ]
+          }
+        },
+        {
+          "mode": "half",
+          "late": 0,
+          "elapsedMs": 10004.4,
+          "drainMs": 5.2,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.9
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              3.801,
+              3.998
+            ],
+            "geometry": [
+              0.918,
+              1.049
+            ],
+            "lighting": [
+              3.146,
+              3.277
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              3.146,
+              3.277
+            ],
+            "Final composite": [
+              3.211,
+              3.342
+            ]
+          }
+        },
+        {
+          "mode": "noDirect",
+          "late": 0,
+          "elapsedMs": 10004,
+          "drainMs": 4.1,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              2.49,
+              2.621
+            ],
+            "geometry": [
+              1.376,
+              1.442
+            ],
+            "lighting": [
+              1.573,
+              1.638
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              1.573,
+              1.638
+            ],
+            "Final composite": [
+              1.769,
+              1.901
+            ]
+          }
+        },
+        {
+          "mode": "noPointFilter",
+          "late": 0,
+          "elapsedMs": 10007,
+          "drainMs": 7,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              5.505,
+              5.702
+            ],
+            "geometry": [
+              1.376,
+              1.442
+            ],
+            "lighting": [
+              4.588,
+              4.653
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              4.522,
+              4.588
+            ],
+            "Final composite": [
+              4.85,
+              4.981
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10006.4,
+          "drainMs": 8.2,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.8
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.176,
+              10.748
+            ],
+            "geometry": [
+              1.049,
+              1.18
+            ],
+            "lighting": [
+              6.357,
+              9.568
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              9.699
+            ],
+            "Final composite": [
+              6.685,
+              10.224
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10008.5,
+          "drainMs": 9.2,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              1.5,
+              1.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "noPointFilter",
+          "late": 0,
+          "elapsedMs": 10007.1,
+          "drainMs": 7.9,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.6,
+              1.9
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              5.505,
+              5.636
+            ],
+            "geometry": [
+              1.376,
+              1.442
+            ],
+            "lighting": [
+              4.588,
+              4.653
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              4.522,
+              4.653
+            ],
+            "Final composite": [
+              4.784,
+              4.915
+            ]
+          }
+        },
+        {
+          "mode": "noDirect",
+          "late": 0,
+          "elapsedMs": 10004.3,
+          "drainMs": 3.8,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.6,
+              2.1
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              2.49,
+              3.211
+            ],
+            "geometry": [
+              1.376,
+              1.573
+            ],
+            "lighting": [
+              1.573,
+              2.032
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              1.573,
+              2.163
+            ],
+            "Final composite": [
+              1.769,
+              2.425
+            ]
+          }
+        },
+        {
+          "mode": "half",
+          "late": 0,
+          "elapsedMs": 10005.5,
+          "drainMs": 5.3,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.6,
+              1.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              3.801,
+              4.719
+            ],
+            "geometry": [
+              0.918,
+              0.983
+            ],
+            "lighting": [
+              3.146,
+              3.539
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              3.08,
+              3.736
+            ],
+            "Final composite": [
+              3.146,
+              3.867
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10009.3,
+          "drainMs": 9.5,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.6,
+              1.9
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.471,
+              10.158
+            ],
+            "geometry": [
+              1.049,
+              1.245
+            ],
+            "lighting": [
+              6.685,
+              8.585
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.619,
+              8.716
+            ],
+            "Final composite": [
+              6.947,
+              9.503
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10007,
+          "drainMs": 9.6,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              1.4,
+              1.9
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10008.7,
+          "drainMs": 8.5,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.4,
+              1.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              10.224
+            ],
+            "geometry": [
+              1.114,
+              1.376
+            ],
+            "lighting": [
+              6.291,
+              9.11
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.423,
+              9.175
+            ],
+            "Final composite": [
+              6.717,
+              9.568
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10006.7,
+          "drainMs": 7.4,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.4,
+              1.6
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.078,
+              10.093
+            ],
+            "geometry": [
+              1.114,
+              1.442
+            ],
+            "lighting": [
+              6.095,
+              8.913
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.291,
+              9.175
+            ],
+            "Final composite": [
+              6.554,
+              9.568
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10007.4,
+          "drainMs": 8.4,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              1.5,
+              1.9
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10013.6,
+          "drainMs": 12.3,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.6,
+              3.6
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.34,
+              10.617
+            ],
+            "geometry": [
+              1.18,
+              1.769
+            ],
+            "lighting": [
+              6.16,
+              9.175
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              9.437
+            ],
+            "Final composite": [
+              6.685,
+              9.699
+            ]
+          }
+        },
+        {
+          "mode": "half",
+          "late": 0,
+          "elapsedMs": 10006.9,
+          "drainMs": 7.6,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.5,
+              1.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              5.833,
+              7.209
+            ],
+            "geometry": [
+              2.294,
+              3.801
+            ],
+            "lighting": [
+              3.604,
+              5.898
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              3.998,
+              6.095
+            ],
+            "Final composite": [
+              4.194,
+              6.291
+            ]
+          }
+        },
+        {
+          "mode": "noDirect",
+          "late": 0,
+          "elapsedMs": 10004.3,
+          "drainMs": 4.2,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.5,
+              2.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              4.391,
+              6.291
+            ],
+            "geometry": [
+              2.523,
+              4.391
+            ],
+            "lighting": [
+              2.294,
+              4.653
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              2.49,
+              4.85
+            ],
+            "Final composite": [
+              2.818,
+              5.308
+            ]
+          }
+        },
+        {
+          "mode": "noPointFilter",
+          "late": 0,
+          "elapsedMs": 10009.1,
+          "drainMs": 10,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.5,
+              1.9
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.012,
+              9.83
+            ],
+            "geometry": [
+              2.359,
+              4.588
+            ],
+            "lighting": [
+              5.243,
+              8.258
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              5.571,
+              8.389
+            ],
+            "Final composite": [
+              5.964,
+              8.716
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "half",
+          "late": 0,
+          "elapsedMs": 10002.7,
+          "drainMs": 4.7,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.4,
+              2.2
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.029,
+              8.389
+            ],
+            "geometry": [
+              1.54,
+              4.129
+            ],
+            "lighting": [
+              4.194,
+              6.947
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              4.653,
+              7.34
+            ],
+            "Final composite": [
+              4.915,
+              7.602
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10014.4,
+          "drainMs": 15.5,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.537,
+              12.517
+            ],
+            "geometry": [
+              1.245,
+              2.884
+            ],
+            "lighting": [
+              6.488,
+              11.076
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.75,
+              11.141
+            ],
+            "Final composite": [
+              7.012,
+              11.338
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10010.8,
+          "drainMs": 10.1,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              1.2,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10009,
+          "drainMs": 9.5,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.2,
+              1.3
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.799,
+              12.845
+            ],
+            "geometry": [
+              1.18,
+              1.769
+            ],
+            "lighting": [
+              6.75,
+              11.731
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.947,
+              11.731
+            ],
+            "Final composite": [
+              7.34,
+              12.059
+            ]
+          }
+        },
+        {
+          "mode": "noPointFilter",
+          "late": 0,
+          "elapsedMs": 10010.7,
+          "drainMs": 11.1,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.2,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              10.682
+            ],
+            "geometry": [
+              1.507,
+              1.901
+            ],
+            "lighting": [
+              5.702,
+              9.306
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.095,
+              9.437
+            ],
+            "Final composite": [
+              6.488,
+              9.765
+            ]
+          }
+        },
+        {
+          "mode": "noDirect",
+          "late": 0,
+          "elapsedMs": 10005.2,
+          "drainMs": 5.3,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.2,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              3.015,
+              5.046
+            ],
+            "geometry": [
+              1.704,
+              1.835
+            ],
+            "lighting": [
+              1.966,
+              3.08
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              1.966,
+              3.146
+            ],
+            "Final composite": [
+              2.294,
+              4.063
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "noDirect",
+          "late": 0,
+          "elapsedMs": 10004.2,
+          "drainMs": 4.5,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.2,
+              1.3
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              2.949,
+              4.26
+            ],
+            "geometry": [
+              1.638,
+              1.835
+            ],
+            "lighting": [
+              1.966,
+              2.425
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              1.966,
+              3.146
+            ],
+            "Final composite": [
+              2.228,
+              3.539
+            ]
+          }
+        },
+        {
+          "mode": "noPointFilter",
+          "late": 0,
+          "elapsedMs": 10005.5,
+          "drainMs": 6.6,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.39,
+              10.42
+            ],
+            "geometry": [
+              1.18,
+              1.704
+            ],
+            "lighting": [
+              5.177,
+              9.241
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              5.439,
+              9.372
+            ],
+            "Final composite": [
+              5.767,
+              9.699
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10009.3,
+          "drainMs": 9.7,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.471,
+              12.386
+            ],
+            "geometry": [
+              1.049,
+              1.376
+            ],
+            "lighting": [
+              6.619,
+              11.272
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.685,
+              11.403
+            ],
+            "Final composite": [
+              6.881,
+              11.731
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10008,
+          "drainMs": 7.4,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              1.2,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10010.8,
+          "drainMs": 12.2,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.406,
+              13.173
+            ],
+            "geometry": [
+              1.049,
+              1.376
+            ],
+            "lighting": [
+              6.554,
+              11.272
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.75,
+              11.993
+            ],
+            "Final composite": [
+              6.881,
+              12.452
+            ]
+          }
+        },
+        {
+          "mode": "half",
+          "late": 0,
+          "elapsedMs": 10005,
+          "drainMs": 5.4,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              1.3,
+              1.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              3.867,
+              6.16
+            ],
+            "geometry": [
+              0.918,
+              0.983
+            ],
+            "lighting": [
+              3.146,
+              3.473
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "point0": [
+              0,
+              0
+            ],
+            "point1": [
+              0,
+              0
+            ],
+            "spot": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              3.146,
+              5.374
+            ],
+            "Final composite": [
+              3.211,
+              5.505
+            ]
+          }
+        }
+      ]
+    ]
+  },
+  "arena": {
+    "product": "Chrome/159.0.8154.113",
+    "adapter": "metal-3",
+    "inputs": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "coverage": {
+      "narrow": 43114,
+      "base": 512457
+    },
+    "hashes": {
+      "plain": "d30e72bb1bcf9f21dca9d3755688ad967f0437d7a9386c290840e0b27ac316a0",
+      "base": "d30e72bb1bcf9f21dca9d3755688ad967f0437d7a9386c290840e0b27ac316a0",
+      "single": "1d8cd08320d603492e8adda284efb05fdea3ff1175b73f6ed0b21e3d601863f4",
+      "narrow": "9554ec087b7c541492b0a5bbb0785f2632d358c0c024484e7c40a51f2a151aee",
+      "legacy": "518fb22150afdad24c4308535adaabaf38fede1a12414099c286b8ee60019423",
+      "mixed": "1b563b83e0344a0625f7b7934d5c2c75f18d70a1c085c63789a4ebfb5544f9cd",
+      "unshadowed": "6a6b2baeb37d307ff1bd38fd6df7d4199f9a1898b9d456a240aa8db78cb93613",
+      "noBloom": "d30e72bb1bcf9f21dca9d3755688ad967f0437d7a9386c290840e0b27ac316a0",
+      "noParticles": "6fc8b6598e76bacae1c2104db4ccc118eddfeea20fcfa5324abab7ca02b1630a",
+      "repeat": "d30e72bb1bcf9f21dca9d3755688ad967f0437d7a9386c290840e0b27ac316a0"
+    },
+    "summary": {
+      "plain": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.7
+        },
+        "late": 0,
+        "writes": {
+          "draws": 112,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          1,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              -0.1,
+              0,
+              0
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0.1
+            ]
+          }
+        }
+      },
+      "base": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.7,
+          "frame": 11.502,
+          "geometry": 0.655,
+          "lighting": 6.423,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 5.735,
+          "Transparent": 6.423,
+          "Bloom blur": 10.879,
+          "Final composite": 10.617
+        },
+        "late": 0,
+        "writes": {
+          "draws": 112,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        }
+      },
+      "single": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.7,
+          "frame": 10.289,
+          "geometry": 0.655,
+          "lighting": 3.08,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 3.277,
+          "Transparent": 3.211,
+          "Bloom blur": 9.634,
+          "Final composite": 9.437
+        },
+        "late": 0,
+        "writes": {
+          "draws": 112,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          4
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0.1,
+              -0.1,
+              0,
+              0
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0.1,
+              -0.1,
+              0,
+              0.1
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": -1.442,
+            "reverse": -1.18,
+            "verdict": "lower",
+            "pairs": [
+              -1.442,
+              -1.114,
+              -1.245,
+              -1.048,
+              -1.704,
+              -1.18
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": -3.343,
+            "reverse": -3.343,
+            "verdict": "lower",
+            "pairs": [
+              -3.343,
+              -3.343,
+              -3.343,
+              -3.343,
+              -3.343,
+              -3.343
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": -1.376,
+            "reverse": -1.114,
+            "verdict": "lower",
+            "pairs": [
+              -1.376,
+              -1.048,
+              -1.179,
+              -0.983,
+              -1.638,
+              -1.114
+            ]
+          }
+        }
+      },
+      "narrow": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.75,
+          "frame": 11.37,
+          "geometry": 0.655,
+          "lighting": 5.112,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 4.981,
+          "Transparent": 5.177,
+          "Bloom blur": 10.715,
+          "Final composite": 10.486
+        },
+        "late": 0,
+        "writes": {
+          "draws": 112,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          4
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": -0.1,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.1,
+              0,
+              0,
+              -0.1,
+              0,
+              0.1
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0.1,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.1,
+              0,
+              0.1,
+              -0.1,
+              0.1,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": -0.59,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.59,
+              0,
+              -0.393,
+              0.262,
+              -0.59,
+              0.065
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": -1.311,
+            "reverse": -1.311,
+            "verdict": "lower",
+            "pairs": [
+              -1.311,
+              -1.311,
+              -1.311,
+              -1.311,
+              -1.311,
+              -1.311
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": -0.524,
+            "reverse": 0.066,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.524,
+              0.131,
+              -0.393,
+              0.131,
+              -0.59,
+              0.066
+            ]
+          }
+        }
+      },
+      "legacy": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.75,
+          "frame": 11.534,
+          "geometry": 0.655,
+          "lighting": 5.636,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 5.276,
+          "Transparent": 5.702,
+          "Bloom blur": 10.78,
+          "Final composite": 10.649
+        },
+        "late": 1,
+        "writes": {
+          "draws": 112,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": -0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.1,
+              0,
+              0.1,
+              -0.1,
+              0.1,
+              0
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.1,
+              0.1,
+              0,
+              -0.1,
+              0.1,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": 0.196,
+            "reverse": -0.131,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.328,
+              -0.131,
+              -0.065,
+              0.328,
+              -0.263,
+              0.196
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": -0.787,
+            "reverse": -0.787,
+            "verdict": "lower",
+            "pairs": [
+              -0.721,
+              -0.721,
+              -0.787,
+              -0.787,
+              -0.787,
+              -0.787
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": 0.197,
+            "reverse": -0.131,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.262,
+              -0.131,
+              -0.065,
+              0.262,
+              -0.197,
+              0.197
+            ]
+          }
+        }
+      },
+      "mixed": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.7,
+          "frame": 11.502,
+          "geometry": 0.655,
+          "lighting": 6.423,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 5.636,
+          "Transparent": 6.423,
+          "Bloom blur": 10.846,
+          "Final composite": 10.617
+        },
+        "late": 0,
+        "writes": {
+          "draws": 114,
+          "indexed": 86,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0.1,
+              0,
+              -0.1,
+              0,
+              0
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0.1,
+              0,
+              0,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": 0,
+            "reverse": -0.065,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.131,
+              -0.065,
+              0,
+              0.197,
+              -0.328,
+              0
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": -0.065,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.131,
+              0,
+              0,
+              0.131,
+              -0.262,
+              -0.065
+            ]
+          }
+        }
+      },
+      "unshadowed": {
+        "medianP95": {
+          "host": 0.5,
+          "interval": 16.7,
+          "frame": 11.272,
+          "geometry": 0.655,
+          "lighting": 5.505,
+          "shadows": 0,
+          "Decals": 0,
+          "Unlit": 5.112,
+          "Transparent": 5.505,
+          "Bloom blur": 10.617,
+          "Final composite": 10.551
+        },
+        "late": 0,
+        "writes": {
+          "draws": 29,
+          "indexed": 1,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": -0.3,
+            "reverse": -0.2,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.3,
+              -0.1,
+              -0.2,
+              -0.3,
+              -0.2,
+              -0.2
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0.1,
+              0,
+              -0.1,
+              0,
+              0.1
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": -0.131,
+            "reverse": -0.131,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.524,
+              -0.131,
+              -0.131,
+              -0.131,
+              -0.656,
+              -0.066
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": -0.918,
+            "reverse": -0.918,
+            "verdict": "lower",
+            "pairs": [
+              -0.918,
+              -0.918,
+              -0.918,
+              -0.918,
+              -0.918,
+              -0.918
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": -0.721,
+            "reverse": -0.721,
+            "verdict": "lower",
+            "pairs": [
+              -0.721,
+              -0.721,
+              -0.721,
+              -0.721,
+              -0.721,
+              -0.721
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": 0.066,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              -0.262,
+              0,
+              0,
+              0.066,
+              -0.524,
+              0.131
+            ]
+          }
+        }
+      },
+      "noBloom": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.7,
+          "frame": 7.34,
+          "geometry": 0.655,
+          "lighting": 6.423,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 6.685,
+          "Transparent": 6.619,
+          "Final composite": 6.947
+        },
+        "late": 0,
+        "writes": {
+          "draws": 102,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.1,
+              0,
+              0,
+              -0.1,
+              0,
+              0
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0.1,
+              0,
+              0.1,
+              -0.1,
+              0,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": -4.063,
+            "reverse": -4.194,
+            "verdict": "lower",
+            "pairs": [
+              -4.391,
+              -4.063,
+              -4.194,
+              -3.932,
+              -4.522,
+              -4.063
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": -3.604,
+            "reverse": -3.735,
+            "verdict": "lower",
+            "pairs": [
+              -3.932,
+              -3.67,
+              -3.735,
+              -3.473,
+              -4.063,
+              -3.604
+            ]
+          }
+        }
+      },
+      "noParticles": {
+        "medianP95": {
+          "host": 0.4,
+          "interval": 16.7,
+          "frame": 7.34,
+          "geometry": 0.655,
+          "lighting": 6.423,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 0,
+          "Transparent": 6.423,
+          "Final composite": 6.947
+        },
+        "late": 0,
+        "writes": {
+          "draws": 86,
+          "indexed": 84,
+          "bufferWrites": 3,
+          "bufferBytes": 24476,
+          "textureWrites": 0
+        },
+        "baseFirst": [
+          0,
+          3,
+          5
+        ],
+        "deltas": {
+          "host": {
+            "noise": 0.2,
+            "forward": -0.4,
+            "reverse": -0.3,
+            "verdict": "lower",
+            "pairs": [
+              -0.4,
+              -0.2,
+              -0.3,
+              -0.4,
+              -0.3,
+              -0.2
+            ]
+          },
+          "interval": {
+            "noise": 0.1,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0.1,
+              0,
+              0,
+              0
+            ]
+          },
+          "frame": {
+            "noise": 0.459,
+            "forward": -4.129,
+            "reverse": -4.194,
+            "verdict": "lower",
+            "pairs": [
+              -4.391,
+              -4.063,
+              -4.194,
+              -3.932,
+              -4.588,
+              -4.129
+            ]
+          },
+          "lighting": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "geometry": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "shadows": {
+            "noise": 0,
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive",
+            "pairs": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          "Final composite": {
+            "noise": 0.393,
+            "forward": -3.604,
+            "reverse": -3.735,
+            "verdict": "lower",
+            "pairs": [
+              -3.866,
+              -3.604,
+              -3.735,
+              -3.473,
+              -4.063,
+              -3.604
+            ]
+          }
+        }
+      },
+      "repeat": {
+        "medianP95": {
+          "host": 0.7,
+          "interval": 16.7,
+          "frame": 11.469,
+          "geometry": 0.655,
+          "lighting": 6.423,
+          "shadows": 0.721,
+          "point0": 0.721,
+          "Decals": 0,
+          "Unlit": 5.604,
+          "Transparent": 6.423,
+          "Bloom blur": 10.846,
+          "Final composite": 10.584
+        },
+        "late": 0,
+        "writes": {
+          "draws": 112,
+          "indexed": 84,
+          "bufferWrites": 35,
+          "bufferBytes": 89788,
+          "textureWrites": 0
+        }
+      }
+    },
+    "targets": {
+      "base": {
+        "colorBytes": 82320000,
+        "depthPixels": 1470000
+      }
+    },
+    "shadowBytes": 33554432,
+    "lightBytes": 2224,
+    "trials": [
+      [
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10013.7,
+          "drainMs": 14.1,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10013.6,
+          "drainMs": 14.5,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.731
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.374,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.767
+            ],
+            "Transparent": [
+              5.439,
+              6.488
+            ],
+            "Bloom blur": [
+              4.85,
+              11.076
+            ],
+            "Final composite": [
+              6.816,
+              10.813
+            ]
+          }
+        },
+        {
+          "mode": "single",
+          "late": 0,
+          "elapsedMs": 10010.2,
+          "drainMs": 10.5,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              4.784,
+              10.289
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              2.949,
+              3.08
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.147,
+              3.277
+            ],
+            "Transparent": [
+              2.949,
+              3.277
+            ],
+            "Bloom blur": [
+              4.194,
+              9.699
+            ],
+            "Final composite": [
+              4.194,
+              9.437
+            ]
+          }
+        },
+        {
+          "mode": "narrow",
+          "late": 0,
+          "elapsedMs": 10012.8,
+          "drainMs": 11.2,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.029,
+              11.141
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              4.719,
+              5.112
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.737,
+              4.85
+            ],
+            "Transparent": [
+              4.784,
+              5.177
+            ],
+            "Bloom blur": [
+              4.293,
+              10.551
+            ],
+            "Final composite": [
+              5.571,
+              10.289
+            ]
+          }
+        },
+        {
+          "mode": "legacy",
+          "late": 0,
+          "elapsedMs": 10011.9,
+          "drainMs": 12,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.554,
+              11.403
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              5.702
+            ],
+            "shadows": [
+              0.59,
+              0.721
+            ],
+            "point0": [
+              0.59,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.243
+            ],
+            "Transparent": [
+              5.308,
+              5.702
+            ],
+            "Bloom blur": [
+              4.588,
+              10.748
+            ],
+            "Final composite": [
+              6.16,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "mixed",
+          "late": 0,
+          "elapsedMs": 10014.2,
+          "drainMs": 14.9,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.143,
+              11.6
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.505,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.439
+            ],
+            "Transparent": [
+              5.603,
+              6.423
+            ],
+            "Bloom blur": [
+              4.489,
+              10.879
+            ],
+            "Final composite": [
+              6.685,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "unshadowed",
+          "late": 0,
+          "elapsedMs": 10015.7,
+          "drainMs": 14.1,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.226,
+              11.207
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.341,
+              5.505
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.999,
+              5.112
+            ],
+            "Transparent": [
+              5.308,
+              5.505
+            ],
+            "Bloom blur": [
+              4.588,
+              10.551
+            ],
+            "Final composite": [
+              5.931,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "noBloom",
+          "late": 0,
+          "elapsedMs": 10007.8,
+          "drainMs": 8.2,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.9
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.143,
+              7.34
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              4.784,
+              6.685
+            ],
+            "Transparent": [
+              6.423,
+              6.619
+            ],
+            "Final composite": [
+              6.685,
+              6.881
+            ]
+          }
+        },
+        {
+          "mode": "noParticles",
+          "late": 0,
+          "elapsedMs": 10009.9,
+          "drainMs": 8.3,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.3,
+              0.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              6.423
+            ],
+            "Final composite": [
+              6.816,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10009.8,
+          "drainMs": 12.2,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.534
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.571
+            ],
+            "Transparent": [
+              5.374,
+              6.423
+            ],
+            "Bloom blur": [
+              4.85,
+              10.879
+            ],
+            "Final composite": [
+              6.816,
+              10.682
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10015.6,
+          "drainMs": 13.7,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.9
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.338
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.341,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.195,
+              5.571
+            ],
+            "Transparent": [
+              5.439,
+              6.423
+            ],
+            "Bloom blur": [
+              4.85,
+              10.748
+            ],
+            "Final composite": [
+              6.783,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "noParticles",
+          "late": 0,
+          "elapsedMs": 10008,
+          "drainMs": 8.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              6.423
+            ],
+            "Final composite": [
+              6.75,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "noBloom",
+          "late": 0,
+          "elapsedMs": 10009.6,
+          "drainMs": 8.3,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.143,
+              7.34
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              4.882,
+              6.685
+            ],
+            "Transparent": [
+              6.423,
+              6.619
+            ],
+            "Final composite": [
+              6.75,
+              6.881
+            ]
+          }
+        },
+        {
+          "mode": "unshadowed",
+          "late": 0,
+          "elapsedMs": 10013.5,
+          "drainMs": 14.1,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              0.4,
+              0.6
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.226,
+              11.272
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.341,
+              5.505
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.999,
+              5.112
+            ],
+            "Transparent": [
+              5.374,
+              5.505
+            ],
+            "Bloom blur": [
+              4.719,
+              10.551
+            ],
+            "Final composite": [
+              5.964,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "mixed",
+          "late": 0,
+          "elapsedMs": 10014,
+          "drainMs": 12.3,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.143,
+              11.338
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.308,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.767
+            ],
+            "Transparent": [
+              5.439,
+              6.423
+            ],
+            "Bloom blur": [
+              4.588,
+              10.748
+            ],
+            "Final composite": [
+              6.685,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "legacy",
+          "late": 1,
+          "elapsedMs": 10049,
+          "drainMs": 14,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.554,
+              11.272
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              5.702
+            ],
+            "shadows": [
+              0.59,
+              0.721
+            ],
+            "point0": [
+              0.59,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.177
+            ],
+            "Transparent": [
+              5.308,
+              5.702
+            ],
+            "Bloom blur": [
+              4.358,
+              10.682
+            ],
+            "Final composite": [
+              6.095,
+              10.42
+            ]
+          }
+        },
+        {
+          "mode": "narrow",
+          "late": 0,
+          "elapsedMs": 10014.9,
+          "drainMs": 13.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.029,
+              11.403
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              4.719,
+              5.112
+            ],
+            "shadows": [
+              0.59,
+              0.721
+            ],
+            "point0": [
+              0.59,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.769,
+              5.177
+            ],
+            "Transparent": [
+              4.817,
+              5.177
+            ],
+            "Bloom blur": [
+              4.489,
+              10.879
+            ],
+            "Final composite": [
+              5.636,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "single",
+          "late": 0,
+          "elapsedMs": 10010.2,
+          "drainMs": 11.7,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              4.325,
+              10.289
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              2.949,
+              3.08
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.114,
+              3.277
+            ],
+            "Transparent": [
+              2.949,
+              3.211
+            ],
+            "Bloom blur": [
+              3.572,
+              9.634
+            ],
+            "Final composite": [
+              3.572,
+              9.503
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10012.4,
+          "drainMs": 14,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.403
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.833
+            ],
+            "Transparent": [
+              5.308,
+              6.423
+            ],
+            "Bloom blur": [
+              4.981,
+              10.682
+            ],
+            "Final composite": [
+              6.881,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10012,
+          "drainMs": 12.3,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "single",
+          "late": 0,
+          "elapsedMs": 10008.6,
+          "drainMs": 10.8,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              4.325,
+              10.289
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              2.949,
+              3.08
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.049,
+              3.277
+            ],
+            "Transparent": [
+              2.949,
+              3.211
+            ],
+            "Bloom blur": [
+              3.703,
+              9.699
+            ],
+            "Final composite": [
+              3.604,
+              9.503
+            ]
+          }
+        },
+        {
+          "mode": "narrow",
+          "late": 0,
+          "elapsedMs": 10011.2,
+          "drainMs": 11.7,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              5.833,
+              11.141
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              4.653,
+              5.112
+            ],
+            "shadows": [
+              0.59,
+              0.721
+            ],
+            "point0": [
+              0.59,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.769,
+              4.719
+            ],
+            "Transparent": [
+              4.719,
+              5.177
+            ],
+            "Bloom blur": [
+              4.26,
+              10.551
+            ],
+            "Final composite": [
+              5.439,
+              10.289
+            ]
+          }
+        },
+        {
+          "mode": "legacy",
+          "late": 0,
+          "elapsedMs": 10011.4,
+          "drainMs": 11.9,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.423,
+              11.469
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.177,
+              5.636
+            ],
+            "shadows": [
+              0.59,
+              0.721
+            ],
+            "point0": [
+              0.59,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.177
+            ],
+            "Transparent": [
+              5.243,
+              5.636
+            ],
+            "Bloom blur": [
+              4.456,
+              10.748
+            ],
+            "Final composite": [
+              5.964,
+              10.617
+            ]
+          }
+        },
+        {
+          "mode": "mixed",
+          "late": 0,
+          "elapsedMs": 10014.9,
+          "drainMs": 14.9,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.012,
+              11.534
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.472,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.195,
+              5.636
+            ],
+            "Transparent": [
+              5.571,
+              6.423
+            ],
+            "Bloom blur": [
+              4.784,
+              10.879
+            ],
+            "Final composite": [
+              6.619,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "unshadowed",
+          "late": 0,
+          "elapsedMs": 10010.3,
+          "drainMs": 12.4,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.226,
+              11.403
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.439,
+              5.505
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.999,
+              5.243
+            ],
+            "Transparent": [
+              5.374,
+              5.505
+            ],
+            "Bloom blur": [
+              4.456,
+              10.748
+            ],
+            "Final composite": [
+              5.964,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "noBloom",
+          "late": 0,
+          "elapsedMs": 10008,
+          "drainMs": 8.3,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.209,
+              7.34
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              4.653,
+              6.685
+            ],
+            "Transparent": [
+              6.423,
+              6.619
+            ],
+            "Final composite": [
+              6.75,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "noParticles",
+          "late": 0,
+          "elapsedMs": 10005.9,
+          "drainMs": 8.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.3,
+              0.4
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.274,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              6.423
+            ],
+            "Final composite": [
+              6.816,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10012,
+          "drainMs": 12.5,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.338
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.145,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.261,
+              5.636
+            ],
+            "Transparent": [
+              5.276,
+              6.423
+            ],
+            "Bloom blur": [
+              5.112,
+              10.617
+            ],
+            "Final composite": [
+              6.881,
+              10.486
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10012,
+          "drainMs": 12.5,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10016.8,
+          "drainMs": 15.2,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.534
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.505,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.767
+            ],
+            "Transparent": [
+              5.571,
+              6.488
+            ],
+            "Bloom blur": [
+              4.751,
+              10.945
+            ],
+            "Final composite": [
+              6.881,
+              10.682
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10014.7,
+          "drainMs": 14.7,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.274,
+              11.272
+            ],
+            "geometry": [
+              0.459,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.636
+            ],
+            "Transparent": [
+              5.341,
+              6.423
+            ],
+            "Bloom blur": [
+              5.21,
+              10.682
+            ],
+            "Final composite": [
+              6.816,
+              10.42
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10014.5,
+          "drainMs": 12.7,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10014.3,
+          "drainMs": 12.7,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.469
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.374,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.702
+            ],
+            "Transparent": [
+              5.505,
+              6.423
+            ],
+            "Bloom blur": [
+              4.817,
+              10.813
+            ],
+            "Final composite": [
+              6.816,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "noParticles",
+          "late": 0,
+          "elapsedMs": 10006,
+          "drainMs": 6.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.3,
+              0.4
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.274,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.721,
+              0.721
+            ],
+            "point0": [
+              0.721,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              6.423
+            ],
+            "Final composite": [
+              6.816,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "noBloom",
+          "late": 0,
+          "elapsedMs": 10007.2,
+          "drainMs": 7.1,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.291,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              4.62,
+              6.619
+            ],
+            "Transparent": [
+              6.423,
+              6.619
+            ],
+            "Final composite": [
+              6.816,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "unshadowed",
+          "late": 0,
+          "elapsedMs": 10011,
+          "drainMs": 11.4,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.291,
+              11.141
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.439,
+              5.505
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.308
+            ],
+            "Transparent": [
+              5.374,
+              5.505
+            ],
+            "Bloom blur": [
+              4.424,
+              10.617
+            ],
+            "Final composite": [
+              5.964,
+              10.486
+            ]
+          }
+        },
+        {
+          "mode": "mixed",
+          "late": 0,
+          "elapsedMs": 10014.7,
+          "drainMs": 15.1,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              7.209,
+              11.469
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.374,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.636
+            ],
+            "Transparent": [
+              5.439,
+              6.423
+            ],
+            "Bloom blur": [
+              4.522,
+              10.813
+            ],
+            "Final composite": [
+              6.75,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "legacy",
+          "late": 0,
+          "elapsedMs": 10014.5,
+          "drainMs": 14.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.554,
+              11.6
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              5.636
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.439
+            ],
+            "Transparent": [
+              5.308,
+              5.702
+            ],
+            "Bloom blur": [
+              4.489,
+              10.813
+            ],
+            "Final composite": [
+              6.128,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "narrow",
+          "late": 0,
+          "elapsedMs": 10013.1,
+          "drainMs": 13.5,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.45,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.029,
+              11.534
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              4.719,
+              5.112
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.769,
+              5.112
+            ],
+            "Transparent": [
+              4.915,
+              5.177
+            ],
+            "Bloom blur": [
+              4.194,
+              10.748
+            ],
+            "Final composite": [
+              5.636,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "single",
+          "late": 0,
+          "elapsedMs": 10009.3,
+          "drainMs": 11.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              4.653,
+              10.224
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              2.949,
+              3.08
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.049,
+              3.277
+            ],
+            "Transparent": [
+              2.949,
+              3.211
+            ],
+            "Bloom blur": [
+              4.03,
+              9.634
+            ],
+            "Final composite": [
+              3.899,
+              9.437
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "legacy",
+          "late": 0,
+          "elapsedMs": 10014.3,
+          "drainMs": 13.8,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.554,
+              11.665
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              5.636
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.505
+            ],
+            "Transparent": [
+              5.308,
+              5.702
+            ],
+            "Bloom blur": [
+              4.62,
+              11.076
+            ],
+            "Final composite": [
+              6.095,
+              10.813
+            ]
+          }
+        },
+        {
+          "mode": "mixed",
+          "late": 0,
+          "elapsedMs": 10013.4,
+          "drainMs": 13.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              11.6
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.702
+            ],
+            "Transparent": [
+              5.374,
+              6.423
+            ],
+            "Bloom blur": [
+              4.686,
+              10.879
+            ],
+            "Final composite": [
+              6.75,
+              10.748
+            ]
+          }
+        },
+        {
+          "mode": "unshadowed",
+          "late": 0,
+          "elapsedMs": 10012.9,
+          "drainMs": 13.3,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.226,
+              11.272
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.374,
+              5.505
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.032,
+              4.981
+            ],
+            "Transparent": [
+              5.308,
+              5.505
+            ],
+            "Bloom blur": [
+              4.391,
+              10.617
+            ],
+            "Final composite": [
+              5.964,
+              10.486
+            ]
+          }
+        },
+        {
+          "mode": "noBloom",
+          "late": 0,
+          "elapsedMs": 10006.1,
+          "drainMs": 8.3,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              7.406
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.291,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              4.751,
+              6.685
+            ],
+            "Transparent": [
+              6.39,
+              6.619
+            ],
+            "Final composite": [
+              6.75,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "noParticles",
+          "late": 0,
+          "elapsedMs": 10008.2,
+          "drainMs": 8.2,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.3,
+              0.4
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              6.423
+            ],
+            "Final composite": [
+              6.75,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10014.1,
+          "drainMs": 14.5,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.469
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.571
+            ],
+            "Transparent": [
+              5.374,
+              6.423
+            ],
+            "Bloom blur": [
+              4.915,
+              10.879
+            ],
+            "Final composite": [
+              6.816,
+              10.617
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10012.5,
+          "drainMs": 13.8,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10011.2,
+          "drainMs": 13.6,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.928
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.112,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.636
+            ],
+            "Transparent": [
+              5.276,
+              6.423
+            ],
+            "Bloom blur": [
+              4.653,
+              11.207
+            ],
+            "Final composite": [
+              6.881,
+              11.01
+            ]
+          }
+        },
+        {
+          "mode": "single",
+          "late": 0,
+          "elapsedMs": 10011.3,
+          "drainMs": 11.4,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              4.489,
+              10.224
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              2.949,
+              3.08
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.114,
+              3.277
+            ],
+            "Transparent": [
+              2.949,
+              3.211
+            ],
+            "Bloom blur": [
+              3.834,
+              9.634
+            ],
+            "Final composite": [
+              3.768,
+              9.372
+            ]
+          }
+        },
+        {
+          "mode": "narrow",
+          "late": 0,
+          "elapsedMs": 10014.3,
+          "drainMs": 14,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.029,
+              11.338
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              4.719,
+              5.112
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.769,
+              4.85
+            ],
+            "Transparent": [
+              4.784,
+              5.112
+            ],
+            "Bloom blur": [
+              4.325,
+              10.682
+            ],
+            "Final composite": [
+              5.571,
+              10.42
+            ]
+          }
+        }
+      ],
+      [
+        {
+          "mode": "narrow",
+          "late": 0,
+          "elapsedMs": 10011.3,
+          "drainMs": 11.7,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.5,
+              0.8
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.029,
+              11.534
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              4.784,
+              5.112
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.769,
+              5.243
+            ],
+            "Transparent": [
+              4.85,
+              5.177
+            ],
+            "Bloom blur": [
+              4.129,
+              10.945
+            ],
+            "Final composite": [
+              5.571,
+              10.617
+            ]
+          }
+        },
+        {
+          "mode": "single",
+          "late": 0,
+          "elapsedMs": 10009.1,
+          "drainMs": 10.9,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              4.522,
+              10.289
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              2.949,
+              3.08
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.049,
+              3.277
+            ],
+            "Transparent": [
+              2.949,
+              3.211
+            ],
+            "Bloom blur": [
+              3.932,
+              9.634
+            ],
+            "Final composite": [
+              3.834,
+              9.437
+            ]
+          }
+        },
+        {
+          "mode": "base",
+          "late": 0,
+          "elapsedMs": 10011,
+          "drainMs": 11.6,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              11.469
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.308,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.195,
+              5.702
+            ],
+            "Transparent": [
+              5.374,
+              6.423
+            ],
+            "Bloom blur": [
+              4.784,
+              10.813
+            ],
+            "Final composite": [
+              6.816,
+              10.551
+            ]
+          }
+        },
+        {
+          "mode": "plain",
+          "late": 0,
+          "elapsedMs": 10011.2,
+          "drainMs": 11.6,
+          "rebuilds": null,
+          "times": {
+            "host": [
+              0.5,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ]
+          }
+        },
+        {
+          "mode": "repeat",
+          "late": 0,
+          "elapsedMs": 10012.2,
+          "drainMs": 14.8,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.34,
+              11.6
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.177,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.195,
+              5.767
+            ],
+            "Transparent": [
+              5.308,
+              6.423
+            ],
+            "Bloom blur": [
+              4.555,
+              10.945
+            ],
+            "Final composite": [
+              6.881,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "noParticles",
+          "late": 0,
+          "elapsedMs": 10007.1,
+          "drainMs": 8.2,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              7.34
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              0,
+              0
+            ],
+            "Transparent": [
+              6.357,
+              6.423
+            ],
+            "Final composite": [
+              6.75,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "noBloom",
+          "late": 0,
+          "elapsedMs": 10007.6,
+          "drainMs": 8.1,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.274,
+              7.406
+            ],
+            "geometry": [
+              0.655,
+              0.655
+            ],
+            "lighting": [
+              6.357,
+              6.423
+            ],
+            "shadows": [
+              0.655,
+              0.721
+            ],
+            "point0": [
+              0.655,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              4.817,
+              6.685
+            ],
+            "Transparent": [
+              6.423,
+              6.619
+            ],
+            "Final composite": [
+              6.816,
+              6.947
+            ]
+          }
+        },
+        {
+          "mode": "unshadowed",
+          "late": 0,
+          "elapsedMs": 10012,
+          "drainMs": 12.5,
+          "rebuilds": 0,
+          "times": {
+            "host": [
+              0.3,
+              0.5
+            ],
+            "interval": [
+              16.7,
+              16.8
+            ],
+            "frame": [
+              6.226,
+              11.403
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.439,
+              5.505
+            ],
+            "shadows": [
+              0,
+              0
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.966,
+              5.046
+            ],
+            "Transparent": [
+              5.374,
+              5.505
+            ],
+            "Bloom blur": [
+              4.522,
+              10.748
+            ],
+            "Final composite": [
+              5.964,
+              10.682
+            ]
+          }
+        },
+        {
+          "mode": "mixed",
+          "late": 0,
+          "elapsedMs": 10012.1,
+          "drainMs": 12.6,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.4,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              7.209,
+              11.469
+            ],
+            "geometry": [
+              0.524,
+              0.655
+            ],
+            "lighting": [
+              5.243,
+              6.423
+            ],
+            "shadows": [
+              0.524,
+              0.721
+            ],
+            "point0": [
+              0.524,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              2.228,
+              5.636
+            ],
+            "Transparent": [
+              5.374,
+              6.423
+            ],
+            "Bloom blur": [
+              4.751,
+              10.617
+            ],
+            "Final composite": [
+              6.75,
+              10.486
+            ]
+          }
+        },
+        {
+          "mode": "legacy",
+          "late": 0,
+          "elapsedMs": 10012.4,
+          "drainMs": 12.8,
+          "rebuilds": 600,
+          "times": {
+            "host": [
+              0.45,
+              0.7
+            ],
+            "interval": [
+              16.7,
+              16.7
+            ],
+            "frame": [
+              6.554,
+              11.665
+            ],
+            "geometry": [
+              0.59,
+              0.655
+            ],
+            "lighting": [
+              5.177,
+              5.636
+            ],
+            "shadows": [
+              0.59,
+              0.721
+            ],
+            "point0": [
+              0.59,
+              0.721
+            ],
+            "Decals": [
+              0,
+              0
+            ],
+            "Unlit": [
+              1.933,
+              5.308
+            ],
+            "Transparent": [
+              5.276,
+              5.702
+            ],
+            "Bloom blur": [
+              4.456,
+              11.01
+            ],
+            "Final composite": [
+              6.095,
+              10.748
+            ]
+          }
+        }
+      ]
+    ]
+  }
+}
