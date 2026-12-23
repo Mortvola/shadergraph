@@ -153,13 +153,14 @@ window.fixtureArena = async (name, smoke) => {
 };
 
 // Explicit completion points stand in for worker replies and pending asset loads.
-async function restart(renderer, device, canvas, draw, count, reference) {
+export async function restart(renderer, device, canvas, draw, count, reference, observe) {
   const input = new EventTarget();
   const probe = trackGeometry(device);
   const checkpoints = [];
   let accepted = 0, rejected = 0, requests = 0;
   try {
     for (let i = 0; i < count; i++) {
+      const peak = observe && probe.resetPeak();
       const scene = await build(renderer, loads.normal);
       let actor = scene.model.actors[0];
       const pending = [];
@@ -177,6 +178,7 @@ async function restart(renderer, device, canvas, draw, count, reference) {
       input.addEventListener('move', replan);
       for (let j = 0; j < 36; j++) await draw();
       check(canvas.toDataURL('image/webp', 0.97) === reference, 'Restart changed output');
+      observe?.(scene,probe,peak);
       input.dispatchEvent(new Event('move'));
       input.dispatchEvent(new Event('move'));
       await Promise.all(pending.splice(0).map(reply => Promise.resolve().then(reply)));

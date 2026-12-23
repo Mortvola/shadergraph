@@ -74,5 +74,5 @@ if (process.argv.includes('--particle-edits')) {
 } else if (process.argv.includes('--particles')) {
   await runBrowser('tests/performance/particles.mjs', measure, [omitFont], 'es');
 } else {
-  await runBrowser('tests/performance/properties.mjs', measure);
+  await runBrowser('tests/performance/properties.mjs', measure, [omitFont], 'es');
 }

@@ -58,6 +58,8 @@
     "test:fixtures": "node --test tests/performance/fixture.test.mjs && node tests/performance/fixture-results.mjs",
     "bench:scheduling": "node tests/performance/run-scheduling.mjs",
     "test:scheduling": "node --test tests/performance/scheduling.test.mjs && node tests/performance/schedule-results.mjs",
+    "bench:r9-review": "node tests/performance/run-r9-review.mjs",
+    "test:r9-review": "node --test tests/performance/review.test.mjs && node tests/performance/review-results.mjs",
     "bench:full-playback": "node tests/performance/run-full-playback.mjs",
     "bench:full-audit": "node tests/performance/run-full-audit.mjs",
     "test:full-study": "node --test tests/performance/full-study.test.mjs && node tests/performance/full-results.mjs",

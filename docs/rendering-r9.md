@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.8 complete · December 23, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9 complete · budgets partially met · December 23, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Repeat the frozen workload matrix and check long sessions and teardown for the [R9.9 final review](#r99--final-performance-and-regression-review).
+**Next step.** Carry the [R9.9 results and open costs](rendering-r9.9.md) into [G1 runtime architecture and recovery](game-restoration-and-shared-runtime.md#runtime-acceptance-checks).
 
 ## Starting evidence
 
@@ -132,6 +132,8 @@ Revisit the [R4.6 investigation](rendering-r4.md#timing-investigation-and-remain
 **Exit criteria.** Account for extra work during camera motion and distinguish scheduling delays from rendering cost. Report late frames and queue drain. Verify focus, camera controls, pause, resume, resize and capture behavior. Record any limits on measuring actual display latency.
 
 ### R9.9 — Final performance and regression review
+
+**Completed December 23, 2026.** The [final comparison](rendering-r9.9.md) reproduced the reference images and gameplay traces. Both revisions released tracked resources across 120 restarts each. Uploads fell across all 17 cases. The candidate met both normal timing limits in three of ten room cases and all seven synthetic arena cases.
 
 Repeat the frozen matrix against the unchanged baseline and the combined candidate. Include long sessions and clean teardown. Publish improvements, regressions, unresolved misses and recommendations for each optional effect. Transfer the arena, measurement contract and open issues to the shared runtime plan.
 

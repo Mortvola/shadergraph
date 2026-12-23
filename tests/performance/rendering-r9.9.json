@@ -1,0 +1,2946 @@
+{
+  "product": "Chrome/159.0.8154.113",
+  "adapter": "metal-3",
+  "revisions": {
+    "baseline": "d1a8a0250e41e44c4692739e11a2fd501bd5ddf4",
+    "candidate": "a46cd4f5494164b691b50b76de82ee39c123ea6d"
+  },
+  "budgets": {
+    "normal": {
+      "host": 5,
+      "frame": 16.67
+    },
+    "stress": {
+      "host": 10,
+      "frame": 33.33
+    }
+  },
+  "comparison": {
+    "control/still": {
+      "first": "baseline",
+      "host": 0.2,
+      "gpu": -0.262,
+      "late": 0,
+      "bytesSaved": 198960
+    },
+    "control/table": {
+      "first": "baseline",
+      "host": 0,
+      "gpu": -1.638,
+      "late": 0,
+      "bytesSaved": 185648
+    },
+    "control/camera": {
+      "first": "baseline",
+      "host": -0.1,
+      "gpu": 0.524,
+      "late": 0,
+      "bytesSaved": 198960
+    },
+    "direct/camera": {
+      "first": "candidate",
+      "host": -3.7,
+      "gpu": -0.59,
+      "late": 0,
+      "bytesSaved": 198960
+    },
+    "direct/table": {
+      "first": "candidate",
+      "host": -2.3,
+      "gpu": 0,
+      "late": -1,
+      "bytesSaved": 185648
+    },
+    "direct/still": {
+      "first": "candidate",
+      "host": -0.6,
+      "gpu": 0.524,
+      "late": 0,
+      "bytesSaved": 198960
+    },
+    "unassigned/table": {
+      "first": "baseline",
+      "host": -2.1,
+      "gpu": 1.901,
+      "late": 0,
+      "bytesSaved": 185648
+    },
+    "static/table": {
+      "first": "candidate",
+      "host": -0.5,
+      "gpu": -2.162,
+      "late": 0,
+      "bytesSaved": 185648
+    },
+    "probe/table": {
+      "first": "baseline",
+      "host": 0.5,
+      "gpu": 0.787,
+      "late": 0,
+      "bytesSaved": 185648
+    },
+    "full/table": {
+      "first": "candidate",
+      "host": 0,
+      "gpu": 0.066,
+      "late": 0,
+      "bytesSaved": 185648
+    },
+    "normal": {
+      "first": "baseline",
+      "host": 0,
+      "gpu": -0.196,
+      "late": 0,
+      "bytesSaved": 8228
+    },
+    "actors": {
+      "first": "candidate",
+      "host": 0,
+      "gpu": -0.131,
+      "late": 0,
+      "bytesSaved": 10212
+    },
+    "shots": {
+      "first": "baseline",
+      "host": 0,
+      "gpu": 0.065,
+      "late": 0,
+      "bytesSaved": 12260
+    },
+    "emitters": {
+      "first": "candidate",
+      "host": -0.1,
+      "gpu": 0.131,
+      "late": 0,
+      "bytesSaved": 23800
+    },
+    "lights": {
+      "first": "baseline",
+      "host": 0,
+      "gpu": -0.196,
+      "late": 0,
+      "bytesSaved": 8228
+    },
+    "stress": {
+      "first": "candidate",
+      "host": 0,
+      "gpu": -0.065,
+      "late": 0,
+      "bytesSaved": 29816
+    },
+    "overload": {
+      "first": "baseline",
+      "host": 0,
+      "gpu": -0.131,
+      "late": 0,
+      "bytesSaved": 85736
+    }
+  },
+  "baseline": {
+    "captures": {
+      "control": {
+        "inputs": "dce078dbae3a48341c0be384fedda140cf32475c53963e87575695e4830297e2",
+        "frames": [
+          "45b7d21902e50a722fd0c68a17fb526d878a081c557dac23f15029078e545bd4",
+          "4a4e8e24d8271d3596cc68fc9da03964a3239d32060fe7c846261a7e43d4beb9",
+          "95d4a1dfc24c2ddb2fd6945b6a38e09f6c5a026de117938baa8c211458983274"
+        ],
+        "coldMs": 4672.6,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 251,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "direct": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13"
+        ],
+        "coldMs": 15818.2,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "unassigned": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13"
+        ],
+        "coldMs": 17395.4,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "static": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13"
+        ],
+        "coldMs": 7105.1,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "probe": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "5818c9649576c9ff862f349e4687c12c32d67fe7f4eaeb61bc708844036ebbf5",
+          "ac5a263608ac615fdc1897327f761f6566dfd5c82d2ad7b8d36f68efac0e6a7c",
+          "b22c03e056480799c2219b3127fb1a39ac688597c1de77f25cd870999662309e"
+        ],
+        "coldMs": 5816.8,
+        "setup": {
+          "refreshMs": 100.2
+        },
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 21282816,
+            "allocatedBytes": 21282816,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "full": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "c121b2363ac3531422c76c7b8da0e2d0e224219cd7f0935265db5b13090a5b74",
+          "e0983c078c137083acb3700984c5d9b642beaefdf015a33a0a9248e4c4fd8f82",
+          "6533e9b13609c1fbd52bbe0497b8f187f2437a47e18b37e1563863f7cd4b2876"
+        ],
+        "coldMs": 3475.8,
+        "setup": {
+          "bakeMs": 38695.3
+        },
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 23232276
+        }
+      },
+      "normal": {
+        "image": "c6953226d27146a2bf97166a15a464a6505ad069b0636a91385f9933e59297ab",
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 301.10000002384186
+      },
+      "actors": {
+        "image": "9b5bddb23d487ef3e49854094a10ffd83b27acc43325ff14d59edd8516e72d7b",
+        "trace": "ecd5c614332274a4fdc71c5840bdb8501db9afc0faddcc4b28188340a75f2e20",
+        "load": {
+          "actors": 64,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 309.60000002384186
+      },
+      "shots": {
+        "image": "6fec06cd2eb06adc3ebdd9dde515f4b2d11d5b9dbe2e1112bd5d7509750e17d1",
+        "trace": "fd8a52b950685a82b13c2db1ec7a809183cedc4cdc8d77d2d33203a0ae63dfdc",
+        "load": {
+          "actors": 2,
+          "shots": 128,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 297.10000002384186
+      },
+      "emitters": {
+        "image": "824506a532d0a7d5ca888d29963f9cd3fa4f6596d82352bce15d63044e070c04",
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 16,
+          "lights": 1
+        },
+        "setupMs": 356.8000000715256
+      },
+      "lights": {
+        "image": "208e8481e73acb1fd6cf7843dea7df2b4d731403577c202c2d6dce2c0fe3238d",
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 8
+        },
+        "setupMs": 359.7000000476837
+      },
+      "stress": {
+        "image": "34ce337b539aac18dd6470410737943494a74b981842aca1652f96cadf32ad40",
+        "trace": "1813af4e10c27a3db50e87db59f0852027c71f832d6620c59c277f7f31de93ae",
+        "load": {
+          "actors": 64,
+          "shots": 128,
+          "emitters": 16,
+          "lights": 8
+        },
+        "setupMs": 447.2999999523163
+      },
+      "overload": {
+        "image": "667eb67ce77cc8313ad230f3a2a2fd85f44a1cc53e9f3fe64ed84b303bda4266",
+        "trace": "1cb6f5c7308382eccc7718cf64855ce4b12280d1ca8f8d7282e8f478a602fd30",
+        "load": {
+          "actors": 128,
+          "shots": 256,
+          "emitters": 64,
+          "lights": 16
+        },
+        "setupMs": 611.2000000476837
+      }
+    },
+    "results": {
+      "control/still": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.6,
+            "p95Ms": 2.2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 11.141,
+            "p95Ms": 17.236
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.67,
+            "p95Ms": 9.896
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.766,
+            "p95Ms": 13.959
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 15.6,
+        "elapsedMs": 10016,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "control/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 2.2,
+            "p95Ms": 2.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 11.534,
+            "p95Ms": 18.743
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.441,
+            "p95Ms": 9.568
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.635,
+            "p95Ms": 14.877
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 10.158,
+            "p95Ms": 26.673
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.047,
+            "p95Ms": 9.044
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.604,
+            "p95Ms": 9.765
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.31,
+            "p95Ms": 8.716
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 8.7,
+        "elapsedMs": 10008.4,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1166,
+          "indexed": 1164,
+          "bufferWrites": 755,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "control/camera": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.65,
+            "p95Ms": 2.3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 10.093,
+            "p95Ms": 15.598
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.736,
+            "p95Ms": 9.699
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.045,
+            "p95Ms": 12.255
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 16.4,
+        "elapsedMs": 10015.6,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 759,
+          "bufferBytes": 201332,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "direct/camera": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 5.1,
+            "p95Ms": 6.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 9.765,
+            "p95Ms": 15.729
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.375,
+            "p95Ms": 8.389
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.717,
+            "p95Ms": 12.714
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 15.9,
+        "elapsedMs": 10017.9,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 765,
+          "bufferBytes": 201332,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      },
+      "direct/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 7.8,
+            "p95Ms": 9.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 10.945,
+            "p95Ms": 16.45
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.211,
+            "p95Ms": 8.454
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.274,
+            "p95Ms": 13.304
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 10.027,
+            "p95Ms": 23.069
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.146,
+            "p95Ms": 7.668
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.539,
+            "p95Ms": 8.978
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.178,
+            "p95Ms": 7.537
+          }
+        },
+        "late": 1,
+        "lateFraction": 0.0016666666666666668,
+        "longest": 1,
+        "drainMs": 22.3,
+        "elapsedMs": 10038.9,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1168,
+          "indexed": 1166,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      },
+      "direct/still": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 4.8,
+            "p95Ms": 6.2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 9.83,
+            "p95Ms": 15.532
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.408,
+            "p95Ms": 8.52
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.75,
+            "p95Ms": 12.845
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 16.4,
+        "elapsedMs": 10015.1,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      },
+      "unassigned/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 7.7,
+            "p95Ms": 9.6
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 10.682,
+            "p95Ms": 16.515
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.015,
+            "p95Ms": 8.782
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.143,
+            "p95Ms": 13.5
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 9.503,
+            "p95Ms": 25.952
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 2.982,
+            "p95Ms": 8.716
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.408,
+            "p95Ms": 9.241
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.015,
+            "p95Ms": 8.454
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 18.1,
+        "elapsedMs": 10017.2,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1168,
+          "indexed": 1166,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      },
+      "static/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 2.5,
+            "p95Ms": 3.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 13.533,
+            "p95Ms": 21.299
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.277,
+            "p95Ms": 9.044
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 9.765,
+            "p95Ms": 16.974
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 13.402,
+            "p95Ms": 28.901
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.932,
+            "p95Ms": 9.699
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 4.784,
+            "p95Ms": 10.224
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 4.522,
+            "p95Ms": 10.027
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 20,
+        "elapsedMs": 10018.7,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 375,
+          "indexed": 373,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "probe/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 2.2,
+            "p95Ms": 3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 13.042,
+            "p95Ms": 20.709
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.211,
+            "p95Ms": 8.716
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 8.52,
+            "p95Ms": 16.712
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 9.994,
+            "p95Ms": 25.756
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 2.916,
+            "p95Ms": 8.585
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.539,
+            "p95Ms": 10.027
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.277,
+            "p95Ms": 8.454
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 20.7,
+        "elapsedMs": 10019.3,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1168,
+          "indexed": 1166,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "full/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.6,
+            "p95Ms": 1.7
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 8.847,
+            "p95Ms": 11.993
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.114,
+            "p95Ms": 1.507
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.733,
+            "p95Ms": 10.551
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 2.49,
+            "p95Ms": 2.884
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.918,
+            "p95Ms": 1.114
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0.786,
+            "p95Ms": 0.918
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0.786,
+            "p95Ms": 0.983
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 8.7,
+        "elapsedMs": 10008,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 381,
+          "indexed": 379,
+          "bufferWrites": 761,
+          "bufferBytes": 198964,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "normal": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.1,
+            "p95Ms": 0.3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.62,
+            "p95Ms": 10.682
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 2.687
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 12,
+        "elapsedMs": 10011.7,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 15,
+          "bufferBytes": 15332,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "actors": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.2,
+            "p95Ms": 0.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.915,
+            "p95Ms": 10.682
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.556,
+            "p95Ms": 2.621
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0.164,
+            "p95Ms": 0.918
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.164,
+            "p95Ms": 0.918
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 10.7,
+        "elapsedMs": 10011.2,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 53,
+          "indexed": 40,
+          "bufferWrites": 15,
+          "bufferBytes": 25252,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "shots": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.3,
+            "p95Ms": 0.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.588,
+            "p95Ms": 10.617
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 2.687
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 11.5,
+        "elapsedMs": 10011.2,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 15,
+          "bufferBytes": 35492,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "emitters": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.35,
+            "p95Ms": 0.6
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.555,
+            "p95Ms": 10.551
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 2.687
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 11.5,
+        "elapsedMs": 10011.4,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 33,
+          "indexed": 5,
+          "bufferWrites": 60,
+          "bufferBytes": 92132,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "lights": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.1,
+            "p95Ms": 0.3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 8.192,
+            "p95Ms": 11.796
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.459,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 5.112,
+            "p95Ms": 6.881
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.721
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.721
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 14.2,
+        "elapsedMs": 10014.3,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 15,
+          "bufferBytes": 15332,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "stress": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.5,
+            "p95Ms": 0.8
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.93,
+            "p95Ms": 11.665
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.459,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 5.112,
+            "p95Ms": 6.75
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.721
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.721
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 14.1,
+        "elapsedMs": 10014.9,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 93,
+          "indexed": 65,
+          "bufferWrites": 60,
+          "bufferBytes": 122212,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "overload": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.3,
+            "p95Ms": 2.1
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 8.52,
+            "p95Ms": 12.321
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.095,
+            "p95Ms": 10.355
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.459
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.459
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 14.8,
+        "elapsedMs": 10013.3,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 269,
+          "indexed": 193,
+          "bufferWrites": 204,
+          "bufferBytes": 398692,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      }
+    },
+    "lifetime": {
+      "usage": {
+        "geometry": 1032,
+        "instances": 320000,
+        "peak": {
+          "geometryBytes": 1032,
+          "instanceBytes": 320000
+        }
+      },
+      "checkpoints": [
+        {
+          "cycles": 24,
+          "heapBytes": 8087112,
+          "peakKiB": 1227264,
+          "rssKiB": 1178432,
+          "elapsedMs": 5181.300000071526
+        },
+        {
+          "cycles": 48,
+          "heapBytes": 8151580,
+          "peakKiB": 1225792,
+          "rssKiB": 1188304,
+          "elapsedMs": 5148.399999976158
+        },
+        {
+          "cycles": 72,
+          "heapBytes": 8192100,
+          "peakKiB": 1227648,
+          "rssKiB": 1189472,
+          "elapsedMs": 5131.899999976158
+        },
+        {
+          "cycles": 96,
+          "heapBytes": 8216764,
+          "peakKiB": 1230496,
+          "rssKiB": 1192432,
+          "elapsedMs": 5147.200000047684
+        },
+        {
+          "cycles": 120,
+          "heapBytes": 8231088,
+          "peakKiB": 1227456,
+          "rssKiB": 1188480,
+          "elapsedMs": 5151.5
+        }
+      ],
+      "retired": {
+        "watched": 120,
+        "live": {
+          "root": 0,
+          "actor": 0,
+          "playback": 0,
+          "particles": 0,
+          "light": 0
+        },
+        "rendererReleased": true,
+        "heapBytes": 7600652,
+        "rssKiB": 1188176
+      },
+      "requests": 360,
+      "accepted": 120,
+      "rejected": 240
+    }
+  },
+  "candidate": {
+    "captures": {
+      "control": {
+        "inputs": "dce078dbae3a48341c0be384fedda140cf32475c53963e87575695e4830297e2",
+        "frames": [
+          "45b7d21902e50a722fd0c68a17fb526d878a081c557dac23f15029078e545bd4",
+          "4a4e8e24d8271d3596cc68fc9da03964a3239d32060fe7c846261a7e43d4beb9",
+          "95d4a1dfc24c2ddb2fd6945b6a38e09f6c5a026de117938baa8c211458983274"
+        ],
+        "coldMs": 4252.2,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 251,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "direct": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13"
+        ],
+        "coldMs": 7221.6,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "unassigned": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13"
+        ],
+        "coldMs": 11772.8,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "static": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "61bdd11a3300dfa26eb67bc555a74c647983f8829bddfefe05da163510aafa29",
+          "0c81c44f3d2fbf8ced778e2886fcaf43880a1bfbcfd0ba9cdb4260f5aee520ae",
+          "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13"
+        ],
+        "coldMs": 7911.4,
+        "setup": {},
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "probe": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "5818c9649576c9ff862f349e4687c12c32d67fe7f4eaeb61bc708844036ebbf5",
+          "ac5a263608ac615fdc1897327f761f6566dfd5c82d2ad7b8d36f68efac0e6a7c",
+          "b22c03e056480799c2219b3127fb1a39ac688597c1de77f25cd870999662309e"
+        ],
+        "coldMs": 6219.5,
+        "setup": {
+          "refreshMs": 84.7
+        },
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 21282816,
+            "allocatedBytes": 21282816,
+            "peakBytes": 34062320
+          },
+          "indirect": 0
+        }
+      },
+      "full": {
+        "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+        "frames": [
+          "c121b2363ac3531422c76c7b8da0e2d0e224219cd7f0935265db5b13090a5b74",
+          "e0983c078c137083acb3700984c5d9b642beaefdf015a33a0a9248e4c4fd8f82",
+          "6533e9b13609c1fbd52bbe0497b8f187f2437a47e18b37e1563863f7cd4b2876"
+        ],
+        "coldMs": 3630.6,
+        "setup": {
+          "bakeMs": 38491.6
+        },
+        "resources": {
+          "placements": 1205,
+          "shapes": {
+            "Cube": 351,
+            "cylinder": 181,
+            "sphere": 401,
+            "box": 196,
+            "lathe": 76
+          },
+          "batches": 253,
+          "surfaces": 95,
+          "triangles": 177560,
+          "uniqueTriangles": 33920,
+          "bufferBytes": 1354440,
+          "cubes": {
+            "residentBytes": 17088496,
+            "allocatedBytes": 17088496,
+            "peakBytes": 34062320
+          },
+          "indirect": 23232276
+        }
+      },
+      "normal": {
+        "image": "c6953226d27146a2bf97166a15a464a6505ad069b0636a91385f9933e59297ab",
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 323.7000000476837
+      },
+      "actors": {
+        "image": "9b5bddb23d487ef3e49854094a10ffd83b27acc43325ff14d59edd8516e72d7b",
+        "trace": "ecd5c614332274a4fdc71c5840bdb8501db9afc0faddcc4b28188340a75f2e20",
+        "load": {
+          "actors": 64,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 349.09999990463257
+      },
+      "shots": {
+        "image": "6fec06cd2eb06adc3ebdd9dde515f4b2d11d5b9dbe2e1112bd5d7509750e17d1",
+        "trace": "fd8a52b950685a82b13c2db1ec7a809183cedc4cdc8d77d2d33203a0ae63dfdc",
+        "load": {
+          "actors": 2,
+          "shots": 128,
+          "emitters": 1,
+          "lights": 1
+        },
+        "setupMs": 334.89999997615814
+      },
+      "emitters": {
+        "image": "824506a532d0a7d5ca888d29963f9cd3fa4f6596d82352bce15d63044e070c04",
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 16,
+          "lights": 1
+        },
+        "setupMs": 322.89999997615814
+      },
+      "lights": {
+        "image": "208e8481e73acb1fd6cf7843dea7df2b4d731403577c202c2d6dce2c0fe3238d",
+        "trace": "dc6a7cb623cebd2b64a6f5839b81e4f49720300ea905c60830ec93165569296a",
+        "load": {
+          "actors": 2,
+          "shots": 2,
+          "emitters": 1,
+          "lights": 8
+        },
+        "setupMs": 361.7000000476837
+      },
+      "stress": {
+        "image": "34ce337b539aac18dd6470410737943494a74b981842aca1652f96cadf32ad40",
+        "trace": "1813af4e10c27a3db50e87db59f0852027c71f832d6620c59c277f7f31de93ae",
+        "load": {
+          "actors": 64,
+          "shots": 128,
+          "emitters": 16,
+          "lights": 8
+        },
+        "setupMs": 427.1999999284744
+      },
+      "overload": {
+        "image": "667eb67ce77cc8313ad230f3a2a2fd85f44a1cc53e9f3fe64ed84b303bda4266",
+        "trace": "1cb6f5c7308382eccc7718cf64855ce4b12280d1ca8f8d7282e8f478a602fd30",
+        "load": {
+          "actors": 128,
+          "shots": 256,
+          "emitters": 64,
+          "lights": 16
+        },
+        "setupMs": 599.2000000476837
+      }
+    },
+    "results": {
+      "control/still": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.7,
+            "p95Ms": 2.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 11.141,
+            "p95Ms": 16.974
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 4.063,
+            "p95Ms": 8.978
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.799,
+            "p95Ms": 13.369
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 12.7,
+        "elapsedMs": 10013.1,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "control/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 2.1,
+            "p95Ms": 2.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 11.338,
+            "p95Ms": 17.105
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.736,
+            "p95Ms": 9.044
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.406,
+            "p95Ms": 14.483
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 11.043,
+            "p95Ms": 25.559
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.408,
+            "p95Ms": 8.454
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.932,
+            "p95Ms": 10.42
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.473,
+            "p95Ms": 8.389
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 13.9,
+        "elapsedMs": 10013.6,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1166,
+          "indexed": 1164,
+          "bufferWrites": 51,
+          "bufferBytes": 13316,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "control/camera": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 2.2
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 10.551,
+            "p95Ms": 16.122
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 4.227,
+            "p95Ms": 8.782
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.471,
+            "p95Ms": 12.976
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 12.4,
+        "elapsedMs": 10011.1,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 253,
+          "indexed": 251,
+          "bufferWrites": 5,
+          "bufferBytes": 2372,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "direct/camera": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.9,
+            "p95Ms": 2.7
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 10.093,
+            "p95Ms": 15.139
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.604,
+            "p95Ms": 8.651
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.209,
+            "p95Ms": 12.976
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 9.9,
+        "elapsedMs": 10009.3,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 5,
+          "bufferBytes": 2372,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "direct/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 3.4,
+            "p95Ms": 7.6
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 10.617,
+            "p95Ms": 16.45
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.277,
+            "p95Ms": 8.978
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.881,
+            "p95Ms": 13.369
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 9.437,
+            "p95Ms": 25.297
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.015,
+            "p95Ms": 8.52
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.211,
+            "p95Ms": 8.585
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.211,
+            "p95Ms": 8.389
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 23.7,
+        "elapsedMs": 10028,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1168,
+          "indexed": 1166,
+          "bufferWrites": 51,
+          "bufferBytes": 13316,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      },
+      "direct/still": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 4.4,
+            "p95Ms": 5.6
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 9.503,
+            "p95Ms": 16.056
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.211,
+            "p95Ms": 8.913
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 6.619,
+            "p95Ms": 12.583
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 15.7,
+        "elapsedMs": 10014.6,
+        "rebuilds": 0,
+        "writes": {
+          "draws": 255,
+          "indexed": 253,
+          "bufferWrites": 1,
+          "bufferBytes": 4,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host"
+          ],
+          "stress": []
+        }
+      },
+      "unassigned/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 4.3,
+            "p95Ms": 7.5
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 11.469,
+            "p95Ms": 18.416
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.604,
+            "p95Ms": 9.11
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.537,
+            "p95Ms": 14.68
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 10.748,
+            "p95Ms": 26.673
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.375,
+            "p95Ms": 8.782
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.736,
+            "p95Ms": 9.765
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.408,
+            "p95Ms": 8.782
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 15.5,
+        "elapsedMs": 10010.8,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1168,
+          "indexed": 1166,
+          "bufferWrites": 51,
+          "bufferBytes": 13316,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "host",
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "static/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 2,
+            "p95Ms": 2.9
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 12.386,
+            "p95Ms": 19.137
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 3.31,
+            "p95Ms": 9.241
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 9.044,
+            "p95Ms": 15.729
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 12.648,
+            "p95Ms": 29.557
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 3.604,
+            "p95Ms": 10.158
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 5.046,
+            "p95Ms": 11.534
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.867,
+            "p95Ms": 9.241
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 15.3,
+        "elapsedMs": 10016.3,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 375,
+          "indexed": 373,
+          "bufferWrites": 51,
+          "bufferBytes": 13316,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "probe/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 2.3,
+            "p95Ms": 3.5
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 12.976,
+            "p95Ms": 21.496
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 2.687,
+            "p95Ms": 9.437
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 8.618,
+            "p95Ms": 16.45
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 9.241,
+            "p95Ms": 26.804
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 8.978
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 3.342,
+            "p95Ms": 9.634
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 3.211,
+            "p95Ms": 9.11
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 18,
+        "elapsedMs": 10019.3,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 1168,
+          "indexed": 1166,
+          "bufferWrites": 51,
+          "bufferBytes": 13316,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [
+            "frame"
+          ],
+          "stress": []
+        }
+      },
+      "full/table": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.5,
+            "p95Ms": 1.7
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 8.782,
+            "p95Ms": 12.059
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 1.114,
+            "p95Ms": 1.507
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 7.733,
+            "p95Ms": 10.682
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 2.556,
+            "p95Ms": 2.949
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.918,
+            "p95Ms": 1.114
+          },
+          "point1": {
+            "samples": 600,
+            "medianMs": 0.786,
+            "p95Ms": 0.918
+          },
+          "spot": {
+            "samples": 600,
+            "medianMs": 0.852,
+            "p95Ms": 0.983
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 9.4,
+        "elapsedMs": 10006.7,
+        "rebuilds": 1800,
+        "writes": {
+          "draws": 381,
+          "indexed": 379,
+          "bufferWrites": 51,
+          "bufferBytes": 13316,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "normal": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.1,
+            "p95Ms": 0.3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.882,
+            "p95Ms": 10.486
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 2.687
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 11.8,
+        "elapsedMs": 10013.5,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 12,
+          "bufferBytes": 7104,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "actors": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.2,
+            "p95Ms": 0.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.8
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.784,
+            "p95Ms": 10.551
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.556,
+            "p95Ms": 2.621
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0.131,
+            "p95Ms": 0.918
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.131,
+            "p95Ms": 0.918
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 11.3,
+        "elapsedMs": 10011.1,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 53,
+          "indexed": 40,
+          "bufferWrites": 12,
+          "bufferBytes": 15040,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "shots": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.3,
+            "p95Ms": 0.4
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.489,
+            "p95Ms": 10.682
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 2.687
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.852
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 10.4,
+        "elapsedMs": 10011.7,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 12,
+          "bufferBytes": 23232,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "emitters": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.3,
+            "p95Ms": 0.5
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 4.522,
+            "p95Ms": 10.682
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.59,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 2.621,
+            "p95Ms": 2.687
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.786
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.786
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 11.5,
+        "elapsedMs": 10011.8,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 33,
+          "indexed": 5,
+          "bufferWrites": 42,
+          "bufferBytes": 68332,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "lights": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.1,
+            "p95Ms": 0.3
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 8.126,
+            "p95Ms": 11.6
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.459,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 5.177,
+            "p95Ms": 6.881
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.721
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0,
+            "p95Ms": 0.721
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 14.7,
+        "elapsedMs": 10013,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 18,
+          "indexed": 5,
+          "bufferWrites": 12,
+          "bufferBytes": 7104,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "stress": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 0.5,
+            "p95Ms": 0.8
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 7.93,
+            "p95Ms": 11.6
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.459,
+            "p95Ms": 0.655
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 5.112,
+            "p95Ms": 6.75
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.721
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.721
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 13,
+        "elapsedMs": 10012.8,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 93,
+          "indexed": 65,
+          "bufferWrites": 42,
+          "bufferBytes": 92396,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      },
+      "overload": {
+        "metrics": {
+          "host": {
+            "samples": 600,
+            "medianMs": 1.3,
+            "p95Ms": 2.1
+          },
+          "interval": {
+            "samples": 600,
+            "medianMs": 16.7,
+            "p95Ms": 16.7
+          },
+          "frame": {
+            "samples": 600,
+            "medianMs": 8.585,
+            "p95Ms": 12.19
+          },
+          "geometry": {
+            "samples": 600,
+            "medianMs": 0.328,
+            "p95Ms": 0.59
+          },
+          "lighting": {
+            "samples": 600,
+            "medianMs": 5.997,
+            "p95Ms": 10.551
+          },
+          "shadows": {
+            "samples": 600,
+            "medianMs": 0.295,
+            "p95Ms": 0.459
+          },
+          "point0": {
+            "samples": 600,
+            "medianMs": 0.295,
+            "p95Ms": 0.459
+          }
+        },
+        "late": 0,
+        "lateFraction": 0,
+        "longest": 0,
+        "drainMs": 11.6,
+        "elapsedMs": 10009.9,
+        "rebuilds": 600,
+        "writes": {
+          "draws": 269,
+          "indexed": 193,
+          "bufferWrites": 138,
+          "bufferBytes": 312956,
+          "textureWrites": 0
+        },
+        "misses": {
+          "normal": [],
+          "stress": []
+        }
+      }
+    },
+    "lifetime": {
+      "usage": {
+        "geometry": 1032,
+        "instances": 320000,
+        "peak": {
+          "geometryBytes": 1032,
+          "instanceBytes": 320000
+        }
+      },
+      "checkpoints": [
+        {
+          "cycles": 24,
+          "heapBytes": 8129280,
+          "peakKiB": 1175664,
+          "rssKiB": 1141984,
+          "elapsedMs": 4957.899999976158
+        },
+        {
+          "cycles": 48,
+          "heapBytes": 8199752,
+          "peakKiB": 1201488,
+          "rssKiB": 1156656,
+          "elapsedMs": 5031.400000095367
+        },
+        {
+          "cycles": 72,
+          "heapBytes": 8244776,
+          "peakKiB": 1190448,
+          "rssKiB": 1155440,
+          "elapsedMs": 5022
+        },
+        {
+          "cycles": 96,
+          "heapBytes": 8274480,
+          "peakKiB": 1191680,
+          "rssKiB": 1162512,
+          "elapsedMs": 5004.800000071526
+        },
+        {
+          "cycles": 120,
+          "heapBytes": 8289276,
+          "peakKiB": 1199216,
+          "rssKiB": 1158368,
+          "elapsedMs": 5034.5
+        }
+      ],
+      "retired": {
+        "watched": 120,
+        "live": {
+          "root": 0,
+          "actor": 0,
+          "playback": 0,
+          "particles": 0,
+          "light": 0
+        },
+        "rendererReleased": true,
+        "heapBytes": 7637692,
+        "rssKiB": 1158672
+      },
+      "requests": 360,
+      "accepted": 120,
+      "rejected": 240
+    }
+  }
+}

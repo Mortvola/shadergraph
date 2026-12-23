@@ -78,9 +78,14 @@ Follow the [property isolation rules](property-system.md#preview-play-and-script
 
 ## R9 — Performance work before and during restoration
 
-[R9.1](rendering-r9.1.md#arena) provides a seeded rendering workload and restart checks. G1 still needs an equivalent rules fixture from the game. Keep both for comparison as services return.
+The [R9.9 review](rendering-r9.9.md) hands off the renderer comparison, [frozen samples](../tests/performance/rendering-r9.9.samples.json.gz) and [measurement contract](rendering-r9.md#measurement-contract). Keep the [R8.6 room](rendering-r8.6.md) and [property benchmarks](property-benchmarks.md) as controls. Run `npm run test:r9-review` to validate the archived comparison. Use the [live commands](rendering-r9.9.md#reproduction) before comparing a new player build.
 
-Use the [R8.6 results](rendering-r8.6.md) and [property benchmarks](property-benchmarks.md) as controls. Preserve the Music Room for static comparisons and add a synthetic encounter that can run before the old game loads. Reuse it as a regression fixture when the standalone player becomes available.
+### Runtime acceptance checks
+
+- **G1** owns the deterministic rules fixture. Carry over the [seed 9101 model and load definitions](../tests/performance/arena-model.mjs), [arena renderer](../tests/performance/fixture-arena.mjs) and [replay checks](../tests/performance/fixture-checks.mjs). Preserve 60 Hz ticks, 30/60/144 Hz replay, event order, actor positions, hit counts, particle and projectile lifetimes, and material isolation. Keep this synthetic control separate from actual game rules.
+- **During extraction** repeat the 1400 × 1050 controls and identical workloads with both editor and standalone hosts. Keep one priming frame, 120 warmups and 600 measured intervals. Mark renderer revision and asset fingerprints. Retain queue drain, late streaks, draw and upload counts, separate GPU pass times and runs without instrumentation. Use repeated identical controls and reversed pairs before claiming timing changes.
+- **When navigation and scripts arrive**, replace the simulated input, replanning, delayed replies and asset completion in a separate integration test. Exercise cancellation, removed actors, scene replacement and restart with outstanding requests. Compare live buffers, listeners, worker tasks, caches, weak references and post-collection memory after queue retirement. Recheck authored state, save traffic and undo isolation. The synthetic arena omits actual workers, character animation, streaming, networking and UI.
+- **G11** repeats these checks on the shipped player and records all misses and rollback criteria. Target 5 ms host and 16.67 ms GPU p95 for the room and normal encounter. Use provisional stress limits of 10 ms and 33.33 ms. Report overload separately. Keep the unresolved room GPU costs, automatic exposure cuts and bright baked-light outliers in the release review. Repeat on a second adapter before generalizing.
 
 | Workload | What it should expose |
 | --- | --- |
@@ -90,7 +95,7 @@ Use the [R8.6 results](rendering-r8.6.md) and [property benchmarks](property-ben
 | Automated turns and replanning | Worker latency, main-thread stalls, stale results and simulation throughput |
 | Repeated encounter and scene restarts | Retained objects, workers, listeners, GPU allocations and cache growth |
 
-Start small with one actor per side and scale actor and effect counts independently. Record device, browser, resolution, seed, counts, lighting, revisions and motion. Separate cold load, edits, capture and first use from warmed playback. Run both orders and use longer interleaved measurements for suspected regressions. Report host, GPU and frame interval median and p95, late frames, shadow and lighting passes, draws, batches, uploads and memory. Retain the 5 ms host and 16.67 ms GPU p95 targets for the existing reference workload. Establish the dynamic baseline before setting additional budgets.
+Start small with one actor per side and scale actor and effect counts independently. Record device, browser, resolution, seed, counts, lighting, revisions and motion. Separate cold load, edits, capture and first use from warmed playback. Run both orders and use longer interleaved measurements for suspected regressions. Report host, GPU and frame interval median and p95, late frames, shadow and lighting passes, draws, batches, uploads and memory. Retain the 5 ms host and 16.67 ms GPU p95 targets for the existing reference workload. Keep the [R9.1 dynamic baseline](rendering-r9.1.md#arena) alongside future game workloads.
 
 R8.6 found that static shadow reuse cut moving-table draws from 1,168 to 375 without reliably meeting timing targets. Measure before changing static flags or enabling optional effects. Keep diagnostic readbacks outside ordinary playback. Architecture and recovery work can proceed while performance investigations remain open.
 

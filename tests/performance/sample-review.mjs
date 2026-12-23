@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setInterval, clearInterval } from 'node:timers';
 
-async function resident(pid) {
+export async function resident(pid) {
   const { stdout } = await promisify(execFile)('ps',['-axo','pid=,ppid=,rss=']);
   const rows = stdout.trim().split('\n').map(row => row.trim().split(/\s+/).map(Number));
   const sum = id => rows.filter(([,parent]) => parent === id).reduce((n,[child,,rss]) => n+rss+sum(child),0);
