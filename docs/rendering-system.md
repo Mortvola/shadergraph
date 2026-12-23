@@ -4,6 +4,8 @@
 
 **Recommended sequence.** Keep [Calibrated Night](rendering-r8.5.md) on direct lighting with optional table reflections. Investigate the [R8.6 timing misses](rendering-r8.6.md#performance) and localized Full bake artifacts before enabling more effects. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
+The [R9 performance plan](rendering-r9.md) adds [dynamic workloads from the Game Restoration and Shared Runtime plan](game-restoration-and-shared-runtime.md#r9--performance-work-before-and-during-restoration) alongside the Music Room controls.
+
 ## Evidence from the Music Room
 
 The [M6.5 review](mesh-and-geometry.md#m65) records the earlier geometry comparison. The following baseline comes from the later refinement and asset cleanup of **The Music Room — Geometry Study**, local project 14, scene 252. Use the scene and camera names when working with a copy. The local IDs can change.
@@ -453,6 +455,23 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 
 **Acceptance.** Verify one shared nighttime setup across all three cameras. Publish matched views, measurements and performance costs while preserving the original room.
 
+### R9 — Rendering and runtime performance
+
+See the [R9 project document](rendering-r9.md) for workloads, measurement rules and acceptance criteria.
+
+- [ ] **[R9.0](rendering-r9.md#r90--reliable-measurement-infrastructure)** — Reliable measurement infrastructure.
+- [ ] **[R9.1](rendering-r9.md#r91--static-and-dynamic-benchmark-scenes)** — Static and dynamic benchmark scenes.
+- [ ] **[R9.2](rendering-r9.md#r92--gpu-buffer-uploads)** — GPU buffer uploads.
+- [ ] **[R9.3](rendering-r9.md#r93--transform-updates-and-scene-traversal)** — Transform updates and scene traversal.
+- [ ] **[R9.4](rendering-r9.md#r94--static-geometry-and-shadow-rendering)** — Static geometry and shadow rendering.
+- [ ] **[R9.5](rendering-r9.md#r95--deferred-lighting)** — Deferred lighting.
+- [ ] **[R9.6](rendering-r9.md#r96--reflection-probes)** — Reflection probes.
+- [ ] **[R9.7](rendering-r9.md#r97--baked-lighting-performance-and-artifacts)** — Baked lighting performance and artifacts.
+- [ ] **[R9.8](rendering-r9.md#r98--camera-movement-and-frame-scheduling)** — Camera movement and frame scheduling.
+- [ ] **[R9.9](rendering-r9.md#r99--final-performance-and-regression-review)** — Final performance and regression review.
+
+**Acceptance.** Publish reproducible comparisons for the Music Room and dynamic arena, verify rendering and runtime correctness and document remaining budget misses.
+
 ## Authoring workarounds to retire
 
 | During the study | Proposed replacement |
@@ -472,4 +491,4 @@ See the [R8 project document](rendering-r8.md) for controls, experiments and acc
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Repeat the [R8.6 moving-table investigation](rendering-r8.6.md#moving-table-investigation) with sustained GPU timing and separate shadow and lighting measurements. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
+**Next step.** Start [R9.0](rendering-r9.md#r90--reliable-measurement-infrastructure). Repeat the [R8.6 moving-table investigation](rendering-r8.6.md#moving-table-investigation) with sustained GPU timing and separate shadow and lighting measurements. Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
