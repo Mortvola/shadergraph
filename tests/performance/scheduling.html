@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camera scheduling · R9.8</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.5 system-ui,sans-serif; background: #11171d; color: #e6edf2 }
+  body { max-width: 1120px; margin: 4vh auto; padding: 0 20px }
+  h1 { font-size: 1.6rem; margin: 0 }
+  p { color: #bac9d2; margin: .6em 0 1.1em }
+  section { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem }
+  select,button { border: 1px solid #52616c; border-radius: .35rem; padding: .4rem; font: inherit }
+  canvas { width: 100%; display: block; margin: 1rem 0; cursor: crosshair }
+  input { flex: 1; min-width: 100px; accent-color: #65daca }
+  output { font-variant-numeric: tabular-nums; display: block; margin: 1rem 0 }
+  #detail { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 1rem }
+  small { display: block; color: #bac9d2 }
+  [hidden] { display: none }
+</style>
+<h1>Camera scheduling · R9.8</h1>
+<p id="status">Loading the Music Room frame samples…</p>
+<main hidden>
+  <section>
+    <label>Chrome <select id="display"><option>headless</option><option>visible</option></select></label>
+    <label>Trial <select id="trial"></select></label>
+    <button id="next">Next late interval</button>
+  </section>
+  <output id="summary"></output>
+  <canvas width="1200" height="355" aria-label="600 callback intervals, host submission and GPU frame times"></canvas>
+  <section><label for="frame">Sample</label><input type="range" id="frame" min="1" max="600" value="1">
+    <span id="number"></span></section>
+  <output id="detail"></output>
+  <p>The top band shows the interval ending at the selected callback. The other bands show work started
+    by that callback. Step back one sample to inspect the preceding submission. Dashed lines mark 25 ms
+    for intervals and 16.67 ms for work. Heights cap at 50 ms. Queue completion includes notification delay
+    and is sampled every tenth instrumented frame. No trace measures display latency.</p>
+</main>
+<script type="module">
+const get = id => document.getElementById(id);
+const chart = document.querySelector('canvas');
+const ctx = chart.getContext('2d');
+const ms = n => n == null ? '—' : n.toFixed(2)+' ms';
+const names = { still:'Output still', move:'Output motion', repeat:'Output repeat', editor:'Scene still',
+  orbit:'Scene orbit', auto:'Automatic still', cut:'Manual cuts', autoCut:'Automatic cuts' };
+let archive, run;
+function chooseDisplay() {
+  const session = archive[get('display').value];
+  const index = Math.max(0,get('trial').selectedIndex);
+  get('trial').replaceChildren(...session.trials.map(({ mode,timed },i) =>
+    new Option([i < session.trials.length/2 ? 'Forward' : 'Reverse',names[mode],timed ? 'GPU timing' : 'Plain'].join(' · '))));
+  get('trial').selectedIndex = index;
+  get('status').textContent = session.product+' · '+session.adapter+' · 1400 × 1050 Output buffer';
+  chooseTrial();
+}
+function chooseTrial() {
+  run = archive[get('display').value].trials[get('trial').selectedIndex];
+  const count = run.rows.filter(row => row[1] > 25).length;
+  get('next').disabled = !count;
+  get('summary').textContent = count+' late intervals / 600   ·   '+ms(run.drain)+' final drain   ·   '+
+    run.writes.draws+' draws   ·   '+run.writes.bufferBytes+' bytes written on the counted frame';
+  render();
+}
+function render() {
+  const i = Number(get('frame').value)-1;
+  const row = run.rows[i], gpu = run.gpu?.samples[i];
+  ctx.fillStyle = '#1a242c';
+  ctx.fillRect(0,0,1200,355);
+  ctx.font = '16px system-ui';
+  function band(y,label,color,limit,values) {
+    ctx.fillStyle = color;
+    ctx.fillText(label,8,y-86);
+    values.forEach((v,k) => {
+      ctx.fillStyle = v > limit ? '#ff987a' : color;
+      ctx.fillRect(k*2,y,2,-Math.min(80,v*1.6));
+    });
+    ctx.setLineDash([6,6]);
+    ctx.strokeStyle = '#cbd5de';
+    ctx.beginPath();
+    ctx.moveTo(0,y-limit*1.6);
+    ctx.lineTo(1200,y-limit*1.6);
+    ctx.stroke();
+  }
+  band(110,'Callback interval','#65daca',25,run.rows.map(r => r[1]));
+  band(228,'Host','#91bdfb',16.67,run.rows.map(r => r[5]));
+  if (gpu) band(346,'GPU frame','#c2a3fa',16.67,run.gpu.samples.map(r => r[1]));
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(i*2,0,2,355);
+  get('number').textContent = (i+1)+' / 600';
+  const fields = { Interval:row[1],Arrival:row[2],Timer:row[3],Input:row[4],Host:row[5],
+    Simulation:row[6],Encoding:row[7],'Queue completion':row[9],'GPU frame':gpu?.[1],
+    Geometry:gpu?.[2],Lighting:gpu?.[3],Composite:gpu?.[10],Meter:gpu?.[11] };
+  get('detail').replaceChildren(...Object.entries(fields).map(([label,value]) => {
+    const item = document.createElement('div');
+    const title = document.createElement('small');
+    title.textContent = label;
+    item.append(title,ms(value));
+    return item;
+  }));
+}
+get('frame').oninput = render;
+chart.onpointerdown = event => {
+  get('frame').value = Math.floor(event.offsetX*600/chart.clientWidth)+1;
+  render();
+};
+get('next').onclick = () => {
+  const start = Number(get('frame').value);
+  for (let j = start; j < start+600; j++) if (run.rows[j%600][1] > 25) {
+    get('frame').value = j%600+1;
+    render();
+    return;
+  }
+};
+get('display').onchange = chooseDisplay;
+get('trial').onchange = chooseTrial;
+try {
+  const response = await fetch('./rendering-r9.8.samples.json.gz');
+  if (!response.ok) throw new Error(response.statusText);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const raw = new Blob([bytes]).stream();
+  archive = await new Response(bytes[0] === 31 ? raw.pipeThrough(new DecompressionStream('gzip')) : raw).json();
+  chooseDisplay();
+  document.querySelector('main').hidden = false;
+} catch (error) {
+  get('status').textContent = 'Unable to open trace. Serve this page through the editor dev server. '+error;
+}
+</script>
+</html>

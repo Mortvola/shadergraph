@@ -85,21 +85,25 @@ window.exerciseViewport = async () => {
   const render = shadows.render.bind(shadows);
   const queue = gpu.device.queue;
   const write = queue.writeBuffer.bind(queue);
-  let circles, floorCaster;
+  // Empty range lists can reuse the last count uploaded to this buffer.
+  const circleCounts = new WeakMap();
+  let floorCaster;
   shadows.render = (encoder, casters, ...args) => {
     floorCaster = casters.has(floor.drawable);
     return render(encoder, casters, ...args);
   };
   queue.writeBuffer = (buffer, offset, data, ...args) => {
-    if (buffer === renderer.frameBindGroup.buffer[6]) circles = new Uint32Array(data)[0];
     write(buffer, offset, data, ...args);
+    if (buffer === renderer.frameBindGroup.buffer[6] && offset === 0) {
+      circleCounts.set(buffer, new Uint32Array(data)[0]);
+    }
   };
   const frame = async (showFloor = true) => {
-    circles = floorCaster = undefined;
+    floorCaster = undefined;
     await renderer.renderFrame(100, 0.016);
     await settle();
     const editor = renderer.viewMode === 'scene';
-    check(circles === (editor ? 1 : 0), 'Range circle isolation failed');
+    check(circleCounts.get(renderer.frameBindGroup.buffer[6]) === (editor ? 1 : 0), 'Range circle isolation failed');
     check(floorCaster === (editor && showFloor), 'Editor floor shadow isolation failed');
   };
   localStorage.removeItem('showFloor');

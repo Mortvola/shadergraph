@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.7 complete · December 23, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.8 complete · December 23, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Trace [camera movement and frame scheduling](#r98--camera-movement-and-frame-scheduling) in R9.8. Include runs with GPU timestamps disabled to quantify measurement overhead.
+**Next step.** Repeat the frozen workload matrix and check long sessions and teardown for the [R9.9 final review](#r99--final-performance-and-regression-review).
 
 ## Starting evidence
 
@@ -124,6 +124,8 @@ Run two investigations. Measure bake generation, storage, restoration, resident 
 **Exit criteria.** Publish matched direct and Full views, localized measurements and timing by stage. Include a focused regression case for any correction. Check stale bake rejection and moving receivers. If the cause remains uncertain, retain a reproducible case and keep Full experimental.
 
 ### R9.8 — Camera movement and frame scheduling
+
+**Completed December 23, 2026.** The [camera and scheduling study](rendering-r9.8.md) found no consistent GPU penalty for camera motion. Keep the scheduler unchanged. GPU p95 remains above budget, and automatic exposure during repeated cuts warrants further measurement.
 
 Revisit the [R4.6 investigation](rendering-r4.md#timing-investigation-and-remaining-work). Compare stationary and scripted camera movement, editor navigation and Output playback. Trace input, animation, host submission, GPU completion and callback intervals. Compare headless measurements with a visible browser when available.
 

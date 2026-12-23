@@ -1,6 +1,6 @@
 # Rendering design and implementation plan
 
-**Status — [R9.7 baked lighting study complete](rendering-r9.7.md), December 23, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
+**Status — [R9.8 camera scheduling study complete](rendering-r9.8.md), December 23, 2026.** The [R2 assessment](rendering-r2.8.md#r283--final-assessment) records outstanding visual and performance issues. See the [R1.0 baseline](rendering-r1.0.md) and [R1.1 lighting comparisons and measurements](rendering-r1.1.md). See the [final Music Room review](rendering-r1.6.md#r164--visual-and-performance-review). [R2.0](rendering-r2.0.md) establishes the environment design and playback baseline. The [diffuse lighting review](rendering-r2.3.md#r234--visual-and-performance-review) completes R2.3. The [specular lighting review](rendering-r2.4.md#r245--visual-and-performance-review) completes R2.4. The [background review](rendering-r2.5.md#r255--visual-and-performance-review) completes R2.5. [First-use delays](rendering-r2.4.md#first-use) remain open.
 
 **Recommended sequence.** Keep [Calibrated Night](rendering-r8.5.md) on direct lighting with optional table reflections. Address [R8.6 timing misses](rendering-r8.6.md#performance) and [Full sampling outliers](rendering-r9.7.md) before enabling more effects. Keep the [R5.7 geometry study](rendering-r5.md#r57--room-review) separate and baked lighting optional.
 
@@ -467,7 +467,7 @@ See the [R9 project document](rendering-r9.md) for workloads, measurement rules 
 - [x] **[R9.5](rendering-r9.5.md)** — Deferred lighting.
 - [x] **[R9.6](rendering-r9.6.md)** — Reflection probes.
 - [x] **[R9.7](rendering-r9.7.md)** — Baked lighting performance and artifacts.
-- [ ] **[R9.8](rendering-r9.md#r98--camera-movement-and-frame-scheduling)** — Camera movement and frame scheduling.
+- [x] **[R9.8](rendering-r9.8.md)** — Camera movement and frame scheduling.
 - [ ] **[R9.9](rendering-r9.md#r99--final-performance-and-regression-review)** — Final performance and regression review.
 
 **Acceptance.** Publish reproducible comparisons for the Music Room and dynamic arena, verify rendering and runtime correctness and document remaining budget misses.
@@ -491,4 +491,4 @@ See the [R9 project document](rendering-r9.md) for workloads, measurement rules 
 4. Measure CPU and GPU frame times, median and p95, draw calls, batches, GPU memory and uploads on the same hardware. Record cold loads, steady playback and edits separately. Agree on budgets from the baseline before making optional effects defaults.
 5. Follow the [property system](property-system.md). Keep graph compilation, asset resolution and inheritance work out of unchanged frames. Update only dirty GPU data. Runtime animation and preview changes must leave persistence and undo history untouched.
 
-**Next step.** Trace [R9.8 camera movement and frame scheduling](rendering-r9.md#r98--camera-movement-and-frame-scheduling) in the [R9.1 scenes](rendering-r9.1.md) using the [R9.0 measurement protocol](rendering-r9.0.md). Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.
+**Next step.** Run the [R9.9 final performance and regression review](rendering-r9.md#r99--final-performance-and-regression-review) with the [R9.1 scenes](rendering-r9.1.md) using the [R9.0 measurement protocol](rendering-r9.0.md). Keep the [R4.6 timing investigation](rendering-r4.md#timing-investigation-and-remaining-work) open before adding camera effects.

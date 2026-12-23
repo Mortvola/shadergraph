@@ -1,0 +1,6392 @@
+{
+  "headless": {
+    "product": "Chrome/159.0.8154.113",
+    "adapter": "metal-3",
+    "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+    "viewport": [
+      756,
+      469,
+      1
+    ],
+    "control": {
+      "baseline": "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+      "png": "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13",
+      "paused": 0.016,
+      "resumed": 0.032
+    },
+    "warmup": 120,
+    "frames": 600,
+    "poses": {
+      "still": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf"
+      ],
+      "move": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "dda6112596e5ab2f091365383cab4b15fbce99517e459f0d0f55ac74fa10d109"
+      ],
+      "repeat": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf"
+      ],
+      "editor": [
+        "63b9bb74e39cfcba51892b2fbf9f5d3b68c935045d7461b0ef2a5d9f44571c27",
+        "63b9bb74e39cfcba51892b2fbf9f5d3b68c935045d7461b0ef2a5d9f44571c27"
+      ],
+      "orbit": [
+        "63b9bb74e39cfcba51892b2fbf9f5d3b68c935045d7461b0ef2a5d9f44571c27",
+        "15d389c44d4f420969c13dc3fbe69b0f3db2e04b2d5d053cd3fb341e5f548428"
+      ],
+      "auto": [
+        "84ed314eff4ecd6b5b6d69122c7264011c5f6d12f2c2bad97fec1cd6524be388",
+        "84ed314eff4ecd6b5b6d69122c7264011c5f6d12f2c2bad97fec1cd6524be388"
+      ],
+      "cut": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "f7075472f3337120fa7c88a617c5a850810f39a884f0f9afb7b1c370a01ba122"
+      ],
+      "autoCut": [
+        "84ed314eff4ecd6b5b6d69122c7264011c5f6d12f2c2bad97fec1cd6524be388",
+        "482e8ac9243e7d15736cc3deb7a75d199bd18b02c0f5542bdf464933fe827fe2"
+      ]
+    },
+    "summary": {
+      "plain": {
+        "still": {
+          "p95": {
+            "interval": 16.667,
+            "arrival": 1.013,
+            "timer": 0.25,
+            "input": 0,
+            "host": 2.85
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 12.7
+        },
+        "move": {
+          "p95": {
+            "interval": 16.667,
+            "arrival": 1.069,
+            "timer": 0.25,
+            "input": 0.1,
+            "host": 2.95
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 12.1
+        },
+        "repeat": {
+          "p95": {
+            "interval": 16.683,
+            "arrival": 1.139,
+            "timer": 0.3,
+            "input": 0,
+            "host": 3.3
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 15.8
+        },
+        "editor": {
+          "p95": {
+            "interval": 16.667,
+            "arrival": 1.057,
+            "timer": 0.2,
+            "input": 0,
+            "host": 2.15
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 17.55
+        },
+        "orbit": {
+          "p95": {
+            "interval": 16.67,
+            "arrival": 1.057,
+            "timer": 0.25,
+            "input": 0.15,
+            "host": 2.7
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 16.95
+        }
+      },
+      "timed": {
+        "still": {
+          "p95": {
+            "interval": 16.667,
+            "arrival": 1.05,
+            "timer": 0.2,
+            "input": 0,
+            "host": 1.95,
+            "simulation": 0.1,
+            "encode": 1.9,
+            "tail": 0.05,
+            "completion": 21.35,
+            "frame": 19.563,
+            "geometry": 9.765,
+            "lighting": 15.565,
+            "composite": 18.678
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 11.4
+        },
+        "move": {
+          "p95": {
+            "interval": 16.666,
+            "arrival": 1.011,
+            "timer": 0.2,
+            "input": 0.1,
+            "host": 2.65,
+            "simulation": 0.1,
+            "encode": 2.55,
+            "tail": 0.1,
+            "completion": 22.25,
+            "frame": 20.25,
+            "geometry": 9.47,
+            "lighting": 15.237,
+            "composite": 19.3
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 23.8
+        },
+        "repeat": {
+          "p95": {
+            "interval": 16.668,
+            "arrival": 1.003,
+            "timer": 0.2,
+            "input": 0,
+            "host": 2,
+            "simulation": 0.1,
+            "encode": 1.95,
+            "tail": 0.05,
+            "completion": 22.45,
+            "frame": 20.152,
+            "geometry": 9.634,
+            "lighting": 15.925,
+            "composite": 19.399
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 14.45
+        },
+        "editor": {
+          "p95": {
+            "interval": 16.67,
+            "arrival": 1.02,
+            "timer": 0.2,
+            "input": 0,
+            "host": 2.05,
+            "simulation": 0.1,
+            "encode": 2.05,
+            "tail": 0.1,
+            "completion": 21.95,
+            "frame": 20.087,
+            "geometry": 9.273,
+            "lighting": 16.319,
+            "composite": 19.334
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 10.3
+        },
+        "orbit": {
+          "p95": {
+            "interval": 16.668,
+            "arrival": 0.989,
+            "timer": 0.2,
+            "input": 0.1,
+            "host": 2.15,
+            "simulation": 0.1,
+            "encode": 2.05,
+            "tail": 0.1,
+            "completion": 22.65,
+            "frame": 20.021,
+            "geometry": 9.208,
+            "lighting": 16.221,
+            "composite": 19.235
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 14.4
+        },
+        "auto": {
+          "p95": {
+            "interval": 16.669,
+            "arrival": 0.963,
+            "timer": 0.2,
+            "input": 0,
+            "host": 2,
+            "simulation": 0.1,
+            "encode": 1.95,
+            "tail": 0.05,
+            "completion": 22.25,
+            "frame": 20.12,
+            "geometry": 8.979,
+            "lighting": 15.5,
+            "composite": 19.53,
+            "meter": 0.59
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 19.8
+        },
+        "cut": {
+          "p95": {
+            "interval": 16.669,
+            "arrival": 1.027,
+            "timer": 0.2,
+            "input": 2,
+            "host": 3.75,
+            "simulation": 0.1,
+            "encode": 1.95,
+            "tail": 0.05,
+            "completion": 21.05,
+            "frame": 18.94,
+            "geometry": 9.274,
+            "lighting": 15.073,
+            "composite": 18.285
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 10.75
+        },
+        "autoCut": {
+          "p95": {
+            "interval": 16.668,
+            "arrival": 1.031,
+            "timer": 0.2,
+            "input": 2.1,
+            "host": 3.85,
+            "simulation": 0.1,
+            "encode": 2,
+            "tail": 0.1,
+            "completion": 22.75,
+            "frame": 20.317,
+            "geometry": 8.945,
+            "lighting": 15.368,
+            "composite": 19.53,
+            "meter": 0.59
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 17
+        }
+      }
+    },
+    "pairs": {
+      "plain": {
+        "move-still": {
+          "interval": {
+            "noise": 0.032,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.13,
+            "pairs": [
+              0.012,
+              0.1
+            ],
+            "forward": 0.012,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.8,
+            "pairs": [
+              0.2,
+              0
+            ],
+            "forward": 0.2,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          }
+        },
+        "orbit-editor": {
+          "interval": {
+            "noise": 0.032,
+            "pairs": [
+              0.002,
+              0.004
+            ],
+            "forward": 0.002,
+            "reverse": 0.004,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.13,
+            "pairs": [
+              -0.008,
+              0.008
+            ],
+            "forward": -0.008,
+            "reverse": 0.008,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0.1,
+            "pairs": [
+              0.1,
+              0
+            ],
+            "forward": 0.1,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.2,
+              0.1
+            ],
+            "forward": 0.2,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.8,
+            "pairs": [
+              1,
+              0.1
+            ],
+            "forward": 1,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          }
+        }
+      },
+      "timed": {
+        "move-still": {
+          "interval": {
+            "noise": 0.002,
+            "pairs": [
+              0,
+              -0.002
+            ],
+            "forward": 0,
+            "reverse": -0.002,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.066,
+            "pairs": [
+              -0.064,
+              -0.014
+            ],
+            "forward": -0.064,
+            "reverse": -0.014,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.2,
+            "pairs": [
+              1,
+              0.4
+            ],
+            "forward": 1,
+            "reverse": 0.4,
+            "verdict": "higher"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              1,
+              0.3
+            ],
+            "forward": 1,
+            "reverse": 0.3,
+            "verdict": "higher"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 1.7,
+            "pairs": [
+              2.3,
+              -0.5
+            ],
+            "forward": 2.3,
+            "reverse": -0.5,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 0.917,
+            "pairs": [
+              1.376,
+              0
+            ],
+            "forward": 1.376,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.131,
+            "pairs": [
+              -0.328,
+              -0.262
+            ],
+            "forward": -0.328,
+            "reverse": -0.262,
+            "verdict": "lower"
+          },
+          "lighting": {
+            "noise": 0.917,
+            "pairs": [
+              -0.721,
+              0.065
+            ],
+            "forward": -0.721,
+            "reverse": 0.065,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 0.787,
+            "pairs": [
+              1.18,
+              0.066
+            ],
+            "forward": 1.18,
+            "reverse": 0.066,
+            "verdict": "inconclusive"
+          }
+        },
+        "orbit-editor": {
+          "interval": {
+            "noise": 0.002,
+            "pairs": [
+              -0.002,
+              -0.002
+            ],
+            "forward": -0.002,
+            "reverse": -0.002,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.066,
+            "pairs": [
+              -0.002,
+              -0.06
+            ],
+            "forward": -0.002,
+            "reverse": -0.06,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.2,
+            "pairs": [
+              0,
+              0.2
+            ],
+            "forward": 0,
+            "reverse": 0.2,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              0.1
+            ],
+            "forward": -0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 1.7,
+            "pairs": [
+              1,
+              0.4
+            ],
+            "forward": 1,
+            "reverse": 0.4,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 0.917,
+            "pairs": [
+              0.327,
+              -0.459
+            ],
+            "forward": 0.327,
+            "reverse": -0.459,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.131,
+            "pairs": [
+              -0.262,
+              0.131
+            ],
+            "forward": -0.262,
+            "reverse": 0.131,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.917,
+            "pairs": [
+              0.852,
+              -1.048
+            ],
+            "forward": 0.852,
+            "reverse": -1.048,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 0.787,
+            "pairs": [
+              0.327,
+              -0.525
+            ],
+            "forward": 0.327,
+            "reverse": -0.525,
+            "verdict": "inconclusive"
+          }
+        },
+        "auto-still": {
+          "interval": {
+            "noise": 0.002,
+            "pairs": [
+              0.006,
+              -0.002
+            ],
+            "forward": 0.006,
+            "reverse": -0.002,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.066,
+            "pairs": [
+              -0.03,
+              -0.144
+            ],
+            "forward": -0.03,
+            "reverse": -0.144,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "host": {
+            "noise": 0.2,
+            "pairs": [
+              -0.1,
+              0.2
+            ],
+            "forward": -0.1,
+            "reverse": 0.2,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              0.2
+            ],
+            "forward": -0.1,
+            "reverse": 0.2,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              -0.1,
+              0.1
+            ],
+            "forward": -0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 1.7,
+            "pairs": [
+              2.1,
+              -0.3
+            ],
+            "forward": 2.1,
+            "reverse": -0.3,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 0.917,
+            "pairs": [
+              0.917,
+              0.197
+            ],
+            "forward": 0.917,
+            "reverse": 0.197,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.131,
+            "pairs": [
+              -0.459,
+              -1.114
+            ],
+            "forward": -0.459,
+            "reverse": -1.114,
+            "verdict": "lower"
+          },
+          "lighting": {
+            "noise": 0.917,
+            "pairs": [
+              0.131,
+              -0.262
+            ],
+            "forward": 0.131,
+            "reverse": -0.262,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 0.787,
+            "pairs": [
+              0.918,
+              0.787
+            ],
+            "forward": 0.918,
+            "reverse": 0.787,
+            "verdict": "inconclusive"
+          }
+        },
+        "cut-still": {
+          "interval": {
+            "noise": 0.002,
+            "pairs": [
+              0.006,
+              -0.002
+            ],
+            "forward": 0.006,
+            "reverse": -0.002,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.066,
+            "pairs": [
+              -0.022,
+              -0.024
+            ],
+            "forward": -0.022,
+            "reverse": -0.024,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              2,
+              2
+            ],
+            "forward": 2,
+            "reverse": 2,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.2,
+            "pairs": [
+              2,
+              1.6
+            ],
+            "forward": 2,
+            "reverse": 1.6,
+            "verdict": "higher"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0.2,
+              -0.1
+            ],
+            "forward": 0.2,
+            "reverse": -0.1,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 1.7,
+            "pairs": [
+              -1.2,
+              0.6
+            ],
+            "forward": -1.2,
+            "reverse": 0.6,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 0.917,
+            "pairs": [
+              -1.18,
+              -0.065
+            ],
+            "forward": -1.18,
+            "reverse": -0.065,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.131,
+            "pairs": [
+              -0.852,
+              -0.131
+            ],
+            "forward": -0.852,
+            "reverse": -0.131,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.917,
+            "pairs": [
+              -1.77,
+              0.786
+            ],
+            "forward": -1.77,
+            "reverse": 0.786,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 0.787,
+            "pairs": [
+              -1.114,
+              0.328
+            ],
+            "forward": -1.114,
+            "reverse": 0.328,
+            "verdict": "inconclusive"
+          }
+        },
+        "autoCut-cut": {
+          "interval": {
+            "noise": 0.002,
+            "pairs": [
+              -0.002,
+              0
+            ],
+            "forward": -0.002,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.066,
+            "pairs": [
+              -0.008,
+              0.016
+            ],
+            "forward": -0.008,
+            "reverse": 0.016,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.2,
+              0
+            ],
+            "forward": 0.2,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "host": {
+            "noise": 0.2,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 1.7,
+            "pairs": [
+              2.8,
+              0.6
+            ],
+            "forward": 2.8,
+            "reverse": 0.6,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 0.917,
+            "pairs": [
+              1.77,
+              0.983
+            ],
+            "forward": 1.77,
+            "reverse": 0.983,
+            "verdict": "higher"
+          },
+          "geometry": {
+            "noise": 0.131,
+            "pairs": [
+              0.065,
+              -0.721
+            ],
+            "forward": 0.065,
+            "reverse": -0.721,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.917,
+            "pairs": [
+              0.59,
+              0
+            ],
+            "forward": 0.59,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 0.787,
+            "pairs": [
+              1.508,
+              0.983
+            ],
+            "forward": 1.508,
+            "reverse": 0.983,
+            "verdict": "higher"
+          }
+        },
+        "autoCut-auto": {
+          "interval": {
+            "noise": 0.002,
+            "pairs": [
+              -0.002,
+              0
+            ],
+            "forward": -0.002,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.066,
+            "pairs": [
+              0,
+              0.136
+            ],
+            "forward": 0,
+            "reverse": 0.136,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              2.2,
+              2
+            ],
+            "forward": 2.2,
+            "reverse": 2,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.2,
+            "pairs": [
+              2.2,
+              1.5
+            ],
+            "forward": 2.2,
+            "reverse": 1.5,
+            "verdict": "higher"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0.3,
+              -0.2
+            ],
+            "forward": 0.3,
+            "reverse": -0.2,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0
+            ],
+            "forward": 0.1,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 1.7,
+            "pairs": [
+              -0.5,
+              1.5
+            ],
+            "forward": -0.5,
+            "reverse": 1.5,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 0.917,
+            "pairs": [
+              -0.327,
+              0.721
+            ],
+            "forward": -0.327,
+            "reverse": 0.721,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.131,
+            "pairs": [
+              -0.328,
+              0.262
+            ],
+            "forward": -0.328,
+            "reverse": 0.262,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.917,
+            "pairs": [
+              -1.311,
+              1.048
+            ],
+            "forward": -1.311,
+            "reverse": 1.048,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 0.787,
+            "pairs": [
+              -0.524,
+              0.524
+            ],
+            "forward": -0.524,
+            "reverse": 0.524,
+            "verdict": "inconclusive"
+          }
+        }
+      }
+    },
+    "runs": {
+      "plain": [
+        {
+          "still": {
+            "mode": "still",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.348,
+                "p95Ms": 1.088
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.2,
+                "p95Ms": 0.3
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.9,
+                "p95Ms": 3.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.8,
+            "drain": 14.7,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.596,
+                "p95Ms": 1.1
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.2,
+                "p95Ms": 0.3
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2,
+                "p95Ms": 4.1
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.6,
+            "drain": 11.3,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.645,
+                "p95Ms": 1.21
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.2,
+                "p95Ms": 0.4
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.9,
+                "p95Ms": 4.7
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998,
+            "drain": 19.9,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.58,
+                "p95Ms": 1.07
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.7,
+                "p95Ms": 2.5
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.9,
+            "drain": 21.2,
+            "resets": 0
+          },
+          "orbit": {
+            "mode": "orbit",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.668
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.526,
+                "p95Ms": 1.062
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.3
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.7,
+                "p95Ms": 3.5
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.7,
+            "drain": 22.1,
+            "resets": 0
+          }
+        },
+        {
+          "orbit": {
+            "mode": "orbit",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.672
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.356,
+                "p95Ms": 1.052
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.4,
+            "drain": 11.8,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.668
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.436,
+                "p95Ms": 1.044
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.3,
+                "p95Ms": 1.8
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.6,
+            "drain": 13.9,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.7
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.336,
+                "p95Ms": 1.068
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.3,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.4,
+            "drain": 11.7,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.668
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.864,
+                "p95Ms": 1.038
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.8
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.3,
+            "drain": 12.9,
+            "resets": 0
+          },
+          "still": {
+            "mode": "still",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.668
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.64,
+                "p95Ms": 0.938
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.3,
+                "p95Ms": 1.8
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.1,
+            "drain": 10.7,
+            "resets": 0
+          }
+        }
+      ],
+      "timed": [
+        {
+          "still": {
+            "mode": "still",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.675,
+                "p95Ms": 1.066
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.3,
+                "p95Ms": 21.8
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.157,
+                "p95Ms": 20.382
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.342,
+                "p95Ms": 9.634
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.258,
+                "p95Ms": 16.712
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 10.879,
+                "p95Ms": 19.726
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.8,
+            "drain": 13.3,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.602,
+                "p95Ms": 1.002
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 3
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.8,
+                "p95Ms": 24.1
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.107,
+                "p95Ms": 21.758
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.949,
+                "p95Ms": 9.306
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.847,
+                "p95Ms": 15.991
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.796,
+                "p95Ms": 20.906
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999,
+            "drain": 32.3,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.267,
+                "p95Ms": 1
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.3,
+                "p95Ms": 23.5
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.911,
+                "p95Ms": 21.299
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.211,
+                "p95Ms": 9.503
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.913,
+                "p95Ms": 16.515
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.862,
+                "p95Ms": 20.382
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.9,
+            "drain": 16,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.672
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.434,
+                "p95Ms": 1.04
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.9,
+                "p95Ms": 23.6
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.042,
+                "p95Ms": 21.234
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.08,
+                "p95Ms": 9.306
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.913,
+                "p95Ms": 16.843
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.928,
+                "p95Ms": 20.382
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.1,
+            "drain": 9.1,
+            "resets": 0
+          },
+          "orbit": {
+            "mode": "orbit",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.67
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.437,
+                "p95Ms": 1.038
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.05,
+                "p95Ms": 24.6
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.402,
+                "p95Ms": 21.561
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.113,
+                "p95Ms": 9.044
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.88,
+                "p95Ms": 17.695
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.026,
+                "p95Ms": 20.709
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.8,
+            "drain": 15,
+            "resets": 0
+          },
+          "auto": {
+            "mode": "auto",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.672
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.334,
+                "p95Ms": 1.036
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.3,
+                "p95Ms": 1.8
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16,
+                "p95Ms": 23.9
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.173,
+                "p95Ms": 21.299
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.916,
+                "p95Ms": 9.175
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.52,
+                "p95Ms": 16.843
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.6,
+                "p95Ms": 20.644
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.1,
+            "drain": 22.3,
+            "resets": 0
+          },
+          "cut": {
+            "mode": "cut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.672
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.469,
+                "p95Ms": 1.044
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.9,
+                "p95Ms": 4
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.45,
+                "p95Ms": 20.6
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.452,
+                "p95Ms": 19.202
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.703,
+                "p95Ms": 8.782
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.847,
+                "p95Ms": 14.942
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.174,
+                "p95Ms": 18.612
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 6,
+              "bufferBytes": 2436,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.7,
+            "drain": 11.8,
+            "resets": 720
+          },
+          "autoCut": {
+            "mode": "autoCut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.67
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.4,
+                "p95Ms": 1.036
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2.2
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.9,
+                "p95Ms": 4.1
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.6,
+                "p95Ms": 23.4
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.812,
+                "p95Ms": 20.972
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.753,
+                "p95Ms": 8.847
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.258,
+                "p95Ms": 15.532
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.338,
+                "p95Ms": 20.12
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 7,
+              "bufferBytes": 2440,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.4,
+            "drain": 14.7,
+            "resets": 720
+          }
+        },
+        {
+          "autoCut": {
+            "mode": "autoCut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.838,
+                "p95Ms": 1.026
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.9,
+                "p95Ms": 3.6
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.9,
+                "p95Ms": 22.1
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.714,
+                "p95Ms": 19.661
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.08,
+                "p95Ms": 9.044
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.323,
+                "p95Ms": 15.204
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.272,
+                "p95Ms": 18.94
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 7,
+              "bufferBytes": 2440,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.1,
+            "drain": 19.3,
+            "resets": 720
+          },
+          "cut": {
+            "mode": "cut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.608,
+                "p95Ms": 1.01
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.9,
+                "p95Ms": 3.5
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.3,
+                "p95Ms": 1.8
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.75,
+                "p95Ms": 21.5
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 11.96,
+                "p95Ms": 18.678
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.604,
+                "p95Ms": 9.765
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.192,
+                "p95Ms": 15.204
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 10.65,
+                "p95Ms": 17.957
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 6,
+              "bufferBytes": 2436,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.4,
+            "drain": 9.7,
+            "resets": 720
+          },
+          "auto": {
+            "mode": "auto",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.627,
+                "p95Ms": 0.89
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 15.75,
+                "p95Ms": 20.6
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.485,
+                "p95Ms": 18.94
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.211,
+                "p95Ms": 8.782
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 7.93,
+                "p95Ms": 14.156
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.076,
+                "p95Ms": 18.416
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.6,
+            "drain": 17.3,
+            "resets": 0
+          },
+          "orbit": {
+            "mode": "orbit",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.31,
+                "p95Ms": 0.94
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.6,
+                "p95Ms": 2.3
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.2
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 14.9,
+                "p95Ms": 20.7
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.222,
+                "p95Ms": 18.481
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.506,
+                "p95Ms": 9.372
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.52,
+                "p95Ms": 14.746
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.043,
+                "p95Ms": 17.76
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999,
+            "drain": 13.8,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.668
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.353,
+                "p95Ms": 1
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.6,
+                "p95Ms": 2.1
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.65,
+                "p95Ms": 20.3
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.681,
+                "p95Ms": 18.94
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.736,
+                "p95Ms": 9.241
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.749,
+                "p95Ms": 15.794
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.272,
+                "p95Ms": 18.285
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.7,
+            "drain": 11.5,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.67
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.34,
+                "p95Ms": 1.006
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.45,
+                "p95Ms": 2
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 13.55,
+                "p95Ms": 21.4
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.321,
+                "p95Ms": 19.005
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.277,
+                "p95Ms": 9.765
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.323,
+                "p95Ms": 15.335
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.108,
+                "p95Ms": 18.416
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.7,
+            "drain": 12.9,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.666
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.364,
+                "p95Ms": 1.02
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.3
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.2
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 15.8,
+                "p95Ms": 20.4
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.976,
+                "p95Ms": 18.743
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.736,
+                "p95Ms": 9.634
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.454,
+                "p95Ms": 14.483
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.502,
+                "p95Ms": 17.695
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 10002.5,
+            "drain": 15.3,
+            "resets": 0
+          },
+          "still": {
+            "mode": "still",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 16.668
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.378,
+                "p95Ms": 1.034
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.3,
+                "p95Ms": 20.9
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.714,
+                "p95Ms": 18.743
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.277,
+                "p95Ms": 9.896
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.258,
+                "p95Ms": 14.418
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.37,
+                "p95Ms": 17.629
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.3,
+            "drain": 9.5,
+            "resets": 0
+          }
+        }
+      ]
+    }
+  },
+  "visible": {
+    "product": "Chrome/159.0.8154.113",
+    "adapter": "metal-3",
+    "inputs": "aaaf2b3004249719dd708face90bcd413bd73e0a7b9a71202ca129a739b4deb4",
+    "viewport": [
+      1200,
+      664,
+      2
+    ],
+    "control": {
+      "baseline": "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+      "png": "66803c3093db1843d8e44a3fe72bdc1c6628b18202c2ff15b931c99370a5fb13",
+      "paused": 0.016,
+      "resumed": 0.032
+    },
+    "warmup": 120,
+    "frames": 600,
+    "poses": {
+      "still": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf"
+      ],
+      "move": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "dda6112596e5ab2f091365383cab4b15fbce99517e459f0d0f55ac74fa10d109"
+      ],
+      "repeat": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf"
+      ],
+      "editor": [
+        "63b9bb74e39cfcba51892b2fbf9f5d3b68c935045d7461b0ef2a5d9f44571c27",
+        "63b9bb74e39cfcba51892b2fbf9f5d3b68c935045d7461b0ef2a5d9f44571c27"
+      ],
+      "orbit": [
+        "63b9bb74e39cfcba51892b2fbf9f5d3b68c935045d7461b0ef2a5d9f44571c27",
+        "15d389c44d4f420969c13dc3fbe69b0f3db2e04b2d5d053cd3fb341e5f548428"
+      ],
+      "auto": [
+        "84ed314eff4ecd6b5b6d69122c7264011c5f6d12f2c2bad97fec1cd6524be388",
+        "84ed314eff4ecd6b5b6d69122c7264011c5f6d12f2c2bad97fec1cd6524be388"
+      ],
+      "cut": [
+        "211d6464758500613e16f203f9844e2554388f4701d57c413ec95560907281cf",
+        "f7075472f3337120fa7c88a617c5a850810f39a884f0f9afb7b1c370a01ba122"
+      ],
+      "autoCut": [
+        "84ed314eff4ecd6b5b6d69122c7264011c5f6d12f2c2bad97fec1cd6524be388",
+        "482e8ac9243e7d15736cc3deb7a75d199bd18b02c0f5542bdf464933fe827fe2"
+      ]
+    },
+    "summary": {
+      "plain": {
+        "still": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.251,
+            "timer": 0.25,
+            "input": 0,
+            "host": 2.2
+          },
+          "late": 2,
+          "fraction": 0.0016666666666666668,
+          "longest": 1,
+          "drain": 16.6
+        },
+        "move": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.267,
+            "timer": 0.2,
+            "input": 0.1,
+            "host": 2.05
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 19.05
+        },
+        "repeat": {
+          "p95": {
+            "interval": 17.3,
+            "arrival": 0.25,
+            "timer": 0.25,
+            "input": 0,
+            "host": 2.25
+          },
+          "late": 1,
+          "fraction": 0.0008333333333333334,
+          "longest": 1,
+          "drain": 15
+        },
+        "editor": {
+          "p95": {
+            "interval": 17.4,
+            "arrival": 0.3,
+            "timer": 0.2,
+            "input": 0,
+            "host": 1.95
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 16.5
+        },
+        "orbit": {
+          "p95": {
+            "interval": 17.3,
+            "arrival": 0.3,
+            "timer": 0.2,
+            "input": 0.1,
+            "host": 1.9
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 18.6
+        }
+      },
+      "timed": {
+        "still": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.25,
+            "timer": 0.2,
+            "input": 0,
+            "host": 1.9,
+            "simulation": 0.1,
+            "encode": 1.9,
+            "tail": 0.1,
+            "completion": 29.05,
+            "frame": 22.118,
+            "geometry": 8.618,
+            "lighting": 17.17,
+            "composite": 21.299
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 18.15
+        },
+        "move": {
+          "p95": {
+            "interval": 17.3,
+            "arrival": 0.267,
+            "timer": 0.2,
+            "input": 0.1,
+            "host": 1.95,
+            "simulation": 0.1,
+            "encode": 1.9,
+            "tail": 0.1,
+            "completion": 31.15,
+            "frame": 21.889,
+            "geometry": 8.684,
+            "lighting": 17.727,
+            "composite": 21.168
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 13.35
+        },
+        "repeat": {
+          "p95": {
+            "interval": 17.25,
+            "arrival": 0.25,
+            "timer": 0.2,
+            "input": 0,
+            "host": 2,
+            "simulation": 0.1,
+            "encode": 1.95,
+            "tail": 0.1,
+            "completion": 23.7,
+            "frame": 21.562,
+            "geometry": 8.323,
+            "lighting": 16.678,
+            "composite": 20.513
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 13.6
+        },
+        "editor": {
+          "p95": {
+            "interval": 17.3,
+            "arrival": 0.25,
+            "timer": 0.2,
+            "input": 0,
+            "host": 1.9,
+            "simulation": 0.1,
+            "encode": 1.9,
+            "tail": 0.1,
+            "completion": 22.2,
+            "frame": 20.807,
+            "geometry": 8.421,
+            "lighting": 16.384,
+            "composite": 20.12
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 13.5
+        },
+        "orbit": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.267,
+            "timer": 0.2,
+            "input": 0.1,
+            "host": 1.95,
+            "simulation": 0.1,
+            "encode": 1.9,
+            "tail": 0.1,
+            "completion": 24.75,
+            "frame": 20.709,
+            "geometry": 8.782,
+            "lighting": 16.646,
+            "composite": 20.087
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 19.25
+        },
+        "auto": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.3,
+            "timer": 0.2,
+            "input": 0,
+            "host": 1.9,
+            "simulation": 0.1,
+            "encode": 1.9,
+            "tail": 0.1,
+            "completion": 25.45,
+            "frame": 21.364,
+            "geometry": 8.618,
+            "lighting": 15.991,
+            "composite": 20.709,
+            "meter": 0.59
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 14.9
+        },
+        "cut": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.267,
+            "timer": 0.2,
+            "input": 1.9,
+            "host": 3.4,
+            "simulation": 0.1,
+            "encode": 1.7,
+            "tail": 0,
+            "completion": 23.6,
+            "frame": 19.825,
+            "geometry": 9.994,
+            "lighting": 15.827,
+            "composite": 19.071
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 14.05
+        },
+        "autoCut": {
+          "p95": {
+            "interval": 17.35,
+            "arrival": 0.25,
+            "timer": 0.2,
+            "input": 1.95,
+            "host": 3.4,
+            "simulation": 0.1,
+            "encode": 1.65,
+            "tail": 0,
+            "completion": 24.85,
+            "frame": 22.02,
+            "geometry": 9.7,
+            "lighting": 15.729,
+            "composite": 21.136,
+            "meter": 0.623
+          },
+          "late": 0,
+          "fraction": 0,
+          "longest": 0,
+          "drain": 21.55
+        }
+      }
+    },
+    "pairs": {
+      "plain": {
+        "move-still": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.002,
+            "pairs": [
+              0,
+              0.032
+            ],
+            "forward": 0,
+            "reverse": 0.032,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              -0.1,
+              0
+            ],
+            "forward": -0.1,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              -0.4,
+              0.1
+            ],
+            "forward": -0.4,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          }
+        },
+        "orbit-editor": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              -0.1
+            ],
+            "forward": -0.1,
+            "reverse": -0.1,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0.002,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              0
+            ],
+            "forward": -0.1,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          }
+        }
+      },
+      "timed": {
+        "move-still": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              0
+            ],
+            "forward": -0.1,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0.034
+            ],
+            "forward": 0,
+            "reverse": 0.034,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              0.1,
+              0
+            ],
+            "forward": 0.1,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 11.7,
+            "pairs": [
+              8.8,
+              -4.6
+            ],
+            "forward": 8.8,
+            "reverse": -4.6,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 1.966,
+            "pairs": [
+              -0.917,
+              0.458
+            ],
+            "forward": -0.917,
+            "reverse": 0.458,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.72,
+            "pairs": [
+              -0.393,
+              0.524
+            ],
+            "forward": -0.393,
+            "reverse": 0.524,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.983,
+            "pairs": [
+              0.328,
+              0.787
+            ],
+            "forward": 0.328,
+            "reverse": 0.787,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 1.769,
+            "pairs": [
+              -0.983,
+              0.721
+            ],
+            "forward": -0.983,
+            "reverse": 0.721,
+            "verdict": "inconclusive"
+          }
+        },
+        "orbit-editor": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              -0.066
+            ],
+            "forward": 0.1,
+            "reverse": -0.066,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0.1,
+              0.1
+            ],
+            "forward": 0.1,
+            "reverse": 0.1,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 11.7,
+            "pairs": [
+              6.2,
+              -1.1
+            ],
+            "forward": 6.2,
+            "reverse": -1.1,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 1.966,
+            "pairs": [
+              0.394,
+              -0.59
+            ],
+            "forward": 0.394,
+            "reverse": -0.59,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.72,
+            "pairs": [
+              -0.197,
+              0.917
+            ],
+            "forward": -0.197,
+            "reverse": 0.917,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.983,
+            "pairs": [
+              0.066,
+              0.459
+            ],
+            "forward": 0.066,
+            "reverse": 0.459,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 1.769,
+            "pairs": [
+              0.327,
+              -0.394
+            ],
+            "forward": 0.327,
+            "reverse": -0.394,
+            "verdict": "inconclusive"
+          }
+        },
+        "auto-still": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              0.1
+            ],
+            "forward": -0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 11.7,
+            "pairs": [
+              1.9,
+              -9.1
+            ],
+            "forward": 1.9,
+            "reverse": -9.1,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 1.966,
+            "pairs": [
+              -0.721,
+              -0.787
+            ],
+            "forward": -0.721,
+            "reverse": -0.787,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.72,
+            "pairs": [
+              -0.458,
+              0.458
+            ],
+            "forward": -0.458,
+            "reverse": 0.458,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.983,
+            "pairs": [
+              -1.245,
+              -1.114
+            ],
+            "forward": -1.245,
+            "reverse": -1.114,
+            "verdict": "lower"
+          },
+          "composite": {
+            "noise": 1.769,
+            "pairs": [
+              -0.721,
+              -0.459
+            ],
+            "forward": -0.721,
+            "reverse": -0.459,
+            "verdict": "inconclusive"
+          }
+        },
+        "cut-still": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              -0.1,
+              0.1
+            ],
+            "forward": -0.1,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0.034
+            ],
+            "forward": 0,
+            "reverse": 0.034,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              1.9,
+              1.9
+            ],
+            "forward": 1.9,
+            "reverse": 1.9,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              1.5,
+              1.5
+            ],
+            "forward": 1.5,
+            "reverse": 1.5,
+            "verdict": "higher"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              -0.2,
+              -0.2
+            ],
+            "forward": -0.2,
+            "reverse": -0.2,
+            "verdict": "lower"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              -0.1,
+              -0.1
+            ],
+            "forward": -0.1,
+            "reverse": -0.1,
+            "verdict": "lower"
+          },
+          "completion": {
+            "noise": 11.7,
+            "pairs": [
+              -3.4,
+              -7.5
+            ],
+            "forward": -3.4,
+            "reverse": -7.5,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 1.966,
+            "pairs": [
+              -2.949,
+              -1.639
+            ],
+            "forward": -2.949,
+            "reverse": -1.639,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.72,
+            "pairs": [
+              1.442,
+              1.31
+            ],
+            "forward": 1.442,
+            "reverse": 1.31,
+            "verdict": "higher"
+          },
+          "lighting": {
+            "noise": 0.983,
+            "pairs": [
+              -2.162,
+              -0.524
+            ],
+            "forward": -2.162,
+            "reverse": -0.524,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 1.769,
+            "pairs": [
+              -2.818,
+              -1.638
+            ],
+            "forward": -2.818,
+            "reverse": -1.638,
+            "verdict": "inconclusive"
+          }
+        },
+        "autoCut-cut": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0,
+            "pairs": [
+              0,
+              -0.034
+            ],
+            "forward": 0,
+            "reverse": -0.034,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0.1
+            ],
+            "forward": 0,
+            "reverse": 0.1,
+            "verdict": "inconclusive"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              -0.1
+            ],
+            "forward": 0,
+            "reverse": -0.1,
+            "verdict": "inconclusive"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "completion": {
+            "noise": 11.7,
+            "pairs": [
+              4.4,
+              -1.9
+            ],
+            "forward": 4.4,
+            "reverse": -1.9,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 1.966,
+            "pairs": [
+              3.146,
+              1.245
+            ],
+            "forward": 3.146,
+            "reverse": 1.245,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.72,
+            "pairs": [
+              -0.786,
+              0.197
+            ],
+            "forward": -0.786,
+            "reverse": 0.197,
+            "verdict": "inconclusive"
+          },
+          "lighting": {
+            "noise": 0.983,
+            "pairs": [
+              0.721,
+              -0.917
+            ],
+            "forward": 0.721,
+            "reverse": -0.917,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 1.769,
+            "pairs": [
+              2.556,
+              1.573
+            ],
+            "forward": 2.556,
+            "reverse": 1.573,
+            "verdict": "inconclusive"
+          }
+        },
+        "autoCut-auto": {
+          "interval": {
+            "noise": 0.1,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "arrival": {
+            "noise": 0,
+            "pairs": [
+              0,
+              -0.1
+            ],
+            "forward": 0,
+            "reverse": -0.1,
+            "verdict": "inconclusive"
+          },
+          "timer": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "input": {
+            "noise": 0,
+            "pairs": [
+              1.9,
+              2
+            ],
+            "forward": 1.9,
+            "reverse": 2,
+            "verdict": "higher"
+          },
+          "host": {
+            "noise": 0.1,
+            "pairs": [
+              1.5,
+              1.5
+            ],
+            "forward": 1.5,
+            "reverse": 1.5,
+            "verdict": "higher"
+          },
+          "simulation": {
+            "noise": 0,
+            "pairs": [
+              0,
+              0
+            ],
+            "forward": 0,
+            "reverse": 0,
+            "verdict": "inconclusive"
+          },
+          "encode": {
+            "noise": 0.1,
+            "pairs": [
+              -0.2,
+              -0.3
+            ],
+            "forward": -0.2,
+            "reverse": -0.3,
+            "verdict": "lower"
+          },
+          "tail": {
+            "noise": 0,
+            "pairs": [
+              -0.1,
+              -0.1
+            ],
+            "forward": -0.1,
+            "reverse": -0.1,
+            "verdict": "lower"
+          },
+          "completion": {
+            "noise": 11.7,
+            "pairs": [
+              -0.9,
+              -0.3
+            ],
+            "forward": -0.9,
+            "reverse": -0.3,
+            "verdict": "inconclusive"
+          },
+          "frame": {
+            "noise": 1.966,
+            "pairs": [
+              0.918,
+              0.393
+            ],
+            "forward": 0.918,
+            "reverse": 0.393,
+            "verdict": "inconclusive"
+          },
+          "geometry": {
+            "noise": 0.72,
+            "pairs": [
+              1.114,
+              1.049
+            ],
+            "forward": 1.114,
+            "reverse": 1.049,
+            "verdict": "higher"
+          },
+          "lighting": {
+            "noise": 0.983,
+            "pairs": [
+              -0.196,
+              -0.327
+            ],
+            "forward": -0.196,
+            "reverse": -0.327,
+            "verdict": "inconclusive"
+          },
+          "composite": {
+            "noise": 1.769,
+            "pairs": [
+              0.459,
+              0.394
+            ],
+            "forward": 0.459,
+            "reverse": 0.394,
+            "verdict": "inconclusive"
+          }
+        }
+      }
+    },
+    "runs": {
+      "plain": [
+        {
+          "still": {
+            "mode": "still",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.2,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.3
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.6,
+                "p95Ms": 2.5
+              }
+            },
+            "late": 2,
+            "lateFraction": 0.0033333333333333335,
+            "longest": 1,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 10033.4,
+            "drain": 22,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.7,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2.1
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.3,
+            "drain": 22.1,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.7,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.2,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.3
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.6,
+                "p95Ms": 2.6
+              }
+            },
+            "late": 1,
+            "lateFraction": 0.0016666666666666668,
+            "longest": 1,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.3,
+            "drain": 16.6,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.2,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.7,
+            "drain": 11.1,
+            "resets": 0
+          },
+          "orbit": {
+            "mode": "orbit",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.9,
+            "drain": 22.5,
+            "resets": 0
+          }
+        },
+        {
+          "orbit": {
+            "mode": "orbit",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.102,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.9,
+            "drain": 14.7,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.1,
+            "drain": 21.9,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.2
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.2,
+            "drain": 13.4,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.234
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999,
+            "drain": 16,
+            "resets": 0
+          },
+          "still": {
+            "mode": "still",
+            "timed": false,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.202
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.7,
+            "drain": 11.2,
+            "resets": 0
+          }
+        }
+      ],
+      "timed": [
+        {
+          "still": {
+            "mode": "still",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 18,
+                "p95Ms": 24.2
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 14.189,
+                "p95Ms": 22.02
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.49,
+                "p95Ms": 8.978
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 9.241,
+                "p95Ms": 17.17
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.911,
+                "p95Ms": 21.299
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.6,
+            "drain": 19.5,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 18.1,
+                "p95Ms": 33
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.566,
+                "p95Ms": 21.103
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.785,
+                "p95Ms": 8.585
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 9.175,
+                "p95Ms": 17.498
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.616,
+                "p95Ms": 20.316
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.1,
+            "drain": 17.6,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 18.15,
+                "p95Ms": 25.2
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 14.32,
+                "p95Ms": 22.872
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.425,
+                "p95Ms": 8.258
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 9.241,
+                "p95Ms": 17.17
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.976,
+                "p95Ms": 21.496
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.7,
+            "drain": 16,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.7,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.2
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.95,
+                "p95Ms": 20.9
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.566,
+                "p95Ms": 20.709
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.949,
+                "p95Ms": 8.782
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 9.175,
+                "p95Ms": 16.646
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.354,
+                "p95Ms": 20.12
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.9,
+            "drain": 12.4,
+            "resets": 0
+          },
+          "orbit": {
+            "mode": "orbit",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.668,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.85,
+                "p95Ms": 27.1
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.5,
+                "p95Ms": 21.103
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.884,
+                "p95Ms": 8.585
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 9.044,
+                "p95Ms": 16.712
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.452,
+                "p95Ms": 20.447
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.8,
+            "drain": 22.2,
+            "resets": 0
+          },
+          "auto": {
+            "mode": "auto",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.3,
+                "p95Ms": 26.1
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.943,
+                "p95Ms": 21.299
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.047,
+                "p95Ms": 8.52
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.684,
+                "p95Ms": 15.925
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.502,
+                "p95Ms": 20.578
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.6,
+            "drain": 10.8,
+            "resets": 0
+          },
+          "cut": {
+            "mode": "cut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.8,
+                "p95Ms": 3.4
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.2,
+                "p95Ms": 1.7
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.25,
+                "p95Ms": 20.8
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.845,
+                "p95Ms": 19.071
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.146,
+                "p95Ms": 10.42
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.847,
+                "p95Ms": 15.008
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.764,
+                "p95Ms": 18.481
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 6,
+              "bufferBytes": 2436,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.6,
+            "drain": 14.1,
+            "resets": 720
+          },
+          "autoCut": {
+            "mode": "autoCut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.8,
+                "p95Ms": 3.4
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.2,
+                "p95Ms": 1.7
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.2,
+                "p95Ms": 25.2
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.894,
+                "p95Ms": 22.217
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.785,
+                "p95Ms": 9.634
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.88,
+                "p95Ms": 15.729
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.386,
+                "p95Ms": 21.037
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.655
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 7,
+              "bufferBytes": 2440,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.5,
+            "drain": 24,
+            "resets": 720
+          }
+        },
+        {
+          "autoCut": {
+            "mode": "autoCut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 2
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.7,
+                "p95Ms": 3.4
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.2,
+                "p95Ms": 1.6
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.3,
+                "p95Ms": 24.5
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.074,
+                "p95Ms": 21.823
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.015,
+                "p95Ms": 9.765
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.52,
+                "p95Ms": 15.729
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.731,
+                "p95Ms": 21.234
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.131,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 7,
+              "bufferBytes": 2440,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.8,
+            "drain": 19.1,
+            "resets": 720
+          },
+          "cut": {
+            "mode": "cut",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.234
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 2.7,
+                "p95Ms": 3.4
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.2,
+                "p95Ms": 1.7
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.3,
+                "p95Ms": 26.4
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.369,
+                "p95Ms": 20.578
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.015,
+                "p95Ms": 9.568
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.782,
+                "p95Ms": 16.646
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.222,
+                "p95Ms": 19.661
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 6,
+              "bufferBytes": 2436,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.9,
+            "drain": 14,
+            "resets": 720
+          },
+          "auto": {
+            "mode": "auto",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.7,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.05,
+                "p95Ms": 24.8
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.468,
+                "p95Ms": 21.43
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.916,
+                "p95Ms": 8.716
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.782,
+                "p95Ms": 16.056
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.124,
+                "p95Ms": 20.84
+              },
+              "meter": {
+                "samples": 600,
+                "medianMs": 0.197,
+                "p95Ms": 0.59
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.3,
+            "drain": 19,
+            "resets": 0
+          },
+          "orbit": {
+            "mode": "orbit",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.684,
+                "p95Ms": 17.4
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.234
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 15.15,
+                "p95Ms": 22.4
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.304,
+                "p95Ms": 20.316
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.146,
+                "p95Ms": 8.978
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.946,
+                "p95Ms": 16.581
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.928,
+                "p95Ms": 19.726
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.9,
+            "drain": 16.3,
+            "resets": 0
+          },
+          "editor": {
+            "mode": "editor",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.134,
+                "p95Ms": 0.3
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 16.8,
+                "p95Ms": 23.5
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.238,
+                "p95Ms": 20.906
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.949,
+                "p95Ms": 8.061
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.749,
+                "p95Ms": 16.122
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.059,
+                "p95Ms": 20.12
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9998.9,
+            "drain": 14.6,
+            "resets": 0
+          },
+          "repeat": {
+            "mode": "repeat",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.2
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 2
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 15.25,
+                "p95Ms": 22.2
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 12.845,
+                "p95Ms": 20.251
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 3.211,
+                "p95Ms": 8.389
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.88,
+                "p95Ms": 16.187
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 11.731,
+                "p95Ms": 19.53
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.1,
+            "drain": 11.2,
+            "resets": 0
+          },
+          "move": {
+            "mode": "move",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.666,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.234
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.5,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 17.55,
+                "p95Ms": 29.3
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.5,
+                "p95Ms": 22.675
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.654,
+                "p95Ms": 8.782
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 9.11,
+                "p95Ms": 17.957
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.386,
+                "p95Ms": 22.02
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 5,
+              "bufferBytes": 2372,
+              "textureWrites": 0
+            },
+            "elapsed": 9999.3,
+            "drain": 9.1,
+            "resets": 0
+          },
+          "still": {
+            "mode": "still",
+            "timed": true,
+            "metrics": {
+              "interval": {
+                "samples": 600,
+                "medianMs": 16.7,
+                "p95Ms": 17.3
+              },
+              "arrival": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "timer": {
+                "samples": 600,
+                "medianMs": 0.1,
+                "p95Ms": 0.2
+              },
+              "input": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0
+              },
+              "host": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "simulation": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "encode": {
+                "samples": 600,
+                "medianMs": 1.4,
+                "p95Ms": 1.9
+              },
+              "tail": {
+                "samples": 600,
+                "medianMs": 0,
+                "p95Ms": 0.1
+              },
+              "completion": {
+                "samples": 60,
+                "medianMs": 18.4,
+                "p95Ms": 33.9
+              },
+              "frame": {
+                "samples": 600,
+                "medianMs": 13.828,
+                "p95Ms": 22.217
+              },
+              "geometry": {
+                "samples": 600,
+                "medianMs": 2.687,
+                "p95Ms": 8.258
+              },
+              "lighting": {
+                "samples": 600,
+                "medianMs": 8.847,
+                "p95Ms": 17.17
+              },
+              "composite": {
+                "samples": 600,
+                "medianMs": 12.911,
+                "p95Ms": 21.299
+              }
+            },
+            "late": 0,
+            "lateFraction": 0,
+            "longest": 0,
+            "preceding": {
+              "host": 0,
+              "dispatch": 0,
+              "combined": 0,
+              "gpu": 0,
+              "missing": 0
+            },
+            "writes": {
+              "draws": 255,
+              "indexed": 253,
+              "bufferWrites": 1,
+              "bufferBytes": 4,
+              "textureWrites": 0
+            },
+            "elapsed": 10000.6,
+            "drain": 16.8,
+            "resets": 0
+          }
+        }
+      ]
+    }
+  }
+}
