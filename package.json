@@ -48,6 +48,8 @@
     "test:finishes": "node tests/rendering/finishes/run.mjs",
     "test:bevels": "node tests/rendering/showcase/run.mjs",
     "test:viewport": "node tests/rendering/run-viewport.mjs",
+    "bench:transforms": "node tests/performance/run-transform-study.mjs",
+    "test:transforms": "node --experimental-transform-types --test tests/performance/transform.test.mjs",
     "bench:upload-pilot": "node tests/performance/run-upload-pilot.mjs",
     "bench:upload-audit": "node tests/performance/run-upload-audit.mjs",
     "test:uploads": "node --test tests/performance/instance-upload.test.mjs && node tests/performance/upload-results.mjs",

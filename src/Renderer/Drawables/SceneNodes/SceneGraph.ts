@@ -27,19 +27,15 @@ class SceneGraph implements SceneGraphInterface {
   }
 
   nodeAdded(node: RenderNodeInterface) {
-    let stack: RenderNodeInterface[] = [node]
-
-    while (stack.length > 0) {
-      const n = stack[0];
-      stack = stack.slice(1);
+    const stack = [node];
+    for (let i = 0; i < stack.length; i++) {
+      const n = stack[i];
 
       n.sceneGraph = this;
 
-      stack.push(...n.nodes)
+      for (const child of n.nodes) stack.push(child);
 
-      // Look the set of components for lights and range circles and
-      // add them to the appropriate set.
-      for (const component of Array.from(n.components)) {
+      for (const component of n.components) {
         this.componentAdded(component)
       }
     }
@@ -79,19 +75,16 @@ class SceneGraph implements SceneGraphInterface {
   }
 
   nodeRemoved(node: RenderNodeInterface, keepBatches = false) {
-    let stack: RenderNodeInterface[] = [node]
-
-    while (stack.length > 0) {
-      const n = stack[0];
-      stack = stack.slice(1);
+    const stack = [node];
+    for (let i = 0; i < stack.length; i++) {
+      const n = stack[i];
 
       n.sceneGraph = null;
 
       if (isRenderNode(n)) {
-        stack.push(...n.nodes)
+        for (const child of n.nodes) stack.push(child);
 
-        // Look the set of components for lights and
-        // remove them to the lights set.
+        // Removing an emitter may detach components during this walk.
         for (const component of Array.from(n.components)) {
           this.componentRemoved(component, keepBatches)
         }
@@ -103,6 +96,7 @@ class SceneGraph implements SceneGraphInterface {
     this.rootRenderNode.updateTransforms();
   }
 
+  private readonly traversal: (RenderNodeInterface | undefined)[] = [];
   private readonly mixedBatches: (Mesh | undefined)[] = [];
   private mixedCount = 0;
   private readonly overflowOwners = new Set<Drawable>();
@@ -119,6 +113,9 @@ class SceneGraph implements SceneGraphInterface {
     capture = false) {
     try {
       return this.collectInstances(renderer, exclude, outline, capture);
+    } catch (error) {
+      this.traversal.fill(undefined);
+      throw error;
     } finally {
       for (let i = 0; i < this.mixedCount; i++) {
         this.mixedBatches[i]!.clearPending();
@@ -133,11 +130,14 @@ class SceneGraph implements SceneGraphInterface {
   ) {
     let selected: DrawableComponent | undefined;
     let selectedBatch: Mesh | undefined;
-    const stack: RenderNodeInterface[] = [this.rootRenderNode];
-
-    for (let i = 0; i < stack.length; i++) {
-      const node = stack[i];
-      if (node === exclude || !node.active) {
+    const stack = this.traversal;
+    let count = 1;
+    stack[0] = this.rootRenderNode;
+    for (let i = 0; i < count; i++) {
+      const node = stack[i]!;
+      stack[i] = undefined;
+      // Children enter the queue only through enabled ancestors.
+      if (node === exclude || !node.enabled) {
         continue;
       }
 
@@ -176,7 +176,7 @@ class SceneGraph implements SceneGraphInterface {
         }
       }
 
-      stack.push(...node.nodes)
+      for (let j = 0; j < node.nodes.length; j++) stack[count++] = node.nodes[j];
     }
     for (let i = 0; i < this.mixedCount; i++) this.mixedBatches[i]!.flushInstances();
     return selected && selectedBatch ? { drawable: selectedBatch, instanceIndex: selected.instanceIndex } : undefined;

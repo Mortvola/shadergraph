@@ -131,6 +131,22 @@ class Mesh extends Drawable {
   }
 
   hitTest(origin: Vec4, vector: Vec4): { point: Vec4, t: number, drawable: DrawableInterface} | null {
+    // Reject local-space misses before allocating triangle scratch vectors.
+    // Pad the slabs for float32 roundoff at grazing edges and distant origins.
+    const { min, max } = this.mesh.bounds;
+    let near = 0, far = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const o = origin[i], d = vector[i];
+      const pad = 1e-6 * Math.max(1, Math.abs(o), Math.abs(min[i]), Math.abs(max[i]));
+      const low = min[i] - pad - o, high = max[i] + pad - o;
+      if (d === 0) {
+        if (low > 0 || high < 0) return null;
+      } else {
+        near = Math.max(near, (d > 0 ? low : high) / d);
+        far = Math.min(far, (d > 0 ? high : low) / d);
+        if (near > far) return null;
+      }
+    }
     const result = this.mesh.hitTest(origin, vector, this.firstIndex, this.indexCount);
 
     if (result) {

@@ -1,10 +1,10 @@
 # R9 — Rendering and runtime performance
 
-**R9.2 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
+**R9.3 complete · December 22, 2026** · [Rendering roadmap](rendering-system.md) · [R8.6 review](rendering-r8.6.md) · [Game restoration](game-restoration-and-shared-runtime.md)
 
 **Goal.** Keep interactive scenes responsive as more objects move, effects overlap and applications run for longer. Use the Music Room to protect existing rendering quality and a repeatable tactical encounter to expose costs that a furnished room cannot exercise. Carry the same tests into the standalone runtime.
 
-**Next step.** Measure transform updates and scene traversal in R9.3 using the [room and arena baselines](rendering-r9.1.md). Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
+**Next step.** Study static geometry and shadow rendering in R9.4 using the [room and arena baselines](rendering-r9.1.md). Retain matched controls for each workload. The moving-table pilot showed substantial timing drift across blocks.
 
 ## Starting evidence
 
@@ -84,6 +84,8 @@ Attribute write calls and bytes to camera, frame, light, material, transform, in
 **Exit criteria.** Account for the still-frame writes and explain required updates. Test first use, no change, partial edits, shared materials, resource replacement and device recreation. Verify correct data after each transition and publish measured tradeoffs.
 
 ### R9.3 — Transform updates and scene traversal
+
+**Completed December 22, 2026.** [Measurements and reference checks](rendering-r9.3.md). A single leaf change in a wide graph now visits 3 nodes instead of 515. All checked transforms, bounds, visible placements and picks agreed with full recomputation.
 
 Measure visited and recomputed nodes, world matrices, bounds, visibility, picking and allocations. Test deep and wide hierarchies, idle roots, parent motion, reparenting, animation, runtime writes and subtree removal. Compare candidate updates with a full recomputation.
 

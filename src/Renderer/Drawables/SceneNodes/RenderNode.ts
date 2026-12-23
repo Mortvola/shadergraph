@@ -82,6 +82,10 @@ class RenderNode implements RenderNodeInterface {
   private validInverse = true;
   private dirty = true;
   private branchDirty = true;
+  // A dirty branch with no queued children needs a full walk (initialization,
+  // parent motion or topology change). Keep sparse queues across frames.
+  private pendingChildren?: (RenderNodeInterface | undefined)[];
+  private pendingCount = 0;
   private revision = 0;
   private readonly postTransforms: Mat4[] = [];
 
@@ -133,26 +137,46 @@ class RenderNode implements RenderNodeInterface {
     if (this.dirty || this.manual) return;
     this.dirty = true;
     this.branchDirty = true;
+    if (this.pendingCount) this.clearPending();
     for (let i = 0; i < this.nodes.length; i++) this.nodes[i].invalidateWorld();
   }
 
-  markBranch() {
-    if (this.branchDirty || this.manual) return;
+  private clearPending() {
+    while (this.pendingCount) this.pendingChildren![--this.pendingCount] = undefined;
+  }
+
+  markBranch(child?: RenderNodeInterface) {
+    if (this.manual || (this.branchDirty && !this.pendingCount)) return;
+    // Keep storage bounded even if a subtree was flushed independently.
+    if (child && this.pendingCount + 1 < this.nodes.length) {
+      (this.pendingChildren ??= [])[this.pendingCount++] = child;
+    } else if (this.pendingCount) this.clearPending();
+    if (this.branchDirty) return;
     this.branchDirty = true;
-    this.parentNode?.markBranch();
+    this.parentNode?.markBranch(this);
   }
 
   private changed() {
     if (this.dirty || this.manual) return;
+    const queued = this.branchDirty;
     this.invalidateWorld();
-    this.parentNode?.markBranch();
+    if (!queued) this.parentNode?.markBranch(this);
   }
 
   updateTransforms() {
     if (!this.branchDirty || this.manual) return;
     if (this.dirty) this.computeTransform(this.parentNode?.transform);
     this.branchDirty = false;
-    for (let i = 0; i < this.nodes.length; i++) this.nodes[i].updateTransforms();
+    if (this.pendingCount) {
+      const pending = this.pendingChildren!;
+      for (let i = 0; i < this.pendingCount; i++) {
+        pending[i]!.updateTransforms();
+        pending[i] = undefined;
+      }
+      this.pendingCount = 0;
+    } else {
+      for (let i = 0; i < this.nodes.length; i++) this.nodes[i].updateTransforms();
+    }
   }
 
   // The runtime owns the local position. Only a preview needs a second vector.
@@ -257,6 +281,8 @@ class RenderNode implements RenderNodeInterface {
     const moving = node.parentNode && this.sceneGraph && node.sceneGraph === this.sceneGraph;
     if (node.parentNode) {
       if (moving) {
+        // A queued child must not survive in the old parent's work list.
+        node.parentNode.markBranch();
         const siblings = node.parentNode.nodes;
         const index = siblings.indexOf(node);
         if (index !== -1) siblings.splice(index, 1);
@@ -275,6 +301,7 @@ class RenderNode implements RenderNodeInterface {
     const index = this.nodes.indexOf(node);
     if (index === -1) return;
     this.nodes.splice(index, 1);
+    if (this.pendingCount) this.clearPending();
 
     node.parentNode = null;
     node.refreshMobility();
@@ -312,9 +339,11 @@ class RenderNode implements RenderNodeInterface {
   }
 
   modelHitTest(origin: Vec4, ray: Vec4, filter?: (node: DrawableInterface) => boolean): HitTestResult | null {
-    if (!this.active) {
-      return null;
-    }
+    if (!this.active) return null;
+    return this.hitActive(origin, ray, filter);
+  }
+
+  private hitActive(origin: Vec4, ray: Vec4, filter?: (node: DrawableInterface) => boolean): HitTestResult | null {
     let best: HitTestResult | null = null;
 
     for (const component of this.components) {
@@ -327,8 +356,8 @@ class RenderNode implements RenderNodeInterface {
     }
 
     for (const child of this.nodes) {
-      if (isRenderNode(child)) {
-        const hit = child.modelHitTest(origin, ray, filter);
+      if (child.enabled && isRenderNode(child)) {
+        const hit = child.hitActive(origin, ray, filter);
         if (hit && (!best || hit.t < best.t)) {
           best = hit;
         }

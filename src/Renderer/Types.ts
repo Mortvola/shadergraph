@@ -31,6 +31,7 @@ export interface RenderNodeInterface {
   parentNode: RenderNodeInterface | null;
 
   readonly active: boolean;
+  readonly enabled: boolean;
   readonly isStatic: boolean;
   readonly worldRevision: number;
   readonly hasWorldMotion: boolean;
@@ -49,7 +50,7 @@ export interface RenderNodeInterface {
   readonly invertible: boolean;
 
   invalidateWorld(): void;
-  markBranch(): void;
+  markBranch(child?: RenderNodeInterface): void;
   updateTransforms(): void;
   beginBillboard(parent: Mat4, position: Vec4): void;
   finishTransform(): void;
